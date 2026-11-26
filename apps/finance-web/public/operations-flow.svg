@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 740" fill="none">
+<defs><linearGradient id="bg" x2="700" y2="740" gradientUnits="userSpaceOnUse"><stop stop-color="#173e31"/><stop offset="1" stop-color="#0b251d"/></linearGradient><linearGradient id="slab" x2="0" y2="1"><stop stop-color="#416652"/><stop offset="1" stop-color="#244735"/></linearGradient><pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse" patternTransform="skewY(-25)"><path d="M48 0H0V48" stroke="#c4e6b5" stroke-opacity=".06"/></pattern><filter id="shadow"><feDropShadow dy="14" stdDeviation="15" flood-opacity=".18"/></filter></defs>
+<rect width="700" height="740" rx="28" fill="url(#bg)"/><rect width="700" height="740" rx="28" fill="url(#grid)"/>
+<circle cx="590" cy="100" r="190" fill="#afcc95" opacity=".035"/>
+<g font-family="Arial,sans-serif"><text x="48" y="61" fill="#c5e5b4" font-size="13" letter-spacing="3">CEMENT / FINANCE</text><text x="48" y="132" fill="#f4f6e9" font-size="43" font-weight="600" letter-spacing="-2">From the first load.</text><text x="48" y="184" fill="#c7dea8" font-size="43" font-weight="600" letter-spacing="-2">To the last ledger entry.</text><text x="50" y="211" fill="#9eb8a7" font-size="15">One connected flow. Every tonne. Every transaction.</text>
+<!-- isometric landscape and road -->
+<path d="M60 438 335 292 654 459 373 618Z" fill="#274b39" stroke="#658362" stroke-opacity=".35"/><path d="m64 453 309 164 280-158v17L373 636 64 472Z" fill="#183a2b"/>
+<path d="m91 464 282 149 254-143-44-24-209 116-241-127Z" fill="#102c23"/><path d="m116 460 258 136 230-130" stroke="#9dae84" stroke-dasharray="13 11" stroke-opacity=".6"/>
+<!-- plant -->
+<g filter="url(#shadow)"><path d="m166 411 130-69 130 69-129 72Z" fill="#9aaa86"/><path d="m166 411 131 72v-96l-131-68Z" fill="#8ca17d"/><path d="m297 387 129-71v95l-129 72Z" fill="#5b795c"/><path d="m166 319 131-70 129 67-129 71Z" fill="#c4d0ac"/>
+<path d="m187 324 110 58 106-59" stroke="#657c59" stroke-width="3"/>
+<path d="m187 371 25 13v40l-25-13zm38 20 25 13v40l-25-13zm38 20 22 12v40l-22-12Z" fill="#355741"/>
+<path d="m312 399 25-14v32l-25 14zm41-22 25-14v32l-25 14zm40-22 20-12v32l-20 12Z" fill="#284b38"/>
+<!-- silos -->
+<path d="M226 323V263c0-17 48-17 48 0v60c0 18-48 18-48 0" fill="#e2e5c9"/><ellipse cx="250" cy="263" rx="24" ry="10" fill="#f0efda"/><path d="M250 273v60" stroke="#bcc5a5" stroke-width="2"/>
+<path d="M283 293V227c0-17 48-17 48 0v66c0 18-48 18-48 0" fill="#b8c7a2"/><ellipse cx="307" cy="227" rx="24" ry="10" fill="#e1e5c9"/>
+<path d="m360 317 15-8v-90l-15-7Z" fill="#8ea283"/><path d="m375 309 13-8v-90l-13 8Z" fill="#566f52"/><path d="m360 212 13-8 15 7-13 8Z" fill="#c1cbaa"/>
+<!-- conveyor -->
+<path d="m389 380 84 43 10-18-83-43Z" fill="#c0cba5"/><path d="m394 369 83 43" stroke="#779268" stroke-width="3"/><path d="m429 401 1 32m34-14v30" stroke="#9aac85" stroke-width="5"/>
+<!-- loaded truck -->
+<g><path d="m388 509 75-41 68 36-75 41Z" fill="#dce6ba"/><path d="m388 509 68 36v26l-68-36Z" fill="#b0c58e"/><path d="m456 545 75-41v26l-75 41Z" fill="#748e5d"/>
+<path d="m469 476 30-17 42 22v35l-30 17v-34Z" fill="#f3e3aa"/><path d="m499 459 42 22-30 18-42-23Z" fill="#f6edc7"/><path d="m515 502 21-12v19l-21 12Z" fill="#244c3c"/><path d="m474 483 31 17v18l-31-17Z" fill="#3e6650"/>
+<ellipse cx="407" cy="542" rx="9" ry="13" fill="#0b2019" transform="rotate(-20 407 542)"/><ellipse cx="447" cy="564" rx="9" ry="13" fill="#0b2019" transform="rotate(-20 447 564)"/><ellipse cx="519" cy="538" rx="9" ry="13" fill="#0b2019" transform="rotate(20 519 538)"/>
+<path d="m399 505 19-11 17 9-19 11Zm24-13 19-11 17 9-19 11Zm-2 25 19-11 17 9-19 11Z" fill="#f4efce"/></g></g>
+<!-- transaction connectors -->
+<path d="M130 388H87v120h96M509 350h90v167h-42" stroke="#bbd99f" stroke-opacity=".6" stroke-width="1.5" stroke-dasharray="5 6"/>
+<g filter="url(#shadow)"><rect x="46" y="322" width="150" height="63" rx="13" fill="#f3f4e7"/><circle cx="71" cy="346" r="5" fill="#34875b"/><text x="85" y="350" fill="#335340" font-size="11" font-weight="600">PRODUCTION</text><text x="62" y="371" fill="#70816c" font-size="11">Ready for dispatch</text>
+<rect x="455" y="300" width="193" height="72" rx="13" fill="#f3f4e7"/><rect x="470" y="316" width="29" height="37" rx="5" fill="#d9e5c8"/><path d="M477 327h15m-15 6h15m-15 6h9" stroke="#668257" stroke-width="2"/><text x="510" y="331" fill="#335340" font-size="12" font-weight="600">Invoice issued</text><text x="510" y="350" fill="#70816c" font-size="11">Delivery → billing</text>
+<rect x="70" y="505" width="155" height="64" rx="13" fill="#f3f4e7"/><circle cx="94" cy="530" r="10" fill="#d6e9c6"/><path d="m89 530 4 4 7-8" stroke="#34875b" stroke-width="2"/><text x="113" y="534" fill="#335340" font-size="12" font-weight="600">Payment received</text><text x="88" y="553" fill="#70816c" font-size="11">Receipt → reconciliation</text></g>
+<circle cx="599" cy="424" r="5" fill="#c9e3aa"/><circle cx="87" cy="445" r="4" fill="#c9e3aa"/>
+<path d="M48 663h604" stroke="#77966e" stroke-opacity=".3"/><text x="50" y="695" fill="#a6bd9f" font-size="11" letter-spacing="1.5">PRODUCE</text><text x="204" y="695" fill="#a6bd9f" font-size="11" letter-spacing="1.5">DISPATCH</text><text x="365" y="695" fill="#a6bd9f" font-size="11" letter-spacing="1.5">INVOICE</text><text x="523" y="695" fill="#d0e6b7" font-size="11" letter-spacing="1.5">RECONCILE</text><path d="M133 691h44m111 0h50m101 0h55" stroke="#658361"/><path d="m172 688 5 3-5 3m161-6 5 3-5 3m156-6 5 3-5 3" stroke="#658361"/></g></svg>

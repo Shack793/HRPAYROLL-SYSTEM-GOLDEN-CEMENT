@@ -1,0 +1,46 @@
+import { NextResponse, type NextRequest } from "next/server";
+import * as client from "openid-client";
+import { ACCOUNT_ACTIONS, type AccountAction, oidc, redirectUri, sealTransaction } from "@/server/oidc";
+import { clientIp } from "@/server/client-ip";
+import { env } from "@/server/env";
+import { rateLimit, tooMany } from "@/server/rate-limit";
+
+/**
+ * Starts sign-in: Authorization Code with PKCE. The verifier, state and nonce travel in an encrypted cookie.
+ * With ?action= it asks Keycloak to run an account action (change password, set up an authenticator, ...)
+ * for the signed-in user, so passwords and second factors are only ever entered on Keycloak's pages.
+ * ?prompt=login asks for the password and a second factor again (step-up before an approval);
+ * ?mfa=1 asks only for the second factor, on top of the current sign-in (staff when MFA is required).
+ * Limited to 60 starts a minute per address.
+ */
+export async function GET(request: NextRequest) {
+  const limit = await rateLimit("login", clientIp(request.headers), 60);
+  if (!limit.allowed) return tooMany(limit.retryAfter, false);
+  const returnTo = safeReturn(request.nextUrl.searchParams.get("returnTo"));
+  const prompt = request.nextUrl.searchParams.get("prompt");
+  const requested = request.nextUrl.searchParams.get("action");
+  const action = ACCOUNT_ACTIONS.find((a) => a === requested) as AccountAction | undefined;
+  const verifier = client.randomPKCECodeVerifier();
+  const state = client.randomState();
+  const nonce = client.randomNonce();
+  const url = client.buildAuthorizationUrl(await oidc(), {
+    redirect_uri: redirectUri(),
+    scope: "openid profile email",
+    code_challenge: await client.calculatePKCECodeChallenge(verifier),
+    code_challenge_method: "S256",
+    state,
+    nonce,
+    ...(prompt === "login" && !action ? { prompt: "login", acr_values: "2" } : {}),
+    ...(request.nextUrl.searchParams.get("mfa") === "1" && prompt !== "login" && !action ? { acr_values: "2" } : {}),
+    ...(action ? { kc_action: action } : {}),
+  });
+  const res = NextResponse.redirect(url);
+  res.cookies.set("pms_auth", await sealTransaction({ verifier, state, nonce, returnTo, action }), {
+    httpOnly: true, secure: env.secureCookies, sameSite: "lax", path: "/api/auth", maxAge: 600,
+  });
+  return res;
+}
+
+function safeReturn(v: string | null): string {
+  return v && v.startsWith("/") && !v.startsWith("//") ? v : "/";
+}

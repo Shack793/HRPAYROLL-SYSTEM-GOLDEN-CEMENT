@@ -1,0 +1,100 @@
+package com.pms.finance.platform.settings;
+
+import java.util.List;
+
+/**
+ * Business settings finance can change at runtime (Settings screen). Each has a type, a default and
+ * a group. Every change is written to the audit trail.
+ */
+public enum SettingKey {
+    COMPANY_NAME("company", "Company name", Type.TEXT, "Golden Cement Ltd", "Printed on every document, under the logo."),
+    COMPANY_TIN("company", "Company TIN", Type.TEXT, "", "GRA taxpayer identification number."),
+    COMPANY_VAT_NUMBER("company", "VAT registration number", Type.TEXT, "", "Printed on tax invoices."),
+    COMPANY_ADDRESS("company", "Address", Type.TEXT, "Accra, Ghana", "Printed on every document."),
+    COMPANY_PHONE("company", "Phone", Type.TEXT, "", ""),
+    COMPANY_EMAIL("company", "E-mail", Type.TEXT, "", "Reply-to address for statements and reminders."),
+    COMPANY_BANK_DETAILS("company", "Bank details for payment", Type.TEXT, "", "Printed at the foot of invoices."),
+
+    BILLING_START_DATE("billing", "Billing start date", Type.DATE, "", "Billable items before this date are never invoiced."),
+    BILLING_DEFAULT_POLICY("billing", "Default billing policy", Type.CHOICE, "ORDER_ELSE_DAILY",
+            "For new account customers.", List.of("PER_DELIVERY", "PER_ORDER", "ORDER_ELSE_DAILY", "DAILY", "WEEKLY", "MONTHLY")),
+    BILLING_DEFAULT_TERMS_DAYS("billing", "Default payment terms (days)", Type.INTEGER, "30", ""),
+    BILLING_AUTO_ISSUE_CASH_PREPAID("billing", "Invoice cash and prepaid deliveries at once", Type.BOOLEAN, "true",
+            "Cash and prepaid customers are invoiced the moment a delivery is reported."),
+
+    CREDIT_AUTO_HOLD_OVERDUE_DAYS("credit", "Hold accounts overdue by more than (days)", Type.INTEGER, "45",
+            "0 turns automatic holds off."),
+    CREDIT_RESERVATION_TTL_HOURS("credit", "Credit reservation lifetime (hours)", Type.INTEGER, "24", ""),
+    WALLET_LOW_BALANCE("credit", "Prepaid low-balance alert (GHS)", Type.DECIMAL, "20000.00", ""),
+
+    TAX_WHT_GOODS_RATE("tax", "Withholding tax on goods (%)", Type.DECIMAL, "3.00", "Deducted by customers who are withholding agents."),
+    TAX_WHT_SERVICES_RATE("tax", "Withholding tax on services (%)", Type.DECIMAL, "7.50", ""),
+    TAX_WHT_WORKS_RATE("tax", "Withholding tax on works (%)", Type.DECIMAL, "5.00", ""),
+    TAX_VAT_WITHHOLDING_RATE("tax", "VAT withholding rate (%)", Type.DECIMAL, "7.00",
+            "Applied to the taxable value by GRA-appointed VAT withholding agents."),
+    TAX_DEFAULT_CODE("tax", "Default tax code", Type.TEXT, "STD", "Standard rate under the VAT Act 2025 (Act 1151)."),
+
+    COLLECTIONS_REMINDERS_ENABLED("collections", "Send payment reminders", Type.BOOLEAN, "true", ""),
+    NOTIFY_EMAIL_ENABLED("notifications", "Send e-mail", Type.BOOLEAN, "false", "Off: messages are kept in the outbox."),
+    NOTIFY_SMS_ENABLED("notifications", "Send SMS", Type.BOOLEAN, "false", "Off: messages are kept in the outbox."),
+    NOTIFY_SMS_SENDER_ID("notifications", "SMS sender ID", Type.TEXT, "CEMENTCO", ""),
+
+    COSTING_POST_COGS("costing", "Post cost of sales when invoicing", Type.BOOLEAN, "true",
+            "Uses the period's standard cost per tonne."),
+    EVAT_ENABLED("tax", "Sign invoices through GRA E-VAT", Type.BOOLEAN, "false", "Needs GRA E-VAT credentials."),
+
+    SECURITY_DORMANT_DAYS("security", "Suspend staff who haven't signed in for (days)", Type.INTEGER, "60",
+            "0 turns this off. Counted from the first check; customer logins are not affected."),
+    SECURITY_ALERT_EMAIL("security", "Send security alerts to", Type.TEXT, "",
+            "Empty: every system administrator with an e-mail address.");
+
+    public enum Type { TEXT, INTEGER, DECIMAL, BOOLEAN, DATE, CHOICE }
+
+    private final String group;
+    private final String label;
+    private final Type type;
+    private final String defaultValue;
+    private final String description;
+    private final List<String> choices;
+
+    SettingKey(String group, String label, Type type, String defaultValue, String description) {
+        this(group, label, type, defaultValue, description, List.of());
+    }
+
+    SettingKey(String group, String label, Type type, String defaultValue, String description, List<String> choices) {
+        this.group = group;
+        this.label = label;
+        this.type = type;
+        this.defaultValue = defaultValue;
+        this.description = description;
+        this.choices = choices;
+    }
+
+    public String key() {
+        return name().toLowerCase().replace('_', '.');
+    }
+
+    public String group() {
+        return group;
+    }
+
+    public String label() {
+        return label;
+    }
+
+    public Type type() {
+        return type;
+    }
+
+    public String defaultValue() {
+        return defaultValue;
+    }
+
+    public String description() {
+        return description;
+    }
+
+    public List<String> choices() {
+        return choices;
+    }
+}

@@ -1,1 +1,155 @@
-# production_management_system
+# Golden Cement · Finance & Billing
+
+The finance module of the cement plant's production management system (Ghana). It bills every delivery that crosses the weighbridge, collects and allocates payments, controls credit at dispatch, runs prepaid wallets, reconciles bank and mobile money statements, pays suppliers, keeps the general ledger, costs production, tracks budgets and produces the statutory and management reports. Other modules (inventory and weighbridge, sales, payments, products) integrate through a documented API and events.
+
+- **finance-api**: Java 25, Spring Boot 4.2, Spring Modulith, PostgreSQL, Flyway. A modular monolith: one deployable, one schema per module.
+- **finance-web**: Next.js 16, React 19, Tailwind CSS 4, TanStack Query and Table. Staff app, customer portal, document check and read-only account links.
+- **Identity**: Keycloak 26 (realm `pms`), with the web app as a backend-for-frontend so tokens never reach the browser.
+
+Integrating another module? Start with **[docs/integration.md](docs/integration.md)**.
+
+## Run it locally
+
+You need Java 25, Node 22 or later, PostgreSQL 16 or later (`initdb`, `pg_ctl` on the path) and `curl`/`unzip`. Docker is not required; if you prefer it, see [With Docker](#with-docker).
+
+```bash
+# 1. Database (cluster in .local/pgdata on port 55432; creates the finance, finance_test and keycloak databases)
+scripts/dev-postgres.sh
+
+# 2. Keycloak on http://localhost:8180 (downloads 26.8.2 the first time, imports realm "pms" and the login theme)
+scripts/dev-keycloak.sh            # add --reset to wipe it and re-import the realm
+
+# 2b. Mailpit: catches every development e-mail (password resets, security notices); inbox on http://localhost:8025
+scripts/dev-mail.sh
+
+# 3. API on http://localhost:8080 (migrates, then seeds about two months of demo activity on an empty database)
+cd apps/finance-api && ./mvnw spring-boot:run
+#    FINANCE_LIVE_TRAFFIC=true ./mvnw spring-boot:run   adds a delivery, payment or held load every 15-35 s
+
+# 4. Web app on http://localhost:3000
+npm install && npm run dev
+```
+
+Copy `apps/finance-web/.env.example` to `.env.local` first if it is not there. `scripts/reset-db.sh` drops and recreates the finance database (stop the API first); the next start reseeds it.
+
+### Sign in
+
+Every demo user's password is `Cement@2026!`. `manager` and `sysadmin` also have an authenticator, used when a
+second factor is asked for (step-up before an approval, or always when `FINANCE_REQUIRE_MFA=true`):
+`node scripts/totp.mjs manager` prints the current code, and `node scripts/totp.mjs --keys` the setup keys for a phone app.
+
+| User | Role | Sees and does |
+|---|---|---|
+| `officer` (Abena Asante) | Finance officer | Billing runs, receipts, banking, payables, manual journals, requests corrections |
+| `cashier` (Kwame Boateng) | Cashier | Records receipts and allocates cash |
+| `credit` (Yaw Owusu) | Credit controller | Credit desk, holds, overrides, collections, approves small limit changes |
+| `supervisor` (Akua Mensah) | Finance supervisor | Approves credit notes, refunds, journals; closes months |
+| `manager` (Esi Adjei) | Finance manager | Everything above, approval rules, budgets, write-offs, period reopen |
+| `auditor` (Nana Ofori) | Auditor | Read-only, audit trail and exports |
+| `executive` (Kojo Darko) | Executive | Command centre and reports |
+| `sysadmin` (Ama Badu) | System administrator | Settings, chart of accounts, approval rules |
+| `portal` (Dede Tetteh) | Customer of Tema Depot Distributors | The customer portal only |
+
+The Keycloak admin console is at http://localhost:8180/admin (admin / admin, local only).
+
+### Useful addresses
+
+| | |
+|---|---|
+| Finance app | http://localhost:3000 |
+| Customer portal | http://localhost:3000/portal |
+| API docs (Swagger UI) | http://localhost:8080/swagger-ui.html |
+| Contracts | [`contracts/openapi.json`](contracts/openapi.json), [`contracts/asyncapi.yaml`](contracts/asyncapi.yaml) |
+| Health | http://localhost:8080/actuator/health |
+| Development mail (Mailpit) | http://localhost:8025 |
+| Privacy notice | http://localhost:3000/privacy |
+
+## What is in the app
+
+| Area | Screens |
+|---|---|
+| Overview | Live command centre (billed, collected, owed, dispatched; updates over Server-Sent Events), approvals inbox, 14 reports with Excel/CSV export and PMS ledger export |
+| Billing | Unbilled deliveries, billing run wizard (scope, preview, drafts, issue), invoices with full detail, credit notes, write-offs and refunds |
+| Receivables | Receipts (all Ghana payment methods, WHT and VAT withholding certificates), cash allocation, customers and customer 360, credit control desk, prepaid wallets, collections worklist and reminders, bank and MoMo reconciliation |
+| Payables | Suppliers (including foreign currency), bills with three-way match against goods received, payment runs with WHT |
+| Accounting | Journals and manual journals, trial balance, month close checklist, chart of accounts, exchange rates, production costing and margins, budgets against actual |
+| Administration | Price lists with approval, tax codes, settings, messages sent, role matrix, hash-chained audit trail |
+| Outside the app | Customer portal, read-only account links, QR document check (`/verify/<code>`) printed on every invoice and receipt |
+
+Every money-moving change (credit notes, write-offs, refunds, credit limit increases, overrides, manual journals, supplier bills, payment runs, price changes, budgets, receipt reversals, period reopen) goes through maker-checker approval with amount bands per role.
+
+## Project layout
+
+```
+apps/finance-api/         Spring Boot service
+  src/main/java/com/pms/finance/
+    platform/             security, audit, idempotency, settings, live events, errors (shared)
+    approvals/ ledger/ customers/ pricing/ documents/ notifications/
+    billing/ receivables/ creditcontrol/ wallets/ banking/ collections/
+    payables/ costing/ budgets/ reporting/ portal/ integration/
+    demo/                 demo data and live traffic (development only)
+  src/main/resources/db/migration/   Flyway V1..V16, one schema per module
+apps/finance-web/         Next.js app (src/app/(app) staff, src/app/portal, /verify, /account)
+packages/ui/              design system: tokens, components, charts, formatting (GH₵, tonnes, dates)
+packages/api-client/      TypeScript types generated from contracts/openapi.json
+contracts/                OpenAPI and AsyncAPI
+infra/                    Keycloak realm and theme, docker-compose, Postgres init
+docs/                     integration guide, architecture decisions (docs/adr)
+scripts/                  local Postgres, Keycloak and database reset
+```
+
+## Tests
+
+```bash
+cd apps/finance-api && ./mvnw verify        # 24 tests against the local Postgres (finance_test database)
+npm run typecheck && npm test               # TypeScript and unit tests
+npm run e2e -w @pms/finance-web             # browser tests; needs the whole stack running
+```
+
+The backend suite checks module boundaries, the Ghana tax rules, money arithmetic (property-based), statement parsing, and end to end against PostgreSQL: billing to cash, that the database refuses an unbalanced or edited entry, that concurrent billing runs never bill a delivery twice, the prepaid wallet, and that portal users see only their own account. The browser suite signs in through Keycloak, opens every screen and fails on any runtime or API error.
+
+After changing an API, regenerate the contract and client: start the API, then
+`curl -s localhost:8080/v3/api-docs | python3 -m json.tool > contracts/openapi.json && npm run api:generate`.
+
+## With Docker
+
+```bash
+docker compose -f infra/docker-compose.yml up -d                 # Postgres 18, Keycloak, Redis, RabbitMQ, MinIO, Mailpit
+docker compose -f infra/docker-compose.yml --profile app up -d   # also builds and runs finance-api and finance-web
+```
+
+The backing services work as they are with the local scripts' ports. For the `app` profile, the browser and the containers must reach Keycloak at the same address: on a server, give Keycloak a real hostname (`KC_HOSTNAME`) and use it in `KEYCLOAK_ISSUER` and `OIDC_ISSUER`.
+
+## Configuration
+
+API (environment variables): `FINANCE_DB_URL`, `FINANCE_DB_USER`/`FINANCE_DB_PASSWORD` (the application's login, `finance_app`), `FINANCE_DB_OWNER`/`FINANCE_DB_OWNER_PASSWORD` (runs migrations), `KEYCLOAK_ISSUER`, `FINANCE_REQUIRE_MFA`, `FINANCE_REQUIRE_STEP_UP`, `FINANCE_PUBLIC_URL` (the web address printed in QR codes and account links), `FINANCE_DOCUMENTS_DIR`, `FINANCE_DEMO_DATA`, `FINANCE_LIVE_TRAFFIC`, `RABBITMQ_HOST`, `MAIL_HOST`, `EVAT_BASE_URL`. Profiles: `rabbit` publishes events and consumes payments; `prod` turns off demo data and the API docs, requires a second factor for staff and before approvals and staff changes, takes secrets from the environment or `/run/secrets`, and moves the actuator to port 9090.
+
+Web (`apps/finance-web/.env.local`): `APP_URL`, `FINANCE_API_URL`, `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `SESSION_SECRET` (32+ random characters), `REDIS_URL` (sessions; required in production). Any of them can be read from a file instead: `SESSION_SECRET_FILE=/run/secrets/session_secret`.
+
+Business settings (company details, terms, tax rates, credit rules, notifications) are edited in the app under **Administration → Settings** and audited.
+
+## Before going live
+
+**Real details needed**
+- Company name, TIN, VAT number, address and bank details (Settings), printed on every document.
+- GRA E-VAT credentials and endpoint; until then invoices are signed by a clearly marked sandbox.
+- SMS gateway (sender ID `CEMENTCO` is a placeholder) and SMTP for statements and reminders; messages wait in the outbox until configured.
+- Real bank accounts and MoMo merchant numbers (Banking), the opening balances, and the chart of accounts' PMS codes confirmed by the accountant.
+
+**Security**
+The controls are built; production needs them switched on and the secrets created. Work through the
+go-live checklist in **[docs/security/README.md](docs/security/README.md)**; the incident runbook is
+[docs/security/runbook.md](docs/security/runbook.md) and the data protection steps
+[docs/security/data-protection.md](docs/security/data-protection.md).
+
+## Changes from the original proposal
+
+- **JdbcClient instead of JPA and jOOQ**: the work is set-based SQL with locks and constraint triggers; see [ADR 4](docs/adr/0004-jdbcclient-not-jpa.md).
+- **npm workspaces instead of pnpm and Turborepo**: fewer tools for a two-app repository; easy to switch later.
+- **Customer portal inside finance-web** (its own layout and access rules) rather than a separate app.
+- **Keycloak login styled with a CSS theme** instead of Keycloakify; same look, no build step.
+- **Error Prone and NullAway not added yet**; worth adding once the team agrees on nullness annotations.
+
+## Licences
+
+Geist and Geist Mono fonts (used in the app and embedded in PDFs) are under the SIL Open Font License 1.1. Other dependencies are under their own open-source licences (Apache 2.0, MIT).

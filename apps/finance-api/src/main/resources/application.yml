@@ -1,0 +1,167 @@
+spring:
+  application:
+    name: finance-api
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${FINANCE_DB_URL:jdbc:postgresql://127.0.0.1:55432/finance}
+    # The application's login can read and write rows but owns nothing (see db/migration/afterMigrate.sql);
+    # Flyway migrates as the owner.
+    username: ${FINANCE_DB_USER:finance_app}
+    password: ${FINANCE_DB_PASSWORD:finance_app}
+    hikari:
+      maximum-pool-size: 20
+      connection-init-sql: SET TIME ZONE 'UTC'
+  flyway:
+    locations: classpath:db/migration
+    baseline-on-migrate: false
+    user: ${FINANCE_DB_OWNER:finance}
+    password: ${FINANCE_DB_OWNER_PASSWORD:finance}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER:http://localhost:8180/realms/pms}
+          audiences: finance-api
+  modulith:
+    events:
+      jdbc:
+        schema-initialization:
+          enabled: false # created by V18, so the application needs no right to create tables
+      externalization:
+        enabled: false
+      republish-outstanding-events-on-restart: true
+  mvc:
+    problemdetails:
+      enabled: true
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 25MB
+  mail:
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:1025}
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+  thymeleaf:
+    check-template-location: false
+
+server:
+  port: ${PORT:8080}
+  forward-headers-strategy: framework
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics,modulith
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  health:
+    rabbit:
+      enabled: false
+    mail:
+      enabled: false
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+  default-produces-media-type: application/json
+
+finance:
+  base-currency: GHS
+  time-zone: Africa/Accra
+  public-base-url: ${FINANCE_PUBLIC_URL:http://localhost:3000}
+  security:
+    require-step-up: ${FINANCE_REQUIRE_STEP_UP:false}
+    require-mfa: ${FINANCE_REQUIRE_MFA:false}
+    step-up-acr: "2"
+    client-id: finance-api
+    rate-limit:
+      enabled: ${FINANCE_RATE_LIMIT:true}
+  documents:
+    directory: ${FINANCE_DOCUMENTS_DIR:.documents}
+  jobs:
+    enabled: ${FINANCE_JOBS_ENABLED:true}
+  evat:
+    enabled: ${EVAT_ENABLED:false}
+    mode: ${EVAT_MODE:sandbox}
+    base-url: ${EVAT_BASE_URL:}
+    api-key: ${EVAT_API_KEY:}
+  seed:
+    demo-data: ${FINANCE_DEMO_DATA:true}
+    live-traffic: ${FINANCE_LIVE_TRAFFIC:false}
+  identity:
+    admin-url: ${KEYCLOAK_ADMIN_URL:http://localhost:8180}
+    realm: ${KEYCLOAK_REALM:pms}
+    client-id: ${KEYCLOAK_ADMIN_CLIENT_ID:finance-admin}
+    client-secret: ${KEYCLOAK_ADMIN_CLIENT_SECRET:finance-admin-dev-secret}
+
+logging:
+  level:
+    org.springframework.modulith: INFO
+    com.pms.finance: INFO
+
+---
+spring:
+  config:
+    activate:
+      on-profile: rabbit
+  modulith:
+    events:
+      externalization:
+        enabled: true
+management:
+  health:
+    rabbit:
+      enabled: true
+
+---
+spring:
+  config:
+    activate:
+      on-profile: prod
+    # Secrets can also be mounted as files named after the property they set, for example
+    # /run/secrets/spring.datasource.password or /run/secrets/finance.identity.client-secret.
+    import: optional:configtree:/run/secrets/
+  # No defaults in production: every credential comes from the environment or the secret store.
+  datasource:
+    username: ${FINANCE_DB_USER}
+    password: ${FINANCE_DB_PASSWORD}
+  flyway:
+    user: ${FINANCE_DB_OWNER}
+    password: ${FINANCE_DB_OWNER_PASSWORD}
+finance:
+  seed:
+    demo-data: false
+    live-traffic: false
+  security:
+    require-step-up: true
+    require-mfa: true
+  identity:
+    # No default in production: the secret must come from the secret store.
+    client-secret: ${KEYCLOAK_ADMIN_CLIENT_SECRET}
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+management:
+  # Health, metrics and Prometheus on a separate port that only the monitoring network can reach.
+  server:
+    port: ${MANAGEMENT_PORT:9090}
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+server:
+  error:
+    include-message: never
+    include-stacktrace: never

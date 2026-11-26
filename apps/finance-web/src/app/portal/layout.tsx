@@ -1,0 +1,17 @@
+import type { Me } from "@pms/api-client";
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { AppShell } from "@/components/shell/app-shell";
+import { serverApi } from "@/server/api";
+import { getSession } from "@/server/session";
+
+export const metadata: Metadata = { title: { default: "Your account", template: "%s · Customer portal" } };
+
+/** The customer portal: for people whose sign-in is linked to one customer account. Staff are sent to the finance app. */
+export default async function PortalLayout({ children }: { children: React.ReactNode }) {
+  const session = await getSession();
+  if (!session) redirect("/api/auth/login?returnTo=/portal");
+  const me = await serverApi<Me>("/api/v1/me");
+  if (!(me.permissions ?? []).includes("PORTAL_SELF")) redirect((me.permissions ?? []).includes("FINANCE_VIEW") ? "/" : "/signed-out?error=no-access");
+  return <AppShell me={me} portal>{children}</AppShell>;
+}

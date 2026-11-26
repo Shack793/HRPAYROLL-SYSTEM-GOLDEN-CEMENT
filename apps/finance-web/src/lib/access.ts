@@ -1,0 +1,71 @@
+import type { Me } from "@pms/api-client";
+
+type Viewer = Pick<Me, "permissions" | "roles">;
+const REVIEW_ROLES = ["credit_controller", "finance_supervisor", "finance_manager"];
+export const REQUEST_PERMISSIONS = ["CREDIT_NOTE_REQUEST", "WRITE_OFF_REQUEST", "REFUND_REQUEST", "CREDIT_LIMITS_EDIT", "PRICING_EDIT", "RECEIPTS_REVERSE", "MANUAL_JOURNAL", "PAYABLES_EDIT", "PAYMENT_RUN", "PERIOD_CLOSE", "BUDGETS_EDIT", "CREDIT_CONTROL"];
+
+/** Visibility follows task permissions from /me, never the broad FINANCE_VIEW grant. */
+export const PAGE_ACCESS: Record<string, readonly string[]> = {
+  "/": ["COMMAND_CENTRE"],
+  "/approvals": ["APPROVAL_POLICIES_EDIT", ...REQUEST_PERMISSIONS],
+  "/reports": ["REPORTS_VIEW"],
+  "/billing/unbilled": ["BILLING_RUN"],
+  "/billing/runs": ["BILLING_RUN"],
+  "/billing/invoices": ["INVOICE_ISSUE", "DEBIT_NOTE_CREATE", "CREDIT_NOTE_REQUEST", "WRITE_OFF_REQUEST"],
+  "/billing/corrections": ["CREDIT_NOTE_REQUEST", "WRITE_OFF_REQUEST", "REFUND_REQUEST"],
+  "/receivables/receipts": ["RECEIPTS_RECORD", "RECEIPTS_REVERSE"],
+  "/receivables/allocation": ["ALLOCATE"],
+  "/customers": ["CUSTOMERS_EDIT", "CREDIT_CONTROL", "CREDIT_LIMITS_EDIT"],
+  "/credit": ["CREDIT_CONTROL", "CREDIT_LIMITS_EDIT"],
+  "/wallets": ["WALLETS_MANAGE"],
+  "/collections": ["COLLECTIONS_WORK"],
+  "/banking": ["BANK_RECONCILE"],
+  "/payables/suppliers": ["PAYABLES_EDIT"],
+  "/payables/bills": ["PAYABLES_EDIT"],
+  "/payables/runs": ["PAYMENT_RUN"],
+  "/ledger/journals": ["MANUAL_JOURNAL"],
+  "/ledger/trial-balance": ["MANUAL_JOURNAL", "PERIOD_CLOSE", "LEDGER_ADMIN"],
+  "/ledger/close": ["PERIOD_CLOSE"],
+  "/ledger/accounts": ["LEDGER_ADMIN"],
+  "/costing": ["COSTING_EDIT"],
+  "/budgets": ["BUDGETS_EDIT"],
+  "/pricing": ["PRICING_EDIT"],
+  "/staff": ["STAFF_MANAGE"],
+  "/settings": ["SETTINGS_EDIT"],
+  "/audit": ["AUDIT_VIEW"],
+  "/portal": ["PORTAL_SELF"],
+  // Everyone's own account page; customers have theirs at /portal/profile.
+  "/profile": ["FINANCE_VIEW"],
+};
+/** Pages that belong to the person rather than to a job: reachable, but never anyone's landing page. */
+const PERSONAL_PAGES = ["/profile"];
+
+const pagePaths = Object.keys(PAGE_ACCESS).sort((a, b) => b.length - a.length);
+
+export function canReviewRequest(me: Viewer, requiredRole: string | null | undefined): boolean {
+  if (!requiredRole) return false;
+  if (me.roles?.includes(requiredRole)) return true;
+  const ranks: Record<string, number> = { credit_controller: 1, finance_supervisor: 2, finance_manager: 3 };
+  return (me.roles ?? []).some(role => (ranks[role] ?? 0) > (ranks[requiredRole] ?? Infinity));
+}
+
+export function hasAnyPermission(me: Viewer, permissions: readonly string[]): boolean {
+  return permissions.some(permission => me.permissions?.includes(permission));
+}
+export function canReviewApprovals(me: Viewer): boolean {
+  return (me.roles ?? []).some(role => REVIEW_ROLES.includes(role));
+}
+export function canRequestApprovals(me: Viewer): boolean {
+  return hasAnyPermission(me, REQUEST_PERMISSIONS);
+}
+export function canAccessPage(me: Viewer, href: string): boolean {
+  const path = href.split(/[?#]/)[0];
+  const route = pagePaths.find(route => path === route || (route !== "/" && path.startsWith(`${route}/`)));
+  if (!route) return false;
+  if (route === "/approvals" && canReviewApprovals(me)) return true;
+  return hasAnyPermission(me, PAGE_ACCESS[route]);
+}
+export function homeFor(me: Viewer): string {
+  const preferred = ["/", "/receivables/receipts", "/reports", "/settings", ...Object.keys(PAGE_ACCESS)].filter((path) => !PERSONAL_PAGES.includes(path));
+  return preferred.find(path => canAccessPage(me, path)) ?? "/signed-out?error=no-access";
+}

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="UTF-8" />
+<title th:text="${cn.cn_no}">Credit note</title>
+<style th:replace="~{documents/_parts :: styles}"></style>
+</head>
+<body>
+<div th:replace="~{documents/_parts :: footer}"></div>
+<div th:replace="~{documents/_parts :: header(${title}, ${cn.cn_no})}"></div>
+
+<table class="boxes">
+  <tr>
+    <td style="padding-right: 6pt;">
+      <div class="box">
+        <div class="label">Credited to</div>
+        <div class="strong" th:text="${customer.name}">Customer</div>
+        <div class="muted" th:text="'Account ' + ${customer.code} + (${customer.tin} != null ? ' · TIN ' + ${customer.tin} : '')">Account</div>
+      </div>
+    </td>
+    <td style="padding-left: 6pt;">
+      <div class="box">
+        <table class="kv">
+          <tr><td class="k">Date</td><td th:text="${#temporals.format(cnDate, 'd MMMM yyyy')}">date</td></tr>
+          <tr><td class="k">Original invoice</td><td class="mono" th:text="${cn.invoice_no}">INV</td></tr>
+          <tr><td class="k">Invoice date</td><td th:text="${cn.invoice_date}">date</td></tr>
+          <tr><td class="k">Approved by</td><td th:text="${cn.decided_name}">name</td></tr>
+        </table>
+      </div>
+    </td>
+  </tr>
+</table>
+
+<div class="label">Reason</div>
+<div style="margin-bottom: 10pt;" th:text="${cn.reason}">reason</div>
+
+<table class="totals">
+  <tr><td style="width: 55%;"></td><td class="muted">Taxable value credited</td>
+      <td class="right mono" th:text="${#numbers.formatDecimal(cn.net_amount, 1, 'COMMA', 2, 'POINT')}">0.00</td></tr>
+  <tr th:each="t : ${taxes}"><td></td><td class="muted" th:text="${t.component}">VAT</td>
+      <td class="right mono" th:text="${t.amount}">0.00</td></tr>
+  <tr class="sum"><td></td><td>Total credited (GHS)</td>
+      <td class="right mono" th:text="${#numbers.formatDecimal(cn.total, 1, 'COMMA', 2, 'POINT')}">0.00</td></tr>
+</table>
+
+<div style="margin-top: 10pt;" th:if="${cn.kind == 'VOID'}"><span class="stamp void">Invoice voided</span></div>
+<div th:replace="~{documents/_parts :: verify('Scan the code to confirm this credit note is genuine.')}"></div>
+</body>
+</html>
