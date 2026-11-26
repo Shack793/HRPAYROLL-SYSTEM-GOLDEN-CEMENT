@@ -7,14 +7,17 @@ import { BrandLockup } from "@/components/brand";
 export const metadata: Metadata = { title: "Signed out" };
 
 const MESSAGES: Record<string, { title: string; body: string }> = {
+  "auth-unavailable": { title: "Sign-in is temporarily unavailable", body: "The secure sign-in service is not responding. Please try again shortly." },
   "no-access": { title: "No access to Finance", body: "You are signed in, but your account has no finance role. Ask the finance manager or IT to add one in Keycloak." },
   signin: { title: "Sign-in did not complete", body: "The sign-in was interrupted or took too long. Please try again." },
   expired: { title: "Your session ended", body: "For security, sessions end after a period without activity." },
 };
 
-export default async function SignedOut({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+export default async function SignedOut({ searchParams }: { searchParams: Promise<{ error?: string; returnTo?: string }> }) {
   // The inactivity sign-out leaves its reason in a short cookie (Keycloak returns here without a query).
-  const error = (await searchParams).error ?? (await cookies()).get("pms_signed_out")?.value;
+  const params = await searchParams;
+  const error = params.error ?? (await cookies()).get("pms_signed_out")?.value;
+  const returnTo = params.returnTo?.startsWith("/") && !params.returnTo.startsWith("//") ? params.returnTo : "/";
   const m = error ? MESSAGES[error] ?? MESSAGES.signin : null;
   return (
     <main className="auth-layout">
@@ -26,7 +29,7 @@ export default async function SignedOut({ searchParams }: { searchParams: Promis
           <h1 className="text-[clamp(32px,4vw,46px)] font-semibold leading-[1.1] tracking-[-.05em]">{m?.title ?? "Great work starts here."}</h1>
           <p className="mt-5 text-[15px] leading-7 text-muted">{m?.body ?? "A clearer view of your operations. A closer connection to your numbers. Sign in to bring it all together."}</p>
           {m ? <p role="alert" className="mt-5 rounded-xl border border-warn/20 bg-warn-soft p-4 text-sm text-warn">{error === "no-access" ? "Contact your administrator to request access." : "You can securely sign in again below."}</p> : null}
-          <Link href="/api/auth/login" className="auth-cta">Sign in to your workspace <span aria-hidden>↗</span></Link>
+          <Link href={error === "auth-unavailable" ? `/api/auth/login?returnTo=${encodeURIComponent(returnTo)}` : "/api/auth/login"} className="auth-cta">{error === "auth-unavailable" ? "Try signing in again" : "Sign in to your workspace"} <span aria-hidden>↗</span></Link>
           <div className="mt-6 flex items-center justify-center gap-2 text-xs text-faint"><LockKeyhole className="size-3.5" />Protected with your organisation’s single sign-on</div>
         </div>
         <footer className="flex justify-between gap-3"><span>Finance &amp; Billing · Golden Cement</span><span>Built for the way you work.</span></footer>

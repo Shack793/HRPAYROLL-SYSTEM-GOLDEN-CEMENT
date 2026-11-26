@@ -23,7 +23,17 @@ export async function GET(request: NextRequest) {
   const verifier = client.randomPKCECodeVerifier();
   const state = client.randomState();
   const nonce = client.randomNonce();
-  const url = client.buildAuthorizationUrl(await oidc(), {
+  let configuration: Awaited<ReturnType<typeof oidc>>;
+  try {
+    configuration = await oidc();
+  } catch {
+    console.error("Sign-in discovery is unavailable; check the authentication service.");
+    const retry = new URL("/signed-out", env.appUrl);
+    retry.searchParams.set("error", "auth-unavailable");
+    retry.searchParams.set("returnTo", returnTo);
+    return NextResponse.redirect(retry);
+  }
+  const url = client.buildAuthorizationUrl(configuration, {
     redirect_uri: redirectUri(),
     scope: "openid profile email",
     code_challenge: await client.calculatePKCECodeChallenge(verifier),

@@ -2,6 +2,9 @@
 
 import * as React from "react";
 import { cn } from "@pms/ui";
+import { version } from "../../package.json";
+
+const RELEASE = version.split(".").slice(0, 2).join(".");
 
 /*
  * Golden Cement: the calligraphic wordmark (Great Vibes script, Cinzel capitals, both SIL Open Font
@@ -76,7 +79,13 @@ export function BrandLockup({ product, className, markClassName }: { product: st
     <span className={cn("flex items-center gap-3", className)}>
       <Wordmark className={cn("w-[112px] text-ink", markClassName)} />
       <span className="h-9 w-px shrink-0 bg-border" aria-hidden />
-      <span className="max-w-[86px] text-[10.5px] font-medium uppercase leading-[1.4] tracking-[0.14em] text-faint">{product}</span>
+      <span className="flex min-w-0 flex-col items-start gap-2">
+        <span className="max-w-[86px] text-[10.5px] font-medium uppercase leading-[1.4] tracking-[0.14em] text-faint">{product}</span>
+        <span aria-label={`Version ${RELEASE}`} title={`Golden Cement · Version ${version}`}
+          className="inline-flex items-center gap-1.5 rounded-full border border-[var(--gold-3)] bg-surface-2 px-2 py-0.5 text-[10px] font-semibold leading-4 tracking-[0.08em] text-ink shadow-sm">
+          <span aria-hidden="true" className="size-1.5 rounded-full bg-[var(--gold-2)]" />v{RELEASE}
+        </span>
+      </span>
     </span>
   );
 }

@@ -8,14 +8,14 @@ import java.util.Set;
 
 /**
  * The permission matrix. Segregation of duties: administrators manage people, settings and policies
- * but do not post money; auditors and executives only read; customers see only their own account.
+ * but do not post money; executives manage settings and read financial data; customers see only their own account.
  */
 public final class RoleGrants {
 
     private static final Set<Permission> SUPERVISOR = EnumSet.of(
             FINANCE_VIEW, CUSTOMERS_EDIT, CREDIT_LIMITS_EDIT, PRICING_EDIT, RECEIPTS_REVERSE, CREDIT_CONTROL,
-            WALLETS_MANAGE, COLLECTIONS_WORK, PERIOD_CLOSE, SETTINGS_EDIT, REPORTS_VIEW, EXPORTS, AUDIT_VIEW,
-            COMMAND_CENTRE, COSTING_EDIT, BUDGETS_EDIT);
+            WALLETS_MANAGE, COLLECTIONS_WORK, PERIOD_CLOSE, REPORTS_VIEW, EXPORTS, AUDIT_VIEW,
+            COMMAND_CENTRE, COSTING_EDIT, BUDGETS_EDIT, EXECUTIVE_VIEW, EXECUTIVE_MANAGE);
 
     private static final Map<String, Set<Permission>> GRANTS = Map.of(
             Roles.FINANCE_OFFICER, EnumSet.of(
@@ -30,7 +30,7 @@ public final class RoleGrants {
             Roles.FINANCE_SUPERVISOR, SUPERVISOR,
             Roles.FINANCE_MANAGER, union(SUPERVISOR, EnumSet.of(APPROVAL_POLICIES_EDIT, LEDGER_ADMIN)),
             Roles.AUDITOR, EnumSet.of(FINANCE_VIEW, REPORTS_VIEW, EXPORTS, AUDIT_VIEW),
-            Roles.EXECUTIVE, EnumSet.of(FINANCE_VIEW, REPORTS_VIEW, COMMAND_CENTRE),
+            Roles.EXECUTIVE, EnumSet.of(FINANCE_VIEW, REPORTS_VIEW, COMMAND_CENTRE, EXECUTIVE_VIEW, SETTINGS_EDIT),
             Roles.CUSTOMER, EnumSet.of(PORTAL_SELF),
             Roles.SYSTEM_ADMIN, EnumSet.of(FINANCE_VIEW, SETTINGS_EDIT, APPROVAL_POLICIES_EDIT, LEDGER_ADMIN, AUDIT_VIEW, STAFF_MANAGE));
 

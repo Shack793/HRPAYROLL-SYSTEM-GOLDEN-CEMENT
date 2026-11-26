@@ -1,3 +1,7 @@
+# Golden Cement · Version 1.0
+
+Release **1.0.0** brings together the finance workspace, Executive cockpit, customer portal, role-based access, and live operations experience.
+
 # Golden Cement · Finance & Billing
 
 The finance module of the cement plant's production management system (Ghana). It bills every delivery that crosses the weighbridge, collects and allocates payments, controls credit at dispatch, runs prepaid wallets, reconciles bank and mobile money statements, pays suppliers, keeps the general ledger, costs production, tracks budgets and produces the statutory and management reports. Other modules (inventory and weighbridge, sales, payments, products) integrate through a documented API and events.
@@ -11,6 +15,12 @@ Integrating another module? Start with **[docs/integration.md](docs/integration.
 ## Run it locally
 
 You need Java 25, Node 22 or later, PostgreSQL 16 or later (`initdb`, `pg_ctl` on the path) and `curl`/`unzip`. Docker is not required; if you prefer it, see [With Docker](#with-docker).
+
+For an already installed local workspace, `npm run dev:stack` starts PostgreSQL, Mailpit, Keycloak,
+the API and the web app, waiting until each is ready. It reuses healthy services and never resets
+the databases or realm. Use `npm run dev:status` to check them; startup logs are in `.local/dev-*.log`.
+`npm run dev` on its own starts only the web app. Prefix the stack command with
+`FINANCE_LIVE_TRAFFIC=true` if you also want generated demo activity.
 
 ```bash
 # 1. Database (cluster in .local/pgdata on port 55432; creates the finance, finance_test and keycloak databases)
@@ -46,7 +56,7 @@ second factor is asked for (step-up before an approval, or always when `FINANCE_
 | `supervisor` (Akua Mensah) | Finance supervisor | Approves credit notes, refunds, journals; closes months |
 | `manager` (Esi Adjei) | Finance manager | Everything above, approval rules, budgets, write-offs, period reopen |
 | `auditor` (Nana Ofori) | Auditor | Read-only, audit trail and exports |
-| `executive` (Kojo Darko) | Executive | Command centre and reports |
+| `executive` (Kojo Darko) | Executive | Chairman cockpit, sourced insights, cash scenarios, board view and PDF packs |
 | `sysadmin` (Ama Badu) | System administrator | Settings, chart of accounts, approval rules |
 | `portal` (Dede Tetteh) | Customer of Tema Depot Distributors | The customer portal only |
 
@@ -153,3 +163,28 @@ go-live checklist in **[docs/security/README.md](docs/security/README.md)**; the
 ## Licences
 
 Geist and Geist Mono fonts (used in the app and embedded in PDFs) are under the SIL Open Font License 1.1. Other dependencies are under their own open-source licences (Apache 2.0, MIT).
+
+### Executive cockpit
+
+Open `/executive` for the Chairman's overview, a calculated briefing, dispatch-to-cash evidence,
+13-week cash scenarios, an exception review queue, customer contribution and credit exposure,
+board presentation mode, a downloadable PDF board pack, and supported financial Q&A.
+
+- `executive` lands directly in the cockpit and can inspect sources and download its board pack.
+- `manager` and `supervisor` have **Executive cockpit** in the sidebar and can take ownership of
+  exceptions, set due dates and record next actions. Review updates are audited; they never settle
+  invoices or hide still-active financial exceptions.
+- Other staff and customer accounts have no cockpit navigation or API access. All demo passwords
+  remain `Cement@2026!` (never use the demo credentials in production).
+
+Revenue targets come from the latest approved monthly budget. Gross contribution is posted net
+revenue less recorded standard cost of sales; incomplete costs are flagged. Forecasts start with
+current GHS cash/bank/MoMo ledger balances and use open invoices and posted supplier bills, with
+explicit collection-rate and delay assumptions. Future sales, payroll, taxes and unrecorded
+obligations are excluded. Operational exceptions and balances are current; period metrics use the
+chosen dates. Source drawers show up to 100 records, customer analysis up to 100 customers, and
+exception queues are capped by category. The board PDF states its own row limits.
+
+**Ask Golden Cement** uses bounded, calculated question matching with sources and dates. It has no
+external AI dependency, does not transmit financial data to an AI provider, and explicitly declines
+unsupported questions. It is not a general-purpose forecasting or conversational model.

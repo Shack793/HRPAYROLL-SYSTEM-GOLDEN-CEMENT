@@ -49,6 +49,7 @@ export default function CommandCentre() {
         </div>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-4 max-sm:w-full max-sm:justify-start">
           <div className="flex flex-wrap gap-2">
+          {can("EXECUTIVE_VIEW") ? <Link href="/executive" className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-[13px] font-semibold text-accent hover:bg-accent-soft">Executive cockpit<ArrowRight className="size-4" /></Link> : null}
           {can("RECEIPTS_RECORD") ? <Button onClick={() => router.push("/receivables/receipts?new=1")}><Receipt />Record receipt</Button> : null}
           {can("BILLING_RUN") ? <Button variant="primary" onClick={() => router.push("/billing/runs?new=1")}><Plus />Billing run</Button> : null}
           </div>

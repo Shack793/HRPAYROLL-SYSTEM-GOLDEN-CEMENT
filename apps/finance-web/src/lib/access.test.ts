@@ -4,6 +4,14 @@ import { canAccessPage, canReviewRequest, homeFor } from "./access";
 const viewer = (permissions: string[], roles: string[] = []) => ({ permissions, roles });
 
 describe("role-scoped workspace access", () => {
+  it("keeps executive intelligence behind its own permission and gives executives their cockpit landing page", () => {
+    expect(canAccessPage(viewer(["FINANCE_VIEW", "REPORTS_VIEW", "COMMAND_CENTRE"]), "/executive")).toBe(false);
+    const executive = viewer(["FINANCE_VIEW", "EXECUTIVE_VIEW", "COMMAND_CENTRE"], ["executive"]);
+    expect(canAccessPage(executive, "/executive")).toBe(true);
+    expect(homeFor(executive)).toBe("/executive");
+    expect(canAccessPage(executive, "/billing/invoices")).toBe(false);
+    expect(canAccessPage(viewer(["PORTAL_SELF"]), "/executive")).toBe(false);
+  });
   it("does not treat FINANCE_VIEW as permission to use every module", () => {
     const me = viewer(["FINANCE_VIEW", "RECEIPTS_RECORD", "ALLOCATE"]);
     expect(homeFor(me)).toBe("/receivables/receipts");

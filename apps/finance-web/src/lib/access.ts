@@ -7,6 +7,7 @@ export const REQUEST_PERMISSIONS = ["CREDIT_NOTE_REQUEST", "WRITE_OFF_REQUEST", 
 /** Visibility follows task permissions from /me, never the broad FINANCE_VIEW grant. */
 export const PAGE_ACCESS: Record<string, readonly string[]> = {
   "/": ["COMMAND_CENTRE"],
+  "/executive": ["EXECUTIVE_VIEW"],
   "/approvals": ["APPROVAL_POLICIES_EDIT", ...REQUEST_PERMISSIONS],
   "/reports": ["REPORTS_VIEW"],
   "/billing/unbilled": ["BILLING_RUN"],
@@ -66,6 +67,7 @@ export function canAccessPage(me: Viewer, href: string): boolean {
   return hasAnyPermission(me, PAGE_ACCESS[route]);
 }
 export function homeFor(me: Viewer): string {
+  if (me.roles?.includes("executive") && canAccessPage(me, "/executive")) return "/executive";
   const preferred = ["/", "/receivables/receipts", "/reports", "/settings", ...Object.keys(PAGE_ACCESS)].filter((path) => !PERSONAL_PAGES.includes(path));
   return preferred.find(path => canAccessPage(me, path)) ?? "/signed-out?error=no-access";
 }

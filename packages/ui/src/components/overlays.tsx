@@ -40,15 +40,16 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
 
 /* ------------------------------------------------------------------ Sheet (side panel over the list) */
 
-export function Sheet({ open, onOpenChange, title, subtitle, actions, children, width = "max-w-2xl", className }: {
+export function Sheet({ open, onOpenChange, title, subtitle, actions, children, width = "max-w-2xl", className, onCloseAutoFocus }: {
   open: boolean; onOpenChange: (open: boolean) => void; title: React.ReactNode; subtitle?: React.ReactNode;
   actions?: React.ReactNode; children: React.ReactNode; width?: string; className?: string;
+  onCloseAutoFocus?: (event: Event) => void;
 }) {
   return (
     <D.Root open={open} onOpenChange={onOpenChange}>
       <D.Portal>
         <D.Overlay style={{ zIndex: LAYERS.modal }} className="fixed inset-0 z-50 bg-[rgba(9,13,19,.32)] data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0" />
-        <D.Content style={{ zIndex: LAYERS.modal }}
+        <D.Content onCloseAutoFocus={onCloseAutoFocus} style={{ zIndex: LAYERS.modal }}
           className={cn(
             "fixed inset-y-0 right-0 z-50 flex w-full flex-col border-l border-border bg-bg shadow-pop outline-none",
             "data-[state=open]:animate-in data-[state=open]:slide-in-from-right data-[state=open]:duration-300 data-[state=closed]:animate-out data-[state=closed]:slide-out-to-right data-[state=closed]:duration-200",

@@ -81,7 +81,7 @@ function Shell({ me, children, portal = false }: { me: Me; children: React.React
     { href: "/portal?tab=payments", label: "Payments", icon: <Receipt /> },
     { href: "/portal?tab=statement", label: "Statement", icon: <FileText /> },
   ] }];
-  const groups = portal ? portalNav : NAV.map((g) => ({ ...g, items: g.items.filter((i) => canAccessPage(me, i.href)) })).filter((g) => g.items.length);
+  const groups = portal ? portalNav : NAV.map((g) => ({ ...g, items: g.items.filter((i) => canAccessPage(me, i.href) && !(i.href === "/" && me.roles?.includes("executive"))) })).filter((g) => g.items.length);
 
   const commandItems: CommandItem[] = [
     ...groups.flatMap((g) => g.items.map((i) => ({ id: `nav:${i.href}`, group: "Go to", label: i.label, hint: g.label, icon: i.icon, onSelect: () => router.push(i.href) }))),

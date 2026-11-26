@@ -1,8 +1,8 @@
 "use client";
 
 import type { SettingView } from "@pms/api-client";
-import { Badge, Button, Card, cn, dateTime, Field, humanize, Input, NativeSelect, PageHeader, Segmented, Skeleton, StatusBadge, EmptyState } from "@pms/ui";
-import { Check, RotateCcw, Send } from "lucide-react";
+import { Badge, Button, Card, cn, dateTime, Field, humanize, Input, NativeSelect, PageHeader, Segmented, Skeleton, StatusBadge, EmptyState, Sheet } from "@pms/ui";
+import { Check, ChevronRight, Mail, MessageSquare, RotateCcw, Send } from "lucide-react";
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
 import { MiniTable, matchesQuery, SearchBox, Toolbar } from "@/components/toolbar";
@@ -77,9 +77,13 @@ function SettingRow({ s }: { s: SettingView }) {
 }
 
 function OutboxView() {
+  const can = useCan();
+  const [selected, setSelected] = React.useState<Outbox | null>(null);
+  const messageTrigger = React.useRef<HTMLButtonElement | null>(null);
   const [status, setStatus] = React.useState("");
   const [q, setQ] = React.useState("");
   const { data } = useApi<Paged<Outbox>>("/api/v1/notifications/outbox", { status, size: 100 });
+  const message = data?.items.find(o => o.id === selected?.id) ?? selected;
   const retry = useAction((id: string) => api(`/api/v1/notifications/outbox/${id}/retry`, { method: "POST" }), { success: "Queued again", invalidate: ["/api/v1/notifications"] });
   return (
     <div className="grid gap-4">
@@ -88,11 +92,39 @@ function OutboxView() {
       <p className="text-[12.5px] text-muted">Configure a gateway to send queued messages.</p>
       <MiniTable rows={(data?.items ?? []).filter((o) => matchesQuery(q, o.recipient, o.subject, o.body, o.channel))} cols={[
         { h: "To", c: (o) => <div><p className="font-medium">{o.recipient}</p><p className="text-[11.5px] text-faint">{o.channel}</p></div> },
-        { h: "Message", c: (o) => <p className="max-w-[520px] truncate text-muted" title={o.body}>{o.subject ? `${o.subject}: ` : ""}{o.body}</p> },
+        { h: "Message", c: (o) => <button type="button" onClick={event => { messageTrigger.current = event.currentTarget; setSelected(o); }} aria-label={`Read message to ${o.recipient}`} aria-haspopup="dialog"
+          className="group flex w-full max-w-[520px] items-center gap-3 rounded-lg px-2 py-1 text-left transition-colors hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+          <span className="min-w-0 flex-1 truncate text-muted group-hover:text-ink">{o.subject ? `${o.subject}: ` : ""}{o.body}</span>
+          <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-accent transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" />
+        </button> },
         { h: "When", c: (o) => <span className="text-muted">{dateTime(o.sentAt ?? o.createdAt)}</span> },
         { h: "Status", c: (o) => <span title={o.lastError ?? undefined}><StatusBadge status={o.status} /></span> },
-        { h: "", c: (o) => o.status === "FAILED" ? <Button size="sm" variant="ghost" onClick={() => retry.mutate(o.id)}><Send />Retry</Button> : null },
+        { h: "", c: (o) => o.status === "FAILED" && can("SETTINGS_EDIT") ? <Button size="sm" variant="ghost" loading={retry.isPending} onClick={() => retry.mutate(o.id)}><Send />Retry</Button> : null },
       ]} />
+      <Sheet open={!!message} onOpenChange={open => { if (!open) setSelected(null); }} title="Message details" subtitle={message?.channel === "EMAIL" ? "Email" : "SMS"} className="message-sheet" onCloseAutoFocus={event => { event.preventDefault(); messageTrigger.current?.focus(); }}>
+        {message ? <div className="grid min-w-0 gap-5">
+          <Card className="min-w-0 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span className="flex size-11 items-center justify-center rounded-xl bg-accent-soft text-accent" aria-hidden="true">{message.channel === "EMAIL" ? <Mail className="size-5" /> : <MessageSquare className="size-5" />}</span>
+              <StatusBadge status={message.status} />
+            </div>
+            <p className="mt-4 text-[11px] font-semibold uppercase tracking-wider text-faint">To</p>
+            <p className="mt-1 text-[15px] font-semibold text-ink [overflow-wrap:anywhere]">{message.recipient}</p>
+            <dl className="mt-5 grid grid-cols-1 gap-4 border-t border-border pt-4 text-[13px] sm:grid-cols-2">
+              <div><dt className="text-muted">Created</dt><dd className="mt-1 font-medium text-ink">{dateTime(message.createdAt)}</dd></div>
+              <div><dt className="text-muted">Sent</dt><dd className="mt-1 font-medium text-ink">{message.sentAt ? dateTime(message.sentAt) : "Not sent yet"}</dd></div>
+              <div><dt className="text-muted">Delivery attempts</dt><dd className="mt-1 font-medium text-ink">{message.attempts}</dd></div>
+              {message.relatedType ? <div><dt className="text-muted">Related to</dt><dd className="mt-1 font-medium text-ink [overflow-wrap:anywhere]">{humanize(message.relatedType)}</dd></div> : null}
+            </dl>
+          </Card>
+          <Card className="min-w-0 p-5">
+            <h2 className="border-b border-border pb-4 text-[17px] font-semibold leading-relaxed text-ink [overflow-wrap:anywhere]">{message.subject || "Message"}</h2>
+            <div data-testid="message-body" className="pt-4 whitespace-pre-wrap text-[14px] leading-7 text-fg [overflow-wrap:anywhere]">{message.body}</div>
+          </Card>
+          {message.lastError ? <Card className="min-w-0 p-5"><h2 className="text-[13px] font-semibold text-ink">Delivery issue</h2><p className="mt-2 whitespace-pre-wrap text-[13px] leading-relaxed text-muted [overflow-wrap:anywhere]">{message.lastError}</p></Card> : null}
+          {message.status === "FAILED" && can("SETTINGS_EDIT") ? <div className="flex justify-end"><Button loading={retry.isPending} onClick={() => retry.mutate(message.id)}><Send />Retry delivery</Button></div> : null}
+        </div> : null}
+      </Sheet>
     </div>
   );
 }

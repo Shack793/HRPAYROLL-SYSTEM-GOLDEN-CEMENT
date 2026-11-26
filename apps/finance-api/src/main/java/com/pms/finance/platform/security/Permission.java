@@ -33,6 +33,8 @@ public enum Permission {
     EXPORTS,
     AUDIT_VIEW,
     COMMAND_CENTRE,
+    EXECUTIVE_VIEW,
+    EXECUTIVE_MANAGE,
     PAYABLES_EDIT,
     PAYMENT_RUN,
     COSTING_EDIT,

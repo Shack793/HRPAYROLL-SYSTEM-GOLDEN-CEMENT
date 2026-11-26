@@ -3,12 +3,12 @@ import { expect, test } from "@playwright/test";
 // Expectations are independent of the UI policy: these are the roles' actual jobs.
 const accounts = [
   { user: "cashier", home: "/receivables/receipts", routes: ["/receivables/receipts", "/receivables/allocation"] },
-  { user: "executive", home: "/", routes: ["/", "/reports"] },
+  { user: "executive", home: "/executive", routes: ["/executive", "/reports", "/settings"] },
   { user: "auditor", home: "/reports", routes: ["/reports", "/audit"] },
   { user: "sysadmin", home: "/settings", routes: ["/approvals", "/ledger/trial-balance", "/ledger/accounts", "/staff", "/settings", "/audit"] },
   { user: "credit", home: "/", routes: ["/", "/approvals", "/reports", "/customers", "/credit", "/wallets", "/collections"] },
-  { user: "supervisor", home: "/", routes: ["/", "/approvals", "/reports", "/receivables/receipts", "/customers", "/credit", "/wallets", "/collections", "/ledger/trial-balance", "/ledger/close", "/costing", "/budgets", "/pricing", "/settings", "/audit"] },
-  { user: "manager", home: "/", routes: ["/", "/approvals", "/reports", "/receivables/receipts", "/customers", "/credit", "/wallets", "/collections", "/ledger/trial-balance", "/ledger/close", "/ledger/accounts", "/costing", "/budgets", "/pricing", "/settings", "/audit"] },
+  { user: "supervisor", home: "/", routes: ["/", "/executive", "/approvals", "/reports", "/receivables/receipts", "/customers", "/credit", "/wallets", "/collections", "/ledger/trial-balance", "/ledger/close", "/costing", "/budgets", "/pricing", "/audit"] },
+  { user: "manager", home: "/", routes: ["/", "/executive", "/approvals", "/reports", "/receivables/receipts", "/customers", "/credit", "/wallets", "/collections", "/ledger/trial-balance", "/ledger/close", "/ledger/accounts", "/costing", "/budgets", "/pricing", "/audit"] },
   { user: "officer", home: "/", routes: ["/", "/approvals", "/reports", "/billing/unbilled", "/billing/runs", "/billing/invoices", "/billing/corrections", "/receivables/receipts", "/receivables/allocation", "/customers", "/wallets", "/collections", "/banking", "/payables/suppliers", "/payables/bills", "/payables/runs", "/ledger/journals", "/ledger/trial-balance"] },
 ];
 

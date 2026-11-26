@@ -12,6 +12,7 @@ export const NAV: NavGroup[] = [
     label: "Overview",
     items: [
       { href: "/", label: "Command centre", icon: <LayoutDashboard /> },
+      { href: "/executive", label: "Executive cockpit", icon: <Gauge /> },
       { href: "/approvals", label: "Approvals", icon: <Inbox />, badge: "approvals" },
       { href: "/reports", label: "Reports", icon: <ChartColumn /> },
     ],
