@@ -1,10 +1,18 @@
 import {
-  BookOpen, Building, CalendarCheck, ChartColumn, ClipboardCheck, Coins, Factory, FileText, Gauge, HandCoins, Inbox, Landmark,
-  LayoutDashboard, ListChecks, PiggyBank, Receipt, Scale, ScrollText, Settings, ShieldCheck, Tags, Truck, Undo2, UserCog, Users, Wallet,
+  BellRing, BookOpen, Building, CalendarCheck, ChartColumn, ClipboardCheck, Coins, Factory, FileText, Gauge, HandCoins, Inbox, Landmark,
+  LayoutDashboard, ListChecks, MessageSquareWarning, PackageSearch, PiggyBank, Receipt, Scale, ScrollText, Settings, ShieldCheck, Store, Sun,
+  Tags, Target, Truck, Undo2, UserCog, UserPlus, Users, Wallet, Warehouse,
 } from "lucide-react";
 import type * as React from "react";
 
-export type NavItem = { href: string; label: string; icon: React.ReactNode; badge?: "approvals" | "unbilled" | "bank" };
+export type NavItem = {
+  href: string; label: string; icon: React.ReactNode;
+  badge?: "approvals" | "unbilled" | "bank" | "orders" | "held" | "claims" | "applications" | "notices" | "needs";
+  /** Shown in the menu only to people with one of these permissions (the page itself may admit more). */
+  menuFor?: string[];
+  /** Hidden from the menu for people with one of these permissions. */
+  menuHiddenFor?: string[];
+};
 export type NavGroup = { label: string; items: NavItem[] };
 
 export const NAV: NavGroup[] = [
@@ -15,6 +23,21 @@ export const NAV: NavGroup[] = [
       { href: "/executive", label: "Executive cockpit", icon: <Gauge /> },
       { href: "/approvals", label: "Approvals", icon: <Inbox />, badge: "approvals" },
       { href: "/reports", label: "Reports", icon: <ChartColumn /> },
+    ],
+  },
+  {
+    label: "Sales",
+    items: [
+      { href: "/sales/intelligence", label: "Sales intelligence", icon: <Target /> },
+      { href: "/sales/approvals", label: "Order approvals", icon: <ClipboardCheck />, badge: "orders", menuFor: ["SALES_APPROVE"] },
+      { href: "/sales/day", label: "My day", icon: <Sun />, menuHiddenFor: ["SALES_APPROVE"] },
+      { href: "/sales", label: "Sales overview", icon: <Gauge /> },
+      { href: "/sales/orders", label: "Orders", icon: <PackageSearch /> },
+      { href: "/sales/plan", label: "Loading plan", icon: <Warehouse />, badge: "held" },
+      { href: "/sales/distributors", label: "Distributors", icon: <Store /> },
+      { href: "/sales/claims", label: "Claims", icon: <MessageSquareWarning />, badge: "claims" },
+      { href: "/sales/applications", label: "New distributors", icon: <UserPlus />, badge: "applications" },
+      { href: "/sales/team", label: "Team and targets", icon: <Target /> },
     ],
   },
   {
@@ -31,7 +54,8 @@ export const NAV: NavGroup[] = [
     items: [
       { href: "/receivables/receipts", label: "Receipts", icon: <Receipt /> },
       { href: "/receivables/allocation", label: "Cash allocation", icon: <HandCoins /> },
-      { href: "/customers", label: "Customers", icon: <Users /> },
+      { href: "/customers", label: "Distributor accounts", icon: <Users /> },
+      { href: "/receivables/notices", label: "Payment notices", icon: <BellRing />, badge: "notices" },
       { href: "/credit", label: "Credit control", icon: <ShieldCheck /> },
       { href: "/wallets", label: "Prepaid wallets", icon: <Wallet /> },
       { href: "/collections", label: "Collections", icon: <Coins /> },

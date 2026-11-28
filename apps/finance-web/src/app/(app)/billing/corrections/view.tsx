@@ -39,7 +39,7 @@ export default function CorrectionsPage() {
     const decided: ColumnDef<Row, unknown> = { id: "decided", header: "Decided", cell: ({ row: { original: r } }) => r.decided_name
       ? <div><p className="text-fg">{r.decided_name}</p><p className="text-[11.5px] text-faint">{dateTime(r.decided_at)}</p></div>
       : <Link href="/approvals" onClick={linkStop} className="text-[12.5px] text-accent hover:underline">Awaiting approval</Link> };
-    const customer: ColumnDef<Row, unknown> = { accessorKey: "customer_name", header: "Customer", cell: ({ row: { original: r } }) => (
+    const customer: ColumnDef<Row, unknown> = { accessorKey: "customer_name", header: "Distributor", cell: ({ row: { original: r } }) => (
       <Link textOnly href={`/customers/${r.customer_id}`} onClick={linkStop} className="font-medium text-fg hover:text-accent">{r.customer_name}</Link>
     ) };
     const inv: ColumnDef<Row, unknown> = { accessorKey: "invoice_no", header: "Invoice", cell: ({ row: { original: r } }) => (
@@ -77,7 +77,7 @@ export default function CorrectionsPage() {
           {can("CREDIT_NOTE_REQUEST") ? <Button variant="primary" onClick={() => setPick("credit")}><Plus />Credit note</Button> : null}
         </div>} />
       <div className="mb-4 flex flex-wrap items-center gap-2.5">
-        <SearchBox value={q} onChange={(v) => setQ(v || null)} placeholder="Number, customer, invoice or reason" />
+        <SearchBox value={q} onChange={(v) => setQ(v || null)} placeholder="Number, distributor, invoice or reason" />
         <Segmented value={tab as Tab} onChange={(v) => { setTab(v); setStatus(null); }} options={[
           { value: "credit-notes", label: "Credit notes" }, { value: "write-offs", label: "Write-offs" }, { value: "refunds", label: "Refunds" },
         ]} />
@@ -113,7 +113,7 @@ function InvoiceFinder({ open, title, onClose, onPick }: {
       <div className="grid gap-3">
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-faint" />
-          <Input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Invoice number or customer" className="pl-9" />
+          <Input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Invoice number or distributor" className="pl-9" />
         </div>
         <div className="grid gap-1">
           {items.map((i) => (
@@ -145,11 +145,11 @@ function RefundDialog({ open, onClose }: { open: boolean; onClose: () => void })
   });
   const available = toNumber(credit.data?.credit);
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()} title="Refund a customer" 
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()} title="Refund a distributor" 
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" loading={m.isPending}
         disabled={!customer || toNumber(amount) <= 0 || toNumber(amount) > available + 0.001 || !account.trim() || reason.trim().length < 5} onClick={() => m.mutate(undefined)}>Send for approval</Button></>}>
       <div className="grid gap-4">
-        <Field label="Customer"><CustomerPicker value={customer} onChange={setCustomer} autoFocus /></Field>
+        <Field label="Distributor"><CustomerPicker value={customer} onChange={setCustomer} autoFocus /></Field>
         {customer ? <p className="-mt-2 text-[12.5px] text-muted">Credit available to refund: <span className="font-semibold text-fg tabular">{money(available)}</span></p> : null}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Amount"><MoneyInput id="rf-amount" value={amount} onChange={setAmount} /></Field>
@@ -161,7 +161,7 @@ function RefundDialog({ open, onClose }: { open: boolean; onClose: () => void })
             <Input value={account} onChange={(e) => setAccount(e.target.value)} className="font-mono" placeholder={method === "BANK_TRANSFER" ? "Bank, branch and account" : "+233 …"} />
           </Field>
         </div>
-        <Field label="Reason"><Textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Customer closing its yard; refund the unused prepaid balance" /></Field>
+        <Field label="Reason"><Textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Distributor closing its yard; refund the unused prepaid balance" /></Field>
       </div>
     </Dialog>
   );

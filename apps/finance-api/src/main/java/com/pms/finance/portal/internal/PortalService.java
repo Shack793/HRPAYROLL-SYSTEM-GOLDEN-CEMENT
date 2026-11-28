@@ -163,7 +163,7 @@ public class PortalService {
                 .param("to", sentTo).param("d", valid).param("by", u.id()).param("name", u.label()).update();
         audit.record("portal.link_created", "customer", customerId, null, Map.of("sentTo", String.valueOf(sentTo), "days", valid));
         return Map.of("id", id, "url", properties.publicBaseUrl() + "/account/" + secret, "expiresInDays", valid,
-                "note", "This link is shown once. Anyone with it can read this customer's account.");
+                "note", "This link is shown once. Anyone with it can read this distributor's account.");
     }
 
     public List<Map<String, Object>> links(UUID customerId) {
@@ -199,12 +199,12 @@ public class PortalService {
     static UUID me() {
         UUID id = CurrentUserProvider.current().customerId();
         if (id == null) {
-            throw new BusinessRuleException("NO_CUSTOMER", "Your sign-in is not linked to a customer account. Contact the finance office.");
+            throw new BusinessRuleException("NO_CUSTOMER", "Your sign-in is not linked to a distributor account. Contact the finance office.");
         }
         return id;
     }
 
-    @Tag(name = "Customer portal")
+    @Tag(name = "Distributor portal")
     @RestController
     @PreAuthorize("hasAuthority('PERM_PORTAL_SELF')")
     static class PortalController {
@@ -258,7 +258,7 @@ public class PortalService {
         }
     }
 
-    @Tag(name = "Customer portal")
+    @Tag(name = "Distributor portal")
     @RestController
     static class AccessLinkController {
 

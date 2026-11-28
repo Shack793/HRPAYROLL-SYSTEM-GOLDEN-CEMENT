@@ -69,7 +69,7 @@ def main():
     subprocess.run(["bash", "scripts/dev-postgres.sh"], cwd=ROOT, check=True)
     for service in SERVICES:
         ensure(*service)
-    print("Golden Cement is ready at http://localhost:3000", flush=True)
+    print("Golden Cement Ghana Ltd. finance is ready at http://localhost:3000", flush=True)
     return 0
 
 

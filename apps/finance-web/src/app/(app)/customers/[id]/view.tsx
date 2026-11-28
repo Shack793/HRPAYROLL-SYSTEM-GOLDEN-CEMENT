@@ -56,7 +56,7 @@ export default function CustomerPage() {
   return (
     <div className="grid gap-6">
       <div>
-        <Link href="/customers" className="mb-3 inline-flex items-center gap-1 text-[13px] text-muted hover:text-fg"><ChevronLeft className="size-4" />Customers</Link>
+        <Link href="/customers" className="mb-3 inline-flex items-center gap-1 text-[13px] text-muted hover:text-fg"><ChevronLeft className="size-4" />Distributor accounts</Link>
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0">
             <p className="mb-1 font-mono text-[12px] text-faint">{c.code}{c.tin ? ` · TIN ${c.tin}` : ""}</p>
@@ -304,7 +304,7 @@ function LinkDialog({ open, onClose, id, email }: { open: boolean; onClose: () =
         </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-[1fr_140px]">
-          <Field label="Sent to"><Input value={sentTo} onChange={(e) => setSentTo(e.target.value)} placeholder="accounts@customer.com.gh" /></Field>
+          <Field label="Sent to"><Input value={sentTo} onChange={(e) => setSentTo(e.target.value)} placeholder="accounts@distributor.com.gh" /></Field>
           <Field label="Valid for"><select value={days} onChange={(e) => setDays(e.target.value)} className="h-10 w-full rounded-lg border border-border bg-surface px-3 text-[14px]">
             {["7", "30", "90"].map((d) => <option key={d} value={d}>{d} days</option>)}
           </select></Field>

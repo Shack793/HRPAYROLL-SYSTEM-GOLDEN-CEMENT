@@ -36,6 +36,9 @@ interface IdentityDirectory {
 
     void setPassword(String id, String password, boolean temporary);
 
+    /** E-mails the person a link to complete {@code actions} (for example choose a password). */
+    void sendActionsEmail(String id, List<String> actions, int lifespanSeconds);
+
     List<Credential> credentials(String id);
 
     void deleteCredential(String id, String credentialId);

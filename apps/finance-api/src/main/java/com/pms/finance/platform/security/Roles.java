@@ -14,11 +14,21 @@ public final class Roles {
     public static final String FINANCE_MANAGER = "finance_manager";
     public static final String AUDITOR = "auditor";
     public static final String EXECUTIVE = "executive";
+    /** A distributor's own sign-in: the distributor portal for one account. */
+    public static final String DISTRIBUTOR = "distributor";
+    /** What distributor sign-ins were called before November 2026; still honoured, never given. */
     public static final String CUSTOMER = "customer";
+    public static final String SALES_MANAGER = "sales_manager";
+    public static final String SALES_OFFICER = "sales_officer";
     public static final String SYSTEM_ADMIN = "system_admin";
 
     public static final List<String> ALL = List.of(FINANCE_OFFICER, CASHIER, CREDIT_CONTROLLER, FINANCE_SUPERVISOR,
-            FINANCE_MANAGER, AUDITOR, EXECUTIVE, CUSTOMER, SYSTEM_ADMIN);
+            FINANCE_MANAGER, AUDITOR, EXECUTIVE, SALES_MANAGER, SALES_OFFICER, DISTRIBUTOR, SYSTEM_ADMIN);
+
+    /** A distributor sign-in, under the current or the former role name. */
+    public static boolean isDistributor(String role) {
+        return DISTRIBUTOR.equals(role) || CUSTOMER.equals(role);
+    }
 
     /** Approver seniority: a policy that needs a supervisor can also be decided by a manager. */
     private static final Map<String, Integer> APPROVER_RANK = Map.of(

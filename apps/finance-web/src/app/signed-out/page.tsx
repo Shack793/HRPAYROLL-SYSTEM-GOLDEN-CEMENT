@@ -32,7 +32,7 @@ export default async function SignedOut({ searchParams }: { searchParams: Promis
           <Link href={error === "auth-unavailable" ? `/api/auth/login?returnTo=${encodeURIComponent(returnTo)}` : "/api/auth/login"} className="auth-cta">{error === "auth-unavailable" ? "Try signing in again" : "Sign in to your workspace"} <span aria-hidden>↗</span></Link>
           <div className="mt-6 flex items-center justify-center gap-2 text-xs text-faint"><LockKeyhole className="size-3.5" />Protected with your organisation’s single sign-on</div>
         </div>
-        <footer className="flex justify-between gap-3"><span>Finance &amp; Billing · Golden Cement</span><span>Built for the way you work.</span></footer>
+        <footer className="flex justify-between gap-3"><span>Finance &amp; Billing · Golden Cement Ghana Ltd.</span><span>Built for the way you work.</span></footer>
       </section>
     </main>
   );

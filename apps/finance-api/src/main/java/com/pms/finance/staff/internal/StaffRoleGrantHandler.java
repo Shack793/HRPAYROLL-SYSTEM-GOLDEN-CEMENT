@@ -47,17 +47,17 @@ class StaffRoleGrantHandler implements ApprovalHandler {
             throw new BusinessRuleException("PERSON_SUSPENDED", p.username() + " is suspended. Reactivate the account first, or reject the request.");
         }
         Set<String> current = directory.rolesOf(id);
-        if (current.contains(Roles.CUSTOMER)) {
-            throw new BusinessRuleException("CUSTOMER_ONLY", "A customer login can't hold staff roles.");
+        if (current.stream().anyMatch(Roles::isDistributor)) {
+            throw new BusinessRuleException("CUSTOMER_ONLY", "A distributor login can't hold staff roles.");
         }
         directory.grant(id, roles);
         audit.record("staff.role_granted", "user", id, Map.of("roles", current.stream().filter(Roles.ALL::contains).sorted().toList()),
                 Map.of("added", roles, "request", decision.requestNo(), "approvedBy", decision.decidedBy().label()));
         if (p.email() != null && !p.email().isBlank()) {
-            notifications.queue(NotificationsApi.Message.email(p.email(), "You have a new Golden Cement role",
-                    "Hello " + p.firstName() + ",\n\nYou now have the " + StaffService.labels(roles) + " role in Golden Cement Finance, "
+            notifications.queue(NotificationsApi.Message.email(p.email(), "Golden Cement Ghana Ltd.: you have a new role",
+                    "Hello " + p.firstName() + ",\n\nYou now have the " + StaffService.labels(roles) + " role in the Golden Cement Ghana Ltd. finance system, "
                             + "approved by " + decision.decidedBy().label() + " (" + decision.requestNo() + ").\n\n"
-                            + "If you didn't expect this, tell your system administrator.\n\nGolden Cement Finance",
+                            + "If you didn't expect this, tell your system administrator.\n\nGolden Cement Ghana Ltd. · Finance & Billing",
                     "user", decision.subjectId(), null));
         }
     }

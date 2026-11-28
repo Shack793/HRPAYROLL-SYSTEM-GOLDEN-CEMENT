@@ -5,7 +5,7 @@ import {
   StatCard as BaseStatCard, toNumber, tonnes,
 } from "@pms/ui";
 import {
-  ArrowRight, Banknote, Ban, FileText, Inbox, Landmark, Plus, Receipt, ShieldCheck, Truck, TriangleExclamationPoint, Wallet,
+  ArrowRight, Banknote, Ban, Check, ClipboardCheck, FileText, Inbox, Landmark, PackageCheck, Plus, Receipt, RotateCcw, ShieldCheck, Truck, TriangleExclamationPoint, Wallet,
 } from "lucide-react";
 import { AccessLink as Link } from "@/components/access-link";
 import { useRouter } from "next/navigation";
@@ -105,7 +105,7 @@ function Figures({ data, onNavigate }: { data: Snapshot; onNavigate: (href: stri
         sub={data.collected.count ? `${data.collected.count} receipts · ${methods}` : "No receipts yet today"}
         trend={nums(data.series.collected)} trendLabels={data.series.labels} trendFormat={(v) => money(v)}
         href="/receivables/receipts" onNavigate={onNavigate} />
-      <StatCard label="Owed by customers" icon={<Wallet />} prefix="GH₵" value={toNumber(r.total)}
+      <StatCard label="Owed by distributors" icon={<Wallet />} prefix="GH₵" value={toNumber(r.total)}
         delta={pctChange(r.total, r.lastWeek)} deltaLabel="vs a week ago" upIsGood={false}
         sub={<span><span className="font-medium text-bad">{compactMoney(r.overdue)}</span> overdue · {r.overdue_customers} customers</span>}
         href="/reports/aged-receivables" onNavigate={onNavigate}
@@ -184,7 +184,7 @@ function Attention({ data }: { data: Snapshot }) {
     { n: Number(a.unbilled), label: `deliveries not invoiced · ${compactMoney(a.unbilled_value)}`, href: "/billing/unbilled", icon: <Truck />, tone: "warn" },
     { n: Number(a.price_errors), label: Number(a.price_errors) === 1 ? "delivery with no price" : "deliveries with no price", href: "/billing/unbilled?problems=1", icon: <TriangleExclamationPoint />, tone: "bad" },
     { n: Number(a.drafts), label: Number(a.drafts) === 1 ? "draft invoice to issue" : "draft invoices to issue", href: "/billing/invoices?status=DRAFT", icon: <FileText />, tone: "accent" },
-    { n: Number(a.holds), label: Number(a.holds) === 1 ? "customer on credit hold" : "customers on credit hold", href: "/credit", icon: <ShieldCheck />, tone: "warn" },
+    { n: Number(a.holds), label: Number(a.holds) === 1 ? "distributor on credit hold" : "distributors on credit hold", href: "/credit", icon: <ShieldCheck />, tone: "warn" },
     { n: Number(a.loads_held_today), label: Number(a.loads_held_today) === 1 ? "load held at dispatch today" : "loads held at dispatch today", href: "/credit", icon: <Ban />, tone: "bad" },
     { n: Number(a.bank_lines), label: Number(a.bank_lines) === 1 ? "bank line to match" : "bank lines to match", href: "/banking", icon: <Landmark />, tone: "accent" },
     { n: Number(a.evat_failed), label: "invoices not signed by GRA E-VAT", href: "/billing/invoices", icon: <TriangleExclamationPoint />, tone: "bad" },
@@ -243,6 +243,18 @@ const ACTIVITY: Record<string, { label: string; cls: string; icon: React.ReactNo
   HOLD: { label: "Held", cls: "bg-warn-soft text-warn", icon: <Ban /> },
   CREDIT_NOTE: { label: "Credit", cls: "bg-violet-soft text-violet", icon: <Receipt /> },
   WALLET_LOW: { label: "Low wallet", cls: "bg-warn-soft text-warn", icon: <Wallet /> },
+  ORDER_DRAFT: { label: "Order drafted", cls: "bg-accent-soft text-accent-ink", icon: <FileText /> },
+  ORDER_SUBMITTED: { label: "Order submitted", cls: "bg-accent-soft text-accent-ink", icon: <Inbox /> },
+  ORDER_RETURNED: { label: "Order returned for changes", cls: "bg-violet-soft text-violet", icon: <RotateCcw /> },
+  ORDER_APPROVED: { label: "Order approved", cls: "bg-good-soft text-good", icon: <ClipboardCheck /> },
+  ORDER_CREDIT_HOLD: { label: "Order awaiting payment or credit", cls: "bg-warn-soft text-warn", icon: <Wallet /> },
+  ORDER_CONFIRMED: { label: "Order confirmed", cls: "bg-good-soft text-good", icon: <Check /> },
+  ORDER_LOADING: { label: "Order loading", cls: "bg-accent-soft text-accent-ink", icon: <Truck /> },
+  ORDER_DISPATCHED: { label: "Order dispatched", cls: "bg-accent-soft text-accent-ink", icon: <Truck /> },
+  ORDER_DELIVERED: { label: "Order delivered", cls: "bg-good-soft text-good", icon: <PackageCheck /> },
+  ORDER_CLOSED: { label: "Order closed", cls: "bg-good-soft text-good", icon: <Check /> },
+  ORDER_REJECTED: { label: "Order rejected", cls: "bg-warn-soft text-warn", icon: <Ban /> },
+  ORDER_CANCELLED: { label: "Order cancelled", cls: "bg-warn-soft text-warn", icon: <Ban /> },
 };
 
 function ActivityFeed({ initial }: { initial: Snapshot["activity"] }) {

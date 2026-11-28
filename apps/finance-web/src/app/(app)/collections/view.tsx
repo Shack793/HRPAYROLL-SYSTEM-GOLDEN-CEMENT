@@ -50,7 +50,7 @@ export default function CollectionsPage() {
   const dueToday = rows.filter((r) => r.next_follow_up && r.next_follow_up.slice(0, 10) <= today()).length;
 
   const columns = React.useMemo<ColumnDef<Work, unknown>[]>(() => [
-    { accessorKey: "name", header: "Customer", cell: ({ row: { original: r } }) => (
+    { accessorKey: "name", header: "Distributor", cell: ({ row: { original: r } }) => (
       <div className="min-w-0"><Link textOnly href={`/customers/${r.id}`} onClick={(e) => e.stopPropagation()} className="block truncate font-medium text-fg hover:text-accent">{r.name}</Link>
         <p className="text-[11.5px] text-faint">{r.phone ?? r.email ?? r.code}</p></div>
     ) },
@@ -85,7 +85,7 @@ export default function CollectionsPage() {
         <StatCard label="Not yet contacted" icon={<MessageSquare />} value={rows.filter((r) => !r.last_contact).length} sub="overdue with no note" />
       </div>
       <div className="mb-4 flex flex-wrap items-center gap-2.5">
-        {tab !== "reminders" ? <SearchBox value={q} onChange={(v) => setQ(v || null)} placeholder="Customer, phone, collector or note" /> : null}
+        {tab !== "reminders" ? <SearchBox value={q} onChange={(v) => setQ(v || null)} placeholder="Distributor, phone, collector or note" /> : null}
         <Segmented value={tab} onChange={setTab} options={[{ value: "worklist", label: "Worklist" }, { value: "promises", label: "Promises", count: open.length }, { value: "reminders", label: "Reminder rules" }]} />
         {tab === "promises" ? <Segmented value={promiseStatus} onChange={(v) => setPromiseStatus(v || null)} options={[{ value: "", label: "All" }, { value: "OPEN", label: "Open" }, { value: "KEPT", label: "Kept" }, { value: "BROKEN", label: "Broken" }]} /> : null}
         {tab === "worklist" ? <Segmented value={mine ? "mine" : "all"} onChange={(v) => setMine(v === "mine")} options={[{ value: "all", label: "Everyone's" }, { value: "mine", label: "Mine" }]} /> : null}
@@ -93,11 +93,11 @@ export default function CollectionsPage() {
 
       {tab === "worklist" ? (
         <DataTable columns={columns} data={rows.filter((r) => matchesQuery(q, r.name, r.code, r.phone, r.email, r.collector_name, r.last_note))} loading={work.isLoading} getRowId={(r) => r.id} onRowClick={setHistory}
-          empty={<EmptyState icon={<Coins />} title="Nothing overdue" description="Every customer is within terms." />} />
+          empty={<EmptyState icon={<Coins />} title="Nothing overdue" description="Every distributor is within terms." />} />
       ) : null}
       {tab === "promises" ? (
         <DataTable data={(promises.data ?? []).filter((p) => (!promiseStatus || p.status === promiseStatus) && matchesQuery(q, p.customer_name, p.invoice_no, p.note, p.created_name))} loading={promises.isLoading} getRowId={(r) => r.id} columns={[
-          { accessorKey: "customer_name", header: "Customer", cell: ({ row: { original: p } }) => <Link textOnly href={`/customers/${p.customer_id}`} className="font-medium text-fg hover:text-accent">{p.customer_name}</Link> },
+          { accessorKey: "customer_name", header: "Distributor", cell: ({ row: { original: p } }) => <Link textOnly href={`/customers/${p.customer_id}`} className="font-medium text-fg hover:text-accent">{p.customer_name}</Link> },
           { accessorKey: "promised_date", header: "Promised for", cell: ({ row: { original: p } }) => <span className={p.status === "OPEN" && p.promised_date.slice(0, 10) < today() ? "font-medium text-bad" : "text-fg"}>{date(p.promised_date)}</span> },
           { accessorKey: "note", header: "Note", cell: ({ row: { original: p } }) => <span className="text-muted">{p.invoice_no ? `${p.invoice_no} · ` : ""}{p.note}</span> },
           { accessorKey: "created_name", header: "Taken by", cell: ({ row: { original: p } }) => <div><p>{p.created_name}</p><p className="text-[11.5px] text-faint">{dateTime(p.created_at)}</p></div> },

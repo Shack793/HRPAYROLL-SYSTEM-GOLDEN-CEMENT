@@ -7,7 +7,7 @@ import java.util.List;
  * a group. Every change is written to the audit trail.
  */
 public enum SettingKey {
-    COMPANY_NAME("company", "Company name", Type.TEXT, "Golden Cement Ltd", "Printed on every document, under the logo."),
+    COMPANY_NAME("company", "Company name", Type.TEXT, "Golden Cement Ghana Ltd.", "Printed on every document, under the logo."),
     COMPANY_TIN("company", "Company TIN", Type.TEXT, "", "GRA taxpayer identification number."),
     COMPANY_VAT_NUMBER("company", "VAT registration number", Type.TEXT, "", "Printed on tax invoices."),
     COMPANY_ADDRESS("company", "Address", Type.TEXT, "Accra, Ghana", "Printed on every document."),
@@ -42,6 +42,20 @@ public enum SettingKey {
     COSTING_POST_COGS("costing", "Post cost of sales when invoicing", Type.BOOLEAN, "true",
             "Uses the period's standard cost per tonne."),
     EVAT_ENABLED("tax", "Sign invoices through GRA E-VAT", Type.BOOLEAN, "false", "Needs GRA E-VAT credentials."),
+
+    SALES_PRICE_HOLD_DAYS("sales", "An order's price holds for (days)", Type.INTEGER, "7",
+            "After this the order is repriced and the sales manager approves it again."),
+    SALES_APPROVAL_HOURS("sales", "Approve orders within (hours)", Type.INTEGER, "2",
+            "Orders waiting longer are marked late in the approval queue."),
+    SALES_WHOLE_TRUCKLOADS("sales", "Orders in whole truckloads only", Type.BOOLEAN, "true", ""),
+    SALES_BAGS_PER_TRUCK("sales", "Bags in a truckload", Type.INTEGER, "600", "50 kg bags: 600 bags is 30 t."),
+    SALES_BULK_TANKER_TONNES("sales", "Tonnes in a bulk tanker", Type.DECIMAL, "35.000", ""),
+    SALES_LOADING_POINTS("sales", "Truck loading points", Type.INTEGER, "4", "Bagged loading points in the tunnel."),
+    SALES_TRUCKS_PER_POINT("sales", "Trucks per loading point a day", Type.INTEGER, "14", "Used to warn when a day is full."),
+    SALES_WEIGHT_TOLERANCE("sales", "Weight tolerance at dispatch (%)", Type.DECIMAL, "0.50",
+            "A truck whose net weight differs more from the bags loaded is held for a supervisor."),
+    SALES_AUTO_DELIVERED_DAYS("sales", "Mark delivered after (days)", Type.INTEGER, "3",
+            "When the distributor hasn't confirmed receipt."),
 
     SECURITY_DORMANT_DAYS("security", "Suspend staff who haven't signed in for (days)", Type.INTEGER, "60",
             "0 turns this off. Counted from the first check; customer logins are not affected."),

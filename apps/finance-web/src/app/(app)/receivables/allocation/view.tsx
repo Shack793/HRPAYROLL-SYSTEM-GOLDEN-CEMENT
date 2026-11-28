@@ -28,7 +28,7 @@ export default function AllocationPage() {
         <Card className="h-fit p-3">
           <p className="px-2 pb-2 pt-1 text-[12px] font-semibold uppercase tracking-[0.08em] text-faint">Credit waiting to be applied</p>
           {desk.isLoading ? <div className="grid gap-2 p-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-12" />)}</div> : null}
-          {!desk.isLoading && !waiting.length ? <p className="px-2 pb-3 text-[13px] text-muted">Every customer's credit is already applied.</p> : null}
+          {!desk.isLoading && !waiting.length ? <p className="px-2 pb-3 text-[13px] text-muted">Every distributor's credit is already applied.</p> : null}
           <div className="grid gap-1">
             {waiting.map((r) => (
               <button key={r.id} type="button" onClick={() => setCustomerId(r.id)}
@@ -42,12 +42,12 @@ export default function AllocationPage() {
             ))}
           </div>
           <div className="mt-3 border-t border-border px-1 pt-3">
-            <p className="mb-1.5 px-1 text-[12px] text-muted">Or find any customer</p>
+            <p className="mb-1.5 px-1 text-[12px] text-muted">Or find any distributor</p>
             <CustomerPicker value={null} onChange={(c: PickedCustomer | null) => c && setCustomerId(c.id)} />
           </div>
         </Card>
         {customerId ? <Workbench key={customerId} customerId={customerId} /> : (
-          <Card><EmptyState icon={<HandCoins />} title="Choose a customer" description="Pick someone on the left to see their credit and open invoices side by side." /></Card>
+          <Card><EmptyState icon={<HandCoins />} title="Choose a distributor" description="Pick someone on the left to see their credit and open invoices side by side." /></Card>
         )}
       </div>
     </>
@@ -88,7 +88,7 @@ function Workbench({ customerId }: { customerId: string }) {
         <Figure label="Credit on account" value={money(credit)} tone="violet" icon={<Wallet className="size-4" />} />
         <Figure label="Owed on open invoices" value={money(data.openTotal)} />
       </div>
-      {!data.invoices.length ? <EmptyState icon={<HandCoins />} title="Nothing open" description="This customer has no open invoices. The credit stays on account, or can be refunded." /> : (
+      {!data.invoices.length ? <EmptyState icon={<HandCoins />} title="Nothing open" description="This distributor has no open invoices. The credit stays on account, or can be refunded." /> : (
         <>
           <div className="flex items-center justify-between gap-3 px-5 py-3">
             <p className="text-[13px] text-muted">{data.invoices.length} open invoice{data.invoices.length === 1 ? "" : "s"}, oldest first</p>

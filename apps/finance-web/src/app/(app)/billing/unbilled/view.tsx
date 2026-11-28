@@ -31,7 +31,7 @@ export default function UnbilledPage() {
       <div><p className="font-mono text-[12.5px] font-medium text-ink">{r.sourceRef}</p>
         <p className="text-[11.5px] text-faint">{r.vehicle ?? "—"}{r.weighbridgeTicket ? ` · ${r.weighbridgeTicket}` : ""}</p></div>
     ) },
-    { accessorKey: "customerName", header: "Customer", cell: ({ row: { original: r } }) => (
+    { accessorKey: "customerName", header: "Distributor", cell: ({ row: { original: r } }) => (
       <div className="min-w-0"><Link textOnly href={`/customers/${r.customerId}`} onClick={(e) => e.stopPropagation()} className="block truncate font-medium text-fg hover:text-accent">{r.customerName}</Link>
         <p className="text-[11.5px] text-faint">{r.customerCode} · {humanize(r.accountType)}</p></div>
     ) },
@@ -54,7 +54,7 @@ export default function UnbilledPage() {
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Waiting to be billed" icon={<Truck />} prefix="GH₵" value={toNumber(s?.unbilled_value)} sub={s ? `${s.unbilled} deliveries · ${tonnes(s.unbilled_tonnes)}` : " "} />
-        <StatCard label="Customers" icon={<Users />} value={s?.customers ?? 0} sub="with deliveries to bill" />
+        <StatCard label="Distributors" icon={<Users />} value={s?.customers ?? 0} sub="with deliveries to bill" />
         <StatCard label="Oldest delivery" icon={<Clock />} value={s?.oldest ? Math.max(0, Math.floor((Date.now() - new Date(s.oldest).getTime()) / 86_400_000)) : 0} suffix="days"
           sub={s?.oldest ? `since ${date(s.oldest)}` : "Nothing waiting"} />
         <StatCard label="Price problems" icon={<TriangleExclamationPoint />} value={s?.price_errors ?? 0}
@@ -63,7 +63,7 @@ export default function UnbilledPage() {
       </div>
 
       <Toolbar>
-        <SearchBox value={q} onChange={(v) => { setQ(v || null); setPage(0); }} placeholder="Delivery note, truck, ticket or customer" />
+        <SearchBox value={q} onChange={(v) => { setQ(v || null); setPage(0); }} placeholder="Delivery note, truck, ticket or distributor" />
         <Segmented value={status} onChange={(v) => { setStatus(v); setPage(0); }} options={[
           { value: "UNBILLED", label: "Unbilled", count: s?.unbilled }, { value: "ON_DRAFT", label: "On a draft", count: s?.on_draft }, { value: "INVOICED", label: "Invoiced" },
         ]} />

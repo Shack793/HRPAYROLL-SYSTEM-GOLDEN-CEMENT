@@ -1,10 +1,10 @@
-# Golden Cement · Version 1.0
+# Golden Cement Ghana Ltd. · Version 1.0
 
 Release **1.0.0** brings together the finance workspace, Executive cockpit, customer portal, role-based access, and live operations experience.
 
-# Golden Cement · Finance & Billing
+# Golden Cement Ghana Ltd. · Finance & Billing
 
-The finance module of the cement plant's production management system (Ghana). It bills every delivery that crosses the weighbridge, collects and allocates payments, controls credit at dispatch, runs prepaid wallets, reconciles bank and mobile money statements, pays suppliers, keeps the general ledger, costs production, tracks budgets and produces the statutory and management reports. Other modules (inventory and weighbridge, sales, payments, products) integrate through a documented API and events.
+The finance module of Golden Cement Ghana Ltd.'s production management system for its cement plant in Ghana. It bills every delivery that crosses the weighbridge, collects and allocates payments, controls credit at dispatch, runs prepaid wallets, reconciles bank and mobile money statements, pays suppliers, keeps the general ledger, costs production, tracks budgets and produces the statutory and management reports. Other modules (inventory and weighbridge, sales, payments, products) integrate through a documented API and events.
 
 - **finance-api**: Java 25, Spring Boot 4.2, Spring Modulith, PostgreSQL, Flyway. A modular monolith: one deployable, one schema per module.
 - **finance-web**: Next.js 16, React 19, Tailwind CSS 4, TanStack Query and Table. Staff app, customer portal, document check and read-only account links.
@@ -188,3 +188,19 @@ exception queues are capped by category. The board PDF states its own row limits
 **Ask Golden Cement** uses bounded, calculated question matching with sources and dates. It has no
 external AI dependency, does not transmit financial data to an AI provider, and explicitly declines
 unsupported questions. It is not a general-purpose forecasting or conversational model.
+
+### Distributor business lounge
+
+The distributor portal now includes a personal home dashboard, recorded truck-stage board, interactive order journey, purchase charts with source orders, and credit/wallet planning. Updates refresh from recorded order events; truck stages are not GPS positions. Monthly charts group confirmed-through-closed orders by scheduled/requested month; product mix excludes tax and delivery charges.
+
+Notifications read state, named order favourites, preferred sites/trucks, and animation preferences are stored per signed-in user in `sales.portal_preferences` (migration V21). Favourites copy an existing order and always use a fresh server quote before submission. Ordering actions remain restricted to owners and buyers.
+
+Unfinished order forms are recovered from browser storage scoped to the user and distributor. Local drafts remain on that device; completed orders and preferences live on the server. Submission requires a current quote and an explicit review. Claim evidence supports previews, upload progress, and retrying remaining attachments without creating a second claim in the same dialog. The mobile portal has thumb-friendly quick navigation and honors reduced-motion preferences.
+
+### Sales intelligence
+
+Sales Manager and Sales Officer accounts can open **Sales → Sales intelligence** for pipeline source orders, monthly target recovery scenarios, forecast snapshots, distributor health, prioritised actions, relationship history, prospect stages, coaching, field visits, alerts, and named views. Officers are scoped to their assigned accounts; coaching notes are visible only to their authoring manager and named officer.
+
+Forecast categories are separate recorded volumes: confirmed fulfillment, approved/credit-held likely business, and submitted potential. They are not weighted predictions or collected revenue. Snapshots compare with current dispatched actuals and follow current territory assignments. Recovery planning assumes Monday–Friday working days and does not deduct holidays. Distributor health compares consecutive 30-day windows; the decline threshold is 25%.
+
+Prospects, coaching, forecast snapshots, preferences, visit notes, optional location and photos are persisted through migration V22. Field text drafts recover on the same device. Location is captured only on request; automated mapping/routing requires a mapping integration and reliable site coordinates. Photos are JPEG/PNG up to 5 MB.

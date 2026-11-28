@@ -123,6 +123,13 @@ public class CustomerService implements CustomersApi, ApprovalHandler {
         return new PageResult<>(items, page == null ? 0 : page, PageResult.limit(size), total);
     }
 
+    @Override
+    @Transactional
+    public CustomerView create(NewDistributor d) {
+        return create(new CustomerInput(null, d.name(), d.tin(), d.segment(), d.accountType(), null, BigDecimal.ZERO, null, null,
+                null, null, null, d.email(), d.phone(), d.address(), d.region(), null, null, null));
+    }
+
     @Transactional
     public CustomerView create(CustomerInput in) {
         validate(in, true);

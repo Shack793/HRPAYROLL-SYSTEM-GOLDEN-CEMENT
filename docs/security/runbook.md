@@ -1,6 +1,6 @@
 # Security incident runbook
 
-For whoever is on call for Golden Cement Finance. Keep it next to the on-call phone; review it twice a
+For whoever is on call for the Golden Cement Ghana Ltd. finance system. Keep it next to the on-call phone; review it twice a
 year with a rehearsal (a restore drill and one tabletop scenario below).
 
 ## Who

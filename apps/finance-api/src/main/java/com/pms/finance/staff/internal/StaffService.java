@@ -42,7 +42,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The rules for managing people's sign-ins. Keycloak stores them; this decides what is allowed:
- * only the plant's roles can be given, a customer login is tied to one real customer and nothing
+ * only the plant's roles can be given, a distributor login is tied to one real distributor and nothing
  * else, nobody can suspend, delete or re-role themselves, and the last active administrator stays.
  * Giving someone the finance manager or system administrator role needs a second person (the finance
  * manager, through approvals). When the installation enforces step-up, every change needs a fresh
@@ -57,16 +57,18 @@ public class StaffService {
     private static final Pattern USERNAME = Pattern.compile("^[a-z0-9][a-z0-9._-]{2,39}$");
     private static final Pattern EMAIL = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
 
-    private static final Map<String, String[]> ROLE_TEXT = Map.of(
-            Roles.FINANCE_OFFICER, new String[] {"Finance officer", "Bills deliveries, records receipts and supplier bills, prepares journals."},
-            Roles.CASHIER, new String[] {"Cashier", "Records customer payments and allocates them to invoices."},
-            Roles.CREDIT_CONTROLLER, new String[] {"Credit controller", "Runs the credit desk and collections; decides smaller credit requests."},
-            Roles.FINANCE_SUPERVISOR, new String[] {"Finance supervisor", "Approves credit notes, refunds and journals; closes the month."},
-            Roles.FINANCE_MANAGER, new String[] {"Finance manager", "Approves the largest changes, budgets and approval rules."},
-            Roles.AUDITOR, new String[] {"Auditor", "Reads reports and the audit trail; changes nothing."},
-            Roles.EXECUTIVE, new String[] {"Executive", "Follows the command centre and reports."},
-            Roles.SYSTEM_ADMIN, new String[] {"System administrator", "Manages staff, settings and approval rules; cannot post money."},
-            Roles.CUSTOMER, new String[] {"Customer", "Sees their own account, invoices and statements in the portal."});
+    private static final Map<String, String[]> ROLE_TEXT = Map.ofEntries(
+            Map.entry(Roles.FINANCE_OFFICER, new String[] {"Finance officer", "Bills deliveries, records receipts and supplier bills, prepares journals."}),
+            Map.entry(Roles.CASHIER, new String[] {"Cashier", "Records distributor payments and allocates them to invoices."}),
+            Map.entry(Roles.CREDIT_CONTROLLER, new String[] {"Credit controller", "Runs the credit desk and collections; decides smaller credit requests."}),
+            Map.entry(Roles.FINANCE_SUPERVISOR, new String[] {"Finance supervisor", "Approves credit notes, refunds and journals; closes the month."}),
+            Map.entry(Roles.FINANCE_MANAGER, new String[] {"Finance manager", "Approves the largest changes, budgets and approval rules."}),
+            Map.entry(Roles.AUDITOR, new String[] {"Auditor", "Reads reports and the audit trail; changes nothing."}),
+            Map.entry(Roles.EXECUTIVE, new String[] {"Executive", "Follows the command centre and reports."}),
+            Map.entry(Roles.SYSTEM_ADMIN, new String[] {"System administrator", "Manages staff, settings and approval rules; cannot post money."}),
+            Map.entry(Roles.SALES_MANAGER, new String[] {"Sales manager", "Approves distributor orders, assigns distributors to officers, sets targets."}),
+            Map.entry(Roles.SALES_OFFICER, new String[] {"Sales officer", "Looks after assigned distributors, takes orders for them, prepares new distributors."}),
+            Map.entry(Roles.DISTRIBUTOR, new String[] {"Distributor", "Orders, pays and follows deliveries for their own account in the distributor portal."}));
 
     /** Roles that are never given by one person alone. */
     static final List<String> PRIVILEGED = List.of(Roles.FINANCE_MANAGER, Roles.SYSTEM_ADMIN);
@@ -94,7 +96,7 @@ public class StaffService {
 
     public List<RoleInfo> roles() {
         return Roles.ALL.stream().map(r -> new RoleInfo(r, ROLE_TEXT.get(r)[0], ROLE_TEXT.get(r)[1],
-                Roles.CUSTOMER.equals(r) ? "CUSTOMER" : "STAFF",
+                Roles.DISTRIBUTOR.equals(r) ? "DISTRIBUTOR" : "STAFF",
                 RoleGrants.permissionsFor(Set.of(r)).stream().map(Enum::name).sorted().toList())).toList();
     }
 
@@ -129,7 +131,7 @@ public class StaffService {
 
     public StaffDetail detail(String id) {
         Person p = require(id);
-        Set<String> roles = directory.rolesOf(id);
+        Set<String> roles = normalised(directory.rolesOf(id));
         Lockout lockout = directory.lockout(id);
         List<Session> sessions = directory.sessions(id);
         List<Credential> credentials = directory.credentials(id);
@@ -171,9 +173,9 @@ public class StaffService {
     public StaffMember update(String id, UpdateInput in) {
         freshSecondFactor();
         Person p = require(id);
-        Set<String> pmsCurrent = directory.rolesOf(id).stream().filter(Roles.ALL::contains).collect(Collectors.toSet());
+        Set<String> pmsCurrent = normalised(directory.rolesOf(id)).stream().filter(Roles.ALL::contains).collect(Collectors.toSet());
         Names names = names(in.firstName(), in.lastName(), in.email());
-        // Roles left out means "keep them as they are", including the customer link.
+        // Roles left out means "keep them as they are", including the distributor link.
         UUID customerId = in.roles() == null ? customerOf(p) : in.customerId();
         List<String> roles = in.roles() == null ? Roles.ALL.stream().filter(pmsCurrent::contains).toList() : validRoles(in.roles(), customerId);
         Set<String> wanted = new HashSet<>(roles);
@@ -185,11 +187,11 @@ public class StaffService {
                 requireAnotherAdmin(id);
             }
         }
-        boolean wasCustomer = pmsCurrent.contains(Roles.CUSTOMER);
-        boolean isCustomer = wanted.contains(Roles.CUSTOMER);
+        boolean wasCustomer = pmsCurrent.contains(Roles.DISTRIBUTOR);
+        boolean isCustomer = wanted.contains(Roles.DISTRIBUTOR);
         if (wasCustomer != isCustomer && !pmsCurrent.isEmpty()) {
             throw new BusinessRuleException("KIND_CHANGE",
-                    "A customer login can't become a staff account, or the other way round. Create a separate sign-in instead.");
+                    "A distributor login can't become a staff account, or the other way round. Create a separate sign-in instead.");
         }
         Map<String, List<String>> attributes = new LinkedHashMap<>(p.attributes() == null ? Map.of() : p.attributes());
         if (isCustomer) {
@@ -213,8 +215,8 @@ public class StaffService {
         audit.record("staff.updated", "user", id, before,
                 snapshot(p.username(), names, applied, isCustomer ? customerId : null, p.enabled(), p.requiredActions()));
         if (!add.isEmpty() || !remove.isEmpty()) {
-            tell(p, names.email(), "Your Golden Cement roles changed",
-                    "Your access to Golden Cement Finance changed. You now have: " + labels(applied) + ".\n\n"
+            tell(p, names.email(), "Golden Cement Ghana Ltd.: your roles changed",
+                    "Your access to the Golden Cement Ghana Ltd. finance system changed. You now have: " + labels(applied) + ".\n\n"
                             + "If you didn't expect this, tell your system administrator.", "roles");
         }
         if (!later.isEmpty()) {
@@ -238,8 +240,8 @@ public class StaffService {
         directory.update(p.with(p.firstName(), p.lastName(), p.email(), false, p.requiredActions(), p.attributes()));
         directory.signOut(id);
         audit.record("staff.suspended", "user", id, Map.of("enabled", p.enabled()), Map.of("enabled", false, "reason", reason.trim()));
-        tell(p, p.email(), "Your Golden Cement account is suspended",
-                "Your Golden Cement Finance account has been suspended, so you can't sign in. Ask your system administrator if you need it back.", "suspended");
+        tell(p, p.email(), "Golden Cement Ghana Ltd.: your account is suspended",
+                "Your account on the Golden Cement Ghana Ltd. finance system has been suspended, so you can't sign in. Ask your system administrator if you need it back.", "suspended");
         return detail(id).member();
     }
 
@@ -249,8 +251,8 @@ public class StaffService {
         directory.update(p.with(p.firstName(), p.lastName(), p.email(), true, p.requiredActions(), p.attributes()));
         directory.unlock(id);
         audit.record("staff.reactivated", "user", id, Map.of("enabled", p.enabled()), Map.of("enabled", true));
-        tell(p, p.email(), "Your Golden Cement account is active again",
-                "Your Golden Cement Finance account has been reactivated. You can sign in again.", "reactivated");
+        tell(p, p.email(), "Golden Cement Ghana Ltd.: your account is active again",
+                "Your account on the Golden Cement Ghana Ltd. finance system has been reactivated. You can sign in again.", "reactivated");
         return detail(id).member();
     }
 
@@ -280,8 +282,8 @@ public class StaffService {
         directory.setPassword(id, password, true);
         directory.signOut(id);
         audit.record("staff.password_reset", "user", id, null, Map.of("username", p.username(), "temporary", true, "sessionsEnded", true));
-        tell(p, p.email(), "Your Golden Cement password was reset",
-                "An administrator reset your Golden Cement Finance password and signed you out everywhere. They will give you a "
+        tell(p, p.email(), "Golden Cement Ghana Ltd.: your password was reset",
+                "An administrator reset your password for the Golden Cement Ghana Ltd. finance system and signed you out everywhere. They will give you a "
                         + "temporary password; you'll choose your own when you next sign in.\n\nIf you didn't ask for this, tell your system administrator.",
                 "password");
         return new PasswordReset(password);
@@ -328,7 +330,7 @@ public class StaffService {
         directory.deleteCredential(id, credentialId);
         audit.record("staff.credential_removed", "user", id, Map.of("type", c.type(), "label", Objects.toString(c.label(), "")), null);
         tell(p, p.email(), "A sign-in method was removed from your account",
-                "An administrator removed a sign-in method (" + Objects.toString(c.label(), c.type()) + ") from your Golden Cement Finance account."
+                "An administrator removed a sign-in method (" + Objects.toString(c.label(), c.type()) + ") from your account on the Golden Cement Ghana Ltd. finance system."
                         + "\n\nIf you didn't ask for this, tell your system administrator.", "credential");
         return detail(id).member();
     }
@@ -424,7 +426,7 @@ public class StaffService {
             return;
         }
         String hello = p.firstName() == null || p.firstName().isBlank() ? "Hello," : "Hello " + p.firstName() + ",";
-        notifications.queue(NotificationsApi.Message.email(email, subject, hello + "\n\n" + body + "\n\nGolden Cement Finance", "user",
+        notifications.queue(NotificationsApi.Message.email(email, subject, hello + "\n\n" + body + "\n\nGolden Cement Ghana Ltd. · Finance & Billing", "user",
                 uuidOrNull(p.id()), null));
     }
 
@@ -486,19 +488,19 @@ public class StaffService {
         if (!unknown.isEmpty()) {
             throw new BusinessRuleException("UNKNOWN_ROLE", "These are not roles of this system: " + String.join(", ", unknown) + ".");
         }
-        if (clean.contains(Roles.CUSTOMER)) {
+        if (clean.contains(Roles.DISTRIBUTOR)) {
             if (clean.size() > 1) {
-                throw new BusinessRuleException("CUSTOMER_ONLY", "A customer login can't also hold staff roles.");
+                throw new BusinessRuleException("CUSTOMER_ONLY", "A distributor login can't also hold staff roles.");
             }
             if (customerId == null) {
-                throw new BusinessRuleException("CUSTOMER_REQUIRED", "Choose the customer account this login belongs to.");
+                throw new BusinessRuleException("CUSTOMER_REQUIRED", "Choose the distributor this login belongs to.");
             }
-            CustomerView c = customers.find(customerId).orElseThrow(() -> new BusinessRuleException("UNKNOWN_CUSTOMER", "That customer does not exist."));
+            CustomerView c = customers.find(customerId).orElseThrow(() -> new BusinessRuleException("UNKNOWN_CUSTOMER", "That distributor does not exist."));
             if (!"ACTIVE".equals(c.status())) {
                 throw new BusinessRuleException("CUSTOMER_NOT_ACTIVE", c.name() + " is " + c.status().toLowerCase(Locale.ROOT) + "; activate the account first.");
             }
         } else if (customerId != null) {
-            throw new BusinessRuleException("STAFF_NOT_CUSTOMER", "Staff accounts are not linked to a customer.");
+            throw new BusinessRuleException("STAFF_NOT_CUSTOMER", "Staff accounts are not linked to a distributor.");
         }
         return clean;
     }
@@ -518,8 +520,16 @@ public class StaffService {
 
     private Map<String, Set<String>> rolesById() {
         Map<String, Set<String>> out = new LinkedHashMap<>();
-        directory.members(Roles.ALL).forEach((role, ids) -> ids.forEach(id -> out.computeIfAbsent(id, k -> new HashSet<>()).add(role)));
+        List<String> all = new ArrayList<>(Roles.ALL);
+        all.add(Roles.CUSTOMER); // sign-ins made before distributors had their own role
+        directory.members(all).forEach((role, ids) -> ids.forEach(id -> out.computeIfAbsent(id, k -> new HashSet<>())
+                .add(Roles.isDistributor(role) ? Roles.DISTRIBUTOR : role)));
         return out;
+    }
+
+    /** The former "customer" role counts as the distributor role. */
+    private static Set<String> normalised(Set<String> roles) {
+        return roles.stream().map(r -> Roles.isDistributor(r) ? Roles.DISTRIBUTOR : r).collect(Collectors.toSet());
     }
 
     private StaffMember member(Person p, Set<String> roles, Lockout lockout, List<Session> sessions, String me, Instant lastSignIn,
@@ -532,7 +542,7 @@ public class StaffService {
         Instant lastActive = sessions.stream().map(Session::lastAccess).filter(Objects::nonNull).max(Comparator.naturalOrder()).orElse(null);
         String name = (Objects.toString(p.firstName(), "") + " " + Objects.toString(p.lastName(), "")).trim();
         return new StaffMember(p.id(), p.username(), p.firstName(), p.lastName(), name.isEmpty() ? p.username() : name, p.email(),
-                pmsRoles.contains(Roles.CUSTOMER) ? "CUSTOMER" : "STAFF", pmsRoles, status, p.enabled(), locked, p.totp(),
+                pmsRoles.contains(Roles.DISTRIBUTOR) ? "DISTRIBUTOR" : "STAFF", pmsRoles, status, p.enabled(), locked, p.totp(),
                 p.requiredActions(), customerId, customer == null ? null : customer.name(), customer == null ? null : customer.code(),
                 p.createdAt(), sessions.size(), lastActive, p.id().equals(me), lastSignIn,
                 pending == null ? List.of() : pending.roles(), pending == null ? null : pending.requestNo());

@@ -5,6 +5,8 @@ import com.pms.finance.platform.FinanceClock;
 import com.pms.finance.platform.audit.AuditService;
 import com.pms.finance.platform.error.BusinessRuleException;
 import com.pms.finance.platform.security.CurrentUserProvider;
+import com.pms.finance.platform.settings.SettingKey;
+import com.pms.finance.platform.settings.SettingsService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -21,8 +23,9 @@ public class ExecutiveService {
     private final JdbcClient jdbc;
     private final FinanceClock clock;
     private final AuditService audit;
-    public ExecutiveService(JdbcClient jdbc, FinanceClock clock, AuditService audit) {
-        this.jdbc = jdbc; this.clock = clock; this.audit = audit;
+    private final SettingsService settings;
+    public ExecutiveService(JdbcClient jdbc, FinanceClock clock, AuditService audit, SettingsService settings) {
+        this.jdbc = jdbc; this.clock = clock; this.audit = audit; this.settings = settings;
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -31,7 +34,7 @@ public class ExecutiveService {
         LocalDate today = clock.today();
         Map<String,Object> out = new LinkedHashMap<>();
         out.put("asAt", clock.now()); out.put("from", from); out.put("to", to); out.put("currency", "GHS");
-        out.put("company", "Golden Cement");
+        out.put("company", settings.text(SettingKey.COMPANY_NAME)); // the legal name from Settings, as on every document
         var totals = period(from, to);
         out.put("period", totals);
         long days = ChronoUnit.DAYS.between(from, to) + 1;
@@ -260,7 +263,7 @@ public class ExecutiveService {
         @SuppressWarnings("unchecked") var p=(Map<String,Object>)s.get("period");
         @SuppressWarnings("unchecked") var b=(Map<String,Object>)s.get("balances");
         String answer,evidence;
-        if(q.matches(".*(owe|owing|debtor|overdue|debt|exposure).*")){@SuppressWarnings("unchecked") var leaders=((List<Map<String,Object>>)s.get("customers")).stream().filter(c->decimal(c,"owed").signum()>0).sorted((a,c)->decimal(c,"owed").compareTo(decimal(a,"owed"))).limit(3).map(c->c.get("name")+" (GHS "+decimal(c,"owed")+")").toList();answer="Open customer receivables are GHS "+decimal(b,"receivables")+", of which GHS "+decimal(b,"overdue")+" is overdue. Largest debtors in the ranked customer sample: "+(leaders.isEmpty()?"none":String.join(", ",leaders))+".";evidence="receivables";}
+        if(q.matches(".*(owe|owing|debtor|overdue|debt|exposure).*")){@SuppressWarnings("unchecked") var leaders=((List<Map<String,Object>>)s.get("customers")).stream().filter(c->decimal(c,"owed").signum()>0).sorted((a,c)->decimal(c,"owed").compareTo(decimal(a,"owed"))).limit(3).map(c->c.get("name")+" (GHS "+decimal(c,"owed")+")").toList();answer="Open distributor receivables are GHS "+decimal(b,"receivables")+", of which GHS "+decimal(b,"overdue")+" is overdue. Largest debtors in the ranked distributor sample: "+(leaders.isEmpty()?"none":String.join(", ",leaders))+".";evidence="receivables";}
         else if(q.matches(".*(unbilled|not billed|waiting.*invoic).*")){answer="Estimated deliveries worth GHS "+decimal(b,"unbilled")+" remain unbilled or on draft across the business.";evidence="unbilled";}
         else if(q.matches(".*(collect|receipt|payment received).*")){@SuppressWarnings("unchecked") var prev=(Map<String,Object>)s.get("previous");answer="Cash collected was GHS "+decimal(p,"collected")+" in this period, compared with GHS "+decimal(prev,"collected")+" in the preceding equal-length period. Open invoice and overdue evidence can help investigate the change; no cause is inferred automatically.";evidence="receipts";}
         else if(q.matches(".*(margin|profit|cost).*")){answer="Posted net revenue is GHS "+decimal(p,"revenue")+" and recorded cost of sales is GHS "+decimal(p,"cogs")+". Gross contribution is GHS "+decimal(p,"revenue").subtract(decimal(p,"cogs"))+". "+p.get("missing_costs")+" invoices have incomplete production costs; contribution is provisional when costs are incomplete.";evidence="margin";}

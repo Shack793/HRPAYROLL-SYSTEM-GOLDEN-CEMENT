@@ -180,6 +180,34 @@ public class CreditControlService implements CreditControlApi, ApprovalHandler {
                 """).param("c", customerId).query(BigDecimal.class).single());
     }
 
+    @Override
+    public Position position(UUID customerId) {
+        CustomerView c = customers.get(customerId);
+        BigDecimal reserved = reserved(customerId);
+        boolean onHold = jdbc.sql("SELECT count(*) FROM creditcontrol.holds WHERE customer_id = :c AND active")
+                .param("c", customerId).query(Long.class).single() > 0;
+        BillingApi.Exposure e = billing.exposure(customerId, clock.today());
+        if (c.prepaid() || c.cash()) {
+            BigDecimal deposits = receivables.depositBalance(customerId);
+            return new Position(customerId, c.accountType(), Amounts.money(deposits), Amounts.money(reserved), Amounts.money(reserved),
+                    Amounts.money(deposits.subtract(reserved)), e.overdueBalance(), e.oldestOverdueDays(), onHold, c.active());
+        }
+        BigDecimal exposure = e.openBalance().add(e.unbilledEstimate()).add(reserved);
+        return new Position(customerId, c.accountType(), c.creditLimit(), Amounts.money(exposure), Amounts.money(reserved),
+                Amounts.money(c.creditLimit().subtract(exposure)), e.overdueBalance(), e.oldestOverdueDays(), onHold, c.active());
+    }
+
+    @Override
+    @Transactional
+    public void release(UUID reservationId, String reason) {
+        int n = jdbc.sql("UPDATE creditcontrol.reservations SET status = 'RELEASED' WHERE id = :id AND status = 'ACTIVE'")
+                .param("id", reservationId).update();
+        if (n > 0) {
+            audit.record("credit.reservation_released", "reservation", reservationId, Map.of("status", "ACTIVE"),
+                    Map.of("status", "RELEASED", "reason", String.valueOf(reason)));
+        }
+    }
+
     private UUID usableOverride(UUID customerId, String orderRef, BigDecimal amount) {
         return jdbc.sql("""
                 SELECT id FROM creditcontrol.overrides
@@ -316,6 +344,12 @@ public class CreditControlService implements CreditControlApi, ApprovalHandler {
                 Map.of("customerId", customerId.toString())));
         jdbc.sql("UPDATE creditcontrol.overrides SET approval_request_id = :r WHERE id = :id").param("r", t.id()).param("id", id).update();
         return t;
+    }
+
+    @Override
+    @Transactional
+    public String requestOverride(UUID customerId, String orderRef, BigDecimal amount, String reason) {
+        return requestOverride(customerId, orderRef, amount, reason, 72).requestNo();
     }
 
     @Override

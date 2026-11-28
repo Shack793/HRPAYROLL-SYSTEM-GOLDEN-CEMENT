@@ -1,8 +1,8 @@
 {
   "realm": "pms",
   "enabled": true,
-  "displayName": "Golden Cement",
-  "displayNameHtml": "<strong>Golden</strong> Cement",
+  "displayName": "Golden Cement Ghana Ltd.",
+  "displayNameHtml": "<strong>Golden Cement</strong> Ghana Ltd.",
   "loginTheme": "pms",
   "sslRequired": "all",
   "registrationAllowed": false,
@@ -73,7 +73,7 @@
     "host": "${SMTP_HOST}",
     "port": "${SMTP_PORT:587}",
     "from": "${SMTP_FROM}",
-    "fromDisplayName": "Golden Cement",
+    "fromDisplayName": "Golden Cement Ghana Ltd.",
     "replyTo": "${SMTP_REPLY_TO:}",
     "ssl": "false",
     "starttls": "true",
@@ -81,9 +81,9 @@
     "user": "${SMTP_USER}",
     "password": "${SMTP_PASSWORD}"
   },
-  "webAuthnPolicyRpEntityName": "Golden Cement",
+  "webAuthnPolicyRpEntityName": "Golden Cement Ghana Ltd.",
   "webAuthnPolicyUserVerificationRequirement": "preferred",
-  "webAuthnPolicyPasswordlessRpEntityName": "Golden Cement",
+  "webAuthnPolicyPasswordlessRpEntityName": "Golden Cement Ghana Ltd.",
   "webAuthnPolicyPasswordlessUserVerificationRequirement": "required",
   "webAuthnPolicyPasswordlessRequireResidentKey": "Yes",
   "webAuthnPolicyPasswordlessPasskeysEnabled": true,
@@ -311,11 +311,23 @@
       },
       {
         "name": "customer",
-        "description": "Customer portal: own account only"
+        "description": "Former name of the distributor role: still honoured, no longer given"
       },
       {
         "name": "system_admin",
         "description": "Users, settings and integrations; cannot post money"
+      },
+      {
+        "name": "distributor",
+        "description": "Distributor: orders, pays and follows deliveries for their own account in the distributor portal"
+      },
+      {
+        "name": "sales_manager",
+        "description": "Sales manager: approves distributor orders, assigns distributors, sets targets"
+      },
+      {
+        "name": "sales_officer",
+        "description": "Sales officer: looks after assigned distributors and takes orders for them"
       }
     ],
     "client": {
@@ -684,7 +696,10 @@
         "auditor",
         "executive",
         "customer",
-        "system_admin"
+        "system_admin",
+        "distributor",
+        "sales_manager",
+        "sales_officer"
       ]
     }
   ],

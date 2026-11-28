@@ -16,6 +16,26 @@ public interface CreditControlApi {
     /** Total of active, unexpired reservations for a customer. */
     BigDecimal reserved(UUID customerId);
 
+    /** Where an account stands now, without recording a check: for dashboards and order screens. */
+    Position position(UUID customerId);
+
+    /** Gives back what is left of a reservation (an order was cancelled or changed). Does nothing if it is not active. */
+    void release(UUID reservationId, String reason);
+
+    /**
+     * Asks finance to let one order load over the account's credit position. Finance decides it in
+     * Approvals; once approved, the next check for that order passes. Returns the approval request number.
+     */
+    String requestOverride(UUID customerId, String orderRef, BigDecimal amount, String reason);
+
+    /**
+     * @param limit     the credit limit, or for prepaid and cash accounts the money paid in
+     * @param available what a new order can use now
+     */
+    record Position(UUID customerId, String accountType, BigDecimal limit, BigDecimal exposure, BigDecimal reserved,
+                    BigDecimal available, BigDecimal overdue, int oldestOverdueDays, boolean onHold, boolean active) {
+    }
+
     /**
      * @param reserve hold the amount against the customer's credit until the delivery is billed or
      *                {@code ttlHours} pass (default from Settings)

@@ -15,14 +15,14 @@ import { Facts, MiniTable, SearchBox, Section, Toolbar } from "@/components/tool
 import { api, download, useAction, useApi } from "@/lib/api";
 
 type Member = {
-  id: string; username: string; firstName: string | null; lastName: string | null; name: string; email: string | null; type: "STAFF" | "CUSTOMER";
+  id: string; username: string; firstName: string | null; lastName: string | null; name: string; email: string | null; type: "STAFF" | "DISTRIBUTOR";
   roles: string[]; status: "ACTIVE" | "SETUP_PENDING" | "SUSPENDED" | "LOCKED"; enabled: boolean; locked: boolean; twoFactor: boolean;
   requiredActions: string[]; customerId: string | null; customerName: string | null; customerCode: string | null; createdAt: string | null;
   activeSessions: number; lastActive: string | null; you: boolean;
   lastSignIn: string | null; pendingRoles: string[]; pendingRequestNo: string | null;
 };
 type Created = { member: Member; temporaryPassword: string; pendingRequestNo: string | null };
-type RoleInfo = { name: string; label: string; description: string; kind: "STAFF" | "CUSTOMER"; permissions: string[] };
+type RoleInfo = { name: string; label: string; description: string; kind: "STAFF" | "DISTRIBUTOR"; permissions: string[] };
 type Detail = {
   member: Member;
   credentials: { id: string; type: string; label: string | null; createdAt: string | null }[];
@@ -46,7 +46,7 @@ export default function ManageStaffView() {
   const [role, setRole] = useQueryState("role", parseAsString.withDefault(""));
   const [q, setQ] = useQueryState("q", parseAsString.withDefault(""));
   const [open, setOpen] = useQueryState("open");
-  const [form, setForm] = React.useState<null | { kind: "STAFF" | "CUSTOMER"; member?: Member }>(null);
+  const [form, setForm] = React.useState<null | { kind: "STAFF" | "DISTRIBUTOR"; member?: Member }>(null);
   const [dialog, setDialog] = React.useState<null | { kind: "suspend" | "delete" | "reset"; member: Member }>(null);
   const list = useApi<Member[]>("/api/v1/staff", undefined, { refetchInterval: 60_000 });
   const roles = useApi<RoleInfo[]>("/api/v1/staff/roles");
@@ -72,8 +72,8 @@ export default function ManageStaffView() {
       </div>
     ) },
     { accessorKey: "username", header: "Username", cell: ({ row: { original: m } }) => <span className="font-mono text-[12.5px] text-muted">{m.username}</span> },
-    { id: "roles", header: "Roles", cell: ({ row: { original: m } }) => m.type === "CUSTOMER"
-      ? <div><Badge tone="violet" dot={false}>Customer</Badge><p className="mt-0.5 truncate text-[11.5px] text-faint">{m.customerName ?? "Unlinked"}{m.customerCode ? ` · ${m.customerCode}` : ""}</p></div>
+    { id: "roles", header: "Roles", cell: ({ row: { original: m } }) => m.type === "DISTRIBUTOR"
+      ? <div><Badge tone="violet" dot={false}>Distributor</Badge><p className="mt-0.5 truncate text-[11.5px] text-faint">{m.customerName ?? "Unlinked"}{m.customerCode ? ` · ${m.customerCode}` : ""}</p></div>
       : <div className="flex flex-wrap gap-1">{m.roles.length ? m.roles.map((r) => <Badge key={r} tone="accent" dot={false}>{label(r)}</Badge>) : m.pendingRoles.length ? null : <span className="text-[12px] text-bad">No role</span>}
           {m.pendingRoles.map((r) => <Badge key={`p-${r}`} tone="warn" dot={false}><Hourglass className="size-3" />{label(r)}: awaiting approval</Badge>)}</div> },
     { accessorKey: "status", header: "Status", cell: ({ row: { original: m } }) => <Badge tone={STATUS[m.status][1]}>{STATUS[m.status][0]}</Badge> },
@@ -104,12 +104,12 @@ export default function ManageStaffView() {
     <>
       <PageHeader title="Manage Staff" actions={<>
         <Button onClick={() => download("/api/v1/staff/access-review")} title="Everyone with a sign-in, their roles and last sign-in, for the quarterly review"><Download />Access review</Button>
-        <Button onClick={() => setForm({ kind: "CUSTOMER" })}><UserRound />Add customer login</Button>
+        <Button onClick={() => setForm({ kind: "DISTRIBUTOR" })}><UserRound />Add distributor login</Button>
         <Button variant="primary" onClick={() => setForm({ kind: "STAFF" })}><UserPlus />Add staff member</Button>
       </>} />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Staff" icon={<Users />} value={staff.length} sub={`${staff.filter((m) => m.status === "ACTIVE").length} active · ${all.length - staff.length} customer login${all.length - staff.length === 1 ? "" : "s"}`} />
+        <StatCard label="Staff" icon={<Users />} value={staff.length} sub={`${staff.filter((m) => m.status === "ACTIVE").length} active · ${all.length - staff.length} distributor login${all.length - staff.length === 1 ? "" : "s"}`} />
         <StatCard label="Suspended" icon={<Ban />} value={all.filter((m) => !m.enabled).length} sub="Cannot sign in until reactivated"
           href="#" onNavigate={() => { setStatus("SUSPENDED"); setType(null); }} />
         <StatCard label="Without second factor" icon={<ShieldOff />} value={staff.filter((m) => !m.twoFactor).length} sub="Staff signing in with a password only"
@@ -119,15 +119,15 @@ export default function ManageStaffView() {
       </div>
 
       <Toolbar>
-        <SearchBox value={q} onChange={(v) => setQ(v || null)} placeholder="Name, username, email or customer" />
+        <SearchBox value={q} onChange={(v) => setQ(v || null)} placeholder="Name, username, email or distributor" />
         <Segmented value={type} onChange={(v) => { setType(v); setRole(null); }} options={[
-          { value: "STAFF", label: "Staff", count: staff.length }, { value: "CUSTOMER", label: "Customer logins", count: all.length - staff.length }, { value: "", label: "Everyone" },
+          { value: "STAFF", label: "Staff", count: staff.length }, { value: "DISTRIBUTOR", label: "Distributor logins", count: all.length - staff.length }, { value: "", label: "Everyone" },
         ]} />
         <Segmented value={status} onChange={(v) => setStatus(v || null)} options={[
           { value: "", label: "Any status" }, { value: "ACTIVE", label: "Active" }, { value: "SETUP_PENDING", label: "Needs setup" },
           { value: "SUSPENDED", label: "Suspended" }, { value: "LOCKED", label: "Locked" },
         ]} />
-        {type !== "CUSTOMER" ? (
+        {type !== "DISTRIBUTOR" ? (
           <NativeSelect value={role} onChange={(e) => setRole(e.target.value || null)} className="h-9 w-52" aria-label="Role">
             <option value="">Every role</option>
             {(roles.data ?? []).filter((r) => r.kind === "STAFF").map((r) => <option key={r.name} value={r.name}>{r.label}</option>)}
@@ -184,7 +184,7 @@ function MemberSheet({ id, onClose, label, onEdit, onDialog }: {
 
           <Facts items={[
             ["Email", m.email ?? "—"], ["Username", <span key="u" className="font-mono text-[13px]">{m.username}</span>],
-            [m.type === "CUSTOMER" ? "Customer account" : "Account", m.type === "CUSTOMER" ? `${m.customerName ?? "Unlinked"}${m.customerCode ? ` · ${m.customerCode}` : ""}` : "Staff"],
+            [m.type === "DISTRIBUTOR" ? "Distributor" : "Account", m.type === "DISTRIBUTOR" ? `${m.customerName ?? "Unlinked"}${m.customerCode ? ` · ${m.customerCode}` : ""}` : "Staff"],
             ["Created", m.createdAt ? date(m.createdAt) : "—"], ["Last signed in", m.lastSignIn ? dateTime(m.lastSignIn) : m.lastActive ? dateTime(m.lastActive) : "Not in the last 90 days"],
             ["Second factor", m.twoFactor || secondFactors.length ? "On" : "Off"],
           ]} />
@@ -267,10 +267,10 @@ const suggestUsername = (first: string, last: string) =>
   `${first}.${last}`.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9._-]+/g, "").replace(/^[._-]+/, "").slice(0, 40);
 
 function MemberForm({ state, onClose, roles, onCreated }: {
-  state: null | { kind: "STAFF" | "CUSTOMER"; member?: Member }; onClose: () => void; roles: RoleInfo[]; onCreated: (id: string) => void;
+  state: null | { kind: "STAFF" | "DISTRIBUTOR"; member?: Member }; onClose: () => void; roles: RoleInfo[]; onCreated: (id: string) => void;
 }) {
   const editing = state?.member;
-  const customer = state?.kind === "CUSTOMER";
+  const customer = state?.kind === "DISTRIBUTOR";
   const [f, setF] = React.useState({ firstName: "", lastName: "", email: "", username: "", roles: [] as string[], twoFactor: true });
   const [userTouched, setUserTouched] = React.useState(false);
   const [linked, setLinked] = React.useState<PickedCustomer | null>(null);
@@ -280,7 +280,7 @@ function MemberForm({ state, onClose, roles, onCreated }: {
   React.useEffect(() => {
     if (!state) return;
     const m = state.member;
-    setF({ firstName: m?.firstName ?? "", lastName: m?.lastName ?? "", email: m?.email ?? "", username: m?.username ?? "", roles: m?.roles ?? (customer ? ["customer"] : []), twoFactor: !customer });
+    setF({ firstName: m?.firstName ?? "", lastName: m?.lastName ?? "", email: m?.email ?? "", username: m?.username ?? "", roles: m?.roles ?? (customer ? ["distributor"] : []), twoFactor: !customer });
     setLinked(m?.customerId ? { id: m.customerId, name: m.customerName ?? "", code: m.customerCode ?? "" } : null);
     setUserTouched(false);
     setCreated(null);
@@ -300,7 +300,7 @@ function MemberForm({ state, onClose, roles, onCreated }: {
   const save = useAction<undefined, unknown>(() => editing
     ? api<Member>(`/api/v1/staff/${editing.id}`, { method: "PATCH", body: { firstName: f.firstName, lastName: f.lastName, email: f.email, roles: editing.you ? null : f.roles, customerId: customer ? linked?.id : null } })
     : api<Created>("/api/v1/staff", { body: {
-      username: f.username, firstName: f.firstName, lastName: f.lastName, email: f.email, roles: customer ? ["customer"] : f.roles,
+      username: f.username, firstName: f.firstName, lastName: f.lastName, email: f.email, roles: customer ? ["distributor"] : f.roles,
       customerId: customer ? linked?.id : null, requireTwoFactor: f.twoFactor } }), {
     success: () => (editing ? "Details saved" : "Account created"), invalidate: INVALIDATE,
     onSuccess: (out) => {
@@ -344,8 +344,8 @@ function MemberForm({ state, onClose, roles, onCreated }: {
 
   return (
     <Dialog open={!!state} onOpenChange={(o) => !o && onClose()} className="max-w-2xl"
-      title={editing ? `Edit ${editing.name}` : customer ? "Add a customer login" : "Add a staff member"}
-      description={editing ? undefined : customer ? "A sign-in for the customer portal, tied to one customer account." : "They receive a temporary password and choose their own at first sign-in."}
+      title={editing ? `Edit ${editing.name}` : customer ? "Add a distributor login" : "Add a staff member"}
+      description={editing ? undefined : customer ? "A sign-in for the distributor portal, tied to one distributor account." : "They receive a temporary password and choose their own at first sign-in."}
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={!valid} loading={save.isPending} onClick={() => save.mutate(undefined)}>{editing ? "Save" : "Create account"}</Button></>}>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="First name"><Input autoFocus value={f.firstName} onChange={set("firstName")} /></Field>
@@ -355,7 +355,7 @@ function MemberForm({ state, onClose, roles, onCreated }: {
           <Input value={f.username} onChange={set("username")} disabled={!!editing} className="font-mono" />
         </Field>
         {customer ? (
-          <Field label="Customer account" className="sm:col-span-2" hint="They will see only this customer's invoices, payments and statements.">
+          <Field label="Distributor" className="sm:col-span-2" hint="They will see only this distributor's invoices, payments and statements.">
             <CustomerPicker value={linked} onChange={setLinked} />
           </Field>
         ) : (

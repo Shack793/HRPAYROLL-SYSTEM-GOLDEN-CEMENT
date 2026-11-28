@@ -10,6 +10,18 @@ export const PAGE_ACCESS: Record<string, readonly string[]> = {
   "/executive": ["EXECUTIVE_VIEW"],
   "/approvals": ["APPROVAL_POLICIES_EDIT", ...REQUEST_PERMISSIONS],
   "/reports": ["REPORTS_VIEW"],
+  "/sales/intelligence": ["SALES_ORDERS"],
+  "/sales": ["SALES_APPROVE", "EXECUTIVE_VIEW"],
+  // Officers reach the queue only on the days they stand in for the sales manager (the page says so); the menu shows it to the manager.
+  "/sales/approvals": ["SALES_APPROVE", "SALES_ORDERS"],
+  "/sales/day": ["SALES_ORDERS"],
+  "/sales/orders": ["SALES_VIEW"],
+  "/sales/plan": ["SALES_VIEW"],
+  "/sales/distributors": ["SALES_VIEW"],
+  "/sales/claims": ["SALES_VIEW"],
+  "/sales/applications": ["SALES_ORDERS", "SALES_APPROVE"],
+  "/sales/team": ["SALES_VIEW"],
+  "/receivables/notices": ["RECEIPTS_RECORD"],
   "/billing/unbilled": ["BILLING_RUN"],
   "/billing/runs": ["BILLING_RUN"],
   "/billing/invoices": ["INVOICE_ISSUE", "DEBIT_NOTE_CREATE", "CREDIT_NOTE_REQUEST", "WRITE_OFF_REQUEST"],
@@ -35,7 +47,7 @@ export const PAGE_ACCESS: Record<string, readonly string[]> = {
   "/settings": ["SETTINGS_EDIT"],
   "/audit": ["AUDIT_VIEW"],
   "/portal": ["PORTAL_SELF"],
-  // Everyone's own account page; customers have theirs at /portal/profile.
+  // Everyone's own account page; distributors have theirs at /portal/profile.
   "/profile": ["FINANCE_VIEW"],
 };
 /** Pages that belong to the person rather than to a job: reachable, but never anyone's landing page. */
@@ -68,6 +80,8 @@ export function canAccessPage(me: Viewer, href: string): boolean {
 }
 export function homeFor(me: Viewer): string {
   if (me.roles?.includes("executive") && canAccessPage(me, "/executive")) return "/executive";
+  if (me.roles?.includes("sales_manager") && canAccessPage(me, "/sales/approvals")) return "/sales/approvals";
+  if (me.roles?.includes("sales_officer") && canAccessPage(me, "/sales/day")) return "/sales/day";
   const preferred = ["/", "/receivables/receipts", "/reports", "/settings", ...Object.keys(PAGE_ACCESS)].filter((path) => !PERSONAL_PAGES.includes(path));
   return preferred.find(path => canAccessPage(me, path)) ?? "/signed-out?error=no-access";
 }

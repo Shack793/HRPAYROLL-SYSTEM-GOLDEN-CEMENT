@@ -25,7 +25,8 @@ export type AccountStatement = {
  * what they owe and when, their invoices and payments, and the statement. Written for the customer,
  * not the finance office.
  */
-export function AccountView({ summary, invoices, receipts, statement, docBase, statementPdf, onInvoice, activeTab, onTabChange }: {
+export function AccountView({ summary, invoices, receipts, statement, docBase, statementPdf, onInvoice, activeTab, onTabChange, showPurchasesChart = true }: {
+  showPurchasesChart?: boolean;
   summary: AccountSummary;
   invoices: AccountInvoice[];
   receipts?: AccountReceipt[];
@@ -77,7 +78,7 @@ export function AccountView({ summary, invoices, receipts, statement, docBase, s
         </div>
       </section>
 
-      {summary.monthly.length ? (
+      {showPurchasesChart && summary.monthly.length ? (
         <section className="rounded-2xl border border-border bg-surface p-5 shadow-card">
           <p className="mb-4 text-[13px] font-medium text-muted">What you bought</p>
           <div className="flex h-28 items-end gap-3">

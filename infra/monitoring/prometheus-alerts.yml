@@ -1,4 +1,4 @@
-# Prometheus alert rules for Golden Cement Finance. Service metrics: port 9090, path /actuator/prometheus.
+# Prometheus alert rules for the Golden Cement Ghana Ltd. finance system. Service metrics: port 9090, path /actuator/prometheus.
 # Keycloak on :9000/metrics (management ports, monitoring network only). Route "page" alerts to the
 # on-call phone and the rest to the security mailbox (docs/security/runbook.md).
 groups:

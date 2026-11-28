@@ -1,0 +1,394 @@
+package com.pms.finance.sales.internal;
+
+import com.pms.finance.customers.CustomersApi;
+import com.pms.finance.customers.CustomersApi.CustomerView;
+import com.pms.finance.notifications.NotificationsApi;
+import com.pms.finance.notifications.NotificationsApi.Message;
+import com.pms.finance.platform.FinanceProperties;
+import com.pms.finance.platform.SeedFlag;
+import com.pms.finance.platform.live.LiveHub;
+import com.pms.finance.platform.security.Roles;
+import com.pms.finance.platform.settings.SettingKey;
+import com.pms.finance.platform.settings.SettingsService;
+import com.pms.finance.sales.SalesEvents;
+import com.pms.finance.sales.internal.Sales.OrderView;
+import com.pms.finance.staff.StaffApi;
+import java.math.BigDecimal;
+import java.text.DecimalFormat;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
+
+/**
+ * Who hears about each step of an order. Messages are queued in the order's own transaction, so a
+ * rolled-back change sends nothing. Plain words, the order number first, and a link back.
+ */
+@Component
+class SalesNotices {
+
+    private static final Logger log = LoggerFactory.getLogger(SalesNotices.class);
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.UK);
+
+    private final JdbcClient jdbc;
+    private final NotificationsApi notifications;
+    private final StaffApi staff;
+    private final CustomersApi customers;
+    private final SettingsService settings;
+    private final FinanceProperties properties;
+    private final LiveHub live;
+
+    SalesNotices(JdbcClient jdbc, NotificationsApi notifications, StaffApi staff, CustomersApi customers,
+                 SettingsService settings, FinanceProperties properties, LiveHub live) {
+        this.jdbc = jdbc;
+        this.notifications = notifications;
+        this.staff = staff;
+        this.customers = customers;
+        this.settings = settings;
+        this.properties = properties;
+        this.live = live;
+    }
+
+    /* ------------------------------------------------------------ order steps */
+
+    void submitted(OrderView o) {
+        String body = o.customerName() + " has sent order " + o.orderNo() + " for approval.\n\n"
+                + summary(o)
+                + "\nApprove it here: " + link("/sales/approvals?order=" + o.id());
+        for (String to : managers()) {
+            email(to, "Order " + o.orderNo() + " is waiting for approval", body, o, "submitted");
+        }
+        String officer = officerEmail(o);
+        if (officer != null && "PORTAL".equals(o.channel())) {
+            email(officer, o.customerName() + " placed order " + o.orderNo(), body, o, "submitted-officer");
+        }
+        if ("OFFICER".equals(o.channel())) {
+            toDistributor(o, "We have placed order " + o.orderNo() + " for you",
+                    o.createdName() + " placed this order for you. It is with our sales manager for approval.\n\n" + summary(o)
+                            + "\nFollow it here: " + portal(o), "submitted");
+        }
+    }
+
+    void returned(OrderView o) {
+        toDistributor(o, "Please check order " + o.orderNo(),
+                "Our sales manager sent order " + o.orderNo() + " back to you with this note:\n\n  " + o.decisionNote()
+                        + "\n\nChange the order and send it again here: " + portal(o), "returned");
+        officer(o, "Order " + o.orderNo() + " was sent back", "Note from " + o.decidedName() + ": " + o.decisionNote(), "returned");
+    }
+
+    void rejected(OrderView o) {
+        toDistributor(o, "Order " + o.orderNo() + " was not accepted",
+                "We are sorry: order " + o.orderNo() + " was not accepted.\n\nReason: " + o.decisionNote()
+                        + "\n\nYour sales officer will be in touch. Questions? Reply to this email.", "rejected");
+        officer(o, "Order " + o.orderNo() + " was rejected", "Reason from " + o.decidedName() + ": " + o.decisionNote(), "rejected");
+    }
+
+    void confirmed(OrderView o) {
+        String when = o.scheduledDate() == null ? "" : DAY.format(o.scheduledDate());
+        String where = o.loadingPoint() == null ? "" : " at loading point " + o.loadingPoint();
+        String body = "Order " + o.orderNo() + " is confirmed for " + when + where + ".\n\n" + summary(o)
+                + "\n" + o.trucks() + (o.trucks() == 1 ? " loading slip has" : " loading slips have") + " been issued, one per truck."
+                + "\nAdd your trucks and drivers here, and each driver gets their slip by text: " + portal(o)
+                + "\n\nBring the loading slip (printed or on a phone) to the gate at Tsopoli.";
+        toDistributor(o, "Order " + o.orderNo() + " confirmed for " + when, body, "confirmed");
+        officer(o, "Order " + o.orderNo() + " confirmed", o.customerName() + ": " + summaryLine(o) + " for " + when + where, "confirmed");
+        sms(o, "Golden Cement: order " + o.orderNo() + " confirmed for " + when + where + ". " + o.trucks()
+                + " truck(s). Add drivers in the portal.", "confirmed");
+    }
+
+    void creditHold(OrderView o) {
+        String msg = o.creditMessage() == null ? "Payment or credit is needed before we load." : o.creditMessage();
+        String how = switch (String.valueOf(o.accountType())) {
+            case "PREPAID" -> "Top up your prepaid balance, or pay by bank or mobile money and tell us in the portal.";
+            case "CASH" -> "Pay by bank or mobile money and tell us in the portal, or pay at the cashier.";
+            default -> "Pay what is overdue, or ask your sales officer about your credit limit.";
+        };
+        toDistributor(o, "Order " + o.orderNo() + " is approved: payment needed",
+                "Order " + o.orderNo() + " is approved, but we can't load it yet.\n\n" + msg + "\n\n" + how
+                        + "\nAs soon as the money arrives the order is confirmed and you get your loading slips.\n\n"
+                        + "Order: " + portal(o), "credit-hold");
+        officer(o, "Order " + o.orderNo() + " is waiting for payment or credit", o.customerName() + ": " + msg, "credit-hold");
+    }
+
+    void cancelled(OrderView o) {
+        toDistributor(o, "Order " + o.orderNo() + " cancelled", "Order " + o.orderNo() + " has been cancelled.\n\n" + summary(o)
+                + "\nAny amount set aside for it is free to use again.", "cancelled");
+        officer(o, "Order " + o.orderNo() + " cancelled", o.customerName() + ": " + summaryLine(o), "cancelled");
+    }
+
+    void rescheduled(OrderView o) {
+        String when = o.scheduledDate() == null ? "" : DAY.format(o.scheduledDate());
+        String where = o.loadingPoint() == null ? "" : " at loading point " + o.loadingPoint();
+        toDistributor(o, "Order " + o.orderNo() + " moved to " + when, "We have moved order " + o.orderNo() + " to " + when + where
+                + ".\n\nYour loading slips are still valid. Questions? Reply to this email.\n\nOrder: " + portal(o), "rescheduled:" + when);
+        sms(o, "Golden Cement: order " + o.orderNo() + " moved to " + when + where + ".", "rescheduled:" + when);
+    }
+
+    void dispatched(OrderView o) {
+        toDistributor(o, "Order " + o.orderNo() + " is on its way", "Every truck for order " + o.orderNo()
+                + " has left the plant.\n\nWhen the cement arrives, confirm receipt in the portal (or report short or broken bags): "
+                + portal(o), "dispatched");
+    }
+
+    /** The driver's own copy: slip number, where and when, and the check link the gate scans. */
+    void driverSlip(OrderView o, UUID slipId) {
+        Map<String, Object> s = jdbc.sql("""
+                SELECT slip_no, token, driver_phone, vehicle_reg, quantity, uom, loading_point FROM sales.loading_slips WHERE id = :id
+                """).param("id", slipId).query().singleRow();
+        String phone = (String) s.get("driver_phone");
+        if (phone == null || phone.isBlank()) {
+            return;
+        }
+        String when = o.scheduledDate() == null ? "" : DAY.format(o.scheduledDate());
+        Object point = s.get("loading_point");
+        send(Message.sms(phone, "Golden Cement loading slip " + s.get("slip_no") + " for " + s.get("vehicle_reg") + ": "
+                + qty((BigDecimal) s.get("quantity"), (String) s.get("uom")) + ", " + when
+                + (point == null ? "" : ", loading point " + point) + ". Show this at the Tsopoli gate: "
+                + link("/verify/" + s.get("token")), "loading-slip", slipId, "slip:" + slipId + ":" + phone));
+    }
+
+    void held(OrderView o, String slipNo, String reason) {
+        String body = "Truck on slip " + slipNo + " (order " + o.orderNo() + ", " + o.customerName() + ") is held at the weighbridge.\n\n"
+                + reason + "\n\nRelease or cancel it here: " + link("/sales/plan");
+        for (String to : managers()) {
+            email(to, "Truck held at the weighbridge: " + slipNo, body, o, "held:" + slipNo);
+        }
+        officer(o, "Truck held: " + slipNo, body, "held:" + slipNo);
+    }
+
+    /* ------------------------------------------------------------ distributor requests */
+
+    void claimRaised(OrderView o, String claimNo, String kind, String text) {
+        String body = o.customerName() + " reported a problem with order " + o.orderNo() + " (" + kind.toLowerCase() + "):\n\n  " + text
+                + "\n\nLook at it here: " + link("/sales/claims");
+        for (String to : managers()) {
+            email(to, "Claim " + claimNo + " on order " + o.orderNo(), body, o, "claim:" + claimNo);
+        }
+        officer(o, "Claim " + claimNo + " on order " + o.orderNo(), body, "claim:" + claimNo);
+    }
+
+    void claimDecided(OrderView o, String claimNo, String status, String resolution) {
+        boolean accepted = "ACCEPTED".equals(status);
+        toDistributor(o, "Claim " + claimNo + (accepted ? " accepted" : " not accepted"),
+                "Your claim " + claimNo + " on order " + o.orderNo() + (accepted ? " has been accepted." : " was not accepted.")
+                        + (resolution == null ? "" : "\n\n" + resolution)
+                        + (accepted ? "\n\nFinance will send a credit note for the agreed amount." : ""), "claim:" + claimNo + ":" + status);
+        if (accepted) {
+            for (String to : emailsOf(Roles.FINANCE_SUPERVISOR)) {
+                email(to, "Credit note needed: claim " + claimNo, "Sales accepted claim " + claimNo + " from " + o.customerName()
+                        + " on order " + o.orderNo() + ".\n\n" + (resolution == null ? "" : resolution + "\n\n")
+                        + "Raise the credit note against the invoice for this order: " + link("/billing/invoices?q=" + o.orderNo()),
+                        o, "claim-cn:" + claimNo);
+            }
+        }
+    }
+
+    void paymentNotice(OrderView o, BigDecimal amount, String method, String reference) {
+        String body = o.customerName() + " says they paid GHS " + money(amount) + " by " + method.toLowerCase().replace('_', ' ')
+                + " for order " + o.orderNo() + " (reference " + reference + ").\n\nFind the money and post the receipt: "
+                + link("/receivables/receipts");
+        for (String to : emailsOf(Roles.CASHIER)) {
+            email(to, "Payment to check: " + o.customerName() + ", GHS " + money(amount), body, o, "notice:" + reference);
+        }
+        officer(o, "Payment notice for " + o.orderNo(), body, "notice:" + reference);
+    }
+
+    void applicationSubmitted(String appNo, String business, String officerName, UUID applicationId) {
+        for (String to : managers()) {
+            send(Message.email(to, "New distributor to approve: " + business,
+                    officerName + " has sent the application for " + business + " (" + appNo + ").\n\nLook at it here: "
+                            + link("/sales/applications") + sign(), "application", applicationId, "app:" + applicationId + ":submitted"));
+        }
+    }
+
+    void applicationDecided(String officerEmail, String appNo, String business, String status, String note, UUID applicationId) {
+        if (officerEmail == null) {
+            return;
+        }
+        send(Message.email(officerEmail, "Application " + appNo + ": " + status.toLowerCase(),
+                business + "'s application was " + status.toLowerCase() + "." + (note == null ? "" : "\n\n" + note) + sign(),
+                "application", applicationId, "app:" + applicationId + ":" + status));
+    }
+
+    /* ------------------------------------------------------------ live screens */
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    void live(SalesEvents.OrderStatusChanged e) {
+        if (live.subscribers() == 0 || SeedFlag.active()) {
+            return;
+        }
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("orderId", e.orderId().toString());
+        m.put("orderNo", e.orderNo());
+        m.put("customer", e.customerName());
+        m.put("from", e.fromStatus());
+        m.put("to", e.toStatus());
+        m.put("total", e.total());
+        m.put("tonnes", e.tonnes());
+        m.put("at", e.occurredAt());
+        try {
+            live.publish("order", m);
+            live.publish("activity", Map.of("type", "ORDER_" + e.toStatus(), "ref", e.orderNo(), "party", e.customerName(),
+                    "amount", e.total(), "id", e.orderId().toString(), "at", e.occurredAt()));
+        } catch (RuntimeException ex) {
+            log.debug("Live update not sent: {}", ex.getMessage());
+        }
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    void liveSlip(SalesEvents.LoadingSlipChanged e) {
+        if (live.subscribers() == 0 || SeedFlag.active()) {
+            return;
+        }
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("slipId", e.slipId().toString());
+        m.put("slipNo", e.slipNo());
+        m.put("orderNo", e.orderNo());
+        m.put("status", e.status());
+        m.put("vehicle", e.vehicleReg());
+        m.put("loadingPoint", e.loadingPoint());
+        live.publish("slip", m);
+    }
+
+    /* ------------------------------------------------------------ helpers */
+
+    /** Every message goes out through here. Demo seeding sends nothing. */
+    private void send(Message m) {
+        if (SeedFlag.active() || m.recipient() == null || m.recipient().isBlank()) {
+            return;
+        }
+        notifications.queue(m);
+    }
+
+    private void toDistributor(OrderView o, String subject, String body, String step) {
+        for (String to : distributorEmails(o.customerId())) {
+            email(to, subject, body, o, step);
+        }
+    }
+
+    private void officer(OrderView o, String subject, String body, String step) {
+        String to = officerEmail(o);
+        if (to != null) {
+            email(to, subject, body + "\n\n" + link("/sales/orders/" + o.id()), o, step + ":officer");
+        }
+    }
+
+    private void sms(OrderView o, String text, String step) {
+        CustomerView c = customers.get(o.customerId());
+        if (c.phone() != null && !c.phone().isBlank()) {
+            send(Message.sms(c.phone(), text, "order", o.id(), "order:" + o.id() + ":sms:" + step));
+        }
+    }
+
+    private void email(String to, String subject, String body, OrderView o, String step) {
+        send(Message.email(to, subject, body + sign(), "order", o.id(),
+                "order:" + o.id() + ":" + step + ":" + o.version() + ":" + to.toLowerCase(Locale.ROOT)));
+    }
+
+    /** The account's email plus every active person the owner added (viewers only hear about confirmed orders). */
+    Set<String> distributorEmails(UUID customerId) {
+        Set<String> out = new LinkedHashSet<>();
+        CustomerView c = customers.get(customerId);
+        if (c.email() != null && !c.email().isBlank()) {
+            out.add(c.email().trim().toLowerCase(Locale.ROOT));
+        }
+        jdbc.sql("SELECT email FROM sales.distributor_users WHERE customer_id = :c AND active AND access IN ('OWNER','BUYER')")
+                .param("c", customerId).query(String.class).list()
+                .forEach(e -> out.add(e.trim().toLowerCase(Locale.ROOT)));
+        return out;
+    }
+
+    /** The sales manager, plus today's stand-in. */
+    Set<String> managers() {
+        Set<String> out = new LinkedHashSet<>(emailsOf(Roles.SALES_MANAGER));
+        for (String id : jdbc.sql("SELECT deputy_id FROM sales.stand_ins WHERE current_date BETWEEN from_date AND until_date")
+                .query(String.class).list()) {
+            try {
+                staff.member(id).filter(StaffApi.Member::enabled).map(StaffApi.Member::email).ifPresent(out::add);
+            } catch (RuntimeException e) {
+                log.warn("Could not look up the sales manager's stand-in: {}", e.getMessage());
+            }
+        }
+        return out;
+    }
+
+    private List<String> emailsOf(String role) {
+        try {
+            return staff.withRole(role).stream().filter(StaffApi.Member::enabled).map(StaffApi.Member::email)
+                    .filter(e -> e != null && !e.isBlank()).toList();
+        } catch (RuntimeException e) {
+            log.warn("Could not look up {} for a sales notice: {}", role, e.getMessage());
+            return List.of();
+        }
+    }
+
+    private String officerEmail(OrderView o) {
+        if (o.officerId() == null) {
+            return null;
+        }
+        try {
+            return staff.member(o.officerId()).filter(StaffApi.Member::enabled).map(StaffApi.Member::email).orElse(null);
+        } catch (RuntimeException e) {
+            log.warn("Could not look up the sales officer for {}: {}", o.orderNo(), e.getMessage());
+            return null;
+        }
+    }
+
+    private String summary(OrderView o) {
+        StringBuilder b = new StringBuilder();
+        jdbc.sql("SELECT description, quantity, uom, kind FROM sales.order_lines WHERE order_id = :o ORDER BY line_no")
+                .param("o", o.id()).query().listOfRows().forEach(l -> {
+                    if ("PRODUCT".equals(l.get("kind"))) {
+                        b.append("  ").append(qty((BigDecimal) l.get("quantity"), (String) l.get("uom"))).append("  ")
+                                .append(l.get("description")).append('\n');
+                    } else {
+                        b.append("  ").append(l.get("description")).append('\n');
+                    }
+                });
+        b.append("  Total GHS ").append(money(o.total())).append(" (").append(o.tonnes().stripTrailingZeros().toPlainString())
+                .append(" t, ").append(o.trucks()).append(o.trucks() == 1 ? " truck" : " trucks").append(")\n");
+        LocalDate d = o.scheduledDate() != null ? o.scheduledDate() : o.requestedDate();
+        b.append("  ").append("DELIVERY".equals(o.collection()) ? "Delivery " : "Pickup ").append(DAY.format(d)).append('\n');
+        return b.toString();
+    }
+
+    private static String summaryLine(OrderView o) {
+        return o.tonnes().stripTrailingZeros().toPlainString() + " t, GHS " + money(o.total());
+    }
+
+    private static String qty(BigDecimal q, String uom) {
+        String n = q.stripTrailingZeros().toPlainString();
+        return switch (uom) {
+            case "BAG" -> n + " bags";
+            case "TONNE" -> n + " t";
+            default -> n + " " + uom.toLowerCase(Locale.ROOT);
+        };
+    }
+
+    static String money(BigDecimal v) {
+        return new DecimalFormat("#,##0.00").format(v == null ? BigDecimal.ZERO : v);
+    }
+
+    private String portal(OrderView o) {
+        return link("/portal/orders/" + o.id());
+    }
+
+    private String link(String path) {
+        return properties.publicBaseUrl() + path;
+    }
+
+    private String sign() {
+        return "\n\n" + settings.text(SettingKey.COMPANY_NAME) + " · Sales";
+    }
+}

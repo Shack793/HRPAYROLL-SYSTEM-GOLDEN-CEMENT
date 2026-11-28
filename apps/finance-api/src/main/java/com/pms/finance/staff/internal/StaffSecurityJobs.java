@@ -176,7 +176,7 @@ class StaffSecurityJobs {
             for (Person p : directory.people()) {
                 Set<String> roles = members.entrySet().stream().filter(m -> m.getValue().contains(p.id())).map(Map.Entry::getKey)
                         .collect(Collectors.toSet());
-                boolean staff = !roles.isEmpty() && !roles.contains(Roles.CUSTOMER);
+                boolean staff = !roles.isEmpty() && roles.stream().noneMatch(Roles::isDistributor);
                 if (!p.enabled() || !staff || signedIn.contains(p.id()) || p.createdAt() == null || p.createdAt().isAfter(cutoff)) {
                     continue;
                 }
@@ -209,7 +209,7 @@ class StaffSecurityJobs {
         audit.record("security.alert", "security", kind, null, Map.of("subject", subject, "detail", body));
         for (String to : recipients()) {
             notifications.queue(NotificationsApi.Message.email(to, "Security alert: " + subject,
-                    body + "\n\nGolden Cement Finance security watch", "security", null, dedupe + ":" + to));
+                    body + "\n\nGolden Cement Ghana Ltd. · Finance security watch", "security", null, dedupe + ":" + to));
         }
     }
 

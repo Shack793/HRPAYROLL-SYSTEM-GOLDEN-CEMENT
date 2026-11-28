@@ -32,7 +32,7 @@ function base32(text) {
 if (import.meta.url === `file://${process.argv[1]}`) {
   const who = process.argv[2];
   if (who === "--keys") {
-    for (const [user, secret] of Object.entries(DEMO_SECRETS)) console.log(`${user.padEnd(9)} ${base32(secret)}  (Golden Cement, SHA1, 6 digits, 30 s)`);
+    for (const [user, secret] of Object.entries(DEMO_SECRETS)) console.log(`${user.padEnd(9)} ${base32(secret)}  (Golden Cement Ghana Ltd., SHA1, 6 digits, 30 s)`);
   } else if (DEMO_SECRETS[who]) {
     const left = 30 - (Math.floor(Date.now() / 1000) % 30);
     console.log(`${totp(DEMO_SECRETS[who])}  (${left}s left)`);

@@ -58,7 +58,7 @@ export function CustomerForm({ open, onClose, customer }: { open: boolean; onClo
   const save = useAction(() => editing
     ? api<CustomerView>(`/api/v1/customers/${customer!.id}`, { method: "PATCH", body: body() })
     : api<CustomerView>("/api/v1/customers", { body: body() }), {
-    success: (c) => editing ? "Customer saved" : `${c.code} opened for ${c.name}`,
+    success: (c) => editing ? "Distributor saved" : `${c.code} opened for ${c.name}`,
     invalidate: ["/api/v1/customers", "/api/v1/credit"],
     onSuccess: (c) => { onClose(); if (!editing) router.push(`/customers/${c.id}`); },
   });
@@ -67,7 +67,7 @@ export function CustomerForm({ open, onClose, customer }: { open: boolean; onClo
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()} className="max-w-2xl"
-      title={editing ? `Edit ${customer?.name}` : "Open a customer account"}
+      title={editing ? `Edit ${customer?.name}` : "Open a distributor account"}
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={!valid} loading={save.isPending} onClick={() => save.mutate(undefined)}>{editing ? "Save" : "Open account"}</Button></>}>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Name" className="sm:col-span-2"><Input autoFocus value={f.name} onChange={(e) => set("name")(e.target.value)} placeholder="Registered business name" /></Field>

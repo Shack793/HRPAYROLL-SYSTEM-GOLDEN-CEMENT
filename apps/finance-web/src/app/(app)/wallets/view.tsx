@@ -43,12 +43,12 @@ export default function WalletsPage() {
         <StatCard label="Drawn in 30 days" icon={<RefreshCw />} prefix="GH₵" value={used} sub="Loads paid from wallets" />
       </div>
       <Toolbar>
-        <SearchBox value={q} onChange={(v) => setQ(v || null)} placeholder="Customer, code or phone" />
+        <SearchBox value={q} onChange={(v) => setQ(v || null)} placeholder="Distributor, code or phone" />
         <Segmented value={only} onChange={(v) => setOnly(v || null)} options={[{ value: "", label: "All wallets" }, { value: "low", label: "Running low", count: low.length }]} />
       </Toolbar>
       {!isLoading && rows.length > 0 && !shown.length ? <EmptyState icon={<Wallet />} title="No wallet matches" description="Change the search or filter." /> : null}
       {isLoading ? <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-48" />)}</div> : null}
-      {!isLoading && !rows.length ? <EmptyState icon={<Wallet />} title="No prepaid customers yet" description="Open a customer with the Prepaid account type." /> : null}
+      {!isLoading && !rows.length ? <EmptyState icon={<Wallet />} title="No prepaid distributors yet" description="Open a distributor account with the Prepaid account type." /> : null}
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {shown.map((w) => <WalletCard key={w.id} w={w} onOpen={() => setOpen(w.id)} />)}
       </div>

@@ -1,5 +1,5 @@
 # Keycloak for production: an optimised build (PostgreSQL, health and metrics on the management port),
-# the Golden Cement sign-in theme, the blocked-password list and the production realm.
+# the Golden Cement Ghana Ltd. sign-in theme, the blocked-password list and the production realm.
 #   docker build -f infra/keycloak/Dockerfile -t golden-cement/keycloak infra/keycloak
 FROM quay.io/keycloak/keycloak:26.8.2 AS build
 ENV KC_DB=postgres \

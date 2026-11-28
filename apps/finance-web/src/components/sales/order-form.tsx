@@ -1,0 +1,390 @@
+"use client";
+
+import { Button, Card, cn, EmptyState, Dialog, Field, money, NativeSelect, Segmented, Skeleton, Textarea, toNumber } from "@pms/ui";
+import { useQuery } from "@tanstack/react-query";
+import { CalendarDays, CircleAlert, Factory, MapPin, Minus, PackageOpen, Plus, Send, ShieldCheck, Truck } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import * as React from "react";
+import { TruckArt } from "@/components/portal/widgets";
+import { useMe } from "@/lib/me";
+import { type PortalPreferences } from "@/lib/portal";
+import { api, ApiError, useAction, useApi } from "@/lib/api";
+import {
+  type CatalogItem, type Day, type OrderDetail, type OrderInput, type OrderView, PAYMENT_BY_TYPE, PAYMENT_LABEL, type Position, type Priced,
+  qty, shortDay, type Site, truckCount,
+} from "@/lib/sales";
+
+type Mode = "portal" | "staff";
+
+/**
+ * Builds an order by the truckload: products, pickup or delivery, the day (with how busy the plant
+ * is), how it will be paid, and a summary priced by the server as you go.
+ */
+export function OrderForm({ mode, customerId, edit, from, accountType, position, onCustomerChange, customers }: {
+  mode: Mode;
+  customerId: string | null;
+  /** An order being changed. */
+  edit?: OrderDetail | null;
+  /** An earlier order to copy (order again). */
+  from?: OrderDetail | null;
+  accountType: string | null;
+  position: Position | null;
+  /** Staff: the distributor picker. */
+  onCustomerChange?: (id: string) => void;
+  customers?: { id: string; name: string; code: string }[];
+}) {
+  const router = useRouter();
+  const me = useMe();
+  const prefs = usePortalPreferencesForForm(mode);
+  const [review, setReview] = React.useState(false);
+  const [draftReady, setDraftReady] = React.useState(false);
+  const [recovered, setRecovered] = React.useState(false);
+  const [draftSaved, setDraftSaved] = React.useState(false);
+  const draftKey = mode === "portal" ? `golden-draft:${me.id}:${customerId}:${edit?.order.id ?? from?.order.id ?? "new"}` : null;
+  const base = mode === "portal" ? "/api/v1/portal" : "/api/v1/sales";
+  const catalog = useApi<CatalogItem[]>(customerId ? (mode === "portal" ? `${base}/catalog` : `${base}/catalog`) : null, mode === "staff" && customerId ? { customerId } : undefined);
+  const sites = useApi<Site[]>(customerId ? (mode === "portal" ? `${base}/sites` : `${base}/distributors/${customerId}/sites`) : null);
+  const days = useApi<Day[]>(`${base}/availability`, { days: 21 });
+
+  const seed = edit ?? from ?? null;
+  const [trucks, setTrucks] = React.useState<Record<string, number>>({});
+  const [collection, setCollection] = React.useState<"PICKUP" | "DELIVERY">(seed?.order.collection ?? "PICKUP");
+  const [siteId, setSiteId] = React.useState<string | null>(seed?.order.siteId ?? null);
+  const [date, setDate] = React.useState<string>(edit?.order.requestedDate ?? "");
+  const [payment, setPayment] = React.useState<string>(seed?.order.paymentMethod ?? "");
+  const [notes, setNotes] = React.useState<string>(edit?.order.notes ?? "");
+
+  // Start from the order being changed or copied, once the catalogue (with the truck sizes) is known.
+  const seeded = React.useRef(false);
+  React.useEffect(() => {
+    if (seeded.current || !catalog.data || !seed) return;
+    seeded.current = true;
+    const t: Record<string, number> = {};
+    for (const l of seed.lines.filter((x) => x.kind === "PRODUCT")) {
+      const per = toNumber(catalog.data.find((c) => c.sku === l.sku)?.perTruck ?? l.perTruck ?? 600) || 600;
+      t[l.sku] = Math.max(1, Math.round(toNumber(l.quantity) / per));
+    }
+    setTrucks(t);
+  }, [catalog.data, seed]);
+  React.useEffect(() => {
+    if (!date && days.data?.length) setDate((days.data.find((d, i) => i > 0 && d.level !== "full") ?? days.data[1] ?? days.data[0]).date);
+  }, [days.data, date]);
+  const methods = PAYMENT_BY_TYPE[accountType ?? ""] ?? ["BANK_TRANSFER", "MOMO"];
+  React.useEffect(() => {
+    if (!payment || !methods.includes(payment)) setPayment(methods[0]);
+  }, [accountType]); // eslint-disable-line react-hooks/exhaustive-deps
+  React.useEffect(() => {
+    if (collection === "DELIVERY" && !siteId && sites.data?.length) setSiteId(sites.data[0].id);
+  }, [collection, siteId, sites.data]);
+
+  React.useEffect(() => {
+    if (!draftKey) return;
+    try {
+      const raw = localStorage.getItem(draftKey);
+      if (raw) {
+        const d = JSON.parse(raw);
+        if (d && typeof d === 'object' && d.trucks && typeof d.trucks === 'object' && !Array.isArray(d.trucks)) {
+          const restored = Object.fromEntries(Object.entries(d.trucks).filter(([sku,n]) => typeof sku === 'string' && typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 20));
+          setTrucks(restored as Record<string, number>); seeded.current = true;
+          if (['PICKUP','DELIVERY'].includes(d.collection)) setCollection(d.collection);
+          if (typeof d.siteId === 'string' || d.siteId === null) setSiteId(d.siteId);
+          if (typeof d.date === 'string') setDate(d.date);
+          if (typeof d.payment === 'string') setPayment(d.payment);
+          if (typeof d.notes === 'string') setNotes(d.notes.slice(0,500));
+          setRecovered(true);
+        }
+      }
+    } catch { /* Draft storage is optional. */ }
+    setDraftReady(true);
+  }, [draftKey]);
+  React.useEffect(() => {
+    if (!draftReady || !draftKey) return;
+    const timer = setTimeout(() => {
+      try {
+        if (!Object.values(trucks).some(n => n > 0) && !notes) { localStorage.removeItem(draftKey); setDraftSaved(false); return; }
+        localStorage.setItem(draftKey, JSON.stringify({ trucks,collection,siteId,date,payment,notes }));
+        setDraftSaved(true);
+      } catch { setDraftSaved(false); }
+    },500);
+    return () => clearTimeout(timer);
+  },[draftKey,draftReady,trucks,collection,siteId,date,payment,notes]);
+  const appliedPreference = React.useRef(false);
+  React.useEffect(() => {
+    if (mode !== 'portal' || !draftReady || recovered || seed || !prefs.data || !sites.data || appliedPreference.current) return;
+    appliedPreference.current = true;
+    if (prefs.data.preferredSite && sites.data?.some(s => s.id === prefs.data?.preferredSite)) setSiteId(prefs.data.preferredSite);
+  },[mode,draftReady,recovered,seed,prefs.data,sites.data]);
+
+  const lines = Object.entries(trucks).filter(([, n]) => n > 0).map(([sku, n]) => {
+    const c = catalog.data?.find((x) => x.sku === sku);
+    return { sku, quantity: n * toNumber(c?.perTruck ?? 600) };
+  });
+  const input: OrderInput = {
+    customerId: mode === "staff" ? customerId : undefined, lines, collection, siteId: collection === "DELIVERY" ? siteId : null,
+    requestedDate: date, paymentMethod: payment || null, notes: notes.trim() || null,
+  };
+  const ready = !!customerId && lines.length > 0 && !!date && (collection === "PICKUP" || !!siteId);
+  const quote = useQuery<Priced, ApiError>({
+    queryKey: ["quote", base, JSON.stringify({ ...input, notes: null })],
+    queryFn: () => api<Priced>(`${base}/quote`, { method: "POST", body: input }),
+    enabled: ready,
+    placeholderData: (prev) => prev,
+    staleTime: 30_000,
+  });
+
+  const save = useAction(
+    (submit: boolean) => edit
+      ? api<OrderView>(`${base}/orders/${edit.order.id}`, { method: "PUT", body: { ...input, submit } })
+      : api<OrderView>(`${base}/orders`, { body: { ...input, submit } }),
+    {
+      success: (o, submit) => submit || o.status === "SUBMITTED" ? `${o.orderNo} sent for approval` : `${o.orderNo} saved`,
+      invalidate: [base, "/api/v1/sales", "/api/v1/portal"],
+      onSuccess: (o) => { if (draftKey) { try { localStorage.removeItem(draftKey); } catch {} } router.push(mode === "portal" ? `/portal/orders/${o.id}` : `/sales/orders/${o.id}`); },
+    },
+  );
+
+  const total = quote.data ? toNumber(quote.data.total) : 0;
+  const available = position ? toNumber(position.available) : null;
+  const short = available !== null && ready && quote.data ? total - Math.max(0, available) : 0;
+  const editingAfterApproval = edit && ["CONFIRMED", "CREDIT_HOLD"].includes(edit.order.status);
+
+  if (mode === "staff" && !customerId) {
+    return (
+      <Card className="p-6">
+        <Field label="Distributor" hint="Officers see the distributors they look after.">
+          <NativeSelect value="" onChange={(e) => onCustomerChange?.(e.target.value)} aria-label="Distributor">
+            <option value="" disabled>Choose a distributor…</option>
+            {(customers ?? []).map((c) => <option key={c.id} value={c.id}>{c.name} · {c.code}</option>)}
+          </NativeSelect>
+        </Field>
+      </Card>
+    );
+  }
+
+  return (
+    <div className={cn("grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]", mode === "portal" && "portal-form portal-enter")}>
+      <div className="grid min-w-0 gap-6">
+        {mode === 'portal' ? <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface p-4"><p className="text-xs text-muted" role="status">{recovered ? 'Your unfinished order was restored on this device.' : draftSaved ? 'Draft saved on this device.' : 'Your progress is saved on this device as you order.'}</p>{(recovered || draftSaved) ? <Button size="sm" onClick={() => { setTrucks({}); setNotes(''); setRecovered(false); setDraftSaved(false); if (draftKey) try { localStorage.removeItem(draftKey); } catch {} }}>Clear local draft</Button> : null}</div> : null}
+        {mode === "staff" && !edit ? (
+          <Card className="p-5">
+            <Field label="Distributor">
+              <NativeSelect value={customerId ?? ""} onChange={(e) => onCustomerChange?.(e.target.value)} aria-label="Distributor">
+                {(customers ?? []).map((c) => <option key={c.id} value={c.id}>{c.name} · {c.code}</option>)}
+              </NativeSelect>
+            </Field>
+          </Card>
+        ) : null}
+
+        <section aria-labelledby="what" className="grid gap-3">
+          <StepTitle id="what" n={1} title="What do you need?" hint="Cement is loaded by the full truck: 600 bags (30 t) on a flatbed, 35 t in a bulk tanker." />
+          {!catalog.data ? <div className="grid gap-3 sm:grid-cols-2"><Skeleton className="h-40" /><Skeleton className="h-40" /></div> : catalog.data.length === 0 ? (
+            <EmptyState icon={<PackageOpen />} title="Nothing to order yet" description="No prices are set for this account. Your sales officer can help." />
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2">
+              {catalog.data.map((c) => (
+                <ProductCard key={c.sku} item={c} trucks={trucks[c.sku] ?? 0} onChange={(n) => setTrucks((t) => ({ ...t, [c.sku]: Math.max(0, Math.min(20, n)) }))} />
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section aria-labelledby="where" className="grid gap-3">
+          <StepTitle id="where" n={2} title="Pickup or delivery?" />
+          <Segmented value={collection} onChange={(v) => setCollection(v)} options={[
+            { value: "PICKUP", label: <span className="inline-flex items-center gap-1.5"><Factory className="size-3.5" />Collect at Tsopoli</span> },
+            { value: "DELIVERY", label: <span className="inline-flex items-center gap-1.5"><Truck className="size-3.5" />Deliver to a site</span> },
+          ]} />
+          {collection === "PICKUP" ? (
+            <p className="text-[13px] text-muted">Your trucks load at the Golden Cement plant, Tsopoli. Add the trucks and drivers once the order is confirmed.</p>
+          ) : !sites.data ? <Skeleton className="h-20" /> : sites.data.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-border-strong p-4 text-[13px] text-muted">
+              No delivery sites yet. {mode === "portal" ? <Link href="/portal/trucks?tab=sites" className="font-medium text-accent hover:underline">Add a site</Link> : "Add one on the distributor's page."}
+            </div>
+          ) : (
+            <div className="grid gap-2.5 sm:grid-cols-2" role="radiogroup" aria-label="Delivery site">
+              {sites.data.map((s) => (
+                <button key={s.id} type="button" role="radio" aria-checked={siteId === s.id} onClick={() => setSiteId(s.id)}
+                  className={cn("flex items-start gap-3 rounded-xl border bg-surface p-3.5 text-left transition-[border,box-shadow]",
+                    siteId === s.id ? "border-accent ring-2 ring-accent/20" : "border-border hover:border-border-strong")}>
+                  <MapPin className={cn("mt-0.5 size-4 shrink-0", siteId === s.id ? "text-accent" : "text-faint")} />
+                  <span className="min-w-0">
+                    <span className="block font-medium text-fg">{s.name}</span>
+                    <span className="block truncate text-[12.5px] text-muted">{s.address}</span>
+                    <span className="mt-1 block text-[11.5px] text-faint">Zone {s.zone}{s.digital_address ? ` · ${s.digital_address}` : ""}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {mode === 'portal' && siteId && collection === 'DELIVERY' ? <button type="button" className="justify-self-start text-xs font-medium text-accent-ink" disabled={prefs.save.isPending} onClick={() => prefs.save.mutate({ key:'preferredSite', value:siteId })}>{prefs.data?.preferredSite === siteId ? '✓ Preferred delivery site' : 'Use this site by default'}</button> : null}
+        <section aria-labelledby="when" className="grid gap-3">
+          <StepTitle id="when" n={3} title={collection === "DELIVERY" ? "When should it arrive?" : "When will you collect?"}
+            hint="Busy days fill up first. The sales manager confirms the day when approving." />
+          {!days.data ? <Skeleton className="h-20" /> : (
+            <div className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-2 scrollbar-thin" role="radiogroup" aria-label="Day">
+              {days.data.slice(0, 15).map((d) => {
+                const dt = new Date(`${d.date}T12:00:00Z`);
+                const full = d.level === "full";
+                return (
+                  <button key={d.date} type="button" role="radio" aria-checked={date === d.date} onClick={() => setDate(d.date)}
+                    title={`${d.booked} of ${d.capacity} truck slots booked`} aria-label={`${d.date}, ${d.level}, ${Math.max(0,d.capacity-d.booked)} slots available`}
+                    className={cn("grid w-[68px] shrink-0 snap-start justify-items-center gap-0.5 rounded-xl border bg-surface px-2 py-2.5 transition-[border,box-shadow]",
+                      date === d.date ? "border-accent ring-2 ring-accent/20" : "border-border hover:border-border-strong", full && "opacity-60")}>
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-faint">{dt.toLocaleDateString("en-GB", { weekday: "short", timeZone: "Africa/Accra" })}</span>
+                    <span className="text-[19px] font-semibold leading-none text-ink tabular">{dt.getUTCDate()}</span>
+                    <span className="text-[11px] text-muted">{dt.toLocaleDateString("en-GB", { month: "short", timeZone: "Africa/Accra" })}</span>
+                    <span className={cn("mt-1 h-1 w-6 rounded-full", d.level === "open" ? "bg-good" : d.level === "busy" ? "bg-warn" : "bg-bad")} aria-label={d.level} />
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          <p className="flex flex-wrap gap-x-4 gap-y-1 text-[11.5px] text-faint">
+            <span className="inline-flex items-center gap-1.5"><span className="h-1 w-4 rounded-full bg-good" />Open</span>
+            <span className="inline-flex items-center gap-1.5"><span className="h-1 w-4 rounded-full bg-warn" />Busy</span>
+            <span className="inline-flex items-center gap-1.5"><span className="h-1 w-4 rounded-full bg-bad" />Full: may move to the next open day</span>
+          </p>
+        </section>
+
+        <section aria-labelledby="pay" className="grid gap-3">
+          <StepTitle id="pay" n={4} title="How will you pay?" />
+          <div className="grid gap-2.5 sm:grid-cols-3" role="radiogroup" aria-label="Payment">
+            {methods.map((m) => (
+              <button key={m} type="button" role="radio" aria-checked={payment === m} onClick={() => setPayment(m)}
+                className={cn("rounded-xl border bg-surface px-3.5 py-3 text-left text-[13px] font-medium transition-[border,box-shadow]",
+                  payment === m ? "border-accent text-ink ring-2 ring-accent/20" : "border-border text-fg hover:border-border-strong")}>
+                {PAYMENT_LABEL[m] ?? m}
+              </button>
+            ))}
+          </div>
+          <Field label="Notes for the plant (optional)">
+            <Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} placeholder="Gate times, who will collect, anything we should know" />
+          </Field>
+        </section>
+      </div>
+
+      <aside className="min-w-0 lg:sticky lg:top-[96px]">
+        <Card className="overflow-hidden">
+          <div className="border-b border-border bg-surface-2 px-5 py-3.5">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-faint">{edit ? `Changing ${edit.order.orderNo}` : "Your order"}</p>
+          </div>
+          <div className="grid gap-4 p-5">
+            {!lines.length ? (
+              <p className="text-[13px] text-muted">Add a truckload to see the price.</p>
+            ) : (
+              <>
+                <ul className="grid gap-2.5">
+                  {(quote.data?.lines ?? lines.map((l) => ({ sku: l.sku, description: catalog.data?.find((c) => c.sku === l.sku)?.name ?? l.sku, quantity: String(l.quantity), uom: catalog.data?.find((c) => c.sku === l.sku)?.uom ?? "BAG", net: "", kind: "PRODUCT" }))).map((l) => (
+                    <li key={l.sku} className="flex items-start justify-between gap-3 text-[13px]">
+                      <span className="min-w-0"><span className="block truncate font-medium text-fg">{l.description}</span>
+                        <span className="text-[12px] text-muted">{l.kind === "DELIVERY" ? `${qty(l.quantity, "TONNE")} delivered` : qty(l.quantity, l.uom)}</span></span>
+                      <span className="shrink-0 tabular text-fg">{l.net ? money(l.net) : "…"}</span>
+                    </li>
+                  ))}
+                </ul>
+                <div className="grid gap-1.5 border-t border-border pt-3 text-[13px]">
+                  <div className="flex justify-between text-muted"><span>Before tax</span><span className="tabular">{quote.data ? money(quote.data.net) : "…"}</span></div>
+                  <div className="flex justify-between text-muted"><span>VAT and levies</span><span className="tabular">{quote.data ? money(quote.data.tax) : "…"}</span></div>
+                  <div className="mt-1 flex items-end justify-between">
+                    <span className="font-semibold text-ink">Total</span>
+                    <span className={cn("text-[24px] font-semibold leading-none tabular text-ink", quote.isFetching && "opacity-60")}>{quote.data ? money(quote.data.total) : "…"}</span>
+                  </div>
+                  {quote.data ? <p className="text-right text-[12px] text-faint">{toNumber(quote.data.tonnes).toLocaleString("en-GH")} t · {truckCount(quote.data.trucks)}</p> : null}
+                </div>
+              </>
+            )}
+            {quote.error ? <p className="flex gap-2 rounded-lg bg-bad-soft px-3 py-2 text-[12.5px] text-bad"><CircleAlert className="mt-0.5 size-4 shrink-0" />{quote.error.problem.detail ?? quote.error.message}</p> : null}
+
+            {position && lines.length ? (
+              <div className={cn("rounded-lg px-3 py-2.5 text-[12.5px]", short > 0 ? "bg-warn-soft text-warn" : "bg-good-soft text-good")}>
+                <p className="font-semibold">{position.accountType === "ACCOUNT" ? "Credit available" : "Paid in, not yet used"}: {money(Math.max(0, available ?? 0))}</p>
+                <p className="mt-0.5 opacity-90">{short > 0
+                  ? position.accountType === "ACCOUNT"
+                    ? `This order is ${money(short)} over. Once approved it waits for a payment or a credit decision from finance.`
+                    : `Pay in ${money(short)} more and the order is confirmed as soon as it arrives.`
+                  : `This order is covered. ${money(Math.max(0,(available ?? 0)-total))} would remain available.`}</p>
+              </div>
+            ) : null}
+
+            <p className="flex items-start gap-2 text-[12px] text-faint"><ShieldCheck className="mt-0.5 size-3.5 shrink-0" />
+              {editingAfterApproval ? "Changing an approved order sends it back to the sales manager, and its loading slips are replaced." : "Prices are held for 7 days from when you send the order."}</p>
+
+            <div className="grid gap-2">
+              {!edit || ["DRAFT", "RETURNED"].includes(edit.order.status) ? (
+                <>
+                  <Button variant="primary" size="lg" disabled={!ready || !!quote.error || quote.isFetching || !quote.data} loading={save.isPending && save.variables === true} onClick={() => mode === "portal" ? setReview(true) : save.mutate(true)}>
+                    <Send />Send for approval
+                  </Button>
+                  <Button disabled={!ready} loading={save.isPending && save.variables === false} onClick={() => save.mutate(false)}>Save as draft</Button>
+                </>
+              ) : (
+                <Button variant="primary" size="lg" disabled={!ready || !!quote.error || quote.isFetching || !quote.data} loading={save.isPending} onClick={() => mode === "portal" ? setReview(true) : save.mutate(false)}>
+                  <Send />Save and send again
+                </Button>
+              )}
+            </div>
+          </div>
+        </Card>
+        {date ? <p className="mt-3 flex items-center justify-center gap-1.5 text-[12px] text-faint"><CalendarDays className="size-3.5" />{shortDay(date)}</p> : null}
+      </aside>
+      <Dialog open={review} onOpenChange={setReview} title="Review your order" description="Check the details before sending it to the sales manager."
+        footer={<><Button variant="ghost" onClick={() => setReview(false)}>Keep editing</Button><Button variant="primary" disabled={!ready || quote.isFetching || !!quote.error || !quote.data} loading={save.isPending} onClick={() => save.mutate(!edit || ['DRAFT','RETURNED'].includes(edit.order.status))}><Send />Confirm and send</Button></>}>
+        <dl className="grid gap-4 text-sm"><div><dt className="text-muted">Load</dt><dd className="mt-1 text-ink">{quote.data ? `${quote.data.tonnes} t · ${truckCount(quote.data.trucks)}` : 'Calculating…'}</dd></div><div><dt className="text-muted">Day & destination</dt><dd className="mt-1 text-ink">{shortDay(date)} · {collection === 'PICKUP' ? 'Collect at Tsopoli' : sites.data?.find(s => s.id === siteId)?.name}</dd></div><div><dt className="text-muted">Payment</dt><dd className="mt-1 text-ink">{PAYMENT_LABEL[payment]}</dd></div><div className="border-t border-border pt-4"><dt className="text-muted">Total including tax</dt><dd className="mt-1 text-2xl font-semibold text-ink">{quote.data ? money(quote.data.total) : '…'}</dd></div></dl>
+      </Dialog>
+    </div>
+  );
+}
+
+function StepTitle({ id, n, title, hint }: { id: string; n: number; title: string; hint?: string }) {
+  return (
+    <div className="flex items-start gap-3">
+      <span className="grid size-7 shrink-0 place-items-center rounded-full bg-accent-soft text-[12.5px] font-semibold text-accent-ink tabular" aria-hidden>{n}</span>
+      <div>
+        <h2 id={id} className="text-[16px] font-semibold text-ink">{title}</h2>
+        {hint ? <p className="text-[12.5px] text-muted">{hint}</p> : null}
+      </div>
+    </div>
+  );
+}
+
+function ProductCard({ item, trucks, onChange }: { item: CatalogItem; trucks: number; onChange: (n: number) => void }) {
+  const bulk = item.category === "CEMENT_BULK";
+  const per = toNumber(item.perTruck);
+  const perTruckValue = toNumber(item.unitPrice) * per * (1 + toNumber(item.taxRate));
+  return (
+    <div className={cn("portal-product grid gap-3 rounded-xl border bg-surface p-4 shadow-card transition-[border,box-shadow]", trucks > 0 ? "border-accent ring-2 ring-accent/15" : "border-border")}>
+      <div className="portal-product-art"><TruckArt bulk={bulk} /></div>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-faint">{bulk ? "Bulk" : "50 kg bags"}</p>
+          <p className="mt-0.5 font-semibold leading-snug text-ink">{item.name}</p>
+        </div>
+        <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg", bulk ? "bg-violet-soft text-violet" : "bg-accent-soft text-accent-ink")}>
+          {bulk ? <Factory className="size-4" /> : <PackageOpen className="size-4" />}
+        </span>
+      </div>
+      <div className="flex items-baseline justify-between gap-2 text-[13px]">
+        <span className="text-muted"><span className="font-semibold text-fg tabular">{money(item.unitPrice)}</span> per {bulk ? "tonne" : "bag"}</span>
+        <span className="text-[12px] text-faint">{qty(per, item.uom)} a truck</span>
+      </div>
+      <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
+        <div className="flex items-center gap-1">
+          <Button size="icon-sm" variant="secondary" aria-label={`One truck fewer of ${item.name}`} disabled={trucks === 0} onClick={() => onChange(trucks - 1)}><Minus /></Button>
+          <span className="w-10 text-center text-[17px] font-semibold tabular text-ink" aria-live="polite">{trucks}</span>
+          <Button size="icon-sm" variant={trucks ? "primary" : "secondary"} aria-label={`One more truck of ${item.name}`} onClick={() => onChange(trucks + 1)}><Plus /></Button>
+          <span className="ml-1.5 text-[12.5px] text-muted">{trucks === 1 ? "truck" : "trucks"}</span>
+        </div>
+        <span className="text-right text-[12px] text-muted">{trucks ? <><span className="block font-medium text-fg">{qty(trucks * per, item.uom)}</span>≈ {money(perTruckValue * trucks, { decimals: false })}</> : <>≈ {money(perTruckValue, { decimals: false })} a truck</>}</span>
+      </div>
+    </div>
+  );
+}
+
+function usePortalPreferencesForForm(mode: Mode) {
+  const query = useApi<PortalPreferences>(mode === 'portal' ? '/api/v1/portal/preferences' : null);
+  const save = useAction((change: { key: keyof PortalPreferences; value: unknown }) => api<PortalPreferences>(`/api/v1/portal/preferences/${change.key}`, {method:'PUT',body:{value:change.value}}),{invalidate:['/api/v1/portal/preferences']});
+  return {...query,save};
+}

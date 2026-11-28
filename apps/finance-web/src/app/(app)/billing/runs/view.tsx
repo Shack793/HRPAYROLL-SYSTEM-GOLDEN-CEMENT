@@ -99,7 +99,7 @@ function RunWizard({ open, onClose }: { open: boolean; onClose: () => void }) {
             <Field label="Deliveries up to and including"><Input type="date" value={to} max={today()} onChange={(e) => setTo(e.target.value)} /></Field>
             <Field label="From (optional)"><Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
           </div>
-          <Field label="Customers (all by default)">
+          <Field label="Distributors (all by default)">
             <div className="grid gap-2">
               {customers.length ? (
                 <div className="flex flex-wrap gap-1.5">
@@ -111,12 +111,12 @@ function RunWizard({ open, onClose }: { open: boolean; onClose: () => void }) {
                   ))}
                 </div>
               ) : null}
-              <CustomerPicker value={null} onChange={(c) => c && setCustomers((l) => l.some((x) => x.id === c.id) ? l : [...l, c])} placeholder="Add a customer…" />
+              <CustomerPicker value={null} onChange={(c) => c && setCustomers((l) => l.some((x) => x.id === c.id) ? l : [...l, c])} placeholder="Add a distributor…" />
             </div>
           </Field>
           <Field label="Group deliveries">
             <NativeSelect value={policy} onChange={(e) => setPolicy(e.target.value)}>
-              <option value="">Use each customer's policy</option>
+              <option value="">Use each distributor's policy</option>
               {POLICIES.map((x) => <option key={x} value={x}>{humanize(x)}</option>)}
             </NativeSelect>
           </Field>

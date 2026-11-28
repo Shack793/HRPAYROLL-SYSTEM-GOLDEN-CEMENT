@@ -55,7 +55,7 @@ export default function CostingPage() {
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <Card>
           <CardHeader title="Margin" actions={<Segmented value={view} onChange={setView} options={[{ value: "product", label: "By product" }, { value: "customer", label: "By customer" }]} />} />
-          <div className="px-4 pb-3"><SearchBox value={q} onChange={(v) => setQ(v || null)} placeholder={view === "product" ? "Product or SKU" : "Customer, code or segment"} className="sm:w-full" /></div>
+          <div className="px-4 pb-3"><SearchBox value={q} onChange={(v) => setQ(v || null)} placeholder={view === "product" ? "Product or SKU" : "Distributor, code or segment"} className="sm:w-full" /></div>
           <div className="px-4 pb-4">
             {!m ? <Skeleton className="h-64" /> : view === "product" ? (
               <MiniTable rows={m.byProduct.filter((p) => matchesQuery(q, p.product_name, p.sku, p.category))} cols={[

@@ -1,0 +1,111 @@
+"use client";
+
+import { Badge, Button, Card, Dialog, EmptyState, Field, Input, NativeSelect, PageHeader, relative, Skeleton } from "@pms/ui";
+import { KeyRound, ShieldCheck, UserPlus, Users } from "lucide-react";
+import * as React from "react";
+import { api, useAction, useApi } from "@/lib/api";
+
+type Person = { user_id: string; name: string; email: string; access: Access; active: boolean; created_at: string };
+type Access = "OWNER" | "BUYER" | "ACCOUNTS" | "VIEWER";
+type Team = { access: Access | "NONE"; me: string; people: Person[] };
+
+const ACCESS: Record<Access, { label: string; what: string }> = {
+  OWNER: { label: "Owner", what: "Everything, including adding and removing people" },
+  BUYER: { label: "Buyer", what: "Places and changes orders, adds trucks, reports problems" },
+  ACCOUNTS: { label: "Accounts", what: "Sees invoices and statements, tells us about payments" },
+  VIEWER: { label: "Viewer", what: "Sees orders and deliveries; changes nothing" },
+};
+
+/** The account owner adds people from their business, each with what they may do in the portal. */
+export default function PortalTeam() {
+  const team = useApi<Team>("/api/v1/portal/team");
+  const [invite, setInvite] = React.useState(false);
+  const [created, setCreated] = React.useState<{ email: string; invitationSent: boolean; temporaryPassword: string | null } | null>(null);
+  const owner = team.data?.access === "OWNER";
+  const change = useAction((a: { id: string; access: Access }) => api(`/api/v1/portal/team/${a.id}/access`, { method: "PUT", body: { access: a.access } }),
+    { success: "Access changed", invalidate: ["/api/v1/portal/team"] });
+  const toggle = useAction((a: { id: string; active: boolean }) => api(`/api/v1/portal/team/${a.id}/${a.active ? "restore" : "remove"}`, { body: {} }),
+    { success: (_o, a) => a.active ? "Access restored" : "Removed: they can no longer sign in", invalidate: ["/api/v1/portal/team"] });
+
+  return (
+    <>
+      <PageHeader title="Your team" description="People from your business who use this portal, and what each may do."
+        actions={owner ? <Button variant="primary" onClick={() => setInvite(true)}><UserPlus />Add someone</Button> : null} />
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <Card className="overflow-hidden">
+          {!team.data ? <Skeleton className="m-5 h-40" /> : !team.data.people.length ? (
+            <EmptyState icon={<Users />} title="Just you so far" description={owner ? "Add your buyer, your accounts person or a store manager. Each gets their own sign-in." : "Your account owner can add people here."}
+              action={owner ? <Button variant="primary" onClick={() => setInvite(true)}><UserPlus />Add someone</Button> : undefined} />
+          ) : (
+            <ul className="divide-y divide-border">
+              {team.data.people.map((p) => (
+                <li key={p.user_id} className="flex flex-wrap items-center gap-4 px-5 py-4">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent-soft text-[13px] font-semibold text-accent-ink">
+                    {p.name.split(/\s+/).map((x) => x[0]).slice(0, 2).join("").toUpperCase()}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium text-fg">{p.name}{p.user_id === team.data!.me ? <span className="text-faint"> (you)</span> : null}</p>
+                    <p className="truncate text-[12.5px] text-muted">{p.email} · added {relative(p.created_at)}</p>
+                  </div>
+                  {!p.active ? <Badge tone="neutral">Removed</Badge> : null}
+                  {owner && p.user_id !== team.data!.me ? (
+                    <div className="flex items-center gap-2">
+                      <NativeSelect aria-label={`Access for ${p.name}`} className="h-8 w-36 text-[13px]" value={p.access} disabled={!p.active}
+                        onChange={(e) => change.mutate({ id: p.user_id, access: e.target.value as Access })}>
+                        {(Object.keys(ACCESS) as Access[]).map((a) => <option key={a} value={a}>{ACCESS[a].label}</option>)}
+                      </NativeSelect>
+                      <Button size="sm" variant="ghost" className={p.active ? "text-bad hover:text-bad" : ""} onClick={() => toggle.mutate({ id: p.user_id, active: !p.active })}>
+                        {p.active ? "Remove" : "Restore"}
+                      </Button>
+                    </div>
+                  ) : <Badge tone="accent" dot={false}>{ACCESS[p.access].label}</Badge>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+        <Card className="p-5">
+          <p className="mb-3 flex items-center gap-2 text-[13px] font-semibold text-ink"><ShieldCheck className="size-4 text-accent" />Who can do what</p>
+          <dl className="grid gap-3">
+            {(Object.keys(ACCESS) as Access[]).map((a) => (
+              <div key={a}><dt className="text-[13px] font-medium text-fg">{ACCESS[a].label}</dt><dd className="text-[12.5px] text-muted">{ACCESS[a].what}</dd></div>
+            ))}
+          </dl>
+        </Card>
+      </div>
+      <InviteDialog open={invite} onClose={() => setInvite(false)} onDone={(r) => { setInvite(false); setCreated(r); }} />
+      <Dialog open={!!created} onOpenChange={(o) => !o && setCreated(null)} title="Added" footer={<Button variant="primary" onClick={() => setCreated(null)}>Done</Button>}>
+        {created?.invitationSent ? (
+          <p className="text-[13.5px] text-fg">We've emailed <span className="font-medium">{created.email}</span> a link to choose a password. The link works for 3 days.</p>
+        ) : (
+          <div className="grid gap-3 text-[13.5px]">
+            <p>The invitation email could not be sent. Give <span className="font-medium">{created?.email}</span> this temporary password; they choose their own when they first sign in.</p>
+            <p className="flex items-center gap-2 rounded-lg bg-surface-3 px-3 py-2 font-mono text-[15px]"><KeyRound className="size-4 text-faint" />{created?.temporaryPassword}</p>
+          </div>
+        )}
+      </Dialog>
+    </>
+  );
+}
+
+function InviteDialog({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone: (r: { email: string; invitationSent: boolean; temporaryPassword: string | null }) => void }) {
+  const [f, setF] = React.useState({ firstName: "", lastName: "", email: "", access: "BUYER" as Access });
+  React.useEffect(() => { if (open) setF({ firstName: "", lastName: "", email: "", access: "BUYER" }); }, [open]);
+  const save = useAction(() => api<{ email: string; invitationSent: boolean; temporaryPassword: string | null }>("/api/v1/portal/team", { body: f }),
+    { invalidate: ["/api/v1/portal/team"], onSuccess: onDone });
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()} title="Add someone from your business" description="They get an email to set a password and sign in."
+      footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" disabled={!f.firstName.trim() || !f.lastName.trim() || !f.email.includes("@")} loading={save.isPending} onClick={() => save.mutate(undefined)}><UserPlus />Add</Button></>}>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="First name"><Input autoFocus value={f.firstName} onChange={(e) => setF({ ...f, firstName: e.target.value })} /></Field>
+        <Field label="Last name"><Input value={f.lastName} onChange={(e) => setF({ ...f, lastName: e.target.value })} /></Field>
+        <Field label="Email" className="sm:col-span-2"><Input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
+        <Field label="What they may do" className="sm:col-span-2" hint={ACCESS[f.access].what}>
+          <NativeSelect value={f.access} onChange={(e) => setF({ ...f, access: e.target.value as Access })}>
+            {(Object.keys(ACCESS) as Access[]).map((a) => <option key={a} value={a}>{ACCESS[a].label}</option>)}
+          </NativeSelect>
+        </Field>
+      </div>
+    </Dialog>
+  );
+}

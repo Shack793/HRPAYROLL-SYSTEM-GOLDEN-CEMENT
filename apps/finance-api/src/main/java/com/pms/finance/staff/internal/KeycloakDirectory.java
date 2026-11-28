@@ -153,6 +153,11 @@ class KeycloakDirectory implements IdentityDirectory {
     }
 
     @Override
+    public void sendActionsEmail(String id, List<String> actions, int lifespanSeconds) {
+        send("PUT", "/users/" + id + "/execute-actions-email?lifespan=" + lifespanSeconds, actions);
+    }
+
+    @Override
     public void setPassword(String id, String password, boolean temporary) {
         send("PUT", "/users/" + id + "/reset-password", Map.of("type", "password", "value", password, "temporary", temporary));
     }

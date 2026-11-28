@@ -1,6 +1,6 @@
 # Security: what is in place and how to switch it on
 
-Golden Cement Finance protects money and personal data. This page lists every control, where it lives,
+The Golden Cement Ghana Ltd. finance system protects money and personal data. This page lists every control, where it lives,
 and what operations must set for go-live. The incident runbook is in [runbook.md](runbook.md); the data
 protection obligations are in [data-protection.md](data-protection.md).
 

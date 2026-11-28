@@ -44,12 +44,16 @@ async function settle(page: Page) {
 test("staff can open every screen without errors", async ({ page }) => {
   test.setTimeout(240_000);
   const problems = watch(page);
-  const managerPages = new Set(["/credit", "/ledger/close", "/ledger/accounts", "/costing", "/budgets", "/pricing", "/settings", "/audit"]);
-  for (const username of ["officer", "manager"]) {
+  // Who opens which page: the officer by default, the manager for these, and Settings as an executive
+  // (since v1.0 settings belong to executives and system administrators, not finance managers).
+  const managerPages = new Set(["/credit", "/ledger/close", "/ledger/accounts", "/costing", "/budgets", "/pricing", "/audit"]);
+  const executivePages = new Set(["/settings"]);
+  const opener = (path: string) => (executivePages.has(path) ? "executive" : managerPages.has(path) ? "manager" : "officer");
+  for (const username of ["officer", "manager", "executive"]) {
     await page.context().clearCookies();
     await signIn(page, username);
-    await expect(page.getByRole("heading", { name: "Command centre" })).toBeVisible();
-    for (const path of STAFF_PAGES.filter(path => managerPages.has(path) === (username === "manager"))) {
+    if (username !== "executive") await expect(page.getByRole("heading", { name: "Command centre" })).toBeVisible();
+    for (const path of STAFF_PAGES.filter(path => opener(path) === username)) {
       const before = problems.length;
       await page.goto(path);
       await settle(page);

@@ -32,7 +32,7 @@ export default function PricingPage() {
       <PageHeader title="Prices and tax" />
       <div className="mb-5 flex flex-wrap items-center gap-2.5">
         <Segmented value={tab} onChange={setTab} options={[{ value: "lists", label: "Price lists" }, { value: "products", label: "Products" }, { value: "tax", label: "Tax" }, { value: "quote", label: "Quote" }]} />
-        {tab === "lists" || tab === "products" ? <SearchBox value={q} onChange={(v) => setQ(v || null)} placeholder={tab === "lists" ? "Price list, segment or customer" : "Product, SKU or category"} /> : null}
+        {tab === "lists" || tab === "products" ? <SearchBox value={q} onChange={(v) => setQ(v || null)} placeholder={tab === "lists" ? "Price list, segment or distributor" : "Product, SKU or category"} /> : null}
       </div>
       {tab === "lists" ? (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -193,9 +193,9 @@ function QuoteTab({ products }: { products: Product[] }) {
   const tax = useApi<TaxPreview>(quote.data ? "/api/v1/pricing/tax-preview" : null, { taxCode: quote.data?.taxCode, net: quote.data?.net });
   return (
     <Card className="max-w-2xl p-5">
-      <div className="mb-4 flex items-center gap-2 text-[14px] font-semibold text-ink"><Calculator className="size-4 text-muted" />What would this customer pay?</div>
+      <div className="mb-4 flex items-center gap-2 text-[14px] font-semibold text-ink"><Calculator className="size-4 text-muted" />What would this distributor pay?</div>
       <div className="grid gap-4">
-        <Field label="Customer"><CustomerPicker value={c} onChange={setC} /></Field>
+        <Field label="Distributor"><CustomerPicker value={c} onChange={setC} /></Field>
         <div className="grid gap-4 sm:grid-cols-[1fr_140px]">
           <Field label="Product"><NativeSelect value={sku} onChange={(e) => setSku(e.target.value)}>{products.filter((x) => x.active).map((x) => <option key={x.sku} value={x.sku}>{x.name}</option>)}</NativeSelect></Field>
           <Field label={`Quantity (${p?.baseUom?.toLowerCase() ?? ""})`}><Input value={qty} inputMode="decimal" onChange={(e) => setQty(e.target.value)} className="text-right tabular" /></Field>
@@ -208,7 +208,7 @@ function QuoteTab({ products }: { products: Product[] }) {
             {(tax.data?.lines ?? []).map((l) => <div key={l.component} className="flex justify-between text-muted"><span>{l.component}</span><span className="tabular">{money(l.amount)}</span></div>)}
             <div className="mt-1 flex justify-between border-t border-border pt-2 text-[17px] font-semibold text-ink"><span>Total</span><span className="tabular">{money(toNumber(quote.data.net) + toNumber(tax.data?.totalTax))}</span></div>
           </div>
-        ) : <p className="text-[13px] text-muted"><Tags className="mr-1 inline size-4" />Choose a customer to see their price.</p>}
+        ) : <p className="text-[13px] text-muted"><Tags className="mr-1 inline size-4" />Choose a distributor to see their price.</p>}
       </div>
     </Card>
   );

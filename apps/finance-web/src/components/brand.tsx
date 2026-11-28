@@ -30,7 +30,7 @@ function Gold({ id }: { id: string }) {
 }
 
 /** "Golden" in script over spaced "CEMENT", with gold rules: the main logo. */
-export function Wordmark({ className, title = "Golden Cement" }: { className?: string; title?: string }) {
+export function Wordmark({ className, title = "Golden Cement Ghana Ltd." }: { className?: string; title?: string }) {
   const id = React.useId().replace(/:/g, "");
   return (
     <svg viewBox="-30.2 13.8 288.0 158.3" className={cn("block h-auto", className)} role="img" aria-label={title}>
@@ -43,7 +43,7 @@ export function Wordmark({ className, title = "Golden Cement" }: { className?: s
 }
 
 /** "Golden Cement" on one line, all script: for wide, short spaces. */
-export function LineMark({ className, title = "Golden Cement" }: { className?: string; title?: string }) {
+export function LineMark({ className, title = "Golden Cement Ghana Ltd." }: { className?: string; title?: string }) {
   const id = React.useId().replace(/:/g, "");
   return (
     <svg viewBox="-8.6 13.8 496.5 127.8" className={cn("block h-auto", className)} role="img" aria-label={title}>
@@ -72,7 +72,7 @@ export function Monogram({ className, title }: { className?: string; title?: str
 
 /**
  * The company and the product side by side: the wordmark, a hairline, and what this app is
- * ("Finance & Billing" or "Customer portal").
+ * ("Finance, Billing & Sales" or "Distributor portal").
  */
 export function BrandLockup({ product, className, markClassName }: { product: string; className?: string; markClassName?: string }) {
   return (
@@ -81,7 +81,7 @@ export function BrandLockup({ product, className, markClassName }: { product: st
       <span className="h-9 w-px shrink-0 bg-border" aria-hidden />
       <span className="flex min-w-0 flex-col items-start gap-2">
         <span className="max-w-[86px] text-[10.5px] font-medium uppercase leading-[1.4] tracking-[0.14em] text-faint">{product}</span>
-        <span aria-label={`Version ${RELEASE}`} title={`Golden Cement · Version ${version}`}
+        <span aria-label={`Version ${RELEASE}`} title={`Golden Cement Ghana Ltd. · Version ${version}`}
           className="inline-flex items-center gap-1.5 rounded-full border border-[var(--gold-3)] bg-surface-2 px-2 py-0.5 text-[10px] font-semibold leading-4 tracking-[0.08em] text-ink shadow-sm">
           <span aria-hidden="true" className="size-1.5 rounded-full bg-[var(--gold-2)]" />v{RELEASE}
         </span>

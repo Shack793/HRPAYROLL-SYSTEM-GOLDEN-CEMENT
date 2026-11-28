@@ -224,7 +224,7 @@ export function CreditNoteDialog({ open, onClose, invoice }: { open: boolean; on
         </Field>
         {kind === "PARTIAL" ? <Field label="Amount, including tax"><MoneyInput id="cn-amount" value={amount} onChange={setAmount} autoFocus /></Field> : null}
         <Field label="Reason">
-          <Textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. 23 bags torn in transit; customer kept the cement at a discount" />
+          <Textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. 23 bags torn in transit; distributor kept the cement at a discount" />
         </Field>
       </div>
     </Dialog>

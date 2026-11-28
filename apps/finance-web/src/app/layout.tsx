@@ -6,7 +6,7 @@ import { Providers, themeScript } from "@/components/providers";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "Finance · Golden Cement", template: "%s · Golden Cement" },
+  title: { default: "Finance · Golden Cement Ghana Ltd.", template: "%s · Golden Cement Ghana Ltd." },
   description: "Finance & Billing for the cement plant: billing, receivables, credit control, ledger, payables and reporting.",
   robots: { index: false },
 };

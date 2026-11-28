@@ -40,7 +40,7 @@ export default function ReceiptsPage() {
 
   const columns = React.useMemo<ColumnDef<Receipt, unknown>[]>(() => [
     { accessorKey: "receiptNo", header: "Receipt", cell: ({ row: { original: r } }) => <span className="font-mono text-[12.5px] font-medium text-ink">{r.receiptNo}</span> },
-    { accessorKey: "customerName", header: "Customer", cell: ({ row: { original: r } }) => (
+    { accessorKey: "customerName", header: "Distributor", cell: ({ row: { original: r } }) => (
       <div className="min-w-0"><p className="truncate font-medium text-fg">{r.customerName}</p><p className="text-[11.5px] text-faint">{r.customerCode}</p></div>
     ) },
     { accessorKey: "method", header: "Method", cell: ({ row: { original: r } }) => (
@@ -63,7 +63,7 @@ export default function ReceiptsPage() {
       <PageHeader title="Receipts"
         actions={can("RECEIPTS_RECORD") ? <Button variant="primary" onClick={() => setCreating(true)}><Plus />Record receipt</Button> : null} />
       <Toolbar>
-        <SearchBox value={q} onChange={(v) => { setQ(v || null); setPage(0); }} placeholder="Receipt no., reference or customer" />
+        <SearchBox value={q} onChange={(v) => { setQ(v || null); setPage(0); }} placeholder="Receipt no., reference or distributor" />
         <NativeSelect value={method} onChange={(e) => { setMethod(e.target.value || null); setPage(0); }} className="h-9 w-48" aria-label="Method">
           <option value="">Every method</option>
           {PAYMENT_METHODS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
@@ -144,7 +144,7 @@ function ReceiptSheet({ id, onClose }: { id: string | null; onClose: () => void 
   );
 }
 
-const REASONS = ["Cheque returned unpaid", "Payment recorded against the wrong customer", "Duplicate of another receipt", "Mobile money transaction reversed by the network"];
+const REASONS = ["Cheque returned unpaid", "Payment recorded against the wrong distributor", "Duplicate of another receipt", "Mobile money transaction reversed by the network"];
 
 function ReverseDialog({ open, onClose, id, no }: { open: boolean; onClose: () => void; id: string; no: string }) {
   const [reason, setReason] = React.useState("");

@@ -51,7 +51,7 @@ function build() {
     }
   }
   realm.smtpServer = {
-    host: "${SMTP_HOST}", port: "${SMTP_PORT:587}", from: "${SMTP_FROM}", fromDisplayName: "Golden Cement",
+    host: "${SMTP_HOST}", port: "${SMTP_PORT:587}", from: "${SMTP_FROM}", fromDisplayName: "Golden Cement Ghana Ltd.",
     replyTo: "${SMTP_REPLY_TO:}", ssl: "false", starttls: "true", auth: "true", user: "${SMTP_USER}", password: "${SMTP_PASSWORD}",
   };
   realm.attributes = { ...realm.attributes, frontendUrl: "${KC_FRONTEND_URL:}" };

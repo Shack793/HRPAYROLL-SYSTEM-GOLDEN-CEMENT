@@ -20,6 +20,16 @@ public interface CustomersApi {
 
     List<CustomerView> byAccountType(String accountType);
 
+    /**
+     * Opens a new distributor account (for example after Sales approves an application). Starts on the
+     * default billing policy with no credit: credit limits are set through finance's own approval.
+     */
+    CustomerView create(NewDistributor distributor);
+
+    record NewDistributor(String name, String tin, String segment, String accountType, String email, String phone,
+                          String address, String region) {
+    }
+
     record CustomerView(UUID id, String code, String name, String tin, String segment, String accountType,
                         int termsDays, BigDecimal creditLimit, String currency, String status, String billingPolicy,
                         UUID priceListId, boolean vatRegistered, boolean whtAgent, boolean vatWithholdingAgent,

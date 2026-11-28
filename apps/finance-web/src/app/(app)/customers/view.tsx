@@ -34,7 +34,7 @@ export default function CustomersPage() {
   }, [list.data, desk.data]);
 
   const columns = React.useMemo<ColumnDef<Row, unknown>[]>(() => [
-    { accessorKey: "name", header: "Customer", cell: ({ row: { original: c } }) => (
+    { accessorKey: "name", header: "Distributor", cell: ({ row: { original: c } }) => (
       <div className="min-w-0"><p className="truncate font-medium text-fg">{c.name}</p><p className="text-[11.5px] text-faint">{c.code}{c.tin ? ` · ${c.tin}` : ""}</p></div>
     ) },
     { accessorKey: "segment", header: "Segment", cell: ({ row: { original: c } }) => <span className="text-muted">{humanize(c.segment)}</span> },
@@ -58,8 +58,8 @@ export default function CustomersPage() {
 
   return (
     <>
-      <PageHeader title="Customers"
-        actions={can("CUSTOMERS_EDIT") ? <Button variant="primary" onClick={() => setCreating(true)}><Plus />New customer</Button> : null} />
+      <PageHeader title="Distributor accounts"
+        actions={can("CUSTOMERS_EDIT") ? <Button variant="primary" onClick={() => setCreating(true)}><Plus />New distributor</Button> : null} />
       <Toolbar>
         <SearchBox value={q} onChange={(v) => { setQ(v || null); setPage(0); }} placeholder="Name, code, TIN or phone" />
         <Segmented value={type} onChange={(v) => { setType(v || null); setPage(0); }} options={[
@@ -72,7 +72,7 @@ export default function CustomersPage() {
       </Toolbar>
       <DataTable columns={columns} data={rows} loading={list.isLoading} onRowClick={(c) => router.push(`/customers/${c.id}`)} getRowId={(c) => c.id!}
         page={page} pageSize={size} onPageSizeChange={(s) => { setSize(s === 25 ? null : s); setPage(0); }} total={list.data?.total} onPageChange={setPage}
-        empty={<EmptyState icon={<Users />} title="No customers match" description="Try another search, or open a new account." />} />
+        empty={<EmptyState icon={<Users />} title="No distributors match" description="Try another search, or open a new account." />} />
       <Can any={["CUSTOMERS_EDIT"]}><CustomerForm open={creating && can("CUSTOMERS_EDIT")} onClose={() => setCreating(null)} /></Can>
     </>
   );

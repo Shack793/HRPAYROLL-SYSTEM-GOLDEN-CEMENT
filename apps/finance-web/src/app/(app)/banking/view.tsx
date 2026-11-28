@@ -97,7 +97,7 @@ export default function BankingPage() {
       </div>
 
       <div className="mb-4 flex flex-wrap items-center gap-2.5">
-        <SearchBox value={q} onChange={(v) => { setQ(v || null); setPage(0); }} placeholder="Narration, reference, customer or invoice" />
+        <SearchBox value={q} onChange={(v) => { setQ(v || null); setPage(0); }} placeholder="Narration, reference, distributor or invoice" />
         <Segmented value={direction} onChange={(v) => { setDirection(v || null); setPage(0); }} options={[{ value: "", label: "In and out" }, { value: "IN", label: "Money in" }, { value: "OUT", label: "Money out" }]} />
         <Segmented value={status} onChange={(v) => { setStatus(v); setPage(0); }} options={[
           { value: "SUGGESTED", label: "Suggested", count: counts.SUGGESTED }, { value: "UNMATCHED", label: "Unmatched", count: counts.UNMATCHED },
@@ -175,7 +175,7 @@ function MatchDialog({ line, onClose }: { line: Line | null; onClose: () => void
     <Dialog open={!!line} onOpenChange={(o) => !o && onClose()} title={`Match ${money(line?.amount)}`} description={line ? `${line.description} · ${line.reference ?? "no reference"} · ${date(line.line_date)}` : undefined}
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={!c} loading={m.isPending} onClick={() => m.mutate(undefined)}>Record receipt</Button></>}>
       <div className="grid gap-4">
-        <Field label="From customer"><CustomerPicker value={c} onChange={(v) => { setC(v); setInvoice(""); }} /></Field>
+        <Field label="From distributor"><CustomerPicker value={c} onChange={(v) => { setC(v); setInvoice(""); }} /></Field>
         <Field label="Against invoice">
           <NativeSelect value={invoice} onChange={(e) => setInvoice(e.target.value)} disabled={!c}>
             <option value="">Oldest first</option>
@@ -193,7 +193,7 @@ function IgnoreDialog({ line, onClose }: { line: Line | null; onClose: () => voi
     success: "Line set aside", invalidate: ["/api/v1/banking"], onSuccess: () => { onClose(); setReason(""); },
   });
   return (
-    <Dialog open={!!line} onOpenChange={(o) => !o && onClose()} title="Set this line aside?" description="Excludes this line from customer receipts."
+    <Dialog open={!!line} onOpenChange={(o) => !o && onClose()} title="Set this line aside?" description="Excludes this line from distributor receipts."
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={reason.trim().length < 3} loading={m.isPending} onClick={() => m.mutate(undefined)}>Ignore line</Button></>}>
       <div className="grid gap-3">
         <div className="flex flex-wrap gap-1.5">

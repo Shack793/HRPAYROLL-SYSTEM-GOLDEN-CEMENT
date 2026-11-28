@@ -39,9 +39,15 @@ public enum Permission {
     PAYMENT_RUN,
     COSTING_EDIT,
     BUDGETS_EDIT,
-    /** Create, edit, suspend and delete sign-ins for staff and customers (Keycloak). */
+    /** Create, edit, suspend and delete sign-ins for staff and distributors (Keycloak). */
     STAFF_MANAGE,
-    PORTAL_SELF;
+    PORTAL_SELF,
+    /** Sales dashboards, orders and distributors (read). */
+    SALES_VIEW,
+    /** Take orders for assigned distributors, follow up, prepare distributor applications. */
+    SALES_ORDERS,
+    /** Approve, return or reject orders; assign distributors; set targets; approve applications. */
+    SALES_APPROVE;
 
     public String authority() {
         return "PERM_" + name();

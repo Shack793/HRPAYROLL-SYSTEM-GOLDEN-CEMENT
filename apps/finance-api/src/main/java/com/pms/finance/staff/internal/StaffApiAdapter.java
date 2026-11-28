@@ -1,0 +1,126 @@
+package com.pms.finance.staff.internal;
+
+import com.pms.finance.customers.CustomersApi;
+import com.pms.finance.customers.CustomersApi.CustomerView;
+import com.pms.finance.platform.audit.AuditService;
+import com.pms.finance.platform.error.BusinessRuleException;
+import com.pms.finance.platform.error.NotFoundException;
+import com.pms.finance.platform.security.Roles;
+import com.pms.finance.staff.StaffApi;
+import com.pms.finance.staff.internal.IdentityDirectory.NewPerson;
+import com.pms.finance.staff.internal.IdentityDirectory.Person;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.regex.Pattern;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** {@link StaffApi} over the identity directory. Every change is audited; passwords never are. */
+@Service
+@Transactional
+class StaffApiAdapter implements StaffApi {
+
+    private static final Logger log = LoggerFactory.getLogger(StaffApiAdapter.class);
+    private static final Pattern EMAIL = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
+    /** How long the "choose your password" link stays valid. */
+    static final int INVITE_SECONDS = 72 * 3600;
+
+    private final IdentityDirectory directory;
+    private final CustomersApi customers;
+    private final AuditService audit;
+
+    StaffApiAdapter(IdentityDirectory directory, CustomersApi customers, AuditService audit) {
+        this.directory = directory;
+        this.customers = customers;
+        this.audit = audit;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Member> withRole(String role) {
+        Set<String> ids = directory.members(List.of(role)).getOrDefault(role, Set.of());
+        return ids.stream().map(directory::person).flatMap(Optional::stream).filter(Person::enabled).map(StaffApiAdapter::member)
+                .sorted(Comparator.comparing(Member::name)).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<Member> member(String id) {
+        return directory.person(id).map(StaffApiAdapter::member);
+    }
+
+    @Override
+    public PortalLogin createDistributorLogin(UUID customerId, String firstName, String lastName, String email) {
+        CustomerView c = customers.find(customerId).orElseThrow(() -> NotFoundException.of("Distributor", customerId));
+        if (!c.active()) {
+            throw new BusinessRuleException("CUSTOMER_NOT_ACTIVE", c.name() + " is " + c.status().toLowerCase(Locale.ROOT) + ".");
+        }
+        String first = Objects.toString(firstName, "").trim();
+        String last = Objects.toString(lastName, "").trim();
+        String mail = Objects.toString(email, "").trim().toLowerCase(Locale.ROOT);
+        if (first.isEmpty() || last.isEmpty()) {
+            throw new BusinessRuleException("NAME_REQUIRED", "Enter both a first and a last name.");
+        }
+        if (!EMAIL.matcher(mail).matches()) {
+            throw new BusinessRuleException("EMAIL_INVALID", "Enter a valid email address; it is how they sign in.");
+        }
+        Map<String, List<String>> attributes = new LinkedHashMap<>();
+        attributes.put(StaffService.CUSTOMER_ATTRIBUTE, List.of(customerId.toString()));
+        String id = directory.create(new NewPerson(mail, first, last, mail, true, List.of("UPDATE_PASSWORD"), attributes, null, false));
+        directory.grant(id, List.of(Roles.DISTRIBUTOR));
+        String temporary = null;
+        boolean sent;
+        try {
+            directory.sendActionsEmail(id, List.of("UPDATE_PASSWORD"), INVITE_SECONDS);
+            sent = true;
+        } catch (RuntimeException e) {
+            log.warn("Invitation e-mail to {} could not be sent ({}); giving a temporary password instead", mail, e.getMessage());
+            temporary = Passwords.temporary();
+            directory.setPassword(id, temporary, true);
+            sent = false;
+        }
+        audit.record("staff.distributor_login_created", "user", id, null,
+                Map.of("username", mail, "distributor", c.code(), "invitationEmailed", sent));
+        return new PortalLogin(id, mail, temporary, sent);
+    }
+
+    @Override
+    public void setDistributorLoginEnabled(String id, boolean enabled) {
+        Person p = distributorLogin(id);
+        directory.update(p.with(p.firstName(), p.lastName(), p.email(), enabled, p.requiredActions(), p.attributes()));
+        if (!enabled) {
+            directory.signOut(id);
+        }
+        audit.record(enabled ? "staff.reactivated" : "staff.suspended", "user", id, Map.of("enabled", p.enabled()),
+                Map.of("enabled", enabled, "by", "distributor owner"));
+    }
+
+    @Override
+    public void deleteDistributorLogin(String id) {
+        Person p = distributorLogin(id);
+        directory.delete(id);
+        audit.record("staff.deleted", "user", id, Map.of("username", p.username(), "by", "distributor owner"), null);
+    }
+
+    private Person distributorLogin(String id) {
+        Person p = directory.person(id).orElseThrow(() -> NotFoundException.of("Person", id));
+        if (directory.rolesOf(id).stream().noneMatch(Roles::isDistributor)) {
+            throw new BusinessRuleException("NOT_DISTRIBUTOR_LOGIN", "Only distributor sign-ins can be changed here.");
+        }
+        return p;
+    }
+
+    private static Member member(Person p) {
+        String name = (Objects.toString(p.firstName(), "") + " " + Objects.toString(p.lastName(), "")).trim();
+        return new Member(p.id(), p.username(), name.isEmpty() ? p.username() : name, p.email(), p.enabled());
+    }
+}

@@ -49,7 +49,7 @@ export default function InvoicesPage() {
       <div><p className="font-mono text-[12.5px] font-medium text-ink">{r.invoiceNo ?? "Draft"}</p>
         {r.kind !== "INVOICE" ? <p className="text-[11px] text-faint">{r.kind === "DEBIT_NOTE" ? "Debit note" : "Pro-forma"}</p> : null}</div>
     ) },
-    { accessorKey: "customerName", header: "Customer", cell: ({ row: { original: r } }) => (
+    { accessorKey: "customerName", header: "Distributor", cell: ({ row: { original: r } }) => (
       <div className="min-w-0"><p className="truncate font-medium text-fg">{r.customerName}</p><p className="text-[11.5px] text-faint">{r.customerCode}</p></div>
     ) },
     { accessorKey: "invoiceDate", header: "Date", cell: ({ row: { original: r } }) => <span className="text-muted">{date(r.invoiceDate ?? r.billDate)}</span> },
@@ -86,7 +86,7 @@ export default function InvoicesPage() {
       </div>
 
       <Toolbar>
-        <SearchBox value={q} onChange={(v) => { setQ(v || null); setPage(0); }} placeholder="Invoice no., customer, order or delivery" />
+        <SearchBox value={q} onChange={(v) => { setQ(v || null); setPage(0); }} placeholder="Invoice no., distributor, order or delivery" />
         <Segmented value={status} onChange={(v) => { setStatus(v || null); setPage(0); }} options={STATUSES} />
         <button type="button" onClick={() => { setOverdue(!overdue || null); setPage(0); }}
           className={`h-9 rounded-lg border px-3 text-[13px] font-medium ${overdue ? "border-bad/40 bg-bad-soft text-bad" : "border-border bg-surface text-muted hover:text-fg"}`}>

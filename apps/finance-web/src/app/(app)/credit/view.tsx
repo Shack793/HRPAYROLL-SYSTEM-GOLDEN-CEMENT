@@ -58,7 +58,7 @@ export default function CreditPage() {
   const limits = account.reduce((s, r) => s + toNumber(r.credit_limit), 0);
 
   const deskCols = React.useMemo<ColumnDef<Desk, unknown>[]>(() => [
-    { accessorKey: "name", header: "Customer", cell: ({ row: { original: r } }) => (
+    { accessorKey: "name", header: "Distributor", cell: ({ row: { original: r } }) => (
       <div className="min-w-0"><Link textOnly href={`/customers/${r.id}`} className="block truncate font-medium text-fg hover:text-accent">{r.name}</Link><p className="text-[11.5px] text-faint">{r.code} · {humanize(r.account_type)}</p></div>
     ) },
     { accessorKey: "open_balance", header: "Owes", meta: { align: "right" }, cell: ({ row: { original: r } }) => (
@@ -99,7 +99,7 @@ export default function CreditPage() {
       </div>
 
       <div className="mb-4 flex flex-wrap items-center gap-2.5">
-        <SearchBox value={q} onChange={(v) => setQ(v || null)} placeholder="Customer, code or order" />
+        <SearchBox value={q} onChange={(v) => setQ(v || null)} placeholder="Distributor, code or order" />
         <Segmented value={tab} onChange={setTab} options={[
           { value: "desk", label: "Desk" }, { value: "holds", label: "Holds", count: holds.data?.length },
           { value: "overrides", label: "Overrides" }, { value: "decisions", label: "Dispatch decisions" },
@@ -135,7 +135,7 @@ export default function CreditPage() {
 
       {tab === "overrides" ? (
         <DataTable data={(overrides.data ?? []).filter((o) => matchesQuery(q, o.customer_name, o.order_ref, o.reason, o.requested_name))} loading={overrides.isLoading} getRowId={(r) => r.id} columns={[
-          { accessorKey: "customer_name", header: "Customer", cell: ({ row: { original: o } }) => <Link textOnly href={`/customers/${o.customer_id}`} className="font-medium text-fg hover:text-accent">{o.customer_name}</Link> },
+          { accessorKey: "customer_name", header: "Distributor", cell: ({ row: { original: o } }) => <Link textOnly href={`/customers/${o.customer_id}`} className="font-medium text-fg hover:text-accent">{o.customer_name}</Link> },
           { accessorKey: "order_ref", header: "Order", cell: ({ row: { original: o } }) => <span className="font-mono text-[12.5px]">{o.order_ref ?? "Any load"}</span> },
           { accessorKey: "reason", header: "Reason", cell: ({ row: { original: o } }) => <p className="max-w-[360px] truncate text-muted" title={o.reason}>{o.reason}</p> },
           { id: "by", header: "Requested", cell: ({ row: { original: o } }) => <div><p>{o.requested_name}</p><p className="text-[11.5px] text-faint">{dateTime(o.created_at)}</p></div> },
@@ -147,7 +147,7 @@ export default function CreditPage() {
       {tab === "decisions" ? (
         <DataTable data={(checks.data ?? []).filter((c) => (!decision || c.decision === decision) && matchesQuery(q, c.customer_name, c.order_ref, c.requested_by, c.reasons))} loading={checks.isLoading} getRowId={(r) => r.id} columns={[
           { accessorKey: "created_at", header: "When", cell: ({ row: { original: c } }) => <span className="text-muted">{dateTime(c.created_at)}</span> },
-          { accessorKey: "customer_name", header: "Customer", cell: ({ row: { original: c } }) => <Link textOnly href={`/customers/${c.customer_id}`} className="font-medium text-fg hover:text-accent">{c.customer_name}</Link> },
+          { accessorKey: "customer_name", header: "Distributor", cell: ({ row: { original: c } }) => <Link textOnly href={`/customers/${c.customer_id}`} className="font-medium text-fg hover:text-accent">{c.customer_name}</Link> },
           { accessorKey: "order_ref", header: "Load", cell: ({ row: { original: c } }) => <span className="font-mono text-[12.5px]">{c.order_ref ?? "—"}</span> },
           { accessorKey: "decision", header: "Decision", cell: ({ row: { original: c } }) => (
             <div className="flex flex-wrap gap-1">{c.decision === "APPROVED" ? <Badge tone="good">Load</Badge> : <Badge tone="bad">Held</Badge>}
@@ -177,7 +177,7 @@ function HoldDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
     <Dialog open={open} onOpenChange={(o) => !o && onClose()} title="Place a credit hold" description="Blocks new credit loads until released."
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="danger" disabled={!c || note.trim().length < 5} loading={m.isPending} onClick={() => m.mutate(undefined)}>Place hold</Button></>}>
       <div className="grid gap-4">
-        <Field label="Customer"><CustomerPicker value={c} onChange={setC} accountTypes={["ACCOUNT"]} autoFocus /></Field>
+        <Field label="Distributor"><CustomerPicker value={c} onChange={setC} accountTypes={["ACCOUNT"]} autoFocus /></Field>
         <Field label="Why"><Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Cheque CHQ-00921 returned unpaid" /></Field>
       </div>
     </Dialog>
@@ -211,13 +211,13 @@ function OverrideDialog({ open, onClose }: { open: boolean; onClose: () => void 
     <Dialog open={open} onOpenChange={(o) => !o && onClose()} title="Request a one-off override" 
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={!c || toNumber(amount) <= 0 || reason.trim().length < 5} loading={m.isPending} onClick={() => m.mutate(undefined)}>Send for approval</Button></>}>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Customer" className="sm:col-span-2"><CustomerPicker value={c} onChange={setC} accountTypes={["ACCOUNT"]} autoFocus /></Field>
+        <Field label="Distributor" className="sm:col-span-2"><CustomerPicker value={c} onChange={setC} accountTypes={["ACCOUNT"]} autoFocus /></Field>
         <Field label="Sales order (optional)"><Input value={order} onChange={(e) => setOrder(e.target.value)} className="font-mono" placeholder="SO-2026-…" /></Field>
         <Field label="Load value"><MoneyInput id="ov-amt" value={amount} onChange={setAmount} /></Field>
         <Field label="Valid for"><select value={hours} onChange={(e) => setHours(e.target.value)} className="h-10 w-full rounded-lg border border-border bg-surface px-3 text-[14px]">
           {["4", "12", "24", "48"].map((h) => <option key={h} value={h}>{h} hours after approval</option>)}
         </select></Field>
-        <Field label="Reason" className="sm:col-span-2"><Textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Customer paid GH₵ 60,000 at the branch today; receipt follows" /></Field>
+        <Field label="Reason" className="sm:col-span-2"><Textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Distributor paid GH₵ 60,000 at the branch today; receipt follows" /></Field>
       </div>
     </Dialog>
   );
@@ -233,7 +233,7 @@ function TestDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
     <Dialog open={open} onOpenChange={(o) => !o && onClose()} title="Would this load be allowed?"
       footer={<><Button onClick={onClose}>Close</Button><Button variant="primary" disabled={!c || toNumber(amount) <= 0} loading={m.isPending} onClick={() => m.mutate(undefined)}>Check</Button></>}>
       <div className="grid gap-4">
-        <Field label="Customer"><CustomerPicker value={c} onChange={(v) => { setC(v); setResult(null); }} autoFocus /></Field>
+        <Field label="Distributor"><CustomerPicker value={c} onChange={(v) => { setC(v); setResult(null); }} autoFocus /></Field>
         <Field label="Load value"><MoneyInput id="t-amt" value={amount} onChange={(v) => { setAmount(v); setResult(null); }} /></Field>
         {result ? (
           <div className={`grid gap-1.5 rounded-xl border p-4 animate-in fade-in-0 ${result.decision === "APPROVED" ? "border-good/30 bg-good-soft" : "border-bad/30 bg-bad-soft"}`}>

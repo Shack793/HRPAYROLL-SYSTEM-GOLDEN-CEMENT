@@ -1,13 +1,13 @@
 # Data protection and records
 
-What Golden Cement must do, outside the code, before and after go-live. Have the company's legal adviser
+What Golden Cement Ghana Ltd. must do, outside the code, before and after go-live. Have the company's legal adviser
 confirm each point; the system supports them but can't do them.
 
 ## Data Protection Act, 2012 (Act 843)
 
 | | Step | Notes |
 |---|---|---|
-| ☐ | Register Golden Cement as a data controller with the Data Protection Commission | Renew as the Commission requires. Keep the certificate with the system's records. |
+| ☐ | Register Golden Cement Ghana Ltd. as a data controller with the Data Protection Commission | Renew as the Commission requires. Keep the certificate with the system's records. |
 | ☐ | Name a data protection supervisor | Answers requests from customers and staff about their data; signs off this page. |
 | ☐ | Review the privacy notice | The app serves it at `/privacy` (linked from the portal, account links, document checks and sign-in). Source: `apps/finance-web/src/app/privacy/page.tsx`. Confirm the wording and the retention periods below. |
 | ☐ | Agreements with processors | Hosting, e-mail and SMS providers, mobile money and banks: written terms that they protect the data and use it only for us. |

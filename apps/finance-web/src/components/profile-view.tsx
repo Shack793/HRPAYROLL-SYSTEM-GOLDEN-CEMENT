@@ -16,14 +16,17 @@ import { useMe } from "@/lib/me";
 /** What each realm role is for, in the words people use at the plant. */
 const ROLES: Record<string, { label: string; purpose: string }> = {
   finance_officer: { label: "Finance officer", purpose: "Bills deliveries, records receipts and supplier bills, prepares journals." },
-  cashier: { label: "Cashier", purpose: "Records customer payments and allocates them to invoices." },
+  cashier: { label: "Cashier", purpose: "Records distributor payments and allocates them to invoices." },
   credit_controller: { label: "Credit controller", purpose: "Runs the credit desk and collections; decides smaller credit requests." },
   finance_supervisor: { label: "Finance supervisor", purpose: "Approves credit notes, refunds and journals; closes the month." },
   finance_manager: { label: "Finance manager", purpose: "Approves the largest changes, budgets and approval rules." },
   auditor: { label: "Auditor", purpose: "Reads reports and the audit trail." },
   executive: { label: "Executive", purpose: "Follows the command centre and reports." },
   system_admin: { label: "System administrator", purpose: "Maintains settings, the chart of accounts and approval rules." },
-  customer: { label: "Customer", purpose: "Sees their own account, invoices, payments and statements." },
+  customer: { label: "Distributor", purpose: "Orders, pays and follows deliveries for their own account." },
+  distributor: { label: "Distributor", purpose: "Orders, pays and follows deliveries for their own account." },
+  sales_manager: { label: "Sales manager", purpose: "Approves distributor orders, assigns distributors, sets targets." },
+  sales_officer: { label: "Sales officer", purpose: "Looks after assigned distributors and takes orders for them." },
 };
 
 type Action = "UPDATE_PROFILE" | "UPDATE_PASSWORD" | "CONFIGURE_TOTP" | "webauthn-register";
@@ -93,7 +96,7 @@ export function ProfileView({ signedInAt, sessionEndsAt, accountUrl, portal = fa
             <Detail icon={<Mail />} label="Email" value={me.email ?? "—"} hint="Used to sign in and for statements and approvals." />
             <Detail icon={<LockKeyhole />} label="Username" value={me.username} hint="Usernames can't be changed. Ask IT if yours is wrong." />
             {portal ? (
-              <Detail icon={<Building />} label="Customer account" value={customer.data ? `${customer.data.customer.name} · ${customer.data.customer.code}` : "—"}
+              <Detail icon={<Building />} label="Distributor account" value={customer.data ? `${customer.data.customer.name} · ${customer.data.customer.code}` : "—"}
                 hint="Linked by the finance office; only they can change it." />
             ) : (
               <Detail icon={<ShieldCheck />} label="Role" value={roles.map((r) => ROLES[r].label).join(", ") || "—"} hint="Roles are assigned by the finance manager or IT." />

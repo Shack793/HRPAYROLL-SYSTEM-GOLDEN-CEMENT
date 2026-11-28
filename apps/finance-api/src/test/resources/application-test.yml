@@ -6,7 +6,7 @@ spring:
   flyway:
     clean-disabled: false
     default-schema: public
-    schemas: public,platform,approvals,ledger,customers,pricing,documents,notifications,billing,receivables,creditcontrol,wallets,banking,collections,payables,costing,budgets,portal,integration,staff
+    schemas: public,platform,approvals,ledger,customers,pricing,documents,notifications,billing,receivables,creditcontrol,wallets,banking,collections,payables,costing,budgets,portal,integration,staff,sales
 finance:
   seed:
     demo-data: false

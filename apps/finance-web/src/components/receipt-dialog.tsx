@@ -137,7 +137,7 @@ export function ReceiptDialog({ open, onClose, customerId, invoiceId, invoicePay
           <p className="font-mono text-[13px] font-semibold text-ink">{targetInvoice?.invoiceNo ?? "Loading invoice…"}</p>
           <p className="mt-1 break-words text-[13px] text-muted">{customer?.name}</p>
           {targetInvoice ? <p className="mt-3 text-[18px] font-semibold text-ink tabular">{money(targetInvoice.balance)} outstanding</p> : null}
-        </div> : <Field label="Customer"><CustomerPicker value={customer} onChange={(v) => { setCustomer(v); setSplit({}); }} autoFocus={!customerId} /></Field>}
+        </div> : <Field label="Distributor"><CustomerPicker value={customer} onChange={(v) => { setCustomer(v); setSplit({}); }} autoFocus={!customerId} /></Field>}
         {!invoicePayment && items.data && customer ? (
           <p className="-mt-3 text-[12.5px] text-muted">
             Owes <span className="font-semibold text-fg tabular">{money(items.data.openTotal)}</span> on {items.data.invoices.length} invoice{items.data.invoices.length === 1 ? "" : "s"}

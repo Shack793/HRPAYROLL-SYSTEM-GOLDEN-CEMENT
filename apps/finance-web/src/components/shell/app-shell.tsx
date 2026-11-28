@@ -2,7 +2,7 @@
 
 import type { Me } from "@pms/api-client";
 import { cn, CommandPalette, type CommandItem, Kbd, LiveDot, Menu, Tooltip, compactMoney } from "@pms/ui";
-import { X, FileText, LogOut, Moon, PanelLeft, Plus, Receipt, Search, Sun, UserRound, Users } from "lucide-react";
+import { X, ClipboardList, FileText, LayoutDashboard, LogOut, Moon, PackagePlus, PanelLeft, Plus, Receipt, Search, Sun, Truck, UserRound, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
@@ -12,9 +12,10 @@ import { useTheme } from "@/components/providers";
 import { api, useApi } from "@/lib/api";
 import { LiveProvider, useLive } from "@/lib/live";
 import { MeProvider } from "@/lib/me";
-import { canAccessPage } from "@/lib/access";
+import { canAccessPage, hasAnyPermission } from "@/lib/access";
 import { IdleGuard } from "./idle-guard";
 import { NAV, type NavGroup } from "./nav";
+import { PortalTools, PortalMobileNav } from "@/components/portal/tools";
 
 export function AppShell({ me, children, portal = false }: { me: Me; children: React.ReactNode; portal?: boolean }) {
   return (
@@ -63,10 +64,19 @@ function Shell({ me, children, portal = false }: { me: Me; children: React.React
   const counts = useApi<{ pending: number; awaitingMe: number }>(!portal && canAccessPage(me, "/approvals") ? "/api/v1/approvals/counts" : null, undefined, { refetchInterval: 60_000 });
   const unbilled = useApi<{ unbilled: number }>(!portal && canAccessPage(me, "/billing/unbilled") ? "/api/v1/billing/items/summary" : null, undefined, { refetchInterval: 60_000 });
   const cc = useApi<{ attention?: { bank_lines?: number } }>(!portal && perms.has("COMMAND_CENTRE") ? "/api/v1/command-centre" : null);
+  const sales = useApi<{ waiting: number; held: number; claims: number; applications: number; notices: number }>(
+    !portal && (perms.has("SALES_VIEW") || perms.has("RECEIPTS_RECORD")) ? "/api/v1/sales/counts" : null, undefined, { refetchInterval: 60_000 });
+  const portalHome = useApi<{ needsYou: unknown[] }>(portal ? "/api/v1/portal/home" : null, undefined, { refetchInterval: 120_000 });
   const badges: Record<string, number | undefined> = {
     approvals: counts.data?.awaitingMe,
     unbilled: unbilled.data?.unbilled,
     bank: cc.data?.attention?.bank_lines,
+    orders: sales.data?.waiting,
+    held: sales.data?.held,
+    claims: perms.has("SALES_VIEW") ? sales.data?.claims : undefined,
+    applications: sales.data?.applications,
+    notices: sales.data?.notices,
+    needs: portalHome.data?.needsYou.length,
   };
 
   const toggle = () => {
@@ -75,19 +85,35 @@ function Shell({ me, children, portal = false }: { me: Me; children: React.React
     try { localStorage.setItem("pms-nav", next ? "collapsed" : "open"); } catch { /* Keep the current choice in memory. */ }
   };
 
-  const portalNav: NavGroup[] = [{ label: "Your account", items: [
-    { href: "/portal", label: "Account overview", icon: <Users /> },
-    { href: "/portal?tab=invoices", label: "Invoices", icon: <FileText /> },
-    { href: "/portal?tab=payments", label: "Payments", icon: <Receipt /> },
-    { href: "/portal?tab=statement", label: "Statement", icon: <FileText /> },
-  ] }];
-  const groups = portal ? portalNav : NAV.map((g) => ({ ...g, items: g.items.filter((i) => canAccessPage(me, i.href) && !(i.href === "/" && me.roles?.includes("executive"))) })).filter((g) => g.items.length);
+  const portalNav: NavGroup[] = [
+    { label: "Ordering", items: [
+      { href: "/portal", label: "Home", icon: <LayoutDashboard />, badge: "needs" },
+      { href: "/portal/order", label: "Place an order", icon: <PackagePlus /> },
+      { href: "/portal/orders", label: "Orders", icon: <ClipboardList /> },
+      { href: "/portal/tracking", label: "Truck board", icon: <Truck /> },
+      { href: "/portal/trucks", label: "Trucks and sites", icon: <Truck /> },
+      { href: "/portal/saved", label: "Saved orders", icon: <PackagePlus /> },
+    ] },
+    { label: "Account", items: [
+      { href: "/portal/account", label: "Invoices", icon: <FileText /> },
+      { href: "/portal/account?tab=payments", label: "Payments", icon: <Receipt /> },
+      { href: "/portal/account?tab=statement", label: "Statement", icon: <FileText /> },
+    ] },
+    { label: "Your business", items: [{ href: "/portal/team", label: "Team", icon: <Users /> }] },
+  ];
+  const portalAccess = useApi<{ access: string }>(portal ? "/api/v1/portal/home" : null);
+  const groups = portal ? portalNav.map(g => ({ ...g, items: g.items.filter(i => !["/portal/order", "/portal/saved"].includes(i.href) || ["OWNER", "BUYER"].includes(portalAccess.data?.access ?? "")) })) : NAV.map((g) => ({ ...g, items: g.items.filter((i) => canAccessPage(me, i.href)
+    && !(i.href === "/" && me.roles?.includes("executive"))
+    && (!i.menuFor || hasAnyPermission(me, i.menuFor))
+    && !(i.menuHiddenFor && hasAnyPermission(me, i.menuHiddenFor))) })).filter((g) => g.items.length);
 
   const commandItems: CommandItem[] = [
     ...groups.flatMap((g) => g.items.map((i) => ({ id: `nav:${i.href}`, group: "Go to", label: i.label, hint: g.label, icon: i.icon, onSelect: () => router.push(i.href) }))),
     ...(perms.has("RECEIPTS_RECORD") ? [{ id: "act:receipt", group: "Actions", label: "Record a receipt", icon: <Receipt />, keywords: ["payment", "cash", "momo"], onSelect: () => router.push("/receivables/receipts?new=1") }] : []),
     ...(perms.has("BILLING_RUN") ? [{ id: "act:run", group: "Actions", label: "Start a billing run", icon: <Plus />, keywords: ["invoice"], onSelect: () => router.push("/billing/runs?new=1") }] : []),
-    ...(perms.has("CUSTOMERS_EDIT") ? [{ id: "act:customer", group: "Actions", label: "Add a customer", icon: <Users />, onSelect: () => router.push("/customers?new=1") }] : []),
+    ...(perms.has("CUSTOMERS_EDIT") ? [{ id: "act:customer", group: "Actions", label: "Add a distributor account", icon: <Users />, onSelect: () => router.push("/customers?new=1") }] : []),
+    ...(perms.has("SALES_ORDERS") ? [{ id: "act:order", group: "Actions", label: "Take an order for a distributor", icon: <PackagePlus />, keywords: ["sales", "order"], onSelect: () => router.push("/sales/orders/new") }] : []),
+    ...(portal ? [{ id: "act:place", group: "Actions", label: "Place an order", icon: <PackagePlus />, keywords: ["order", "cement"], onSelect: () => router.push("/portal/order") }] : []),
   ];
 
   const search = React.useCallback(async (q: string): Promise<CommandItem[]> => {
@@ -97,21 +123,25 @@ function Shell({ me, children, portal = false }: { me: Me; children: React.React
       (canAccessPage(me, "/billing/invoices") ? api<{ items: { id: string; invoiceNo: string | null; customerName: string; total: string; status: string }[] }>("/api/v1/billing/invoices", { query: { q, size: 6 } }).catch(() => ({ items: [] })) : Promise.resolve({ items: [] })),
     ]);
     return [
-      ...customers.items.map((c) => ({ id: `cust:${c.id}`, group: "Customers", label: c.name, hint: c.code, icon: <Users />, onSelect: () => router.push(`/customers/${c.id}`) })),
+      ...customers.items.map((c) => ({ id: `cust:${c.id}`, group: "Distributors", label: c.name, hint: c.code, icon: <Users />, onSelect: () => router.push(`/customers/${c.id}`) })),
       ...invoices.items.map((i) => ({ id: `inv:${i.id}`, group: "Invoices", label: `${i.invoiceNo ?? "Draft"} · ${i.customerName}`, hint: compactMoney(i.total), icon: <FileText />, onSelect: () => router.push(`/billing/invoices?open=${i.id}`) })),
     ];
   }, [router, portal, me]);
 
-  const currentHref = portal && params.has("tab") ? `${pathname}?tab=${params.get("tab")}` : pathname;
-  const currentPage = groups.flatMap((g) => g.items).find((i) => i.href === currentHref)?.label ?? (pathname.endsWith("/profile") ? "Profile" : portal ? "Customer account" : "Finance workspace");
+  const tab = params.get("tab");
+  const currentHref = portal && tab && tab !== "invoices" ? `${pathname}?tab=${tab}` : pathname;
+  const isActive = (href: string) => portal
+    ? href === currentHref || (!href.includes("?") && href !== "/portal" && currentHref.startsWith(`${href}/`))
+    : href === "/" ? pathname === "/" : href === "/sales" ? pathname === "/sales" : pathname === href || pathname.startsWith(`${href}/`);
+  const currentPage = groups.flatMap((g) => g.items).find((i) => isActive(i.href))?.label ?? (pathname.endsWith("/profile") ? "Profile" : portal ? "Distributor portal" : "Finance workspace");
 
   const renderNav = (compact: boolean) => (
-    <nav aria-label={portal ? "Customer navigation" : "Finance navigation"} className="flex flex-1 flex-col gap-5 overflow-y-auto px-3 pb-4 scrollbar-thin">
+    <nav aria-label={portal ? "Distributor navigation" : "Finance navigation"} className="flex flex-1 flex-col gap-5 overflow-y-auto px-3 pb-4 scrollbar-thin">
       {groups.map((g) => (
         <div key={g.label} className="grid gap-0.5">
           {!compact ? <p className="px-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-faint">{g.label}</p> : <div className="mx-2.5 mb-1 h-px bg-border" />}
           {g.items.map((i) => {
-            const active = portal ? i.href === currentHref : i.href === "/" ? pathname === "/" : pathname.startsWith(i.href);
+            const active = isActive(i.href);
             const badge = i.badge ? badges[i.badge] : undefined;
             const link = (
               <Link key={i.href} href={i.href} onClick={() => setMobileOpen(false)} aria-label={i.label} aria-current={active ? "page" : undefined}
@@ -135,7 +165,7 @@ function Shell({ me, children, portal = false }: { me: Me; children: React.React
   );
 
   return (
-    <div className="finance-shell flex min-h-dvh">
+    <div className={cn("finance-shell flex min-h-dvh", portal && "portal-shell")}>
       <aside id="desktop-sidebar" aria-label="Sidebar" data-collapsed={collapsed}
         className={cn("finance-sidebar desktop-sidebar sticky top-0 z-40 hidden h-dvh shrink-0 flex-col border-r border-border bg-surface-2/60 backdrop-blur lg:flex",
           collapsed ? "w-[76px]" : "w-[252px]")}>
@@ -150,7 +180,7 @@ function Shell({ me, children, portal = false }: { me: Me; children: React.React
           <NavigationDialog.Content className="finance-sidebar mobile-sidebar fixed inset-y-0 left-0 z-50 flex w-[min(300px,calc(100vw-40px))] flex-col shadow-pop outline-none data-[state=open]:animate-in data-[state=open]:slide-in-from-left data-[state=closed]:animate-out data-[state=closed]:slide-out-to-left"
             onCloseAutoFocus={(event) => { event.preventDefault(); mobileTrigger.current?.focus(); }}>
             <NavigationDialog.Title className="sr-only">Navigation menu</NavigationDialog.Title>
-            <NavigationDialog.Description className="sr-only">{portal ? "Customer account navigation" : "Finance workspace navigation"}</NavigationDialog.Description>
+            <NavigationDialog.Description className="sr-only">{portal ? "Distributor portal navigation" : "Finance workspace navigation"}</NavigationDialog.Description>
             <NavigationDialog.Close className="sidebar-drawer-close" aria-label="Close navigation"><X aria-hidden="true" /></NavigationDialog.Close>
             <Brand collapsed={false} portal={portal} />
             {renderNav(false)}
@@ -163,7 +193,7 @@ function Shell({ me, children, portal = false }: { me: Me; children: React.React
         <header className="workspace-header sticky top-0 z-30 flex h-[76px] items-center gap-3 border-b border-border bg-bg/80 px-4 backdrop-blur-md md:px-6">
           <button ref={mobileTrigger} className="navigation-trigger lg:hidden" onClick={() => setMobileOpen(true)} aria-expanded={mobileOpen} aria-haspopup="dialog" aria-label="Open navigation"><PanelLeft className="size-5" /></button>
           <button className="navigation-trigger hidden lg:inline-flex" onClick={toggle} aria-expanded={!collapsed} aria-controls="desktop-sidebar" aria-label={collapsed ? "Expand navigation" : "Collapse navigation"}><PanelLeft className="size-[18px]" /></button>
-          <div className="mr-auto hidden min-w-0 md:block"><p className="text-[10px] font-semibold uppercase tracking-[.18em] text-faint">Workspace / {portal ? "Customer portal" : "Finance"}</p><p className="mt-1 truncate text-sm font-semibold text-ink">{currentPage}</p></div>
+          <div className="mr-auto hidden min-w-0 md:block"><p className="text-[10px] font-semibold uppercase tracking-[.18em] text-faint">Workspace / {portal ? "Distributor portal" : pathname.startsWith("/sales") ? "Sales" : "Finance"}</p><p className="mt-1 truncate text-sm font-semibold text-ink">{currentPage}</p></div>
           <button onClick={() => setPaletteOpen(true)} aria-label="Search anything"
             className="flex size-9 shrink-0 items-center justify-center gap-2 rounded-lg border border-border bg-surface text-[13.5px] text-faint shadow-[0_1px_1px_rgba(11,27,51,.03)] transition-colors hover:border-border-strong sm:h-9 sm:w-auto sm:min-w-0 sm:max-w-[330px] sm:flex-1 sm:justify-start sm:px-3">
             <Search className="size-4" />
@@ -172,6 +202,7 @@ function Shell({ me, children, portal = false }: { me: Me; children: React.React
           </button>
           <div className="ml-auto flex shrink-0 items-center gap-2">
             {!portal ? <LiveStatus /> : null}
+            {portal ? <PortalTools /> : null}
             <ThemeButton />
             <a href="/api/auth/logout"
               className="group inline-flex h-10 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-border bg-surface px-2 text-xs font-semibold text-ink shadow-sm transition-[background-color,border-color,box-shadow,transform] duration-200 hover:border-border-strong hover:bg-surface-3 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:scale-[.97] sm:px-3 sm:text-[13px]">
@@ -184,6 +215,7 @@ function Shell({ me, children, portal = false }: { me: Me; children: React.React
       </div>
 
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} items={commandItems} onSearch={portal ? undefined : search} />
+      {portal ? <PortalMobileNav /> : null}
       <IdleGuard />
     </div>
   );
@@ -193,9 +225,9 @@ function Brand({ collapsed, portal = false }: { collapsed: boolean; portal?: boo
   return (
     <div className={cn("sidebar-brand flex h-[88px] shrink-0 items-center px-5", collapsed && "justify-center px-0")}>
       {collapsed ? (
-        <Monogram className="size-9 drop-shadow-[0_6px_14px_rgba(0,0,0,.35)]" title="Golden Cement" />
+        <Monogram className="size-9 drop-shadow-[0_6px_14px_rgba(0,0,0,.35)]" title="Golden Cement Ghana Ltd." />
       ) : (
-        <BrandLockup className="sidebar-label" product={portal ? "Customer portal" : "Finance & Billing"} />
+        <BrandLockup className="sidebar-label" product={portal ? "Distributor portal" : "Finance, Billing & Sales"} />
       )}
     </div>
   );

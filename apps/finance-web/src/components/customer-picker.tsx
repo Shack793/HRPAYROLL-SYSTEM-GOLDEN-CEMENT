@@ -77,7 +77,7 @@ export function CustomerPicker({ value, onChange, placeholder = "Search customer
           onEscapeKeyDown={(event) => event.stopPropagation()}
           style={{ zIndex: LAYERS.popover, width: "var(--radix-popover-trigger-width)", maxWidth: "calc(100vw - 16px)", maxHeight: "min(320px, var(--radix-popover-content-available-height))" }}
           className="overflow-y-auto rounded-xl border border-border bg-surface p-1 shadow-pop outline-none animate-in fade-in-0 slide-in-from-top-1">
-          <div id={listId} role="listbox" aria-label="Customers">
+          <div id={listId} role="listbox" aria-label="Distributors">
           {items.length === 0 ? (
             <p className="px-3 py-6 text-center text-[13px] text-muted">{isFetching ? "Searching…" : "No active customer matches."}</p>
           ) : items.map((c, i) => (

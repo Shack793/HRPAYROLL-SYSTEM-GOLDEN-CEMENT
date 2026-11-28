@@ -1,0 +1,80 @@
+"use client";
+
+import { Badge, cn } from "@pms/ui";
+import { Check as CheckIcon, CircleAlert, OctagonX } from "lucide-react";
+import * as React from "react";
+import { type Check, CHECK_LABEL, type OrderStatus, SLIP_META, type SlipStatus, STATUS_META, STEPS, stepOf } from "@/lib/sales";
+
+export function OrderBadge({ status, portal = false, className }: { status: OrderStatus; portal?: boolean; className?: string }) {
+  const m = STATUS_META[status] ?? { label: status, tone: "neutral" as const };
+  return <Badge tone={m.tone} className={className}>{portal && m.portal ? m.portal : m.label}</Badge>;
+}
+
+export function SlipBadge({ status }: { status: SlipStatus }) {
+  const m = SLIP_META[status] ?? { label: status, tone: "neutral" as const };
+  return <Badge tone={m.tone}>{m.label}</Badge>;
+}
+
+/** Where an order is on its way from "sent" to "delivered". */
+export function Progress({ status, className }: { status: OrderStatus; className?: string }) {
+  const at = stepOf(status);
+  if (at === null) {
+    return <p className={cn("text-[13px] text-muted", className)}>{status === "REJECTED" ? "This order was not accepted." : "This order was cancelled."}</p>;
+  }
+  const held = status === "CREDIT_HOLD";
+  const back = status === "RETURNED";
+  return (
+    <ol className={cn("grid grid-cols-6 gap-1.5", className)} aria-label="Order progress">
+      {STEPS.map((s, i) => {
+        const done = i < at || (i === at && ["DELIVERED", "CLOSED"].includes(status));
+        const current = i === at && !done;
+        return (
+          <li key={s.label} className="grid gap-1.5" aria-current={current ? "step" : undefined}>
+            <span className={cn("h-1.5 rounded-full transition-colors",
+              done ? "bg-accent" : current ? (held ? "bg-bad" : back ? "bg-violet" : "bg-accent/45") : "bg-surface-3")} />
+            <span className={cn("truncate text-[11.5px] font-medium", done || current ? "text-fg" : "text-faint")}>
+              {current && held ? "Payment" : current && back ? "Changes" : s.label}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+const LEVEL = {
+  ok: { icon: <CheckIcon />, cls: "bg-good-soft text-good" },
+  warn: { icon: <CircleAlert />, cls: "bg-warn-soft text-warn" },
+  stop: { icon: <OctagonX />, cls: "bg-bad-soft text-bad" },
+};
+
+/** The facts the sales manager weighs before approving. */
+export function Checks({ checks, compact = false }: { checks: Check[]; compact?: boolean }) {
+  return (
+    <ul className={cn("grid", compact ? "gap-1" : "gap-2")}>
+      {checks.map((c) => (
+        <li key={c.key + c.text} className="flex items-start gap-2.5">
+          <span className={cn("mt-0.5 grid size-5 shrink-0 place-items-center rounded-full [&_svg]:size-3", LEVEL[c.level].cls)}>{LEVEL[c.level].icon}</span>
+          <span className={cn("min-w-0 leading-snug", compact ? "text-[12.5px]" : "text-[13px]")}>
+            <span className="font-semibold text-fg">{CHECK_LABEL[c.key] ?? c.key}</span>
+            <span className="text-muted"> · {c.text}</span>
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** A labelled number in a quiet tile. */
+export function Tile({ label, value, sub, tone, className }: {
+  label: string; value: React.ReactNode; sub?: React.ReactNode; tone?: "good" | "warn" | "bad"; className?: string;
+}) {
+  return (
+    <div className={cn("rounded-xl border border-border bg-surface p-4 shadow-card", className)}>
+      <p className="text-[12px] font-medium text-muted">{label}</p>
+      <p className={cn("mt-1 text-[22px] font-semibold leading-tight tabular text-ink",
+        tone === "good" && "text-good", tone === "warn" && "text-warn", tone === "bad" && "text-bad")}>{value}</p>
+      {sub ? <p className="mt-1 text-[12px] text-faint">{sub}</p> : null}
+    </div>
+  );
+}

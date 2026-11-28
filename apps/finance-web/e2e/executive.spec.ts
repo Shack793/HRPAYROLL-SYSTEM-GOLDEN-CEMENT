@@ -37,7 +37,7 @@ test('Chairman cockpit provides briefing, evidence, scenarios, Q&A and a PDF boa
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Board pack PDF' }).click();
   const pack = await download;
-  expect(pack.suggestedFilename()).toMatch(/Golden-Cement-Board-Pack/);
+  expect(pack.suggestedFilename()).toMatch(/Golden-Cement-Ghana-Board-Pack-/);
   const file = await pack.path();
   expect((await readFile(file!)).subarray(0, 4).toString()).toBe('%PDF');
   await page.getByRole('button', { name: 'Board view', exact: true }).click();

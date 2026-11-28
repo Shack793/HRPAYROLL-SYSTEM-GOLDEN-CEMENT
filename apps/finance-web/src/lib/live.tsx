@@ -40,6 +40,13 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
         setState((s) => ({ ...s, metrics: m, lastEventAt: Date.now() }));
         qc.setQueryData(["/api/v1/command-centre", {}], m);
       });
+      // Orders and trucks moving: the sales screens refresh themselves.
+      for (const name of ["order", "slip"]) {
+        source.addEventListener(name, () => {
+          setState((s) => ({ ...s, lastEventAt: Date.now() }));
+          qc.invalidateQueries({ predicate: (q) => typeof q.queryKey[0] === "string" && (q.queryKey[0] as string).startsWith("/api/v1/sales") });
+        });
+      }
       source.addEventListener("approval", () => {
         qc.invalidateQueries({ predicate: (q) => typeof q.queryKey[0] === "string" && (q.queryKey[0] as string).startsWith("/api/v1/approvals") });
       });

@@ -153,12 +153,12 @@ class StaffServiceTest {
     }
 
     @Test
-    void customerLoginsAreTiedToOneRealCustomerAndNothingElse() {
-        assertRule(() -> staff.create(input("dede", List.of(Roles.CUSTOMER), null, false)), "CUSTOMER_REQUIRED");
-        assertRule(() -> staff.create(input("dede", List.of(Roles.CUSTOMER, Roles.CASHIER), customerId, false)), "CUSTOMER_ONLY");
+    void distributorLoginsAreTiedToOneRealDistributorAndNothingElse() {
+        assertRule(() -> staff.create(input("dede", List.of(Roles.DISTRIBUTOR), null, false)), "CUSTOMER_REQUIRED");
+        assertRule(() -> staff.create(input("dede", List.of(Roles.DISTRIBUTOR, Roles.CASHIER), customerId, false)), "CUSTOMER_ONLY");
         assertRule(() -> staff.create(input("dede", List.of(Roles.CASHIER), customerId, false)), "STAFF_NOT_CUSTOMER");
-        StaffService.Created created = asAdmin(() -> staff.create(input("dede", List.of(Roles.CUSTOMER), customerId, false)));
-        assertThat(created.member().type()).isEqualTo("CUSTOMER");
+        StaffService.Created created = asAdmin(() -> staff.create(input("dede", List.of(Roles.DISTRIBUTOR), customerId, false)));
+        assertThat(created.member().type()).isEqualTo("DISTRIBUTOR");
         assertThat(created.member().customerName()).isEqualTo("Tema Depot Distributors");
         assertThat(directory.byUsername("dede").person.attribute(StaffService.CUSTOMER_ATTRIBUTE)).isEqualTo(customerId.toString());
     }
@@ -201,7 +201,7 @@ class StaffServiceTest {
         String id = directory.add("dede", Set.of(Roles.CUSTOMER), true);
         directory.entries.get(id).person.attributes().put(StaffService.CUSTOMER_ATTRIBUTE, List.of(customerId.toString()));
         StaffService.StaffMember m = asAdmin(() -> staff.update(id, new StaffService.UpdateInput("Dede", "Tetteh-Ansah", "dede@customer.gh", null, null)));
-        assertThat(m.roles()).containsExactly(Roles.CUSTOMER);
+        assertThat(m.roles()).containsExactly(Roles.DISTRIBUTOR); // the old customer role reads as distributor
         assertThat(m.customerId()).isEqualTo(customerId);
         assertThat(m.lastName()).isEqualTo("Tetteh-Ansah");
         assertRule(() -> staff.update(id, new StaffService.UpdateInput("Dede", "Tetteh", "dede@customer.gh", List.of(Roles.CASHIER), null)), "KIND_CHANGE");
@@ -311,6 +311,7 @@ class StaffServiceTest {
         @Override public void deleteCredential(String id, String credentialId) { }
         @Override public List<Session> sessions(String id) { return List.of(); }
         @Override public void signOut(String id) { signedOut.add(id); }
+        @Override public void sendActionsEmail(String id, List<String> actions, int lifespanSeconds) { }
         @Override public Lockout lockout(String id) { return new Lockout(false, 0, null, null); }
         @Override public void unlock(String id) { }
         @Override public List<SignInEvent> events(Collection<String> types, Instant since, int max) { return List.of(); }

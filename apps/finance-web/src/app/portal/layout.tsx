@@ -5,9 +5,9 @@ import { AppShell } from "@/components/shell/app-shell";
 import { serverApi } from "@/server/api";
 import { getSession } from "@/server/session";
 
-export const metadata: Metadata = { title: { default: "Your account", template: "%s · Customer portal" } };
+export const metadata: Metadata = { title: { default: "Distributor portal", template: "%s · Distributor portal" } };
 
-/** The customer portal: for people whose sign-in is linked to one customer account. Staff are sent to the finance app. */
+/** The distributor portal: for people whose sign-in is linked to one distributor account. Staff are sent to the finance app. */
 export default async function PortalLayout({ children }: { children: React.ReactNode }) {
   const session = await getSession();
   if (!session) redirect("/api/auth/login?returnTo=/portal");
