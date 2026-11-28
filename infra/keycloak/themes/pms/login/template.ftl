@@ -16,6 +16,28 @@
     <meta name="robots" content="noindex, nofollow">
     <meta name="theme-color" content="#153a2b">
     <title>${msg("pmsPageTitle")}</title>
+    <#-- Link previews (WhatsApp, Teams, Slack, LinkedIn, X) for links that land on sign-in. The image is
+         served by the web app, whose address Keycloak knows as the client's base URL. -->
+    <#assign pmsShareText = "Golden Cement Ghana Ltd.'s Finance, Billing & Sales system: distributors order cement by the truckload, sales approves, trucks load and invoices follow.">
+    <meta name="description" content="${pmsShareText}">
+    <#if client?? && client.baseUrl?has_content>
+    <#assign pmsBase = client.baseUrl?remove_ending("/")>
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Golden Cement Ghana Ltd.">
+    <meta property="og:locale" content="en_GH">
+    <meta property="og:title" content="Finance, Billing &amp; Sales · Golden Cement Ghana Ltd.">
+    <meta property="og:description" content="${pmsShareText}">
+    <meta property="og:url" content="${pmsBase}/">
+    <meta property="og:image" content="${pmsBase}/share/golden-cement-preview.jpg?v=20261128">
+    <meta property="og:image:type" content="image/jpeg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Golden Cement: Finance, Billing &amp; Sales">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Finance, Billing &amp; Sales · Golden Cement Ghana Ltd.">
+    <meta name="twitter:description" content="${pmsShareText}">
+    <meta name="twitter:image" content="${pmsBase}/share/golden-cement-preview.jpg?v=20261128">
+    </#if>
     <link rel="icon" href="${url.resourcesPath}/img/mark.svg" type="image/svg+xml">
     <link rel="preload" href="${url.resourcesPath}/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
     <#if properties.stylesCommon?has_content>
