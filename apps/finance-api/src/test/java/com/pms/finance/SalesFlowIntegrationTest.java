@@ -57,6 +57,7 @@ class SalesFlowIntegrationTest {
     @Autowired PricingService pricing;
     @Autowired OrderService orders;
     @Autowired OrderReads reads;
+    @Autowired com.pms.finance.sales.internal.WeighbridgeTickets weighbridgeTickets;
     @Autowired com.pms.finance.sales.internal.SalesIntelligence intelligence;
     @Autowired com.pms.finance.sales.internal.PortalExperience experience;
     @Autowired com.pms.finance.sales.internal.DistributorService distributors;
@@ -84,6 +85,58 @@ class SalesFlowIntegrationTest {
                     """).param("i", Ids.newId()).param("l", id).update();
             return id;
         });
+    }
+
+    @Test
+    void importedWeighbridgeTicketsAreDurableIdempotentAndLinkedExplicitly() {
+        CustomerView c=distributor("ACCOUNT");CurrentUser portal=portalUser(c);
+        Sales.OrderView order=as(portal,()->orders.create(order(c,600,true)));
+        as(MANAGER,()->orders.approve(order.id(),null));
+        Sales.SlipView slip=loading.forOrder(order.id()).getFirst();
+        String source="test-"+Ids.newToken().substring(0,8);
+        String vehicle="WB"+Ids.newToken().substring(0,10);
+        var empty=new com.pms.finance.sales.internal.WeighbridgeTickets.Intake("WEIGHED_IN",null,Map.of("movement_type","CEMENT_DISPATCH","TicketNo","WB-TEST-1","GhTruckNo",vehicle,"Tare","15000"));
+        var receipt=as(WEIGHBRIDGE,()->weighbridgeTickets.intake(source,empty));
+        assertThat(receipt.status()).isEqualTo("RECEIVED");
+        assertThat(as(WEIGHBRIDGE,()->weighbridgeTickets.processTicket(source,"WB-TEST-1")).status()).isEqualTo("UNMATCHED");
+        assertThat(as(WEIGHBRIDGE,()->weighbridgeTickets.intake(source,empty)).duplicate()).isTrue();
+        assertThat(orders.get(order.id()).status()).isEqualTo("CONFIRMED");
+        as(MANAGER,()->weighbridgeTickets.link(source,"WB-TEST-1",slip.slipNo()));
+        assertThat(as(MANAGER,()->weighbridgeTickets.processTicket(source,"WB-TEST-1")).status()).isEqualTo("WEIGHED_IN");
+        var full=new com.pms.finance.sales.internal.WeighbridgeTickets.Intake("COMPLETED",null,Map.of("movement_type","CEMENT_DISPATCH","ticket_no","WB-TEST-1","gh_truck_no",vehicle,"tare","15000","gross","45000","net","30000"));
+        as(WEIGHBRIDGE,()->weighbridgeTickets.intake(source,full));
+        assertThat(as(WEIGHBRIDGE,()->weighbridgeTickets.processTicket(source,"WB-TEST-1")).status()).isEqualTo("AWAITING_LOADING");
+        loading.loaded(slip.slipNo(),new LoadingService.Loaded(new BigDecimal("600"),1,null));
+        assertThat(as(WEIGHBRIDGE,()->weighbridgeTickets.processTicket(source,"WB-TEST-1")).status()).isEqualTo("DISPATCHED");
+        assertThat(as(WEIGHBRIDGE,()->weighbridgeTickets.intake(source,full)).duplicate()).isTrue();
+        assertThat(as(WEIGHBRIDGE,()->weighbridgeTickets.processTicket(source,"WB-TEST-1")).status()).isEqualTo("DISPATCHED");
+        assertRule(()->as(WEIGHBRIDGE,()->weighbridgeTickets.intake(source,empty)),"PHASE_REGRESSION");
+        assertThat(jdbc.sql("SELECT count(*) FROM billing.billable_items WHERE order_ref=:o").param("o",order.orderNo()).query(Long.class).single()).isEqualTo(1);
+        var gate=weighbridgeTickets.gateExit(source,"WB-TEST-1","WAYBILL-1");
+        assertThat(weighbridgeTickets.gateExit(source,"WB-TEST-1","WAYBILL-1")).containsEntry("document_ref","WAYBILL-1");
+        var correction=new com.pms.finance.sales.internal.WeighbridgeTickets.Intake("COMPLETED",slip.slipNo(),Map.of("movement_type","CEMENT_DISPATCH","ticket_no","WB-TEST-1","gh_truck_no",vehicle,"tare","15000","gross","46000","net","31000"));
+        assertThat(as(WEIGHBRIDGE,()->weighbridgeTickets.intake(source,correction)).status()).isEqualTo("CORRECTION_REQUIRED");
+        assertThat(as(WEIGHBRIDGE,()->weighbridgeTickets.intake(source,correction)).duplicate()).isTrue();
+        assertThat(as(WEIGHBRIDGE,()->weighbridgeTickets.get(source,"WB-TEST-1",true)).latestTicket()).containsEntry("gross","46000");
+        var invalid=new com.pms.finance.sales.internal.WeighbridgeTickets.Intake("COMPLETED",null,Map.of("movement_type","CEMENT_DISPATCH","ticket_no","WB-BAD","gh_truck_no","GR 0000-26","tare","15000","gross","45000","net","40000"));
+        as(WEIGHBRIDGE,()->weighbridgeTickets.intake(source,invalid));
+        assertThat(as(WEIGHBRIDGE,()->weighbridgeTickets.processTicket(source,"WB-BAD")).status()).isEqualTo("INVALID");
+        var manual=new com.pms.finance.sales.internal.WeighbridgeTickets.Intake("COMPLETED",null,Map.of("movement_type","CEMENT_DISPATCH","ticket_no","WB-MANUAL","gh_truck_no","GR 0000-26","tare","15000","gross","45000","is_manual",true,"review_status","Pending"));
+        as(WEIGHBRIDGE,()->weighbridgeTickets.intake(source,manual));
+        assertThat(as(WEIGHBRIDGE,()->weighbridgeTickets.processTicket(source,"WB-MANUAL")).status()).isEqualTo("REVIEW_REQUIRED");
+        Sales.OrderView second=as(portal,()->orders.create(order(c,600,true)));
+        as(MANAGER,()->orders.approve(second.id(),null));
+        Sales.SlipView secondSlip=loading.forOrder(second.id()).getFirst();
+        loading.weighedIn(secondSlip.slipNo(),new LoadingService.WeighIn("OTHER"+vehicle,new BigDecimal("15000"),null,null));
+        loading.loaded(secondSlip.slipNo(),new LoadingService.Loaded(new BigDecimal("600"),2,null));
+        var held=new com.pms.finance.sales.internal.WeighbridgeTickets.Intake("COMPLETED",secondSlip.slipNo(),Map.of("movement_type","CEMENT_DISPATCH","ticket_no","WB-HELD","gh_truck_no","OTHER"+vehicle,"tare","15000","gross","45500","net","30500"));
+        as(WEIGHBRIDGE,()->weighbridgeTickets.intake(source,held));
+        assertThat(as(WEIGHBRIDGE,()->weighbridgeTickets.processTicket(source,"WB-HELD")).status()).isEqualTo("HELD");
+        assertRule(()->weighbridgeTickets.gateExit(source,"WB-HELD","EXIT"),"GATE_HOLD");
+        as(MANAGER,()->loading.release(secondSlip.id(),"Packing verified the measured load"));
+        assertThat(as(WEIGHBRIDGE,()->weighbridgeTickets.get(source,"WB-HELD",true)).currentSlipStatus()).isEqualTo("DISPATCHED");
+        CurrentUser other=new CurrentUser("other","other","Other source",null,Set.of(),Set.of(),WEIGHBRIDGE.scopes(),null,"other-client","0",true);
+        assertRule(()->as(other,()->weighbridgeTickets.intake(source,empty)),"SOURCE_OWNER");
     }
 
     @Test

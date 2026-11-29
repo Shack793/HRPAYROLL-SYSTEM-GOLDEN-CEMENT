@@ -326,6 +326,18 @@
       {
         "name": "sales_officer",
         "description": "Sales officer: looks after assigned distributors and takes orders for them"
+      },
+      {
+        "name": "weighbridge_supervisor",
+        "description": "Review site weighing exceptions and approve receipt adjustments"
+      },
+      {
+        "name": "warehouse_officer",
+        "description": "Confirm material offloads through the site API"
+      },
+      {
+        "name": "gate_officer",
+        "description": "Record checked cement gate exits through the site API"
       }
     ],
     "client": {
@@ -628,6 +640,38 @@
         "email",
         "acr",
         "web-origins"
+      ]
+    },
+    {
+      "clientId": "weighbridge-service",
+      "name": "Weighbridge integration",
+      "description": "Read loading slips and submit weighed tickets; no inventory or payment grant.",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "weighbridge-dev-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocol": "openid-connect",
+      "fullScopeAllowed": false,
+      "attributes": {
+        "access.token.lifespan": "600"
+      },
+      "protocolMappers": [
+        {
+          "name": "finance-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "finance-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
       ]
     }
   ],
@@ -958,6 +1002,20 @@
           "manage-users",
           "view-realm",
           "view-events"
+        ]
+      },
+      "realmRoles": [
+        "default-roles-pms"
+      ]
+    },
+    {
+      "username": "service-account-weighbridge-service",
+      "enabled": true,
+      "serviceAccountClientId": "weighbridge-service",
+      "clientRoles": {
+        "finance-api": [
+          "billable-events.write",
+          "read"
         ]
       },
       "realmRoles": [

@@ -133,3 +133,7 @@ Finance also consumes `payment.confirmed` from the exchange `payments.events` (q
 2. Get a token for your client as shown above.
 3. Make your call, then look at the result in the finance app (http://localhost:3000): unbilled deliveries, receipts, credit desk.
 4. Every call is in the audit trail (**Administration → Audit trail**), with your client id.
+
+## Weighbridge and site operations
+
+The source-scoped cement ticket inbox, supplier/company trip API, provisional/confirmed material receipts, supervisor approvals, checked gate exits and persistent on-site polling outbox are documented in [weighbridge.md](weighbridge.md). Explicit movement classification prevents raw-material receipts from entering sales billing. Existing loading-slip weigh-in/loaded/weigh-out calls remain supported.

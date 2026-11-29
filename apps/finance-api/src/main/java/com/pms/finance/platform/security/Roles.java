@@ -20,10 +20,13 @@ public final class Roles {
     public static final String CUSTOMER = "customer";
     public static final String SALES_MANAGER = "sales_manager";
     public static final String SALES_OFFICER = "sales_officer";
+    public static final String WEIGHBRIDGE_SUPERVISOR = "weighbridge_supervisor";
+    public static final String WAREHOUSE_OFFICER = "warehouse_officer";
+    public static final String GATE_OFFICER = "gate_officer";
     public static final String SYSTEM_ADMIN = "system_admin";
 
     public static final List<String> ALL = List.of(FINANCE_OFFICER, CASHIER, CREDIT_CONTROLLER, FINANCE_SUPERVISOR,
-            FINANCE_MANAGER, AUDITOR, EXECUTIVE, SALES_MANAGER, SALES_OFFICER, DISTRIBUTOR, SYSTEM_ADMIN);
+            FINANCE_MANAGER, AUDITOR, EXECUTIVE, SALES_MANAGER, SALES_OFFICER, DISTRIBUTOR, SYSTEM_ADMIN, WEIGHBRIDGE_SUPERVISOR, WAREHOUSE_OFFICER, GATE_OFFICER);
 
     /** A distributor sign-in, under the current or the former role name. */
     public static boolean isDistributor(String role) {

@@ -47,7 +47,11 @@ public enum Permission {
     /** Take orders for assigned distributors, follow up, prepare distributor applications. */
     SALES_ORDERS,
     /** Approve, return or reject orders; assign distributors; set targets; approve applications. */
-    SALES_APPROVE;
+    SALES_APPROVE,
+    WEIGHBRIDGE_VIEW,
+    WEIGHBRIDGE_APPROVE,
+    WAREHOUSE_RECEIVE,
+    WEIGHBRIDGE_GATE;
 
     public String authority() {
         return "PERM_" + name();

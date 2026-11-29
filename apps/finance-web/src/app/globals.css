@@ -43,13 +43,39 @@
 .workspace-main .grid { min-width: 0; }
 /* The login reference is a working operations scene, with its own responsive controls. */
 .auth-layout { grid-template-columns: 1.25fr 1fr; padding: 0; gap: 0; }
-.auth-simulation { width: 100%; height: 100dvh; border: 0; position: sticky; top: 0; background: #081912; }
+/* The scene column is always there on wide screens (so nothing jumps); the iframe mounts into it from 1100px. */
+.auth-scene { position: sticky; top: 0; height: 100dvh; background: #081912; overflow: hidden; }
+.auth-scene .auth-simulation { display: block; width: 100%; height: 100%; border: 0; background: #081912; }
+/* Brand band: replaces the scene on tablets and phones, as on the Keycloak sign-in page. */
+.auth-band { display: none; }
 .auth-panel { background: radial-gradient(ellipse at 40% 20%, var(--surface), var(--surface-2)); padding: 48px clamp(28px, 5vw, 85px); }
 .auth-content { border: 1px solid var(--border); border-radius: 20px; background: var(--surface); padding: 36px; box-shadow: 0 24px 64px -30px #153a2b30; position: relative; overflow: hidden; }
 .auth-content::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: linear-gradient(90deg,#315b3d 33%,#cbbb83 33%,#cbbb83 66%,#a4c58b 66%); }
 .auth-content h1 { font-size: clamp(30px, 3vw, 40px); }
-@media(max-width:800px) { .auth-layout { display:flex; flex-direction:column; }.auth-simulation { position:static; height:730px; }.auth-panel { padding:28px 20px; }.auth-content { margin-top:32px; padding:28px; max-width:480px; }.auth-panel > footer { padding-top:32px; } }
-@media(max-width:800px) { .auth-panel { order:-1; }.auth-simulation { margin-top:12px; } }
+@media (max-width: 1099.98px) {
+  .auth-layout { display: flex; flex-direction: column; }
+  .auth-scene { display: none; }
+  .auth-band {
+    display: grid; gap: 4px; position: relative; overflow: hidden; color: #e9f2e3;
+    background: radial-gradient(120% 140% at 0% 0%, #2b5a41 0%, #153a2b 55%, #0f2a1f 100%);
+    padding: max(22px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) 22px max(24px, env(safe-area-inset-left));
+  }
+  .auth-band::after { content: ""; position: absolute; right: -40px; bottom: -60px; width: 240px; height: 240px; border-radius: 50%; background: radial-gradient(circle, rgba(199,229,167,.16), transparent 65%); pointer-events: none; }
+  .auth-band-tag { font-size: 10.5px; letter-spacing: .18em; color: #b8cdb4; font-weight: 600; }
+  .auth-band-title { margin-top: 2px; font-size: 26px; line-height: 1.12; letter-spacing: -.035em; font-weight: 650; color: #f3f8ee; }
+  .auth-band-title span { color: #c7e5a7; }
+  .auth-band-note { margin-top: 4px; font-size: 13.5px; color: #c3d4bf; }
+  .auth-panel { flex: 1; padding: 28px 20px; }
+  .auth-content { margin-top: 28px; padding: 28px; max-width: 480px; }
+  .auth-panel > footer { padding-top: 32px; flex-wrap: wrap; }
+}
+@media (min-width: 700px) and (max-width: 1099.98px) {
+  .auth-band { grid-template-columns: 1fr auto; align-items: end; column-gap: 24px; padding-inline: max(36px, env(safe-area-inset-left)); }
+  .auth-band-tag { grid-column: 1 / -1; }
+  .auth-band-note { justify-self: end; text-align: right; max-width: 24ch; }
+  .auth-panel { padding: 40px clamp(36px, 6vw, 72px); }
+}
+@media (max-width: 699.98px) { .auth-band-note { display: none; } }
 
 /* A tactile, two-position theme control shared by staff and customer topbars. */
 .theme-toggle { position:relative; isolation:isolate; display:flex; flex-shrink:0; width:168px; height:44px; padding:4px; border:1px solid var(--border); border-radius:14px; background:var(--surface-3); box-shadow:inset 0 1px 3px #163b2e08; }

@@ -831,6 +831,56 @@
         }
       }
     },
+    "/api/v1/integration/weighbridge/site-policy": {
+      "get": {
+        "tags": [
+          "Weighbridge site operations"
+        ],
+        "operationId": "policy",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Weighbridge site operations"
+        ],
+        "operationId": "policy_1",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WeighbridgePolicy"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/integration/products/{sku}": {
       "put": {
         "tags": [
@@ -4814,6 +4864,560 @@
         }
       }
     },
+    "/api/v1/integration/weighbridge/{source}/trips": {
+      "get": {
+        "tags": [
+          "Weighbridge site operations"
+        ],
+        "operationId": "list_3",
+        "parameters": [
+          {
+            "name": "source",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "overdue",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Weighbridge site operations"
+        ],
+        "operationId": "open",
+        "parameters": [
+          {
+            "name": "source",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WeighbridgeOpenTrip"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/weighbridge/{source}/trips/{trip}/events": {
+      "post": {
+        "tags": [
+          "Weighbridge site operations"
+        ],
+        "operationId": "receive_1",
+        "parameters": [
+          {
+            "name": "source",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "trip",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WeighbridgeWeightEvent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/weighbridge/{source}/trips/{trip}/events/{event}/approve": {
+      "post": {
+        "tags": [
+          "Weighbridge site operations"
+        ],
+        "operationId": "approve_1",
+        "parameters": [
+          {
+            "name": "source",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "trip",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "event",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WeighbridgeApproval"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/weighbridge/{source}/trips/{trip}/confirm-offload": {
+      "post": {
+        "tags": [
+          "Weighbridge site operations"
+        ],
+        "operationId": "confirm",
+        "parameters": [
+          {
+            "name": "source",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "trip",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WeighbridgeConfirmation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/weighbridge/{source}/trips/{trip}/close": {
+      "post": {
+        "tags": [
+          "Weighbridge site operations"
+        ],
+        "operationId": "close_1",
+        "parameters": [
+          {
+            "name": "source",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "trip",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WeighbridgeConfirmation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/weighbridge/{source}/trips/{trip}/adjustments": {
+      "post": {
+        "tags": [
+          "Weighbridge site operations"
+        ],
+        "operationId": "adjust",
+        "parameters": [
+          {
+            "name": "source",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "trip",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WeighbridgeAdjustment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/weighbridge/{source}/tickets": {
+      "get": {
+        "tags": [
+          "Weighbridge tickets"
+        ],
+        "operationId": "list_4",
+        "parameters": [
+          {
+            "name": "source",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Weighbridge tickets"
+        ],
+        "operationId": "receive_2",
+        "parameters": [
+          {
+            "name": "source",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Intake"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/weighbridge/{source}/tickets/{ticket}/retry": {
+      "post": {
+        "tags": [
+          "Weighbridge tickets"
+        ],
+        "operationId": "retry_1",
+        "parameters": [
+          {
+            "name": "source",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ticket",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/weighbridge/{source}/tickets/{ticket}/link": {
+      "post": {
+        "tags": [
+          "Weighbridge tickets"
+        ],
+        "operationId": "link",
+        "parameters": [
+          {
+            "name": "source",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ticket",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/weighbridge/{source}/tickets/{ticket}/gate-exit": {
+      "post": {
+        "tags": [
+          "Weighbridge tickets"
+        ],
+        "operationId": "gate",
+        "parameters": [
+          {
+            "name": "source",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ticket",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WeighbridgeConfirmation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/integration/production-costs": {
       "post": {
         "tags": [
@@ -5299,7 +5903,7 @@
         "tags": [
           "Distributor portal"
         ],
-        "operationId": "list_3",
+        "operationId": "list_5",
         "parameters": [
           {
             "name": "id",
@@ -5953,7 +6557,7 @@
         "tags": [
           "Budgets"
         ],
-        "operationId": "list_4",
+        "operationId": "list_6",
         "responses": {
           "200": {
             "description": "OK",
@@ -6421,7 +7025,7 @@
         "tags": [
           "Banking"
         ],
-        "operationId": "confirm",
+        "operationId": "confirm_1",
         "parameters": [
           {
             "name": "id",
@@ -6728,7 +7332,7 @@
         "tags": [
           "Approvals"
         ],
-        "operationId": "approve_1",
+        "operationId": "approve_2",
         "parameters": [
           {
             "name": "id",
@@ -7102,7 +7706,7 @@
         "tags": [
           "Prepaid wallets"
         ],
-        "operationId": "list_5",
+        "operationId": "list_7",
         "responses": {
           "200": {
             "description": "OK",
@@ -9680,6 +10284,117 @@
         }
       }
     },
+    "/api/v1/integration/weighbridge/{source}/trips/{trip}": {
+      "get": {
+        "tags": [
+          "Weighbridge site operations"
+        ],
+        "operationId": "get_1",
+        "parameters": [
+          {
+            "name": "source",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "trip",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/weighbridge/{source}/tickets/{ticket}": {
+      "get": {
+        "tags": [
+          "Weighbridge tickets"
+        ],
+        "operationId": "get_2",
+        "parameters": [
+          {
+            "name": "source",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ticket",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/weighbridge/{source}/receipts/summary": {
+      "get": {
+        "tags": [
+          "Weighbridge site operations"
+        ],
+        "operationId": "summary_2",
+        "parameters": [
+          {
+            "name": "source",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/integration/loading-slips": {
       "get": {
         "tags": [
@@ -9729,7 +10444,7 @@
           "Integration"
         ],
         "summary": "Look up a loading slip at the gate: may this truck come in?",
-        "operationId": "gate",
+        "operationId": "gate_1",
         "parameters": [
           {
             "name": "ref",
@@ -11131,7 +11846,7 @@
         "tags": [
           "Approvals"
         ],
-        "operationId": "list_6",
+        "operationId": "list_8",
         "parameters": [
           {
             "name": "status",
@@ -11205,7 +11920,7 @@
         "tags": [
           "Approvals"
         ],
-        "operationId": "get_1",
+        "operationId": "get_3",
         "parameters": [
           {
             "name": "id",
@@ -11736,6 +12451,21 @@
         "properties": {
           "access": {
             "type": "string"
+          }
+        }
+      },
+      "WeighbridgePolicy": {
+        "type": "object",
+        "properties": {
+          "openTripHours": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tareAlertKg": {
+            "type": "number"
+          },
+          "requireLoaderConfirmation": {
+            "type": "boolean"
           }
         }
       },
@@ -13209,6 +13939,158 @@
           },
           "balance": {
             "type": "number"
+          }
+        }
+      },
+      "WeighbridgeOpenTrip": {
+        "type": "object",
+        "properties": {
+          "tripNo": {
+            "type": "string"
+          },
+          "movement": {
+            "type": "string"
+          },
+          "vehicle": {
+            "type": "string"
+          },
+          "material": {
+            "type": "string"
+          },
+          "counterparty": {
+            "type": "string"
+          },
+          "purpose": {
+            "type": "string"
+          },
+          "supplierWaybillRef": {
+            "type": "string"
+          },
+          "supplierNetKg": {
+            "type": "number"
+          },
+          "metadata": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "WeighbridgeWeightEvent": {
+        "type": "object",
+        "properties": {
+          "eventKey": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "weightKg": {
+            "type": "number"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "operator": {
+            "type": "string"
+          },
+          "captureMethod": {
+            "type": "string"
+          },
+          "evidenceRef": {
+            "type": "string"
+          }
+        }
+      },
+      "WeighbridgeApproval": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          },
+          "storedTareKg": {
+            "type": "number"
+          }
+        }
+      },
+      "WeighbridgeConfirmation": {
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string"
+          }
+        }
+      },
+      "WeighbridgeAdjustment": {
+        "type": "object",
+        "properties": {
+          "entryKey": {
+            "type": "string"
+          },
+          "deltaKg": {
+            "type": "number"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "Intake": {
+        "type": "object",
+        "properties": {
+          "phase": {
+            "type": "string"
+          },
+          "loadingSlipRef": {
+            "type": "string"
+          },
+          "ticket": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        }
+      },
+      "Result": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "source": {
+            "type": "string"
+          },
+          "ticketNo": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "slipRef": {
+            "type": "string"
+          },
+          "slipId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "duplicate": {
+            "type": "boolean"
+          },
+          "ticket": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "latestTicket": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "currentSlipStatus": {
+            "type": "string"
           }
         }
       },
