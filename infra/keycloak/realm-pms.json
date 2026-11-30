@@ -1304,7 +1304,11 @@
         "raw_material_officer",
         "finished_goods_officer",
         "operations_supervisor",
-        "operations_viewer"
+        "operations_viewer",
+        "hr_admin",
+        "hr_officer",
+        "hr_manager",
+        "employee"
       ]
     },
     {
@@ -1327,7 +1331,11 @@
         "raw_material_officer",
         "finished_goods_officer",
         "operations_supervisor",
-        "operations_viewer"
+        "operations_viewer",
+        "hr_admin",
+        "hr_officer",
+        "hr_manager",
+        "employee"
       ]
     },
     {
@@ -1350,7 +1358,11 @@
         "raw_material_officer",
         "finished_goods_officer",
         "operations_supervisor",
-        "operations_viewer"
+        "operations_viewer",
+        "hr_admin",
+        "hr_officer",
+        "hr_manager",
+        "employee"
       ]
     }
   ],
