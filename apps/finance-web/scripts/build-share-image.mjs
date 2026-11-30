@@ -20,7 +20,7 @@ const WEB = join(dirname(fileURLToPath(import.meta.url)), "..");
 const REPO = join(WEB, "../..");
 const logo = join(WEB, "public/brand/golden-cement-logo.webp");
 const font = join(REPO, "infra/keycloak/themes/pms/login/resources/fonts/Geist-Variable.woff2");
-const photo = join(REPO, "infra/keycloak/themes/pms/login/resources/operations/assets/plant-blue-hour.webp");
+const photo = join(WEB, "scripts/assets/plant-blue-hour.webp");
 
 const html = `<!doctype html><html><head><meta charset="utf-8"><style>
 @font-face { font-family: Geist; src: url("file://${font}") format("woff2"); font-weight: 100 900; }
