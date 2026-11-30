@@ -35,9 +35,8 @@ sudo bash /home/gnsw/install-3in1-release.sh \
 ```
 
 The Compose project and named volumes are dedicated to this stack. Only loopback
-ports 3320–3323 are published. The release installer builds with one concurrent
-image build, starts the services, then installs the HTTPS vhost and obtains the TLS
-certificate.
+ports 3320–3323 are published. The release installer builds images sequentially,
+starts the services, then installs the HTTPS vhost and obtains the TLS certificate.
 
 The installer refuses to overwrite an existing unrelated site, uses a separate
 Let's Encrypt webroot, enables HTTP-to-HTTPS redirects, and installs a reload hook

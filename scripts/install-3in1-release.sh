@@ -33,7 +33,9 @@ chmod 600 "$RELEASE/src/infra/3in1/.env" "$RELEASE/src/infra/3in1/realm-pms.json
 chown -R gnsw "$RELEASE"
 
 cd "$RELEASE/src/infra/3in1"
-COMPOSE_PARALLEL_LIMIT=1 docker compose build
+for service in keycloak finance-api finance-web hr; do
+    docker compose build "$service"
+done
 
 ln -s "$RELEASE" "$NEXT"
 mv -Tf "$NEXT" "$CURRENT"
