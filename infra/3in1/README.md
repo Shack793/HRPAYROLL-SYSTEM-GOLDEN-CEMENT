@@ -22,13 +22,19 @@ fail.
 
 ## Install on the test host
 
-Upload and unpack the archive into a new release directory under
-`/opt/golden-cement-3in1`. Keep the `.env` file private (`chmod 600`) and do not
-replace `/opt/golden-cement-test` or any SmartPort files. From the unpacked release:
+Upload the archive as `/home/gnsw/golden-cement-3in1.tar.gz`, then unpack it into a
+new release directory. Keep the `.env` file private and do not replace
+`/opt/golden-cement-test` or any SmartPort files:
 
 ```sh
-cd /opt/golden-cement-3in1/src/infra/3in1
-docker compose build --parallel 1
+RELEASE=/opt/golden-cement-3in1/releases/<release-id>
+sudo install -d -o gnsw "$RELEASE"
+sudo tar -xzf /home/gnsw/golden-cement-3in1.tar.gz -C "$RELEASE"
+sudo chown -R gnsw "$RELEASE"
+sudo ln -s "$RELEASE" /opt/golden-cement-3in1/current.new
+sudo mv -Tf /opt/golden-cement-3in1/current.new /opt/golden-cement-3in1/current
+cd /opt/golden-cement-3in1/current/src/infra/3in1
+COMPOSE_PARALLEL_LIMIT=1 docker compose build
 docker compose up -d
 ```
 
@@ -36,12 +42,19 @@ The Compose project and named volumes are dedicated to this stack. Only loopback
 ports 3320–3323 are published. Before starting it on a host, confirm those ports are
 free and that Docker Compose is available.
 
-Configure a separate Nginx site from `nginx-site.conf.template`, replacing the
-portal, Keycloak, and Mailpit host/port placeholders from `.env`. Add TLS certificates
-for the portal, `id.<portal-host>`, and `mail.<portal-host>` with the host's existing
-Certbot installation. Mailpit has its own HTTP authentication enabled via `MP_UI_AUTH`;
-keep TLS enabled on its public hostname. Validate the new Nginx site with `nginx -t`
-before reloading Nginx.
+After unpacking, bring up the Compose services, then install the dedicated Nginx site
+and obtain its TLS certificate:
+
+```sh
+sudo /opt/golden-cement-3in1/current/src/scripts/install-3in1-nginx.sh
+```
+
+The installer refuses to overwrite an existing unrelated site, uses a separate
+Let's Encrypt webroot, enables HTTP-to-HTTPS redirects, and installs a reload hook
+for certificate renewals. It does not edit the existing Finance site or SmartPort.
+Mailpit has HTTP authentication enabled via `MP_UI_AUTH`; keep TLS enabled on its
+hostname. The template's live-stream route includes the Finance app's `/finance`
+base path.
 
 ## Test identities
 
