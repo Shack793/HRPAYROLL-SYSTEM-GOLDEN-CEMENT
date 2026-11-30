@@ -295,7 +295,7 @@ export default function Awards() {
           <Gift className="h-3 w-3 shrink-0" />
           {value}
         </span>
-      ) : <span className="text-gray-400">—</span>
+      ) : <span className="text-muted-foreground">—</span>
     },
     // {
     //   key: 'files',
@@ -372,7 +372,7 @@ export default function Awards() {
       noPadding
     >
       {/* Search and filters section */}
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
+      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -420,7 +420,7 @@ export default function Awards() {
       </div>
 
       {/* Content section */}
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden">
+      <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden">
         <CrudTable
           columns={columns}
           actions={actions}

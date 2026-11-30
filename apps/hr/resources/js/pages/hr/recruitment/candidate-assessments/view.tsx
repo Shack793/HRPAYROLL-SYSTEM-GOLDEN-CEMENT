@@ -11,7 +11,7 @@ export default function View({ assessment }: ViewCandidateAssessmentProps) {
             case 'Pass': return 'bg-green-50 text-green-700 ring-1 ring-inset ring-green-600/20';
             case 'Fail': return 'bg-red-50 text-red-700 ring-1 ring-inset ring-red-600/10';
             case 'Pending': return 'bg-yellow-50 text-yellow-800 ring-1 ring-inset ring-yellow-600/20';
-            default: return 'bg-gray-50 text-gray-600 ring-1 ring-inset ring-gray-500/10';
+            default: return 'bg-surface-2 text-muted-foreground ring-1 ring-inset ring-gray-500/10';
         }
     };
     const percentage = assessment.score && assessment.max_score
@@ -30,36 +30,36 @@ export default function View({ assessment }: ViewCandidateAssessmentProps) {
             <div className="px-6 py-4 pb-6 space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <User className="h-4 w-4" />
                             {t('Candidate')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">
+                        <p className="mt-1 text-sm font-medium text-foreground">
                             {assessment.candidate ? `${assessment.candidate.first_name} ${assessment.candidate.last_name}` : '-'}
                         </p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <ClipboardList className="h-4 w-4" />
                             {t('Assessment Name')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{assessment.assessment_name || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{assessment.assessment_name || '-'}</p>
                     </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Hash className="h-4 w-4" />
                             {t('Score')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">
+                        <p className="mt-1 text-sm font-medium text-foreground">
                             {assessment.score && assessment.max_score
-                                ? <>{assessment.score}/{assessment.max_score} <span className="text-xs text-gray-500">({percentage}%)</span></>
+                                ? <>{assessment.score}/{assessment.max_score} <span className="text-xs text-muted-foreground">({percentage}%)</span></>
                                 : '-'}
                         </p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Status')}
                         </label>
@@ -72,29 +72,29 @@ export default function View({ assessment }: ViewCandidateAssessmentProps) {
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <UserCheck className="h-4 w-4" />
                             {t('Conducted By')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{assessment.conductor?.name || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{assessment.conductor?.name || '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Calendar className="h-4 w-4" />
                             {t('Assessment Date')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">
+                        <p className="mt-1 text-sm font-medium text-foreground">
                             {assessment.assessment_date ? (window.appSettings?.formatDateTimeSimple(assessment.assessment_date, false) || assessment.assessment_date) : '-'}
                         </p>
                     </div>
                 </div>
                 {assessment.comments && (
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Comments')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{assessment.comments}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{assessment.comments}</p>
                     </div>
                 )}
             </div>

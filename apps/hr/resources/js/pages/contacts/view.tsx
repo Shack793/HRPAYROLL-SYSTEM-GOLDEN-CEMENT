@@ -11,7 +11,7 @@ const STATUS_COLORS: Record<string, string> = {
     'Contacted': 'bg-yellow-50 text-yellow-700 ring-yellow-600/20',
     'Qualified': 'bg-green-50 text-green-700 ring-green-600/20',
     'Converted': 'bg-purple-50 text-purple-700 ring-purple-700/10',
-    'Closed':    'bg-gray-50 text-gray-700 ring-gray-600/20',
+    'Closed':    'bg-surface-2 text-foreground ring-gray-600/20',
 };
 
 export default function View({ record }: ViewProps) {
@@ -34,49 +34,49 @@ export default function View({ record }: ViewProps) {
                 {/* Name & Email */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <User className="h-4 w-4" />
                             {t('Name')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900 dark:text-white">{record.name || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground dark:text-white">{record.name || '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Mail className="h-4 w-4" />
                             {t('Email')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900 dark:text-white">{record.email || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground dark:text-white">{record.email || '-'}</p>
                     </div>
                 </div>
 
                 {/* Subject */}
                 <div>
-                    <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                    <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                         <BookOpen className="h-4 w-4" />
                         {t('Subject')}
                     </label>
-                    <p className="mt-1 text-sm font-medium text-gray-900 dark:text-white">{record.subject || '-'}</p>
+                    <p className="mt-1 text-sm font-medium text-foreground dark:text-white">{record.subject || '-'}</p>
                 </div>
 
                 {/* Status & Date */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Tag className="h-4 w-4" />
                             {t('Status')}
                         </label>
                         <div className="mt-1">
-                            <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${STATUS_COLORS[status] || 'bg-gray-50 text-gray-700 ring-gray-600/20'}`}>
+                            <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${STATUS_COLORS[status] || 'bg-surface-2 text-foreground ring-gray-600/20'}`}>
                                 {status}
                             </span>
                         </div>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Calendar className="h-4 w-4" />
                             {t('Date')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900 dark:text-white">
+                        <p className="mt-1 text-sm font-medium text-foreground dark:text-white">
                             {record.created_at
                                 ? (window.appSettings?.formatDateTimeSimple(record.created_at, true) || new Date(record.created_at).toLocaleString())
                                 : '-'}
@@ -86,11 +86,11 @@ export default function View({ record }: ViewProps) {
 
                 {/* Message */}
                 <div>
-                    <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                    <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                         <MessageSquare className="h-4 w-4" />
                         {t('Message')}
                     </label>
-                    <p className="mt-1 text-sm text-gray-700 dark:text-gray-300 whitespace-pre-wrap leading-relaxed">
+                    <p className="mt-1 text-sm text-foreground dark:text-foreground whitespace-pre-wrap leading-relaxed">
                         {record.message || '-'}
                     </p>
                 </div>

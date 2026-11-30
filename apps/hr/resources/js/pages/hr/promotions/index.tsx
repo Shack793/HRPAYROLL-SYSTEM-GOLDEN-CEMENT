@@ -323,7 +323,7 @@ export default function Promotions() {
             badgeClass = 'bg-red-100 text-red-800 border-red-200';
             break;
           default:
-            badgeClass = 'bg-gray-100 text-gray-800 border-gray-200';
+            badgeClass = 'bg-muted text-foreground border-border';
         }
 
         return (
@@ -417,7 +417,7 @@ export default function Promotions() {
       noPadding
     >
       {/* Search and filters section */}
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
+      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -468,7 +468,7 @@ export default function Promotions() {
       </div>
 
       {/* Content section */}
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden">
+      <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden">
         <CrudTable
           columns={columns}
           actions={actions}

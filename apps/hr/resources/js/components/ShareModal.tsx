@@ -114,7 +114,7 @@ export function ShareModal({ isOpen, onClose, url, title }: ShareModalProps) {
             <Button
               variant="outline"
               size="icon"
-              className="h-10 w-10 rounded-full bg-gray-500 text-white hover:bg-gray-600"
+              className="h-10 w-10 rounded-full bg-muted-foreground text-white hover:bg-muted-foreground"
               onClick={() => handleShare('email')}
             >
               <Mail className="h-5 w-5" />

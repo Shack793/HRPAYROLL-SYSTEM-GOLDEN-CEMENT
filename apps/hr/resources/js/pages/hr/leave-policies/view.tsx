@@ -19,14 +19,14 @@ export default function View({ leavePolicy }: ViewLeavePolicyProps) {
             <div className="px-6 py-4 pb-6 space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Policy Name')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{leavePolicy.name || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{leavePolicy.name || '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Tag className="h-4 w-4" />
                             {t('Leave Type')}
                         </label>
@@ -34,47 +34,47 @@ export default function View({ leavePolicy }: ViewLeavePolicyProps) {
                             {leavePolicy.leave_type?.color && (
                                 <div className="w-3 h-3 rounded-full shrink-0" />
                             )}
-                            <p className="text-sm font-medium text-gray-900">{leavePolicy.leave_type?.name || '-'}</p>
+                            <p className="text-sm font-medium text-foreground">{leavePolicy.leave_type?.name || '-'}</p>
                         </div>
                     </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <RefreshCw className="h-4 w-4" />
                             {t('Accrual')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900 font-mono">
+                        <p className="mt-1 text-sm font-medium text-foreground font-mono">
                             {leavePolicy.accrual_rate} {t('days')}/{leavePolicy.accrual_type || '-'}
                         </p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <ArrowUpDown className="h-4 w-4" />
                             {t('Carry Forward Limit')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900 font-mono">{leavePolicy.carry_forward_limit} {t('days')}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground font-mono">{leavePolicy.carry_forward_limit} {t('days')}</p>
                     </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Hash className="h-4 w-4" />
                             {t('Min Days Per Application')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900 font-mono">{leavePolicy.min_days_per_application} {t('days')}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground font-mono">{leavePolicy.min_days_per_application} {t('days')}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Hash className="h-4 w-4" />
                             {t('Max Days Per Application')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900 font-mono">{leavePolicy.max_days_per_application} {t('days')}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground font-mono">{leavePolicy.max_days_per_application} {t('days')}</p>
                     </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Approval')}
                         </label>
@@ -85,7 +85,7 @@ export default function View({ leavePolicy }: ViewLeavePolicyProps) {
                         </p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Lock className="h-4 w-4" />
                             {t('Status')}
                         </label>
@@ -98,11 +98,11 @@ export default function View({ leavePolicy }: ViewLeavePolicyProps) {
                 </div>
                 {leavePolicy.description && (
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Description')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{leavePolicy.description}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{leavePolicy.description}</p>
                     </div>
                 )}
             </div>

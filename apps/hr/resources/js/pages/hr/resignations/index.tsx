@@ -399,7 +399,7 @@ export default function Resignations() {
       noPadding
     >
       {/* Search and filters section */}
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
+      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -441,7 +441,7 @@ export default function Resignations() {
       </div>
 
       {/* Content section */}
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden">
+      <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden">
         <CrudTable
           columns={columns}
           actions={actions}

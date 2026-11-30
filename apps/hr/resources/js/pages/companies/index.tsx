@@ -480,43 +480,43 @@ export default function Companies() {
       label: t('Login as Company'),
       icon: 'ArrowUpRight',
       action: 'login-as',
-      className: 'text-gray-500'
+      className: 'text-muted-foreground'
     },
     {
       label: t('Company Info'),
       icon: 'Info',
       action: 'company-info',
-      className: 'text-gray-500'
+      className: 'text-muted-foreground'
     },
     {
       label: t('Upgrade Plan'),
       icon: 'CreditCard',
       action: 'upgrade-plan',
-      className: 'text-gray-500'
+      className: 'text-muted-foreground'
     },
     {
       label: t('Reset Password'),
       icon: 'KeyRound',
       action: 'reset-password',
-      className: 'text-gray-500'
+      className: 'text-muted-foreground'
     },
     {
       label: t('Toggle Status'),
       icon: 'Lock',
       action: 'toggle-status',
-      className: 'text-gray-500'
+      className: 'text-muted-foreground'
     },
     {
       label: t('Edit'),
       icon: 'Edit',
       action: 'edit',
-      className: 'text-gray-500'
+      className: 'text-muted-foreground'
     },
     {
       label: t('Delete'),
       icon: 'Trash2',
       action: 'delete',
-      className: 'text-gray-500'
+      className: 'text-muted-foreground'
     }
   ];
 
@@ -530,7 +530,7 @@ export default function Companies() {
       noPadding
     >
       {/* Search and filters section */}
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
+      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -574,7 +574,7 @@ export default function Companies() {
 
       {/* Content section */}
       {activeView === 'list' ? (
-        <div className="bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden">
+        <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden">
           <CrudTable
             columns={columns}
             actions={actions}
@@ -613,7 +613,7 @@ export default function Companies() {
           {/* Grid View */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
             {companies?.data?.map((company: any) => (
-              <Card key={company.id} className="group relative overflow-hidden bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl shadow-sm hover:shadow-lg transition-all duration-300">
+              <Card key={company.id} className="group relative overflow-hidden bg-card dark:bg-card border border-border dark:border-border rounded-xl shadow-sm hover:shadow-lg transition-all duration-300">
                 {/* Status Badge */}
                 <div className="absolute top-4 right-4 z-10">
                   <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${
@@ -641,21 +641,21 @@ export default function Companies() {
                       />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-1 truncate">
+                      <h3 className="text-lg font-semibold text-foreground dark:text-white mb-1 truncate">
                         {company.name}
                       </h3>
-                      <p className="text-sm text-gray-500 dark:text-gray-400 truncate">
+                      <p className="text-sm text-muted-foreground dark:text-muted-foreground truncate">
                         {company.email}
                       </p>
                     </div>
                   </div>
 
                   {/* Plan Information */}
-                  <div className="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-4 mb-6">
+                  <div className="bg-surface-2 dark:bg-muted/50 rounded-lg p-4 mb-6">
                     <div className="flex items-center justify-between mb-2">
                       <div className="flex items-center">
                         <CreditCard className="h-4 w-4 text-primary mr-2" />
-                        <span className="text-sm font-medium text-gray-900 dark:text-white">
+                        <span className="text-sm font-medium text-foreground dark:text-white">
                           {company.plan_name}
                         </span>
                       </div>
@@ -669,7 +669,7 @@ export default function Companies() {
                       </Button>
                     </div>
                     {company.plan_expiry_date && (
-                      <div className="text-xs text-gray-500 dark:text-gray-400">
+                      <div className="text-xs text-muted-foreground dark:text-muted-foreground">
                         {t("Expires")}: {window.appSettings?.formatDateTimeSimple(company.plan_expiry_date, false) || new Date(company.plan_expiry_date).toLocaleDateString()}
                       </div>
                     )}
@@ -684,7 +684,7 @@ export default function Companies() {
                             variant="ghost"
                             size="sm"
                             onClick={() => handleAction('login-as', company)}
-                            className="h-8 w-8 p-0 text-gray-500"
+                            className="h-8 w-8 p-0 text-muted-foreground"
                           >
                             <ArrowUpRight className="h-4 w-4" />
                           </Button>
@@ -698,7 +698,7 @@ export default function Companies() {
                             variant="ghost"
                             size="sm"
                             onClick={() => handleAction('company-info', company)}
-                            className="h-8 w-8 p-0 text-gray-500"
+                            className="h-8 w-8 p-0 text-muted-foreground"
                           >
                             <Info className="h-4 w-4" />
                           </Button>
@@ -712,7 +712,7 @@ export default function Companies() {
                             variant="ghost"
                             size="sm"
                             onClick={() => handleAction('edit', company)}
-                            className="h-8 w-8 p-0 text-gray-500"
+                            className="h-8 w-8 p-0 text-muted-foreground"
                           >
                             <Edit className="h-4 w-4" />
                           </Button>
@@ -724,7 +724,7 @@ export default function Companies() {
                     {/* More Actions Dropdown */}
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-gray-400 hover:text-gray-600 hover:bg-gray-50 dark:hover:bg-gray-800">
+                        <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-muted-foreground hover:text-muted-foreground hover:bg-surface-2 dark:hover:bg-muted">
                           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                             <circle cx="12" cy="12" r="1"></circle>
                             <circle cx="12" cy="5" r="1"></circle>
@@ -766,8 +766,8 @@ export default function Companies() {
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
                     </svg>
                   </div>
-                  <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">{t("No companies found")}</h3>
-                  <p className="text-gray-500 dark:text-gray-400 mb-6">{t("Get started by creating your first company")}</p>
+                  <h3 className="text-lg font-medium text-foreground dark:text-white mb-2">{t("No companies found")}</h3>
+                  <p className="text-muted-foreground dark:text-muted-foreground mb-6">{t("Get started by creating your first company")}</p>
                   <Button onClick={handleAddNew} className="inline-flex items-center">
                     <Plus className="h-4 w-4 mr-2" />
                     {t("Add Company")}
@@ -779,7 +779,7 @@ export default function Companies() {
 
           {/* Pagination for grid view */}
           <div className="mt-8">
-            <div className="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+            <div className="bg-card dark:bg-card rounded-lg shadow-sm border border-border dark:border-border overflow-hidden">
               <Pagination
                 from={companies?.from || 0}
                 to={companies?.to || 0}

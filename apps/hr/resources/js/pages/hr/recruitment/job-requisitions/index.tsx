@@ -196,12 +196,12 @@ export default function JobRequisitions() {
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'Draft': return 'bg-gray-50 text-gray-600 ring-gray-500/10';
+      case 'Draft': return 'bg-surface-2 text-muted-foreground ring-gray-500/10';
       case 'Pending Approval': return 'bg-yellow-50 text-yellow-800 ring-yellow-600/20';
       case 'Approved': return 'bg-green-50 text-green-700 ring-green-600/20';
       case 'On Hold': return 'bg-red-50 text-red-700 ring-red-600/10';
-      case 'Closed': return 'bg-gray-50 text-gray-600 ring-gray-500/10';
-      default: return 'bg-gray-50 text-gray-600 ring-gray-500/10';
+      case 'Closed': return 'bg-surface-2 text-muted-foreground ring-gray-500/10';
+      default: return 'bg-surface-2 text-muted-foreground ring-gray-500/10';
     }
   };
 
@@ -209,8 +209,8 @@ export default function JobRequisitions() {
     switch (priority) {
       case 'High': return 'bg-red-50 text-red-700 ring-red-600/10';
       case 'Medium': return 'bg-yellow-50 text-yellow-800 ring-yellow-600/20';
-      case 'Low': return 'bg-gray-50 text-gray-600 ring-gray-500/10';
-      default: return 'bg-gray-50 text-gray-600 ring-gray-500/10';
+      case 'Low': return 'bg-surface-2 text-muted-foreground ring-gray-500/10';
+      default: return 'bg-surface-2 text-muted-foreground ring-gray-500/10';
     }
   };
 
@@ -340,7 +340,7 @@ export default function JobRequisitions() {
       breadcrumbs={breadcrumbs}
       noPadding
     >
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
+      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -382,7 +382,7 @@ export default function JobRequisitions() {
         />
       </div>
 
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden">
+      <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden">
         <CrudTable
           columns={columns}
           actions={actions}

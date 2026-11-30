@@ -103,7 +103,7 @@ export default function EmailTemplatesIndex({ templates, filters: pageFilters = 
       <Head title="Email Templates" />
 
       {/* Search section */}
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
+      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -126,15 +126,15 @@ export default function EmailTemplatesIndex({ templates, filters: pageFilters = 
       </div>
 
       {/* Content section */}
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden">
+      <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b bg-gray-50 dark:bg-gray-800 dark:border-gray-700">
+              <tr className="border-b bg-surface-2 dark:bg-muted dark:border-border">
                 {columns.map((column) => (
                   <th
                     key={column.key}
-                    className="px-4 py-3 text-left font-medium text-gray-500 cursor-pointer hover:bg-gray-100"
+                    className="px-4 py-3 text-left font-medium text-muted-foreground cursor-pointer hover:bg-muted"
                     onClick={() => column.sortable && handleSort(column.key)}
                   >
                     <div className="flex items-center">
@@ -149,14 +149,14 @@ export default function EmailTemplatesIndex({ templates, filters: pageFilters = 
                     </div>
                   </th>
                 ))}
-                <th className="px-4 py-3 text-right font-medium text-gray-500">
+                <th className="px-4 py-3 text-right font-medium text-muted-foreground">
                   {t("Actions")}
                 </th>
               </tr>
             </thead>
             <tbody>
               {templates?.data?.map((template: EmailTemplate) => (
-                <tr key={template.id} className="border-b hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800">
+                <tr key={template.id} className="border-b hover:bg-surface-2 dark:border-border dark:hover:bg-muted">
                   <td className="px-4 py-3">
                     <div className="font-medium">{template.name}</div>
                   </td>
@@ -180,7 +180,7 @@ export default function EmailTemplatesIndex({ templates, filters: pageFilters = 
 
               {(!templates?.data || templates.data.length === 0) && (
                 <tr>
-                  <td colSpan={columns.length + 1} className="px-4 py-8 text-center text-gray-500 dark:text-gray-400">
+                  <td colSpan={columns.length + 1} className="px-4 py-8 text-center text-muted-foreground dark:text-muted-foreground">
                     {t("No email templates found")}
                   </td>
                 </tr>

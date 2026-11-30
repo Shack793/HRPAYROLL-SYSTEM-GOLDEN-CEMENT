@@ -280,7 +280,7 @@ export default function MeetingRooms() {
             )}
           </div>
           <div>
-            <div className="font-bold text-gray-900">{value}</div>
+            <div className="font-bold text-foreground">{value}</div>
             <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${
               row.type === 'Physical'
                 ? 'bg-green-50 text-green-700 ring-green-600/20'
@@ -311,7 +311,7 @@ export default function MeetingRooms() {
       label: t('Capacity'),
       render: (value) => (
         <div className="flex items-center gap-1">
-          <Users className="h-4 w-4 text-gray-500" />
+          <Users className="h-4 w-4 text-muted-foreground" />
           <span>{value}</span>
         </div>
       )
@@ -322,7 +322,7 @@ export default function MeetingRooms() {
       render: (value) => {
         if (!value || !Array.isArray(value) || value.length === 0) return '-';
         return (
-          <span className="inline-flex items-center rounded-md bg-gray-100 px-2 py-1 text-xs font-medium text-gray-700">
+          <span className="inline-flex items-center rounded-md bg-muted px-2 py-1 text-xs font-medium text-foreground">
             🔧 {value.length} {value.length === 1 ? 'item' : 'items'}
           </span>
         );
@@ -332,7 +332,7 @@ export default function MeetingRooms() {
       key: 'meetings_count',
       label: t('Meetings'),
       render: (value) => (
-        <span className="inline-flex items-center rounded-full bg-gray-50 px-2 py-1 text-xs font-medium text-gray-600 ring-1 ring-inset ring-gray-500/10">
+        <span className="inline-flex items-center rounded-full bg-surface-2 px-2 py-1 text-xs font-medium text-muted-foreground ring-1 ring-inset ring-gray-500/10">
           {value || 0}
         </span>
       )
@@ -358,7 +358,7 @@ export default function MeetingRooms() {
               checked={value === 'active'}
               onCheckedChange={() => handleToggleStatus(row)}
             />
-            <span className="text-xs text-gray-600">
+            <span className="text-xs text-muted-foreground">
               {value === 'active' ? t('Active') : t('Inactive')}
             </span>
           </div>
@@ -420,27 +420,27 @@ export default function MeetingRooms() {
     >
       {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
-        <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
-          <div className="absolute top-0 right-0 w-24 h-24 bg-gray-100 dark:bg-gray-700/40 rounded-bl-full" />
+        <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+          <div className="absolute top-0 right-0 w-24 h-24 bg-muted dark:bg-muted/40 rounded-bl-full" />
           <div className="relative flex items-start justify-between">
             <div>
-              <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Total Rooms')}</p>
-              <p className="text-2xl font-bold text-gray-900 dark:text-white">{stats?.total || 0}</p>
+              <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Total Rooms')}</p>
+              <p className="text-2xl font-bold text-foreground dark:text-white">{stats?.total || 0}</p>
               <div className="flex items-center gap-1.5 mt-2">
-                <span className="text-xs text-gray-500 dark:text-gray-400 font-medium">{t('All rooms')}</span>
+                <span className="text-xs text-muted-foreground dark:text-muted-foreground font-medium">{t('All rooms')}</span>
               </div>
             </div>
-            <div className="relative z-10 p-3 bg-gray-100 dark:bg-gray-700 rounded-xl">
-              <DoorOpen className="h-7 w-7 text-gray-600 dark:text-gray-400" />
+            <div className="relative z-10 p-3 bg-muted dark:bg-muted rounded-xl">
+              <DoorOpen className="h-7 w-7 text-muted-foreground dark:text-muted-foreground" />
             </div>
           </div>
         </div>
-        <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+        <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
           <div className="absolute top-0 right-0 w-24 h-24 bg-green-50 dark:bg-green-900/20 rounded-bl-full" />
           <div className="relative flex items-start justify-between">
             <div>
-              <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Active Rooms')}</p>
-              <p className="text-2xl font-bold text-gray-900 dark:text-white">{stats?.active || 0}</p>
+              <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Active Rooms')}</p>
+              <p className="text-2xl font-bold text-foreground dark:text-white">{stats?.active || 0}</p>
               <div className="flex items-center gap-1.5 mt-2">
                 <span className="text-xs text-green-600 dark:text-green-400 font-medium">{t('Currently active')}</span>
               </div>
@@ -450,12 +450,12 @@ export default function MeetingRooms() {
             </div>
           </div>
         </div>
-        <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+        <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
           <div className="absolute top-0 right-0 w-24 h-24 bg-emerald-50 dark:bg-emerald-900/20 rounded-bl-full" />
           <div className="relative flex items-start justify-between">
             <div>
-              <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Physical Rooms')}</p>
-              <p className="text-2xl font-bold text-gray-900 dark:text-white">{stats?.physical || 0}</p>
+              <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Physical Rooms')}</p>
+              <p className="text-2xl font-bold text-foreground dark:text-white">{stats?.physical || 0}</p>
               <div className="flex items-center gap-1.5 mt-2">
                 <span className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">{t('On-site rooms')}</span>
               </div>
@@ -465,12 +465,12 @@ export default function MeetingRooms() {
             </div>
           </div>
         </div>
-        <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+        <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
           <div className="absolute top-0 right-0 w-24 h-24 bg-blue-50 dark:bg-blue-900/20 rounded-bl-full" />
           <div className="relative flex items-start justify-between">
             <div>
-              <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Virtual Rooms')}</p>
-              <p className="text-2xl font-bold text-gray-900 dark:text-white">{stats?.virtual || 0}</p>
+              <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Virtual Rooms')}</p>
+              <p className="text-2xl font-bold text-foreground dark:text-white">{stats?.virtual || 0}</p>
               <div className="flex items-center gap-1.5 mt-2">
                 <span className="text-xs text-blue-600 dark:text-blue-400 font-medium">{t('Online rooms')}</span>
               </div>
@@ -482,7 +482,7 @@ export default function MeetingRooms() {
         </div>
       </div>
 
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
+      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -508,7 +508,7 @@ export default function MeetingRooms() {
         />
       </div>
 
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden">
+      <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden">
         {meetingRooms?.data && meetingRooms.data.length > 0 ? (
           <>
             <CrudTable
@@ -552,11 +552,11 @@ export default function MeetingRooms() {
           </>
         ) : (
           <div className="flex flex-col items-center justify-center py-12 px-4">
-            <DoorOpen className="h-12 w-12 text-gray-400 mb-4" />
-            <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
+            <DoorOpen className="h-12 w-12 text-muted-foreground mb-4" />
+            <h3 className="text-lg font-semibold text-foreground dark:text-white mb-2">
               {t('No meeting rooms found')}
             </h3>
-            <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">
+            <p className="text-sm text-muted-foreground dark:text-muted-foreground mb-6">
               {t('Get started by adding your first meeting room')}
             </p>
             {hasPermission(permissions, 'create-meeting-rooms') && (

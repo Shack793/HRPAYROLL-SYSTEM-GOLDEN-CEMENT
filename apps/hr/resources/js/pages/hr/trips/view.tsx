@@ -43,39 +43,39 @@ export default function View({ trip }: ViewTripProps) {
             <div className="px-6 py-4 pb-6 space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Purpose')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{trip.purpose || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{trip.purpose || '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <MapPin className="h-4 w-4" />
                             {t('Destination')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{trip.destination || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{trip.destination || '-'}</p>
                     </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Calendar className="h-4 w-4" />
                             {t('Start Date')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{trip.start_date ? (window.appSettings?.formatDateTimeSimple(trip.start_date, false) || trip.start_date) : '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{trip.start_date ? (window.appSettings?.formatDateTimeSimple(trip.start_date, false) || trip.start_date) : '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Calendar className="h-4 w-4" />
                             {t('End Date')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{trip.end_date ? (window.appSettings?.formatDateTimeSimple(trip.end_date, false) || trip.end_date) : '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{trip.end_date ? (window.appSettings?.formatDateTimeSimple(trip.end_date, false) || trip.end_date) : '-'}</p>
                     </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Status')}
                         </label>
@@ -86,12 +86,12 @@ export default function View({ trip }: ViewTripProps) {
                         </p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <DollarSign className="h-4 w-4" />
                             {t('Advance Amount')}
                         </label>
                         <div className="mt-1 flex items-center gap-2">
-                            <p className="text-sm font-medium text-gray-900 font-mono">{trip.advance_amount ? window.appSettings?.formatCurrency(trip.advance_amount) : '-'}</p>
+                            <p className="text-sm font-medium text-foreground font-mono">{trip.advance_amount ? window.appSettings?.formatCurrency(trip.advance_amount) : '-'}</p>
                             {trip.advance_status && (
                                 <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium capitalize ${getAdvanceStatusClass(trip.advance_status)}`}>
                                     {trip.advance_status}
@@ -100,12 +100,12 @@ export default function View({ trip }: ViewTripProps) {
                         </div>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <DollarSign className="h-4 w-4" />
                             {t('Total Expenses')}
                         </label>
                         <div className="mt-1 flex items-center gap-2">
-                            <p className="text-sm font-medium text-gray-900 font-mono">{trip.total_expenses ? window.appSettings?.formatCurrency(trip.total_expenses) : '-'}</p>
+                            <p className="text-sm font-medium text-foreground font-mono">{trip.total_expenses ? window.appSettings?.formatCurrency(trip.total_expenses) : '-'}</p>
                             {trip.reimbursement_status && (
                                 <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium capitalize ${getReimbursementStatusClass(trip.reimbursement_status)}`}>
                                     {trip.reimbursement_status}
@@ -117,11 +117,11 @@ export default function View({ trip }: ViewTripProps) {
                 {trip.documents && (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div>
-                            <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                            <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                                 <FileText className="h-4 w-4" />
                                 {t('Documents')}
                             </label>
-                            <a href={getImagePath(trip.documents)} target="_blank" rel="noreferrer" className="mt-2 group block relative overflow-hidden rounded-lg border bg-gray-50 hover:border-primary transition-colors">
+                            <a href={getImagePath(trip.documents)} target="_blank" rel="noreferrer" className="mt-2 group block relative overflow-hidden rounded-lg border bg-surface-2 hover:border-primary transition-colors">
                                 <img
                                     src={getImagePath(trip.documents)}
                                     alt={t('Document')}
@@ -137,29 +137,29 @@ export default function View({ trip }: ViewTripProps) {
                 )}
                 {trip.description && (
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Description')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{trip.description}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{trip.description}</p>
                     </div>
                 )}
                 {trip.expected_outcomes && (
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Expected Outcomes')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{trip.expected_outcomes}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{trip.expected_outcomes}</p>
                     </div>
                 )}
                 {trip.trip_report && (
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Trip Report')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{trip.trip_report}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{trip.trip_report}</p>
                     </div>
                 )}
             </div>

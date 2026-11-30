@@ -210,12 +210,12 @@ export default function InterviewTypes() {
 
         {/* ── Left: Form ─────────────────────────────────────────────────────── */}
         <div className="lg:col-span-1">
-          <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 sticky top-4">
-            <div className="p-6 border-b border-gray-200 dark:border-gray-700">
-              <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+          <div className="bg-card dark:bg-muted rounded-lg shadow-sm border border-border dark:border-border sticky top-4">
+            <div className="p-6 border-b border-border dark:border-border">
+              <h2 className="text-lg font-semibold text-foreground dark:text-white">
                 {formMode === 'create' ? t('Add New Interview Type') : t('Edit Interview Type')}
               </h2>
-              <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+              <p className="text-sm text-muted-foreground dark:text-muted-foreground mt-1">
                 {formMode === 'create'
                   ? t('Fill in the details to create a new interview type')
                   : t('Update the interview type details below')}
@@ -274,7 +274,7 @@ export default function InterviewTypes() {
               </div>
 
               {/* Actions */}
-              <div className="flex items-center gap-3 pt-4 border-t border-gray-200 dark:border-gray-700">
+              <div className="flex items-center gap-3 pt-4 border-t border-border dark:border-border">
                 {(canCreate || canEdit) && (
                   <Button type="submit" className="flex-1">
                     {formMode === 'create' ? t('Add Interview Type') : t('Update Interview Type')}
@@ -294,11 +294,11 @@ export default function InterviewTypes() {
         <div className="lg:col-span-2 space-y-4">
 
           {/* Search & Filters */}
-          <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4">
+          <div className="bg-card dark:bg-muted rounded-lg shadow-sm border border-border dark:border-border p-4">
             <div className="space-y-4">
               <div className="flex gap-2">
                 <div className="relative flex-1">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input
                     type="text"
                     placeholder={t('Search interview types...')}
@@ -333,12 +333,12 @@ export default function InterviewTypes() {
           </div>
 
           {/* Table */}
-          <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+          <div className="bg-card dark:bg-muted rounded-lg shadow-sm border border-border dark:border-border overflow-hidden">
             {(interviewTypes?.data || []).length > 0 ? (
               <>
-                {/* <div className="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
-                  <h3 className="text-lg font-semibold text-gray-900 dark:text-white">{t('Interview Types')}</h3>
-                  <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                {/* <div className="px-6 py-4 border-b border-border dark:border-border">
+                  <h3 className="text-lg font-semibold text-foreground dark:text-white">{t('Interview Types')}</h3>
+                  <p className="text-sm text-muted-foreground dark:text-muted-foreground mt-1">
                     {t('Manage interview types used in the recruitment process')}
                   </p>
                 </div> */}
@@ -346,29 +346,29 @@ export default function InterviewTypes() {
                 {/* Desktop table */}
                 <div className="hidden lg:block">
                   <div className="overflow-x-auto">
-                    <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-                    <thead className="bg-gray-50 dark:bg-gray-700">
-                      <tr className="bg-[#F0F0F1] hover:bg-[#F0F0F1] dark:border-gray-900 dark:bg-gray-900 border-t">
+                    <table className="min-w-full divide-y divide-border dark:divide-border">
+                    <thead className="bg-surface-2 dark:bg-muted">
+                      <tr className="bg-[#F0F0F1] hover:bg-[#F0F0F1] dark:border-gray-900 dark:bg-card border-t">
 
                         <th
-                          className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 tracking-wider cursor-pointer select-none dark:bg-gray-900"
+                          className="px-4 py-3 text-left text-xs font-medium text-muted-foreground dark:text-foreground tracking-wider cursor-pointer select-none dark:bg-card"
                           onClick={() => handleSort('name')}
                         >
                           <div className="flex items-center gap-1">
                             {t('Name')} <SortIcon field="name" />
                           </div>
                         </th>
-                        <th className="px-3 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 tracking-wider dark:bg-gray-900">
+                        <th className="px-3 py-3 text-left text-xs font-medium text-muted-foreground dark:text-foreground tracking-wider dark:bg-card">
                           {t('Status')}
                         </th>
-                        <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-300 tracking-wider dark:bg-gray-900 pr-[50px]">
+                        <th className="px-4 py-3 text-right text-xs font-medium text-muted-foreground dark:text-foreground tracking-wider dark:bg-card pr-[50px]">
                           {t('Actions')}
                         </th>
                       </tr>
                     </thead>
-                    <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+                    <tbody className="bg-card dark:bg-muted divide-y divide-border dark:divide-border">
                       {(interviewTypes?.data || []).map((item: any) => (
-                        <tr key={item.id} className="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
+                        <tr key={item.id} className="hover:bg-surface-2 dark:hover:bg-muted/50 transition-colors">
 
                           <td className="px-4 py-4">
                             <div className="flex items-center">
@@ -376,9 +376,9 @@ export default function InterviewTypes() {
                                 <MessageSquare className="h-5 w-5" />
                               </div>
                               <div className="ml-3">
-                                <div className="text-sm font-medium text-gray-900 dark:text-white">{item.name}</div>
+                                <div className="text-sm font-medium text-foreground dark:text-white">{item.name}</div>
                                 {item.description && (
-                                  <div className="text-sm text-gray-500 dark:text-gray-400 max-w-xs">
+                                  <div className="text-sm text-muted-foreground dark:text-muted-foreground max-w-xs">
                                     <div className={expandedDescriptions.has(item.id) ? '' : 'line-clamp-2'}>
                                       {item.description}
                                     </div>
@@ -417,7 +417,7 @@ export default function InterviewTypes() {
                                   <Button
                                     variant="ghost" size="sm"
                                     onClick={() => loadItemForEdit(item)}
-                                    className="h-8 w-8 p-0 text-gray-500"
+                                    className="h-8 w-8 p-0 text-muted-foreground"
                                     title={t('Edit')}
                                   >
                                     <Edit className="h-4 w-4" />
@@ -425,7 +425,7 @@ export default function InterviewTypes() {
                                   <Button
                                     variant="ghost" size="sm"
                                     onClick={() => handleToggleStatus(item)}
-                                    className="h-8 w-8 p-0 text-gray-500"
+                                    className="h-8 w-8 p-0 text-muted-foreground"
                                     title={item.status === 'active' ? t('Deactivate') : t('Activate')}
                                   >
                                     <Lock className="h-4 w-4" />
@@ -436,7 +436,7 @@ export default function InterviewTypes() {
                                 <Button
                                   variant="ghost" size="sm"
                                   onClick={() => { setCurrentItem(item); setIsDeleteModalOpen(true); }}
-                                  className="h-8 w-8 p-0 text-gray-500"
+                                  className="h-8 w-8 p-0 text-muted-foreground"
                                   title={t('Delete')}
                                 >
                                   <Trash2 className="h-4 w-4" />
@@ -454,43 +454,43 @@ export default function InterviewTypes() {
                 {/* Mobile cards */}
                 <div className="lg:hidden space-y-4">
                   {(interviewTypes?.data || []).map((item: any) => (
-                    <div key={item.id} className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-4">
+                    <div key={item.id} className="bg-card dark:bg-muted rounded-lg border border-border dark:border-border p-4">
                       <div className="flex items-start justify-between mb-3">
                         <div className="flex items-start space-x-3">
                           <div className="flex-shrink-0 h-10 w-10 rounded-lg flex items-center justify-center bg-purple-100 text-purple-600 dark:bg-purple-900/30 dark:text-purple-400">
                             <MessageSquare className="h-5 w-5" />
                           </div>
                           <div className="flex-1">
-                            <h3 className="text-sm font-medium text-gray-900 dark:text-white">{item.name}</h3>
+                            <h3 className="text-sm font-medium text-foreground dark:text-white">{item.name}</h3>
                             {item.description && (
-                              <p className="text-sm text-gray-500 dark:text-gray-400 mt-1 line-clamp-2" title={item.description}>{item.description}</p>
+                              <p className="text-sm text-muted-foreground dark:text-muted-foreground mt-1 line-clamp-2" title={item.description}>{item.description}</p>
                             )}
                           </div>
                         </div>
                         <div className="flex items-center space-x-1">
                           {canEdit && (
                             <>
-                              <Button variant="ghost" size="sm" onClick={() => loadItemForEdit(item)} className="h-8 w-8 p-0 text-gray-500">
+                              <Button variant="ghost" size="sm" onClick={() => loadItemForEdit(item)} className="h-8 w-8 p-0 text-muted-foreground">
                                 <Edit className="h-4 w-4" />
                               </Button>
                               <Button
                                 variant="ghost" size="sm"
                                 onClick={() => handleToggleStatus(item)}
-                                className="h-8 w-8 p-0 text-gray-500"
+                                className="h-8 w-8 p-0 text-muted-foreground"
                               >
                                 <Lock className="h-4 w-4" />
                               </Button>
                             </>
                           )}
                           {canDelete && (
-                            <Button variant="ghost" size="sm" onClick={() => { setCurrentItem(item); setIsDeleteModalOpen(true); }} className="h-8 w-8 p-0 text-gray-500">
+                            <Button variant="ghost" size="sm" onClick={() => { setCurrentItem(item); setIsDeleteModalOpen(true); }} className="h-8 w-8 p-0 text-muted-foreground">
                               <Trash2 className="h-4 w-4" />
                             </Button>
                           )}
                         </div>
                       </div>
                       <div>
-                        <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">{t('Status')}</p>
+                        <p className="text-xs text-muted-foreground dark:text-muted-foreground mb-1">{t('Status')}</p>
                         <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${
                           item.status === 'active'
                             ? 'bg-green-50 text-green-700 ring-green-600/20'
@@ -505,7 +505,7 @@ export default function InterviewTypes() {
 
                 {/* Pagination */}
                 {interviewTypes?.total > (interviewTypes?.per_page || 10) && (
-                  <div className="border-t border-gray-200 dark:border-gray-700">
+                  <div className="border-t border-border dark:border-border">
                     <Pagination
                       from={interviewTypes?.from || 0}
                       to={interviewTypes?.to || 0}
@@ -530,19 +530,19 @@ export default function InterviewTypes() {
               </>
             ) : (
               <div className="p-12 text-center">
-                <div className="mx-auto w-16 h-16 bg-gray-100 dark:bg-gray-700 rounded-full flex items-center justify-center mb-4">
-                  <MessageSquare className="h-8 w-8 text-gray-400" />
+                <div className="mx-auto w-16 h-16 bg-muted dark:bg-muted rounded-full flex items-center justify-center mb-4">
+                  <MessageSquare className="h-8 w-8 text-muted-foreground" />
                 </div>
-                <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">
+                <h3 className="text-lg font-medium text-foreground dark:text-white mb-2">
                   {t('No interview types found')}
                 </h3>
-                <p className="text-gray-500 dark:text-gray-400 mb-6 max-w-sm mx-auto">
+                <p className="text-muted-foreground dark:text-muted-foreground mb-6 max-w-sm mx-auto">
                   {isFilterActive
                     ? t('No interview types match your search criteria. Try adjusting your filters.')
                     : t('Create interview types to categorize your recruitment interviews.')}
                 </p>
                 {!isFilterActive && canCreate && (
-                  <p className="text-sm text-gray-500 dark:text-gray-400">
+                  <p className="text-sm text-muted-foreground dark:text-muted-foreground">
                     {t('Use the form on the left to add your first interview type.')}
                   </p>
                 )}

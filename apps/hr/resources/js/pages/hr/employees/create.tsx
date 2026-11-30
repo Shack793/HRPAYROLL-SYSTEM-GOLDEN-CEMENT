@@ -335,20 +335,20 @@ export default function EmployeeCreate() {
                   <div className={`h-8 w-8 rounded-full flex items-center justify-center text-sm font-semibold border-2 transition-colors ${
                     hasErr ? 'bg-red-50 border-red-500 text-red-600' :
                     done   ? 'bg-primary border-primary text-white' :
-                    active ? 'border-primary text-primary bg-white dark:bg-gray-900' :
-                             'border-gray-300 dark:border-gray-600 text-gray-400 bg-white dark:bg-gray-900'
+                    active ? 'border-primary text-primary bg-card dark:bg-card' :
+                             'border-border dark:border-border text-muted-foreground bg-card dark:bg-card'
                   }`}>
                     {done && !hasErr ? <Check className="h-4 w-4" /> : i + 1}
                   </div>
                   <span className={`text-sm font-medium hidden sm:block ${
                     hasErr ? 'text-red-600' :
                     active ? 'text-primary' :
-                    done   ? 'text-gray-700 dark:text-gray-300' :
-                             'text-gray-400 dark:text-gray-500'
+                    done   ? 'text-foreground dark:text-foreground' :
+                             'text-muted-foreground dark:text-muted-foreground'
                   }`}>{s.label}</span>
                 </div>
                 {i < STEPS.length - 1 && (
-                  <div className={`flex-1 h-px mx-3 transition-colors ${done && !hasErr ? 'bg-primary' : 'bg-gray-200 dark:bg-gray-700'}`} />
+                  <div className={`flex-1 h-px mx-3 transition-colors ${done && !hasErr ? 'bg-primary' : 'bg-muted dark:bg-muted'}`} />
                 )}
               </div>
             );
@@ -357,7 +357,7 @@ export default function EmployeeCreate() {
 
         {/* Basic Information Card */}
         {currentStep === 0 && <Card>
-          <CardHeader className='pb-2 border-b border-gray-300'>
+          <CardHeader className='pb-2 border-b border-border'>
             <CardTitle>{t('Basic Information')}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4 pt-2">
@@ -513,7 +513,7 @@ export default function EmployeeCreate() {
         </Card>}
 
         {currentStep === 1 && <Card>
-          <CardHeader className='pb-2 border-b border-gray-300'>
+          <CardHeader className='pb-2 border-b border-border'>
             <CardTitle>{t('Employment Details')}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4 pt-2">
@@ -683,7 +683,7 @@ export default function EmployeeCreate() {
         </Card>}
 
         {currentStep === 2 && <Card>
-          <CardHeader className='pb-2 border-b border-gray-300'>
+          <CardHeader className='pb-2 border-b border-border'>
             <CardTitle>{t('Contact Information')}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4 pt-2">
@@ -812,7 +812,7 @@ export default function EmployeeCreate() {
         </Card>}
 
         {currentStep === 3 && <Card>
-          <CardHeader className='pb-2 border-b border-gray-300'>
+          <CardHeader className='pb-2 border-b border-border'>
             <CardTitle>{t('Banking Information')}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4 pt-2">
@@ -913,7 +913,7 @@ export default function EmployeeCreate() {
         </Card>}
 
         {currentStep === 4 && <Card>
-          <CardHeader className='pb-2 border-b border-gray-300'>
+          <CardHeader className='pb-2 border-b border-border'>
             <CardTitle>{t('Documents')}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4 pt-2">
@@ -928,7 +928,7 @@ export default function EmployeeCreate() {
                       size="sm"
                       onClick={() => removeDocument(index)}
                     >
-                      <Trash2 className="h-4 w-4 text-gray-500" />
+                      <Trash2 className="h-4 w-4 text-muted-foreground" />
                     </Button>
                   )}
                 </div>

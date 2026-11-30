@@ -423,7 +423,7 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
       Completed: 'bg-green-50 text-green-700 ring-green-600/20',
       Cancelled: 'bg-red-50 text-red-700 ring-red-600/10',
     };
-    return colors[status] || 'bg-gray-50 text-gray-700 ring-gray-600/20';
+    return colors[status] || 'bg-surface-2 text-foreground ring-gray-600/20';
   };
 
   return (
@@ -457,7 +457,7 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
       <div className="space-y-6">
 
         {/* ── Greeting Banner ── */}
-        <div className={`group relative overflow-hidden rounded-2xl bg-slate-800 dark:bg-slate-900 px-6 py-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between ${fadeUp(0)}`}>
+        <div className={`group relative overflow-hidden rounded-2xl bg-ink dark:bg-surface-3 px-6 py-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between ${fadeUp(0)}`}>
           {/* bg orbs */}
           <span className="pointer-events-none absolute -top-10 -left-10 w-48 h-48 rounded-full bg-emerald-500/10 blur-2xl animate-pulse" style={{ animationDuration: '4s' }} />
           <span className="pointer-events-none absolute -bottom-10 right-0 w-56 h-56 rounded-full bg-blue-500/10 blur-2xl animate-pulse" style={{ animationDuration: '5s', animationDelay: '1.5s' }} />
@@ -486,14 +486,14 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
             </div>
           </div>
           <div className="group-hover:translate-x-2 transition-transform duration-300 min-w-0">
-            <p className="text-slate-400 text-sm mb-0.5">{greeting()},</p>
+            <p className="text-muted-foreground text-sm mb-0.5">{greeting()},</p>
             <div className="flex items-center gap-2">
               <h2 className="text-white text-xl sm:text-2xl font-bold truncate group-hover:text-emerald-300 transition-colors duration-300">
                 {auth?.user?.name ?? 'Employee'}
               </h2>
               <span className="animate-hand-wave text-2xl sm:text-3xl select-none">👋</span>
             </div>
-            <p className="text-slate-400 text-xs mt-1 hidden sm:block group-hover:text-slate-300 transition-colors duration-300">
+            <p className="text-muted-foreground text-xs mt-1 hidden sm:block group-hover:text-slate-300 transition-colors duration-300">
               {t("Here's your personal overview for today.")}
             </p>
             <div className="flex items-center gap-3 mt-3">
@@ -512,7 +512,7 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
             <div className="flex items-center gap-2 shrink-0">
               <div className="rounded-xl bg-white/10 px-4 py-2.5 text-center hover:bg-white/15 hover:scale-105 transition-all duration-300">
                 <p className="text-white text-sm font-bold leading-tight">{dashboardData.employeeShift.name}</p>
-                <p className="text-slate-400 text-[11px]">{dashboardData.employeeShift.start_time} - {dashboardData.employeeShift.end_time}</p>
+                <p className="text-muted-foreground text-[11px]">{dashboardData.employeeShift.start_time} - {dashboardData.employeeShift.end_time}</p>
               </div>
             </div>
           )}
@@ -574,7 +574,7 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
         {/* ── Attendance Card ── */}
         {hasPermission(permissions, 'clock-in-out') && (
           <div className={fadeUp(200)}>
-            <Card className="border border-border shadow-sm dark:bg-slate-900 overflow-hidden">
+            <Card className="border border-border shadow-sm dark:bg-card overflow-hidden">
               <CardHeader className="pb-3 pt-5 px-5 border-b">
                 <div className="flex items-center justify-between">
                   <div>
@@ -680,7 +680,7 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
         <div className={`grid gap-4 lg:grid-cols-2 ${fadeUp(300)}`}>
 
           {/* Recent Announcements */}
-          {hasPermission(permissions, 'view-announcements') && <Card className="border border-blue-100 dark:border-blue-900/40 shadow-sm dark:bg-slate-900 overflow-hidden">
+          {hasPermission(permissions, 'view-announcements') && <Card className="border border-blue-100 dark:border-blue-900/40 shadow-sm dark:bg-card overflow-hidden">
             <CardHeader className="pb-3 pt-5 px-5 border-b">
               <div className="flex items-center justify-between">
                 <div>
@@ -698,7 +698,7 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
               {recentActivities.announcements.length > 0 ? (
                 <div>
                   {recentActivities.announcements.map((announcement: any, i: number) => (
-                    <div key={i} className="flex items-start gap-3 px-5 py-3.5 hover:bg-muted/50 dark:hover:bg-slate-800/60 transition-colors duration-150">
+                    <div key={i} className="flex items-start gap-3 px-5 py-3.5 hover:bg-muted/50 dark:hover:bg-muted/60 transition-colors duration-150">
                       <div className="rounded-xl bg-blue-100 dark:bg-blue-900/50 p-2 shrink-0 mt-0.5">
                         <Bell className="h-4 w-4 text-blue-600 dark:text-blue-400" />
                       </div>
@@ -728,7 +728,7 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
           </Card>}
 
           {/* Upcoming Meetings */}
-          {hasPermission(permissions, 'view-meetings') && <Card className="border border-violet-100 dark:border-violet-900/40 shadow-sm dark:bg-slate-900 overflow-hidden">
+          {hasPermission(permissions, 'view-meetings') && <Card className="border border-violet-100 dark:border-violet-900/40 shadow-sm dark:bg-card overflow-hidden">
             <CardHeader className="pb-3 pt-5 px-5 border-b">
               <div className="flex items-center justify-between">
                 <div>
@@ -746,7 +746,7 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
               {recentActivities.meetings.length > 0 ? (
                 <div>
                   {recentActivities.meetings.map((meeting: any, i: number) => (
-                    <div key={i} className="flex items-center gap-3 px-5 py-3.5 hover:bg-muted/50 dark:hover:bg-slate-800/60 transition-colors duration-150">
+                    <div key={i} className="flex items-center gap-3 px-5 py-3.5 hover:bg-muted/50 dark:hover:bg-muted/60 transition-colors duration-150">
                       <div className="rounded-xl bg-violet-100 dark:bg-violet-900/50 p-2 shrink-0">
                         <Users className="h-4 w-4 text-violet-600 dark:text-violet-400" />
                       </div>

@@ -118,7 +118,7 @@ export default function Referral() {
         <div className="md:w-64 flex-shrink-0">
           <div className="sticky top-20">
             <ScrollArea className="h-[calc(100vh-5rem)]" dir={position === 'right' ? 'rtl' : 'ltr'}>
-              <div className="pr-4 flex flex-col gap-2 space-y-1 bg-white p-3 rounded-lg border shadow justify-center">
+              <div className="pr-4 flex flex-col gap-2 space-y-1 bg-card p-3 rounded-lg border shadow justify-center">
                 {sidebarNavItems.map((item) => (
                   <Button
                     key={item.href}

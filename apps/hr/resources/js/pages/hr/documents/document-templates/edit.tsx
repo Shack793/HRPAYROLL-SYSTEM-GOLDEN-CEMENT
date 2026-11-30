@@ -84,7 +84,7 @@ export default function EditDocumentTemplate() {
                 {/* Basic Information */}
                 <Card>
                     <CardHeader>
-                        <CardTitle className="text-lg font-semibold text-gray-900 dark:text-gray-100">{t('Basic Information')}</CardTitle>
+                        <CardTitle className="text-lg font-semibold text-foreground dark:text-foreground">{t('Basic Information')}</CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-4">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -174,12 +174,12 @@ export default function EditDocumentTemplate() {
                 {/* Template Content */}
                 <Card>
                     <CardHeader>
-                        <CardTitle className="text-lg font-semibold text-gray-900 dark:text-gray-100">{t('Template Content')}</CardTitle>
+                        <CardTitle className="text-lg font-semibold text-foreground dark:text-foreground">{t('Template Content')}</CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-4">
                         <div>
                             <Label htmlFor="template_content" required>{t('Content')}</Label>
-                            <p className="text-xs text-gray-500 mb-1">{t('Use {{placeholder_name}} for dynamic content')}</p>
+                            <p className="text-xs text-muted-foreground mb-1">{t('Use {{placeholder_name}} for dynamic content')}</p>
                             <Textarea
                                 id="template_content"
                                 value={data.template_content}
@@ -197,12 +197,12 @@ export default function EditDocumentTemplate() {
                 {/* Placeholders & Default Values */}
                 <Card>
                     <CardHeader>
-                        <CardTitle className="text-lg font-semibold text-gray-900 dark:text-gray-100">{t('Placeholders & Default Values')}</CardTitle>
+                        <CardTitle className="text-lg font-semibold text-foreground dark:text-foreground">{t('Placeholders & Default Values')}</CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-4">
                         <div>
                             <Label htmlFor="placeholders" required>{t('Placeholders')}</Label>
-                            <p className="text-xs text-gray-500 mb-1">{t('Comma-separated list of placeholder names (without {{}})')}</p>
+                            <p className="text-xs text-muted-foreground mb-1">{t('Comma-separated list of placeholder names (without {{}})')}</p>
                             <Input
                                 id="placeholders"
                                 value={data.placeholders}
@@ -216,7 +216,7 @@ export default function EditDocumentTemplate() {
 
                         <div>
                             <Label htmlFor="default_values">{t('Default Values')}</Label>
-                            <p className="text-xs text-gray-500 mb-1">{t('JSON object e.g. {"company_name": "Acme Inc"}')}</p>
+                            <p className="text-xs text-muted-foreground mb-1">{t('JSON object e.g. {"company_name": "Acme Inc"}')}</p>
                             <Textarea
                                 id="default_values"
                                 value={data.default_values}

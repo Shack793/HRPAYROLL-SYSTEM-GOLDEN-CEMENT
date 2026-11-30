@@ -148,7 +148,7 @@ export default function CustomPage() {
       </Head>
       
       <div 
-        className="min-h-screen bg-white" 
+        className="min-h-screen bg-card" 
         style={{ 
           '--primary-color': primaryColor,
           '--secondary-color': secondaryColor,
@@ -169,13 +169,13 @@ export default function CustomPage() {
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
             <div className="max-w-4xl mx-auto">
               <header className="text-center mb-12">
-                <h1 className="text-4xl font-bold text-gray-900 mb-4">{page.title}</h1>
+                <h1 className="text-4xl font-bold text-foreground mb-4">{page.title}</h1>
                 <div className="w-24 h-1 bg-gradient-to-r from-blue-500 to-purple-600 mx-auto rounded-full"></div>
               </header>
               
               <article className="prose prose-lg max-w-none">
                 <div 
-                  className="text-gray-700 leading-relaxed"
+                  className="text-foreground leading-relaxed"
                   dangerouslySetInnerHTML={{ __html: page.content }} 
                 />
               </article>

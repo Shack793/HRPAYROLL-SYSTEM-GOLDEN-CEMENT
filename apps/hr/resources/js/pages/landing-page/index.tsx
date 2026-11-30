@@ -475,7 +475,7 @@ export default function LandingPage() {
         )}
       </Head>
       <div
-        className="min-h-screen bg-white"
+        className="min-h-screen bg-card"
         style={{
           scrollBehavior: 'smooth',
           '--brand-color': primaryColor,

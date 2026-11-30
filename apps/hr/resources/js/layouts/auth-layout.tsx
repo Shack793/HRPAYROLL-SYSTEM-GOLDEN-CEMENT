@@ -178,7 +178,7 @@ export default function AuthLayout({
     }, [applyRTLDirection]);
 
     return (
-        <div className="min-h-screen bg-gray-50 relative overflow-hidden">
+        <div className="min-h-screen bg-surface-2 relative overflow-hidden">
             <Head title={title} />
 
             {/* Enhanced Background Design */}
@@ -213,7 +213,7 @@ export default function AuthLayout({
                         <div className="absolute -top-3 -left-3 w-6 h-6 border-l-2 border-t-2 rounded-tl-md" style={{ borderColor: primaryColor }}></div>
                         <div className="absolute -bottom-3 -right-3 w-6 h-6 border-r-2 border-b-2 rounded-br-md" style={{ borderColor: primaryColor }}></div>
 
-                        <div className="bg-white border border-gray-200 rounded-lg lg:p-8 p-4 lg:pt-5 shadow-sm">
+                        <div className="bg-card border border-border rounded-lg lg:p-8 p-4 lg:pt-5 shadow-sm">
                             {/* Header */}
                             <div className="text-center mb-4">
                                 {icon && (
@@ -224,10 +224,10 @@ export default function AuthLayout({
                                         {icon}
                                     </div>
                                 )}
-                                <h1 className="text-2xl font-semibold text-gray-900 mb-1.5 tracking-wide">{title}</h1>
+                                <h1 className="text-2xl font-semibold text-foreground mb-1.5 tracking-wide">{title}</h1>
                                 <div className="w-12 h-px mx-auto mb-2.5" style={{ backgroundColor: primaryColor }}></div>
                                 {description && (
-                                    <p className="text-gray-700 text-sm">{description}</p>
+                                    <p className="text-foreground text-sm">{description}</p>
                                 )}
                             </div>
 
@@ -246,8 +246,8 @@ export default function AuthLayout({
 
                     {/* Footer */}
                     <div className="text-center mt-6">
-                            <div className="inline-flex items-center space-x-2 bg-white backdrop-blur-sm rounded-md px-4 py-2 border border-gray-200">
-                                <p className="text-sm text-gray-500">{globalSettings?.footerText || '© 2026 HRM SaaS'}</p>
+                            <div className="inline-flex items-center space-x-2 bg-card backdrop-blur-sm rounded-md px-4 py-2 border border-border">
+                                <p className="text-sm text-muted-foreground">{globalSettings?.footerText || '© 2026 HRM SaaS'}</p>
                             </div>
                     </div>
                 </div>

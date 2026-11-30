@@ -12,7 +12,7 @@ export default function View({ interview }: ViewInterviewProps) {
             case 'Completed': return 'bg-green-50 text-green-700 ring-1 ring-inset ring-green-600/20';
             case 'Cancelled': return 'bg-red-50 text-red-700 ring-1 ring-inset ring-red-600/10';
             case 'No-show': return 'bg-orange-50 text-orange-700 ring-1 ring-inset ring-orange-600/20';
-            default: return 'bg-gray-50 text-gray-600 ring-1 ring-inset ring-gray-500/10';
+            default: return 'bg-surface-2 text-muted-foreground ring-1 ring-inset ring-gray-500/10';
         }
     };
     return (
@@ -28,60 +28,60 @@ export default function View({ interview }: ViewInterviewProps) {
             <div className="px-6 py-4 pb-6 space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <User className="h-4 w-4" />
                             {t('Candidate')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">
+                        <p className="mt-1 text-sm font-medium text-foreground">
                             {interview.candidate ? `${interview.candidate.first_name} ${interview.candidate.last_name}` : '-'}
                         </p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Briefcase className="h-4 w-4" />
                             {t('Job')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{interview.job?.title || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{interview.job?.title || '-'}</p>
                     </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Users className="h-4 w-4" />
                             {t('Round')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{interview.round?.name || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{interview.round?.name || '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Interview Type')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{interview.interview_type?.name || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{interview.interview_type?.name || '-'}</p>
                     </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <CalendarCheck className="h-4 w-4" />
                             {t('Date & Time')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">
+                        <p className="mt-1 text-sm font-medium text-foreground">
                             {interview.scheduled_date ? (window.appSettings?.formatDateTimeSimple(interview.scheduled_date, false) || interview.scheduled_date) : '-'}
-                            {interview.scheduled_time && <span className="ml-2 text-gray-500">{window.appSettings?.formatTime(interview.scheduled_time) || interview.scheduled_time}</span>}
+                            {interview.scheduled_time && <span className="ml-2 text-muted-foreground">{window.appSettings?.formatTime(interview.scheduled_time) || interview.scheduled_time}</span>}
                         </p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Clock className="h-4 w-4" />
                             {t('Duration')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{interview.duration ? `${interview.duration} ${t('min')}` : '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{interview.duration ? `${interview.duration} ${t('min')}` : '-'}</p>
                     </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Status')}
                         </label>
@@ -92,7 +92,7 @@ export default function View({ interview }: ViewInterviewProps) {
                         </p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Feedback')}
                         </label>
@@ -105,7 +105,7 @@ export default function View({ interview }: ViewInterviewProps) {
                 </div>
                 {interview.meeting_link ? (
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Link className="h-4 w-4" />
                             {t('Meeting Link')}
                         </label>
@@ -115,11 +115,11 @@ export default function View({ interview }: ViewInterviewProps) {
                     </div>
                 ) : interview.location ? (
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <MapPin className="h-4 w-4" />
                             {t('Location')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{interview.location}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{interview.location}</p>
                     </div>
                 ) : null}
             </div>

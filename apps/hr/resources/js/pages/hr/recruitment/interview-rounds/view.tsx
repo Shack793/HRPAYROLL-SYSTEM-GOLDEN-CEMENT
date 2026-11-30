@@ -19,14 +19,14 @@ export default function View({ interviewRound }: ViewInterviewRoundProps) {
             <div className="px-6 py-4 pb-6 space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Users className="h-4 w-4" />
                             {t('Name')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{interviewRound.name || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{interviewRound.name || '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Hash className="h-4 w-4" />
                             {t('Sequence Number')}
                         </label>
@@ -39,17 +39,17 @@ export default function View({ interviewRound }: ViewInterviewRoundProps) {
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Briefcase className="h-4 w-4" />
                             {t('Job')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{interviewRound.job?.title || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{interviewRound.job?.title || '-'}</p>
                         {interviewRound.job?.job_code && (
-                            <p className="text-xs text-gray-500">{interviewRound.job.job_code}</p>
+                            <p className="text-xs text-muted-foreground">{interviewRound.job.job_code}</p>
                         )}
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Lock className="h-4 w-4" />
                             {t('Status')}
                         </label>
@@ -62,11 +62,11 @@ export default function View({ interviewRound }: ViewInterviewRoundProps) {
                 </div>
                 {interviewRound.description && (
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Description')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{interviewRound.description}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{interviewRound.description}</p>
                     </div>
                 )}
             </div>

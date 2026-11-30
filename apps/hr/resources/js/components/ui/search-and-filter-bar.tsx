@@ -166,7 +166,7 @@ export function SearchAndFilterBar({
                         <Button
                             variant="ghost"
                             size="sm"
-                            className="h-9 text-gray-500 bg-transparent hover:bg-transparent hover:text-gray-500 dark:text-gray-700  dark:hover:text-gray-700"
+                            className="h-9 text-muted-foreground bg-transparent hover:bg-transparent hover:text-muted-foreground dark:text-gray-700  dark:hover:text-gray-700"
                             onClick={onResetFilters}
                             hidden={!hasActiveFilters()}
                         >
@@ -217,7 +217,7 @@ export function SearchAndFilterBar({
                     {activeFilters.map((filter) => (
                         <span
                             key={filter.name}
-                            className="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-gray-50 text-gray-700 ring-gray-600/20"
+                            className="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-surface-2 text-foreground ring-gray-600/20"
                         >
                             <span>{filter.label}: {getFilterLabel(filter)}</span>
                             {!filter.hideBadgeCancelButton &&
@@ -256,7 +256,7 @@ export function SearchAndFilterBar({
                                         <span className={`inline-flex items-center justify-center rounded-full px-1.5 py-0.5 text-xs font-medium min-w-[1.25rem] ${
                                             isActive
                                                 ? 'bg-primary text-primary-foreground'
-                                                : 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400'
+                                                : 'bg-muted text-muted-foreground dark:bg-muted dark:text-muted-foreground'
                                         }`}>
                                             {tab.count}
                                         </span>

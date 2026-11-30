@@ -222,7 +222,7 @@ export default function TrainingAssessments() {
       render: (value, row) => (
         <div>
           <div className="font-medium">{value}</div>
-          <div className="text-xs text-gray-500">{row.training_program?.name || '-'}</div>
+          <div className="text-xs text-muted-foreground">{row.training_program?.name || '-'}</div>
         </div>
       )
     },
@@ -238,7 +238,7 @@ export default function TrainingAssessments() {
         };
 
         return (
-          <Badge className={`${typeClasses[value] || 'bg-gray-100 text-gray-800 border-gray-200'} capitalize`}>
+          <Badge className={`${typeClasses[value] || 'bg-muted text-foreground border-border'} capitalize`}>
             {value.charAt(0).toUpperCase() + value.slice(1)}
           </Badge>
         );
@@ -310,7 +310,7 @@ export default function TrainingAssessments() {
       noPadding
     >
       {/* Search and filters section */}
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
+      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -337,7 +337,7 @@ export default function TrainingAssessments() {
       </div>
 
       {/* Content section */}
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden">
+      <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden">
         <CrudTable
           columns={columns}
           actions={actions}

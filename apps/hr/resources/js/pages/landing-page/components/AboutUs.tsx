@@ -114,7 +114,7 @@ export default function AboutUs({ settings, sectionData, brandColor = '#3b82f6' 
 
   // Reusable image block
   const ImageBlock = () => (
-    <div className="bg-white rounded-xl p-8 border border-gray-200 h-96 flex items-center justify-center overflow-hidden">
+    <div className="bg-card rounded-xl p-8 border border-border h-96 flex items-center justify-center overflow-hidden">
       {sectionImage ? (
         <img
           src={sectionImage}
@@ -124,13 +124,13 @@ export default function AboutUs({ settings, sectionData, brandColor = '#3b82f6' 
         />
       ) : (
         <div className="text-center">
-          <div className="w-24 h-24 bg-gray-100 rounded-full mx-auto mb-6 flex items-center justify-center">
+          <div className="w-24 h-24 bg-muted rounded-full mx-auto mb-6 flex items-center justify-center">
             <span className="text-3xl">{sectionData.image_icon || '🏭'}</span>
           </div>
-          <h4 className="text-xl font-semibold text-gray-900 mb-2">
+          <h4 className="text-xl font-semibold text-foreground mb-2">
             {sectionData.image_title || t('Golden Cement Operations')}
           </h4>
-          <p className="text-gray-600">
+          <p className="text-muted-foreground">
             {sectionData.image_subtitle || t('Workforce tools for plant, office, and field teams')}
           </p>
         </div>
@@ -141,18 +141,18 @@ export default function AboutUs({ settings, sectionData, brandColor = '#3b82f6' 
   // Reusable text/stats block
   const TextBlock = ({ centered = false }: { centered?: boolean }) => (
     <div className={centered ? 'text-center' : ''}>
-      <h3 className="text-2xl font-bold text-gray-900 mb-6">
+      <h3 className="text-2xl font-bold text-foreground mb-6">
         {sectionData.story_title || t('Connecting every team behind Golden Cement')}
       </h3>
-      <div className="text-gray-600 mb-8 leading-relaxed" dangerouslySetInnerHTML={{
+      <div className="text-muted-foreground mb-8 leading-relaxed" dangerouslySetInnerHTML={{
         __html: (sectionData.story_content || t('Golden Cement’s day-to-day operations depend on coordinated teams across the plant, office, and field. This workplace brings employee information, payroll, shifts, attendance, and internal services together, helping teams stay informed and giving authorized managers a clearer view of workforce operations.')).replace(/\n/g, '</p><p class="mb-6">')
       }} />
       {stats.length > 0 && (
         <div className={`flex items-center gap-8 ${centered ? 'justify-center' : ''}`}>
           {stats.map((stat, index) => (
             <div key={index} className="text-center">
-              <div className="text-2xl font-bold text-gray-900">{stat.value}</div>
-              <div className="text-sm text-gray-600">{stat.label}</div>
+              <div className="text-2xl font-bold text-foreground">{stat.value}</div>
+              <div className="text-sm text-muted-foreground">{stat.label}</div>
             </div>
           ))}
         </div>
@@ -255,10 +255,10 @@ export default function AboutUs({ settings, sectionData, brandColor = '#3b82f6' 
     <section id="about" className="py-12 sm:py-16 lg:py-20" style={{ backgroundColor }} ref={ref}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className={`text-center mb-8 sm:mb-12 lg:mb-16 transition-all duration-700 ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'}`}>
-          <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-4">
+          <h2 className="text-3xl md:text-4xl font-bold text-foreground mb-4">
             {sectionData.title || t('About Golden Cement')}
           </h2>
-          <p className="text-lg text-gray-600 max-w-3xl mx-auto leading-relaxed font-medium">
+          <p className="text-lg text-muted-foreground max-w-3xl mx-auto leading-relaxed font-medium">
             {sectionData.description || t('A connected digital workplace for the people behind Golden Cement’s production, logistics, and support operations.')}
           </p>
         </div>
@@ -270,14 +270,14 @@ export default function AboutUs({ settings, sectionData, brandColor = '#3b82f6' 
           {values.map((value, index) => {
             const IconComponent = iconMap[value.icon] || Target;
             return (
-              <div key={index} className="text-center bg-white p-6 rounded-xl border border-gray-200">
+              <div key={index} className="text-center bg-card p-6 rounded-xl border border-border">
                 <div className="w-12 h-12 rounded-lg flex items-center justify-center mx-auto mb-4" style={{ backgroundColor: `${brandColor}15` }}>
                   <IconComponent className="w-6 h-6" style={{ color: brandColor }} />
                 </div>
-                <h3 className="text-lg font-semibold text-gray-900 mb-3">
+                <h3 className="text-lg font-semibold text-foreground mb-3">
                   {value.title}
                 </h3>
-                <p className="text-gray-600 text-sm leading-relaxed">
+                <p className="text-muted-foreground text-sm leading-relaxed">
                   {value.description}
                 </p>
               </div>

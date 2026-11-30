@@ -13,7 +13,7 @@ export default function View({ record }: ViewAttendanceRecordProps) {
             case 'half_day': return 'bg-yellow-50 text-yellow-700 ring-1 ring-inset ring-yellow-600/20';
             case 'on_leave': return 'bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-600/20';
             case 'holiday': return 'bg-purple-50 text-purple-700 ring-1 ring-inset ring-purple-600/20';
-            default: return 'bg-gray-50 text-gray-700 ring-1 ring-inset ring-gray-600/20';
+            default: return 'bg-surface-2 text-foreground ring-1 ring-inset ring-gray-600/20';
         }
     };
     const getStatusLabel = (status: string) => {
@@ -39,32 +39,32 @@ export default function View({ record }: ViewAttendanceRecordProps) {
             <div className="px-6 py-4 pb-6 space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <User className="h-4 w-4" />
                             {t('Employee')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{record.employee?.name || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{record.employee?.name || '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Calendar className="h-4 w-4" />
                             {t('Date')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">
+                        <p className="mt-1 text-sm font-medium text-foreground">
                             {record.date ? (window.appSettings?.formatDateTimeSimple(record.date, false) || record.date) : '-'}
                         </p>
                     </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Clock className="h-4 w-4" />
                             {t('Shift')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{record.shift?.name || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{record.shift?.name || '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Status')}
                         </label>
@@ -92,52 +92,52 @@ export default function View({ record }: ViewAttendanceRecordProps) {
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <LogIn className="h-4 w-4" />
                             {t('Clock In')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900 font-mono">
+                        <p className="mt-1 text-sm font-medium text-foreground font-mono">
                             {record.clock_in ? (window.appSettings?.formatTime(record.clock_in) || record.clock_in) : '-'}
                         </p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <LogOut className="h-4 w-4" />
                             {t('Clock Out')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900 font-mono">
+                        <p className="mt-1 text-sm font-medium text-foreground font-mono">
                             {record.clock_out ? (window.appSettings?.formatTime(record.clock_out) || record.clock_out) : '-'}
                         </p>
                     </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Clock className="h-4 w-4" />
                             {t('Total Hours')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900 font-mono">{Number(record.total_hours || 0).toFixed(2)}h</p>
+                        <p className="mt-1 text-sm font-medium text-foreground font-mono">{Number(record.total_hours || 0).toFixed(2)}h</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <AlertTriangle className="h-4 w-4" />
                             {t('Overtime')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900 font-mono">
+                        <p className="mt-1 text-sm font-medium text-foreground font-mono">
                             {Number(record.overtime_hours || 0).toFixed(2)}h
                             {record.overtime_amount > 0 && (
-                                <span className="ml-2 text-xs text-gray-500">({window.appSettings?.formatCurrency(record.overtime_amount)})</span>
+                                <span className="ml-2 text-xs text-muted-foreground">({window.appSettings?.formatCurrency(record.overtime_amount)})</span>
                             )}
                         </p>
                     </div>
                 </div>
                 {record.notes && (
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Notes')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{record.notes}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{record.notes}</p>
                     </div>
                 )}
             </div>

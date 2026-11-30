@@ -19,7 +19,7 @@ export function UserInfo({
         <div className={`flex items-center gap-2 w-full ${position === 'right' ? 'flex-row-reverse text-right' : ''}`}>
             <Avatar className="h-8 w-8 overflow-hidden rounded-full">
                 <AvatarImage src={user.avatar} alt={user.name} />
-                <AvatarFallback className="rounded-lg bg-neutral-200 text-black dark:bg-neutral-700 dark:text-white">
+                <AvatarFallback className="rounded-lg bg-muted text-black dark:bg-muted dark:text-white">
                     {getInitials(user.name)}
                 </AvatarFallback>
             </Avatar>

@@ -9,11 +9,11 @@ export default function View({ actionItem }: ViewActionItemProps) {
     const { t } = useTranslation();
     const getStatusClass = (status: string) => {
         switch (status) {
-            case 'Not Started': return 'bg-gray-50 text-gray-600 ring-1 ring-inset ring-gray-500/10';
+            case 'Not Started': return 'bg-surface-2 text-muted-foreground ring-1 ring-inset ring-gray-500/10';
             case 'In Progress': return 'bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-600/20';
             case 'Completed': return 'bg-green-50 text-green-700 ring-1 ring-inset ring-green-600/20';
             case 'Overdue': return 'bg-red-50 text-red-700 ring-1 ring-inset ring-red-600/10';
-            default: return 'bg-gray-50 text-gray-600 ring-1 ring-inset ring-gray-500/10';
+            default: return 'bg-surface-2 text-muted-foreground ring-1 ring-inset ring-gray-500/10';
         }
     };
     const getPriorityClass = (priority: string) => {
@@ -22,7 +22,7 @@ export default function View({ actionItem }: ViewActionItemProps) {
             case 'Medium': return 'bg-yellow-50 text-yellow-800 ring-1 ring-inset ring-yellow-600/20';
             case 'High': return 'bg-orange-50 text-orange-700 ring-1 ring-inset ring-orange-600/20';
             case 'Critical': return 'bg-red-50 text-red-700 ring-1 ring-inset ring-red-600/10';
-            default: return 'bg-gray-50 text-gray-600 ring-1 ring-inset ring-gray-500/10';
+            default: return 'bg-surface-2 text-muted-foreground ring-1 ring-inset ring-gray-500/10';
         }
     };
     const getProgressColor = (status: string) => {
@@ -44,30 +44,30 @@ export default function View({ actionItem }: ViewActionItemProps) {
             <div className="px-6 py-4 pb-6 space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <CheckSquare className="h-4 w-4" />
                             {t('Title')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{actionItem.title || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{actionItem.title || '-'}</p>
                         {actionItem.meeting?.title && (
-                            <p className="text-xs text-gray-500">{actionItem.meeting.title}</p>
+                            <p className="text-xs text-muted-foreground">{actionItem.meeting.title}</p>
                         )}
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <User className="h-4 w-4" />
                             {t('Assigned To')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{actionItem.assignee?.name || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{actionItem.assignee?.name || '-'}</p>
                     </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Calendar className="h-4 w-4" />
                             {t('Due Date')}
                         </label>
-                        <p className={`mt-1 text-sm font-medium ${isOverdue ? 'text-red-600' : 'text-gray-900'}`}>
+                        <p className={`mt-1 text-sm font-medium ${isOverdue ? 'text-red-600' : 'text-foreground'}`}>
                             {actionItem.due_date ? (window.appSettings?.formatDateTimeSimple(actionItem.due_date, false) || actionItem.due_date) : '-'}
                             {isOverdue && (
                                 <span className="ml-2 inline-flex items-center gap-1 text-xs text-red-500">
@@ -77,7 +77,7 @@ export default function View({ actionItem }: ViewActionItemProps) {
                         </p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <AlertTriangle className="h-4 w-4" />
                             {t('Priority')}
                         </label>
@@ -90,7 +90,7 @@ export default function View({ actionItem }: ViewActionItemProps) {
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Status')}
                         </label>
@@ -101,37 +101,37 @@ export default function View({ actionItem }: ViewActionItemProps) {
                         </p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <CheckSquare className="h-4 w-4" />
                             {t('Progress')}
                         </label>
                         <div className="mt-2 flex items-center gap-2">
-                            <div className="flex-1 bg-gray-200 rounded-full h-2">
+                            <div className="flex-1 bg-muted rounded-full h-2">
                                 <div
                                     className={`h-2 rounded-full ${getProgressColor(actionItem.status)}`}
                                     style={{ width: `${actionItem.progress_percentage || 0}%` }}
                                 ></div>
                             </div>
-                            <span className="text-xs font-medium text-gray-600 shrink-0">{actionItem.progress_percentage || 0}%</span>
+                            <span className="text-xs font-medium text-muted-foreground shrink-0">{actionItem.progress_percentage || 0}%</span>
                         </div>
                     </div>
                 </div>
                 {actionItem.description && (
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Description')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{actionItem.description}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{actionItem.description}</p>
                     </div>
                 )}
                 {actionItem.notes && (
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Notes')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{actionItem.notes}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{actionItem.notes}</p>
                     </div>
                 )}
             </div>

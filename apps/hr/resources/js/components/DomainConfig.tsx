@@ -105,7 +105,7 @@ export default function DomainConfig({ data, onUpdate, slugStatus, onSlugChange,
   return (
     <Card>
       <div className="p-3 border-b">
-        <h3 className="text-base font-medium"><span className="bg-gray-100 dark:bg-gray-700 text-xs rounded-full h-5 w-5 inline-flex items-center justify-center mr-1.5">2</span>{t("Domain & URL Settings")}</h3>
+        <h3 className="text-base font-medium"><span className="bg-muted dark:bg-muted text-xs rounded-full h-5 w-5 inline-flex items-center justify-center mr-1.5">2</span>{t("Domain & URL Settings")}</h3>
       </div>
       <div className="p-3 space-y-3">
         {/* Domain Type Selection */}
@@ -189,7 +189,7 @@ export default function DomainConfig({ data, onUpdate, slugStatus, onSlugChange,
               {domainStatus && (
                 <div className="mt-1 flex items-center">
                   {domainStatus.checking && (
-                    <span className="text-xs text-gray-500">{t("Checking...")}</span>
+                    <span className="text-xs text-muted-foreground">{t("Checking...")}</span>
                   )}
                   {!domainStatus.checking && !domainStatus.available && (
                     <span className="text-xs text-red-500">{t("Not available")}</span>
@@ -229,7 +229,7 @@ export default function DomainConfig({ data, onUpdate, slugStatus, onSlugChange,
               {slugStatus && (
                 <div className="mt-1 flex items-center">
                   {slugStatus.checking && (
-                    <span className="text-xs text-gray-500">{t("Checking...")}</span>
+                    <span className="text-xs text-muted-foreground">{t("Checking...")}</span>
                   )}
                   {!slugStatus.checking && !slugStatus.available && (
                     <span className="text-xs text-red-500">{t("Not available")}</span>
@@ -285,7 +285,7 @@ export default function DomainConfig({ data, onUpdate, slugStatus, onSlugChange,
               {t("Copy")}
             </Button>
           </div>
-          <div className="bg-gray-50 dark:bg-gray-800 p-2 rounded border text-sm">
+          <div className="bg-surface-2 dark:bg-muted p-2 rounded border text-sm">
             <p className="font-mono text-blue-600 dark:text-blue-400 break-all">
               {getPreviewUrl()}
               {data.password_enabled && <span className="text-orange-500 ml-1">🔒</span>}

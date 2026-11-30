@@ -155,7 +155,7 @@ export function RolePermissionCheckboxGroup({
   return (
     <div className="space-y-6">
       {/* Select All Checkbox */}
-      <div className="border rounded shadow-sm p-3 bg-gray-50">
+      <div className="border rounded shadow-sm p-3 bg-surface-2">
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-2">
             <IndeterminateCheckbox
@@ -167,7 +167,7 @@ export function RolePermissionCheckboxGroup({
               {t("Select All Permissions")}
             </Label>
           </div>
-          <div className="text-xs text-gray-500">
+          <div className="text-xs text-muted-foreground">
             {selected.length} {t("of")} {getAllPermissionIds().length} {t("selected")}
           </div>
         </div>
@@ -178,7 +178,7 @@ export function RolePermissionCheckboxGroup({
         {Object.entries(filteredPermissions).map(([module, modulePermissions]) => (
           <div key={module} className="border rounded shadow-sm">
             {/* Module Header */}
-            <div className="flex items-center justify-between p-3 bg-gray-50 border-b">
+            <div className="flex items-center justify-between p-3 bg-surface-2 border-b">
               <div className="flex items-center space-x-2">
                 <IndeterminateCheckbox
                   id={`module-checkbox-${module.replace(/\s+/g, '-').toLowerCase()}`}
@@ -190,7 +190,7 @@ export function RolePermissionCheckboxGroup({
                   {module}
                 </Label>
               </div>
-              <div className="text-xs text-gray-500">
+              <div className="text-xs text-muted-foreground">
                 {modulePermissions.filter(p => selected.includes(p.id.toString())).length} of {modulePermissions.length} {t("selected")}
               </div>
             </div>

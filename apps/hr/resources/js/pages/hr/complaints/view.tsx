@@ -28,41 +28,41 @@ export default function View({ complaint }: ViewComplaintProps) {
             <div className="px-6 py-4 pb-6 space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <User className="h-4 w-4" />
                             {t('Complainant')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">
+                        <p className="mt-1 text-sm font-medium text-foreground">
                             {complaint.is_anonymous ? t('Anonymous') : (complaint.employee?.name || '-')}
                         </p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <User className="h-4 w-4" />
                             {t('Against')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{complaint.against_employee?.name || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{complaint.against_employee?.name || '-'}</p>
                     </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Tag className="h-4 w-4" />
                             {t('Complaint Type')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{complaint.complaint_type || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{complaint.complaint_type || '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Calendar className="h-4 w-4" />
                             {t('Complaint Date')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{complaint.complaint_date ? (window.appSettings?.formatDateTimeSimple(complaint.complaint_date, false) || complaint.complaint_date) : '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{complaint.complaint_date ? (window.appSettings?.formatDateTimeSimple(complaint.complaint_date, false) || complaint.complaint_date) : '-'}</p>
                     </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Status')}
                         </label>
@@ -73,21 +73,21 @@ export default function View({ complaint }: ViewComplaintProps) {
                         </p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <UserCheck className="h-4 w-4" />
                             {t('Assigned To')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{complaint.assigned_user?.name || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{complaint.assigned_user?.name || '-'}</p>
                     </div>
                 </div>
                 {complaint.documents && (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div>
-                            <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                            <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                                 <FileText className="h-4 w-4" />
                                 {t('Documents')}
                             </label>
-                            <a href={getImagePath(complaint.documents)} target="_blank" rel="noreferrer" className="mt-2 group block relative overflow-hidden rounded-lg border bg-gray-50 hover:border-primary transition-colors">
+                            <a href={getImagePath(complaint.documents)} target="_blank" rel="noreferrer" className="mt-2 group block relative overflow-hidden rounded-lg border bg-surface-2 hover:border-primary transition-colors">
                                 <img
                                     src={getImagePath(complaint.documents)}
                                     alt={t('Document')}
@@ -103,38 +103,38 @@ export default function View({ complaint }: ViewComplaintProps) {
                 )}
                 {complaint.subject && (
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Subject')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{complaint.subject}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{complaint.subject}</p>
                     </div>
                 )}
                 {complaint.description && (
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Description')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{complaint.description}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{complaint.description}</p>
                     </div>
                 )}
                 {complaint.investigation_notes && (
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Investigation Notes')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{complaint.investigation_notes}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{complaint.investigation_notes}</p>
                     </div>
                 )}
                 {complaint.resolution_action && (
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Resolution Action')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{complaint.resolution_action}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{complaint.resolution_action}</p>
                     </div>
                 )}
             </div>

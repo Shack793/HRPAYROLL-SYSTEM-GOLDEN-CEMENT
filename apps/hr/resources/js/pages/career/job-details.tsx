@@ -30,7 +30,7 @@ export default function JobDetails() {
         )}
       </Head>
 
-      <div className="min-h-screen bg-gray-50">
+      <div className="min-h-screen bg-surface-2">
         <CareerHeader logoOnly={true} companySettings={companySettings} />
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -49,11 +49,11 @@ export default function JobDetails() {
                 <CardHeader>
                   <div className="flex items-start justify-between">
                     <div>
-                      <CardTitle className="text-2xl font-bold text-gray-900 flex items-center gap-2">
+                      <CardTitle className="text-2xl font-bold text-foreground flex items-center gap-2">
                         {jobPosting.title}
                         {jobPosting.is_featured && <Star className="h-6 w-6 text-yellow-500 fill-current" />}
                       </CardTitle>
-                      <p className="text-lg text-gray-600 mt-1">{jobPosting.branch?.name || 'General'}</p>
+                      <p className="text-lg text-muted-foreground mt-1">{jobPosting.branch?.name || 'General'}</p>
                     </div>
                     <div className="flex gap-2">
                       <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
@@ -68,41 +68,41 @@ export default function JobDetails() {
                 <CardContent>
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
                     <div className="flex items-center gap-2">
-                      <MapPin className="h-5 w-5 text-gray-500" />
+                      <MapPin className="h-5 w-5 text-muted-foreground" />
                       <div>
-                        <p className="text-sm font-medium text-gray-900">{t("Location")}</p>
-                        <p className="text-sm text-gray-600">{jobPosting.location?.name || 'Remote'}</p>
+                        <p className="text-sm font-medium text-foreground">{t("Location")}</p>
+                        <p className="text-sm text-muted-foreground">{jobPosting.location?.name || 'Remote'}</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
-                      <Building className="h-5 w-5 text-gray-500" />
+                      <Building className="h-5 w-5 text-muted-foreground" />
                       <div>
-                        <p className="text-sm font-medium text-gray-900">{t("Department")}</p>
-                        <p className="text-sm text-gray-600">{jobPosting.department?.name || '-'}</p>
+                        <p className="text-sm font-medium text-foreground">{t("Department")}</p>
+                        <p className="text-sm text-muted-foreground">{jobPosting.department?.name || '-'}</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
-                      <Clock className="h-5 w-5 text-gray-500" />
+                      <Clock className="h-5 w-5 text-muted-foreground" />
                       <div>
-                        <p className="text-sm font-medium text-gray-900">{t("Type")}</p>
-                        <p className="text-sm text-gray-600">{jobPosting.job_type?.name || 'Full-time'}</p>
+                        <p className="text-sm font-medium text-foreground">{t("Type")}</p>
+                        <p className="text-sm text-muted-foreground">{jobPosting.job_type?.name || 'Full-time'}</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
-                      <Users className="h-5 w-5 text-gray-500" />
+                      <Users className="h-5 w-5 text-muted-foreground" />
                       <div>
-                        <p className="text-sm font-medium text-gray-900">{t("Positions")}</p>
-                        <p className="text-sm text-gray-600">{jobPosting.positions || 1}</p>
+                        <p className="text-sm font-medium text-foreground">{t("Positions")}</p>
+                        <p className="text-sm text-muted-foreground">{jobPosting.positions || 1}</p>
                       </div>
                     </div>
                   </div>
 
                   <div className="mb-6">
                     <div className="flex items-center gap-2">
-                      <DollarSign className="h-5 w-5 text-gray-500" />
+                      <DollarSign className="h-5 w-5 text-muted-foreground" />
                       <div>
-                        <p className="text-sm font-medium text-gray-900">{t("Salary Range")}</p>
-                        <p className="text-sm text-gray-600 font-mono">
+                        <p className="text-sm font-medium text-foreground">{t("Salary Range")}</p>
+                        <p className="text-sm text-muted-foreground font-mono">
                           {jobPosting.min_salary && jobPosting.max_salary
                             ? `${companySettings.currencySymbol} ${jobPosting.min_salary} - ${companySettings.currencySymbol} ${jobPosting.max_salary}`
                             : t('Competitive')
@@ -141,7 +141,7 @@ export default function JobDetails() {
                 </CardHeader>
                 <CardContent>
                   <div
-                    className="prose prose-sm max-w-none prose-headings:text-gray-900 prose-headings:font-semibold prose-h3:text-lg prose-p:text-gray-700 prose-p:leading-relaxed prose-ul:text-gray-700 prose-li:my-1"
+                    className="prose prose-sm max-w-none prose-headings:text-foreground prose-headings:font-semibold prose-h3:text-lg prose-p:text-foreground prose-p:leading-relaxed prose-ul:text-foreground prose-li:my-1"
                     dangerouslySetInnerHTML={{ __html: jobPosting.description }}
                   />
                 </CardContent>
@@ -155,7 +155,7 @@ export default function JobDetails() {
                   </CardHeader>
                   <CardContent>
                     <div
-                      className="prose prose-sm max-w-none prose-headings:text-gray-900 prose-headings:font-semibold prose-h3:text-lg prose-p:text-gray-700 prose-p:leading-relaxed prose-ul:text-gray-700 prose-li:my-1"
+                      className="prose prose-sm max-w-none prose-headings:text-foreground prose-headings:font-semibold prose-h3:text-lg prose-p:text-foreground prose-p:leading-relaxed prose-ul:text-foreground prose-li:my-1"
                       dangerouslySetInnerHTML={{ __html: jobPosting.requirements }}
                     />
                   </CardContent>
@@ -170,7 +170,7 @@ export default function JobDetails() {
                   </CardHeader>
                   <CardContent>
                     <div
-                      className="prose prose-sm max-w-none prose-headings:text-gray-900 prose-headings:font-semibold prose-h3:text-lg prose-p:text-gray-700 prose-p:leading-relaxed prose-ul:text-gray-700 prose-li:my-1"
+                      className="prose prose-sm max-w-none prose-headings:text-foreground prose-headings:font-semibold prose-h3:text-lg prose-p:text-foreground prose-p:leading-relaxed prose-ul:text-foreground prose-li:my-1"
                       dangerouslySetInnerHTML={{ __html: jobPosting.benefits }}
                     />
                   </CardContent>
@@ -221,7 +221,7 @@ export default function JobDetails() {
                       {t("Apply Now")}
                     </Button>
                   )}
-                  <p className="text-sm text-gray-600 text-center">
+                  <p className="text-sm text-muted-foreground text-center">
                     {t("Application takes less than 5 minutes")}
                   </p>
                 </CardContent>
@@ -234,10 +234,10 @@ export default function JobDetails() {
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="flex items-center gap-3">
-                    <Calendar className="h-5 w-5 text-gray-500" />
+                    <Calendar className="h-5 w-5 text-muted-foreground" />
                     <div>
-                      <p className="text-sm font-medium text-gray-900">{t("Posted Date")}</p>
-                      <p className="text-sm text-gray-600">
+                      <p className="text-sm font-medium text-foreground">{t("Posted Date")}</p>
+                      <p className="text-sm text-muted-foreground">
                         {new Date(jobPosting.created_at).toLocaleDateString('en-US', {
                           year: 'numeric',
                           month: 'long',
@@ -249,7 +249,7 @@ export default function JobDetails() {
                   <div className="flex items-center gap-3">
                     <Calendar className="h-5 w-5 text-red-500" />
                     <div>
-                      <p className="text-sm font-medium text-gray-900">{t("Application Deadline")}</p>
+                      <p className="text-sm font-medium text-foreground">{t("Application Deadline")}</p>
                       <p className="text-sm text-red-600 font-medium">
                         {new Date(jobPosting.application_deadline).toLocaleDateString('en-US', {
                           year: 'numeric',
@@ -261,10 +261,10 @@ export default function JobDetails() {
                   </div>
                   {(jobPosting.min_experience || jobPosting.max_experience) && (
                     <div className="flex items-center gap-3">
-                      <Building className="h-5 w-5 text-gray-500" />
+                      <Building className="h-5 w-5 text-muted-foreground" />
                       <div>
-                        <p className="text-sm font-medium text-gray-900">{t("Experience Required")}</p>
-                        <p className="text-sm text-gray-600">
+                        <p className="text-sm font-medium text-foreground">{t("Experience Required")}</p>
+                        <p className="text-sm text-muted-foreground">
                           {jobPosting.min_experience && jobPosting.max_experience
                             ? `${jobPosting.min_experience} - ${jobPosting.max_experience} ${t('years')}`
                             : jobPosting.min_experience
@@ -277,10 +277,10 @@ export default function JobDetails() {
                   )}
                   {jobPosting.experience_level && (
                     <div className="flex items-center gap-3">
-                      <Building className="h-5 w-5 text-gray-500" />
+                      <Building className="h-5 w-5 text-muted-foreground" />
                       <div>
-                        <p className="text-sm font-medium text-gray-900">{t("Experience Level")}</p>
-                        <p className="text-sm text-gray-600">{jobPosting.experience_level}</p>
+                        <p className="text-sm font-medium text-foreground">{t("Experience Level")}</p>
+                        <p className="text-sm text-muted-foreground">{jobPosting.experience_level}</p>
                       </div>
                     </div>
                   )}
@@ -296,11 +296,11 @@ export default function JobDetails() {
                   <CardContent className="space-y-4">
                     {relatedJobs.map((relatedJob, index) => (
                       <Link key={index} href={route('career.job-details', [userSlug, relatedJob.code])}>
-                        <div className="p-4 border rounded-lg hover:bg-gray-50 hover:border-blue-200 cursor-pointer transition-all duration-200 mb-3">
-                          <h4 className="font-semibold text-gray-900 mb-2">{relatedJob.title}</h4>
-                          <p className="text-sm text-gray-600 mb-3">{relatedJob.branch?.name || 'General'}</p>
+                        <div className="p-4 border rounded-lg hover:bg-surface-2 hover:border-blue-200 cursor-pointer transition-all duration-200 mb-3">
+                          <h4 className="font-semibold text-foreground mb-2">{relatedJob.title}</h4>
+                          <p className="text-sm text-muted-foreground mb-3">{relatedJob.branch?.name || 'General'}</p>
                           <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-2 text-xs text-gray-500">
+                            <div className="flex items-center gap-2 text-xs text-muted-foreground">
                               <MapPin className="h-3 w-3" />
                               <span>{relatedJob.location?.name || 'Remote'}</span>
                             </div>

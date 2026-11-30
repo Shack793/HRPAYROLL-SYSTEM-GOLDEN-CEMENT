@@ -19,30 +19,30 @@ export default function View({ branch }: ViewBranchProps) {
             <div className="px-6 py-4 pb-6 space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Building2 className="h-4 w-4" />
                             {t('Branch Name')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{branch.name || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{branch.name || '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Mail className="h-4 w-4" />
                             {t('Email')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{branch.email || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{branch.email || '-'}</p>
                     </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Phone className="h-4 w-4" />
                             {t('Phone')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{branch.phone || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{branch.phone || '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Lock className="h-4 w-4" />
                             {t('Status')}
                         </label>
@@ -55,42 +55,42 @@ export default function View({ branch }: ViewBranchProps) {
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Building2 className="h-4 w-4" />
                             {t('City')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{branch.city || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{branch.city || '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <MapPin className="h-4 w-4" />
                             {t('State/Province')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{branch.state || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{branch.state || '-'}</p>
                     </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Globe className="h-4 w-4" />
                             {t('Country')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{branch.country || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{branch.country || '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Hash className="h-4 w-4" />
                             {t('ZIP/Postal Code')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{branch.zip_code || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{branch.zip_code || '-'}</p>
                     </div>
                 </div>
                 <div>
-                    <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                    <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                         <MapPin className="h-4 w-4" />
                         {t('Address')}
                     </label>
-                    <p className="mt-1 text-sm font-medium text-gray-900">{branch.address || '-'}</p>
+                    <p className="mt-1 text-sm font-medium text-foreground">{branch.address || '-'}</p>
                 </div>
             </div>
         </DialogContent>

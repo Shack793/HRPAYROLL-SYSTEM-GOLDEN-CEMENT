@@ -47,7 +47,7 @@ export default function CareerHeader({ title, showBackToHome, logoOnly = false, 
 
   if (logoOnly) {
     return (
-      <header className="bg-white shadow-sm border-b">
+      <header className="bg-card shadow-sm border-b">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-center items-center h-12 sm:h-16">
             <img
@@ -62,7 +62,7 @@ export default function CareerHeader({ title, showBackToHome, logoOnly = false, 
   }
 
   return (
-    <header className="bg-white shadow-sm border-b">
+    <header className="bg-card shadow-sm border-b">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center h-12 sm:h-16">
           <div className="flex items-center">
@@ -75,10 +75,10 @@ export default function CareerHeader({ title, showBackToHome, logoOnly = false, 
             </div>
           </div>
           <nav className="hidden sm:flex space-x-4 lg:space-x-8">
-            <Link href="/" className="text-gray-600 hover:text-gray-900 text-sm lg:text-base">{t("Home")}</Link>
-            <Link href="/about" className="text-gray-600 hover:text-gray-900 text-sm lg:text-base">{t("About")}</Link>
+            <Link href="/" className="text-muted-foreground hover:text-foreground text-sm lg:text-base">{t("Home")}</Link>
+            <Link href="/about" className="text-muted-foreground hover:text-foreground text-sm lg:text-base">{t("About")}</Link>
             <Link href="/career" className="text-primary font-medium text-sm lg:text-base">{t("Careers")}</Link>
-            <Link href="/contact" className="text-gray-600 hover:text-gray-900 text-sm lg:text-base">{t("Contact")}</Link>
+            <Link href="/contact" className="text-muted-foreground hover:text-foreground text-sm lg:text-base">{t("Contact")}</Link>
           </nav>
         </div>
       </div>

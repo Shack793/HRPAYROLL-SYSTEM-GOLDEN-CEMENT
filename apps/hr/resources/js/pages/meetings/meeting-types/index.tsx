@@ -261,12 +261,12 @@ export default function MeetingTypes() {
         <PageTemplate title={t('Meeting Types')} description={t('Define categories for organizing meetings.')} url="/meetings/meeting-types" breadcrumbs={breadcrumbs} noPadding>
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
                 <div className="lg:col-span-1">
-                    <div className="sticky top-4 rounded-lg border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
-                        <div className="border-b border-gray-200 p-6 dark:border-gray-700">
-                            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+                    <div className="sticky top-4 rounded-lg border border-border bg-card shadow-sm dark:border-border dark:bg-muted">
+                        <div className="border-b border-border p-6 dark:border-border">
+                            <h2 className="text-lg font-semibold text-foreground dark:text-white">
                                 {formMode === 'create' ? t('Add New Meeting Type') : t('Edit Meeting Type')}
                             </h2>
-                            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                            <p className="mt-1 text-sm text-muted-foreground dark:text-muted-foreground">
                                 {formMode === 'create'
                                     ? t('Fill in the details to create a new meeting type')
                                     : t('Update the meeting type details below')}
@@ -372,7 +372,7 @@ export default function MeetingTypes() {
                                 {formErrors.status && <p className="text-sm text-red-500">{formErrors.status}</p>}
                             </div>
 
-                            <div className="flex items-center gap-3 border-t border-gray-200 pt-4 dark:border-gray-700">
+                            <div className="flex items-center gap-3 border-t border-border pt-4 dark:border-border">
                                 {(canCreate || canEdit) && (
                                     <Button type="submit" className="flex-1">
                                         {formMode === 'create' ? t('Add Meeting Type') : t('Update Meeting Type')}
@@ -389,11 +389,11 @@ export default function MeetingTypes() {
                 </div>
 
                 <div className="space-y-4 lg:col-span-2">
-                    <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800">
+                    <div className="rounded-lg border border-border bg-card p-4 shadow-sm dark:border-border dark:bg-muted">
                         <div className="space-y-4">
                             <div className="flex gap-2">
                                 <div className="relative flex-1">
-                                    <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 transform text-gray-400" />
+                                    <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 transform text-muted-foreground" />
                                     <Input
                                         type="text"
                                         placeholder={t('Search meeting types...')}
@@ -429,23 +429,23 @@ export default function MeetingTypes() {
                         </div>
                     </div>
 
-                    <div className="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
+                    <div className="overflow-hidden rounded-lg border border-border bg-card shadow-sm dark:border-border dark:bg-muted">
                         {(meetingTypes?.data || []).length > 0 ? (
                             <>
-                                {/* <div className="border-b border-gray-200 px-6 py-4 dark:border-gray-700">
-                                    <h3 className="text-lg font-semibold text-gray-900 dark:text-white">{t('Meeting Types')}</h3>
-                                    <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                                {/* <div className="border-b border-border px-6 py-4 dark:border-border">
+                                    <h3 className="text-lg font-semibold text-foreground dark:text-white">{t('Meeting Types')}</h3>
+                                    <p className="mt-1 text-sm text-muted-foreground dark:text-muted-foreground">
                                         {t('Manage different types of meetings and their default durations.')}
                                     </p>
                                 </div> */}
 
                                 <div className="hidden lg:block">
                                     <div className="overflow-x-auto">
-                                        <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-                                            <thead className="bg-gray-50 dark:bg-gray-700">
-                                                <tr className="bg-[#F0F0F1] hover:bg-[#F0F0F1] dark:border-gray-900 dark:bg-gray-900 border-t">
+                                        <table className="min-w-full divide-y divide-border dark:divide-border">
+                                            <thead className="bg-surface-2 dark:bg-muted">
+                                                <tr className="bg-[#F0F0F1] hover:bg-[#F0F0F1] dark:border-gray-900 dark:bg-card border-t">
                                                     <th
-                                                        className="cursor-pointer px-4 py-3 text-left text-xs font-medium tracking-wider text-gray-500 select-none dark:text-gray-300 dark:bg-gray-900"
+                                                        className="cursor-pointer px-4 py-3 text-left text-xs font-medium tracking-wider text-muted-foreground select-none dark:text-foreground dark:bg-card"
                                                         onClick={() => handleSort('name')}
                                                     >
                                                         <div className="flex items-center gap-1">
@@ -461,35 +461,35 @@ export default function MeetingTypes() {
                                                             )}
                                                         </div>
                                                     </th>
-                                                    <th className="px-3 py-3 text-left text-xs font-medium tracking-wider text-gray-500 dark:text-gray-300 dark:bg-gray-900">
+                                                    <th className="px-3 py-3 text-left text-xs font-medium tracking-wider text-muted-foreground dark:text-foreground dark:bg-card">
                                                         {t('Duration')}
                                                     </th>
-                                                    <th className="px-3 py-3 text-center text-xs font-medium tracking-wider text-gray-500 dark:text-gray-300 dark:bg-gray-900">
+                                                    <th className="px-3 py-3 text-center text-xs font-medium tracking-wider text-muted-foreground dark:text-foreground dark:bg-card">
                                                         {t('Meetings')}
                                                     </th>
-                                                    <th className="px-3 py-3 text-left text-xs font-medium tracking-wider text-gray-500 dark:text-gray-300 dark:bg-gray-900">
+                                                    <th className="px-3 py-3 text-left text-xs font-medium tracking-wider text-muted-foreground dark:text-foreground dark:bg-card">
                                                         {t('Status')}
                                                     </th>
-                                                    <th className="px-4 py-3 text-right text-xs font-medium tracking-wider text-gray-500 dark:text-gray-300 dark:bg-gray-900 pr-[50px]">
+                                                    <th className="px-4 py-3 text-right text-xs font-medium tracking-wider text-muted-foreground dark:text-foreground dark:bg-card pr-[50px]">
                                                         {t('Actions')}
                                                     </th>
                                                 </tr>
                                             </thead>
-                                            <tbody className="divide-y divide-gray-200 bg-white dark:divide-gray-700 dark:bg-gray-800">
+                                            <tbody className="divide-y divide-border bg-card dark:divide-border dark:bg-muted">
                                                 {meetingTypes.data.map((meetingType: any) => (
-                                                    <tr key={meetingType.id} className="transition-colors hover:bg-gray-50 dark:hover:bg-gray-700/50">
+                                                    <tr key={meetingType.id} className="transition-colors hover:bg-surface-2 dark:hover:bg-muted/50">
                                                         <td className="px-4 py-4">
                                                             <div className="flex items-start">
                                                                 <div
-                                                                    className="mt-1 h-4 w-4 flex-shrink-0 rounded-full border border-gray-200 shadow-sm"
+                                                                    className="mt-1 h-4 w-4 flex-shrink-0 rounded-full border border-border shadow-sm"
                                                                     style={{ backgroundColor: meetingType.color }}
                                                                 />
                                                                 <div className="ml-3">
-                                                                    <div className="text-sm font-medium text-gray-900 dark:text-white">
+                                                                    <div className="text-sm font-medium text-foreground dark:text-white">
                                                                         {meetingType.name}
                                                                     </div>
                                                                     {meetingType.description && (
-                                                                        <div className="mt-1 max-w-xs text-sm text-gray-500 dark:text-gray-400">
+                                                                        <div className="mt-1 max-w-xs text-sm text-muted-foreground dark:text-muted-foreground">
                                                                             <div
                                                                                 className={
                                                                                     expandedDescriptions.has(meetingType.id) ? '' : 'line-clamp-2'
@@ -520,14 +520,14 @@ export default function MeetingTypes() {
                                                                 </div>
                                                             </div>
                                                         </td>
-                                                        <td className="px-3 py-4 text-sm whitespace-nowrap text-gray-500 dark:text-gray-400">
+                                                        <td className="px-3 py-4 text-sm whitespace-nowrap text-muted-foreground dark:text-muted-foreground">
                                                             <div className="flex items-center gap-1.5">
-                                                                <Clock className="h-4 w-4 text-gray-400" />
+                                                                <Clock className="h-4 w-4 text-muted-foreground" />
                                                                 {meetingType.default_duration} {t('min')}
                                                             </div>
                                                         </td>
                                                         <td className="px-3 py-4 text-center">
-                                                            <span className="inline-flex items-center rounded-full bg-gray-50 px-2 py-1 text-xs font-medium text-gray-600 ring-1 ring-gray-500/10 ring-inset dark:bg-gray-700 dark:text-gray-300 dark:ring-gray-400/20">
+                                                            <span className="inline-flex items-center rounded-full bg-surface-2 px-2 py-1 text-xs font-medium text-muted-foreground ring-1 ring-gray-500/10 ring-inset dark:bg-muted dark:text-foreground dark:ring-gray-400/20">
                                                                 {meetingType.meetings_count || 0}
                                                             </span>
                                                         </td>
@@ -548,7 +548,7 @@ export default function MeetingTypes() {
                                                                         variant="ghost"
                                                                         size="sm"
                                                                         onClick={() => handleAction('edit', meetingType)}
-                                                                        className="h-8 w-8 p-0 text-gray-500"
+                                                                        className="h-8 w-8 p-0 text-muted-foreground"
                                                                         title={t('Edit Meeting Type')}
                                                                     >
                                                                         <Edit className="h-4 w-4" />
@@ -559,7 +559,7 @@ export default function MeetingTypes() {
                                                                         variant="ghost"
                                                                         size="sm"
                                                                         onClick={() => handleAction('toggle-status', meetingType)}
-                                                                        className="h-8 w-8 p-0 text-gray-500"
+                                                                        className="h-8 w-8 p-0 text-muted-foreground"
                                                                         title={meetingType.status === 'active' ? t('Deactivate') : t('Activate')}
                                                                     >
                                                                         <Lock className="h-4 w-4" />
@@ -570,7 +570,7 @@ export default function MeetingTypes() {
                                                                         variant="ghost"
                                                                         size="sm"
                                                                         onClick={() => handleAction('delete', meetingType)}
-                                                                        className="h-8 w-8 p-0 text-gray-500"
+                                                                        className="h-8 w-8 p-0 text-muted-foreground"
                                                                         title={t('Delete Meeting Type')}
                                                                     >
                                                                         <Trash2 className="h-4 w-4" />
@@ -589,18 +589,18 @@ export default function MeetingTypes() {
                                     {meetingTypes.data.map((meetingType: any) => (
                                         <div
                                             key={meetingType.id}
-                                            className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800"
+                                            className="rounded-lg border border-border bg-card p-4 shadow-sm dark:border-border dark:bg-muted"
                                         >
                                             <div className="mb-3 flex items-start justify-between">
                                                 <div className="flex gap-3">
                                                     <div
-                                                        className="mt-1 h-4 w-4 flex-shrink-0 rounded-full border border-gray-200 shadow-sm"
+                                                        className="mt-1 h-4 w-4 flex-shrink-0 rounded-full border border-border shadow-sm"
                                                         style={{ backgroundColor: meetingType.color }}
                                                     />
                                                     <div>
-                                                        <h4 className="text-sm font-semibold text-gray-900 dark:text-white">{meetingType.name}</h4>
+                                                        <h4 className="text-sm font-semibold text-foreground dark:text-white">{meetingType.name}</h4>
                                                         {meetingType.description && (
-                                                            <p className="mt-1 line-clamp-2 text-sm text-gray-500 dark:text-gray-400">
+                                                            <p className="mt-1 line-clamp-2 text-sm text-muted-foreground dark:text-muted-foreground">
                                                                 {meetingType.description}
                                                             </p>
                                                         )}
@@ -612,7 +612,7 @@ export default function MeetingTypes() {
                                                             variant="ghost"
                                                             size="sm"
                                                             onClick={() => handleAction('edit', meetingType)}
-                                                            className="h-8 w-8 p-0 text-gray-500"
+                                                            className="h-8 w-8 p-0 text-muted-foreground"
                                                         >
                                                             <Edit className="h-4 w-4" />
                                                         </Button>
@@ -622,7 +622,7 @@ export default function MeetingTypes() {
                                                             variant="ghost"
                                                             size="sm"
                                                             onClick={() => handleAction('toggle-status', meetingType)}
-                                                            className="h-8 w-8 p-0 text-gray-500"
+                                                            className="h-8 w-8 p-0 text-muted-foreground"
                                                         >
                                                             <Lock className="h-4 w-4" />
                                                         </Button>
@@ -632,7 +632,7 @@ export default function MeetingTypes() {
                                                             variant="ghost"
                                                             size="sm"
                                                             onClick={() => handleAction('delete', meetingType)}
-                                                            className="h-8 w-8 p-0 text-gray-500"
+                                                            className="h-8 w-8 p-0 text-muted-foreground"
                                                         >
                                                             <Trash2 className="h-4 w-4" />
                                                         </Button>
@@ -640,22 +640,22 @@ export default function MeetingTypes() {
                                                 </div>
                                             </div>
 
-                                            <div className="mt-3 grid grid-cols-2 gap-4 border-t border-gray-100 pt-3 dark:border-gray-700">
+                                            <div className="mt-3 grid grid-cols-2 gap-4 border-t border-border pt-3 dark:border-border">
                                                 <div>
-                                                    <p className="mb-1 text-xs text-gray-500 dark:text-gray-400">{t('Duration')}</p>
-                                                    <p className="flex items-center gap-1.5 text-sm font-medium text-gray-900 dark:text-white">
-                                                        <Clock className="h-3.5 w-3.5 text-gray-400" />
+                                                    <p className="mb-1 text-xs text-muted-foreground dark:text-muted-foreground">{t('Duration')}</p>
+                                                    <p className="flex items-center gap-1.5 text-sm font-medium text-foreground dark:text-white">
+                                                        <Clock className="h-3.5 w-3.5 text-muted-foreground" />
                                                         {meetingType.default_duration} min
                                                     </p>
                                                 </div>
                                                 <div>
-                                                    <p className="mb-1 text-xs text-gray-500 dark:text-gray-400">{t('Meetings')}</p>
-                                                    <span className="inline-flex items-center rounded-full bg-gray-50 px-2.5 py-0.5 text-xs font-medium text-gray-600 ring-1 ring-gray-500/10 ring-inset dark:bg-gray-700 dark:text-gray-300">
+                                                    <p className="mb-1 text-xs text-muted-foreground dark:text-muted-foreground">{t('Meetings')}</p>
+                                                    <span className="inline-flex items-center rounded-full bg-surface-2 px-2.5 py-0.5 text-xs font-medium text-muted-foreground ring-1 ring-gray-500/10 ring-inset dark:bg-muted dark:text-foreground">
                                                         {meetingType.meetings_count || 0}
                                                     </span>
                                                 </div>
                                                 <div className="col-span-2">
-                                                    <p className="mb-1 text-xs text-gray-500 dark:text-gray-400">{t('Status')}</p>
+                                                    <p className="mb-1 text-xs text-muted-foreground dark:text-muted-foreground">{t('Status')}</p>
                                                     <span
                                                         className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${meetingType.status === 'active'
                                                             ? 'bg-green-50 text-green-700 ring-green-600/20'
@@ -671,7 +671,7 @@ export default function MeetingTypes() {
                                 </div>
 
                                 {meetingTypes?.total > (meetingTypes?.per_page || 10) && (
-                                    <div className="border-t border-gray-200 dark:border-gray-700">
+                                    <div className="border-t border-border dark:border-border">
                                         <Pagination
                                             from={meetingTypes?.from || 0}
                                             to={meetingTypes?.to || 0}
@@ -700,17 +700,17 @@ export default function MeetingTypes() {
                             </>
                         ) : (
                             <div className="p-12 text-center">
-                                <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-gray-100 dark:bg-gray-700">
-                                    <Calendar className="h-8 w-8 text-gray-400" />
+                                <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-muted dark:bg-muted">
+                                    <Calendar className="h-8 w-8 text-muted-foreground" />
                                 </div>
-                                <h3 className="mb-2 text-lg font-medium text-gray-900 dark:text-white">{t('No meeting types found')}</h3>
-                                <p className="mx-auto mb-6 max-w-sm text-gray-500 dark:text-gray-400">
+                                <h3 className="mb-2 text-lg font-medium text-foreground dark:text-white">{t('No meeting types found')}</h3>
+                                <p className="mx-auto mb-6 max-w-sm text-muted-foreground dark:text-muted-foreground">
                                     {searchTerm || selectedStatus !== 'all'
                                         ? t('No meeting types match your search criteria. Try adjusting your filters.')
                                         : t('Create meeting types to categorize and set default durations for your team meetings.')}
                                 </p>
                                 {!searchTerm && selectedStatus === 'all' && canCreate && (
-                                    <p className="text-sm text-gray-500 dark:text-gray-400">
+                                    <p className="text-sm text-muted-foreground dark:text-muted-foreground">
                                         {t('Use the form on the left to add your first type.')}
                                     </p>
                                 )}

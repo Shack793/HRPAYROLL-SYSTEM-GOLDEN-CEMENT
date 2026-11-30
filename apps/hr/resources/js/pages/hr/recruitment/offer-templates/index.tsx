@@ -175,7 +175,7 @@ export default function OfferTemplates() {
       label: t('Content Preview'),
       render: (value) => (
         <div className="max-w-xs">
-          <div className="text-sm text-gray-600 truncate">
+          <div className="text-sm text-muted-foreground truncate">
             {value ? value.substring(0, 100) + (value.length > 100 ? '...' : '') : '-'}
           </div>
         </div>
@@ -194,7 +194,7 @@ export default function OfferTemplates() {
               </span>
             ))}
             {value.length > 3 && (
-              <span className="text-xs text-gray-500">+{value.length - 3} more</span>
+              <span className="text-xs text-muted-foreground">+{value.length - 3} more</span>
             )}
           </div>
         );
@@ -292,7 +292,7 @@ export default function OfferTemplates() {
       breadcrumbs={breadcrumbs}
       noPadding
     >
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
+      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -309,7 +309,7 @@ export default function OfferTemplates() {
         />
       </div>
 
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden">
+      <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden">
         <CrudTable
           columns={columns}
           actions={actions}
@@ -366,7 +366,7 @@ export default function OfferTemplates() {
             </DialogTitle>
           </DialogHeader>
           <div className="mt-4 overflow-y-auto max-h-[60vh] pr-1">
-            <div className="bg-gray-50 dark:bg-gray-800 p-4 rounded-lg border">
+            <div className="bg-surface-2 dark:bg-muted p-4 rounded-lg border">
               <pre className="whitespace-pre-wrap text-sm font-mono">
                 {currentItem?.template_content || t('No content available')}
               </pre>

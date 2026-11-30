@@ -123,13 +123,13 @@ export default function Login({ status, canResetPassword, demoBusinesses = [], s
             >
             <a
                 href={route('sso.keycloak.redirect')}
-                className="mb-5 flex w-full items-center justify-center rounded-md border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-800 transition-colors hover:bg-gray-50"
+                className="mb-5 flex w-full items-center justify-center rounded-md border border-border bg-card px-4 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-surface-2"
             >
                 {t('Continue with Golden Cement SSO')}
             </a>
             <form className="space-y-5" onSubmit={submit}>
                 <div className="mb-4">
-                    <Label htmlFor="email" required className="block text-sm font-medium text-gray-900">{t("Email address")}</Label>
+                    <Label htmlFor="email" required className="block text-sm font-medium text-foreground">{t("Email address")}</Label>
                     <Input
                         id="email"
                         type="email"
@@ -140,7 +140,7 @@ export default function Login({ status, canResetPassword, demoBusinesses = [], s
                         value={data.email}
                         onChange={(e) => setData('email', e.target.value)}
                         placeholder="Enter your email"
-                        className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none transition-colors placeholder-gray-400 mt-2"
+                        className="w-full px-3 py-2 border border-border rounded-md text-sm focus:outline-none transition-colors placeholder-muted-foreground mt-2"
                         onFocus={(e) => e.target.style.borderColor = primaryColor}
                         onBlur={(e) => e.target.style.borderColor = 'rgb(209 213 219)'}
                     />
@@ -149,7 +149,7 @@ export default function Login({ status, canResetPassword, demoBusinesses = [], s
 
                 <div className="mb-4">
                     <div className="flex justify-between items-center mb-2">
-                        <Label htmlFor="password" required className="block text-sm font-medium text-gray-900">{t("Password")}</Label>
+                        <Label htmlFor="password" required className="block text-sm font-medium text-foreground">{t("Password")}</Label>
                         {canResetPassword && (
                             <TextLink
                                 href={route('password.request')}
@@ -170,7 +170,7 @@ export default function Login({ status, canResetPassword, demoBusinesses = [], s
                         value={data.password}
                         onChange={(e) => setData('password', e.target.value)}
                         placeholder="Enter your password"
-                        className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none transition-colors placeholder-gray-400"
+                        className="w-full px-3 py-2 border border-border rounded-md text-sm focus:outline-none transition-colors placeholder-muted-foreground"
                         onFocus={(e) => e.target.style.borderColor = primaryColor}
                         onBlur={(e) => e.target.style.borderColor = 'rgb(209 213 219)'}
                     />
@@ -184,9 +184,9 @@ export default function Login({ status, canResetPassword, demoBusinesses = [], s
                         checked={data.remember}
                         onClick={() => setData('remember', !data.remember)}
                         tabIndex={3}
-                        className="w-[14px] h-[14px] border border-gray-300 rounded"
+                        className="w-[14px] h-[14px] border border-border rounded"
                     />
-                    <Label htmlFor="remember" className="ml-2 text-sm text-gray-600">{t("Remember me")}</Label>
+                    <Label htmlFor="remember" className="ml-2 text-sm text-muted-foreground">{t("Remember me")}</Label>
                 </div>
 
                 <Recaptcha
@@ -210,7 +210,7 @@ export default function Login({ status, canResetPassword, demoBusinesses = [], s
 
                 {isSaas && isUserRegistrationEnabled() && (
                     <div className="text-center">
-                        <p className="text-sm text-gray-500">
+                        <p className="text-sm text-muted-foreground">
                             {t("Don't have an account?")}{' '}
                             <TextLink
                                 href={route('register')}
@@ -229,14 +229,14 @@ export default function Login({ status, canResetPassword, demoBusinesses = [], s
                         {/* Divider */}
                         <div className="my-5">
                             <div className="flex items-center">
-                                <div className="flex-1 h-px bg-gray-200"></div>
+                                <div className="flex-1 h-px bg-muted"></div>
                                 <div className="w-2 h-2 rotate-45 mx-4" style={{ backgroundColor: primaryColor }}></div>
-                                <div className="flex-1 h-px bg-gray-200"></div>
+                                <div className="flex-1 h-px bg-muted"></div>
                             </div>
                         </div>
 
                         <div>
-                            <h3 className="text-sm font-medium text-gray-900 tracking-wider mb-4 text-center">{t("Quick Access")}</h3>
+                            <h3 className="text-sm font-medium text-foreground tracking-wider mb-4 text-center">{t("Quick Access")}</h3>
                             <div className="grid grid-cols-2 gap-3">
                                 {isSaas ? (
                                     <>

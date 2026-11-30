@@ -13,7 +13,7 @@ export default function View({ checklistItem }: ViewChecklistItemProps) {
             case 'Training': return 'bg-green-50 text-green-700 ring-1 ring-inset ring-green-600/20';
             case 'HR': return 'bg-orange-50 text-orange-700 ring-1 ring-inset ring-orange-600/20';
             case 'Facilities': return 'bg-yellow-50 text-yellow-800 ring-1 ring-inset ring-yellow-600/20';
-            default: return 'bg-gray-50 text-gray-600 ring-1 ring-inset ring-gray-500/10';
+            default: return 'bg-surface-2 text-muted-foreground ring-1 ring-inset ring-gray-500/10';
         }
     };
     return (
@@ -29,12 +29,12 @@ export default function View({ checklistItem }: ViewChecklistItemProps) {
             <div className="px-6 py-4 pb-6 space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <CheckSquare className="h-4 w-4" />
                             {t('Task Name')}
                         </label>
                         <div className="mt-1 flex items-center gap-2">
-                            <p className="text-sm font-medium text-gray-900">{checklistItem.task_name || '-'}</p>
+                            <p className="text-sm font-medium text-foreground">{checklistItem.task_name || '-'}</p>
                             {checklistItem.is_required && (
                                 <span className="inline-flex items-center rounded-md bg-red-50 px-1.5 py-0.5 text-xs font-medium text-red-700 ring-1 ring-inset ring-red-600/10">
                                     {t('Required')}
@@ -43,16 +43,16 @@ export default function View({ checklistItem }: ViewChecklistItemProps) {
                         </div>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <CheckSquare className="h-4 w-4" />
                             {t('Checklist')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{checklistItem.checklist?.name || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{checklistItem.checklist?.name || '-'}</p>
                     </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Tag className="h-4 w-4" />
                             {t('Category')}
                         </label>
@@ -63,7 +63,7 @@ export default function View({ checklistItem }: ViewChecklistItemProps) {
                         </p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Lock className="h-4 w-4" />
                             {t('Status')}
                         </label>
@@ -76,11 +76,11 @@ export default function View({ checklistItem }: ViewChecklistItemProps) {
                 </div>
                 {checklistItem.description && (
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Description')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{checklistItem.description}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{checklistItem.description}</p>
                     </div>
                 )}
             </div>

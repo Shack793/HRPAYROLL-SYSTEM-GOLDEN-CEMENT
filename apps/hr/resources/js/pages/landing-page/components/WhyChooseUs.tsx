@@ -83,15 +83,15 @@ export default function WhyChooseUs({ settings, sectionData, brandColor = '#3b82
     : defaultStats;
 
   return (
-    <section className="py-12 sm:py-16 lg:py-20 bg-white" ref={ref}>
+    <section className="py-12 sm:py-16 lg:py-20 bg-card" ref={ref}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid lg:grid-cols-2 gap-8 sm:gap-12 lg:gap-16 items-center">
           {/* Left Content */}
           <div className={`transition-all duration-700 ${isVisible ? 'opacity-100 translate-x-0' : 'opacity-0 -translate-x-8'}`}>
-            <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-6">
+            <h2 className="text-3xl md:text-4xl font-bold text-foreground mb-6">
               {sectionData.title || t('Why Golden Cement’s workplace?')}
             </h2>
-            <p className="text-lg text-gray-600 mb-8 leading-relaxed font-medium">
+            <p className="text-lg text-muted-foreground mb-8 leading-relaxed font-medium">
               {sectionData.subtitle || t('A practical digital workplace connecting the people, information, and routines that support Golden Cement operations.')}
             </p>
 
@@ -104,10 +104,10 @@ export default function WhyChooseUs({ settings, sectionData, brandColor = '#3b82
                       <IconComponent className="w-5 h-5" style={{ color: brandColor }} />
                     </div>
                     <div>
-                      <h3 className="text-lg font-semibold text-gray-900 mb-2">
+                      <h3 className="text-lg font-semibold text-foreground mb-2">
                         {reason.title}
                       </h3>
-                      <p className="text-gray-600">
+                      <p className="text-muted-foreground">
                         {reason.description}
                       </p>
                     </div>
@@ -118,21 +118,21 @@ export default function WhyChooseUs({ settings, sectionData, brandColor = '#3b82
           </div>
 
           {/* Right Content - Stats/Visual */}
-          <div className={`bg-gray-50 rounded-xl p-8 border border-gray-200 transition-all duration-700 delay-300 ${isVisible ? 'opacity-100 translate-x-0' : 'opacity-0 translate-x-8'}`}>
+          <div className={`bg-surface-2 rounded-xl p-8 border border-border transition-all duration-700 delay-300 ${isVisible ? 'opacity-100 translate-x-0' : 'opacity-0 translate-x-8'}`}>
             <div className="text-center mb-8">
-              <h3 className="text-2xl font-bold text-gray-900 mb-2">
+              <h3 className="text-2xl font-bold text-foreground mb-2">
                 {sectionData.stats_title || t('Trusted by Industry Leaders')}
               </h3>
-              <p className="text-gray-600">
+              <p className="text-muted-foreground">
                 {sectionData.stats_subtitle || t('Workforce tools for Golden Cement teams')}
               </p>
             </div>
 
             <div className="grid grid-cols-2 gap-4 sm:gap-6">
               {stats.map((stat, index) => (
-                <div key={index} className="text-center p-6 bg-white rounded-lg border border-gray-200">
-                  <div className="text-3xl font-bold text-gray-900 mb-2">{stat.value}</div>
-                  <div className="text-gray-600 font-medium">{stat.label}</div>
+                <div key={index} className="text-center p-6 bg-card rounded-lg border border-border">
+                  <div className="text-3xl font-bold text-foreground mb-2">{stat.value}</div>
+                  <div className="text-muted-foreground font-medium">{stat.label}</div>
                 </div>
               ))}
             </div>

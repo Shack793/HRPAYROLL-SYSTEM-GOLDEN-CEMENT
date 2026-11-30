@@ -20,45 +20,45 @@ export default function View({ award }: ViewAwardProps) {
             <div className="px-6 py-4 pb-6 space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <User className="h-4 w-4" />
                             {t('Employee')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{award.employee?.name || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{award.employee?.name || '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Tag className="h-4 w-4" />
                             {t('Award Type')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{award.award_type?.name || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{award.award_type?.name || '-'}</p>
                     </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Calendar className="h-4 w-4" />
                             {t('Award Date')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{award.award_date ? (window.appSettings?.formatDateTimeSimple(award.award_date, false) || award.award_date) : '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{award.award_date ? (window.appSettings?.formatDateTimeSimple(award.award_date, false) || award.award_date) : '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Gift className="h-4 w-4" />
                             {t('Gift')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{award.gift || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{award.gift || '-'}</p>
                     </div>
                 </div>
                 {(award.certificate || award.photo) && (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         {award.certificate && (
                             <div>
-                                <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                                <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                                     <Image className="h-4 w-4" />
                                     {t('Certificate')}
                                 </label>
-                                <a href={getImagePath(award.certificate)} target="_blank" className="mt-2 group block relative overflow-hidden rounded-lg border bg-gray-50 hover:border-primary transition-colors">
+                                <a href={getImagePath(award.certificate)} target="_blank" className="mt-2 group block relative overflow-hidden rounded-lg border bg-surface-2 hover:border-primary transition-colors">
                                     <img
                                         src={getImagePath(award.certificate)}
                                         alt={t('Certificate')}
@@ -73,11 +73,11 @@ export default function View({ award }: ViewAwardProps) {
                         )}
                         {award.photo && (
                             <div>
-                                <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                                <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                                     <Image className="h-4 w-4" />
                                     {t('Photo')}
                                 </label>
-                                <a href={getImagePath(award.photo)} target="_blank" className="mt-2 group block relative overflow-hidden rounded-lg border bg-gray-50 hover:border-primary transition-colors">
+                                <a href={getImagePath(award.photo)} target="_blank" className="mt-2 group block relative overflow-hidden rounded-lg border bg-surface-2 hover:border-primary transition-colors">
                                     <img
                                         src={getImagePath(award.photo)}
                                         alt={t('Photo')}
@@ -94,11 +94,11 @@ export default function View({ award }: ViewAwardProps) {
                 )}
                 {award.description && (
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Description')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{award.description}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{award.description}</p>
                     </div>
                 )}
             </div>

@@ -81,12 +81,12 @@ const getTotalCommission = (user: ReferredUser) => {
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+        <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
           <div className="absolute top-0 right-0 w-24 h-24 bg-green-500 rounded-bl-full opacity-10" />
           <div className="relative flex items-start justify-between">
             <div>
-              <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Total Referred Users')}</p>
-              <h3 className="text-2xl font-bold text-gray-900 dark:text-white">{referredUsers.total}</h3>
+              <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Total Referred Users')}</p>
+              <h3 className="text-2xl font-bold text-foreground dark:text-white">{referredUsers.total}</h3>
               <div className="flex items-center gap-1.5 mt-2">
                 <span className="text-xs text-green-600 dark:text-green-400 font-medium">{t('All time')}</span>
               </div>
@@ -97,12 +97,12 @@ const getTotalCommission = (user: ReferredUser) => {
           </div>
         </div>
 
-        <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+        <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
           <div className="absolute top-0 right-0 w-24 h-24 bg-blue-500 rounded-bl-full opacity-10" />
           <div className="relative flex items-start justify-between">
             <div>
-              <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Users with Plans')}</p>
-              <h3 className="text-2xl font-bold text-gray-900 dark:text-white">{referredUsers.data.filter(user => user.plan).length}</h3>
+              <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Users with Plans')}</p>
+              <h3 className="text-2xl font-bold text-foreground dark:text-white">{referredUsers.data.filter(user => user.plan).length}</h3>
               <div className="flex items-center gap-1.5 mt-2">
                 <span className="text-xs text-blue-600 dark:text-blue-400 font-medium">{t('Active subscriptions')}</span>
               </div>
@@ -113,12 +113,12 @@ const getTotalCommission = (user: ReferredUser) => {
           </div>
         </div>
 
-        <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+        <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
           <div className="absolute top-0 right-0 w-24 h-24 bg-amber-500 rounded-bl-full opacity-10" />
           <div className="relative flex items-start justify-between">
             <div>
-              <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Total Commission Earned')}</p>
-              <h3 className="text-2xl font-bold font-mono text-gray-900 dark:text-white">{currencySymbol}{getTotalCommissionAll().toFixed(2)}</h3>
+              <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Total Commission Earned')}</p>
+              <h3 className="text-2xl font-bold font-mono text-foreground dark:text-white">{currencySymbol}{getTotalCommissionAll().toFixed(2)}</h3>
               <div className="flex items-center gap-1.5 mt-2">
                 <span className="text-xs text-amber-600 dark:text-amber-400 font-medium">{t('Commission earned')}</span>
               </div>
@@ -193,7 +193,7 @@ const getTotalCommission = (user: ReferredUser) => {
                               </p>
                             </div>
                           ) : (
-                            <span className="inline-flex items-center rounded-md bg-gray-50 px-2 py-1 text-xs font-medium text-gray-600 ring-1 ring-inset ring-gray-500/10">
+                            <span className="inline-flex items-center rounded-md bg-surface-2 px-2 py-1 text-xs font-medium text-muted-foreground ring-1 ring-inset ring-gray-500/10">
                               {t('No Plan')}
                             </span>
                           );
@@ -238,7 +238,7 @@ const getTotalCommission = (user: ReferredUser) => {
       </Card>
 
       {referredUsers.last_page > 1 && (
-        <div className="bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden">
+        <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden">
             <Pagination
             from={referredUsers.from}
             to={referredUsers.to}

@@ -124,7 +124,7 @@ export default function AnnouncementDashboard() {
       'IT updates': 'bg-indigo-50 text-indigo-700 ring-indigo-600/20'
     };
 
-    const categoryClass = categoryClasses[announcement.category] || 'bg-gray-50 text-gray-700 ring-gray-600/20';
+    const categoryClass = categoryClasses[announcement.category] || 'bg-surface-2 text-foreground ring-gray-600/20';
 
     return (
       <Card
@@ -134,8 +134,8 @@ export default function AnnouncementDashboard() {
         <CardHeader className="pb-3">
           <div className="flex justify-between items-start gap-4">
             <div className="flex-1">
-              <CardTitle className="text-base font-semibold text-gray-900 dark:text-gray-100 mb-2">{announcement.title}</CardTitle>
-              <CardDescription className="text-sm text-gray-600 dark:text-gray-400">
+              <CardTitle className="text-base font-semibold text-foreground dark:text-foreground mb-2">{announcement.title}</CardTitle>
+              <CardDescription className="text-sm text-muted-foreground dark:text-muted-foreground">
                 {announcement.description}
               </CardDescription>
             </div>
@@ -157,7 +157,7 @@ export default function AnnouncementDashboard() {
           </div>
         </CardHeader>
         <CardContent className="pb-3">
-          <div className="text-xs text-gray-600 dark:text-gray-400 mb-3">
+          <div className="text-xs text-muted-foreground dark:text-muted-foreground mb-3">
             {announcement.start_date && (
               <div className="flex items-center">
                 <Calendar className="h-3.5 w-3.5 mr-1.5" />
@@ -166,7 +166,7 @@ export default function AnnouncementDashboard() {
               </div>
             )}
           </div>
-          <p className="line-clamp-3 text-sm text-gray-700 dark:text-gray-300 leading-relaxed">
+          <p className="line-clamp-3 text-sm text-foreground dark:text-foreground leading-relaxed">
             {announcement.content.replace(/<[^>]*>?/gm, ' ').substring(0, 200)}...
           </p>
         </CardContent>

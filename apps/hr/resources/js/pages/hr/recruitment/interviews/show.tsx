@@ -45,7 +45,7 @@ function InterviewerAvatar({ name, avatar, className = "w-9 h-9 text-xs" }: { na
     };
 
     return (
-        <div className={`relative rounded-full overflow-hidden flex-shrink-0 border border-gray-200 dark:border-gray-700 ${className}`}>
+        <div className={`relative rounded-full overflow-hidden flex-shrink-0 border border-border dark:border-border ${className}`}>
             {avatar ? (
                 <img
                     src={avatar}
@@ -66,7 +66,7 @@ function InterviewerAvatar({ name, avatar, className = "w-9 h-9 text-xs" }: { na
 }
 
 function StarDisplay({ value }: { value: number }) {
-    if (!value) return <span className="text-xs font-medium text-gray-500">-</span>;
+    if (!value) return <span className="text-xs font-medium text-muted-foreground">-</span>;
     return (
         <div className="flex items-center gap-0.5">
             {[1, 2, 3, 4, 5].map((star) => {
@@ -143,7 +143,7 @@ function StarRating({ value, onChange, disabled }: { value: number; onChange: (v
             })}
 
             {value > 0 && (
-                <span className="ml-2 text-sm text-gray-500">{value}/5</span>
+                <span className="ml-2 text-sm text-muted-foreground">{value}/5</span>
             )}
         </div>
     );
@@ -429,7 +429,7 @@ export default function InterviewShow() {
             case 'Completed': return 'bg-green-50 text-green-700 ring-green-600/20';
             case 'Cancelled': return 'bg-red-50 text-red-700 ring-red-600/10';
             case 'No-show': return 'bg-orange-50 text-orange-700 ring-orange-600/20';
-            default: return 'bg-gray-50 text-gray-600 ring-gray-500/10';
+            default: return 'bg-surface-2 text-muted-foreground ring-gray-500/10';
         }
     };
 
@@ -440,23 +440,23 @@ export default function InterviewShow() {
             case 'Maybe': return 'bg-yellow-50 text-yellow-800 ring-yellow-600/20 border-yellow-200';
             case 'Reject': return 'bg-red-50 text-red-700 ring-red-600/10 border-red-200';
             case 'Strong Reject': return 'bg-red-50 text-red-700 ring-red-600/10 border-red-200';
-            default: return 'bg-gray-50 text-gray-600 ring-gray-500/10 border-gray-200';
+            default: return 'bg-surface-2 text-muted-foreground ring-gray-500/10 border-border';
         }
     };
 
     const renderListItems = (text: string | null | undefined, bulletColorClass: string) => {
-        if (!text) return <p className="text-xs text-gray-500 dark:text-gray-400">-</p>;
+        if (!text) return <p className="text-xs text-muted-foreground dark:text-muted-foreground">-</p>;
         const lines = text
             .split('\n')
             .map((l) => l.trim().replace(/^[-•*]\s*/, ''))
             .filter(Boolean);
 
-        if (lines.length === 0) return <p className="text-xs text-gray-500 dark:text-gray-400">-</p>;
+        if (lines.length === 0) return <p className="text-xs text-muted-foreground dark:text-muted-foreground">-</p>;
 
         return (
             <ul className="space-y-1 mt-1">
                 {lines.map((line, idx) => (
-                    <li key={idx} className="text-xs text-gray-700 dark:text-gray-300 flex items-start gap-1.5">
+                    <li key={idx} className="text-xs text-foreground dark:text-foreground flex items-start gap-1.5">
                         <span className={`inline-block w-1.5 h-1.5 rounded-full mt-1 flex-shrink-0 ${bulletColorClass}`} />
                         <span>{line}</span>
                     </li>
@@ -500,14 +500,14 @@ export default function InterviewShow() {
                 <div className="flex-1 min-w-0 space-y-6">
 
                     {/* Interview Details Card */}
-                    <Card className="border border-gray-200 dark:border-gray-700 shadow-sm">
-                        <CardHeader className="pb-4 border-b border-gray-200 dark:border-gray-700">
+                    <Card className="border border-border dark:border-border shadow-sm">
+                        <CardHeader className="pb-4 border-b border-border dark:border-border">
                             <div className="flex items-center gap-3">
                                 <div className="p-2 bg-primary/10 rounded-lg flex-shrink-0">
                                     <Briefcase className="h-5 w-5 text-primary" />
                                 </div>
                                 <div>
-                                    <CardTitle className="text-lg font-semibold text-gray-900 dark:text-gray-100">{t('Interview Details')}</CardTitle>
+                                    <CardTitle className="text-lg font-semibold text-foreground dark:text-foreground">{t('Interview Details')}</CardTitle>
                                     <CardDescription>{t('Schedule and interview information')}</CardDescription>
                                 </div>
                             </div>
@@ -515,48 +515,48 @@ export default function InterviewShow() {
                         <CardContent className="pt-6">
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                                 <div className="flex items-start gap-3">
-                                    <div className="p-2 bg-gray-100 dark:bg-gray-800 rounded-md text-primary mt-0.5 flex-shrink-0">
+                                    <div className="p-2 bg-muted dark:bg-muted rounded-md text-primary mt-0.5 flex-shrink-0">
                                         <Briefcase className="h-4 w-4" />
                                     </div>
                                     <div>
-                                        <p className="text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wide mb-0.5">{t('Job')}</p>
-                                        <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">{interview.job?.title || '-'}</p>
+                                        <p className="text-xs font-medium text-muted-foreground dark:text-muted-foreground tracking-wide mb-0.5">{t('Job')}</p>
+                                        <p className="text-sm font-semibold text-foreground dark:text-foreground">{interview.job?.title || '-'}</p>
                                     </div>
                                 </div>
 
                                 <div className="flex items-start gap-3">
-                                    <div className="p-2 bg-gray-100 dark:bg-gray-800 rounded-md text-primary mt-0.5 flex-shrink-0">
+                                    <div className="p-2 bg-muted dark:bg-muted rounded-md text-primary mt-0.5 flex-shrink-0">
                                         <Target className="h-4 w-4" />
                                     </div>
                                     <div>
-                                        <p className="text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wide mb-0.5">{t('Round')}</p>
+                                        <p className="text-xs font-medium text-muted-foreground dark:text-muted-foreground tracking-wide mb-0.5">{t('Round')}</p>
                                         {interview.round?.name ? (
                                             <span className="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-primary/10 text-primary ring-primary/20 whitespace-nowrap">
                                                 {interview.round.name}
                                             </span>
                                         ) : (
-                                            <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">-</p>
+                                            <p className="text-sm font-semibold text-foreground dark:text-foreground">-</p>
                                         )}
                                     </div>
                                 </div>
 
                                 <div className="flex items-start gap-3">
-                                    <div className="p-2 bg-gray-100 dark:bg-gray-800 rounded-md text-primary mt-0.5 flex-shrink-0">
+                                    <div className="p-2 bg-muted dark:bg-muted rounded-md text-primary mt-0.5 flex-shrink-0">
                                         <Tag className="h-4 w-4" />
                                     </div>
                                     <div>
-                                        <p className="text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wide mb-0.5">{t('Interview Type')}</p>
-                                        <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">{interview.interview_type?.name || '-'}</p>
+                                        <p className="text-xs font-medium text-muted-foreground dark:text-muted-foreground tracking-wide mb-0.5">{t('Interview Type')}</p>
+                                        <p className="text-sm font-semibold text-foreground dark:text-foreground">{interview.interview_type?.name || '-'}</p>
                                     </div>
                                 </div>
 
                                 <div className="flex items-start gap-3">
-                                    <div className="p-2 bg-gray-100 dark:bg-gray-800 rounded-md text-primary mt-0.5 flex-shrink-0">
+                                    <div className="p-2 bg-muted dark:bg-muted rounded-md text-primary mt-0.5 flex-shrink-0">
                                         <Calendar className="h-4 w-4" />
                                     </div>
                                     <div>
-                                        <p className="text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wide mb-0.5">{t('Date')}</p>
-                                        <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                                        <p className="text-xs font-medium text-muted-foreground dark:text-muted-foreground tracking-wide mb-0.5">{t('Date')}</p>
+                                        <p className="text-sm font-semibold text-foreground dark:text-foreground">
                                             {interview.scheduled_date
                                                 ? (window.appSettings?.formatDateTimeSimple(interview.scheduled_date, false) || interview.scheduled_date)
                                                 : '-'}
@@ -565,12 +565,12 @@ export default function InterviewShow() {
                                 </div>
 
                                 <div className="flex items-start gap-3">
-                                    <div className="p-2 bg-gray-100 dark:bg-gray-800 rounded-md text-primary mt-0.5 flex-shrink-0">
+                                    <div className="p-2 bg-muted dark:bg-muted rounded-md text-primary mt-0.5 flex-shrink-0">
                                         <Clock className="h-4 w-4" />
                                     </div>
                                     <div>
-                                        <p className="text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wide mb-0.5">{t('Time')}</p>
-                                        <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                                        <p className="text-xs font-medium text-muted-foreground dark:text-muted-foreground tracking-wide mb-0.5">{t('Time')}</p>
+                                        <p className="text-sm font-semibold text-foreground dark:text-foreground">
                                             {interview.scheduled_time
                                                 ? (window.appSettings?.formatTime(interview.scheduled_time) || interview.scheduled_time)
                                                 : '-'}
@@ -579,23 +579,23 @@ export default function InterviewShow() {
                                 </div>
 
                                 <div className="flex items-start gap-3">
-                                    <div className="p-2 bg-gray-100 dark:bg-gray-800 rounded-md text-primary mt-0.5 flex-shrink-0">
+                                    <div className="p-2 bg-muted dark:bg-muted rounded-md text-primary mt-0.5 flex-shrink-0">
                                         <Timer className="h-4 w-4" />
                                     </div>
                                     <div>
-                                        <p className="text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wide mb-0.5">{t('Duration')}</p>
-                                        <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                                        <p className="text-xs font-medium text-muted-foreground dark:text-muted-foreground tracking-wide mb-0.5">{t('Duration')}</p>
+                                        <p className="text-sm font-semibold text-foreground dark:text-foreground">
                                             {interview.duration ? `${interview.duration} ${t('min')}` : '-'}
                                         </p>
                                     </div>
                                 </div>
 
                                 <div className="flex items-start gap-3">
-                                    <div className="p-2 bg-gray-100 dark:bg-gray-800 rounded-md text-primary mt-0.5 flex-shrink-0">
+                                    <div className="p-2 bg-muted dark:bg-muted rounded-md text-primary mt-0.5 flex-shrink-0">
                                         <CheckCircle2 className="h-4 w-4" />
                                     </div>
                                     <div>
-                                        <p className="text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wide mb-0.5">{t('Status')}</p>
+                                        <p className="text-xs font-medium text-muted-foreground dark:text-muted-foreground tracking-wide mb-0.5">{t('Status')}</p>
                                         <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${getStatusColor(interview.status)}`}>
                                             {t(interview.status) || '-'}
                                         </span>
@@ -603,11 +603,11 @@ export default function InterviewShow() {
                                 </div>
 
                                 <div className="flex items-start gap-3">
-                                    <div className="p-2 bg-gray-100 dark:bg-gray-800 rounded-md text-primary mt-0.5 flex-shrink-0">
+                                    <div className="p-2 bg-muted dark:bg-muted rounded-md text-primary mt-0.5 flex-shrink-0">
                                         <MessageSquare className="h-4 w-4" />
                                     </div>
                                     <div>
-                                        <p className="text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wide mb-0.5">{t('Feedback')}</p>
+                                        <p className="text-xs font-medium text-muted-foreground dark:text-muted-foreground tracking-wide mb-0.5">{t('Feedback')}</p>
                                         <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${interview.feedback_submitted
                                             ? 'bg-green-50 text-green-700 ring-green-600/20'
                                             : 'bg-yellow-50 text-yellow-700 ring-yellow-600/20'
@@ -618,11 +618,11 @@ export default function InterviewShow() {
                                 </div>
 
                                 <div className="flex items-start gap-3">
-                                    <div className="p-2 bg-gray-100 dark:bg-gray-800 rounded-md text-primary mt-0.5 flex-shrink-0">
+                                    <div className="p-2 bg-muted dark:bg-muted rounded-md text-primary mt-0.5 flex-shrink-0">
                                         <MapPin className="h-4 w-4" />
                                     </div>
                                     <div>
-                                        <p className="text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wide mb-0.5">{t('Location')}</p>
+                                        <p className="text-xs font-medium text-muted-foreground dark:text-muted-foreground tracking-wide mb-0.5">{t('Location')}</p>
                                         {interview.meeting_link ? (
                                             <div className="flex items-center gap-1.5">
                                                 <Video className="h-3.5 w-3.5 text-primary flex-shrink-0" />
@@ -636,7 +636,7 @@ export default function InterviewShow() {
                                                 </a>
                                             </div>
                                         ) : (
-                                            <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">{interview.location || '-'}</p>
+                                            <p className="text-sm font-semibold text-foreground dark:text-foreground">{interview.location || '-'}</p>
                                         )}
                                     </div>
                                 </div>
@@ -648,14 +648,14 @@ export default function InterviewShow() {
                     {canViewFeedback && (
                         <>
                             {/* Summary Card */}
-                            <Card className="border border-gray-200 dark:border-gray-700 shadow-sm">
-                                <CardHeader className="pb-3 border-b border-gray-200 dark:border-gray-700">
+                            <Card className="border border-border dark:border-border shadow-sm">
+                                <CardHeader className="pb-3 border-b border-border dark:border-border">
                                     <div className="flex items-center gap-3">
                                         <div className="p-2 bg-primary/10 rounded-lg flex-shrink-0">
                                             <ChartPie className="h-5 w-5 text-primary" />
                                         </div>
                                         <div>
-                                            <CardTitle className="text-lg font-semibold text-gray-900 dark:text-gray-100">{t('Interview Feedback Summary')}</CardTitle>
+                                            <CardTitle className="text-lg font-semibold text-foreground dark:text-foreground">{t('Interview Feedback Summary')}</CardTitle>
                                             <CardDescription>{t('Overall feedback of the interview')}</CardDescription>
                                         </div>
                                     </div>
@@ -664,33 +664,33 @@ export default function InterviewShow() {
                                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
 
                                         {/* 1. Overall Average Rating */}
-                                        <div className="flex flex-col items-center justify-center p-5 rounded-lg bg-gray-50/70 dark:bg-gray-800/40 border border-gray-200 dark:border-gray-700 text-center h-full min-h-[190px]">
-                                            <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-2">
+                                        <div className="flex flex-col items-center justify-center p-5 rounded-lg bg-surface-2/70 dark:bg-muted/40 border border-border dark:border-border text-center h-full min-h-[190px]">
+                                            <p className="text-xs font-medium text-muted-foreground dark:text-muted-foreground mb-2">
                                                 {t('Overall Average Rating')}
                                             </p>
                                             <div className="flex items-baseline justify-center mb-2">
                                                 <span className="text-4xl font-bold text-primary">{avgOverall}</span>
-                                                <span className="text-lg font-semibold text-gray-500 dark:text-gray-400">/5</span>
+                                                <span className="text-lg font-semibold text-muted-foreground dark:text-muted-foreground">/5</span>
                                             </div>
                                             <div className="mb-2">
                                                 <StarDisplay value={parseFloat(avgOverall)} />
                                             </div>
-                                            <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
+                                            <p className="text-xs text-muted-foreground dark:text-muted-foreground mt-1">
                                                 {t('Based on {{count}} feedback', { count: feedbackCount })}
                                             </p>
                                         </div>
 
                                         {/* 2. Recommendation Breakdown (Contains Radar Triangle Chart + Recommendation Breakdown List) */}
-                                        <div className="lg:col-span-2 flex flex-col justify-between p-5 rounded-lg bg-gray-50/70 dark:bg-gray-800/40 border border-gray-200 dark:border-gray-700 h-full min-h-[190px]">
-                                            <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-2">
+                                        <div className="lg:col-span-2 flex flex-col justify-between p-5 rounded-lg bg-surface-2/70 dark:bg-muted/40 border border-border dark:border-border h-full min-h-[190px]">
+                                            <p className="text-xs font-medium text-muted-foreground dark:text-muted-foreground mb-2">
                                                 {t('Recommendation Breakdown')}
                                             </p>
 
                                             <div className="flex flex-col sm:flex-row items-center justify-around gap-6 my-auto">
                                                 {/* Radar Triangle Chart */}
                                                 <div className="relative flex flex-col items-center justify-center">
-                                                    <div className="text-[11px] font-medium text-gray-600 dark:text-gray-400 mb-1">
-                                                        <span className="font-semibold text-gray-800 dark:text-gray-200">{t('Technical')}</span> {avgTech}/5
+                                                    <div className="text-[11px] font-medium text-muted-foreground dark:text-muted-foreground mb-1">
+                                                        <span className="font-semibold text-foreground dark:text-foreground">{t('Technical')}</span> {avgTech}/5
                                                     </div>
 
                                                     <RadarTriangleChart
@@ -699,12 +699,12 @@ export default function InterviewShow() {
                                                         culturalFit={parseFloat(avgCultural)}
                                                     />
 
-                                                    <div className="flex justify-between w-full text-[11px] font-medium text-gray-600 dark:text-gray-400 mt-1 gap-6">
+                                                    <div className="flex justify-between w-full text-[11px] font-medium text-muted-foreground dark:text-muted-foreground mt-1 gap-6">
                                                         <div>
-                                                            <span className="font-semibold text-gray-800 dark:text-gray-200">{t('Communication')}</span> {avgComm}/5
+                                                            <span className="font-semibold text-foreground dark:text-foreground">{t('Communication')}</span> {avgComm}/5
                                                         </div>
                                                         <div>
-                                                            <span className="font-semibold text-gray-800 dark:text-gray-200">{t('Cultural Fit')}</span> {avgCultural}/5
+                                                            <span className="font-semibold text-foreground dark:text-foreground">{t('Cultural Fit')}</span> {avgCultural}/5
                                                         </div>
                                                     </div>
                                                 </div>
@@ -714,37 +714,37 @@ export default function InterviewShow() {
                                                     <div className="flex items-center justify-between">
                                                         <div className="flex items-center gap-2">
                                                             <span className="w-2.5 h-2.5 rounded-full bg-[#10b981]" />
-                                                            <span className="text-gray-700 dark:text-gray-300 font-medium">{t('Strong Hire')}</span>
+                                                            <span className="text-foreground dark:text-foreground font-medium">{t('Strong Hire')}</span>
                                                         </div>
-                                                        <span className="text-gray-600 dark:text-gray-400 font-semibold">{recCounts['Strong Hire']} <span className="text-gray-400 font-normal">({getRecPercent(recCounts['Strong Hire'])}%)</span></span>
+                                                        <span className="text-muted-foreground dark:text-muted-foreground font-semibold">{recCounts['Strong Hire']} <span className="text-muted-foreground font-normal">({getRecPercent(recCounts['Strong Hire'])}%)</span></span>
                                                     </div>
                                                     <div className="flex items-center justify-between">
                                                         <div className="flex items-center gap-2">
                                                             <span className="w-2.5 h-2.5 rounded-full bg-[#34d399]" />
-                                                            <span className="text-gray-700 dark:text-gray-300 font-medium">{t('Hire')}</span>
+                                                            <span className="text-foreground dark:text-foreground font-medium">{t('Hire')}</span>
                                                         </div>
-                                                        <span className="text-gray-600 dark:text-gray-400 font-semibold">{recCounts['Hire']} <span className="text-gray-400 font-normal">({getRecPercent(recCounts['Hire'])}%)</span></span>
+                                                        <span className="text-muted-foreground dark:text-muted-foreground font-semibold">{recCounts['Hire']} <span className="text-muted-foreground font-normal">({getRecPercent(recCounts['Hire'])}%)</span></span>
                                                     </div>
                                                     <div className="flex items-center justify-between">
                                                         <div className="flex items-center gap-2">
                                                             <span className="w-2.5 h-2.5 rounded-full bg-[#fbbf24]" />
-                                                            <span className="text-gray-700 dark:text-gray-300 font-medium">{t('Maybe')}</span>
+                                                            <span className="text-foreground dark:text-foreground font-medium">{t('Maybe')}</span>
                                                         </div>
-                                                        <span className="text-gray-600 dark:text-gray-400 font-semibold">{recCounts['Maybe']} <span className="text-gray-400 font-normal">({getRecPercent(recCounts['Maybe'])}%)</span></span>
+                                                        <span className="text-muted-foreground dark:text-muted-foreground font-semibold">{recCounts['Maybe']} <span className="text-muted-foreground font-normal">({getRecPercent(recCounts['Maybe'])}%)</span></span>
                                                     </div>
                                                     <div className="flex items-center justify-between">
                                                         <div className="flex items-center gap-2">
                                                             <span className="w-2.5 h-2.5 rounded-full bg-[#f97316]" />
-                                                            <span className="text-gray-700 dark:text-gray-300 font-medium">{t('Reject')}</span>
+                                                            <span className="text-foreground dark:text-foreground font-medium">{t('Reject')}</span>
                                                         </div>
-                                                        <span className="text-gray-600 dark:text-gray-400 font-semibold">{recCounts['Reject']} <span className="text-gray-400 font-normal">({getRecPercent(recCounts['Reject'])}%)</span></span>
+                                                        <span className="text-muted-foreground dark:text-muted-foreground font-semibold">{recCounts['Reject']} <span className="text-muted-foreground font-normal">({getRecPercent(recCounts['Reject'])}%)</span></span>
                                                     </div>
                                                     <div className="flex items-center justify-between">
                                                         <div className="flex items-center gap-2">
                                                             <span className="w-2.5 h-2.5 rounded-full bg-[#ef4444]" />
-                                                            <span className="text-gray-700 dark:text-gray-300 font-medium">{t('Strong Reject')}</span>
+                                                            <span className="text-foreground dark:text-foreground font-medium">{t('Strong Reject')}</span>
                                                         </div>
-                                                        <span className="text-gray-600 dark:text-gray-400 font-semibold">{recCounts['Strong Reject']} <span className="text-gray-400 font-normal">({getRecPercent(recCounts['Strong Reject'])}%)</span></span>
+                                                        <span className="text-muted-foreground dark:text-muted-foreground font-semibold">{recCounts['Strong Reject']} <span className="text-muted-foreground font-normal">({getRecPercent(recCounts['Strong Reject'])}%)</span></span>
                                                     </div>
                                                 </div>
                                             </div>
@@ -755,15 +755,15 @@ export default function InterviewShow() {
                             </Card>
 
                             {/* Interviewer Feedback List */}
-                            <Card className="border border-gray-200 dark:border-gray-700 shadow-sm">
-                                <CardHeader className="pb-3 border-b border-gray-200 dark:border-gray-700">
+                            <Card className="border border-border dark:border-border shadow-sm">
+                                <CardHeader className="pb-3 border-b border-border dark:border-border">
                                     <div className="flex items-center justify-between">
                                         <div className="flex items-center gap-3">
                                             <div className="p-2 bg-primary/10 rounded-lg flex-shrink-0">
                                                 <MessageCircle className="h-5 w-5 text-primary" />
                                             </div>
                                             <div>
-                                                <CardTitle className="text-lg font-semibold text-gray-900 dark:text-gray-100">{t('Feedback by Interviewers')}</CardTitle>
+                                                <CardTitle className="text-lg font-semibold text-foreground dark:text-foreground">{t('Feedback by Interviewers')}</CardTitle>
                                                 <CardDescription>{t('Feedback from all interviewers')}</CardDescription>
                                             </div>
                                         </div>
@@ -772,7 +772,7 @@ export default function InterviewShow() {
                                 <CardContent className="p-0">
                                     <div className="flex flex-col md:flex-row h-auto md:h-[550px]">
                                         {/* Left: Interviewers List */}
-                                        <div className="w-full md:w-72 shrink-0 border-b md:border-b-0 md:border-r border-gray-200 dark:border-gray-700 bg-gray-50/50 dark:bg-gray-800/30 h-[250px] md:h-full">
+                                        <div className="w-full md:w-72 shrink-0 border-b md:border-b-0 md:border-r border-border dark:border-border bg-surface-2/50 dark:bg-muted/30 h-[250px] md:h-full">
                                             <ScrollArea className="h-full">
                                                 <div className="flex flex-col">
                                                     {interviewerUsers?.map((interviewer: any) => {
@@ -790,19 +790,19 @@ export default function InterviewShow() {
                                                                         { preserveState: true, preserveScroll: true, replace: true }
                                                                     );
                                                                 }}
-                                                                className={`flex items-center gap-3 p-4 text-left transition-colors border-b border-gray-100 dark:border-gray-700/50 last:border-b-0 cursor-pointer ${
+                                                                className={`flex items-center gap-3 p-4 text-left transition-colors border-b border-border dark:border-border/50 last:border-b-0 cursor-pointer ${
                                                                     isSelected
                                                                         ? 'bg-primary/10 dark:bg-primary/20'
-                                                                        : 'hover:bg-gray-100 dark:hover:bg-gray-800/30'
+                                                                        : 'hover:bg-muted dark:hover:bg-muted/30'
                                                                 }`}
                                                             >
                                                                 <InterviewerAvatar name={interviewer.name} avatar={interviewer.avatar} className="w-10 h-10 shrink-0" />
                                                                 <div className="min-w-0 flex-1">
-                                                                    <p className={`text-sm font-semibold truncate ${isSelected ? 'text-primary' : 'text-gray-900 dark:text-gray-100'}`}>
+                                                                    <p className={`text-sm font-semibold truncate ${isSelected ? 'text-primary' : 'text-foreground dark:text-foreground'}`}>
                                                                         {interviewer.name}
                                                                     </p>
                                                                     <div className="flex items-center gap-2 mt-0.5">
-                                                                        <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
+                                                                        <p className="text-xs text-muted-foreground dark:text-muted-foreground truncate">
                                                                             {interviewer.type ? interviewer.type : t('Interviewer')}
                                                                         </p>
                                                                         {intFb?.recommendation && (
@@ -812,25 +812,25 @@ export default function InterviewShow() {
                                                                         )}
                                                                     </div>
                                                                 </div>
-                                                                {<ChevronRight className={`h-4 w-4 shrink-0 ${isSelected ? 'text-primary' : 'text-gray-400'}`} />}
+                                                                {<ChevronRight className={`h-4 w-4 shrink-0 ${isSelected ? 'text-primary' : 'text-muted-foreground'}`} />}
                                                             </button>
                                                         );
                                                     })}
                                                     {(!interviewerUsers || interviewerUsers.length === 0) && (
-                                                        <div className="p-4 text-sm text-gray-500 text-center">{t('No interviewers assigned.')}</div>
+                                                        <div className="p-4 text-sm text-muted-foreground text-center">{t('No interviewers assigned.')}</div>
                                                     )}
                                                 </div>
                                             </ScrollArea>
                                         </div>
 
                                         {/* Right: Selected Interviewer's Feedback */}
-                                        <div className="flex-1 min-w-0 bg-white dark:bg-gray-800/60 h-auto md:h-full">
+                                        <div className="flex-1 min-w-0 bg-card dark:bg-muted/60 h-auto md:h-full">
                                             <ScrollArea className="h-full">
                                                 <div className="p-5">
                                                     {(() => {
                                                 if (!selectedInterviewerId) {
                                                     return (
-                                                        <div className="py-12 text-center text-gray-500 dark:text-gray-400">
+                                                        <div className="py-12 text-center text-muted-foreground dark:text-muted-foreground">
                                                             <p className="text-sm">{t('Please select an interviewer from the list.')}</p>
                                                         </div>
                                                     );
@@ -842,9 +842,9 @@ export default function InterviewShow() {
 
                                                 if (!fb) {
                                                     return (
-                                                        <div className="py-12 text-center text-gray-500 dark:text-gray-400 flex flex-col items-center justify-center">
-                                                            <MessageSquare className="h-10 w-10 mb-3 opacity-30 text-gray-400" />
-                                                            <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-4">
+                                                        <div className="py-12 text-center text-muted-foreground dark:text-muted-foreground flex flex-col items-center justify-center">
+                                                            <MessageSquare className="h-10 w-10 mb-3 opacity-30 text-muted-foreground" />
+                                                            <p className="text-sm font-medium text-foreground dark:text-foreground mb-4">
                                                                 {t('No feedback submitted by this interviewer yet.')}
                                                             </p>
                                                             {hasPermission(permissions, 'create-interview-feedback') && (
@@ -866,10 +866,10 @@ export default function InterviewShow() {
                                                 return (
                                                     <div className="space-y-6">
                                                         {/* Header */}
-                                                        <div className="flex items-center justify-between pb-4 border-b border-gray-200 dark:border-gray-800">
+                                                        <div className="flex items-center justify-between pb-4 border-b border-border dark:border-border">
                                                             <div>
-                                                                <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100">{t('Interviewer Feedback')}</h3>
-                                                                <p className="text-sm text-gray-500 dark:text-gray-400">{t('Submitted by')} {interviewerName}</p>
+                                                                <h3 className="text-lg font-bold text-foreground dark:text-foreground">{t('Interviewer Feedback')}</h3>
+                                                                <p className="text-sm text-muted-foreground dark:text-muted-foreground">{t('Submitted by')} {interviewerName}</p>
                                                             </div>
                                                             {/* Actions (Edit/Delete) */}
                                                             <div className="flex items-center gap-1">
@@ -877,7 +877,7 @@ export default function InterviewShow() {
                                                                     <TooltipProvider>
                                                                         <Tooltip>
                                                                             <TooltipTrigger asChild>
-                                                                                <Button variant="ghost" size="icon" onClick={() => handleEdit(fb)} className="h-8 w-8 rounded text-gray-500 hover:text-gray-600 hover:bg-transparent">
+                                                                                <Button variant="ghost" size="icon" onClick={() => handleEdit(fb)} className="h-8 w-8 rounded text-muted-foreground hover:text-muted-foreground hover:bg-transparent">
                                                                                     <Edit className="h-4 w-4" />
                                                                                 </Button>
                                                                             </TooltipTrigger>
@@ -891,7 +891,7 @@ export default function InterviewShow() {
                                                                     <TooltipProvider>
                                                                         <Tooltip>
                                                                             <TooltipTrigger asChild>
-                                                                                <Button variant="ghost" size="icon" onClick={() => handleDelete(fb)} className="h-8 w-8 rounded text-gray-500 hover:text-gray-600 hover:bg-transparent">
+                                                                                <Button variant="ghost" size="icon" onClick={() => handleDelete(fb)} className="h-8 w-8 rounded text-muted-foreground hover:text-muted-foreground hover:bg-transparent">
                                                                                     <Trash2 className="h-4 w-4" />
                                                                                 </Button>
                                                                             </TooltipTrigger>
@@ -906,30 +906,30 @@ export default function InterviewShow() {
 
                                                         {/* Score Cards */}
                                                          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                                                             <div className="bg-white dark:bg-gray-900 rounded-xl p-4 text-center border border-gray-100 dark:border-gray-700/50 shadow-sm">
-                                                                 <p className="text-xs font-semibold text-gray-400 dark:text-gray-500 mb-2">{t('Overall Score')}</p>
-                                                                 <div className="text-2xl font-bold text-gray-900 dark:text-gray-100">{formatRating(fb.overall_rating)} <span className="text-gray-900 dark:text-gray-100 font-bold">/ 5</span></div>
+                                                             <div className="bg-card dark:bg-card rounded-xl p-4 text-center border border-border dark:border-border/50 shadow-sm">
+                                                                 <p className="text-xs font-semibold text-muted-foreground dark:text-muted-foreground mb-2">{t('Overall Score')}</p>
+                                                                 <div className="text-2xl font-bold text-foreground dark:text-foreground">{formatRating(fb.overall_rating)} <span className="text-foreground dark:text-foreground font-bold">/ 5</span></div>
                                                                  <div className="flex justify-center mt-2">
                                                                      <StarDisplay value={Number(fb.overall_rating)} />
                                                                  </div>
                                                              </div>
-                                                             <div className="bg-white dark:bg-gray-900 rounded-xl p-4 text-center border border-gray-100 dark:border-gray-700/50 shadow-sm">
-                                                                 <p className="text-xs font-semibold text-gray-400 dark:text-gray-500 mb-2">{t('Technical')}</p>
-                                                                 <div className="text-2xl font-bold text-gray-900 dark:text-gray-100">{formatRating(fb.technical_rating)} <span className="text-gray-900 dark:text-gray-100 font-bold">/ 5</span></div>
+                                                             <div className="bg-card dark:bg-card rounded-xl p-4 text-center border border-border dark:border-border/50 shadow-sm">
+                                                                 <p className="text-xs font-semibold text-muted-foreground dark:text-muted-foreground mb-2">{t('Technical')}</p>
+                                                                 <div className="text-2xl font-bold text-foreground dark:text-foreground">{formatRating(fb.technical_rating)} <span className="text-foreground dark:text-foreground font-bold">/ 5</span></div>
                                                                  <div className="flex justify-center mt-2">
                                                                      <StarDisplay value={Number(fb.technical_rating)} />
                                                                  </div>
                                                              </div>
-                                                             <div className="bg-white dark:bg-gray-900 rounded-xl p-4 text-center border border-gray-100 dark:border-gray-700/50 shadow-sm">
-                                                                 <p className="text-xs font-semibold text-gray-400 dark:text-gray-500 mb-2">{t('Communication')}</p>
-                                                                 <div className="text-2xl font-bold text-gray-900 dark:text-gray-100">{formatRating(fb.communication_rating)} <span className="text-gray-900 dark:text-gray-100 font-bold">/ 5</span></div>
+                                                             <div className="bg-card dark:bg-card rounded-xl p-4 text-center border border-border dark:border-border/50 shadow-sm">
+                                                                 <p className="text-xs font-semibold text-muted-foreground dark:text-muted-foreground mb-2">{t('Communication')}</p>
+                                                                 <div className="text-2xl font-bold text-foreground dark:text-foreground">{formatRating(fb.communication_rating)} <span className="text-foreground dark:text-foreground font-bold">/ 5</span></div>
                                                                  <div className="flex justify-center mt-2">
                                                                      <StarDisplay value={Number(fb.communication_rating)} />
                                                                  </div>
                                                              </div>
-                                                             <div className="bg-white dark:bg-gray-900 rounded-xl p-4 text-center border border-gray-100 dark:border-gray-700/50 shadow-sm">
-                                                                 <p className="text-xs font-semibold text-gray-400 dark:text-gray-500 mb-2">{t('Cultural Fit')}</p>
-                                                                 <div className="text-2xl font-bold text-gray-900 dark:text-gray-100">{formatRating(fb.cultural_fit_rating)} <span className="text-gray-900 dark:text-gray-100 font-bold">/ 5</span></div>
+                                                             <div className="bg-card dark:bg-card rounded-xl p-4 text-center border border-border dark:border-border/50 shadow-sm">
+                                                                 <p className="text-xs font-semibold text-muted-foreground dark:text-muted-foreground mb-2">{t('Cultural Fit')}</p>
+                                                                 <div className="text-2xl font-bold text-foreground dark:text-foreground">{formatRating(fb.cultural_fit_rating)} <span className="text-foreground dark:text-foreground font-bold">/ 5</span></div>
                                                                  <div className="flex justify-center mt-2">
                                                                      <StarDisplay value={Number(fb.cultural_fit_rating)} />
                                                                  </div>
@@ -938,30 +938,30 @@ export default function InterviewShow() {
 
                                                         {/* Details */}
                                                         <div>
-                                                            <h4 className="text-xs font-semibold text-gray-400 dark:text-gray-500 mb-2">{t('Candidate Strengths')}</h4>
-                                                            <div className="bg-gray-50 dark:bg-gray-800/50 rounded-xl p-4 text-sm text-gray-700 dark:text-gray-300 border border-gray-100 dark:border-gray-700/50">
-                                                                {fb.strengths || <span className="text-gray-400 italic">{t('Not specified')}</span>}
+                                                            <h4 className="text-xs font-semibold text-muted-foreground dark:text-muted-foreground mb-2">{t('Candidate Strengths')}</h4>
+                                                            <div className="bg-surface-2 dark:bg-muted/50 rounded-xl p-4 text-sm text-foreground dark:text-foreground border border-border dark:border-border/50">
+                                                                {fb.strengths || <span className="text-muted-foreground italic">{t('Not specified')}</span>}
                                                             </div>
                                                         </div>
 
                                                         <div>
-                                                            <h4 className="text-xs font-semibold text-gray-400 dark:text-gray-500 mb-2">{t('Candidate Weaknesses')}</h4>
-                                                            <div className="bg-gray-50 dark:bg-gray-800/50 rounded-xl p-4 text-sm text-gray-700 dark:text-gray-300 border border-gray-100 dark:border-gray-700/50">
-                                                                {fb.weaknesses || <span className="text-gray-400 italic">{t('Not specified')}</span>}
+                                                            <h4 className="text-xs font-semibold text-muted-foreground dark:text-muted-foreground mb-2">{t('Candidate Weaknesses')}</h4>
+                                                            <div className="bg-surface-2 dark:bg-muted/50 rounded-xl p-4 text-sm text-foreground dark:text-foreground border border-border dark:border-border/50">
+                                                                {fb.weaknesses || <span className="text-muted-foreground italic">{t('Not specified')}</span>}
                                                             </div>
                                                         </div>
 
                                                         <div>
-                                                            <h4 className="text-xs font-semibold text-gray-400 dark:text-gray-500 mb-2">{t('General Comments')}</h4>
-                                                            <div className="bg-gray-50 dark:bg-gray-800/50 rounded-xl p-4 text-sm text-gray-700 dark:text-gray-300 border border-gray-100 dark:border-gray-700/50">
-                                                                {fb.comments || <span className="text-gray-400 italic">{t('No comments provided.')}</span>}
+                                                            <h4 className="text-xs font-semibold text-muted-foreground dark:text-muted-foreground mb-2">{t('General Comments')}</h4>
+                                                            <div className="bg-surface-2 dark:bg-muted/50 rounded-xl p-4 text-sm text-foreground dark:text-foreground border border-border dark:border-border/50">
+                                                                {fb.comments || <span className="text-muted-foreground italic">{t('No comments provided.')}</span>}
                                                             </div>
                                                         </div>
                                                         
                                                         {/* Footer */}
                                                         <div className="flex flex-col sm:flex-row items-center justify-between pt-6 mt-6">
-                                                            <span className="text-xs font-semibold text-gray-400 dark:text-gray-500 mb-2 sm:mb-0">{t('Feedback Submitted Date')}</span>
-                                                            <span className="text-sm font-bold text-gray-700 dark:text-gray-300">{formattedDate}</span>
+                                                            <span className="text-xs font-semibold text-muted-foreground dark:text-muted-foreground mb-2 sm:mb-0">{t('Feedback Submitted Date')}</span>
+                                                            <span className="text-sm font-bold text-foreground dark:text-foreground">{formattedDate}</span>
                                                         </div>
                                                     </div>
                                                 );
@@ -983,27 +983,27 @@ export default function InterviewShow() {
                         <ScrollArea className="h-[calc(100vh-6rem)]">
                             <div className="space-y-4 pr-1">
                                 {/* Candidate Details Card */}
-                                <Card className="border border-gray-200 dark:border-gray-700 shadow-sm">
-                                    <CardHeader className="pb-4 border-b border-gray-200 dark:border-gray-700">
+                                <Card className="border border-border dark:border-border shadow-sm">
+                                    <CardHeader className="pb-4 border-b border-border dark:border-border">
                                         <div className="flex items-center gap-3">
                                             <div className="p-2 bg-primary/10 rounded-lg flex-shrink-0">
                                                 <User className="h-5 w-5 text-primary" />
                                             </div>
-                                            <CardTitle className="text-base font-bold text-gray-900 dark:text-gray-100">
+                                            <CardTitle className="text-base font-bold text-foreground dark:text-foreground">
                                                 {t('Candidate Details')}
                                             </CardTitle>
                                         </div>
                                     </CardHeader>
                                     <CardContent className="pt-4 px-5 pb-4 space-y-3">
-                                        <div className="flex items-center gap-3 pb-3 dark:border-gray-700">
+                                        <div className="flex items-center gap-3 pb-3 dark:border-border">
                                             <UserInitials name={candidate ? `${candidate.first_name} ${candidate.last_name}` : ''} />
                                             <div className="min-w-0">
-                                                <p className="text-sm font-bold text-gray-900 dark:text-gray-100 truncate">
+                                                <p className="text-sm font-bold text-foreground dark:text-foreground truncate">
                                                     {candidate ? `${candidate.first_name} ${candidate.last_name}` : '-'}
                                                 </p>
                                                 {candidate?.email && (
-                                                    <p className="text-xs text-gray-500 dark:text-gray-400 truncate flex items-center gap-1 mt-0.5">
-                                                        <Mail className="h-3 w-3 text-gray-400 flex-shrink-0" />
+                                                    <p className="text-xs text-muted-foreground dark:text-muted-foreground truncate flex items-center gap-1 mt-0.5">
+                                                        <Mail className="h-3 w-3 text-muted-foreground flex-shrink-0" />
                                                         <span className="truncate">{candidate.email}</span>
                                                     </p>
                                                 )}
@@ -1011,24 +1011,24 @@ export default function InterviewShow() {
                                         </div>
 
                                         {[
-                                            { icon: <Phone className="h-3.5 w-3.5 text-gray-400" />, label: t('Phone'), value: candidate?.phone },
-                                            { icon: <Briefcase className="h-3.5 w-3.5 text-gray-400" />, label: t('Current Position'), value: candidate?.current_position },
-                                            { icon: <Building2 className="h-3.5 w-3.5 text-gray-400" />, label: t('Current Company'), value: candidate?.current_company },
-                                            { icon: <Award className="h-3.5 w-3.5 text-gray-400" />, label: t('Experience'), value: candidate?.experience_years != null ? `${candidate.experience_years} ${t('years')}` : null },
-                                            { icon: <Clock className="h-3.5 w-3.5 text-gray-400" />, label: t('Notice Period'), value: candidate?.notice_period },
+                                            { icon: <Phone className="h-3.5 w-3.5 text-muted-foreground" />, label: t('Phone'), value: candidate?.phone },
+                                            { icon: <Briefcase className="h-3.5 w-3.5 text-muted-foreground" />, label: t('Current Position'), value: candidate?.current_position },
+                                            { icon: <Building2 className="h-3.5 w-3.5 text-muted-foreground" />, label: t('Current Company'), value: candidate?.current_company },
+                                            { icon: <Award className="h-3.5 w-3.5 text-muted-foreground" />, label: t('Experience'), value: candidate?.experience_years != null ? `${candidate.experience_years} ${t('years')}` : null },
+                                            { icon: <Clock className="h-3.5 w-3.5 text-muted-foreground" />, label: t('Notice Period'), value: candidate?.notice_period },
                                         ].filter(f => f.value).map(({ icon, label, value }) => (
                                             <div key={label} className="flex items-center justify-between text-xs py-1">
-                                                <span className="text-gray-500 dark:text-gray-400 flex items-center gap-1.5">
+                                                <span className="text-muted-foreground dark:text-muted-foreground flex items-center gap-1.5">
                                                     {icon}
                                                     {label}
                                                 </span>
-                                                <span className="font-semibold text-gray-900 dark:text-gray-100 truncate max-w-[140px] text-right">{value}</span>
+                                                <span className="font-semibold text-foreground dark:text-foreground truncate max-w-[140px] text-right">{value}</span>
                                             </div>
                                         ))}
 
                                         {candidate?.status && (
-                                            <div className="pt-2 border-gray-200 dark:border-gray-700 flex items-center justify-between text-xs">
-                                                <span className="text-gray-500 dark:text-gray-400">{t('Status')}</span>
+                                            <div className="pt-2 border-border dark:border-border flex items-center justify-between text-xs">
+                                                <span className="text-muted-foreground dark:text-muted-foreground">{t('Status')}</span>
                                                 <span className="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-primary/10 text-primary ring-primary/20">
                                                     {t(candidate.status)}
                                                 </span>
@@ -1039,14 +1039,14 @@ export default function InterviewShow() {
 
                                 {/* Interviewers Card */}
                                 {interviewerUsers?.length > 0 && (
-                                    <Card className="border border-gray-200 dark:border-gray-700 shadow-sm">
-                                        <CardHeader className="pb-3 border-b border-gray-200 dark:border-gray-700">
+                                    <Card className="border border-border dark:border-border shadow-sm">
+                                        <CardHeader className="pb-3 border-b border-border dark:border-border">
                                             <div className="flex items-center gap-3">
                                                 <div className="p-2 bg-primary/10 rounded-lg flex-shrink-0">
                                                     <Users className="h-5 w-5 text-primary" />
                                                 </div>
                                                 <div>
-                                                    <CardTitle className="text-base font-bold text-gray-900 dark:text-gray-100">
+                                                    <CardTitle className="text-base font-bold text-foreground dark:text-foreground">
                                                         {t('Interviewers')}
                                                     </CardTitle>
                                                     <CardDescription className="text-xs">{t('Assigned Interviewers')}</CardDescription>
@@ -1059,9 +1059,9 @@ export default function InterviewShow() {
                                                     <div key={user.id} className="flex items-center gap-3">
                                                         <InterviewerAvatar name={user.name} avatar={user.avatar} className="w-9 h-9" />
                                                         <div className="min-w-0 flex-1">
-                                                            <p className="text-sm font-semibold text-gray-800 dark:text-gray-100 truncate">{user.name}</p>
+                                                            <p className="text-sm font-semibold text-foreground dark:text-foreground truncate">{user.name}</p>
                                                             {user.email && (
-                                                                <p className="text-xs text-gray-400 dark:text-gray-500 truncate">{user.email}</p>
+                                                                <p className="text-xs text-muted-foreground dark:text-muted-foreground truncate">{user.email}</p>
                                                             )}
                                                         </div>
                                                     </div>

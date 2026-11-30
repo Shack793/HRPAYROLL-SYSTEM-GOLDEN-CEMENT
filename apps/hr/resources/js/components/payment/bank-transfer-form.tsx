@@ -102,7 +102,7 @@ export function BankTransferForm({
           <h3 className="font-medium mb-3">{t('Bank Transfer Details')}</h3>
           <div className="space-y-3 text-sm">
             <div className="whitespace-pre-line">{bankDetails}</div>
-            <div className="flex items-center justify-between p-2 bg-gray-50 rounded">
+            <div className="flex items-center justify-between p-2 bg-surface-2 rounded">
               <span className="font-medium">{t('Amount')}: {currencySymbol}{planPrice}</span>
               <Button
                 variant="outline"
@@ -148,25 +148,25 @@ export function BankTransferForm({
         {!receipt ? (
           <label
             htmlFor="bank-receipt"
-            className="flex flex-col items-center justify-center w-full h-24 border-2 border-dashed border-gray-300 rounded-lg cursor-pointer hover:border-primary hover:bg-primary/5 transition-colors"
+            className="flex flex-col items-center justify-center w-full h-24 border-2 border-dashed border-border rounded-lg cursor-pointer hover:border-primary hover:bg-primary/5 transition-colors"
           >
-            <Upload className="h-5 w-5 text-gray-400 mb-1" />
-            <span className="text-xs text-gray-500">{t('Click to upload receipt')}</span>
-            <span className="text-xs text-gray-400">{t('JPG, PNG, PDF up to 5MB')}</span>
+            <Upload className="h-5 w-5 text-muted-foreground mb-1" />
+            <span className="text-xs text-muted-foreground">{t('Click to upload receipt')}</span>
+            <span className="text-xs text-muted-foreground">{t('JPG, PNG, PDF up to 5MB')}</span>
           </label>
         ) : (
-          <div className="flex items-center justify-between p-3 border border-gray-200 rounded-lg bg-gray-50">
+          <div className="flex items-center justify-between p-3 border border-border rounded-lg bg-surface-2">
             <div className="flex items-center gap-2 overflow-hidden">
               <FileText className="h-4 w-4 text-primary flex-shrink-0" />
-              <span className="text-sm text-gray-700 truncate">{receipt.name}</span>
+              <span className="text-sm text-foreground truncate">{receipt.name}</span>
             </div>
             <button
               type="button"
               onClick={handleRemoveFile}
-              className="p-1 hover:bg-gray-200 rounded flex-shrink-0"
+              className="p-1 hover:bg-muted rounded flex-shrink-0"
               title={t('Remove')}
             >
-              <X className="h-4 w-4 text-gray-500" />
+              <X className="h-4 w-4 text-muted-foreground" />
             </button>
           </div>
         )}

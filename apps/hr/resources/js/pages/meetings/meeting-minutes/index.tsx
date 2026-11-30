@@ -263,7 +263,7 @@ export default function MeetingMinutes() {
       render: (_, row) => (
         <div>
           <div className="font-medium">{row.meeting?.title}</div>
-          <div className="flex text-xs text-gray-500 gap-1 items-center">
+          <div className="flex text-xs text-muted-foreground gap-1 items-center">
             <Calendar className="h-3 w-3"/>
             {row.meeting?.meeting_date ? window.appSettings?.formatDateTimeSimple(row.meeting?.meeting_date, false) || new Date(row.meeting?.meeting_date).toLocaleDateString() : '-'}
           </div>
@@ -385,7 +385,7 @@ export default function MeetingMinutes() {
       breadcrumbs={breadcrumbs}
       noPadding
     >
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
+      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -426,7 +426,7 @@ export default function MeetingMinutes() {
         />
       </div>
 
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden">
+      <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden">
         <CrudTable
           columns={columns}
           actions={actions}

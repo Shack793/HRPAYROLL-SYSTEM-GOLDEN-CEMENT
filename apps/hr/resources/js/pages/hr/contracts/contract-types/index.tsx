@@ -241,7 +241,7 @@ export default function ContractTypes() {
         <div className="flex items-center gap-2">
           <div>
             <div className="font-medium">{value}</div>
-            {/* <div className="text-xs text-gray-500">
+            {/* <div className="text-xs text-muted-foreground">
               {row.description ?
                 (row.description.split(' ').length > 20 ?
                   row.description.split(' ').slice(0, 10).join(' ') + '...' :
@@ -266,7 +266,7 @@ export default function ContractTypes() {
         }
         return (
           <div className="flex items-center gap-1">
-            <Calendar className="h-4 w-4 text-gray-500" />
+            <Calendar className="h-4 w-4 text-muted-foreground" />
             <span>{value} {t('months')}</span>
           </div>
         );
@@ -277,7 +277,7 @@ export default function ContractTypes() {
       label: t('Probation'),
       render: (value) => (
         <div className="flex items-center gap-1">
-          <Clock className="h-4 w-4 text-gray-500" />
+          <Clock className="h-4 w-4 text-muted-foreground" />
           <span>{value} {t('months')}</span>
         </div>
       )
@@ -293,7 +293,7 @@ export default function ContractTypes() {
       key: 'contracts_count',
       label: t('Contracts'),
       render: (value) => (
-        <span className="inline-flex items-center rounded-full bg-gray-50 px-2 py-1 text-xs font-medium text-gray-600 ring-1 ring-inset ring-gray-500/10">
+        <span className="inline-flex items-center rounded-full bg-surface-2 px-2 py-1 text-xs font-medium text-muted-foreground ring-1 ring-inset ring-gray-500/10">
           {value || 0} {t('contracts')}
         </span>
       )
@@ -377,7 +377,7 @@ export default function ContractTypes() {
       breadcrumbs={breadcrumbs}
       noPadding
     >
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
+      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -403,7 +403,7 @@ export default function ContractTypes() {
         />
       </div>
 
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden">
+      <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden">
         <CrudTable
           columns={columns}
           actions={actions}

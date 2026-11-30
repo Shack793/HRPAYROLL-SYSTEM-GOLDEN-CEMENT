@@ -316,7 +316,7 @@ export default function Announcements() {
           'IT updates': 'bg-indigo-50 text-indigo-700 ring-indigo-600/20'
         };
 
-        const categoryClass = categoryClasses[value] || 'bg-gray-50 text-gray-700 ring-gray-600/20';
+        const categoryClass = categoryClasses[value] || 'bg-surface-2 text-foreground ring-gray-600/20';
 
         return (
           <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${categoryClass}`}>
@@ -344,7 +344,7 @@ export default function Announcements() {
           statusClass = 'bg-blue-50 text-blue-700 ring-blue-600/20';
         } else if (end && end < today) {
           status = t('Expired');
-          statusClass = 'bg-gray-50 text-gray-700 ring-gray-600/20';
+          statusClass = 'bg-surface-2 text-foreground ring-gray-600/20';
         } else {
           status = t('Active');
           statusClass = 'bg-green-50 text-green-700 ring-green-600/20';
@@ -352,11 +352,11 @@ export default function Announcements() {
 
         return (
           <div>
-            <div className="flex items-left gap-2 whitespace-nowrap overflow-hidden text-ellipsis text-gray-500 mb-1">
+            <div className="flex items-left gap-2 whitespace-nowrap overflow-hidden text-ellipsis text-muted-foreground mb-1">
               {start && <Calendar className="h-4 w-4" />}
               <span>{window.appSettings?.formatDateTimeSimple(start, false) || '-'}</span>
             </div>
-            {end && <div className="flex items-left gap-2 whitespace-nowrap overflow-hidden text-ellipsis text-gray-500">
+            {end && <div className="flex items-left gap-2 whitespace-nowrap overflow-hidden text-ellipsis text-muted-foreground">
               <Calendar className="h-4 w-4" />
               <span>{window.appSettings?.formatDateTimeSimple(end, false) || '-'}</span>
             </div>}
@@ -508,7 +508,7 @@ export default function Announcements() {
       noPadding
     >
       {/* Search and filters section */}
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
+      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -585,7 +585,7 @@ export default function Announcements() {
       </div>
 
       {/* Content section */}
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden">
+      <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden">
         <CrudTable
           columns={columns}
           actions={actions}

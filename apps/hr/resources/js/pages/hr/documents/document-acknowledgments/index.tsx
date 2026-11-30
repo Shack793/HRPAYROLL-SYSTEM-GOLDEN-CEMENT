@@ -292,9 +292,9 @@ export default function DocumentAcknowledgments() {
             case 'Overdue':
                 return 'bg-red-50 text-red-700 ring-red-600/10';
             case 'Exempted':
-                return 'bg-gray-50 text-gray-600 ring-gray-500/10';
+                return 'bg-surface-2 text-muted-foreground ring-gray-500/10';
             default:
-                return 'bg-gray-50 text-gray-600 ring-gray-500/10';
+                return 'bg-surface-2 text-muted-foreground ring-gray-500/10';
         }
     };
 
@@ -383,14 +383,14 @@ export default function DocumentAcknowledgments() {
                 const daysInfo = getDaysInfo(row);
                 return (
                     <div>
-                        <div className="flex items-left gap-2 whitespace-nowrap overflow-hidden text-ellipsis text-gray-500">
+                        <div className="flex items-left gap-2 whitespace-nowrap overflow-hidden text-ellipsis text-muted-foreground">
                             {value && <Calendar className="h-4 w-4" />}
                             <span>{window.appSettings?.formatDateTimeSimple(value, false) || '-'}</span>
                         </div>
                         {daysInfo && (
                             <div
                                 className={`text-xs ${
-                                    daysInfo.type === 'overdue' ? 'text-red-600' : daysInfo.type === 'today' ? 'text-orange-600' : 'text-gray-500'
+                                    daysInfo.type === 'overdue' ? 'text-red-600' : daysInfo.type === 'today' ? 'text-orange-600' : 'text-muted-foreground'
                                 }`}
                             >
                                 {daysInfo.text}
@@ -528,7 +528,7 @@ export default function DocumentAcknowledgments() {
             breadcrumbs={breadcrumbs}
             noPadding
         >
-            <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
+            <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
                 <SearchAndFilterBar
                     searchTerm={searchTerm}
                     onSearchChange={setSearchTerm}
@@ -564,7 +564,7 @@ export default function DocumentAcknowledgments() {
                 />
             </div>
 
-            <div className="overflow-hidden rounded-lg bg-white shadow dark:bg-gray-900">
+            <div className="overflow-hidden rounded-lg bg-card shadow dark:bg-card">
                 <CrudTable
                     columns={columns}
                     actions={actions}

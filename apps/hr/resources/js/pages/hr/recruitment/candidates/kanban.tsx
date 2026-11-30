@@ -181,7 +181,7 @@ export default function CandidatesKanban() {
 
     return (
       <Card
-        className={`p-3 space-y-2.5 border bg-white dark:bg-gray-900 shadow-md ${
+        className={`p-3 space-y-2.5 border bg-card dark:bg-card shadow-md ${
           snapshot.isDragging ? 'shadow-lg ring-2 ring-primary/40 rotate-1' : ''
         }`}
       >
@@ -191,28 +191,28 @@ export default function CandidatesKanban() {
             <UserInitials name={`${candidate.first_name} ${candidate.last_name}`} className="h-8 w-8 text-xs shrink-0" />
             <div className="min-w-0">
               <h4
-                className="font-semibold text-sm text-gray-900 dark:text-gray-100 truncate hover:text-primary cursor-pointer"
+                className="font-semibold text-sm text-foreground dark:text-foreground truncate hover:text-primary cursor-pointer"
                 onClick={() => router.get(route('hr.recruitment.candidates.show', candidate.id))}
               >
                 {candidate.first_name} {candidate.last_name}
               </h4>
-              <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{candidate.email}</p>
+              <p className="text-xs text-muted-foreground dark:text-muted-foreground truncate">{candidate.email}</p>
             </div>
           </div>
         </div>
 
         {/* Position & Company Details */}
         {(candidate.current_position || candidate.current_company) && (
-          <div className="space-y-0.5 text-xs text-gray-600 dark:text-gray-300 border-t border-gray-100 dark:border-gray-800/60 pt-2">
+          <div className="space-y-0.5 text-xs text-muted-foreground dark:text-foreground border-t border-border dark:border-border/60 pt-2">
             {candidate.current_position && (
               <div className="flex items-center gap-1.5 truncate">
-                <span className="text-gray-400 dark:text-gray-500 font-medium">{t('Position')}:</span>
-                <span className="font-medium text-gray-700 dark:text-gray-200 truncate">{candidate.current_position}</span>
+                <span className="text-muted-foreground dark:text-muted-foreground font-medium">{t('Position')}:</span>
+                <span className="font-medium text-foreground dark:text-foreground truncate">{candidate.current_position}</span>
               </div>
             )}
             {candidate.current_company && (
               <div className="flex items-center gap-1.5 truncate">
-                <Building2 className="h-3 w-3 text-gray-400 shrink-0" />
+                <Building2 className="h-3 w-3 text-muted-foreground shrink-0" />
                 <span className="truncate">{candidate.current_company}</span>
               </div>
             )}
@@ -237,19 +237,19 @@ export default function CandidatesKanban() {
         </div>
 
         {/* Info Row: Experience & Salary */}
-        <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400 border-t pt-2 border-gray-100 dark:border-gray-800">
+        <div className="flex items-center justify-between text-xs text-muted-foreground dark:text-muted-foreground border-t pt-2 border-border dark:border-border">
           <div className="flex items-center gap-1">
-            <span className="font-medium text-gray-700 dark:text-gray-300">{candidate.experience_years} {t('yrs exp')}</span>
+            <span className="font-medium text-foreground dark:text-foreground">{candidate.experience_years} {t('yrs exp')}</span>
           </div>
           {candidate.expected_salary && (
-            <div className="font-mono font-medium text-gray-700 dark:text-gray-300">
+            <div className="font-mono font-medium text-foreground dark:text-foreground">
               {window.appSettings?.formatCurrency(candidate.expected_salary)}
             </div>
           )}
         </div>
 
         {/* Footer Row: Application Date */}
-        <div className="flex items-center justify-between pt-1 text-xs text-gray-400 dark:text-gray-500">
+        <div className="flex items-center justify-between pt-1 text-xs text-muted-foreground dark:text-muted-foreground">
           <div className="flex items-center gap-1">
             <Calendar className="h-3 w-3" />
             <span>{formattedDate}</span>
@@ -284,7 +284,7 @@ export default function CandidatesKanban() {
       breadcrumbs={breadcrumbs}
     >
       {/* Standard Search & Filter Bar */}
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
+      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
