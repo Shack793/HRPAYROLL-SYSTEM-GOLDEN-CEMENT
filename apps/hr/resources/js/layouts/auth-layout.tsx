@@ -2,6 +2,7 @@ import { Head } from '@inertiajs/react';
 import { CreditCard, Users, Smartphone, QrCode } from 'lucide-react';
 import { ReactNode, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Wordmark } from '@/components/brand';
 import { LanguageSwitcher } from '@/components/language-switcher';
 import { useBrand } from '@/contexts/BrandContext';
 import { useAppearance, THEME_COLORS } from '@/hooks/use-appearance';
@@ -202,11 +203,7 @@ export default function AuthLayout({
                     {/* Logo */}
                     <div className="text-center mb-8">
                         <div className="relative lg:inline-block pb-2 lg:px-6">
-                            {currentLogo ? (
-                                <img src={getImagePath(currentLogo)} alt="Logo" className="w-auto mx-auto" />
-                            ) : (
-                                <CreditCard className="h-8 w-8 mx-auto" style={{ color: primaryColor }} />
-                            )}
+                            <Wordmark className="mx-auto w-40 text-ink" title="Golden Cement Ghana Ltd." />
                         </div>
                     </div>
 

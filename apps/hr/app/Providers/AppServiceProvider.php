@@ -37,6 +37,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // The product is Golden Cement wherever the app name is shown, unless APP_NAME says otherwise.
+        if (config('app.name') === 'Laravel') {
+            config(['app.name' => 'Golden Cement']);
+        }
+
         Event::listen(function (SocialiteWasCalled $event): void {
             $event->extendSocialite('keycloak', KeycloakProvider::class);
         });
