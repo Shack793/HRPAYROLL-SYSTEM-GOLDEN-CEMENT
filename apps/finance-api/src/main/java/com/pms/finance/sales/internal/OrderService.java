@@ -70,11 +70,12 @@ public class OrderService {
             """;
 
     private static final Set<String> EDITABLE = Set.of("DRAFT", "SUBMITTED", "RETURNED", "CREDIT_HOLD", "CONFIRMED");
-    private static final Set<String> CANCELLABLE = Set.of("DRAFT", "SUBMITTED", "RETURNED", "APPROVED", "CREDIT_HOLD", "CONFIRMED");
+    private static final Set<String> CANCELLABLE = Set.of("DRAFT", "SUBMITTED", "RETURNED", "APPROVED", "CREDIT_HOLD", "CONFIRMED", "LOADING");
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final JdbcClient jdbc;
     private final SalesAccess access;
+    private final OrderTruckPlans truckPlans;
     private final CustomersApi customers;
     private final PricingApi pricing;
     private final CreditControlApi credit;
@@ -85,10 +86,12 @@ public class OrderService {
     private final ApplicationEventPublisher events;
     private final SalesNotices notices;
     private final Json json;
+    private final org.springframework.beans.factory.ObjectProvider<SalesDocuments> documents;
+    private final com.pms.finance.receivables.ReceivablesApi receipts;
 
     public OrderService(JdbcClient jdbc, SalesAccess access, CustomersApi customers, PricingApi pricing, CreditControlApi credit,
                         NumberSeries numbers, AuditService audit, SettingsService settings, FinanceClock clock,
-                        ApplicationEventPublisher events, SalesNotices notices, Json json) {
+                        ApplicationEventPublisher events, SalesNotices notices, Json json, org.springframework.beans.factory.ObjectProvider<SalesDocuments> documents, com.pms.finance.receivables.ReceivablesApi receipts,OrderTruckPlans truckPlans) {
         this.jdbc = jdbc;
         this.access = access;
         this.customers = customers;
@@ -101,6 +104,9 @@ public class OrderService {
         this.events = events;
         this.notices = notices;
         this.json = json;
+        this.documents = documents;
+        this.receipts=receipts;
+        this.truckPlans=truckPlans;
     }
 
     /* ================================================================ reading */
@@ -183,6 +189,7 @@ public class OrderService {
                 .param("net", p.net()).param("tax", p.tax()).param("total", p.total()).param("t", p.tonnes()).param("trucks", p.trucks())
                 .param("notes", trim(in.notes())).param("by", u.id()).param("name", u.label()).update();
         writeLines(id, p);
+        truckPlans.save(id,customerId,in.plannedTrucks(),p.lines());
         event(id, "CREATED", null, "DRAFT", null, Map.of("total", p.total(), "channel", channel));
         audit.record("order.created", "order", id, null, Map.of("orderNo", no, "customer", c.code(), "total", p.total()));
         OrderView o = get(id);
@@ -201,21 +208,22 @@ public class OrderService {
         CustomerView c = customers.get(o.customerId());
         Priced p = price(c, in, false);
         boolean afterApproval = Set.of("CONFIRMED", "CREDIT_HOLD").contains(o.status());
-        if (afterApproval) {
+        if (afterApproval || o.reservationId()!=null) {
             releaseCredit(o, "Order changed after approval");
             cancelSlips(id);
         }
         jdbc.sql("""
                 UPDATE sales.orders SET collection = :col, site_id = :site, requested_date = :req, payment_method = :pay,
                     net = :net, tax = :tax, total = :total, tonnes = :t, trucks = :trucks, notes = :notes,
-                    reservation_id = CASE WHEN :after THEN NULL ELSE reservation_id END, updated_at = now()
+                    reservation_id = NULL, updated_at = now()
                 WHERE id = :id
                 """).param("col", collection(in)).param("site", in.siteId()).param("req", in.requestedDate())
                 .param("pay", paymentMethod(c, in.paymentMethod())).param("net", p.net()).param("tax", p.tax()).param("total", p.total())
-                .param("t", p.tonnes()).param("trucks", p.trucks()).param("notes", trim(in.notes())).param("after", afterApproval)
+                .param("t", p.tonnes()).param("trucks", p.trucks()).param("notes", trim(in.notes()))
                 .param("id", id).update();
         jdbc.sql("DELETE FROM sales.order_lines WHERE order_id = :id").param("id", id).update();
         writeLines(id, p);
+        truckPlans.save(id,o.customerId(),in.plannedTrucks(),p.lines());
         event(id, "CHANGED", o.status(), o.status(), afterApproval ? "Changed after approval: needs approving again" : null,
                 Map.of("total", p.total(), "before", o.total()));
         audit.record("order.changed", "order", id, Map.of("total", o.total(), "status", o.status()), Map.of("total", p.total()));
@@ -251,7 +259,9 @@ public class OrderService {
                     decision_note = NULL, credit_reasons = NULL, credit_message = NULL, updated_at = now() WHERE id = :id
                 """).param("until", clock.today().plusDays(holdDays)).param("id", o.id()).update();
         OrderView moved = move(get(o.id()), "SUBMITTED", "SUBMITTED", note, Map.of());
-        notices.submitted(moved);
+        if (!com.pms.finance.platform.SeedFlag.active()) documents.getObject().order(o.id());
+        notices.submitted(get(o.id()));
+        if(jdbc.sql("SELECT count(*) FROM sales.payment_notices WHERE order_id=:id AND receipt_id IS NOT NULL").param("id",o.id()).query(Long.class).single()>0) paymentRecorded(o.id());
         return get(o.id());
     }
 
@@ -275,6 +285,7 @@ public class OrderService {
                 writeLines(id, p);
                 event(id, "REPRICED", "SUBMITTED", "SUBMITTED", "Prices changed since the order was sent",
                         Map.of("before", o.total(), "after", p.total()));
+                if (!com.pms.finance.platform.SeedFlag.active()) documents.getObject().order(id);
                 return new Decision(get(id), true, "Prices have changed since this order was sent. It now totals GHS "
                         + p.total().toPlainString() + " (was GHS " + o.total().toPlainString() + "). Check it and approve again.");
             }
@@ -314,6 +325,8 @@ public class OrderService {
         if (!"SUBMITTED".equals(o.status())) {
             throw new BusinessRuleException("NOT_WAITING", "This order isn't waiting for approval.");
         }
+        releaseCredit(o,"Order returned for changes");
+        jdbc.sql("UPDATE sales.orders SET reservation_id=NULL WHERE id=:id").param("id",id).update();
         decided(id, note);
         OrderView r = move(get(id), "RETURNED", "RETURNED", note.trim(), Map.of());
         audit.record("order.returned", "order", id, Map.of("status", "SUBMITTED"), Map.of("status", "RETURNED", "note", note.trim()));
@@ -328,6 +341,8 @@ public class OrderService {
         if (!"SUBMITTED".equals(o.status())) {
             throw new BusinessRuleException("NOT_WAITING", "This order isn't waiting for approval.");
         }
+        releaseCredit(o,"Order rejected");
+        jdbc.sql("UPDATE sales.orders SET reservation_id=NULL WHERE id=:id").param("id",id).update();
         decided(id, note);
         OrderView r = move(get(id), "REJECTED", "REJECTED", note.trim(), Map.of());
         audit.record("order.rejected", "order", id, Map.of("status", "SUBMITTED"), Map.of("status", "REJECTED", "note", note.trim()));
@@ -355,6 +370,7 @@ public class OrderService {
      */
     public OrderView requestOverride(UUID id, String reason) {
         OrderView o = lock(id);
+        if(!"CREDIT".equals(o.paymentMethod()))throw new BusinessRuleException("PREPAYMENT_REQUIRED","This order requires cleared payment; a credit override cannot replace it.");
         if (!access.canDecide()) {
             throw new BusinessRuleException("NOT_APPROVER", "Only the sales manager asks finance for a credit override.");
         }
@@ -387,10 +403,58 @@ public class OrderService {
         return "CREDIT_HOLD".equals(o.status()) ? reserve(o) : o;
     }
 
+    /** Recheck live cleared funds at the gate/dispatch, including reversed or reallocated deposits. */
+    String fundingProblem(OrderView o){
+        var position=credit.position(o.customerId());
+        if(!position.active()||position.onHold())return "The distributor account is blocked or on hold.";
+        if("CREDIT".equals(o.paymentMethod()))return null;
+        BigDecimal tonnes=jdbc.sql("SELECT coalesce(sum(tonnes),0) FROM sales.loading_slips WHERE order_id=:id AND status NOT IN ('DISPATCHED','CANCELLED')").param("id",o.id()).query(BigDecimal.class).single();
+        BigDecimal needed=o.tonnes().signum()==0?o.total():o.total().multiply(tonnes).divide(o.tonnes(),2,RoundingMode.HALF_UP);
+        BigDecimal own=o.reservationId()==null?BigDecimal.ZERO:jdbc.sql("SELECT coalesce(sum(remaining),0) FROM creditcontrol.reservations WHERE id=:id AND status='ACTIVE' AND expires_at>now()").param("id",o.reservationId()).query(BigDecimal.class).single();
+        BigDecimal available=receipts.depositBalance(o.customerId()).subtract(credit.reserved(o.customerId())).add(own);
+        return available.compareTo(needed)<0?"Cleared payment no longer covers the remaining load. Accounts must verify the funds before loading or dispatch.":null;
+    }
+    void requireFunding(OrderView o){
+        jdbc.sql("SELECT pg_advisory_xact_lock(hashtext(:k))").param("k","credit:"+o.customerId()).query().listOfRows();
+        String problem=fundingProblem(o);
+        if(problem!=null)throw new BusinessRuleException("PAYMENT_NOT_CLEARED",problem);
+    }
+
+    void paymentReversed(UUID id,String reason){
+        OrderView o=lock(id);
+        if("CREDIT".equals(o.paymentMethod()))return;
+        if("SUBMITTED".equals(o.status()))paymentRecorded(id);
+        if(Set.of("CONFIRMED","LOADING").contains(o.status())&&slipsBeyond(id,"ISSUED")==0&&fundingProblem(o)!=null){
+            releaseCredit(o,"Verified payment reversed");cancelSlips(id);
+            jdbc.sql("UPDATE sales.orders SET reservation_id=NULL,credit_reasons='PAYMENT_REVERSED',credit_message=:m WHERE id=:id").param("m","Payment was reversed: "+reason).param("id",id).update();
+            move(get(id),"CREDIT_HOLD","PAYMENT_REVERSED",reason,Map.of());
+        } else event(id,"PAYMENT_REVERSED",o.status(),o.status(),reason,Map.of());
+    }
+
+    /** Earmark received deposits even before approval; money for this order cannot fund another one. */
+    OrderView paymentRecorded(UUID id){
+        OrderView o=lock(id);
+        if("CREDIT_HOLD".equals(o.status()))return reserve(o);
+        if(!"SUBMITTED".equals(o.status())||"CREDIT".equals(o.paymentMethod()))return o;
+        jdbc.sql("SELECT pg_advisory_xact_lock(hashtext(:k))").param("k","credit:"+o.customerId()).query().listOfRows();
+        releaseCredit(o,"Refreshing cleared order funds");
+        jdbc.sql("UPDATE sales.orders SET reservation_id=NULL WHERE id=:id").param("id",id).update();
+        BigDecimal available=receipts.depositBalance(o.customerId()).subtract(credit.reserved(o.customerId())).max(BigDecimal.ZERO).min(o.total());
+        if(available.signum()>0){
+            int hours=(int)Math.max(24,Duration.between(clock.now(),o.requestedDate().plusDays(3).atStartOfDay(clock.zone())).toHours());
+            var decision=credit.check(new CreditControlApi.CheckRequest(o.customerCode(),available,o.orderNo(),true,hours,true));
+            if("APPROVED".equals(decision.decision()))jdbc.sql("UPDATE sales.orders SET reservation_id=:r WHERE id=:id").param("r",decision.reservationId()).param("id",id).update();
+        }
+        return get(id);
+    }
+
     private OrderView reserve(OrderView o) {
+        jdbc.sql("SELECT pg_advisory_xact_lock(hashtext(:k))").param("k","credit:"+o.customerId()).query().listOfRows();
+        releaseCredit(o,"Replacing the provisional payment reservation");
+        jdbc.sql("UPDATE sales.orders SET reservation_id=NULL WHERE id=:id").param("id",o.id()).update();
         int hours = (int) Math.max(24, Duration.between(clock.now(),
                 o.scheduledDate().plusDays(3).atStartOfDay(clock.zone())).toHours());
-        CreditDecision d = credit.check(new CreditControlApi.CheckRequest(o.customerCode(), o.total(), o.orderNo(), true, hours));
+        CreditDecision d = credit.check(new CreditControlApi.CheckRequest(o.customerCode(), o.total(), o.orderNo(), true, hours, !"CREDIT".equals(o.paymentMethod())));
         if ("APPROVED".equals(d.decision())) {
             jdbc.sql("UPDATE sales.orders SET reservation_id = :r, credit_reasons = :why, credit_message = NULL, updated_at = now() WHERE id = :id")
                     .param("r", d.reservationId()).param("why", String.join(",", d.reasons())).param("id", o.id()).update();
@@ -402,6 +466,13 @@ public class OrderService {
             return get(o.id());
         }
         String message = d.message();
+        if(!"CREDIT".equals(o.paymentMethod())&&d.reasons().contains("PAYMENT_REQUIRED")){
+            BigDecimal available=receipts.depositBalance(o.customerId()).subtract(credit.reserved(o.customerId())).max(BigDecimal.ZERO).min(o.total());
+            if(available.signum()>0){
+                var partial=credit.check(new CreditControlApi.CheckRequest(o.customerCode(),available,o.orderNo(),true,hours,true));
+                if("APPROVED".equals(partial.decision()))jdbc.sql("UPDATE sales.orders SET reservation_id=:r WHERE id=:id").param("r",partial.reservationId()).param("id",o.id()).update();
+            }
+        }
         jdbc.sql("UPDATE sales.orders SET credit_reasons = :why, credit_message = :m, updated_at = now() WHERE id = :id")
                 .param("why", String.join(",", d.reasons())).param("m", message).param("id", o.id()).update();
         if (!"CREDIT_HOLD".equals(o.status())) {
@@ -421,6 +492,9 @@ public class OrderService {
                 throw NotFoundException.of("Order", id);
             }
             access.requirePortal(SalesAccess.ORDERING, "cancel orders");
+            if ("LOADING".equals(o.status())) {
+                throw new BusinessRuleException("NOT_CANCELLABLE", "This order has been sent for loading. Ask your sales officer to cancel it.");
+            }
         } else {
             access.requireCustomer(o.customerId());
             requireNote(reason, "Say why the order is cancelled.");
@@ -526,6 +600,51 @@ public class OrderService {
                 .param("id", o.id()).update();
         jdbc.sql("UPDATE sales.orders SET delivered_at = now() WHERE id = :id").param("id", o.id()).update();
         return move(get(o.id()), "DELIVERED", "DELIVERED", note, Map.of());
+    }
+
+    /* ================================================================ loading */
+
+    /**
+     * The sales officer releases a confirmed order to the plant: every truck is named and the money
+     * is in place. The gate lets its trucks in from now on.
+     */
+    public OrderView sendForLoading(UUID id, String note) {
+        OrderView o = lock(id);
+        if (access.isPortal() || (!access.isOfficer() && !access.canDecide())) {
+            throw new BusinessRuleException("FORBIDDEN", "Only sales staff send orders for loading.");
+        }
+        access.requireCustomer(o.customerId());
+        if ("LOADING".equals(o.status())) {
+            return o; // sent already
+        }
+        if (!"CONFIRMED".equals(o.status())) {
+            throw new BusinessRuleException("NOT_CONFIRMED", "Only a confirmed order is sent for loading: this one is " + label(o.status()) + ".");
+        }
+        Map<String, Object> slips = jdbc.sql("""
+                SELECT count(*) AS open, count(*) FILTER (WHERE vehicle_reg IS NULL) AS missing
+                FROM sales.loading_slips WHERE order_id = :o AND status = 'ISSUED'
+                """).param("o", id).query().singleRow();
+        int open = ((Number) slips.get("open")).intValue();
+        int missing = ((Number) slips.get("missing")).intValue();
+        if (open == 0) {
+            throw new BusinessRuleException("NO_SLIPS", "This order has no loading slips waiting to load.");
+        }
+        if (missing > 0) {
+            throw new BusinessRuleException("TRUCKS_MISSING", "Add the truck and driver for " + (missing == 1 ? "1 loading slip" : missing + " loading slips")
+                    + " first. The gate checks each truck against its slip.");
+        }
+        requireFunding(o);
+        String text = trim(note);
+        if (text != null && text.length() > 1000) {
+            throw new BusinessRuleException("NOTE_TOO_LONG", "Keep the note under 1,000 characters.");
+        }
+        OrderView sent = move(o, "LOADING", "SENT_FOR_LOADING", text, Map.of("trucks", open));
+        audit.record("order.sent_for_loading", "order", id, Map.of("status", "CONFIRMED"), Map.of("status", "LOADING", "trucks", open));
+        // The slips print again showing they are released, for the gate.
+        jdbc.sql("SELECT id FROM sales.loading_slips WHERE order_id = :o AND status = 'ISSUED'").param("o", id).query(UUID.class).list()
+                .forEach(this::slipChanged);
+        notices.sentForLoading(sent);
+        return sent;
     }
 
     /* ================================================================ status changes */
@@ -659,14 +778,16 @@ public class OrderService {
     /* ================================================================ loading slips */
 
     private void issueSlips(OrderView o) {
-        int seq = 1;
+        int seq = jdbc.sql("SELECT coalesce(max(truck_seq),0)+1 FROM sales.loading_slips WHERE order_id=:id").param("id",o.id()).query(Integer.class).single();
         for (Sales.LineView l : lines(o.id())) {
             if (!"PRODUCT".equals(l.kind()) || l.perTruck() == null) {
                 continue;
             }
             BigDecimal left = l.quantity();
+            int loadIndex=1;
             while (left.signum() > 0) {
                 BigDecimal q = left.min(l.perTruck());
+                var selected=truckPlans.forLoad(o.id(),o.customerId(),l.sku(),loadIndex++,l.uom(),pricing.tonnes(l.sku(),q,l.uom()));
                 UUID slipId = Ids.newId();
                 jdbc.sql("""
                         INSERT INTO sales.loading_slips (id, slip_no, token, order_id, truck_seq, sku, quantity, uom, tonnes, loading_point)
@@ -674,6 +795,11 @@ public class OrderService {
                         """).param("id", slipId).param("no", numbers.next("LS", clock.today().getYear())).param("tok", token())
                         .param("o", o.id()).param("seq", seq++).param("sku", l.sku()).param("q", q).param("u", l.uom())
                         .param("t", pricing.tonnes(l.sku(), q, l.uom())).param("p", o.loadingPoint()).update();
+                if(selected!=null){
+                    jdbc.sql("UPDATE sales.loading_slips SET truck_id=:t,vehicle_reg=:r,driver_name=:d,driver_phone=:p WHERE id=:id")
+                        .param("t",selected.id()).param("r",selected.vehicleReg()).param("d",selected.driverName()).param("p",selected.driverPhone()).param("id",slipId).update();
+                    notices.driverSlip(o,slipId);
+                }
                 slipChanged(slipId);
                 left = left.subtract(q);
             }

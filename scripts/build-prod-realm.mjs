@@ -25,6 +25,7 @@ const SECRETS = {
   "finance-web": "FINANCE_WEB_CLIENT_SECRET",
   "finance-admin": "FINANCE_ADMIN_CLIENT_SECRET",
   "finance-api": "FINANCE_API_CLIENT_SECRET",
+  "weighbridge-service": "WEIGHBRIDGE_CLIENT_SECRET",
   "inventory-service": "INVENTORY_CLIENT_SECRET",
   "sales-service": "SALES_CLIENT_SECRET",
   "payments-service": "PAYMENTS_CLIENT_SECRET",

@@ -21,8 +21,8 @@ public final class Sales {
             Map.entry("RETURNED", Set.of("SUBMITTED", "CANCELLED")),
             Map.entry("APPROVED", Set.of("CONFIRMED", "CREDIT_HOLD", "CANCELLED")),
             Map.entry("CREDIT_HOLD", Set.of("CONFIRMED", "CREDIT_HOLD", "SUBMITTED", "CANCELLED")),
-            Map.entry("CONFIRMED", Set.of("LOADING", "SUBMITTED", "CANCELLED", "DISPATCHED")),
-            Map.entry("LOADING", Set.of("DISPATCHED")),
+            Map.entry("CONFIRMED", Set.of("CREDIT_HOLD", "LOADING", "SUBMITTED", "CANCELLED", "DISPATCHED")),
+            Map.entry("LOADING", Set.of("DISPATCHED", "CREDIT_HOLD", "CANCELLED")),
             Map.entry("DISPATCHED", Set.of("DELIVERED")),
             Map.entry("DELIVERED", Set.of("CLOSED")),
             Map.entry("CLOSED", Set.of()),
@@ -71,17 +71,18 @@ public final class Sales {
     }
 
     public record NoticeView(UUID id, BigDecimal amount, String method, String reference, LocalDate paidOn, String status,
-                      String raisedName, boolean hasSlip, OffsetDateTime createdAt) {
+                      String raisedName, boolean hasSlip, OffsetDateTime createdAt, UUID receiptId, String receiptNo, BigDecimal verifiedAmount, String checkNote) {
     }
 
     public record OrderDetail(OrderView order, List<LineView> lines, List<SlipView> slips, List<EventView> events,
                        List<Check> checks, List<Map<String, Object>> invoices, List<ClaimView> claims, List<NoticeView> notices,
-                       Actions can) {
+                       Actions can, List<OrderTruckPlans.PlannedTruck> plannedTrucks) {
     }
 
     /** What the person looking at an order may do with it now. */
     public record Actions(boolean edit, boolean submit, boolean approve, boolean cancel, boolean recheck, boolean confirmReceipt,
-                   boolean claim, boolean assignTrucks, boolean reschedule, boolean payNotice, boolean askOverride) {
+                   boolean claim, boolean assignTrucks, boolean reschedule, boolean payNotice, boolean askOverride,
+                   boolean sendForLoading, boolean markLoaded) {
     }
 
     /* ------------------------------------------------------------ inputs */
@@ -90,7 +91,8 @@ public final class Sales {
     }
 
     public record OrderInput(UUID customerId, List<LineInput> lines, String collection, UUID siteId, LocalDate requestedDate,
-                      String paymentMethod, String notes, Boolean submit) {
+                      String paymentMethod, String notes, Boolean submit, List<OrderTruckPlans.Selection> plannedTrucks) {
+        public OrderInput(UUID customerId,List<LineInput> lines,String collection,UUID siteId,LocalDate requestedDate,String paymentMethod,String notes,Boolean submit){this(customerId,lines,collection,siteId,requestedDate,paymentMethod,notes,submit,null);}
     }
 
     public record DecisionInput(String note, LocalDate scheduledDate, Integer loadingPoint) {

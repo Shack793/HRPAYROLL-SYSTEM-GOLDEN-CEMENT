@@ -133,3 +133,26 @@ Finance also consumes `payment.confirmed` from the exchange `payments.events` (q
 2. Get a token for your client as shown above.
 3. Make your call, then look at the result in the finance app (http://localhost:3000): unbilled deliveries, receipts, credit desk.
 4. Every call is in the audit trail (**Administration → Audit trail**), with your client id.
+
+## Weighbridge and site operations
+
+The source-scoped cement ticket inbox, supplier/company trip API, provisional/confirmed material receipts, supervisor approvals, checked gate exits and persistent on-site polling outbox are documented in [weighbridge.md](weighbridge.md). Explicit movement classification prevents raw-material receipts from entering sales billing. Existing loading-slip weigh-in/loaded/weigh-out calls remain supported.
+
+## The order flow, from order to delivery
+
+1. **The distributor orders** in the portal (or their sales officer takes it). A pro-forma invoice is issued at once.
+2. **The distributor pays and reports it**; the cashier verifies the payment and posts the receipt.
+3. **The sales manager approves** the order. With credit or cleared funds in place it is `CONFIRMED` and one loading slip is issued per truck.
+4. **The sales officer sends it for loading** (`POST /api/v1/sales/orders/{id}/send-for-loading`) once every slip has a truck. The order is `LOADING` and the gate admits its trucks from now on.
+5. **The sales officer marks it loaded** (`POST /api/v1/sales/orders/{id}/mark-loaded`). Every remaining truck leaves for delivery and is billed; the order is `DISPATCHED`.
+6. **The distributor confirms receipt** in the portal. The order is `DELIVERED`.
+
+For the weighbridge this means a slip for an order that is still `CONFIRMED` is refused at weigh-in with `NOT_SENT_FOR_LOADING`, and a cement ticket for it is kept as `AWAITING_RELEASE`; retry it once sales sends the order. Trucks already weighed in or out keep their measured weights when the officer marks the order loaded.
+
+## Distributor order payments
+
+Automatic order pro-formas, cashier verification/receipt posting, payment reservations and dispatch settlement are documented in [order-payment-flow.md](order-payment-flow.md). A distributor payment notice is not proof of received funds.
+
+## Transaction table ordering
+
+Transaction lists default to newest recorded entries first, with stable identifier tie-breakers applied before server pagination. Invoice lists use issue time with creation time as the draft fallback. Statement and account-activity balances are calculated in chronological order, then their on-screen transaction rows are displayed newest first. Allocation rules, background processing, document line order and chronological charts retain their operational ordering.

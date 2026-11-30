@@ -8,9 +8,14 @@ on:
   pull_request:
   schedule:
     - cron: "30 1 * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+env:
+  # One Trivy version for every scan (0.67.0's release was withdrawn).
+  TRIVY_VERSION: "0.76.2"
 
 jobs:
   secrets:
@@ -55,14 +60,11 @@ jobs:
         env:
           NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
         run: ./mvnw -B -ntp org.owasp:dependency-check-maven:check -DfailBuildOnCVSS=9 -DnvdApiKey="$NVD_API_KEY" -Dformats=HTML,SARIF
-      - name: Trivy filesystem scan
-        uses: aquasecurity/trivy-action@0.33.1
-        with:
-          scan-type: fs
-          scan-ref: .
-          severity: CRITICAL,HIGH
-          ignore-unfixed: true
-          exit-code: "1"
+      # The Trivy image, not the action: the action's old version tags were removed, which broke this job.
+      - name: Trivy filesystem scan (fails on fixable critical and high)
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src aquasec/trivy:${{ env.TRIVY_VERSION }} fs \
+            --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 .
       - uses: actions/upload-artifact@v5
         if: always()
         with: { name: dependency-check, path: apps/finance-api/target/dependency-check-report.*, if-no-files-found: ignore }
@@ -80,9 +82,11 @@ jobs:
       - name: Scan (fails on fixable critical and high)
         run: |
           for image in finance-api finance-web keycloak; do
-            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.67.0 image \
-              --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 "golden-cement/$image"
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:${{ env.TRIVY_VERSION }} image \
+              --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 "golden-cement/$image" || failed="$failed $image"
           done
+          # Every image is scanned before the job fails, so one report shows all of them.
+          if [ -n "$failed" ]; then echo "::error::Fixable critical or high vulnerabilities in:$failed"; exit 1; fi
 
   sbom:
     name: Software bill of materials

@@ -120,7 +120,7 @@ public class NotificationService implements NotificationsApi {
         List<OutboxItem> items = jdbc.sql("""
                 SELECT id, channel, recipient, subject, body, related_type, related_id, status, attempts, last_error,
                        created_at, sent_at FROM notifications.outbox WHERE (CAST(:s AS text) IS NULL OR status = :s)
-                ORDER BY created_at DESC LIMIT :limit OFFSET :offset
+                ORDER BY created_at DESC, id DESC LIMIT :limit OFFSET :offset
                 """).param("s", status).param("limit", PageResult.limit(size)).param("offset", PageResult.offset(page, size))
                 .query(OutboxItem.class).list();
         return new PageResult<>(items, page == null ? 0 : page, PageResult.limit(size), total);

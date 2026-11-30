@@ -1,5 +1,6 @@
 import {expect,test,type Page} from '@playwright/test';
-async function login(page:Page,user:string){await page.goto('/api/auth/login?returnTo=/sales/intelligence');await page.locator('#username').fill(user);await page.locator('#password').fill(process.env.E2E_PASSWORD??'Cement@2026!');await page.locator('#kc-login').click();}
+import { financePath } from '../src/lib/paths';
+async function login(page:Page,user:string){await page.goto(financePath('/api/auth/login?returnTo=/sales/intelligence'));await page.locator('#username').fill(user);await page.locator('#password').fill(process.env.E2E_PASSWORD??'Cement@2026!');await page.locator('#kc-login').click();}
 for(const user of ['salesmanager','salesofficer'])test(`${user} intelligence sections, role actions and responsive layout`,async({page})=>{
  test.setTimeout(120000);const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.url().includes('/api/bff/')&&r.status()>=500)errors.push(r.url());});
  await login(page,user);await expect(page.getByRole('heading',{name:'Sales intelligence',exact:true})).toBeVisible();

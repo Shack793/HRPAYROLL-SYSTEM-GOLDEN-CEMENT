@@ -65,7 +65,11 @@ public enum Permission {
     /** Draft bills of quantities. */
     BOQ_EDIT,
     /** Approve plant exceptions; never one's own request. */
-    OPERATIONS_APPROVE;
+    OPERATIONS_APPROVE,
+    WEIGHBRIDGE_VIEW,
+    WEIGHBRIDGE_APPROVE,
+    WAREHOUSE_RECEIVE,
+    WEIGHBRIDGE_GATE;
 
     public String authority() {
         return "PERM_" + name();

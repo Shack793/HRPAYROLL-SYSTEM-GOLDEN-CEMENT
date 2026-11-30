@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test';
+import { financePath } from '../src/lib/paths';
 
 test('distributor home loads its order summary without server errors', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.goto('/api/auth/login?returnTo=/portal');
+  await page.goto(financePath('/api/auth/login?returnTo=/portal'));
   await page.locator('#username').fill('portal');
   await page.locator('#password').fill(process.env.E2E_PASSWORD ?? 'Cement@2026!');
   const homeResponse = page.waitForResponse(response => response.url().includes('/api/bff/api/v1/portal/home'));

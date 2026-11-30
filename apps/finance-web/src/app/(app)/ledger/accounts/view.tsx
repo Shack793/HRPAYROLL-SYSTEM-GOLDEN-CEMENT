@@ -82,7 +82,7 @@ function ActivitySheet({ code, onClose, onEdit, account }: { code: string | null
               ))}
             </div>
             {lines.length > 2 ? <div className="rounded-xl border border-border bg-surface p-4"><Sparkline data={lines.map((l) => toNumber(l.balance))} labels={lines.map((l) => `${date(l.entryDate)} ${l.entryNo}`)} format={(v) => money(v)} height={64} /></div> : null}
-            <MiniTable rows={lines} empty="No postings in this range." cols={[
+            <MiniTable rows={[...lines].reverse()} empty="No postings in this range." cols={[
               { h: "Date", c: (l) => <span className="text-muted">{date(l.entryDate)}</span> },
               { h: "Entry", c: (l) => <Link textOnly href={`/ledger/journals?open=${l.entryId}`} className="font-mono text-[12px] text-accent hover:underline">{l.entryNo}</Link> },
               { h: "Detail", c: (l) => <div className="max-w-[300px]"><p className="truncate">{l.memo}</p><p className="truncate text-[11.5px] text-faint">{l.customerName ?? l.supplierName ?? humanize(l.sourceType)}</p></div> },

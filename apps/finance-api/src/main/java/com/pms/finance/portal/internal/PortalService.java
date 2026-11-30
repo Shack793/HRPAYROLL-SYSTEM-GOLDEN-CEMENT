@@ -46,9 +46,10 @@ public class PortalService {
     private final AuditService audit;
     private final FinanceClock clock;
     private final FinanceProperties properties;
+    private final com.pms.finance.creditcontrol.CreditControlApi creditControl;
 
     public PortalService(JdbcClient jdbc, CustomersApi customers, ReceivablesApi receivables, StatementsApi statements,
-                         DocumentsApi documents, AuditService audit, FinanceClock clock, FinanceProperties properties) {
+                         DocumentsApi documents, AuditService audit, FinanceClock clock, FinanceProperties properties, com.pms.finance.creditcontrol.CreditControlApi creditControl) {
         this.jdbc = jdbc;
         this.customers = customers;
         this.receivables = receivables;
@@ -57,6 +58,7 @@ public class PortalService {
         this.audit = audit;
         this.clock = clock;
         this.properties = properties;
+        this.creditControl=creditControl;
     }
 
     public Object statement(UUID customerId, java.time.LocalDate from, java.time.LocalDate to) {
@@ -93,7 +95,10 @@ public class PortalService {
         BigDecimal credit = receivables.depositBalance(customerId);
         bal.put("credit", credit);
         bal.put("creditLimit", c.creditLimit());
-        bal.put("available", "ACCOUNT".equals(c.accountType()) ? c.creditLimit().subtract((BigDecimal) bal.get("owed")) : credit);
+        var position=creditControl.position(customerId);
+        bal.put("available",position.available());
+        bal.put("reserved",position.reserved());
+        bal.put("exposure",position.exposure());
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("customer", Map.of("id", c.id(), "code", c.code(), "name", c.name(), "accountType", c.accountType(),
                 "termsDays", c.termsDays()));
@@ -115,7 +120,7 @@ public class PortalService {
                        total - paid_total - credited_total - written_off_total AS balance, status, order_ref, document_id
                 FROM billing.invoices WHERE customer_id = :c AND invoice_no IS NOT NULL AND status NOT IN ('DRAFT','DISCARDED')
                   AND (CAST(:s AS text) IS NULL OR status = :s OR (:s = 'OPEN' AND status IN ('ISSUED','PART_PAID')))
-                ORDER BY invoice_date DESC, invoice_no DESC LIMIT 500
+                ORDER BY coalesce(issued_at,created_at) DESC, id DESC LIMIT 500
                 """).param("c", customerId).param("s", status).query().listOfRows();
     }
 
@@ -135,7 +140,7 @@ public class PortalService {
                 .query().listOfRows());
         out.put("payments", jdbc.sql("""
                 SELECT r.receipt_no, r.received_at, r.method, a.amount FROM receivables.allocations a
-                LEFT JOIN receivables.receipts r ON r.id = a.receipt_id WHERE a.invoice_id = :id AND a.reversed_at IS NULL ORDER BY a.created_at
+                LEFT JOIN receivables.receipts r ON r.id = a.receipt_id WHERE a.invoice_id = :id AND a.reversed_at IS NULL ORDER BY a.created_at DESC, a.id DESC
                 """).param("id", invoiceId).query().listOfRows());
         return out;
     }
@@ -143,7 +148,7 @@ public class PortalService {
     public List<Map<String, Object>> receipts(UUID customerId) {
         return jdbc.sql("""
                 SELECT id, receipt_no, received_at, method, amount, wht_amount, vat_withheld_amount, settled_amount, reference, status, document_id
-                FROM receivables.receipts WHERE customer_id = :c ORDER BY received_at DESC LIMIT 500
+                FROM receivables.receipts WHERE customer_id = :c ORDER BY created_at DESC, id DESC LIMIT 500
                 """).param("c", customerId).query().listOfRows();
     }
 

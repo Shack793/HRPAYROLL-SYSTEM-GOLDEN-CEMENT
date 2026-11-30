@@ -13,7 +13,7 @@ import { type OrderView, qty, shortDay, type SlipView, truckCount } from "@/lib/
 
 type Day = {
   today: string; name: string;
-  kpis: { distributors: number; month_tonnes: string; month_value: string; month_target: string | null; waiting: number; credit_holds: number; follow_ups: number };
+  kpis: { distributors: number; month_tonnes: string; month_value: string; month_target: string | null; waiting: number; credit_holds: number; to_send: number; loading: number; follow_ups: number };
   needsYou: OrderView[];
   loadingToday: SlipView[];
   followUps: { id: string; customer_id: string; customer_name: string; kind: string; note: string; due_on: string | null }[];
@@ -61,7 +61,7 @@ export default function MyDay() {
         <p className="mb-5 rounded-xl border border-border bg-surface-2 px-4 py-3 text-[13px] text-muted">You'll stand in for the sales manager from {date(nextStandIn.from_date)} to {date(nextStandIn.until_date)}.</p>
       ) : null}
 
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <div className="premium-card flex items-center gap-4 rounded-xl border border-border bg-surface p-5 shadow-card">
           <Ring value={Math.min(100, pct)} size={70} tone={pct >= 100 ? "good" : pct >= 70 ? "accent" : "warn"}><span className="text-[14px] font-semibold tabular">{target ? `${pct}%` : "—"}</span></Ring>
           <div><p className="text-[12.5px] font-medium text-muted">Your month</p><p className="text-[21px] font-semibold tabular text-ink">{toNumber(k.month_tonnes).toLocaleString("en-GH", { maximumFractionDigits: 0 })} t</p>
@@ -69,13 +69,14 @@ export default function MyDay() {
         </div>
         <Kpi icon={<ClipboardCheck />} label="With the sales manager" value={k.waiting} sub="Your distributors' orders" href="/sales/orders?status=SUBMITTED" />
         <Kpi icon={<HandCoins />} label="Waiting for payment" value={k.credit_holds} sub="Approved, money not in yet" tone={k.credit_holds ? "bad" : undefined} href="/sales/orders?status=CREDIT_HOLD" />
+        <Kpi icon={<Truck />} label="To send for loading" value={k.to_send} sub={k.loading ? `${k.loading} sent: mark loaded when done` : "Confirmed orders"} tone={k.to_send ? "warn" : undefined} href="/sales/orders?status=CONFIRMED" />
         <Kpi icon={<CalendarCheck />} label="Follow-ups due" value={k.follow_ups} sub="Calls and visits you planned" tone={k.follow_ups ? "warn" : undefined} />
       </div>
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <div className="grid gap-6">
           <Card>
-            <CardHeader title="Needs you" description="Payment to chase, orders sent back, trucks to add" />
+            <CardHeader title="Needs you" description="Payment to chase, orders sent back, orders to send for loading or mark loaded" />
             {!data.needsYou.length ? <EmptyState icon={<Check />} title="All clear" description="Nothing is waiting on you right now." className="py-10" /> : (
               <ul className="divide-y divide-border border-t border-border">
                 {data.needsYou.map((o) => (
@@ -83,7 +84,7 @@ export default function MyDay() {
                     <Link href={`/sales/orders/${o.id}`} className="flex flex-wrap items-center gap-3 px-5 py-3.5 hover:bg-surface-2">
                       <div className="min-w-0 flex-1">
                         <p className="truncate font-medium text-fg">{o.customerName}</p>
-                        <p className="truncate text-[12.5px] text-muted">{o.status === "CREDIT_HOLD" ? o.creditMessage : o.status === "RETURNED" ? o.decisionNote : o.status === "DRAFT" ? "Your draft: finish and send it" : `Add trucks for ${shortDay(o.scheduledDate)}`}</p>
+                        <p className="truncate text-[12.5px] text-muted">{o.status === "CREDIT_HOLD" ? o.creditMessage : o.status === "RETURNED" ? o.decisionNote : o.status === "DRAFT" ? "Your draft: finish and send it" : o.status === "CONFIRMED" ? `Send for loading · ${shortDay(o.scheduledDate)}` : o.status === "LOADING" ? "Mark as loaded once the trucks are loaded" : `Add trucks for ${shortDay(o.scheduledDate)}`}</p>
                       </div>
                       <span className="text-right"><OrderBadge status={o.status} /><span className="mt-1 block font-mono text-[11.5px] text-faint">{o.orderNo} · {compactMoney(o.total)}</span></span>
                     </Link>

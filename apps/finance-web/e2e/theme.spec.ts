@@ -35,7 +35,7 @@ test("theme choice follows device initially, persists, syncs tabs and supports k
   await page.reload();
   await expect(page.getByRole("button", { name: "Use light mode" })).toHaveAttribute("aria-pressed", "true");
   const other = await context.newPage();
-  await other.goto("/settings");
+  await other.goto(financePath("/settings"));
   await other.waitForLoadState("networkidle");
   await other.getByRole("button", { name: "Use dark mode" }).click();
   await expect(page.locator("html")).toHaveClass(/dark/);

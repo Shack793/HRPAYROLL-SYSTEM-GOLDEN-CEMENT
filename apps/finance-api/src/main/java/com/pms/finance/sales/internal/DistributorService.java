@@ -54,9 +54,10 @@ public class DistributorService {
     private final AuditService audit;
     private final FinanceClock clock;
     private final SalesNotices notices;
+    private final OrderPaymentVerification paymentVerification;
 
     public DistributorService(JdbcClient jdbc, SalesAccess access, OrderService orders, CustomersApi customers, CreditControlApi credit,
-                              StaffApi staff, NumberSeries numbers, AuditService audit, FinanceClock clock, SalesNotices notices) {
+                              StaffApi staff, NumberSeries numbers, AuditService audit, FinanceClock clock, SalesNotices notices, OrderPaymentVerification paymentVerification) {
         this.jdbc = jdbc;
         this.access = access;
         this.orders = orders;
@@ -67,6 +68,7 @@ public class DistributorService {
         this.audit = audit;
         this.clock = clock;
         this.notices = notices;
+        this.paymentVerification = paymentVerification;
     }
 
     /* ================================================================ distributors, for sales staff */
@@ -106,7 +108,7 @@ public class DistributorService {
         out.put("trucks", trucks(customerId));
         out.put("team", teamOf(customerId));
         out.put("activities", activities(customerId));
-        out.put("orders", jdbc.sql(OrderService.SELECT + " WHERE o.customer_id = :c ORDER BY o.created_at DESC LIMIT 20")
+        out.put("orders", jdbc.sql(OrderService.SELECT + " WHERE o.customer_id = :c ORDER BY o.created_at DESC, o.id DESC LIMIT 20")
                 .param("c", customerId).query(OrderView.class).list());
         out.put("monthly", jdbc.sql("""
                 SELECT to_char(date_trunc('month', coalesce(scheduled_date, requested_date)), 'YYYY-MM') AS month,
@@ -485,7 +487,7 @@ public class DistributorService {
         return jdbc.sql(OrderReads.CLAIM_SELECT + """
                  WHERE (CAST(:s AS text) IS NULL OR k.status = :s)
                    AND (NOT :mine OR EXISTS (SELECT 1 FROM sales.assignments a WHERE a.customer_id = o.customer_id AND a.officer_id = :me))
-                 ORDER BY (k.status = 'OPEN') DESC, k.created_at DESC LIMIT 300""")
+                 ORDER BY k.created_at DESC, k.id DESC LIMIT 300""")
                 .param("s", blank(status) == null || "ALL".equalsIgnoreCase(status) ? null : status.toUpperCase(Locale.ROOT))
                 .param("mine", mine).param("me", access.user().id()).query(ClaimView.class).list();
     }
@@ -610,14 +612,17 @@ public class DistributorService {
             throw NotFoundException.of("Order", orderId);
         }
         access.requirePortal(SalesAccess.PAYING, "tell us about payments");
-        if (in.amount() == null || in.amount().signum() <= 0) {
+        if (!Set.of("SUBMITTED","APPROVED","CREDIT_HOLD","CONFIRMED","LOADING").contains(o.status()) || "CREDIT".equals(o.paymentMethod())) {
+            throw new BusinessRuleException("PAYMENT_NOT_ALLOWED", "Payment notices are accepted only for active orders using an upfront payment method.");
+        }
+        if (in.amount() == null || in.amount().signum() <= 0 || in.amount().scale()>2 || in.amount().precision()-in.amount().scale()>17) {
             throw new BusinessRuleException("AMOUNT_REQUIRED", "Enter the amount paid.");
         }
         String method = Objects.toString(in.method(), "").toUpperCase(Locale.ROOT);
         if (!Set.of("BANK_TRANSFER", "BANK_DEPOSIT", "MOMO").contains(method)) {
             throw new BusinessRuleException("BAD_METHOD", "Choose bank transfer, bank deposit or mobile money.");
         }
-        if (blank(in.reference()) == null) {
+        if (blank(in.reference()) == null || in.reference().length()>200) {
             throw new BusinessRuleException("REFERENCE_REQUIRED", "Enter the bank or mobile money reference.");
         }
         LocalDate paid = in.paidOn() == null ? clock.today() : in.paidOn();
@@ -627,15 +632,24 @@ public class DistributorService {
         if (slip != null && slip.length > 0) {
             checkFile(contentType, slip);
         }
+        String key=OrderPaymentVerification.referenceKey(method,in.reference());
+        OrderPaymentVerification.lockReference(jdbc,key);
+        var duplicate=jdbc.sql("SELECT id,order_id,amount,paid_on,status FROM sales.payment_notices WHERE reference_key=:key AND status<>'NOT_FOUND' ORDER BY created_at DESC LIMIT 1").param("key",key).query(new org.springframework.jdbc.core.ColumnMapRowMapper()).optional();
+        if(duplicate.isPresent()){
+            var existing=duplicate.get();
+            if(!orderId.equals(existing.get("order_id"))||in.amount().compareTo((BigDecimal)existing.get("amount"))!=0||!paid.equals(((java.sql.Date)existing.get("paid_on")).toLocalDate()))
+                throw new BusinessRuleException("PAYMENT_REFERENCE_IN_USE","This payment reference is already reported. Check the existing notice instead of submitting it again.");
+            return Map.of("id",existing.get("id"),"status",existing.get("status"));
+        }
         UUID id = Ids.newId();
         CurrentUser u = access.user();
         jdbc.sql("""
-                INSERT INTO sales.payment_notices (id, order_id, amount, method, reference, paid_on, slip_name, slip_type, slip_bytes, raised_by, raised_name)
-                VALUES (:id, :o, :a, :m, :r, :p, :fn, :ft, :fb, :by, :name)
+                INSERT INTO sales.payment_notices (id, order_id, amount, method, reference, paid_on, slip_name, slip_type, slip_bytes, raised_by, raised_name, reference_key)
+                VALUES (:id, :o, :a, :m, :r, :p, :fn, :ft, :fb, :by, :name, :key)
                 """).param("id", id).param("o", orderId).param("a", in.amount()).param("m", method).param("r", in.reference().trim())
                 .param("p", paid).param("fn", slip == null || slip.length == 0 ? null : safeName(filename))
                 .param("ft", slip == null || slip.length == 0 ? null : contentType).param("fb", slip == null || slip.length == 0 ? null : slip)
-                .param("by", u.id()).param("name", u.label()).update();
+                .param("by", u.id()).param("name", u.label()).param("key",key).update();
         orders.event(orderId, "PAYMENT_NOTICE", o.status(), o.status(), "Paid GHS " + SalesNotices.money(in.amount()) + " by "
                 + method.toLowerCase(Locale.ROOT).replace('_', ' ') + " (ref " + in.reference().trim() + ")", Map.of("amount", in.amount()));
         notices.paymentNotice(o, in.amount(), method, in.reference().trim());
@@ -650,28 +664,17 @@ public class DistributorService {
         }
         return jdbc.sql("""
                 SELECT n.id, n.order_id, o.order_no, c.id AS customer_id, c.name AS customer_name, c.code AS customer_code, n.amount,
-                       n.method, n.reference, n.paid_on, n.status, n.raised_name, n.slip_bytes IS NOT NULL AS has_slip, n.created_at
+                       n.method, n.reference, n.paid_on, CASE WHEN r.status='REVERSED' THEN 'REVERSED' ELSE n.status END AS status, n.raised_name, n.slip_bytes IS NOT NULL AS has_slip, n.created_at,
+                       n.receipt_id,n.verified_amount,n.checked_name,n.checked_at,n.check_note,r.receipt_no
                 FROM sales.payment_notices n JOIN sales.orders o ON o.id = n.order_id JOIN customers.customers c ON c.id = o.customer_id
-                WHERE (CAST(:s AS text) IS NULL OR n.status = :s) ORDER BY n.created_at DESC LIMIT 300
-                """).param("s", blank(status) == null || "ALL".equalsIgnoreCase(status) ? null : status.toUpperCase(Locale.ROOT))
+                LEFT JOIN receivables.receipts r ON r.id=n.receipt_id
+                WHERE (CAST(:s AS text) IS NULL OR (CASE WHEN r.status='REVERSED' THEN 'REVERSED' ELSE n.status END) = :s)
+                  AND (NOT :mine OR EXISTS (SELECT 1 FROM sales.assignments a WHERE a.customer_id=o.customer_id AND a.officer_id=:me)) ORDER BY n.created_at DESC, n.id DESC LIMIT 300
+                """).param("s", blank(status) == null || "ALL".equalsIgnoreCase(status) ? null : status.toUpperCase(Locale.ROOT)).param("mine",!access.user().has(Permission.RECEIPTS_RECORD)&&!access.canDecide()).param("me",access.user().id())
                 .query().listOfRows();
     }
 
-    public Map<String, Object> markNotice(UUID id, String status) {
-        if (!access.user().has(Permission.RECEIPTS_RECORD)) {
-            throw new BusinessRuleException("FORBIDDEN", "Only cashiers confirm payments.");
-        }
-        String s = Objects.toString(status, "").toUpperCase(Locale.ROOT);
-        if (!Set.of("CONFIRMED", "NOT_FOUND").contains(s)) {
-            throw new BusinessRuleException("BAD_STATUS", "Mark it found (confirmed) or not found.");
-        }
-        UUID orderId = jdbc.sql("UPDATE sales.payment_notices SET status = :s WHERE id = :id RETURNING order_id").param("s", s).param("id", id)
-                .query(UUID.class).optional().orElseThrow(() -> NotFoundException.of("Payment notice", id));
-        OrderView o = orders.get(orderId);
-        orders.event(orderId, "PAYMENT_" + s, o.status(), o.status(), "CONFIRMED".equals(s) ? "Accounts found the payment" : "Accounts could not find the payment", Map.of());
-        audit.record("sales.payment_notice", "payment_notice", id, Map.of("status", "NEW"), Map.of("status", s));
-        return Map.of("id", id, "status", s);
-    }
+    public Map<String,Object> markNotice(UUID id,OrderPaymentVerification.Decision in){return paymentVerification.decide(id,in);}
 
     @Transactional(readOnly = true)
     public NamedFile noticeSlip(UUID id) {
@@ -705,7 +708,7 @@ public class DistributorService {
         boolean mine = !access.canDecide();
         return jdbc.sql(APP_SELECT + """
                  WHERE (CAST(:s AS text) IS NULL OR a.status = :s) AND (NOT :mine OR a.officer_id = :me)
-                 ORDER BY (a.status = 'SUBMITTED') DESC, a.updated_at DESC LIMIT 300""")
+                 ORDER BY a.created_at DESC, a.id DESC LIMIT 300""")
                 .param("s", blank(status) == null || "ALL".equalsIgnoreCase(status) ? null : status.toUpperCase(Locale.ROOT))
                 .param("mine", mine).param("me", access.user().id()).query().listOfRows();
     }

@@ -164,7 +164,7 @@ test("choosing a new password shows the rules as they are met", async ({ page, b
   await page.getByRole("button", { name: "Done" }).click();
   {
     const { context, page: them } = await fresh(browser);
-    await them.goto("/api/auth/login");
+    await them.goto(financePath("/api/auth/login"));
     await them.locator("#username").fill(username);
     await them.locator("#password").fill(temporary);
     await them.locator("#kc-login").click();

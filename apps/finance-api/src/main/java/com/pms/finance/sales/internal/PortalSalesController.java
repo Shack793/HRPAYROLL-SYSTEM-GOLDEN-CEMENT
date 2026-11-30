@@ -73,6 +73,9 @@ public class PortalSalesController {
         return reads.portalHome();
     }
 
+    @GetMapping("/proformas")
+    public List<OrderView> proformas(){return reads.proformas();}
+
     @GetMapping("/catalog")
     public List<CatalogItem> catalog() {
         return orders.catalog(access.portalCustomer());

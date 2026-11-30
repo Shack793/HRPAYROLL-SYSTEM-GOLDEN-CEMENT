@@ -1,8 +1,10 @@
 "use client";
 
-import { date, money, Sheet, Skeleton, StatusBadge, toNumber, tonnes } from "@pms/ui";
-import { FileText } from "lucide-react";
+import { Badge, Card, date, money, Sheet, Skeleton, StatusBadge, toNumber, tonnes } from "@pms/ui";
+import { ArrowUpRight, FileText } from "lucide-react";
 import * as React from "react";
+import Link from "next/link";
+import { type OrderView } from "@/lib/sales";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { type AccountInvoice, type AccountReceipt, type AccountStatement, type AccountSummary, AccountView } from "@/components/account-view";
 import { MiniTable } from "@/components/toolbar";
@@ -25,6 +27,7 @@ export default function PortalAccount() {
   const home = useApi<{ monthly: {month:string;tonnes:string;value:string}[] }>("/api/v1/portal/home");
   const summary = useApi<AccountSummary>("/api/v1/portal/summary");
   const invoices = useApi<AccountInvoice[]>("/api/v1/portal/invoices");
+  const proformas = useApi<OrderView[]>("/api/v1/portal/proformas",undefined,{refetchInterval:30_000});
   const receipts = useApi<AccountReceipt[]>("/api/v1/portal/receipts");
   const statement = useApi<AccountStatement>("/api/v1/portal/statement");
   const [open, setOpen] = React.useState<string | null>(null);
@@ -35,6 +38,14 @@ export default function PortalAccount() {
       <h1 className="mb-1 text-[24px] font-semibold">{summary.data.customer.name}</h1>
       <p className="mb-6 text-[13.5px] text-muted">Distributor {summary.data.customer.code} · invoices, payments and your statement</p>
       {home.data ? <div className="mb-6"><PortalInsights monthly={home.data.monthly} /></div> : null}
+      {tab === "invoices" ? <Card className="mb-6 p-5"><div className="mb-4 flex flex-wrap items-center justify-between gap-2"><h2 className="text-base font-semibold">Order pro-forma invoices</h2><Badge tone="accent" dot={false}>{proformas.data?.length ?? 0} orders</Badge></div>
+        {proformas.isLoading?<Skeleton className="h-24"/>:proformas.data?.length?<div className="max-h-[420px] overflow-auto"><MiniTable rows={proformas.data} cols={[
+          {h:"Order",c:o=><Link className="font-mono text-sm text-accent hover:underline" href={`/portal/orders/${o.id}`}>{o.orderNo}</Link>},
+          {h:"Total",right:true,c:o=>money(o.total)},
+          {h:"Status",c:o=><StatusBadge status={o.status}/>},
+          {h:"Documents",c:o=><div className="flex flex-wrap items-center gap-3"><a className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium text-accent hover:underline" href={financePath(`/api/bff/api/v1/portal/orders/${o.id}/pdf`)} target="_blank" rel="noopener"><FileText className="size-3.5"/>Pro-forma PDF</a><Link className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-muted hover:text-accent" href={`/portal/orders/${o.id}`}>View order<ArrowUpRight className="size-3.5"/></Link></div>},
+        ]}/></div>:<p className="text-sm text-muted">Your pro-forma invoice appears here when you submit an order.</p>}
+      </Card>:null}
       <AccountView showPurchasesChart={false} summary={summary.data} invoices={invoices.data ?? []} receipts={receipts.data ?? []} statement={statement.data}
         activeTab={tab} onTabChange={setTab} docBase={financePath("/api/bff/api/v1/portal/documents/")} statementPdf={financePath("/api/bff/api/v1/portal/statement.pdf")} onInvoice={setOpen} />
       <InvoiceDetail id={open} onClose={() => setOpen(null)} />

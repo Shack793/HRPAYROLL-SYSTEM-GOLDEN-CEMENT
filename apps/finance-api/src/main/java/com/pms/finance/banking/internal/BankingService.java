@@ -309,7 +309,7 @@ public class BankingService {
                 FROM banking.statement_imports i JOIN banking.bank_accounts b ON b.id = i.bank_account_id
                 LEFT JOIN banking.statement_lines l ON l.import_id = i.id
                 WHERE (CAST(:a AS uuid) IS NULL OR i.bank_account_id = :a)
-                GROUP BY i.id, b.name ORDER BY i.imported_at DESC LIMIT 100
+                GROUP BY i.id, b.name ORDER BY i.imported_at DESC, i.id DESC LIMIT 100
                 """).param("a", bankAccountId).query().listOfRows();
     }
 
@@ -349,7 +349,7 @@ public class BankingService {
                 SELECT l.id, l.import_id, l.line_date, l.description, l.reference, l.amount, l.direction, l.status, l.confidence,
                        l.match_reason, l.suggested_customer_id, c.name AS suggested_customer_name, l.suggested_invoice_id,
                        inv.invoice_no AS suggested_invoice_no, l.receipt_id, r.receipt_no, l.decided_name, l.decided_at
-                """ + base + where + " ORDER BY l.line_date DESC, l.amount DESC LIMIT :limit OFFSET :offset")
+                """ + base + where + " ORDER BY l.line_date DESC, l.id DESC LIMIT :limit OFFSET :offset")
                 .params(args).query().listOfRows();
         return new PageResult<>(items, page == null ? 0 : page, PageResult.limit(size), total);
     }
