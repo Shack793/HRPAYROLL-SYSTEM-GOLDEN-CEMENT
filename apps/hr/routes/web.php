@@ -132,12 +132,11 @@ use App\Http\Controllers\ShiftController;
 use App\Http\Controllers\TimeEntryController;
 use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\LoginHistoryController;
-use App\Http\Controllers\ModuleChooserController;
 use App\Http\Controllers\ChatGptController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
-Route::get('/', [ModuleChooserController::class, 'index'])->name('home');
+Route::get('/', \App\Http\Controllers\HomeController::class)->name('home');
 Route::get('/hr', fn () => redirect()->route(auth()->check() ? 'dashboard' : 'login'))->name('hr.entry');
 Route::get('/hr/landing', [LandingPageController::class, 'show'])->name('hr.landing');
 
@@ -345,7 +344,7 @@ Route::middleware(['auth', 'verified', 'setting'])->group(function () {
 
         // Users routes with granular permissions
         Route::middleware('permission:manage-users')->group(function () {
-            Route::get('users', [UserController::class, 'index'])->middleware('permission:manage-users')->name('users.index');
+            Route::get('users', [UserController::class, 'index'])->middleware(['sso.staff', 'permission:manage-users'])->name('users.index');
             Route::post('users', [UserController::class, 'store'])->middleware('permission:create-users')->name('users.store');
             Route::put('users/{user}', [UserController::class, 'update'])->middleware('permission:edit-users')->name('users.update');
             Route::patch('users/{user}', [UserController::class, 'update'])->middleware('permission:edit-users');

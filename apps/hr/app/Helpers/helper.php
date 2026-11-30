@@ -1443,15 +1443,21 @@ if (!function_exists('getCompanyId')) {
         if (!$user) {
             return null;
         }
-        if ($user->type === 'company' || $user->hasRole('company')) {
+        if ($user->type === 'company') {
             return $user->id;
         }
 
+        // A login with the company role that a company created (a shared-sign-in HR administrator)
+        // works inside that company, not as a company of its own.
         if ($user->created_by) {
-            return getCompanyId($user->created_by);
+            $companyId = getCompanyId($user->created_by);
+
+            if ($companyId) {
+                return $companyId;
+            }
         }
 
-        return null;
+        return $user->hasRole('company') ? $user->id : null;
     }
 }
 

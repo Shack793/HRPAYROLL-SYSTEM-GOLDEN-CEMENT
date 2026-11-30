@@ -5,18 +5,17 @@ namespace App\Services;
 class KeycloakToken
 {
     /**
-     * Realm and client roles from a Keycloak access token. The payload is read, not verified:
-     * the token arrived over TLS from the token endpoint moments ago.
+     * The claims of a JWT, read without verifying it (see roles()).
      *
-     * @return list<string>
+     * @return array<string, mixed>
      */
-    public static function roles(?string $accessToken): array
+    public static function claims(?string $jwt): array
     {
-        if (! is_string($accessToken) || $accessToken === '') {
+        if (! is_string($jwt) || $jwt === '') {
             return [];
         }
 
-        $parts = explode('.', $accessToken);
+        $parts = explode('.', $jwt);
         if (count($parts) < 2) {
             return [];
         }
@@ -25,14 +24,20 @@ class KeycloakToken
         $payload .= str_repeat('=', (4 - strlen($payload) % 4) % 4);
 
         $decoded = base64_decode($payload, true);
-        if ($decoded === false) {
-            return [];
-        }
+        $claims = $decoded === false ? null : json_decode($decoded, true);
 
-        $claims = json_decode($decoded, true);
-        if (! is_array($claims)) {
-            return [];
-        }
+        return is_array($claims) ? $claims : [];
+    }
+
+    /**
+     * Realm and client roles from a Keycloak access token. The payload is read, not verified:
+     * the token arrived over TLS from the token endpoint moments ago.
+     *
+     * @return list<string>
+     */
+    public static function roles(?string $accessToken): array
+    {
+        $claims = self::claims($accessToken);
 
         $roles = (array) ($claims['realm_access']['roles'] ?? []);
 

@@ -3,7 +3,8 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
-use App\Models\User;
+use App\Models\KeycloakSession;
+use App\Services\HrAccountSync;
 use App\Services\KeycloakToken;
 use App\Services\PortalRouter;
 use Illuminate\Http\RedirectResponse;
@@ -40,39 +41,45 @@ class KeycloakAuthController extends Controller
         $request->session()->put('keycloak.roles', $roles);
         $intent = $request->session()->pull('sso.intent');
 
-        $user = User::where('keycloak_subject', $subject)->first();
-        $active = $user !== null && $user->status !== 'inactive';
+        $idToken = (array) ($identity->accessTokenResponseBody ?? []);
+        $idClaims = KeycloakToken::claims($idToken['id_token'] ?? null);
+        $accessClaims = KeycloakToken::claims($identity->token);
+        $claims = array_merge((array) ($identity->user ?? []), $accessClaims, $idClaims);
+        $claims['email'] ??= $identity->email ?? null;
+        $claims['name'] ??= $identity->name ?? null;
+        $sid = $idClaims['sid'] ?? $accessClaims['sid'] ?? null;
 
-        if ($intent === 'portal') {
-            if ($active) {
+        $refusal = null;
+        $hasHrSession = false;
+
+        if (array_intersect($roles, PortalRouter::HR_ROLES) !== []) {
+            $user = HrAccountSync::resolve($subject, $claims);
+
+            if ($user === null) {
+                $refusal = __('This Keycloak account is not linked to an HR account. Contact an HR administrator.');
+            } elseif ($user->status === 'inactive') {
+                $refusal = __('This Keycloak account is not linked to an active HR account. Contact an HR administrator.');
+            } else {
+                HrAccountSync::syncRoles($user, $roles);
                 Auth::login($user);
                 $request->session()->regenerate();
+                $hasHrSession = true;
+
+                if (is_string($sid) && $sid !== '') {
+                    KeycloakSession::record($sid, $request->session()->getId(), $user->id);
+                }
             }
-
-            $matches = PortalRouter::matches($roles, $active ? $user : null);
-
-            if (count($matches) === 1) {
-                return redirect()->away($matches[0]['url']);
-            }
-
-            if (count($matches) > 1) {
-                return redirect()->route('home');
-            }
-
-            return redirect()->route('login')->withErrors([
-                'email' => __('This account has no access to HR, Finance or Plant. Contact an administrator.'),
-            ]);
         }
 
-        if (! $active) {
-            return redirect()->route('login')->withErrors([
-                'email' => __('This Keycloak account is not linked to an active HR account. Contact an HR administrator.'),
-            ]);
+        if ($refusal === null && PortalRouter::destination($roles, $hasHrSession) === null) {
+            $refusal = __('This account has no access to HR, Finance or Plant. Contact an administrator.');
         }
 
-        Auth::login($user);
-        $request->session()->regenerate();
+        if ($hasHrSession && $intent !== 'portal'
+            && PortalRouter::destination($roles, true)['key'] === 'hr') {
+            return redirect()->intended(route('dashboard', absolute: false));
+        }
 
-        return redirect()->intended(route('dashboard', absolute: false));
+        return PortalRouter::redirectFor($request, $refusal);
     }
 }

@@ -1,27 +1,13 @@
 <?php
 
 use App\Models\User;
-use Laravel\Socialite\Contracts\Provider;
-use Laravel\Socialite\Facades\Socialite;
-use Laravel\Socialite\Two\User as SocialiteUser;
-
-function mockKeycloakIdentity(string $subject): void
-{
-    $identity = Mockery::mock(SocialiteUser::class);
-    $identity->shouldReceive('getId')->once()->andReturn($subject);
-
-    $provider = Mockery::mock(Provider::class);
-    $provider->shouldReceive('enablePKCE')->once()->andReturnSelf();
-    $provider->shouldReceive('user')->once()->andReturn($identity);
-
-    Socialite::shouldReceive('driver')->with('keycloak')->andReturn($provider);
-}
+use Tests\Support\Keycloak;
 
 test('a linked active HR user can sign in with Keycloak', function () {
     $user = User::factory()->create();
     $user->keycloak_subject = 'keycloak-user-123';
     $user->save();
-    mockKeycloakIdentity('keycloak-user-123');
+    Keycloak::identity('keycloak-user-123', ['employee']);
 
     $this->get('/hr/sso/keycloak/callback')
         ->assertRedirect(route('dashboard', absolute: false));
@@ -29,8 +15,11 @@ test('a linked active HR user can sign in with Keycloak', function () {
     $this->assertAuthenticatedAs($user);
 });
 
-test('an unlinked Keycloak account cannot sign in to HR', function () {
-    mockKeycloakIdentity('unlinked-keycloak-user');
+test('an inactive linked HR user cannot sign in with Keycloak', function () {
+    $user = User::factory()->create(['status' => 'inactive']);
+    $user->keycloak_subject = 'inactive-keycloak-user';
+    $user->save();
+    Keycloak::identity('inactive-keycloak-user', ['employee']);
 
     $this->get('/hr/sso/keycloak/callback')
         ->assertRedirect(route('login', absolute: false))
@@ -39,15 +28,24 @@ test('an unlinked Keycloak account cannot sign in to HR', function () {
     $this->assertGuest();
 });
 
-test('an inactive linked HR user cannot sign in with Keycloak', function () {
-    $user = User::factory()->create(['status' => 'inactive']);
-    $user->keycloak_subject = 'inactive-keycloak-user';
+test('an account with no HR role gets no HR session and no workspace message when nothing else applies', function () {
+    $user = User::factory()->create();
+    $user->keycloak_subject = 'no-roles';
     $user->save();
-    mockKeycloakIdentity('inactive-keycloak-user');
+    Keycloak::identity('no-roles', []);
 
     $this->get('/hr/sso/keycloak/callback')
         ->assertRedirect(route('login', absolute: false))
         ->assertSessionHasErrors('email');
 
     $this->assertGuest();
+});
+
+test('a finance person without an HR role goes on to the Finance app with no HR session', function () {
+    Keycloak::identity('finance-only', ['cashier'], ['email' => 'cash@example.com', 'email_verified' => true]);
+
+    $this->get('/hr/sso/keycloak/callback')->assertRedirect('/finance');
+
+    $this->assertGuest();
+    $this->assertDatabaseMissing('users', ['email' => 'cash@example.com']);
 });
