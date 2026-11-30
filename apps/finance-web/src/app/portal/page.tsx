@@ -7,6 +7,7 @@ import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { type AccountInvoice, type AccountReceipt, type AccountStatement, type AccountSummary, AccountView } from "@/components/account-view";
 import { MiniTable } from "@/components/toolbar";
 import { useApi } from "@/lib/api";
+import { financePath } from "@/lib/paths";
 
 type PortalInvoice = {
   id: string; invoice_no: string; invoice_date: string; due_date: string; subtotal: string; tax_total: string; total: string; balance: string; status: string;
@@ -16,7 +17,7 @@ type PortalInvoice = {
   payments: { receipt_no?: string; amount: string; received_at?: string; kind?: string }[];
 };
 
-const doc = (id: string) => `/api/bff/api/v1/portal/documents/${id}`;
+const doc = (id: string) => financePath(`/api/bff/api/v1/portal/documents/${id}`);
 
 export default function PortalHome() {
   const [tab, setTab] = useQueryState("tab", parseAsStringLiteral(["invoices", "payments", "statement"] as const).withDefault("invoices"));
@@ -32,7 +33,7 @@ export default function PortalHome() {
       <h1 className="mb-1 text-[24px] font-semibold">{summary.data.customer.name}</h1>
       <p className="mb-6 text-[13.5px] text-muted">Customer {summary.data.customer.code}</p>
       <AccountView summary={summary.data} invoices={invoices.data ?? []} receipts={receipts.data ?? []} statement={statement.data}
-        activeTab={tab} onTabChange={setTab} docBase="/api/bff/api/v1/portal/documents/" statementPdf="/api/bff/api/v1/portal/statement.pdf" onInvoice={setOpen} />
+        activeTab={tab} onTabChange={setTab} docBase={financePath("/api/bff/api/v1/portal/documents/")} statementPdf={financePath("/api/bff/api/v1/portal/statement.pdf")} onInvoice={setOpen} />
       <InvoiceDetail id={open} onClose={() => setOpen(null)} />
     </>
   );

@@ -61,7 +61,7 @@ export default async function VerifyPage({ params }: { params: Promise<{ token: 
             </div>
           )}
         </div>
-        <p className="mt-5 text-center text-[12px] text-faint"><a href="/privacy" className="hover:text-accent hover:underline">How we use personal data</a></p>
+        <p className="mt-5 text-center text-[12px] text-faint"><a href="/finance/privacy" className="hover:text-accent hover:underline">How we use personal data</a></p>
       </div>
     </main>
   );

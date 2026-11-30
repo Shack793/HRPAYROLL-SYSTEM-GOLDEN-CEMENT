@@ -1,7 +1,23 @@
+import { financePath } from "../src/lib/paths";
 import { expect, test, type Page } from "@playwright/test";
 
+test("saved theme applies without a React script warning", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("console", message => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  page.on("pageerror", error => errors.push(error.message));
+  await page.addInitScript(() => localStorage.setItem("pms-theme", "dark"));
+  await page.goto(financePath("/signed-out?error=auth-unavailable"));
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  await expect.poll(() => page.evaluate(() => document.cookie.includes("pms-theme=dark"))).toBe(true);
+  await page.waitForLoadState("networkidle");
+  await page.waitForTimeout(250);
+  expect(errors.filter(error => error.includes("Encountered a script tag while rendering React component"))).toEqual([]);
+});
+
 async function signIn(page: Page, user: string, returnTo: string) {
-  await page.goto(`/api/auth/login?returnTo=${returnTo}`);
+  await page.goto(financePath(`/api/auth/login?returnTo=${returnTo}`));
   await page.locator("#username").fill(user);
   await page.locator("#password").fill(process.env.E2E_PASSWORD ?? "Cement@2026!");
   await page.locator("#kc-login").click();
@@ -80,11 +96,11 @@ test("light and dark palettes keep text, statuses and action labels readable", a
     const backgrounds = await page.locator(".premium-card").evaluateAll(elements => elements.map(element => getComputedStyle(element).backgroundColor));
     expect(new Set(backgrounds)).toEqual(new Set([mode === "dark" ? "rgb(19, 34, 26)" : "rgb(255, 255, 255)"]));
     await page.screenshot({ path: `/private/tmp/theme-${mode}-verified.png` });
-    await page.goto("/customers");
+    await page.goto(financePath("/customers"));
     await expect(page.locator("thead")).toBeVisible();
-    await page.goto("/customers?new=1");
+    await page.goto(financePath("/customers?new=1"));
     await expect(page.getByRole("dialog", { name: "Open a customer account" })).toBeVisible();
     await page.screenshot({ path: `/private/tmp/theme-${mode}-dialog.png` });
-    await page.goto("/settings");
+    await page.goto(financePath("/settings"));
   }
 });

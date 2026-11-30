@@ -1,3 +1,4 @@
+import { financePath } from "../src/lib/paths";
 import { expect, type Page, test } from "@playwright/test";
 
 /**
@@ -16,7 +17,7 @@ const STAFF_PAGES = [
 ];
 
 async function signIn(page: Page, username: string, returnTo = "/") {
-  await page.goto(`/api/auth/login?returnTo=${encodeURIComponent(returnTo)}`);
+  await page.goto(financePath(`/api/auth/login?returnTo=${encodeURIComponent(returnTo)}`));
   await page.locator("#username").fill(username);
   await page.locator("#password").fill(PASSWORD);
   await page.locator("#kc-login").click();
@@ -51,9 +52,9 @@ test("staff can open every screen without errors", async ({ page }) => {
     await expect(page.getByRole("heading", { name: "Command centre" })).toBeVisible();
     for (const path of STAFF_PAGES.filter(path => managerPages.has(path) === (username === "manager"))) {
       const before = problems.length;
-      await page.goto(path);
+      await page.goto(financePath(path));
       await settle(page);
-      await expect(page).toHaveURL(url => url.pathname === path);
+      await expect(page).toHaveURL(url => url.pathname === financePath(path));
       await expect(page.locator("h1").first()).toBeVisible();
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/staff${path.replace(/\//g, "_") || "_home"}.png`, fullPage: true });
       if (problems.length > before) problems.splice(before, 0, `--- on ${path}`);
@@ -66,7 +67,7 @@ test("detail panels and wizards open", async ({ page }) => {
   test.setTimeout(120_000);
   const problems = watch(page);
   await signIn(page, "officer");
-  await page.goto("/billing/invoices");
+  await page.goto(financePath("/billing/invoices"));
   await settle(page);
   await page.locator("tbody tr").first().click();
   await expect(page.getByRole("dialog")).toBeVisible();
@@ -74,20 +75,20 @@ test("detail panels and wizards open", async ({ page }) => {
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/detail_invoice.png` });
   await page.keyboard.press("Escape");
 
-  await page.goto("/customers");
+  await page.goto(financePath("/customers"));
   await settle(page);
   await page.locator("tbody tr").first().click();
   await page.waitForURL(/\/customers\/.+/);
   await settle(page);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/detail_customer.png`, fullPage: true });
 
-  await page.goto("/billing/runs?new=1");
+  await page.goto(financePath("/billing/runs?new=1"));
   await settle(page);
   await page.getByRole("button", { name: "Preview" }).click();
   await settle(page);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/wizard_run_preview.png` });
 
-  await page.goto("/receivables/receipts?new=1");
+  await page.goto(financePath("/receivables/receipts?new=1"));
   await settle(page);
   await expect(page.getByRole("dialog", { name: "Record a receipt" })).toBeVisible();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/dialog_receipt.png` });
@@ -101,7 +102,7 @@ test("a customer sees only the portal", async ({ page }) => {
   await settle(page);
   await expect(page.getByText("You owe")).toBeVisible();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/portal.png`, fullPage: true });
-  await page.goto("/billing/invoices");
+  await page.goto(financePath("/billing/invoices"));
   await expect(page).toHaveURL(/\/portal/);
   expect(problems, problems.join("\n")).toEqual([]);
 });

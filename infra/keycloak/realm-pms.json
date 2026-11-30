@@ -347,6 +347,44 @@
   },
   "clients": [
     {
+      "clientId": "hr-web",
+      "name": "Golden Cement HR & Payroll",
+      "description": "Laravel HR application; identities must be explicitly linked to existing HR users",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "hr-web-dev-secret",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "rootUrl": "http://localhost:8000",
+      "baseUrl": "/hr",
+      "redirectUris": [
+        "http://localhost:8000/hr/sso/keycloak/callback",
+        "http://localhost:8010/hr/sso/keycloak/callback",
+        "https://goldencementhrpayroll.jesghana.com/hr/sso/keycloak/callback"
+      ],
+      "webOrigins": [
+        "http://localhost:8000",
+        "http://localhost:8010",
+        "https://goldencementhrpayroll.jesghana.com"
+      ],
+      "protocol": "openid-connect",
+      "fullScopeAllowed": false,
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:8000/##http://localhost:8000##http://127.0.0.1:8000/##http://127.0.0.1:8000##http://localhost:8010/##http://localhost:8010##http://127.0.0.1:8010/##http://127.0.0.1:8010##https://goldencementhrpayroll.jesghana.com/##https://goldencementhrpayroll.jesghana.com"
+      },
+      "defaultClientScopes": [
+        "profile",
+        "email",
+        "web-origins",
+        "acr",
+        "basic"
+      ]
+    },
+    {
       "clientId": "finance-web",
       "name": "Finance & Billing web app",
       "description": "Next.js back office and BFF (holds tokens server-side)",
@@ -359,20 +397,24 @@
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": false,
       "rootUrl": "http://localhost:3000",
-      "baseUrl": "/",
+      "baseUrl": "/finance",
       "redirectUris": [
-        "http://localhost:3000/api/auth/callback"
+        "http://localhost:3000/finance/api/auth/callback",
+        "http://localhost:3100/finance/api/auth/callback",
+        "https://goldencementhrpayroll.jesghana.com/finance/api/auth/callback"
       ],
       "webOrigins": [
-        "http://localhost:3000"
+        "http://localhost:3000",
+        "http://localhost:3100",
+        "https://goldencementhrpayroll.jesghana.com"
       ],
       "frontchannelLogout": false,
       "protocol": "openid-connect",
       "fullScopeAllowed": false,
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "http://localhost:3000/*",
-        "backchannel.logout.url": "http://localhost:3000/api/auth/backchannel-logout",
+        "post.logout.redirect.uris": "http://localhost:8000/##http://127.0.0.1:8000/##http://localhost:3000/finance/signed-out##http://localhost:3100/finance/signed-out##https://goldencementhrpayroll.jesghana.com/##https://goldencementhrpayroll.jesghana.com/finance/signed-out",
+        "backchannel.logout.url": "http://localhost:3000/finance/api/auth/backchannel-logout",
         "backchannel.logout.session.required": "true",
         "backchannel.logout.revoke.offline.tokens": "false",
         "use.refresh.tokens": "true",

@@ -1,6 +1,11 @@
 /* Decorative simulation only. Values never represent live financial records. */
 (() => {
   'use strict';
+  const backgroundMode = new URLSearchParams(window.location.search).get('background') === '1';
+  if (backgroundMode) {
+    document.documentElement.classList.add('background-mode');
+  }
+
   const scene = document.getElementById('scene');
   const stages = [
     { name: 'Loading', label: 'Loading the next delivery', value: 640, unit: 'bags loaded', caption: '32.00 tonnes · Grade 42.5R · Bagged cement', story: 'Cement is packed, counted and loaded. Every bag begins a traceable journey.', board: 'LOADING', reading: '640 BAGS' },
@@ -40,6 +45,7 @@
     <text x="24" y="408" font-size="8" letter-spacing="2" fill="#d0d5b9">GOLDEN CEMENT / PICKUP &amp; DISPATCH</text>
   </svg>`;
   const svg = scene.querySelector('svg');
+  if (backgroundMode) svg.setAttribute('preserveAspectRatio', 'xMidYMid slice');
   // Both lanes draw from the same fleet. Cab and trailer panels share their
   // paint treatment; cement bags, tyres and mechanical parts stay photographic.
   const fleet = [

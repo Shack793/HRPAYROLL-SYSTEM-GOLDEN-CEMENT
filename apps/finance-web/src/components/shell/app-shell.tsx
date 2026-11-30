@@ -13,6 +13,7 @@ import { api, useApi } from "@/lib/api";
 import { LiveProvider, useLive } from "@/lib/live";
 import { MeProvider } from "@/lib/me";
 import { canAccessPage } from "@/lib/access";
+import { financePath } from "@/lib/paths";
 import { IdleGuard } from "./idle-guard";
 import { NAV, type NavGroup } from "./nav";
 
@@ -173,7 +174,7 @@ function Shell({ me, children, portal = false }: { me: Me; children: React.React
           <div className="ml-auto flex shrink-0 items-center gap-2">
             {!portal ? <LiveStatus /> : null}
             <ThemeButton />
-            <a href="/api/auth/logout"
+            <a href={financePath("/api/auth/logout")}
               className="group inline-flex h-10 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-border bg-surface px-2 text-xs font-semibold text-ink shadow-sm transition-[background-color,border-color,box-shadow,transform] duration-200 hover:border-border-strong hover:bg-surface-3 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:scale-[.97] sm:px-3 sm:text-[13px]">
               <LogOut aria-hidden="true" className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" />
               <span>Sign Out</span>
@@ -225,7 +226,7 @@ function SidebarFooter({ me, collapsed, portal = false }: { me: Me; collapsed: b
           "separator",
           ...(portal ? [{ label: "Privacy notice", icon: <FileText />, onSelect: () => router.push("/privacy") }] : []),
           { label: "Profile", icon: <UserRound />, onSelect: () => router.push(portal ? "/portal/profile" : "/profile") },
-          { label: "Sign out", icon: <LogOut />, onSelect: () => (window.location.href = "/api/auth/logout") },
+          { label: "Sign out", icon: <LogOut />, onSelect: () => (window.location.href = financePath("/api/auth/logout")) },
         ]}
       />
     </div>

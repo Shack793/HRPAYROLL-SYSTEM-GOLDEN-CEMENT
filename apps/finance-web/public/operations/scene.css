@@ -32,6 +32,13 @@ h1 { margin:0; font-size:clamp(34px,5.7vw,66px); font-weight:500; letter-spacing
 .scene .document { transform:none; }
 @media(max-width:520px) { .scene { border-radius:0; border-inline:0; } }
 
+html.background-mode, html.background-mode body { width:100%; height:100%; overflow:hidden; background:transparent; }
+html.background-mode .simulation { position:relative; display:block; width:100%; max-width:none; height:100dvh; min-height:100dvh; padding:0; overflow:hidden; background:transparent; }
+html.background-mode .intro, html.background-mode .controls, html.background-mode .scene-heading, html.background-mode .readout, html.background-mode .timeline, html.background-mode .story, html.background-mode footer { display:none!important; }
+html.background-mode .scene { position:absolute; inset:0; width:100%; height:100%; min-height:0; margin:0; border:0; border-radius:0; box-shadow:none; }
+html.background-mode .scene svg { width:100%; height:100%; }
+html.background-mode .scene .photo-status, html.background-mode .scene .document, html.background-mode .scene .payment, html.background-mode .scene .reconciled, html.background-mode .scene svg > text { display:none!important; }
+
 /* Keep the full operation and its controls within the available frame. */
 .simulation {
   height:100dvh; min-height:0; padding:clamp(16px,2.5vh,28px) clamp(20px,3vw,40px);

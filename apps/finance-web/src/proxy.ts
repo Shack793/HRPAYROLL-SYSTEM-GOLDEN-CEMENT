@@ -1,4 +1,4 @@
-import { type NextRequest, NextResponse } from "next/server";
+import { type NextRequest, NextResponse } from 'next/server';
 
 /**
  * Runs before every page:
@@ -8,53 +8,61 @@ import { type NextRequest, NextResponse } from "next/server";
  *  - x-pms-path, so server components can send someone back to the page they asked for;
  *  - anyone without a session cookie goes to sign-in (the session itself is checked on the server).
  */
-const PUBLIC = ["/verify", "/account/", "/signed-out", "/privacy"];
-const secure = (process.env.APP_URL ?? "").startsWith("https://");
-const dev = process.env.NODE_ENV !== "production";
+const BASE_PATH = '/finance';
+const PUBLIC = ['/verify', '/account/', '/signed-out', '/privacy'];
+const secure = (process.env.APP_URL ?? '').startsWith('https://');
+const appUrl = (process.env.APP_URL ?? 'http://localhost:3000/finance').replace(/\/$/, '');
+const dev = process.env.NODE_ENV !== 'production';
 
 export function proxy(request: NextRequest) {
-  const { pathname, search } = request.nextUrl;
-  const isPublic = PUBLIC.some((p) => pathname === p || pathname.startsWith(p.endsWith("/") ? p : `${p}/`));
-  if (!isPublic && !request.cookies.get("pms_session") && !request.cookies.get("__Host-pms_session")) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/api/auth/login";
-    url.search = `?returnTo=${encodeURIComponent(pathname + search)}`;
-    return NextResponse.redirect(url);
-  }
+    const { pathname, search } = request.nextUrl;
+    const appPath = pathname === BASE_PATH ? '/' : pathname.startsWith(`${BASE_PATH}/`) ? pathname.slice(BASE_PATH.length) : pathname;
+    const isPublic = PUBLIC.some((p) => appPath === p || appPath.startsWith(p.endsWith('/') ? p : `${p}/`));
+    if (!isPublic && !request.cookies.get('pms_session') && !request.cookies.get('__Host-pms_session')) {
+        const url = new URL(`${BASE_PATH}/api/auth/login`, appUrl);
+        url.searchParams.set('returnTo', pathname + search);
+        const response = NextResponse.redirect(url);
+        response.headers.set('x-frame-options', 'DENY');
+        return response;
+    }
 
-  const nonce = btoa(crypto.randomUUID());
-  const csp = [
-    "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
-    "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
-    "font-src 'self' data:",
-    `connect-src 'self'${dev ? " ws: wss:" : ""}`,
-    "frame-src 'self'",
-    "frame-ancestors 'none'",
-    "form-action 'self'",
-    "base-uri 'none'",
-    "object-src 'none'",
-    "worker-src 'self' blob:",
-    "manifest-src 'self'",
-    ...(secure ? ["upgrade-insecure-requests"] : []),
-  ].join("; ");
+    const nonce = btoa(crypto.randomUUID());
+    const csp = [
+        "default-src 'self'",
+        `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ''}`,
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data: blob:",
+        "font-src 'self' data:",
+        `connect-src 'self'${dev ? ' ws: wss:' : ''}`,
+        "frame-src 'self'",
+        "frame-ancestors 'none'",
+        "form-action 'self'",
+        "base-uri 'none'",
+        "object-src 'none'",
+        "worker-src 'self' blob:",
+        "manifest-src 'self'",
+        ...(secure ? ['upgrade-insecure-requests'] : []),
+    ].join('; ');
 
-  const requestHeaders = new Headers(request.headers);
-  requestHeaders.set("x-nonce", nonce);
-  requestHeaders.set("content-security-policy", csp);
-  requestHeaders.set("x-pms-path", pathname + search);
-  const response = NextResponse.next({ request: { headers: requestHeaders } });
-  response.headers.set("content-security-policy", csp);
-  if (secure) response.headers.set("strict-transport-security", "max-age=63072000; includeSubDomains");
-  return response;
+    const requestHeaders = new Headers(request.headers);
+    requestHeaders.set('x-nonce', nonce);
+    requestHeaders.set('content-security-policy', csp);
+    requestHeaders.set('x-pms-path', pathname + search);
+    const response = NextResponse.next({ request: { headers: requestHeaders } });
+    response.headers.set('content-security-policy', csp);
+    response.headers.set('x-frame-options', 'DENY');
+    if (secure) response.headers.set('strict-transport-security', 'max-age=63072000; includeSubDomains');
+    return response;
 }
 
 export const config = {
-  matcher: [
-    {
-      source: "/((?!_next/static|_next/image|api/|favicon|icon|operations/|.*\\.[a-z0-9]+$).*)",
-      missing: [{ type: "header", key: "next-router-prefetch" }, { type: "header", key: "purpose", value: "prefetch" }],
-    },
-  ],
+    matcher: [
+        {
+            source: '/((?!_next/static|_next/image|api/|favicon|icon|operations/|.*\\.[a-z0-9]+$).*)',
+            missing: [
+                { type: 'header', key: 'next-router-prefetch' },
+                { type: 'header', key: 'purpose', value: 'prefetch' },
+            ],
+        },
+    ],
 };

@@ -349,6 +349,40 @@
   },
   "clients": [
     {
+      "clientId": "hr-web",
+      "name": "Golden Cement HR & Payroll",
+      "description": "Laravel HR application; identities must be explicitly linked to existing HR users",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${HR_WEB_CLIENT_SECRET}",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "rootUrl": "${APP_URL}",
+      "baseUrl": "/hr",
+      "redirectUris": [
+        "${APP_URL}/hr/sso/keycloak/callback"
+      ],
+      "webOrigins": [
+        "${APP_URL}"
+      ],
+      "protocol": "openid-connect",
+      "fullScopeAllowed": false,
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "${APP_URL}/##${APP_URL}##${APP_URL}/hr/*"
+      },
+      "defaultClientScopes": [
+        "profile",
+        "email",
+        "web-origins",
+        "acr",
+        "basic"
+      ]
+    },
+    {
       "clientId": "finance-web",
       "name": "Finance & Billing web app",
       "description": "Next.js back office and BFF (holds tokens server-side)",
@@ -361,9 +395,9 @@
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": false,
       "rootUrl": "${APP_URL}",
-      "baseUrl": "/",
+      "baseUrl": "/finance",
       "redirectUris": [
-        "${APP_URL}/api/auth/callback"
+        "${APP_URL}/finance/api/auth/callback"
       ],
       "webOrigins": [
         "${APP_URL}"
@@ -373,8 +407,8 @@
       "fullScopeAllowed": false,
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "${APP_URL}/signed-out",
-        "backchannel.logout.url": "${APP_URL}/api/auth/backchannel-logout",
+        "post.logout.redirect.uris": "${APP_URL}/##${APP_URL}/finance/signed-out",
+        "backchannel.logout.url": "${APP_URL}/finance/api/auth/backchannel-logout",
         "backchannel.logout.session.required": "true",
         "backchannel.logout.revoke.offline.tokens": "false",
         "use.refresh.tokens": "true",

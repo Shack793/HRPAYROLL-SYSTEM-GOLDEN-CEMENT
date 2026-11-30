@@ -1,7 +1,8 @@
+import { financePath } from "../src/lib/paths";
 import { expect, test } from '@playwright/test';
 
 test('messages open fully, preserve text and fit both themes on mobile', async ({ page }) => {
-  await page.goto('/api/auth/login?returnTo=/settings?tab=outbox');
+  await page.goto(financePath('/api/auth/login?returnTo=/settings?tab=outbox'));
   await page.locator('#username').fill('executive');
   await page.locator('#password').fill(process.env.E2E_PASSWORD ?? 'Cement@2026!');
   await page.locator('#kc-login').click();

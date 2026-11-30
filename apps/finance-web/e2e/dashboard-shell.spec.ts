@@ -1,3 +1,4 @@
+import { financePath } from "../src/lib/paths";
 import { expect, test } from "@playwright/test";
 
 test("every workspace, staff and customer, uses the same 95% width", async ({ browser }) => {
@@ -9,7 +10,7 @@ test("every workspace, staff and customer, uses the same 95% width", async ({ br
     page.on("request", request => {
       if (username === "portal" && /\/api\/bff\/api\/v1\/(approvals|billing|customers|command-centre|live)\b/.test(request.url())) staffRequests.push(request.url());
     });
-    await page.goto(`/api/auth/login?returnTo=${username === "portal" ? "/portal" : "/"}`);
+    await page.goto(financePath(`/api/auth/login?returnTo=${username === "portal" ? "/portal" : "/"}`));
     await page.locator("#username").fill(username);
     await page.locator("#password").fill(process.env.E2E_PASSWORD ?? "Cement@2026!");
     await page.locator("#kc-login").click();

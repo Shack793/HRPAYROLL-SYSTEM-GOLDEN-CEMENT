@@ -1,9 +1,10 @@
+import { financePath } from "../src/lib/paths";
 import { expect, test } from '@playwright/test';
 
 test.use({ timezoneId: 'America/New_York' });
 
 test('command centre clock ticks, remembers time format and fits both themes', async ({ page }) => {
-  await page.goto('/api/auth/login?returnTo=/');
+  await page.goto(financePath('/api/auth/login?returnTo=/'));
   await page.locator('#username').fill('manager');
   await page.locator('#password').fill(process.env.E2E_PASSWORD ?? 'Cement@2026!');
   await page.locator('#kc-login').click();
