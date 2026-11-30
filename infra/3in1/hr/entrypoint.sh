@@ -10,4 +10,6 @@ if [ "${IS_DEMO:-false}" = "true" ]; then
     php /opt/3in1/bootstrap-demo-users.php
 fi
 
+touch storage/installed
+
 exec "$@"
