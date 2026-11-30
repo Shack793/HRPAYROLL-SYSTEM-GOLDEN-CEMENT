@@ -145,7 +145,7 @@ function RefundDialog({ open, onClose }: { open: boolean; onClose: () => void })
   });
   const available = toNumber(credit.data?.credit);
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()} title="Refund a distributor" 
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()} title="Refund a distributor"
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" loading={m.isPending}
         disabled={!customer || toNumber(amount) <= 0 || toNumber(amount) > available + 0.001 || !account.trim() || reason.trim().length < 5} onClick={() => m.mutate(undefined)}>Send for approval</Button></>}>
       <div className="grid gap-4">
