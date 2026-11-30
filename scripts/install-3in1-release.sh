@@ -32,6 +32,7 @@ find "$RELEASE/src" -type f -exec chmod 644 {} +
 [[ -r "$RELEASE/src/infra/3in1/.env" ]] || { printf 'Release is missing its private .env file.\n' >&2; exit 1; }
 [[ -r "$RELEASE/src/infra/3in1/realm-pms.json" ]] || { printf 'Release is missing its generated Keycloak realm.\n' >&2; exit 1; }
 chmod 600 "$RELEASE/src/infra/3in1/.env"
+chmod 640 "$RELEASE/src/infra/3in1/realm-pms.json"
 chown -R gnsw "$RELEASE"
 
 cd "$RELEASE/src/infra/3in1"
