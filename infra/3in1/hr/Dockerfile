@@ -7,14 +7,9 @@ RUN npm ci --no-audit --no-fund
 COPY . .
 RUN npm run build
 
-FROM composer:2 AS vendor
-WORKDIR /app
-COPY composer.json composer.lock ./
-RUN composer install --no-dev --no-interaction --prefer-dist --no-scripts --no-autoloader
-COPY . .
-RUN composer dump-autoload --optimize --no-dev --no-scripts
+FROM composer:2 AS composer-bin
 
-FROM php:8.2-apache
+FROM php:8.2-apache AS php-base
 RUN apt-get update && apt-get install -y --no-install-recommends \
         libfreetype6-dev libjpeg62-turbo-dev libpng-dev libzip-dev libicu-dev libonig-dev unzip \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
@@ -22,6 +17,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && a2enmod rewrite headers \
     && rm -rf /var/lib/apt/lists/*
 
+FROM php-base AS vendor
+COPY --from=composer-bin /usr/bin/composer /usr/bin/composer
+WORKDIR /app
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --no-interaction --prefer-dist --no-scripts --no-autoloader
+COPY . .
+RUN composer dump-autoload --optimize --no-dev --no-scripts
+
+FROM php-base
 WORKDIR /var/www/html
 COPY --from=vendor /app/vendor ./vendor
 COPY --from=assets /app/public/build ./public/build
