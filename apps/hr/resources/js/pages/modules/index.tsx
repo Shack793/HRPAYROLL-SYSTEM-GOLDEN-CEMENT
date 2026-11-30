@@ -33,9 +33,9 @@ export default function ModuleChooser({ hrAuthenticated, hrUserName, signInUrl, 
             <Head title="Choose a workspace" />
             <div className="flex min-h-screen flex-col bg-background text-foreground">
                 <header className="border-b border-border bg-card">
-                    <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+                    <div className="mx-auto flex h-20 w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
                         <Link href="/" aria-label="Golden Cement">
-                            <BrandLockup product="Workspaces" markClassName="w-14" />
+                            <BrandLockup product="Workspaces" />
                         </Link>
                         <div className="flex items-center gap-3">
                             {hrAuthenticated ? (

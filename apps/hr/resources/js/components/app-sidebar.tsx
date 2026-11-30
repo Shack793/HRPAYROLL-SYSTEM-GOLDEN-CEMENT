@@ -426,7 +426,7 @@ export function AppSidebar() {
                     <Link href={getFirstAvailableHref()} prefetch className="flex items-center justify-center">
                         {/* Lockup for the expanded sidebar */}
                         <div className="group-data-[collapsible=icon]:hidden flex items-center">
-                            <BrandLockup product="HR & Payroll" markClassName="w-16" />
+                            <BrandLockup product="HR & Payroll" />
                         </div>
 
                         {/* Eagle tile for the collapsed sidebar */}
@@ -439,18 +439,18 @@ export function AppSidebar() {
                 {/* Search Input */}
                 <div className="group-data-[collapsible=icon]:hidden px-2 pb-2">
                     <div className="relative">
-                        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
+                        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                         <input
                             type="text"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                             placeholder={t('Search menu...')}
-                            className="w-full rounded-md border-1 border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-800 py-1.5 pl-8 pr-7 text-sm text-gray-700 dark:text-gray-300 placeholder-gray-400 dark:placeholder-gray-500 outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all"
+                            className="w-full rounded-md border-1 border-border dark:border-border bg-surface-2 dark:bg-muted py-1.5 pl-8 pr-7 text-sm text-foreground dark:text-foreground placeholder-muted-foreground dark:placeholder-muted-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all"
                         />
                         {searchQuery && (
                             <button
                                 onClick={() => setSearchQuery('')}
-                                className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 cursor-pointer"
+                                className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-muted-foreground dark:hover:text-foreground cursor-pointer"
                             >
                                 <X className="h-3.5 w-3.5" />
                             </button>
@@ -491,12 +491,12 @@ export function AppSidebar() {
                     return <div ref={userMenuRef} className="relative group-data-[collapsible=icon]:hidden">
                         {/* Popup panel — expands above */}
                         {userMenuOpen && (
-                            <div className="absolute bottom-full left-0 right-0 mb-2 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl shadow-xl overflow-hidden z-50">
+                            <div className="absolute bottom-full left-0 right-0 mb-2 bg-card dark:bg-card border border-border dark:border-border rounded-xl shadow-xl overflow-hidden z-50">
                                 {/* User info row */}
                                 <Link
                                     href={route('profile')}
                                     onClick={() => setUserMenuOpen(false)}
-                                    className="flex items-center gap-3 px-3 py-3 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors border-b border-gray-100 dark:border-gray-800"
+                                    className="flex items-center gap-3 px-3 py-3 hover:bg-surface-2 dark:hover:bg-muted transition-colors border-b border-border dark:border-border"
                                 >
                                     <div className="relative shrink-0">
                                         {auth.user?.avatar ? (
@@ -508,10 +508,10 @@ export function AppSidebar() {
                                         )}
                                     </div>
                                     <div className="flex-1 min-w-0">
-                                        <p className="text-sm font-semibold text-gray-900 dark:text-white truncate line-clamp-1">{auth.user?.name}</p>
-                                        <p className="text-xs text-gray-500 dark:text-gray-400 truncate line-clamp-1">{auth.user?.email}</p>
+                                        <p className="text-sm font-semibold text-foreground dark:text-white truncate line-clamp-1">{auth.user?.name}</p>
+                                        <p className="text-xs text-muted-foreground dark:text-muted-foreground truncate line-clamp-1">{auth.user?.email}</p>
                                     </div>
-                                    <ChevronRight className="h-4 w-4 text-gray-400 shrink-0" />
+                                    <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
                                 </Link>
 
                                 {/* Actions */}
@@ -519,38 +519,38 @@ export function AppSidebar() {
                                     <Link
                                         href={route('referral.index')}
                                         onClick={() => setUserMenuOpen(false)}
-                                        className="flex items-center gap-3 px-3 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+                                        className="flex items-center gap-3 px-3 py-2 text-sm text-foreground dark:text-foreground hover:bg-surface-2 dark:hover:bg-muted transition-colors"
                                     >
-                                        <Gift className="h-4 w-4 text-gray-400" />
+                                        <Gift className="h-4 w-4 text-muted-foreground" />
                                         {t('Referral Program')}
                                     </Link>
                                     <Link
                                         href={route('plans.index')}
                                         onClick={() => setUserMenuOpen(false)}
-                                        className="flex items-center gap-3 px-3 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+                                        className="flex items-center gap-3 px-3 py-2 text-sm text-foreground dark:text-foreground hover:bg-surface-2 dark:hover:bg-muted transition-colors"
                                     >
-                                        <CreditCard className="h-4 w-4 text-gray-400" />
+                                        <CreditCard className="h-4 w-4 text-muted-foreground" />
                                         {t('Plans')}
                                     </Link>
                                     <Link
                                         href={route('settings')}
                                         onClick={() => setUserMenuOpen(false)}
-                                        className="flex items-center gap-3 px-3 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+                                        className="flex items-center gap-3 px-3 py-2 text-sm text-foreground dark:text-foreground hover:bg-surface-2 dark:hover:bg-muted transition-colors"
                                     >
-                                        <Settings className="h-4 w-4 text-gray-400" />
+                                        <Settings className="h-4 w-4 text-muted-foreground" />
                                         {t('Settings')}
                                     </Link>
                                 </div>
 
-                                <div className="border-t border-gray-100 dark:border-gray-800 py-1">
+                                <div className="border-t border-border dark:border-border py-1">
                                     <Link
                                         href={route('logout')}
                                         method="post"
                                         as="button"
                                         onClick={() => setUserMenuOpen(false)}
-                                        className="flex cursor-pointer w-full items-center gap-3 px-3 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+                                        className="flex cursor-pointer w-full items-center gap-3 px-3 py-2 text-sm text-foreground dark:text-foreground hover:bg-surface-2 dark:hover:bg-muted transition-colors"
                                     >
-                                        <LogOut className="h-4 w-4 text-gray-400" />
+                                        <LogOut className="h-4 w-4 text-muted-foreground" />
                                         {t('Log out')}
                                     </Link>
                                 </div>
@@ -579,7 +579,7 @@ export function AppSidebar() {
                             <Link
                                 href={route('plans.index')}
                                 onClick={e => e.stopPropagation()}
-                                className="shrink-0 text-xs font-semibold px-2.5 py-1 rounded-lg bg-white text-gray-900 hover:!text-gray-900 hover:bg-gray-100 border border-gray-300"
+                                className="shrink-0 text-xs font-semibold px-2.5 py-1 rounded-lg bg-card text-foreground hover:!text-foreground hover:bg-muted border border-border"
                             >
                                 {t('Upgrade')}
                             </Link>
