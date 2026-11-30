@@ -664,6 +664,14 @@ export default function Users() {
                 label: role.label || role.name
               })) : [],
               required: true
+            },
+            {
+              name: 'keycloak_subject',
+              label: t('Keycloak Subject ID'),
+              type: 'text',
+              required: false,
+              placeholder: t('Enter the Keycloak user subject'),
+              conditional: (mode) => mode === 'edit'
             }
           ],
           modalSize: 'lg'

@@ -1,11 +1,13 @@
 <?php
 
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
+use App\Http\Controllers\Auth\KeycloakAuthController;
 use App\Http\Controllers\Auth\ConfirmablePasswordController;
 use App\Http\Controllers\Auth\EmailVerificationNotificationController;
 use App\Http\Controllers\Auth\EmailVerificationPromptController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
+use App\Http\Controllers\Auth\PortalAuthController;
 use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\Auth\VerifyEmailController;
 use Illuminate\Support\Facades\Route;
@@ -21,6 +23,15 @@ Route::middleware(['guest', 'landing.enabled'])->group(function () {
 
     Route::get('login', [AuthenticatedSessionController::class, 'create'])
         ->name('login');
+
+    Route::get('sso/keycloak/redirect', [KeycloakAuthController::class, 'redirect'])
+        ->name('sso.keycloak.redirect');
+
+    Route::get('sso/keycloak/callback', [KeycloakAuthController::class, 'callback'])
+        ->name('sso.keycloak.callback');
+
+    Route::get('portal/login', [PortalAuthController::class, 'login'])
+        ->name('portal.login');
 
     Route::post('login', [AuthenticatedSessionController::class, 'store']);
 
@@ -38,6 +49,9 @@ Route::middleware(['guest', 'landing.enabled'])->group(function () {
 });
 
 Route::middleware('auth')->group(function () {
+    Route::get('portal/route', [PortalAuthController::class, 'route'])
+        ->name('portal.route');
+
     Route::get('verify-email', EmailVerificationPromptController::class)
         ->name('verification.notice');
 

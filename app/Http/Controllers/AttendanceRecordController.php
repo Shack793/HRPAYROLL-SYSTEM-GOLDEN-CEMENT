@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AttendanceFaceVerification;
 use App\Models\AttendancePolicy;
 use App\Models\AttendanceRecord;
 use App\Models\Employee;
@@ -592,8 +593,9 @@ class AttendanceRecordController extends Controller
                     'employee_id' => 'required|exists:users,id',
                 ]);
 
-                if (! $this->consumeWebAuthnAttendanceVerification($request, 'clock-in', (int) $validated['employee_id'])) {
-                    return redirect()->back()->with('error', __('Verify with your registered device biometric while connected to an allowed work-area network.'));
+                $verificationId = $this->consumeFaceAttendanceVerification($request, 'clock-in', (int) $validated['employee_id']);
+                if ($verificationId === null) {
+                    return redirect()->back()->with('error', __('Verify your face with the webcam while connected to an allowed work-area network.'));
                 }
 
                 $today = Carbon::today();
@@ -679,6 +681,8 @@ class AttendanceRecordController extends Controller
                     $record->save();
                 }
 
+                AttendanceFaceVerification::whereKey($verificationId)->update(['attendance_record_id' => $record->id]);
+
                 return redirect()->back()->with('success', __('Clocked in successfully.'));
             } catch (\Exception $e) {
                 \Log::error('Clock in failed: '.$e->getMessage());
@@ -694,17 +698,29 @@ class AttendanceRecordController extends Controller
 
     private function consumeWebAuthnAttendanceVerification(Request $request, string $action, int $employeeId): bool
     {
-        $verification = session()->pull('attendance_webauthn_verified');
+        if ($employeeId !== (int) Auth::id()) {
+            return false;
+        }
 
-        if (! is_array($verification)
-            || (int) ($verification['user_id'] ?? 0) !== (int) Auth::id()
-            || ($verification['action'] ?? null) !== $action
-            || (int) ($verification['expires_at'] ?? 0) < now()->timestamp
-            || $employeeId !== (int) Auth::id()) {
+        $faceVerification = session()->pull('attendance_face_verified');
+        if ($this->isValidAttendanceVerification($faceVerification, $action)) {
+            return true;
+        }
+
+        $verification = session()->pull('attendance_webauthn_verified');
+        if (! $this->isValidAttendanceVerification($verification, $action)) {
             return false;
         }
 
         return WorkAreaNetwork::allows($request->ip());
+    }
+
+    private function isValidAttendanceVerification(mixed $verification, string $action): bool
+    {
+        return is_array($verification)
+            && (int) ($verification['user_id'] ?? 0) === (int) Auth::id()
+            && ($verification['action'] ?? null) === $action
+            && (int) ($verification['expires_at'] ?? 0) >= now()->timestamp;
     }
 
     public function clockOut(Request $request)
@@ -715,8 +731,9 @@ class AttendanceRecordController extends Controller
                     'employee_id' => 'required|exists:users,id',
                 ]);
 
-                if (! $this->consumeWebAuthnAttendanceVerification($request, 'clock-out', (int) $validated['employee_id'])) {
-                    return redirect()->back()->with('error', __('Verify with your registered device biometric while connected to an allowed work-area network.'));
+                $verificationId = $this->consumeFaceAttendanceVerification($request, 'clock-out', (int) $validated['employee_id']);
+                if ($verificationId === null) {
+                    return redirect()->back()->with('error', __('Verify your face with the webcam while connected to an allowed work-area network.'));
                 }
 
                 $today = Carbon::today();

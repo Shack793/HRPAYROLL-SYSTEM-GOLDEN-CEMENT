@@ -3,7 +3,7 @@ import { PageTemplate } from '@/components/page-template';
 import {
   RefreshCw, Bell, Users, Trophy, AlertTriangle, MessageSquareWarning,
   Clock, ChevronRight, ArrowUpRight, LogIn, LogOut,
-  Fingerprint,
+  Fingerprint, ScanFace,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useTranslation } from 'react-i18next';
@@ -11,6 +11,7 @@ import { usePage, router, Link } from '@inertiajs/react';
 import { toast } from '@/components/custom-toast';
 import { hasPermission } from '@/utils/authorization';
 import UserInitials from '@/components/user-initials';
+import FaceVerificationDialog from '@/components/face-verification-dialog';
 
 interface EmployeeDashboardData {
   stats: {
@@ -41,6 +42,13 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
   const [clockOutTime, setClockOutTime] = useState<string | null>(null);
   const [hasBiometricPasskey, setHasBiometricPasskey] = useState(false);
   const [isRegisteringPasskey, setIsRegisteringPasskey] = useState(false);
+  const [hasFaceProfile, setHasFaceProfile] = useState(false);
+  const [verificationMethod, setVerificationMethod] = useState<'face' | 'device'>('face');
+  const [faceDialog, setFaceDialog] = useState<{
+    open: boolean;
+    mode: 'enroll' | 'verify';
+    action: 'clock-in' | 'clock-out';
+  }>({ open: false, mode: 'enroll', action: 'clock-in' });
 
   useEffect(() => {
     setMounted(true);
@@ -120,6 +128,28 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
     };
   }, [t]);
 
+  useEffect(() => {
+    let active = true;
+    fetch(route('hr.attendance.face.status'), {
+      headers: { Accept: 'application/json' },
+      credentials: 'same-origin',
+    })
+      .then(async (response) => {
+        if (!response.ok) throw new Error(t('Could not load face profile status.'));
+        return response.json();
+      })
+      .then((result) => {
+        if (active) setHasFaceProfile(Boolean(result.enrolled));
+      })
+      .catch((error) => {
+        console.error('Failed to load attendance face status:', error);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [t]);
+
   const decodeBase64Url = (value: string): ArrayBuffer => {
     const base64 = value.replace(/-/g, '+').replace(/_/g, '/');
     const binary = window.atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, '='));
@@ -156,16 +186,20 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
     return result;
   };
 
-  const ensurePlatformAuthenticator = () => {
+  const ensurePlatformAuthenticator = async () => {
     if (!window.isSecureContext || !window.PublicKeyCredential || !navigator.credentials) {
       throw new Error(t('Device biometrics require a supported browser and a secure HTTPS connection.'));
+    }
+    if (typeof PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable !== 'function'
+      || !await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()) {
+      throw new Error(t('No supported platform passkey is available. Set up Windows Hello, Touch ID, or a device passkey and try again.'));
     }
   };
 
   const registerBiometricPasskey = async () => {
     setIsRegisteringPasskey(true);
     try {
-      ensurePlatformAuthenticator();
+      await ensurePlatformAuthenticator();
       const options = await sendBiometricRequest('hr.attendance.webauthn.registration-options');
       const publicKey: PublicKeyCredentialCreationOptions = {
         ...options.publicKey,
@@ -203,7 +237,7 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
   };
 
   const verifyAttendanceWithBiometric = async (action: 'clock-in' | 'clock-out') => {
-    ensurePlatformAuthenticator();
+    await ensurePlatformAuthenticator();
     if (!hasBiometricPasskey) {
       throw new Error(t('Register a device biometric passkey before clocking attendance.'));
     }
@@ -235,17 +269,7 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
     });
   };
 
-  const handleClockIn = async () => {
-    try {
-      toast.loading(t('Verify with your device biometric...'));
-      await verifyAttendanceWithBiometric('clock-in');
-      toast.dismiss();
-    } catch (error) {
-      toast.dismiss();
-      toast.error(error instanceof Error ? t(error.message) : t('Biometric verification failed.'));
-      return;
-    }
-
+  const submitClockIn = () => {
     toast.loading(t('Clocking in...'));
     router.post(route('hr.attendance.clock-in'), { employee_id: auth.user.id }, {
       onSuccess: (page) => {
@@ -272,17 +296,7 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
     });
   };
 
-  const handleClockOut = async () => {
-    try {
-      toast.loading(t('Verify with your device biometric...'));
-      await verifyAttendanceWithBiometric('clock-out');
-      toast.dismiss();
-    } catch (error) {
-      toast.dismiss();
-      toast.error(error instanceof Error ? t(error.message) : t('Biometric verification failed.'));
-      return;
-    }
-
+  const submitClockOut = () => {
     toast.loading(t('Clocking out...'));
     router.post(route('hr.attendance.clock-out'), { employee_id: auth.user.id }, {
       onSuccess: (page) => {
@@ -305,6 +319,75 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
         toast.error(t(typeof error === 'string' ? error : 'Failed to clock out. Please try again.'));
       },
     });
+  };
+
+  const openFaceDialog = (mode: 'enroll' | 'verify', action: 'clock-in' | 'clock-out') => {
+    setFaceDialog({ open: true, mode, action });
+  };
+
+  const handleFaceSuccess = () => {
+    const { mode, action } = faceDialog;
+    setFaceDialog((prev) => ({ ...prev, open: false }));
+
+    if (mode === 'enroll') {
+      setHasFaceProfile(true);
+      toast.success(t('Face profile saved.'));
+      return;
+    }
+
+    if (action === 'clock-in') {
+      submitClockIn();
+    } else {
+      submitClockOut();
+    }
+  };
+
+  const handleClockIn = async () => {
+    if (verificationMethod === 'face') {
+      if (!hasFaceProfile) {
+        toast.error(t('Register your face before clocking in.'));
+        openFaceDialog('enroll', 'clock-in');
+        return;
+      }
+      openFaceDialog('verify', 'clock-in');
+      return;
+    }
+
+    try {
+      toast.loading(t('Verify with your device biometric...'));
+      await verifyAttendanceWithBiometric('clock-in');
+      toast.dismiss();
+    } catch (error) {
+      toast.dismiss();
+      toast.error(error instanceof Error ? t(error.message) : t('Biometric verification failed.'));
+      return;
+    }
+
+    submitClockIn();
+  };
+
+  const handleClockOut = async () => {
+    if (verificationMethod === 'face') {
+      if (!hasFaceProfile) {
+        toast.error(t('Register your face before clocking out.'));
+        openFaceDialog('enroll', 'clock-out');
+        return;
+      }
+      openFaceDialog('verify', 'clock-out');
+      return;
+    }
+
+    try {
+      toast.loading(t('Verify with your device biometric...'));
+      await verifyAttendanceWithBiometric('clock-out');
+      toast.dismiss();
+    } catch (error) {
+      toast.dismiss();
+      toast.error(error instanceof Error ? t(error.message) : t('Biometric verification failed.'));
+      return;
+    }
+
+    submitClockOut();
   };
 
   const pageActions = [
@@ -496,7 +579,7 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
                 <div className="flex items-center justify-between">
                   <div>
                     <CardTitle className="text-base font-semibold">{t('Attendance')}</CardTitle>
-                    <p className="text-xs text-muted-foreground mt-0.5">{t('Device biometric verification and work-area network required')}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">{t('Verify attendance with your webcam or device biometrics')}</p>
                   </div>
                   <div className="rounded-xl bg-violet-100 dark:bg-violet-900/40 p-2">
                     <Clock className="h-4 w-4 text-violet-600 dark:text-violet-400" />
@@ -504,6 +587,24 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
                 </div>
               </CardHeader>
               <CardContent className="p-5">
+                <div className="mb-4 flex justify-center">
+                  <div className="inline-flex rounded-lg border border-border bg-muted p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setVerificationMethod('face')}
+                      className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${verificationMethod === 'face' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
+                    >
+                      <ScanFace className="h-3.5 w-3.5" /> {t('Webcam face')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setVerificationMethod('device')}
+                      className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${verificationMethod === 'device' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
+                    >
+                      <Fingerprint className="h-3.5 w-3.5" /> {t('Device biometric')}
+                    </button>
+                  </div>
+                </div>
                 <div className="flex flex-col sm:flex-row items-center gap-4">
                   {/* Clock In */}
                   <div className="flex-1 w-full rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/50 p-4 text-center">
@@ -513,18 +614,28 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
                   </div>
                   {/* Buttons */}
                   <div className="flex flex-col gap-2 shrink-0">
-                    <button
-                      onClick={registerBiometricPasskey}
-                      disabled={isRegisteringPasskey}
-                      className="flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-colors border border-violet-300 text-violet-700 hover:bg-violet-50 disabled:opacity-50 dark:border-violet-800 dark:text-violet-300 dark:hover:bg-violet-950/30"
-                    >
-                      <Fingerprint className="h-4 w-4" />
-                      {isRegisteringPasskey
-                        ? t('Registering device...')
-                        : hasBiometricPasskey
-                          ? t('Add another device')
-                          : t('Register device biometric')}
-                    </button>
+                    {verificationMethod === 'device' ? (
+                      <button
+                        onClick={registerBiometricPasskey}
+                        disabled={isRegisteringPasskey}
+                        className="flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-colors border border-violet-300 text-violet-700 hover:bg-violet-50 disabled:opacity-50 dark:border-violet-800 dark:text-violet-300 dark:hover:bg-violet-950/30"
+                      >
+                        <Fingerprint className="h-4 w-4" />
+                        {isRegisteringPasskey
+                          ? t('Registering device...')
+                          : hasBiometricPasskey
+                            ? t('Add another device')
+                            : t('Register device biometric')}
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => openFaceDialog('enroll', isClockedIn ? 'clock-out' : 'clock-in')}
+                        className="flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-colors border border-violet-300 text-violet-700 hover:bg-violet-50 dark:border-violet-800 dark:text-violet-300 dark:hover:bg-violet-950/30"
+                      >
+                        <ScanFace className="h-4 w-4" />
+                        {hasFaceProfile ? t('Update face profile') : t('Register your face')}
+                      </button>
+                    )}
                     <button
                       onClick={handleClockIn}
                       disabled={isClockedIn}
@@ -546,12 +657,22 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
                     <p className="text-2xl font-bold text-red-800 dark:text-red-200">{clockOutTime || '--:--'}</p>
                     <p className="text-[11px] text-red-600 dark:text-red-500 mt-1">{clockOutTime ? t('Today') : t('Not clocked out')}</p>
                   </div>
-                  <p className="mt-4 text-center text-xs text-muted-foreground">
-                    {t('Face, fingerprint, or device verification stays on your device. Golden Cement stores only the passkey public key, not a face image.')}
-                  </p>
                 </div>
+                <p className="mt-4 text-center text-xs text-muted-foreground">
+                  {verificationMethod === 'face'
+                    ? t('Your webcam verifies your face directly in the browser. The face profile is stored on your server and never sent to third parties.')
+                    : t('Face or fingerprint verification is provided by Windows Hello, Touch ID, or your device passkey. A standard webcam is not used, and biometric data stays on your device.')}
+                </p>
               </CardContent>
             </Card>
+
+            <FaceVerificationDialog
+              open={faceDialog.open}
+              mode={faceDialog.mode}
+              action={faceDialog.action}
+              onClose={() => setFaceDialog((prev) => ({ ...prev, open: false }))}
+              onSuccess={handleFaceSuccess}
+            />
           </div>
         )}
 

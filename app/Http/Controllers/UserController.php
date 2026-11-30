@@ -89,6 +89,7 @@ class UserController extends BaseController
                     'avatar' => check_file($user->avatar) ? get_file($user->avatar) : get_file('avatars/avatar.png'),
                     'type' => $user->type,
                     'status' => $user->status,
+                    'keycloak_subject' => $user->keycloak_subject,
                     'created_at' => $user->created_at,
                     'roles' => $user->roles->map(fn ($role) => [
                         'id' => $role->id,
@@ -235,6 +236,9 @@ class UserController extends BaseController
             if ($user) {
                 $user->name = $request->name;
                 $user->email = $request->email;
+                if ($request->has('keycloak_subject')) {
+                    $user->keycloak_subject = $request->input('keycloak_subject') ?: null;
+                }
 
                 // find and syncing role
                 if ($request->roles) {

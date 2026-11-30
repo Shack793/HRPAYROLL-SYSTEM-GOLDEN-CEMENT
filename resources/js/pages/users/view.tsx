@@ -1,6 +1,6 @@
 import { DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useTranslation } from 'react-i18next';
-import { User, Mail, Lock, Calendar, ShieldCheck } from 'lucide-react';
+import { User, Mail, Lock, Calendar, ShieldCheck, KeyRound } from 'lucide-react';
 
 interface ViewProps {
     record: any;
@@ -65,6 +65,16 @@ export default function View({ record }: ViewProps) {
                             {record.created_at ? (window.appSettings?.formatDateTimeSimple(record.created_at, false) || record.created_at) : '-'}
                         </p>
                     </div>
+                </div>
+
+                <div>
+                    <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <KeyRound className="h-4 w-4" />
+                        {t('Keycloak SSO')}
+                    </label>
+                    <p className="mt-1 text-sm font-medium text-gray-900 dark:text-white">
+                        {record.keycloak_subject ? t('Linked') : t('Not linked')}
+                    </p>
                 </div>
 
                 {/* Roles */}

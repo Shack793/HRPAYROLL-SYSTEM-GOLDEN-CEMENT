@@ -39,4 +39,22 @@ return [
         'rp_id' => env('WEBAUTHN_RP_ID'),
     ],
 
+    'keycloak' => [
+        'client_id' => env('KEYCLOAK_CLIENT_ID'),
+        'client_secret' => env('KEYCLOAK_CLIENT_SECRET'),
+        'redirect' => env('KEYCLOAK_REDIRECT_URI'),
+        'base_url' => env('KEYCLOAK_BASE_URL'),
+        'realms' => env('KEYCLOAK_REALM', 'pms'),
+    ],
+
+    'finance' => [
+        'url' => env('FINANCE_APP_URL', '/finance'),
+        'local_url' => env('FINANCE_LOCAL_APP_URL', 'http://localhost:3100/finance'),
+    ],
+
+    'plant' => [
+        'url' => env('PLANT_APP_URL', '/finance/plant'),
+        'local_url' => env('PLANT_LOCAL_APP_URL', 'http://localhost:3000/finance/plant'),
+    ],
+
 ];

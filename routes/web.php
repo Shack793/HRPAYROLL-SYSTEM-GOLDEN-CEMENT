@@ -5,6 +5,7 @@ use App\Http\Controllers\ActionItemController;
 use App\Http\Controllers\AnnouncementController;
 use App\Http\Controllers\AssetController;
 use App\Http\Controllers\AssetTypeController;
+use App\Http\Controllers\AttendanceFaceController;
 use App\Http\Controllers\AttendancePolicyController;
 use App\Http\Controllers\AttendanceRecordController;
 use App\Http\Controllers\AttendanceWebAuthnController;
@@ -131,11 +132,14 @@ use App\Http\Controllers\ShiftController;
 use App\Http\Controllers\TimeEntryController;
 use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\LoginHistoryController;
+use App\Http\Controllers\ModuleChooserController;
 use App\Http\Controllers\ChatGptController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
-Route::get('/', [LandingPageController::class, 'show'])->name('home');
+Route::get('/', [ModuleChooserController::class, 'index'])->name('home');
+Route::get('/hr', fn () => redirect()->route(auth()->check() ? 'dashboard' : 'login'))->name('hr.entry');
+Route::get('/hr/landing', [LandingPageController::class, 'show'])->name('hr.landing');
 
 // Public form submission routes
 
@@ -212,6 +216,7 @@ Route::get('email-templates/{emailTemplate}', [EmailTemplateController::class, '
 Route::put('email-templates/{emailTemplate}/settings', [EmailTemplateController::class, 'updateSettings'])->name('email-templates.update-settings');
 Route::put('email-templates/{emailTemplate}/content', [EmailTemplateController::class, 'updateContent'])->name('email-templates.update-content');
 
+Route::prefix('hr')->group(function () {
 Route::middleware(['auth', 'verified', 'setting'])->group(function () {
 
     Route::middleware('checksaas')->group(function () {
@@ -359,532 +364,532 @@ Route::middleware(['auth', 'verified', 'setting'])->group(function () {
 
         // Organization Chart
         Route::middleware('permission:manage-organization-chart')->group(function () {
-            Route::get('hr/organization-chart', [EmployeeController::class, 'organizationChart'])->name('hr.organization-chart.index');
+            Route::get('organization-chart', [EmployeeController::class, 'organizationChart'])->name('hr.organization-chart.index');
         });
 
         // HR Module routes
         // Branch routes
         Route::middleware('permission:manage-branches')->group(function () {
-            Route::get('hr/branches', [BranchController::class, 'index'])->name('hr.branches.index');
-            Route::post('hr/branches', [BranchController::class, 'store'])->middleware('permission:create-branches')->name('hr.branches.store');
-            Route::put('hr/branches/{branch}', [BranchController::class, 'update'])->middleware('permission:edit-branches')->name('hr.branches.update');
-            Route::delete('hr/branches/{branch}', [BranchController::class, 'destroy'])->middleware('permission:delete-branches')->name('hr.branches.destroy');
-            Route::put('hr/branches/{branch}/toggle-status', [BranchController::class, 'toggleStatus'])->middleware('permission:edit-branches')->name('hr.branches.toggle-status');
+            Route::get('branches', [BranchController::class, 'index'])->name('hr.branches.index');
+            Route::post('branches', [BranchController::class, 'store'])->middleware('permission:create-branches')->name('hr.branches.store');
+            Route::put('branches/{branch}', [BranchController::class, 'update'])->middleware('permission:edit-branches')->name('hr.branches.update');
+            Route::delete('branches/{branch}', [BranchController::class, 'destroy'])->middleware('permission:delete-branches')->name('hr.branches.destroy');
+            Route::put('branches/{branch}/toggle-status', [BranchController::class, 'toggleStatus'])->middleware('permission:edit-branches')->name('hr.branches.toggle-status');
         });
 
         // Department routes
         Route::middleware('permission:manage-departments')->group(function () {
-            Route::get('hr/departments', [DepartmentController::class, 'index'])->name('hr.departments.index');
-            Route::post('hr/departments', [DepartmentController::class, 'store'])->middleware('permission:create-departments')->name('hr.departments.store');
-            Route::put('hr/departments/{department}', [DepartmentController::class, 'update'])->middleware('permission:edit-departments')->name('hr.departments.update');
-            Route::delete('hr/departments/{department}', [DepartmentController::class, 'destroy'])->middleware('permission:delete-departments')->name('hr.departments.destroy');
-            Route::put('hr/departments/{department}/toggle-status', [DepartmentController::class, 'toggleStatus'])->middleware('permission:edit-departments')->name('hr.departments.toggle-status');
+            Route::get('departments', [DepartmentController::class, 'index'])->name('hr.departments.index');
+            Route::post('departments', [DepartmentController::class, 'store'])->middleware('permission:create-departments')->name('hr.departments.store');
+            Route::put('departments/{department}', [DepartmentController::class, 'update'])->middleware('permission:edit-departments')->name('hr.departments.update');
+            Route::delete('departments/{department}', [DepartmentController::class, 'destroy'])->middleware('permission:delete-departments')->name('hr.departments.destroy');
+            Route::put('departments/{department}/toggle-status', [DepartmentController::class, 'toggleStatus'])->middleware('permission:edit-departments')->name('hr.departments.toggle-status');
         });
 
         // Designation routes
         Route::middleware('permission:manage-designations')->group(function () {
-            Route::get('hr/designations', [DesignationController::class, 'index'])->name('hr.designations.index');
-            Route::post('hr/designations', [DesignationController::class, 'store'])->middleware('permission:create-designations')->name('hr.designations.store');
-            Route::put('hr/designations/{designation}', [DesignationController::class, 'update'])->middleware('permission:edit-designations')->name('hr.designations.update');
-            Route::delete('hr/designations/{designation}', [DesignationController::class, 'destroy'])->middleware('permission:delete-designations')->name('hr.designations.destroy');
-            Route::put('hr/designations/{designation}/toggle-status', [DesignationController::class, 'toggleStatus'])->middleware('permission:toggle-status-designations')->name('hr.designations.toggle-status');
+            Route::get('designations', [DesignationController::class, 'index'])->name('hr.designations.index');
+            Route::post('designations', [DesignationController::class, 'store'])->middleware('permission:create-designations')->name('hr.designations.store');
+            Route::put('designations/{designation}', [DesignationController::class, 'update'])->middleware('permission:edit-designations')->name('hr.designations.update');
+            Route::delete('designations/{designation}', [DesignationController::class, 'destroy'])->middleware('permission:delete-designations')->name('hr.designations.destroy');
+            Route::put('designations/{designation}/toggle-status', [DesignationController::class, 'toggleStatus'])->middleware('permission:toggle-status-designations')->name('hr.designations.toggle-status');
         });
 
         // Documenttype Routes
         Route::middleware('permission:manage-document-types')->group(function () {
-            Route::get('hr/document-types', [DocumentTypeController::class, 'index'])->name('hr.document-types.index');
-            Route::post('hr/document-types', [DocumentTypeController::class, 'store'])->middleware('permission:create-document-types')->name('hr.document-types.store');
-            Route::put('hr/document-types/{documentType}', [DocumentTypeController::class, 'update'])->middleware('permission:edit-document-types')->name('hr.document-types.update');
-            Route::delete('hr/document-types/{documentType}', [DocumentTypeController::class, 'destroy'])->middleware('permission:delete-document-types')->name('hr.document-types.destroy');
+            Route::get('document-types', [DocumentTypeController::class, 'index'])->name('hr.document-types.index');
+            Route::post('document-types', [DocumentTypeController::class, 'store'])->middleware('permission:create-document-types')->name('hr.document-types.store');
+            Route::put('document-types/{documentType}', [DocumentTypeController::class, 'update'])->middleware('permission:edit-document-types')->name('hr.document-types.update');
+            Route::delete('document-types/{documentType}', [DocumentTypeController::class, 'destroy'])->middleware('permission:delete-document-types')->name('hr.document-types.destroy');
         });
 
         // Employee Routes
         Route::middleware('permission:manage-employees')->group(function () {
-            Route::get('hr/employees', [EmployeeController::class, 'index'])->name('hr.employees.index');
-            Route::get('hr/employees/create', [EmployeeController::class, 'create'])->middleware('permission:create-employees')->name('hr.employees.create');
-            Route::post('hr/employees', [EmployeeController::class, 'store'])->middleware('permission:create-employees')->name('hr.employees.store');
+            Route::get('employees', [EmployeeController::class, 'index'])->name('hr.employees.index');
+            Route::get('employees/create', [EmployeeController::class, 'create'])->middleware('permission:create-employees')->name('hr.employees.create');
+            Route::post('employees', [EmployeeController::class, 'store'])->middleware('permission:create-employees')->name('hr.employees.store');
 
-            Route::get('hr/employees/export', [EmployeeController::class, 'export'])->name('hr.employees.export');
-            Route::get('hr/employees/download-template', [EmployeeController::class, 'downloadTemplate'])->name('hr.employees.download.template');
-            Route::post('hr/employees/parse', [EmployeeController::class, 'parseFile'])->name('hr.employees.parse');
-            Route::post('hr/employees/import', [EmployeeController::class, 'fileImport'])->name('hr.employees.import');
+            Route::get('employees/export', [EmployeeController::class, 'export'])->name('hr.employees.export');
+            Route::get('employees/download-template', [EmployeeController::class, 'downloadTemplate'])->name('hr.employees.download.template');
+            Route::post('employees/parse', [EmployeeController::class, 'parseFile'])->name('hr.employees.parse');
+            Route::post('employees/import', [EmployeeController::class, 'fileImport'])->name('hr.employees.import');
 
-            Route::get('hr/employees/{employee}', [EmployeeController::class, 'show'])->middleware('permission:view-employees')->name('hr.employees.show');
-            Route::get('hr/employees/{employee}/edit', [EmployeeController::class, 'edit'])->middleware('permission:edit-employees')->name('hr.employees.edit');
-            Route::put('hr/employees/{employee}', [EmployeeController::class, 'update'])->middleware('permission:edit-employees')->name('hr.employees.update');
-            Route::delete('hr/employees/{employee}', [EmployeeController::class, 'destroy'])->middleware('permission:delete-employees')->name('hr.employees.destroy');
-            Route::put('hr/employees/{employee}/toggle-status', [EmployeeController::class, 'toggleStatus'])->middleware('permission:edit-employees')->name('hr.employees.toggle-status');
-            Route::put('hr/employees/{employee}/change-password', [EmployeeController::class, 'changePassword'])->middleware('permission:edit-employees')->name('hr.employees.change-password');
-            Route::delete('hr/employees/{userId}/documents/{documentId}', [EmployeeController::class, 'deleteDocument'])->middleware('permission:edit-employees')->name('hr.employees.documents.destroy');
-            Route::put('hr/employees/{employee}/documents/{documentId}/approve', [EmployeeController::class, 'approveDocument'])->middleware('permission:edit-employees')->name('hr.employees.documents.approve');
-            Route::put('hr/employees/{employee}/documents/{documentId}/reject', [EmployeeController::class, 'rejectDocument'])->middleware('permission:edit-employees')->name('hr.employees.documents.reject');
-            Route::get('hr/employees/{userId}/documents/{documentId}/download', [EmployeeController::class, 'downloadDocument'])->middleware('permission:view-employees')->name('hr.employees.documents.download');
-            Route::get('hr/employees/{employee}/documents/generate/{format}', [EmployeeController::class, 'downloadJoiningLetter'])->middleware('permission:view-employees')->name('hr.employees.download-joining-letter');
-            Route::get('hr/employees/{employee}/experience-certificate/{format}', [EmployeeController::class, 'downloadExperienceCertificate'])->middleware('permission:view-employees')->name('hr.employees.download-experience-certificate');
-            Route::get('hr/employees/{employee}/noc-certificate/{format}', [EmployeeController::class, 'downloadNocCertificate'])->middleware('permission:view-employees')->name('hr.employees.download-noc-certificate');
+            Route::get('employees/{employee}', [EmployeeController::class, 'show'])->middleware('permission:view-employees')->name('hr.employees.show');
+            Route::get('employees/{employee}/edit', [EmployeeController::class, 'edit'])->middleware('permission:edit-employees')->name('hr.employees.edit');
+            Route::put('employees/{employee}', [EmployeeController::class, 'update'])->middleware('permission:edit-employees')->name('hr.employees.update');
+            Route::delete('employees/{employee}', [EmployeeController::class, 'destroy'])->middleware('permission:delete-employees')->name('hr.employees.destroy');
+            Route::put('employees/{employee}/toggle-status', [EmployeeController::class, 'toggleStatus'])->middleware('permission:edit-employees')->name('hr.employees.toggle-status');
+            Route::put('employees/{employee}/change-password', [EmployeeController::class, 'changePassword'])->middleware('permission:edit-employees')->name('hr.employees.change-password');
+            Route::delete('employees/{userId}/documents/{documentId}', [EmployeeController::class, 'deleteDocument'])->middleware('permission:edit-employees')->name('hr.employees.documents.destroy');
+            Route::put('employees/{employee}/documents/{documentId}/approve', [EmployeeController::class, 'approveDocument'])->middleware('permission:edit-employees')->name('hr.employees.documents.approve');
+            Route::put('employees/{employee}/documents/{documentId}/reject', [EmployeeController::class, 'rejectDocument'])->middleware('permission:edit-employees')->name('hr.employees.documents.reject');
+            Route::get('employees/{userId}/documents/{documentId}/download', [EmployeeController::class, 'downloadDocument'])->middleware('permission:view-employees')->name('hr.employees.documents.download');
+            Route::get('employees/{employee}/documents/generate/{format}', [EmployeeController::class, 'downloadJoiningLetter'])->middleware('permission:view-employees')->name('hr.employees.download-joining-letter');
+            Route::get('employees/{employee}/experience-certificate/{format}', [EmployeeController::class, 'downloadExperienceCertificate'])->middleware('permission:view-employees')->name('hr.employees.download-experience-certificate');
+            Route::get('employees/{employee}/noc-certificate/{format}', [EmployeeController::class, 'downloadNocCertificate'])->middleware('permission:view-employees')->name('hr.employees.download-noc-certificate');
         });
 
         // Award Type Routes
         Route::middleware('permission:manage-award-types')->group(function () {
-            Route::get('hr/award-types', [AwardTypeController::class, 'index'])->name('hr.award-types.index');
-            Route::post('hr/award-types', [AwardTypeController::class, 'store'])->middleware('permission:create-award-types')->name('hr.award-types.store');
-            Route::put('hr/award-types/{awardType}', [AwardTypeController::class, 'update'])->middleware('permission:edit-award-types')->name('hr.award-types.update');
-            Route::delete('hr/award-types/{awardType}', [AwardTypeController::class, 'destroy'])->middleware('permission:delete-award-types')->name('hr.award-types.destroy');
-            Route::put('hr/award-types/{awardType}/toggle-status', [AwardTypeController::class, 'toggleStatus'])->middleware('permission:edit-award-types')->name('hr.award-types.toggle-status');
+            Route::get('award-types', [AwardTypeController::class, 'index'])->name('hr.award-types.index');
+            Route::post('award-types', [AwardTypeController::class, 'store'])->middleware('permission:create-award-types')->name('hr.award-types.store');
+            Route::put('award-types/{awardType}', [AwardTypeController::class, 'update'])->middleware('permission:edit-award-types')->name('hr.award-types.update');
+            Route::delete('award-types/{awardType}', [AwardTypeController::class, 'destroy'])->middleware('permission:delete-award-types')->name('hr.award-types.destroy');
+            Route::put('award-types/{awardType}/toggle-status', [AwardTypeController::class, 'toggleStatus'])->middleware('permission:edit-award-types')->name('hr.award-types.toggle-status');
         });
 
         // Award Routes
         Route::middleware('permission:manage-awards')->group(function () {
-            Route::get('hr/awards', [AwardController::class, 'index'])->name('hr.awards.index');
-            Route::get('hr/awards/create', [AwardController::class, 'create'])->middleware('permission:create-awards')->name('hr.awards.create');
-            Route::post('hr/awards', [AwardController::class, 'store'])->middleware('permission:create-awards')->name('hr.awards.store');
-            Route::get('hr/awards/{award}', [AwardController::class, 'show'])->middleware('permission:view-awards')->name('hr.awards.show');
-            Route::get('hr/awards/{award}/edit', [AwardController::class, 'edit'])->middleware('permission:edit-awards')->name('hr.awards.edit');
-            Route::put('hr/awards/{award}', [AwardController::class, 'update'])->middleware('permission:edit-awards')->name('hr.awards.update');
-            Route::delete('hr/awards/{award}', [AwardController::class, 'destroy'])->middleware('permission:delete-awards')->name('hr.awards.destroy');
-            Route::get('hr/awards/{award}/download-certificate', [AwardController::class, 'downloadCertificate'])->middleware('permission:view-awards')->name('hr.awards.download-certificate');
-            Route::get('hr/awards/{award}/download-photo', [AwardController::class, 'downloadPhoto'])->middleware('permission:view-awards')->name('hr.awards.download-photo');
+            Route::get('awards', [AwardController::class, 'index'])->name('hr.awards.index');
+            Route::get('awards/create', [AwardController::class, 'create'])->middleware('permission:create-awards')->name('hr.awards.create');
+            Route::post('awards', [AwardController::class, 'store'])->middleware('permission:create-awards')->name('hr.awards.store');
+            Route::get('awards/{award}', [AwardController::class, 'show'])->middleware('permission:view-awards')->name('hr.awards.show');
+            Route::get('awards/{award}/edit', [AwardController::class, 'edit'])->middleware('permission:edit-awards')->name('hr.awards.edit');
+            Route::put('awards/{award}', [AwardController::class, 'update'])->middleware('permission:edit-awards')->name('hr.awards.update');
+            Route::delete('awards/{award}', [AwardController::class, 'destroy'])->middleware('permission:delete-awards')->name('hr.awards.destroy');
+            Route::get('awards/{award}/download-certificate', [AwardController::class, 'downloadCertificate'])->middleware('permission:view-awards')->name('hr.awards.download-certificate');
+            Route::get('awards/{award}/download-photo', [AwardController::class, 'downloadPhoto'])->middleware('permission:view-awards')->name('hr.awards.download-photo');
         });
 
         // Promotion Routes
         Route::middleware('permission:manage-promotions')->group(function () {
-            Route::get('hr/promotions', [PromotionController::class, 'index'])->name('hr.promotions.index');
-            Route::get('hr/promotions/get-employee-current-designation/{employeeId}', [PromotionController::class, 'getEmployeeCurrentDesignation'])->name('hr.promotions.get-employee-current-designation');
-            Route::post('hr/promotions', [PromotionController::class, 'store'])->middleware('permission:create-promotions')->name('hr.promotions.store');
-            Route::put('hr/promotions/{promotion}', [PromotionController::class, 'update'])->middleware('permission:edit-promotions')->name('hr.promotions.update');
-            Route::delete('hr/promotions/{promotion}', [PromotionController::class, 'destroy'])->middleware('permission:delete-promotions')->name('hr.promotions.destroy');
-            Route::get('hr/promotions/{promotion}/download-document', [PromotionController::class, 'downloadDocument'])->middleware('permission:view-promotions')->name('hr.promotions.download-document');
-            Route::put('hr/promotions/{promotion}/update-status', [PromotionController::class, 'updateStatus'])->middleware('permission:edit-promotions')->name('hr.promotions.update-status');
+            Route::get('promotions', [PromotionController::class, 'index'])->name('hr.promotions.index');
+            Route::get('promotions/get-employee-current-designation/{employeeId}', [PromotionController::class, 'getEmployeeCurrentDesignation'])->name('hr.promotions.get-employee-current-designation');
+            Route::post('promotions', [PromotionController::class, 'store'])->middleware('permission:create-promotions')->name('hr.promotions.store');
+            Route::put('promotions/{promotion}', [PromotionController::class, 'update'])->middleware('permission:edit-promotions')->name('hr.promotions.update');
+            Route::delete('promotions/{promotion}', [PromotionController::class, 'destroy'])->middleware('permission:delete-promotions')->name('hr.promotions.destroy');
+            Route::get('promotions/{promotion}/download-document', [PromotionController::class, 'downloadDocument'])->middleware('permission:view-promotions')->name('hr.promotions.download-document');
+            Route::put('promotions/{promotion}/update-status', [PromotionController::class, 'updateStatus'])->middleware('permission:edit-promotions')->name('hr.promotions.update-status');
         });
 
         // Resignation Routes
         Route::middleware('permission:manage-resignations')->group(function () {
-            Route::get('hr/resignations', [ResignationController::class, 'index'])->name('hr.resignations.index');
-            Route::post('hr/resignations', [ResignationController::class, 'store'])->middleware('permission:create-resignations')->name('hr.resignations.store');
-            Route::put('hr/resignations/{resignation}', [ResignationController::class, 'update'])->middleware('permission:edit-resignations')->name('hr.resignations.update');
-            Route::delete('hr/resignations/{resignation}', [ResignationController::class, 'destroy'])->middleware('permission:delete-resignations')->name('hr.resignations.destroy');
-            Route::get('hr/resignations/{resignation}/download-document', [ResignationController::class, 'downloadDocument'])->middleware('permission:view-resignations')->name('hr.resignations.download-document');
-            Route::put('hr/resignations/{resignation}/change-status', [ResignationController::class, 'changeStatus'])->middleware('permission:edit-resignations')->name('hr.resignations.change-status');
+            Route::get('resignations', [ResignationController::class, 'index'])->name('hr.resignations.index');
+            Route::post('resignations', [ResignationController::class, 'store'])->middleware('permission:create-resignations')->name('hr.resignations.store');
+            Route::put('resignations/{resignation}', [ResignationController::class, 'update'])->middleware('permission:edit-resignations')->name('hr.resignations.update');
+            Route::delete('resignations/{resignation}', [ResignationController::class, 'destroy'])->middleware('permission:delete-resignations')->name('hr.resignations.destroy');
+            Route::get('resignations/{resignation}/download-document', [ResignationController::class, 'downloadDocument'])->middleware('permission:view-resignations')->name('hr.resignations.download-document');
+            Route::put('resignations/{resignation}/change-status', [ResignationController::class, 'changeStatus'])->middleware('permission:edit-resignations')->name('hr.resignations.change-status');
         });
 
         // Termination Routes
         Route::middleware('permission:manage-terminations')->group(function () {
-            Route::get('hr/terminations', [TerminationController::class, 'index'])->name('hr.terminations.index');
-            Route::post('hr/terminations', [TerminationController::class, 'store'])->middleware('permission:create-terminations')->name('hr.terminations.store');
-            Route::put('hr/terminations/{termination}', [TerminationController::class, 'update'])->middleware('permission:edit-terminations')->name('hr.terminations.update');
-            Route::delete('hr/terminations/{termination}', [TerminationController::class, 'destroy'])->middleware('permission:delete-terminations')->name('hr.terminations.destroy');
-            Route::get('hr/terminations/{termination}/download-document', [TerminationController::class, 'downloadDocument'])->middleware('permission:view-terminations')->name('hr.terminations.download-document');
-            Route::put('hr/terminations/{termination}/change-status', [TerminationController::class, 'changeStatus'])->middleware('permission:edit-terminations')->name('hr.terminations.change-status');
+            Route::get('terminations', [TerminationController::class, 'index'])->name('hr.terminations.index');
+            Route::post('terminations', [TerminationController::class, 'store'])->middleware('permission:create-terminations')->name('hr.terminations.store');
+            Route::put('terminations/{termination}', [TerminationController::class, 'update'])->middleware('permission:edit-terminations')->name('hr.terminations.update');
+            Route::delete('terminations/{termination}', [TerminationController::class, 'destroy'])->middleware('permission:delete-terminations')->name('hr.terminations.destroy');
+            Route::get('terminations/{termination}/download-document', [TerminationController::class, 'downloadDocument'])->middleware('permission:view-terminations')->name('hr.terminations.download-document');
+            Route::put('terminations/{termination}/change-status', [TerminationController::class, 'changeStatus'])->middleware('permission:edit-terminations')->name('hr.terminations.change-status');
         });
 
         // Warning Routes
         Route::middleware('permission:manage-warnings')->group(function () {
-            Route::get('hr/warnings', [WarningController::class, 'index'])->name('hr.warnings.index');
-            Route::post('hr/warnings', [WarningController::class, 'store'])->middleware('permission:create-warnings')->name('hr.warnings.store');
-            Route::put('hr/warnings/{warning}', [WarningController::class, 'update'])->middleware('permission:edit-warnings')->name('hr.warnings.update');
-            Route::delete('hr/warnings/{warning}', [WarningController::class, 'destroy'])->middleware('permission:delete-warnings')->name('hr.warnings.destroy');
-            Route::get('hr/warnings/{warning}/download-document', [WarningController::class, 'downloadDocument'])->middleware('permission:view-warnings')->name('hr.warnings.download-document');
-            Route::put('hr/warnings/{warning}/change-status', [WarningController::class, 'changeStatus'])->middleware('permission:edit-warnings')->name('hr.warnings.change-status');
-            Route::put('hr/warnings/{warning}/update-improvement-plan', [WarningController::class, 'updateImprovementPlan'])->middleware('permission:edit-warnings')->name('hr.warnings.update-improvement-plan');
+            Route::get('warnings', [WarningController::class, 'index'])->name('hr.warnings.index');
+            Route::post('warnings', [WarningController::class, 'store'])->middleware('permission:create-warnings')->name('hr.warnings.store');
+            Route::put('warnings/{warning}', [WarningController::class, 'update'])->middleware('permission:edit-warnings')->name('hr.warnings.update');
+            Route::delete('warnings/{warning}', [WarningController::class, 'destroy'])->middleware('permission:delete-warnings')->name('hr.warnings.destroy');
+            Route::get('warnings/{warning}/download-document', [WarningController::class, 'downloadDocument'])->middleware('permission:view-warnings')->name('hr.warnings.download-document');
+            Route::put('warnings/{warning}/change-status', [WarningController::class, 'changeStatus'])->middleware('permission:edit-warnings')->name('hr.warnings.change-status');
+            Route::put('warnings/{warning}/update-improvement-plan', [WarningController::class, 'updateImprovementPlan'])->middleware('permission:edit-warnings')->name('hr.warnings.update-improvement-plan');
         });
 
         // Trip Routes
         Route::middleware('permission:manage-trips')->group(function () {
-            Route::get('hr/trips', [TripController::class, 'index'])->name('hr.trips.index');
-            Route::post('hr/trips', [TripController::class, 'store'])->middleware('permission:create-trips')->name('hr.trips.store');
-            Route::put('hr/trips/{trip}', [TripController::class, 'update'])->middleware('permission:edit-trips')->name('hr.trips.update');
-            Route::delete('hr/trips/{trip}', [TripController::class, 'destroy'])->middleware('permission:delete-trips')->name('hr.trips.destroy');
-            Route::get('hr/trips/{trip}/download-document', [TripController::class, 'downloadDocument'])->middleware('permission:view-trips')->name('hr.trips.download-document');
-            Route::put('hr/trips/{trip}/change-status', [TripController::class, 'changeStatus'])->middleware('permission:edit-trips')->name('hr.trips.change-status');
-            Route::put('hr/trips/{trip}/update-advance-status', [TripController::class, 'updateAdvanceStatus'])->middleware('permission:edit-trips')->name('hr.trips.update-advance-status');
-            Route::put('hr/trips/{trip}/update-reimbursement-status', [TripController::class, 'updateReimbursementStatus'])->middleware('permission:edit-trips')->name('hr.trips.update-reimbursement-status');
+            Route::get('trips', [TripController::class, 'index'])->name('hr.trips.index');
+            Route::post('trips', [TripController::class, 'store'])->middleware('permission:create-trips')->name('hr.trips.store');
+            Route::put('trips/{trip}', [TripController::class, 'update'])->middleware('permission:edit-trips')->name('hr.trips.update');
+            Route::delete('trips/{trip}', [TripController::class, 'destroy'])->middleware('permission:delete-trips')->name('hr.trips.destroy');
+            Route::get('trips/{trip}/download-document', [TripController::class, 'downloadDocument'])->middleware('permission:view-trips')->name('hr.trips.download-document');
+            Route::put('trips/{trip}/change-status', [TripController::class, 'changeStatus'])->middleware('permission:edit-trips')->name('hr.trips.change-status');
+            Route::put('trips/{trip}/update-advance-status', [TripController::class, 'updateAdvanceStatus'])->middleware('permission:edit-trips')->name('hr.trips.update-advance-status');
+            Route::put('trips/{trip}/update-reimbursement-status', [TripController::class, 'updateReimbursementStatus'])->middleware('permission:edit-trips')->name('hr.trips.update-reimbursement-status');
 
             // Trip Expenses Routes
-            Route::get('hr/trips/{trip}/expenses', [TripController::class, 'showExpenses'])->middleware('permission:manage-trip-expenses')->name('hr.trips.expenses');
-            Route::post('hr/trips/{trip}/expenses', [TripController::class, 'storeExpense'])->middleware('permission:manage-trip-expenses')->name('hr.trips.expenses.store');
-            Route::put('hr/trips/{trip}/expenses/{expense}', [TripController::class, 'updateExpense'])->middleware('permission:manage-trip-expenses')->name('hr.trips.expenses.update');
-            Route::delete('hr/trips/{trip}/expenses/{expense}', [TripController::class, 'destroyExpense'])->middleware('permission:manage-trip-expenses')->name('hr.trips.expenses.destroy');
-            Route::get('hr/trips/{trip}/expenses/{expense}/download-receipt', [TripController::class, 'downloadReceipt'])->middleware('permission:manage-trip-expenses')->name('hr.trips.expenses.download-receipt');
+            Route::get('trips/{trip}/expenses', [TripController::class, 'showExpenses'])->middleware('permission:manage-trip-expenses')->name('hr.trips.expenses');
+            Route::post('trips/{trip}/expenses', [TripController::class, 'storeExpense'])->middleware('permission:manage-trip-expenses')->name('hr.trips.expenses.store');
+            Route::put('trips/{trip}/expenses/{expense}', [TripController::class, 'updateExpense'])->middleware('permission:manage-trip-expenses')->name('hr.trips.expenses.update');
+            Route::delete('trips/{trip}/expenses/{expense}', [TripController::class, 'destroyExpense'])->middleware('permission:manage-trip-expenses')->name('hr.trips.expenses.destroy');
+            Route::get('trips/{trip}/expenses/{expense}/download-receipt', [TripController::class, 'downloadReceipt'])->middleware('permission:manage-trip-expenses')->name('hr.trips.expenses.download-receipt');
         });
 
         // Complaint Routes
         Route::middleware('permission:manage-complaints')->group(function () {
-            Route::get('hr/complaints', [ComplaintController::class, 'index'])->name('hr.complaints.index');
-            Route::post('hr/complaints', [ComplaintController::class, 'store'])->middleware('permission:create-complaints')->name('hr.complaints.store');
-            Route::put('hr/complaints/{complaint}', [ComplaintController::class, 'update'])->middleware('permission:edit-complaints')->name('hr.complaints.update');
-            Route::delete('hr/complaints/{complaint}', [ComplaintController::class, 'destroy'])->middleware('permission:delete-complaints')->name('hr.complaints.destroy');
-            Route::get('hr/complaints/{complaint}/download-document', [ComplaintController::class, 'downloadDocument'])->middleware('permission:view-complaints')->name('hr.complaints.download-document');
-            Route::put('hr/complaints/{complaint}/change-status', [ComplaintController::class, 'changeStatus'])->middleware('permission:edit-complaints')->name('hr.complaints.change-status');
-            Route::put('hr/complaints/{complaint}/assign', [ComplaintController::class, 'assignComplaint'])->middleware('permission:assign-complaints')->name('hr.complaints.assign');
-            Route::put('hr/complaints/{complaint}/resolve', [ComplaintController::class, 'resolveComplaint'])->middleware('permission:resolve-complaints')->name('hr.complaints.resolve');
-            Route::put('hr/complaints/{complaint}/follow-up', [ComplaintController::class, 'updateFollowUp'])->middleware('permission:resolve-complaints')->name('hr.complaints.follow-up');
+            Route::get('complaints', [ComplaintController::class, 'index'])->name('hr.complaints.index');
+            Route::post('complaints', [ComplaintController::class, 'store'])->middleware('permission:create-complaints')->name('hr.complaints.store');
+            Route::put('complaints/{complaint}', [ComplaintController::class, 'update'])->middleware('permission:edit-complaints')->name('hr.complaints.update');
+            Route::delete('complaints/{complaint}', [ComplaintController::class, 'destroy'])->middleware('permission:delete-complaints')->name('hr.complaints.destroy');
+            Route::get('complaints/{complaint}/download-document', [ComplaintController::class, 'downloadDocument'])->middleware('permission:view-complaints')->name('hr.complaints.download-document');
+            Route::put('complaints/{complaint}/change-status', [ComplaintController::class, 'changeStatus'])->middleware('permission:edit-complaints')->name('hr.complaints.change-status');
+            Route::put('complaints/{complaint}/assign', [ComplaintController::class, 'assignComplaint'])->middleware('permission:assign-complaints')->name('hr.complaints.assign');
+            Route::put('complaints/{complaint}/resolve', [ComplaintController::class, 'resolveComplaint'])->middleware('permission:resolve-complaints')->name('hr.complaints.resolve');
+            Route::put('complaints/{complaint}/follow-up', [ComplaintController::class, 'updateFollowUp'])->middleware('permission:resolve-complaints')->name('hr.complaints.follow-up');
         });
 
         // Employee Transfer Routes
         Route::middleware('permission:manage-employee-transfers')->group(function () {
-            Route::get('hr/transfers', [EmployeeTransferController::class, 'index'])->name('hr.transfers.index');
-            Route::post('hr/transfers', [EmployeeTransferController::class, 'store'])->middleware('permission:create-employee-transfers')->name('hr.transfers.store');
-            Route::put('hr/transfers/{transfer}', [EmployeeTransferController::class, 'update'])->middleware('permission:edit-employee-transfers')->name('hr.transfers.update');
-            Route::delete('hr/transfers/{transfer}', [EmployeeTransferController::class, 'destroy'])->middleware('permission:delete-employee-transfers')->name('hr.transfers.destroy');
-            Route::get('hr/transfers/{transfer}/download-document', [EmployeeTransferController::class, 'downloadDocument'])->middleware('permission:view-employee-transfers')->name('hr.transfers.download-document');
-            Route::put('hr/transfers/{transfer}/approve', [EmployeeTransferController::class, 'approve'])->middleware('permission:approve-employee-transfers')->name('hr.transfers.approve');
-            Route::put('hr/transfers/{transfer}/reject', [EmployeeTransferController::class, 'reject'])->middleware('permission:reject-employee-transfers')->name('hr.transfers.reject');
-            Route::get('hr/transfers/get-department/{branchId}', [EmployeeTransferController::class, 'getDepartment'])->name('hr.transfers.getdepartment');
-            Route::get('hr/transfers/get-designation/{departmentId}', [EmployeeTransferController::class, 'getDesignation'])->name('hr.transfers.getdesignation');
+            Route::get('transfers', [EmployeeTransferController::class, 'index'])->name('hr.transfers.index');
+            Route::post('transfers', [EmployeeTransferController::class, 'store'])->middleware('permission:create-employee-transfers')->name('hr.transfers.store');
+            Route::put('transfers/{transfer}', [EmployeeTransferController::class, 'update'])->middleware('permission:edit-employee-transfers')->name('hr.transfers.update');
+            Route::delete('transfers/{transfer}', [EmployeeTransferController::class, 'destroy'])->middleware('permission:delete-employee-transfers')->name('hr.transfers.destroy');
+            Route::get('transfers/{transfer}/download-document', [EmployeeTransferController::class, 'downloadDocument'])->middleware('permission:view-employee-transfers')->name('hr.transfers.download-document');
+            Route::put('transfers/{transfer}/approve', [EmployeeTransferController::class, 'approve'])->middleware('permission:approve-employee-transfers')->name('hr.transfers.approve');
+            Route::put('transfers/{transfer}/reject', [EmployeeTransferController::class, 'reject'])->middleware('permission:reject-employee-transfers')->name('hr.transfers.reject');
+            Route::get('transfers/get-department/{branchId}', [EmployeeTransferController::class, 'getDepartment'])->name('hr.transfers.getdepartment');
+            Route::get('transfers/get-designation/{departmentId}', [EmployeeTransferController::class, 'getDesignation'])->name('hr.transfers.getdesignation');
         });
 
         // Holiday Routes
         Route::middleware('permission:manage-holidays')->group(function () {
-            Route::get('hr/holidays', [HolidayController::class, 'index'])->name('hr.holidays.index');
-            Route::get('hr/holidays/calendar', [HolidayController::class, 'calendar'])->name('hr.holidays.calendar');
-            Route::post('hr/holidays', [HolidayController::class, 'store'])->middleware('permission:create-holidays')->name('hr.holidays.store');
-            Route::put('hr/holidays/{holiday}', [HolidayController::class, 'update'])->middleware('permission:edit-holidays')->name('hr.holidays.update');
-            Route::delete('hr/holidays/{holiday}', [HolidayController::class, 'destroy'])->middleware('permission:delete-holidays')->name('hr.holidays.destroy');
-            Route::get('hr/holidays/export/pdf', [HolidayController::class, 'exportPdf'])->name('hr.holidays.export.pdf');
-            Route::get('hr/holidays/export/ical', [HolidayController::class, 'exportIcal'])->name('hr.holidays.export.ical');
+            Route::get('holidays', [HolidayController::class, 'index'])->name('hr.holidays.index');
+            Route::get('holidays/calendar', [HolidayController::class, 'calendar'])->name('hr.holidays.calendar');
+            Route::post('holidays', [HolidayController::class, 'store'])->middleware('permission:create-holidays')->name('hr.holidays.store');
+            Route::put('holidays/{holiday}', [HolidayController::class, 'update'])->middleware('permission:edit-holidays')->name('hr.holidays.update');
+            Route::delete('holidays/{holiday}', [HolidayController::class, 'destroy'])->middleware('permission:delete-holidays')->name('hr.holidays.destroy');
+            Route::get('holidays/export/pdf', [HolidayController::class, 'exportPdf'])->name('hr.holidays.export.pdf');
+            Route::get('holidays/export/ical', [HolidayController::class, 'exportIcal'])->name('hr.holidays.export.ical');
         });
 
         // Announcement Routes
         Route::middleware('permission:manage-announcements')->group(function () {
-            Route::get('hr/announcements', [AnnouncementController::class, 'index'])->name('hr.announcements.index');
-            Route::get('hr/announcements/dashboard', [AnnouncementController::class, 'dashboard'])->name('hr.announcements.dashboard');
-            Route::get('hr/announcements/{announcement}', [AnnouncementController::class, 'show'])->name('hr.announcements.show');
-            Route::post('hr/announcements', [AnnouncementController::class, 'store'])->middleware('permission:create-announcements')->name('hr.announcements.store');
-            Route::put('hr/announcements/{announcement}', [AnnouncementController::class, 'update'])->middleware('permission:edit-announcements')->name('hr.announcements.update');
-            Route::delete('hr/announcements/{announcement}', [AnnouncementController::class, 'destroy'])->middleware('permission:delete-announcements')->name('hr.announcements.destroy');
-            Route::get('hr/announcements/{announcement}/download-attachment', [AnnouncementController::class, 'downloadAttachment'])->name('hr.announcements.download-attachment');
-            Route::get('hr/announcements/{announcement}/statistics', [AnnouncementController::class, 'viewStatistics'])->name('hr.announcements.statistics');
-            Route::post('hr/announcements/{announcement}/mark-as-read', [AnnouncementController::class, 'markAsRead'])->name('hr.announcements.mark-as-read');
-            Route::get('hr/announcements/get-departments/{branchIds}', [AnnouncementController::class, 'getDepartments'])->name('hr.announcements.get-departments');
+            Route::get('announcements', [AnnouncementController::class, 'index'])->name('hr.announcements.index');
+            Route::get('announcements/dashboard', [AnnouncementController::class, 'dashboard'])->name('hr.announcements.dashboard');
+            Route::get('announcements/{announcement}', [AnnouncementController::class, 'show'])->name('hr.announcements.show');
+            Route::post('announcements', [AnnouncementController::class, 'store'])->middleware('permission:create-announcements')->name('hr.announcements.store');
+            Route::put('announcements/{announcement}', [AnnouncementController::class, 'update'])->middleware('permission:edit-announcements')->name('hr.announcements.update');
+            Route::delete('announcements/{announcement}', [AnnouncementController::class, 'destroy'])->middleware('permission:delete-announcements')->name('hr.announcements.destroy');
+            Route::get('announcements/{announcement}/download-attachment', [AnnouncementController::class, 'downloadAttachment'])->name('hr.announcements.download-attachment');
+            Route::get('announcements/{announcement}/statistics', [AnnouncementController::class, 'viewStatistics'])->name('hr.announcements.statistics');
+            Route::post('announcements/{announcement}/mark-as-read', [AnnouncementController::class, 'markAsRead'])->name('hr.announcements.mark-as-read');
+            Route::get('announcements/get-departments/{branchIds}', [AnnouncementController::class, 'getDepartments'])->name('hr.announcements.get-departments');
         });
 
         // Asset Type Routes
         Route::middleware('permission:manage-asset-types')->group(function () {
-            Route::get('hr/asset-types', [AssetTypeController::class, 'index'])->name('hr.asset-types.index');
-            Route::post('hr/asset-types', [AssetTypeController::class, 'store'])->middleware('permission:create-asset-types')->name('hr.asset-types.store');
-            Route::put('hr/asset-types/{assetType}', [AssetTypeController::class, 'update'])->middleware('permission:edit-asset-types')->name('hr.asset-types.update');
-            Route::delete('hr/asset-types/{assetType}', [AssetTypeController::class, 'destroy'])->middleware('permission:delete-asset-types')->name('hr.asset-types.destroy');
+            Route::get('asset-types', [AssetTypeController::class, 'index'])->name('hr.asset-types.index');
+            Route::post('asset-types', [AssetTypeController::class, 'store'])->middleware('permission:create-asset-types')->name('hr.asset-types.store');
+            Route::put('asset-types/{assetType}', [AssetTypeController::class, 'update'])->middleware('permission:edit-asset-types')->name('hr.asset-types.update');
+            Route::delete('asset-types/{assetType}', [AssetTypeController::class, 'destroy'])->middleware('permission:delete-asset-types')->name('hr.asset-types.destroy');
         });
 
         // Asset Routes
         Route::middleware('permission:manage-assets')->group(function () {
-            Route::get('hr/assets', [AssetController::class, 'index'])->name('hr.assets.index');
-            Route::get('hr/assets-dashboard', [AssetController::class, 'dashboard'])->name('hr.assets.dashboard');
-            Route::get('hr/assets-depreciation-report', [AssetController::class, 'depreciationReport'])->name('hr.assets.depreciation-report');
-            Route::get('hr/assets/export-depreciation-csv', [AssetController::class, 'exportDepreciationCsv'])->name('hr.assets.export-depreciation-csv');
+            Route::get('assets', [AssetController::class, 'index'])->name('hr.assets.index');
+            Route::get('assets-dashboard', [AssetController::class, 'dashboard'])->name('hr.assets.dashboard');
+            Route::get('assets-depreciation-report', [AssetController::class, 'depreciationReport'])->name('hr.assets.depreciation-report');
+            Route::get('assets/export-depreciation-csv', [AssetController::class, 'exportDepreciationCsv'])->name('hr.assets.export-depreciation-csv');
 
-            Route::get('hr/assets/download-template', [AssetController::class, 'downloadTemplate'])->name('hr.assets.download.template');
-            Route::get('hr/assets/export', [AssetController::class, 'export'])->name('hr.assets.export');
-            Route::post('hr/assets/parse', [AssetController::class, 'parseFile'])->name('hr.assets.parse');
-            Route::post('hr/assets/import', [AssetController::class, 'fileImport'])->name('hr.assets.import');
+            Route::get('assets/download-template', [AssetController::class, 'downloadTemplate'])->name('hr.assets.download.template');
+            Route::get('assets/export', [AssetController::class, 'export'])->name('hr.assets.export');
+            Route::post('assets/parse', [AssetController::class, 'parseFile'])->name('hr.assets.parse');
+            Route::post('assets/import', [AssetController::class, 'fileImport'])->name('hr.assets.import');
 
-            Route::get('hr/assets/{asset}', [AssetController::class, 'show'])->name('hr.assets.show');
-            Route::post('hr/assets', [AssetController::class, 'store'])->middleware('permission:create-assets')->name('hr.assets.store');
-            Route::put('hr/assets/{asset}', [AssetController::class, 'update'])->middleware('permission:edit-assets')->name('hr.assets.update');
-            Route::delete('hr/assets/{asset}', [AssetController::class, 'destroy'])->middleware('permission:delete-assets')->name('hr.assets.destroy');
-            Route::post('hr/assets/{asset}/assign', [AssetController::class, 'assign'])->middleware('permission:assign-assets')->name('hr.assets.assign');
-            Route::post('hr/assets/{asset}/return', [AssetController::class, 'returnAsset'])->middleware('permission:assign-assets')->name('hr.assets.return');
-            Route::post('hr/assets/{asset}/schedule-maintenance', [AssetController::class, 'scheduleMaintenance'])->middleware('permission:manage-asset-maintenance')->name('hr.assets.schedule-maintenance');
-            Route::put('hr/assets/maintenance/{maintenance}', [AssetController::class, 'updateMaintenance'])->middleware('permission:manage-asset-maintenance')->name('hr.assets.update-maintenance');
-            Route::get('hr/assets/{asset}/download-document', [AssetController::class, 'downloadDocument'])->name('hr.assets.download-document');
-            Route::get('hr/assets/{asset}/view-image', [AssetController::class, 'viewImage'])->name('hr.assets.view-image');
+            Route::get('assets/{asset}', [AssetController::class, 'show'])->name('hr.assets.show');
+            Route::post('assets', [AssetController::class, 'store'])->middleware('permission:create-assets')->name('hr.assets.store');
+            Route::put('assets/{asset}', [AssetController::class, 'update'])->middleware('permission:edit-assets')->name('hr.assets.update');
+            Route::delete('assets/{asset}', [AssetController::class, 'destroy'])->middleware('permission:delete-assets')->name('hr.assets.destroy');
+            Route::post('assets/{asset}/assign', [AssetController::class, 'assign'])->middleware('permission:assign-assets')->name('hr.assets.assign');
+            Route::post('assets/{asset}/return', [AssetController::class, 'returnAsset'])->middleware('permission:assign-assets')->name('hr.assets.return');
+            Route::post('assets/{asset}/schedule-maintenance', [AssetController::class, 'scheduleMaintenance'])->middleware('permission:manage-asset-maintenance')->name('hr.assets.schedule-maintenance');
+            Route::put('assets/maintenance/{maintenance}', [AssetController::class, 'updateMaintenance'])->middleware('permission:manage-asset-maintenance')->name('hr.assets.update-maintenance');
+            Route::get('assets/{asset}/download-document', [AssetController::class, 'downloadDocument'])->name('hr.assets.download-document');
+            Route::get('assets/{asset}/view-image', [AssetController::class, 'viewImage'])->name('hr.assets.view-image');
         });
 
         // Training Type Routes
         Route::middleware('permission:manage-training-types')->group(function () {
-            Route::get('hr/training-types', [TrainingTypeController::class, 'index'])->name('hr.training-types.index');
-            Route::post('hr/training-types', [TrainingTypeController::class, 'store'])->middleware('permission:create-training-types')->name('hr.training-types.store');
-            Route::put('hr/training-types/{trainingType}', [TrainingTypeController::class, 'update'])->middleware('permission:edit-training-types')->name('hr.training-types.update');
-            Route::put('hr/training-types/{trainingType}/assign-departments', [TrainingTypeController::class, 'assignDepartments'])->middleware('permission:edit-training-types')->name('hr.training-types.assign-departments');
-            Route::delete('hr/training-types/{trainingType}', [TrainingTypeController::class, 'destroy'])->middleware('permission:delete-training-types')->name('hr.training-types.destroy');
+            Route::get('training-types', [TrainingTypeController::class, 'index'])->name('hr.training-types.index');
+            Route::post('training-types', [TrainingTypeController::class, 'store'])->middleware('permission:create-training-types')->name('hr.training-types.store');
+            Route::put('training-types/{trainingType}', [TrainingTypeController::class, 'update'])->middleware('permission:edit-training-types')->name('hr.training-types.update');
+            Route::put('training-types/{trainingType}/assign-departments', [TrainingTypeController::class, 'assignDepartments'])->middleware('permission:edit-training-types')->name('hr.training-types.assign-departments');
+            Route::delete('training-types/{trainingType}', [TrainingTypeController::class, 'destroy'])->middleware('permission:delete-training-types')->name('hr.training-types.destroy');
         });
 
         // Training Program Routes
         Route::middleware('permission:manage-training-programs')->group(function () {
-            Route::get('hr/training-programs', [TrainingProgramController::class, 'index'])->name('hr.training-programs.index');
-            Route::get('hr/training-programs/{trainingProgram}', [TrainingProgramController::class, 'show'])->name('hr.training-programs.show');
-            Route::post('hr/training-programs', [TrainingProgramController::class, 'store'])->middleware('permission:create-training-programs')->name('hr.training-programs.store');
-            Route::put('hr/training-programs/{trainingProgram}', [TrainingProgramController::class, 'update'])->middleware('permission:edit-training-programs')->name('hr.training-programs.update');
-            Route::delete('hr/training-programs/{trainingProgram}', [TrainingProgramController::class, 'destroy'])->middleware('permission:delete-training-programs')->name('hr.training-programs.destroy');
-            Route::get('hr/training-programs/{trainingProgram}/download-materials', [TrainingProgramController::class, 'downloadMaterials'])->name('hr.training-programs.download-materials');
+            Route::get('training-programs', [TrainingProgramController::class, 'index'])->name('hr.training-programs.index');
+            Route::get('training-programs/{trainingProgram}', [TrainingProgramController::class, 'show'])->name('hr.training-programs.show');
+            Route::post('training-programs', [TrainingProgramController::class, 'store'])->middleware('permission:create-training-programs')->name('hr.training-programs.store');
+            Route::put('training-programs/{trainingProgram}', [TrainingProgramController::class, 'update'])->middleware('permission:edit-training-programs')->name('hr.training-programs.update');
+            Route::delete('training-programs/{trainingProgram}', [TrainingProgramController::class, 'destroy'])->middleware('permission:delete-training-programs')->name('hr.training-programs.destroy');
+            Route::get('training-programs/{trainingProgram}/download-materials', [TrainingProgramController::class, 'downloadMaterials'])->name('hr.training-programs.download-materials');
         });
 
         // Training Session Routes
         Route::middleware('permission:manage-training-sessions')->group(function () {
-            Route::get('hr/training-sessions', [TrainingSessionController::class, 'index'])->name('hr.training-sessions.index');
-            Route::get('hr/training-sessions/calendar', [TrainingSessionController::class, 'calendar'])->name('hr.training-sessions.calendar');
-            Route::get('hr/training-sessions/{trainingSession}', [TrainingSessionController::class, 'show'])->name('hr.training-sessions.show');
-            Route::post('hr/training-sessions', [TrainingSessionController::class, 'store'])->middleware('permission:create-training-sessions')->name('hr.training-sessions.store');
-            Route::put('hr/training-sessions/{trainingSession}', [TrainingSessionController::class, 'update'])->middleware('permission:edit-training-sessions')->name('hr.training-sessions.update');
-            Route::delete('hr/training-sessions/{trainingSession}', [TrainingSessionController::class, 'destroy'])->middleware('permission:delete-training-sessions')->name('hr.training-sessions.destroy');
-            Route::post('hr/training-sessions/{trainingSession}/update-attendance', [TrainingSessionController::class, 'updateAttendance'])->middleware('permission:manage-attendance')->name('hr.training-sessions.update-attendance');
+            Route::get('training-sessions', [TrainingSessionController::class, 'index'])->name('hr.training-sessions.index');
+            Route::get('training-sessions/calendar', [TrainingSessionController::class, 'calendar'])->name('hr.training-sessions.calendar');
+            Route::get('training-sessions/{trainingSession}', [TrainingSessionController::class, 'show'])->name('hr.training-sessions.show');
+            Route::post('training-sessions', [TrainingSessionController::class, 'store'])->middleware('permission:create-training-sessions')->name('hr.training-sessions.store');
+            Route::put('training-sessions/{trainingSession}', [TrainingSessionController::class, 'update'])->middleware('permission:edit-training-sessions')->name('hr.training-sessions.update');
+            Route::delete('training-sessions/{trainingSession}', [TrainingSessionController::class, 'destroy'])->middleware('permission:delete-training-sessions')->name('hr.training-sessions.destroy');
+            Route::post('training-sessions/{trainingSession}/update-attendance', [TrainingSessionController::class, 'updateAttendance'])->middleware('permission:manage-attendance')->name('hr.training-sessions.update-attendance');
         });
 
         // Employee Training Routes
         Route::middleware('permission:manage-employee-trainings')->group(function () {
-            Route::get('hr/employee-trainings', [EmployeeTrainingController::class, 'index'])->name('hr.employee-trainings.index');
-            Route::get('hr/employee-trainings/dashboard', [EmployeeTrainingController::class, 'dashboard'])->name('hr.employee-trainings.dashboard');
-            Route::get('hr/employee-trainings/{employeeTraining}', [EmployeeTrainingController::class, 'show'])->middleware('permission:view-employee-trainings')->name('hr.employee-trainings.show');
-            Route::post('hr/employee-trainings', [EmployeeTrainingController::class, 'store'])->middleware('permission:create-employee-trainings')->name('hr.employee-trainings.store');
-            Route::put('hr/employee-trainings/{employeeTraining}', [EmployeeTrainingController::class, 'update'])->middleware('permission:edit-employee-trainings')->name('hr.employee-trainings.update');
-            Route::delete('hr/employee-trainings/{employeeTraining}', [EmployeeTrainingController::class, 'destroy'])->middleware('permission:delete-employee-trainings')->name('hr.employee-trainings.destroy');
-            Route::get('hr/employee-trainings/{employeeTraining}/download-certification', [EmployeeTrainingController::class, 'downloadCertification'])->middleware('permission:view-employee-trainings')->name('hr.employee-trainings.download-certification');
-            Route::post('hr/employee-trainings/bulk-assign', [EmployeeTrainingController::class, 'bulkAssign'])->middleware('permission:create-employee-trainings')->name('hr.employee-trainings.bulk-assign');
-            Route::post('hr/employee-trainings/{employeeTraining}/record-assessment', [EmployeeTrainingController::class, 'recordAssessment'])->middleware('permission:record-assessment-results')->name('hr.employee-trainings.record-assessment');
+            Route::get('employee-trainings', [EmployeeTrainingController::class, 'index'])->name('hr.employee-trainings.index');
+            Route::get('employee-trainings/dashboard', [EmployeeTrainingController::class, 'dashboard'])->name('hr.employee-trainings.dashboard');
+            Route::get('employee-trainings/{employeeTraining}', [EmployeeTrainingController::class, 'show'])->middleware('permission:view-employee-trainings')->name('hr.employee-trainings.show');
+            Route::post('employee-trainings', [EmployeeTrainingController::class, 'store'])->middleware('permission:create-employee-trainings')->name('hr.employee-trainings.store');
+            Route::put('employee-trainings/{employeeTraining}', [EmployeeTrainingController::class, 'update'])->middleware('permission:edit-employee-trainings')->name('hr.employee-trainings.update');
+            Route::delete('employee-trainings/{employeeTraining}', [EmployeeTrainingController::class, 'destroy'])->middleware('permission:delete-employee-trainings')->name('hr.employee-trainings.destroy');
+            Route::get('employee-trainings/{employeeTraining}/download-certification', [EmployeeTrainingController::class, 'downloadCertification'])->middleware('permission:view-employee-trainings')->name('hr.employee-trainings.download-certification');
+            Route::post('employee-trainings/bulk-assign', [EmployeeTrainingController::class, 'bulkAssign'])->middleware('permission:create-employee-trainings')->name('hr.employee-trainings.bulk-assign');
+            Route::post('employee-trainings/{employeeTraining}/record-assessment', [EmployeeTrainingController::class, 'recordAssessment'])->middleware('permission:record-assessment-results')->name('hr.employee-trainings.record-assessment');
         });
 
         // Training Assessment Routes
         Route::middleware('permission:manage-training-assessments')->group(function () {
-            Route::get('hr/training-assessments', [TrainingAssessmentController::class, 'index'])->name('hr.training-assessments.index');
-            Route::get('hr/training-assessments/{trainingAssessment}', [TrainingAssessmentController::class, 'show'])->name('hr.training-assessments.show');
-            Route::post('hr/training-assessments', [TrainingAssessmentController::class, 'store'])->name('hr.training-assessments.store');
-            Route::put('hr/training-assessments/{trainingAssessment}', [TrainingAssessmentController::class, 'update'])->name('hr.training-assessments.update');
-            Route::delete('hr/training-assessments/{trainingAssessment}', [TrainingAssessmentController::class, 'destroy'])->name('hr.training-assessments.destroy');
+            Route::get('training-assessments', [TrainingAssessmentController::class, 'index'])->name('hr.training-assessments.index');
+            Route::get('training-assessments/{trainingAssessment}', [TrainingAssessmentController::class, 'show'])->name('hr.training-assessments.show');
+            Route::post('training-assessments', [TrainingAssessmentController::class, 'store'])->name('hr.training-assessments.store');
+            Route::put('training-assessments/{trainingAssessment}', [TrainingAssessmentController::class, 'update'])->name('hr.training-assessments.update');
+            Route::delete('training-assessments/{trainingAssessment}', [TrainingAssessmentController::class, 'destroy'])->name('hr.training-assessments.destroy');
         });
 
         // Performance Module Routes
 
         // Performance Indicator Categories
         Route::middleware('permission:manage-performance-indicator-categories')->group(function () {
-            Route::get('hr/performance/indicator-categories', [PerformanceIndicatorCategoryController::class, 'index'])->name('hr.performance.indicator-categories.index');
-            Route::post('hr/performance/indicator-categories', [PerformanceIndicatorCategoryController::class, 'store'])->middleware('permission:create-performance-indicator-categories')->name('hr.performance.indicator-categories.store');
-            Route::put('hr/performance/indicator-categories/{indicatorCategory}', [PerformanceIndicatorCategoryController::class, 'update'])->middleware('permission:edit-performance-indicator-categories')->name('hr.performance.indicator-categories.update');
-            Route::delete('hr/performance/indicator-categories/{indicatorCategory}', [PerformanceIndicatorCategoryController::class, 'destroy'])->middleware('permission:delete-performance-indicator-categories')->name('hr.performance.indicator-categories.destroy');
-            Route::put('hr/performance/indicator-categories/{indicatorCategory}/toggle-status', [PerformanceIndicatorCategoryController::class, 'toggleStatus'])->middleware('permission:edit-performance-indicator-categories')->name('hr.performance.indicator-categories.toggle-status');
+            Route::get('performance/indicator-categories', [PerformanceIndicatorCategoryController::class, 'index'])->name('hr.performance.indicator-categories.index');
+            Route::post('performance/indicator-categories', [PerformanceIndicatorCategoryController::class, 'store'])->middleware('permission:create-performance-indicator-categories')->name('hr.performance.indicator-categories.store');
+            Route::put('performance/indicator-categories/{indicatorCategory}', [PerformanceIndicatorCategoryController::class, 'update'])->middleware('permission:edit-performance-indicator-categories')->name('hr.performance.indicator-categories.update');
+            Route::delete('performance/indicator-categories/{indicatorCategory}', [PerformanceIndicatorCategoryController::class, 'destroy'])->middleware('permission:delete-performance-indicator-categories')->name('hr.performance.indicator-categories.destroy');
+            Route::put('performance/indicator-categories/{indicatorCategory}/toggle-status', [PerformanceIndicatorCategoryController::class, 'toggleStatus'])->middleware('permission:edit-performance-indicator-categories')->name('hr.performance.indicator-categories.toggle-status');
         });
 
         // Performance Indicators
         Route::middleware('permission:manage-performance-indicators')->group(function () {
-            Route::get('hr/performance/indicators', [PerformanceIndicatorController::class, 'index'])->name('hr.performance.indicators.index');
-            Route::post('hr/performance/indicators', [PerformanceIndicatorController::class, 'store'])->middleware('permission:create-performance-indicators')->name('hr.performance.indicators.store');
-            Route::put('hr/performance/indicators/{indicator}', [PerformanceIndicatorController::class, 'update'])->middleware('permission:edit-performance-indicators')->name('hr.performance.indicators.update');
-            Route::delete('hr/performance/indicators/{indicator}', [PerformanceIndicatorController::class, 'destroy'])->middleware('permission:delete-performance-indicators')->name('hr.performance.indicators.destroy');
-            Route::put('hr/performance/indicators/{indicator}/toggle-status', [PerformanceIndicatorController::class, 'toggleStatus'])->middleware('permission:edit-performance-indicators')->name('hr.performance.indicators.toggle-status');
+            Route::get('performance/indicators', [PerformanceIndicatorController::class, 'index'])->name('hr.performance.indicators.index');
+            Route::post('performance/indicators', [PerformanceIndicatorController::class, 'store'])->middleware('permission:create-performance-indicators')->name('hr.performance.indicators.store');
+            Route::put('performance/indicators/{indicator}', [PerformanceIndicatorController::class, 'update'])->middleware('permission:edit-performance-indicators')->name('hr.performance.indicators.update');
+            Route::delete('performance/indicators/{indicator}', [PerformanceIndicatorController::class, 'destroy'])->middleware('permission:delete-performance-indicators')->name('hr.performance.indicators.destroy');
+            Route::put('performance/indicators/{indicator}/toggle-status', [PerformanceIndicatorController::class, 'toggleStatus'])->middleware('permission:edit-performance-indicators')->name('hr.performance.indicators.toggle-status');
         });
 
         // Goal Types
         Route::middleware('permission:manage-goal-types')->group(function () {
-            Route::get('hr/performance/goal-types', [GoalTypeController::class, 'index'])->name('hr.performance.goal-types.index');
-            Route::post('hr/performance/goal-types', [GoalTypeController::class, 'store'])->middleware('permission:create-goal-types')->name('hr.performance.goal-types.store');
-            Route::put('hr/performance/goal-types/{goalType}', [GoalTypeController::class, 'update'])->middleware('permission:edit-goal-types')->name('hr.performance.goal-types.update');
-            Route::delete('hr/performance/goal-types/{goalType}', [GoalTypeController::class, 'destroy'])->middleware('permission:delete-goal-types')->name('hr.performance.goal-types.destroy');
-            Route::put('hr/performance/goal-types/{goalType}/toggle-status', [GoalTypeController::class, 'toggleStatus'])->middleware('permission:edit-goal-types')->name('hr.performance.goal-types.toggle-status');
+            Route::get('performance/goal-types', [GoalTypeController::class, 'index'])->name('hr.performance.goal-types.index');
+            Route::post('performance/goal-types', [GoalTypeController::class, 'store'])->middleware('permission:create-goal-types')->name('hr.performance.goal-types.store');
+            Route::put('performance/goal-types/{goalType}', [GoalTypeController::class, 'update'])->middleware('permission:edit-goal-types')->name('hr.performance.goal-types.update');
+            Route::delete('performance/goal-types/{goalType}', [GoalTypeController::class, 'destroy'])->middleware('permission:delete-goal-types')->name('hr.performance.goal-types.destroy');
+            Route::put('performance/goal-types/{goalType}/toggle-status', [GoalTypeController::class, 'toggleStatus'])->middleware('permission:edit-goal-types')->name('hr.performance.goal-types.toggle-status');
         });
 
         // Employee Goals
         Route::middleware('permission:manage-employee-goals')->group(function () {
-            Route::get('hr/performance/employee-goals', [EmployeeGoalController::class, 'index'])->name('hr.performance.employee-goals.index');
-            Route::post('hr/performance/employee-goals', [EmployeeGoalController::class, 'store'])->middleware('permission:create-employee-goals')->name('hr.performance.employee-goals.store');
-            Route::put('hr/performance/employee-goals/{employeeGoal}', [EmployeeGoalController::class, 'update'])->middleware('permission:edit-employee-goals')->name('hr.performance.employee-goals.update');
-            Route::delete('hr/performance/employee-goals/{employeeGoal}', [EmployeeGoalController::class, 'destroy'])->middleware('permission:delete-employee-goals')->name('hr.performance.employee-goals.destroy');
-            Route::put('hr/performance/employee-goals/{employeeGoal}/progress', [EmployeeGoalController::class, 'updateProgress'])->middleware('permission:edit-employee-goals')->name('hr.performance.employee-goals.update-progress');
+            Route::get('performance/employee-goals', [EmployeeGoalController::class, 'index'])->name('hr.performance.employee-goals.index');
+            Route::post('performance/employee-goals', [EmployeeGoalController::class, 'store'])->middleware('permission:create-employee-goals')->name('hr.performance.employee-goals.store');
+            Route::put('performance/employee-goals/{employeeGoal}', [EmployeeGoalController::class, 'update'])->middleware('permission:edit-employee-goals')->name('hr.performance.employee-goals.update');
+            Route::delete('performance/employee-goals/{employeeGoal}', [EmployeeGoalController::class, 'destroy'])->middleware('permission:delete-employee-goals')->name('hr.performance.employee-goals.destroy');
+            Route::put('performance/employee-goals/{employeeGoal}/progress', [EmployeeGoalController::class, 'updateProgress'])->middleware('permission:edit-employee-goals')->name('hr.performance.employee-goals.update-progress');
         });
 
         // Review Cycles
         Route::middleware('permission:manage-review-cycles')->group(function () {
-            Route::get('hr/performance/review-cycles', [ReviewCycleController::class, 'index'])->name('hr.performance.review-cycles.index');
-            Route::post('hr/performance/review-cycles', [ReviewCycleController::class, 'store'])->middleware('permission:create-review-cycles')->name('hr.performance.review-cycles.store');
-            Route::put('hr/performance/review-cycles/{reviewCycle}', [ReviewCycleController::class, 'update'])->middleware('permission:edit-review-cycles')->name('hr.performance.review-cycles.update');
-            Route::delete('hr/performance/review-cycles/{reviewCycle}', [ReviewCycleController::class, 'destroy'])->middleware('permission:delete-review-cycles')->name('hr.performance.review-cycles.destroy');
-            Route::put('hr/performance/review-cycles/{reviewCycle}/toggle-status', [ReviewCycleController::class, 'toggleStatus'])->middleware('permission:edit-review-cycles')->name('hr.performance.review-cycles.toggle-status');
+            Route::get('performance/review-cycles', [ReviewCycleController::class, 'index'])->name('hr.performance.review-cycles.index');
+            Route::post('performance/review-cycles', [ReviewCycleController::class, 'store'])->middleware('permission:create-review-cycles')->name('hr.performance.review-cycles.store');
+            Route::put('performance/review-cycles/{reviewCycle}', [ReviewCycleController::class, 'update'])->middleware('permission:edit-review-cycles')->name('hr.performance.review-cycles.update');
+            Route::delete('performance/review-cycles/{reviewCycle}', [ReviewCycleController::class, 'destroy'])->middleware('permission:delete-review-cycles')->name('hr.performance.review-cycles.destroy');
+            Route::put('performance/review-cycles/{reviewCycle}/toggle-status', [ReviewCycleController::class, 'toggleStatus'])->middleware('permission:edit-review-cycles')->name('hr.performance.review-cycles.toggle-status');
         });
 
         // Employee Reviews
         Route::middleware('permission:manage-employee-reviews')->group(function () {
-            Route::get('hr/performance/employee-reviews', [EmployeeReviewController::class, 'index'])->name('hr.performance.employee-reviews.index');
-            Route::get('hr/performance/employee-reviews/create', [EmployeeReviewController::class, 'create'])->middleware('permission:create-employee-reviews')->name('hr.performance.employee-reviews.create');
-            Route::post('hr/performance/employee-reviews', [EmployeeReviewController::class, 'store'])->middleware('permission:create-employee-reviews')->name('hr.performance.employee-reviews.store');
-            Route::get('hr/performance/employee-reviews/{employeeReview}', [EmployeeReviewController::class, 'show'])->middleware('permission:view-employee-reviews')->name('hr.performance.employee-reviews.show');
-            Route::get('hr/performance/employee-reviews/{employeeReview}/conduct', [EmployeeReviewController::class, 'conduct'])->middleware('permission:edit-employee-reviews')->name('hr.performance.employee-reviews.conduct');
-            Route::post('hr/performance/employee-reviews/{employeeReview}/submit-ratings', [EmployeeReviewController::class, 'submitRatings'])->middleware('permission:edit-employee-reviews')->name('hr.performance.employee-reviews.submit-ratings');
-            Route::put('hr/performance/employee-reviews/{employeeReview}', [EmployeeReviewController::class, 'update'])->middleware('permission:edit-employee-reviews')->name('hr.performance.employee-reviews.update');
-            Route::delete('hr/performance/employee-reviews/{employeeReview}', [EmployeeReviewController::class, 'destroy'])->middleware('permission:delete-employee-reviews')->name('hr.performance.employee-reviews.destroy');
-            Route::put('hr/performance/employee-reviews/{employeeReview}/status', [EmployeeReviewController::class, 'updateStatus'])->middleware('permission:edit-employee-reviews')->name('hr.performance.employee-reviews.update-status');
+            Route::get('performance/employee-reviews', [EmployeeReviewController::class, 'index'])->name('hr.performance.employee-reviews.index');
+            Route::get('performance/employee-reviews/create', [EmployeeReviewController::class, 'create'])->middleware('permission:create-employee-reviews')->name('hr.performance.employee-reviews.create');
+            Route::post('performance/employee-reviews', [EmployeeReviewController::class, 'store'])->middleware('permission:create-employee-reviews')->name('hr.performance.employee-reviews.store');
+            Route::get('performance/employee-reviews/{employeeReview}', [EmployeeReviewController::class, 'show'])->middleware('permission:view-employee-reviews')->name('hr.performance.employee-reviews.show');
+            Route::get('performance/employee-reviews/{employeeReview}/conduct', [EmployeeReviewController::class, 'conduct'])->middleware('permission:edit-employee-reviews')->name('hr.performance.employee-reviews.conduct');
+            Route::post('performance/employee-reviews/{employeeReview}/submit-ratings', [EmployeeReviewController::class, 'submitRatings'])->middleware('permission:edit-employee-reviews')->name('hr.performance.employee-reviews.submit-ratings');
+            Route::put('performance/employee-reviews/{employeeReview}', [EmployeeReviewController::class, 'update'])->middleware('permission:edit-employee-reviews')->name('hr.performance.employee-reviews.update');
+            Route::delete('performance/employee-reviews/{employeeReview}', [EmployeeReviewController::class, 'destroy'])->middleware('permission:delete-employee-reviews')->name('hr.performance.employee-reviews.destroy');
+            Route::put('performance/employee-reviews/{employeeReview}/status', [EmployeeReviewController::class, 'updateStatus'])->middleware('permission:edit-employee-reviews')->name('hr.performance.employee-reviews.update-status');
         });
 
         // Recruitment Module Routes
 
         // Job Categories Routes
         Route::middleware('permission:manage-job-categories')->group(function () {
-            Route::get('hr/recruitment/job-categories', [JobCategoryController::class, 'index'])->name('hr.recruitment.job-categories.index');
-            Route::post('hr/recruitment/job-categories', [JobCategoryController::class, 'store'])->middleware('permission:create-job-categories')->name('hr.recruitment.job-categories.store');
-            Route::put('hr/recruitment/job-categories/{jobCategory}', [JobCategoryController::class, 'update'])->middleware('permission:edit-job-categories')->name('hr.recruitment.job-categories.update');
-            Route::delete('hr/recruitment/job-categories/{jobCategory}', [JobCategoryController::class, 'destroy'])->middleware('permission:delete-job-categories')->name('hr.recruitment.job-categories.destroy');
-            Route::put('hr/recruitment/job-categories/{jobCategory}/toggle-status', [JobCategoryController::class, 'toggleStatus'])->middleware('permission:edit-job-categories')->name('hr.recruitment.job-categories.toggle-status');
+            Route::get('recruitment/job-categories', [JobCategoryController::class, 'index'])->name('hr.recruitment.job-categories.index');
+            Route::post('recruitment/job-categories', [JobCategoryController::class, 'store'])->middleware('permission:create-job-categories')->name('hr.recruitment.job-categories.store');
+            Route::put('recruitment/job-categories/{jobCategory}', [JobCategoryController::class, 'update'])->middleware('permission:edit-job-categories')->name('hr.recruitment.job-categories.update');
+            Route::delete('recruitment/job-categories/{jobCategory}', [JobCategoryController::class, 'destroy'])->middleware('permission:delete-job-categories')->name('hr.recruitment.job-categories.destroy');
+            Route::put('recruitment/job-categories/{jobCategory}/toggle-status', [JobCategoryController::class, 'toggleStatus'])->middleware('permission:edit-job-categories')->name('hr.recruitment.job-categories.toggle-status');
         });
 
         // Job Requisitions Routes
         // Route::middleware('permission:manage-job-requisitions')->group(function () {
-        //     Route::get('hr/recruitment/job-requisitions', [JobRequisitionController::class, 'index'])->name('hr.recruitment.job-requisitions.index');
-        //     Route::post('hr/recruitment/job-requisitions', [JobRequisitionController::class, 'store'])->middleware('permission:create-job-requisitions')->name('hr.recruitment.job-requisitions.store');
-        //     Route::put('hr/recruitment/job-requisitions/{jobRequisition}', [JobRequisitionController::class, 'update'])->middleware('permission:edit-job-requisitions')->name('hr.recruitment.job-requisitions.update');
-        //     Route::delete('hr/recruitment/job-requisitions/{jobRequisition}', [JobRequisitionController::class, 'destroy'])->middleware('permission:delete-job-requisitions')->name('hr.recruitment.job-requisitions.destroy');
-        //     Route::put('hr/recruitment/job-requisitions/{jobRequisition}/status', [JobRequisitionController::class, 'updateStatus'])->middleware('permission:approve-job-requisitions')->name('hr.recruitment.job-requisitions.update-status');
+        //     Route::get('recruitment/job-requisitions', [JobRequisitionController::class, 'index'])->name('hr.recruitment.job-requisitions.index');
+        //     Route::post('recruitment/job-requisitions', [JobRequisitionController::class, 'store'])->middleware('permission:create-job-requisitions')->name('hr.recruitment.job-requisitions.store');
+        //     Route::put('recruitment/job-requisitions/{jobRequisition}', [JobRequisitionController::class, 'update'])->middleware('permission:edit-job-requisitions')->name('hr.recruitment.job-requisitions.update');
+        //     Route::delete('recruitment/job-requisitions/{jobRequisition}', [JobRequisitionController::class, 'destroy'])->middleware('permission:delete-job-requisitions')->name('hr.recruitment.job-requisitions.destroy');
+        //     Route::put('recruitment/job-requisitions/{jobRequisition}/status', [JobRequisitionController::class, 'updateStatus'])->middleware('permission:approve-job-requisitions')->name('hr.recruitment.job-requisitions.update-status');
         // });
 
         // Job Types Routes
         Route::middleware('permission:manage-job-types')->group(function () {
-            Route::get('hr/recruitment/job-types', [JobTypeController::class, 'index'])->name('hr.recruitment.job-types.index');
-            Route::post('hr/recruitment/job-types', [JobTypeController::class, 'store'])->middleware('permission:create-job-types')->name('hr.recruitment.job-types.store');
-            Route::put('hr/recruitment/job-types/{jobType}', [JobTypeController::class, 'update'])->middleware('permission:edit-job-types')->name('hr.recruitment.job-types.update');
-            Route::delete('hr/recruitment/job-types/{jobType}', [JobTypeController::class, 'destroy'])->middleware('permission:delete-job-types')->name('hr.recruitment.job-types.destroy');
-            Route::put('hr/recruitment/job-types/{jobType}/toggle-status', [JobTypeController::class, 'toggleStatus'])->middleware('permission:edit-job-types')->name('hr.recruitment.job-types.toggle-status');
+            Route::get('recruitment/job-types', [JobTypeController::class, 'index'])->name('hr.recruitment.job-types.index');
+            Route::post('recruitment/job-types', [JobTypeController::class, 'store'])->middleware('permission:create-job-types')->name('hr.recruitment.job-types.store');
+            Route::put('recruitment/job-types/{jobType}', [JobTypeController::class, 'update'])->middleware('permission:edit-job-types')->name('hr.recruitment.job-types.update');
+            Route::delete('recruitment/job-types/{jobType}', [JobTypeController::class, 'destroy'])->middleware('permission:delete-job-types')->name('hr.recruitment.job-types.destroy');
+            Route::put('recruitment/job-types/{jobType}/toggle-status', [JobTypeController::class, 'toggleStatus'])->middleware('permission:edit-job-types')->name('hr.recruitment.job-types.toggle-status');
         });
 
         // Job Locations Routes
         Route::middleware('permission:manage-job-locations')->group(function () {
-            Route::get('hr/recruitment/job-locations', [JobLocationController::class, 'index'])->name('hr.recruitment.job-locations.index');
-            Route::post('hr/recruitment/job-locations', [JobLocationController::class, 'store'])->middleware('permission:create-job-locations')->name('hr.recruitment.job-locations.store');
-            Route::put('hr/recruitment/job-locations/{jobLocation}', [JobLocationController::class, 'update'])->middleware('permission:edit-job-locations')->name('hr.recruitment.job-locations.update');
-            Route::delete('hr/recruitment/job-locations/{jobLocation}', [JobLocationController::class, 'destroy'])->middleware('permission:delete-job-locations')->name('hr.recruitment.job-locations.destroy');
-            Route::put('hr/recruitment/job-locations/{jobLocation}/toggle-status', [JobLocationController::class, 'toggleStatus'])->middleware('permission:edit-job-locations')->name('hr.recruitment.job-locations.toggle-status');
+            Route::get('recruitment/job-locations', [JobLocationController::class, 'index'])->name('hr.recruitment.job-locations.index');
+            Route::post('recruitment/job-locations', [JobLocationController::class, 'store'])->middleware('permission:create-job-locations')->name('hr.recruitment.job-locations.store');
+            Route::put('recruitment/job-locations/{jobLocation}', [JobLocationController::class, 'update'])->middleware('permission:edit-job-locations')->name('hr.recruitment.job-locations.update');
+            Route::delete('recruitment/job-locations/{jobLocation}', [JobLocationController::class, 'destroy'])->middleware('permission:delete-job-locations')->name('hr.recruitment.job-locations.destroy');
+            Route::put('recruitment/job-locations/{jobLocation}/toggle-status', [JobLocationController::class, 'toggleStatus'])->middleware('permission:edit-job-locations')->name('hr.recruitment.job-locations.toggle-status');
         });
 
         // Job Postings Routes
         Route::middleware('permission:manage-job-postings')->group(function () {
-            Route::get('hr/recruitment/job-postings', [JobPostingController::class, 'index'])->name('hr.recruitment.job-postings.index');
-            Route::get('hr/recruitment/job-postings/create', [JobPostingController::class, 'create'])->middleware('permission:create-job-postings')->name('hr.recruitment.job-postings.create');
-            Route::post('hr/recruitment/job-postings', [JobPostingController::class, 'store'])->middleware('permission:create-job-postings')->name('hr.recruitment.job-postings.store');
-            Route::get('hr/recruitment/job-postings/{jobPosting}', [JobPostingController::class, 'show'])->middleware('permission:view-job-postings')->name('hr.recruitment.job-postings.show');
-            Route::get('hr/recruitment/job-postings/{jobPosting}/edit', [JobPostingController::class, 'edit'])->middleware('permission:edit-job-postings')->name('hr.recruitment.job-postings.edit');
-            Route::put('hr/recruitment/job-postings/{jobPosting}', [JobPostingController::class, 'update'])->middleware('permission:edit-job-postings')->name('hr.recruitment.job-postings.update');
-            Route::delete('hr/recruitment/job-postings/{jobPosting}', [JobPostingController::class, 'destroy'])->middleware('permission:delete-job-postings')->name('hr.recruitment.job-postings.destroy');
-            Route::post('hr/recruitment/job-postings/{jobPosting}/publish', [JobPostingController::class, 'publish'])->middleware('permission:publish-job-postings')->name('hr.recruitment.job-postings.publish');
-            Route::post('hr/recruitment/job-postings/{jobPosting}/unpublish', [JobPostingController::class, 'unpublish'])->middleware('permission:publish-job-postings')->name('hr.recruitment.job-postings.unpublish');
+            Route::get('recruitment/job-postings', [JobPostingController::class, 'index'])->name('hr.recruitment.job-postings.index');
+            Route::get('recruitment/job-postings/create', [JobPostingController::class, 'create'])->middleware('permission:create-job-postings')->name('hr.recruitment.job-postings.create');
+            Route::post('recruitment/job-postings', [JobPostingController::class, 'store'])->middleware('permission:create-job-postings')->name('hr.recruitment.job-postings.store');
+            Route::get('recruitment/job-postings/{jobPosting}', [JobPostingController::class, 'show'])->middleware('permission:view-job-postings')->name('hr.recruitment.job-postings.show');
+            Route::get('recruitment/job-postings/{jobPosting}/edit', [JobPostingController::class, 'edit'])->middleware('permission:edit-job-postings')->name('hr.recruitment.job-postings.edit');
+            Route::put('recruitment/job-postings/{jobPosting}', [JobPostingController::class, 'update'])->middleware('permission:edit-job-postings')->name('hr.recruitment.job-postings.update');
+            Route::delete('recruitment/job-postings/{jobPosting}', [JobPostingController::class, 'destroy'])->middleware('permission:delete-job-postings')->name('hr.recruitment.job-postings.destroy');
+            Route::post('recruitment/job-postings/{jobPosting}/publish', [JobPostingController::class, 'publish'])->middleware('permission:publish-job-postings')->name('hr.recruitment.job-postings.publish');
+            Route::post('recruitment/job-postings/{jobPosting}/unpublish', [JobPostingController::class, 'unpublish'])->middleware('permission:publish-job-postings')->name('hr.recruitment.job-postings.unpublish');
         });
 
         // Candidate Sources Routes
         Route::middleware('permission:manage-candidate-sources')->group(function () {
-            Route::get('hr/recruitment/candidate-sources', [CandidateSourceController::class, 'index'])->name('hr.recruitment.candidate-sources.index');
-            Route::post('hr/recruitment/candidate-sources', [CandidateSourceController::class, 'store'])->middleware('permission:create-candidate-sources')->name('hr.recruitment.candidate-sources.store');
-            Route::put('hr/recruitment/candidate-sources/{candidateSource}', [CandidateSourceController::class, 'update'])->middleware('permission:edit-candidate-sources')->name('hr.recruitment.candidate-sources.update');
-            Route::delete('hr/recruitment/candidate-sources/{candidateSource}', [CandidateSourceController::class, 'destroy'])->middleware('permission:delete-candidate-sources')->name('hr.recruitment.candidate-sources.destroy');
-            Route::put('hr/recruitment/candidate-sources/{candidateSource}/toggle-status', [CandidateSourceController::class, 'toggleStatus'])->middleware('permission:edit-candidate-sources')->name('hr.recruitment.candidate-sources.toggle-status');
+            Route::get('recruitment/candidate-sources', [CandidateSourceController::class, 'index'])->name('hr.recruitment.candidate-sources.index');
+            Route::post('recruitment/candidate-sources', [CandidateSourceController::class, 'store'])->middleware('permission:create-candidate-sources')->name('hr.recruitment.candidate-sources.store');
+            Route::put('recruitment/candidate-sources/{candidateSource}', [CandidateSourceController::class, 'update'])->middleware('permission:edit-candidate-sources')->name('hr.recruitment.candidate-sources.update');
+            Route::delete('recruitment/candidate-sources/{candidateSource}', [CandidateSourceController::class, 'destroy'])->middleware('permission:delete-candidate-sources')->name('hr.recruitment.candidate-sources.destroy');
+            Route::put('recruitment/candidate-sources/{candidateSource}/toggle-status', [CandidateSourceController::class, 'toggleStatus'])->middleware('permission:edit-candidate-sources')->name('hr.recruitment.candidate-sources.toggle-status');
         });
 
         // Candidates Routes
         Route::middleware('permission:manage-candidates')->group(function () {
-            Route::get('hr/recruitment/candidates', [CandidateController::class, 'index'])->name('hr.recruitment.candidates.index');
-            Route::get('hr/recruitment/candidates/kanban', [CandidateController::class, 'kanban'])->name('hr.recruitment.candidates.kanban');
-            Route::get('hr/recruitment/candidates/{candidate}', [CandidateController::class, 'show'])->middleware('permission:view-candidates')->name('hr.recruitment.candidates.show');
-            // Route::post('hr/recruitment/candidates', [CandidateController::class, 'store'])->middleware('permission:create-candidates')->name('hr.recruitment.candidates.store');
-            // Route::put('hr/recruitment/candidates/{candidate}', [CandidateController::class, 'update'])->middleware('permission:edit-candidates')->name('hr.recruitment.candidates.update');
-            Route::delete('hr/recruitment/candidates/{candidate}', [CandidateController::class, 'destroy'])->middleware('permission:delete-candidates')->name('hr.recruitment.candidates.destroy');
-            Route::put('hr/recruitment/candidates/{candidate}/status', [CandidateController::class, 'updateStatus'])->middleware('permission:edit-candidates')->name('hr.recruitment.candidates.update-status');
+            Route::get('recruitment/candidates', [CandidateController::class, 'index'])->name('hr.recruitment.candidates.index');
+            Route::get('recruitment/candidates/kanban', [CandidateController::class, 'kanban'])->name('hr.recruitment.candidates.kanban');
+            Route::get('recruitment/candidates/{candidate}', [CandidateController::class, 'show'])->middleware('permission:view-candidates')->name('hr.recruitment.candidates.show');
+            // Route::post('recruitment/candidates', [CandidateController::class, 'store'])->middleware('permission:create-candidates')->name('hr.recruitment.candidates.store');
+            // Route::put('recruitment/candidates/{candidate}', [CandidateController::class, 'update'])->middleware('permission:edit-candidates')->name('hr.recruitment.candidates.update');
+            Route::delete('recruitment/candidates/{candidate}', [CandidateController::class, 'destroy'])->middleware('permission:delete-candidates')->name('hr.recruitment.candidates.destroy');
+            Route::put('recruitment/candidates/{candidate}/status', [CandidateController::class, 'updateStatus'])->middleware('permission:edit-candidates')->name('hr.recruitment.candidates.update-status');
 
             // Convert to Employee Routes
-            Route::get('hr/recruitment/candidates/{candidate}/convert-to-employee', [CandidateController::class, 'convertToEmployee'])->middleware('permission:create-employees')->name('hr.recruitment.candidates.convert-to-employee');
-            Route::post('hr/recruitment/candidates/store-employee', [CandidateController::class, 'storeEmployee'])->middleware('permission:create-employees')->name('hr.recruitment.candidates.store-employee');
+            Route::get('recruitment/candidates/{candidate}/convert-to-employee', [CandidateController::class, 'convertToEmployee'])->middleware('permission:create-employees')->name('hr.recruitment.candidates.convert-to-employee');
+            Route::post('recruitment/candidates/store-employee', [CandidateController::class, 'storeEmployee'])->middleware('permission:create-employees')->name('hr.recruitment.candidates.store-employee');
         });
 
         // Interview Types Routes
         Route::middleware('permission:manage-interview-types')->group(function () {
-            Route::get('hr/recruitment/interview-types', [InterviewTypeController::class, 'index'])->name('hr.recruitment.interview-types.index');
-            Route::post('hr/recruitment/interview-types', [InterviewTypeController::class, 'store'])->middleware('permission:create-interview-types')->name('hr.recruitment.interview-types.store');
-            Route::put('hr/recruitment/interview-types/{interviewType}', [InterviewTypeController::class, 'update'])->middleware('permission:edit-interview-types')->name('hr.recruitment.interview-types.update');
-            Route::delete('hr/recruitment/interview-types/{interviewType}', [InterviewTypeController::class, 'destroy'])->middleware('permission:delete-interview-types')->name('hr.recruitment.interview-types.destroy');
-            Route::put('hr/recruitment/interview-types/{interviewType}/toggle-status', [InterviewTypeController::class, 'toggleStatus'])->middleware('permission:edit-interview-types')->name('hr.recruitment.interview-types.toggle-status');
+            Route::get('recruitment/interview-types', [InterviewTypeController::class, 'index'])->name('hr.recruitment.interview-types.index');
+            Route::post('recruitment/interview-types', [InterviewTypeController::class, 'store'])->middleware('permission:create-interview-types')->name('hr.recruitment.interview-types.store');
+            Route::put('recruitment/interview-types/{interviewType}', [InterviewTypeController::class, 'update'])->middleware('permission:edit-interview-types')->name('hr.recruitment.interview-types.update');
+            Route::delete('recruitment/interview-types/{interviewType}', [InterviewTypeController::class, 'destroy'])->middleware('permission:delete-interview-types')->name('hr.recruitment.interview-types.destroy');
+            Route::put('recruitment/interview-types/{interviewType}/toggle-status', [InterviewTypeController::class, 'toggleStatus'])->middleware('permission:edit-interview-types')->name('hr.recruitment.interview-types.toggle-status');
         });
 
         // Interview Rounds Routes
         Route::middleware('permission:manage-interview-rounds')->group(function () {
-            Route::get('hr/recruitment/interview-rounds', [InterviewRoundController::class, 'index'])->name('hr.recruitment.interview-rounds.index');
-            Route::post('hr/recruitment/interview-rounds', [InterviewRoundController::class, 'store'])->middleware('permission:create-interview-rounds')->name('hr.recruitment.interview-rounds.store');
-            Route::put('hr/recruitment/interview-rounds/{interviewRound}', [InterviewRoundController::class, 'update'])->middleware('permission:edit-interview-rounds')->name('hr.recruitment.interview-rounds.update');
-            Route::delete('hr/recruitment/interview-rounds/{interviewRound}', [InterviewRoundController::class, 'destroy'])->middleware('permission:delete-interview-rounds')->name('hr.recruitment.interview-rounds.destroy');
-            Route::put('hr/recruitment/interview-rounds/{interviewRound}/toggle-status', [InterviewRoundController::class, 'toggleStatus'])->middleware('permission:edit-interview-rounds')->name('hr.recruitment.interview-rounds.toggle-status');
+            Route::get('recruitment/interview-rounds', [InterviewRoundController::class, 'index'])->name('hr.recruitment.interview-rounds.index');
+            Route::post('recruitment/interview-rounds', [InterviewRoundController::class, 'store'])->middleware('permission:create-interview-rounds')->name('hr.recruitment.interview-rounds.store');
+            Route::put('recruitment/interview-rounds/{interviewRound}', [InterviewRoundController::class, 'update'])->middleware('permission:edit-interview-rounds')->name('hr.recruitment.interview-rounds.update');
+            Route::delete('recruitment/interview-rounds/{interviewRound}', [InterviewRoundController::class, 'destroy'])->middleware('permission:delete-interview-rounds')->name('hr.recruitment.interview-rounds.destroy');
+            Route::put('recruitment/interview-rounds/{interviewRound}/toggle-status', [InterviewRoundController::class, 'toggleStatus'])->middleware('permission:edit-interview-rounds')->name('hr.recruitment.interview-rounds.toggle-status');
         });
 
         // Interviews Routes
         Route::middleware('permission:manage-interviews')->group(function () {
-            Route::get('hr/recruitment/interviews', [InterviewController::class, 'index'])->name('hr.recruitment.interviews.index');
-            Route::get('hr/recruitment/interviews/kanban', [InterviewController::class, 'kanban'])->name('hr.recruitment.interviews.kanban');
-            Route::post('hr/recruitment/interviews', [InterviewController::class, 'store'])->middleware('permission:create-interviews')->name('hr.recruitment.interviews.store');
-            Route::put('hr/recruitment/interviews/{interview}', [InterviewController::class, 'update'])->middleware('permission:edit-interviews')->name('hr.recruitment.interviews.update');
-            Route::delete('hr/recruitment/interviews/{interview}', [InterviewController::class, 'destroy'])->middleware('permission:delete-interviews')->name('hr.recruitment.interviews.destroy');
-            Route::put('hr/recruitment/interviews/{interview}/status', [InterviewController::class, 'updateStatus'])->middleware('permission:edit-interviews')->name('hr.recruitment.interviews.update-status');
-            Route::get('hr/recruitment/interviews/{interview}', [InterviewController::class, 'show'])->middleware('permission:view-interviews')->name('hr.recruitment.interviews.show');
-            Route::get('hr/recruitment/interviews/rounds-by-candidate/{candidate}', [InterviewController::class, 'getRoundsByCandidate'])->name('hr.recruitment.interviews.rounds-by-candidate');
+            Route::get('recruitment/interviews', [InterviewController::class, 'index'])->name('hr.recruitment.interviews.index');
+            Route::get('recruitment/interviews/kanban', [InterviewController::class, 'kanban'])->name('hr.recruitment.interviews.kanban');
+            Route::post('recruitment/interviews', [InterviewController::class, 'store'])->middleware('permission:create-interviews')->name('hr.recruitment.interviews.store');
+            Route::put('recruitment/interviews/{interview}', [InterviewController::class, 'update'])->middleware('permission:edit-interviews')->name('hr.recruitment.interviews.update');
+            Route::delete('recruitment/interviews/{interview}', [InterviewController::class, 'destroy'])->middleware('permission:delete-interviews')->name('hr.recruitment.interviews.destroy');
+            Route::put('recruitment/interviews/{interview}/status', [InterviewController::class, 'updateStatus'])->middleware('permission:edit-interviews')->name('hr.recruitment.interviews.update-status');
+            Route::get('recruitment/interviews/{interview}', [InterviewController::class, 'show'])->middleware('permission:view-interviews')->name('hr.recruitment.interviews.show');
+            Route::get('recruitment/interviews/rounds-by-candidate/{candidate}', [InterviewController::class, 'getRoundsByCandidate'])->name('hr.recruitment.interviews.rounds-by-candidate');
         });
 
         // Interview Feedback Routes
         Route::middleware('permission:manage-interview-feedback')->group(function () {
-            Route::get('hr/recruitment/interview-feedback', [InterviewFeedbackController::class, 'index'])->name('hr.recruitment.interview-feedback.index');
-            Route::post('hr/recruitment/interview-feedback', [InterviewFeedbackController::class, 'store'])->middleware('permission:create-interview-feedback')->name('hr.recruitment.interview-feedback.store');
-            Route::put('hr/recruitment/interview-feedback/{interviewFeedback}', [InterviewFeedbackController::class, 'update'])->middleware('permission:edit-interview-feedback')->name('hr.recruitment.interview-feedback.update');
-            Route::delete('hr/recruitment/interview-feedback/{interviewFeedback}', [InterviewFeedbackController::class, 'destroy'])->middleware('permission:delete-interview-feedback')->name('hr.recruitment.interview-feedback.destroy');
-            Route::get('hr/recruitment/interview-feedback/get-interviewers/{interview}', [InterviewFeedbackController::class, 'getInterviewers'])->name('hr.recruitment.interview-feedback.get-interviewers');
+            Route::get('recruitment/interview-feedback', [InterviewFeedbackController::class, 'index'])->name('hr.recruitment.interview-feedback.index');
+            Route::post('recruitment/interview-feedback', [InterviewFeedbackController::class, 'store'])->middleware('permission:create-interview-feedback')->name('hr.recruitment.interview-feedback.store');
+            Route::put('recruitment/interview-feedback/{interviewFeedback}', [InterviewFeedbackController::class, 'update'])->middleware('permission:edit-interview-feedback')->name('hr.recruitment.interview-feedback.update');
+            Route::delete('recruitment/interview-feedback/{interviewFeedback}', [InterviewFeedbackController::class, 'destroy'])->middleware('permission:delete-interview-feedback')->name('hr.recruitment.interview-feedback.destroy');
+            Route::get('recruitment/interview-feedback/get-interviewers/{interview}', [InterviewFeedbackController::class, 'getInterviewers'])->name('hr.recruitment.interview-feedback.get-interviewers');
         });
 
         // Custom Questions Routes
         Route::middleware('permission:manage-custom-questions')->group(function () {
-            Route::get('hr/recruitment/custom-questions', [CustomQuestionController::class, 'index'])->name('hr.recruitment.custom-questions.index');
-            Route::post('hr/recruitment/custom-questions', [CustomQuestionController::class, 'store'])->middleware('permission:create-custom-questions')->name('hr.recruitment.custom-questions.store');
-            Route::put('hr/recruitment/custom-questions/{customQuestion}', [CustomQuestionController::class, 'update'])->middleware('permission:edit-custom-questions')->name('hr.recruitment.custom-questions.update');
-            Route::delete('hr/recruitment/custom-questions/{customQuestion}', [CustomQuestionController::class, 'destroy'])->middleware('permission:delete-custom-questions')->name('hr.recruitment.custom-questions.destroy');
+            Route::get('recruitment/custom-questions', [CustomQuestionController::class, 'index'])->name('hr.recruitment.custom-questions.index');
+            Route::post('recruitment/custom-questions', [CustomQuestionController::class, 'store'])->middleware('permission:create-custom-questions')->name('hr.recruitment.custom-questions.store');
+            Route::put('recruitment/custom-questions/{customQuestion}', [CustomQuestionController::class, 'update'])->middleware('permission:edit-custom-questions')->name('hr.recruitment.custom-questions.update');
+            Route::delete('recruitment/custom-questions/{customQuestion}', [CustomQuestionController::class, 'destroy'])->middleware('permission:delete-custom-questions')->name('hr.recruitment.custom-questions.destroy');
         });
 
         // Candidate Assessments Routes
         Route::middleware('permission:manage-candidate-assessments')->group(function () {
-            Route::get('hr/recruitment/candidate-assessments', [CandidateAssessmentController::class, 'index'])->name('hr.recruitment.candidate-assessments.index');
-            Route::post('hr/recruitment/candidate-assessments', [CandidateAssessmentController::class, 'store'])->middleware('permission:create-candidate-assessments')->name('hr.recruitment.candidate-assessments.store');
-            Route::put('hr/recruitment/candidate-assessments/{candidateAssessment}', [CandidateAssessmentController::class, 'update'])->middleware('permission:edit-candidate-assessments')->name('hr.recruitment.candidate-assessments.update');
-            Route::delete('hr/recruitment/candidate-assessments/{candidateAssessment}', [CandidateAssessmentController::class, 'destroy'])->middleware('permission:delete-candidate-assessments')->name('hr.recruitment.candidate-assessments.destroy');
+            Route::get('recruitment/candidate-assessments', [CandidateAssessmentController::class, 'index'])->name('hr.recruitment.candidate-assessments.index');
+            Route::post('recruitment/candidate-assessments', [CandidateAssessmentController::class, 'store'])->middleware('permission:create-candidate-assessments')->name('hr.recruitment.candidate-assessments.store');
+            Route::put('recruitment/candidate-assessments/{candidateAssessment}', [CandidateAssessmentController::class, 'update'])->middleware('permission:edit-candidate-assessments')->name('hr.recruitment.candidate-assessments.update');
+            Route::delete('recruitment/candidate-assessments/{candidateAssessment}', [CandidateAssessmentController::class, 'destroy'])->middleware('permission:delete-candidate-assessments')->name('hr.recruitment.candidate-assessments.destroy');
         });
 
         // Offer Templates Routes
         Route::middleware('permission:manage-offer-templates')->group(function () {
-            Route::get('hr/recruitment/offer-templates', [OfferTemplateController::class, 'index'])->name('hr.recruitment.offer-templates.index');
-            Route::get('hr/recruitment/offer-templates/create', [OfferTemplateController::class, 'create'])->middleware('permission:create-offer-templates')->name('hr.recruitment.offer-templates.create');
-            Route::post('hr/recruitment/offer-templates', [OfferTemplateController::class, 'store'])->middleware('permission:create-offer-templates')->name('hr.recruitment.offer-templates.store');
-            Route::get('hr/recruitment/offer-templates/{offerTemplate}', [OfferTemplateController::class, 'show'])->middleware('permission:view-offer-templates')->name('hr.recruitment.offer-templates.show');
-            Route::get('hr/recruitment/offer-templates/{offerTemplate}/edit', [OfferTemplateController::class, 'edit'])->middleware('permission:edit-offer-templates')->name('hr.recruitment.offer-templates.edit');
-            Route::put('hr/recruitment/offer-templates/{offerTemplate}', [OfferTemplateController::class, 'update'])->middleware('permission:edit-offer-templates')->name('hr.recruitment.offer-templates.update');
-            Route::delete('hr/recruitment/offer-templates/{offerTemplate}', [OfferTemplateController::class, 'destroy'])->middleware('permission:delete-offer-templates')->name('hr.recruitment.offer-templates.destroy');
-            Route::put('hr/recruitment/offer-templates/{offerTemplate}/toggle-status', [OfferTemplateController::class, 'toggleStatus'])->middleware('permission:edit-offer-templates')->name('hr.recruitment.offer-templates.toggle-status');
-            Route::post('hr/recruitment/offer-templates/{offerTemplate}/preview', [OfferTemplateController::class, 'preview'])->middleware('permission:view-offer-templates')->name('hr.recruitment.offer-templates.preview');
-            Route::post('hr/recruitment/offer-templates/{offerTemplate}/generate', [OfferTemplateController::class, 'generate'])->middleware('permission:view-offer-templates')->name('hr.recruitment.offer-templates.generate');
+            Route::get('recruitment/offer-templates', [OfferTemplateController::class, 'index'])->name('hr.recruitment.offer-templates.index');
+            Route::get('recruitment/offer-templates/create', [OfferTemplateController::class, 'create'])->middleware('permission:create-offer-templates')->name('hr.recruitment.offer-templates.create');
+            Route::post('recruitment/offer-templates', [OfferTemplateController::class, 'store'])->middleware('permission:create-offer-templates')->name('hr.recruitment.offer-templates.store');
+            Route::get('recruitment/offer-templates/{offerTemplate}', [OfferTemplateController::class, 'show'])->middleware('permission:view-offer-templates')->name('hr.recruitment.offer-templates.show');
+            Route::get('recruitment/offer-templates/{offerTemplate}/edit', [OfferTemplateController::class, 'edit'])->middleware('permission:edit-offer-templates')->name('hr.recruitment.offer-templates.edit');
+            Route::put('recruitment/offer-templates/{offerTemplate}', [OfferTemplateController::class, 'update'])->middleware('permission:edit-offer-templates')->name('hr.recruitment.offer-templates.update');
+            Route::delete('recruitment/offer-templates/{offerTemplate}', [OfferTemplateController::class, 'destroy'])->middleware('permission:delete-offer-templates')->name('hr.recruitment.offer-templates.destroy');
+            Route::put('recruitment/offer-templates/{offerTemplate}/toggle-status', [OfferTemplateController::class, 'toggleStatus'])->middleware('permission:edit-offer-templates')->name('hr.recruitment.offer-templates.toggle-status');
+            Route::post('recruitment/offer-templates/{offerTemplate}/preview', [OfferTemplateController::class, 'preview'])->middleware('permission:view-offer-templates')->name('hr.recruitment.offer-templates.preview');
+            Route::post('recruitment/offer-templates/{offerTemplate}/generate', [OfferTemplateController::class, 'generate'])->middleware('permission:view-offer-templates')->name('hr.recruitment.offer-templates.generate');
         });
 
         // Offers Routes
         Route::middleware('permission:manage-offers')->group(function () {
-            Route::get('hr/recruitment/offers', [OfferController::class, 'index'])->name('hr.recruitment.offers.index');
-            Route::get('hr/recruitment/offers/kanban', [OfferController::class, 'kanban'])->name('hr.recruitment.offers.kanban');
-            Route::get('hr/recruitment/offers/{offer}', [OfferController::class, 'show'])->middleware('permission:view-offers')->name('hr.recruitment.offers.show');
-            Route::post('hr/recruitment/offers', [OfferController::class, 'store'])->middleware('permission:create-offers')->name('hr.recruitment.offers.store');
-            Route::put('hr/recruitment/offers/{offer}', [OfferController::class, 'update'])->middleware('permission:edit-offers')->name('hr.recruitment.offers.update');
-            Route::delete('hr/recruitment/offers/{offer}', [OfferController::class, 'destroy'])->middleware('permission:delete-offers')->name('hr.recruitment.offers.destroy');
-            Route::put('hr/recruitment/offers/{offer}/status', [OfferController::class, 'updateStatus'])->middleware('permission:edit-offers')->name('hr.recruitment.offers.update-status');
-            Route::get('hr/recruitment/offers/candidate/{candidateId}/job', [OfferController::class, 'getCandidateJob'])->name('hr.recruitment.offers.candidate-job');
-            Route::get('hr/recruitment/offers/job/{jobId}/departments', [OfferController::class, 'getJobDepartments'])->name('hr.recruitment.offers.job-departments');
+            Route::get('recruitment/offers', [OfferController::class, 'index'])->name('hr.recruitment.offers.index');
+            Route::get('recruitment/offers/kanban', [OfferController::class, 'kanban'])->name('hr.recruitment.offers.kanban');
+            Route::get('recruitment/offers/{offer}', [OfferController::class, 'show'])->middleware('permission:view-offers')->name('hr.recruitment.offers.show');
+            Route::post('recruitment/offers', [OfferController::class, 'store'])->middleware('permission:create-offers')->name('hr.recruitment.offers.store');
+            Route::put('recruitment/offers/{offer}', [OfferController::class, 'update'])->middleware('permission:edit-offers')->name('hr.recruitment.offers.update');
+            Route::delete('recruitment/offers/{offer}', [OfferController::class, 'destroy'])->middleware('permission:delete-offers')->name('hr.recruitment.offers.destroy');
+            Route::put('recruitment/offers/{offer}/status', [OfferController::class, 'updateStatus'])->middleware('permission:edit-offers')->name('hr.recruitment.offers.update-status');
+            Route::get('recruitment/offers/candidate/{candidateId}/job', [OfferController::class, 'getCandidateJob'])->name('hr.recruitment.offers.candidate-job');
+            Route::get('recruitment/offers/job/{jobId}/departments', [OfferController::class, 'getJobDepartments'])->name('hr.recruitment.offers.job-departments');
         });
 
         // Onboarding Checklists Routes
         Route::middleware('permission:manage-onboarding-checklists')->group(function () {
-            Route::get('hr/recruitment/onboarding-checklists', [OnboardingChecklistController::class, 'index'])->name('hr.recruitment.onboarding-checklists.index');
-            Route::post('hr/recruitment/onboarding-checklists', [OnboardingChecklistController::class, 'store'])->middleware('permission:create-onboarding-checklists')->name('hr.recruitment.onboarding-checklists.store');
-            Route::put('hr/recruitment/onboarding-checklists/{onboardingChecklist}', [OnboardingChecklistController::class, 'update'])->middleware('permission:edit-onboarding-checklists')->name('hr.recruitment.onboarding-checklists.update');
-            Route::delete('hr/recruitment/onboarding-checklists/{onboardingChecklist}', [OnboardingChecklistController::class, 'destroy'])->middleware('permission:delete-onboarding-checklists')->name('hr.recruitment.onboarding-checklists.destroy');
-            Route::put('hr/recruitment/onboarding-checklists/{onboardingChecklist}/toggle-status', [OnboardingChecklistController::class, 'toggleStatus'])->middleware('permission:edit-onboarding-checklists')->name('hr.recruitment.onboarding-checklists.toggle-status');
+            Route::get('recruitment/onboarding-checklists', [OnboardingChecklistController::class, 'index'])->name('hr.recruitment.onboarding-checklists.index');
+            Route::post('recruitment/onboarding-checklists', [OnboardingChecklistController::class, 'store'])->middleware('permission:create-onboarding-checklists')->name('hr.recruitment.onboarding-checklists.store');
+            Route::put('recruitment/onboarding-checklists/{onboardingChecklist}', [OnboardingChecklistController::class, 'update'])->middleware('permission:edit-onboarding-checklists')->name('hr.recruitment.onboarding-checklists.update');
+            Route::delete('recruitment/onboarding-checklists/{onboardingChecklist}', [OnboardingChecklistController::class, 'destroy'])->middleware('permission:delete-onboarding-checklists')->name('hr.recruitment.onboarding-checklists.destroy');
+            Route::put('recruitment/onboarding-checklists/{onboardingChecklist}/toggle-status', [OnboardingChecklistController::class, 'toggleStatus'])->middleware('permission:edit-onboarding-checklists')->name('hr.recruitment.onboarding-checklists.toggle-status');
         });
 
         // Checklist Items Routes
         Route::middleware('permission:manage-checklist-items')->group(function () {
-            Route::get('hr/recruitment/checklist-items', [ChecklistItemController::class, 'index'])->name('hr.recruitment.checklist-items.index');
-            Route::post('hr/recruitment/checklist-items', [ChecklistItemController::class, 'store'])->middleware('permission:create-checklist-items')->name('hr.recruitment.checklist-items.store');
-            Route::put('hr/recruitment/checklist-items/{checklistItem}', [ChecklistItemController::class, 'update'])->middleware('permission:edit-checklist-items')->name('hr.recruitment.checklist-items.update');
-            Route::delete('hr/recruitment/checklist-items/{checklistItem}', [ChecklistItemController::class, 'destroy'])->middleware('permission:delete-checklist-items')->name('hr.recruitment.checklist-items.destroy');
-            Route::put('hr/recruitment/checklist-items/{checklistItem}/toggle-status', [ChecklistItemController::class, 'toggleStatus'])->middleware('permission:edit-checklist-items')->name('hr.recruitment.checklist-items.toggle-status');
+            Route::get('recruitment/checklist-items', [ChecklistItemController::class, 'index'])->name('hr.recruitment.checklist-items.index');
+            Route::post('recruitment/checklist-items', [ChecklistItemController::class, 'store'])->middleware('permission:create-checklist-items')->name('hr.recruitment.checklist-items.store');
+            Route::put('recruitment/checklist-items/{checklistItem}', [ChecklistItemController::class, 'update'])->middleware('permission:edit-checklist-items')->name('hr.recruitment.checklist-items.update');
+            Route::delete('recruitment/checklist-items/{checklistItem}', [ChecklistItemController::class, 'destroy'])->middleware('permission:delete-checklist-items')->name('hr.recruitment.checklist-items.destroy');
+            Route::put('recruitment/checklist-items/{checklistItem}/toggle-status', [ChecklistItemController::class, 'toggleStatus'])->middleware('permission:edit-checklist-items')->name('hr.recruitment.checklist-items.toggle-status');
         });
 
         // Candidate Onboarding Routes
         Route::middleware('permission:manage-candidate-onboarding')->group(function () {
-            Route::get('hr/recruitment/candidate-onboarding', [CandidateOnboardingController::class, 'index'])->name('hr.recruitment.candidate-onboarding.index');
-            Route::get('hr/recruitment/candidate-onboarding/{candidateOnboarding}', [CandidateOnboardingController::class, 'show'])->middleware('permission:view-candidate-onboarding')->name('hr.recruitment.candidate-onboarding.show');
-            Route::post('hr/recruitment/candidate-onboarding', [CandidateOnboardingController::class, 'store'])->middleware('permission:create-candidate-onboarding')->name('hr.recruitment.candidate-onboarding.store');
-            Route::put('hr/recruitment/candidate-onboarding/{candidateOnboarding}', [CandidateOnboardingController::class, 'update'])->middleware('permission:edit-candidate-onboarding')->name('hr.recruitment.candidate-onboarding.update');
-            Route::delete('hr/recruitment/candidate-onboarding/{candidateOnboarding}', [CandidateOnboardingController::class, 'destroy'])->middleware('permission:delete-candidate-onboarding')->name('hr.recruitment.candidate-onboarding.destroy');
-            Route::put('hr/recruitment/candidate-onboarding/{candidateOnboarding}/status', [CandidateOnboardingController::class, 'updateStatus'])->middleware('permission:manage-candidate-onboarding-status')->name('hr.recruitment.candidate-onboarding.update-status');
+            Route::get('recruitment/candidate-onboarding', [CandidateOnboardingController::class, 'index'])->name('hr.recruitment.candidate-onboarding.index');
+            Route::get('recruitment/candidate-onboarding/{candidateOnboarding}', [CandidateOnboardingController::class, 'show'])->middleware('permission:view-candidate-onboarding')->name('hr.recruitment.candidate-onboarding.show');
+            Route::post('recruitment/candidate-onboarding', [CandidateOnboardingController::class, 'store'])->middleware('permission:create-candidate-onboarding')->name('hr.recruitment.candidate-onboarding.store');
+            Route::put('recruitment/candidate-onboarding/{candidateOnboarding}', [CandidateOnboardingController::class, 'update'])->middleware('permission:edit-candidate-onboarding')->name('hr.recruitment.candidate-onboarding.update');
+            Route::delete('recruitment/candidate-onboarding/{candidateOnboarding}', [CandidateOnboardingController::class, 'destroy'])->middleware('permission:delete-candidate-onboarding')->name('hr.recruitment.candidate-onboarding.destroy');
+            Route::put('recruitment/candidate-onboarding/{candidateOnboarding}/status', [CandidateOnboardingController::class, 'updateStatus'])->middleware('permission:manage-candidate-onboarding-status')->name('hr.recruitment.candidate-onboarding.update-status');
         });
 
         // Meeting Types Routes
@@ -944,245 +949,249 @@ Route::middleware(['auth', 'verified', 'setting'])->group(function () {
 
         // Contract Types Routes
         Route::middleware('permission:manage-contract-types')->group(function () {
-            Route::get('hr/contracts/contract-types', [ContractTypeController::class, 'index'])->name('hr.contracts.contract-types.index');
-            Route::post('hr/contracts/contract-types', [ContractTypeController::class, 'store'])->middleware('permission:create-contract-types')->name('hr.contracts.contract-types.store');
-            Route::put('hr/contracts/contract-types/{contractType}', [ContractTypeController::class, 'update'])->middleware('permission:edit-contract-types')->name('hr.contracts.contract-types.update');
-            Route::delete('hr/contracts/contract-types/{contractType}', [ContractTypeController::class, 'destroy'])->middleware('permission:delete-contract-types')->name('hr.contracts.contract-types.destroy');
-            Route::put('hr/contracts/contract-types/{contractType}/toggle-status', [ContractTypeController::class, 'toggleStatus'])->middleware('permission:edit-contract-types')->name('hr.contracts.contract-types.toggle-status');
+            Route::get('contracts/contract-types', [ContractTypeController::class, 'index'])->name('hr.contracts.contract-types.index');
+            Route::post('contracts/contract-types', [ContractTypeController::class, 'store'])->middleware('permission:create-contract-types')->name('hr.contracts.contract-types.store');
+            Route::put('contracts/contract-types/{contractType}', [ContractTypeController::class, 'update'])->middleware('permission:edit-contract-types')->name('hr.contracts.contract-types.update');
+            Route::delete('contracts/contract-types/{contractType}', [ContractTypeController::class, 'destroy'])->middleware('permission:delete-contract-types')->name('hr.contracts.contract-types.destroy');
+            Route::put('contracts/contract-types/{contractType}/toggle-status', [ContractTypeController::class, 'toggleStatus'])->middleware('permission:edit-contract-types')->name('hr.contracts.contract-types.toggle-status');
         });
 
         // Employee Contracts Routes
         Route::middleware('permission:manage-employee-contracts')->group(function () {
-            Route::get('hr/contracts/employee-contracts', [EmployeeContractController::class, 'index'])->name('hr.contracts.employee-contracts.index');
-            Route::post('hr/contracts/employee-contracts', [EmployeeContractController::class, 'store'])->middleware('permission:create-employee-contracts')->name('hr.contracts.employee-contracts.store');
-            Route::put('hr/contracts/employee-contracts/{employeeContract}', [EmployeeContractController::class, 'update'])->middleware('permission:edit-employee-contracts')->name('hr.contracts.employee-contracts.update');
-            Route::delete('hr/contracts/employee-contracts/{employeeContract}', [EmployeeContractController::class, 'destroy'])->middleware('permission:delete-employee-contracts')->name('hr.contracts.employee-contracts.destroy');
-            Route::put('hr/contracts/employee-contracts/{employeeContract}/status', [EmployeeContractController::class, 'updateStatus'])->middleware('permission:approve-employee-contracts')->name('hr.contracts.employee-contracts.update-status');
+            Route::get('contracts/employee-contracts', [EmployeeContractController::class, 'index'])->name('hr.contracts.employee-contracts.index');
+            Route::post('contracts/employee-contracts', [EmployeeContractController::class, 'store'])->middleware('permission:create-employee-contracts')->name('hr.contracts.employee-contracts.store');
+            Route::put('contracts/employee-contracts/{employeeContract}', [EmployeeContractController::class, 'update'])->middleware('permission:edit-employee-contracts')->name('hr.contracts.employee-contracts.update');
+            Route::delete('contracts/employee-contracts/{employeeContract}', [EmployeeContractController::class, 'destroy'])->middleware('permission:delete-employee-contracts')->name('hr.contracts.employee-contracts.destroy');
+            Route::put('contracts/employee-contracts/{employeeContract}/status', [EmployeeContractController::class, 'updateStatus'])->middleware('permission:approve-employee-contracts')->name('hr.contracts.employee-contracts.update-status');
         });
 
         // Contract Renewals Routes
         // Route::middleware('permission:manage-contract-renewals')->group(function () {
-        //     Route::get('hr/contracts/contract-renewals', [ContractRenewalController::class, 'index'])->name('hr.contracts.contract-renewals.index');
-        //     Route::post('hr/contracts/contract-renewals', [ContractRenewalController::class, 'store'])->middleware('permission:create-contract-renewals')->name('hr.contracts.contract-renewals.store');
-        //     Route::put('hr/contracts/contract-renewals/{contractRenewal}', [ContractRenewalController::class, 'update'])->middleware('permission:edit-contract-renewals')->name('hr.contracts.contract-renewals.update');
-        //     Route::delete('hr/contracts/contract-renewals/{contractRenewal}', [ContractRenewalController::class, 'destroy'])->middleware('permission:delete-contract-renewals')->name('hr.contracts.contract-renewals.destroy');
-        //     Route::put('hr/contracts/contract-renewals/{contractRenewal}/approve', [ContractRenewalController::class, 'approve'])->middleware('permission:approve-contract-renewals')->name('hr.contracts.contract-renewals.approve');
-        //     Route::put('hr/contracts/contract-renewals/{contractRenewal}/reject', [ContractRenewalController::class, 'reject'])->middleware('permission:reject-contract-renewals')->name('hr.contracts.contract-renewals.reject');
-        //     Route::put('hr/contracts/contract-renewals/{contractRenewal}/process', [ContractRenewalController::class, 'process'])->middleware('permission:edit-contract-renewals')->name('hr.contracts.contract-renewals.process');
+        //     Route::get('contracts/contract-renewals', [ContractRenewalController::class, 'index'])->name('hr.contracts.contract-renewals.index');
+        //     Route::post('contracts/contract-renewals', [ContractRenewalController::class, 'store'])->middleware('permission:create-contract-renewals')->name('hr.contracts.contract-renewals.store');
+        //     Route::put('contracts/contract-renewals/{contractRenewal}', [ContractRenewalController::class, 'update'])->middleware('permission:edit-contract-renewals')->name('hr.contracts.contract-renewals.update');
+        //     Route::delete('contracts/contract-renewals/{contractRenewal}', [ContractRenewalController::class, 'destroy'])->middleware('permission:delete-contract-renewals')->name('hr.contracts.contract-renewals.destroy');
+        //     Route::put('contracts/contract-renewals/{contractRenewal}/approve', [ContractRenewalController::class, 'approve'])->middleware('permission:approve-contract-renewals')->name('hr.contracts.contract-renewals.approve');
+        //     Route::put('contracts/contract-renewals/{contractRenewal}/reject', [ContractRenewalController::class, 'reject'])->middleware('permission:reject-contract-renewals')->name('hr.contracts.contract-renewals.reject');
+        //     Route::put('contracts/contract-renewals/{contractRenewal}/process', [ContractRenewalController::class, 'process'])->middleware('permission:edit-contract-renewals')->name('hr.contracts.contract-renewals.process');
         // });
 
         // Contract Templates Routes
         Route::middleware('permission:manage-contract-templates')->group(function () {
-            Route::get('hr/contracts/contract-templates', [ContractTemplateController::class, 'index'])->name('hr.contracts.contract-templates.index');
-            Route::get('hr/contracts/contract-templates/create', [ContractTemplateController::class, 'create'])->middleware('permission:create-contract-templates')->name('hr.contracts.contract-templates.create');
-            Route::post('hr/contracts/contract-templates', [ContractTemplateController::class, 'store'])->middleware('permission:create-contract-templates')->name('hr.contracts.contract-templates.store');
-            Route::get('hr/contracts/contract-templates/{contractTemplate}', [ContractTemplateController::class, 'show'])->middleware('permission:view-contract-templates')->name('hr.contracts.contract-templates.show');
-            Route::get('hr/contracts/contract-templates/{contractTemplate}/edit', [ContractTemplateController::class, 'edit'])->middleware('permission:edit-contract-templates')->name('hr.contracts.contract-templates.edit');
-            Route::put('hr/contracts/contract-templates/{contractTemplate}', [ContractTemplateController::class, 'update'])->middleware('permission:edit-contract-templates')->name('hr.contracts.contract-templates.update');
-            Route::delete('hr/contracts/contract-templates/{contractTemplate}', [ContractTemplateController::class, 'destroy'])->middleware('permission:delete-contract-templates')->name('hr.contracts.contract-templates.destroy');
-            Route::put('hr/contracts/contract-templates/{contractTemplate}/toggle-status', [ContractTemplateController::class, 'toggleStatus'])->middleware('permission:edit-contract-templates')->name('hr.contracts.contract-templates.toggle-status');
-            Route::post('hr/contracts/contract-templates/{contractTemplate}/generate', [ContractTemplateController::class, 'generate'])->middleware('permission:view-contract-templates')->name('hr.contracts.contract-templates.generate');
+            Route::get('contracts/contract-templates', [ContractTemplateController::class, 'index'])->name('hr.contracts.contract-templates.index');
+            Route::get('contracts/contract-templates/create', [ContractTemplateController::class, 'create'])->middleware('permission:create-contract-templates')->name('hr.contracts.contract-templates.create');
+            Route::post('contracts/contract-templates', [ContractTemplateController::class, 'store'])->middleware('permission:create-contract-templates')->name('hr.contracts.contract-templates.store');
+            Route::get('contracts/contract-templates/{contractTemplate}', [ContractTemplateController::class, 'show'])->middleware('permission:view-contract-templates')->name('hr.contracts.contract-templates.show');
+            Route::get('contracts/contract-templates/{contractTemplate}/edit', [ContractTemplateController::class, 'edit'])->middleware('permission:edit-contract-templates')->name('hr.contracts.contract-templates.edit');
+            Route::put('contracts/contract-templates/{contractTemplate}', [ContractTemplateController::class, 'update'])->middleware('permission:edit-contract-templates')->name('hr.contracts.contract-templates.update');
+            Route::delete('contracts/contract-templates/{contractTemplate}', [ContractTemplateController::class, 'destroy'])->middleware('permission:delete-contract-templates')->name('hr.contracts.contract-templates.destroy');
+            Route::put('contracts/contract-templates/{contractTemplate}/toggle-status', [ContractTemplateController::class, 'toggleStatus'])->middleware('permission:edit-contract-templates')->name('hr.contracts.contract-templates.toggle-status');
+            Route::post('contracts/contract-templates/{contractTemplate}/generate', [ContractTemplateController::class, 'generate'])->middleware('permission:view-contract-templates')->name('hr.contracts.contract-templates.generate');
         });
 
         // Document Categories Routes
         Route::middleware('permission:manage-document-categories')->group(function () {
-            Route::get('hr/documents/document-categories', [DocumentCategoryController::class, 'index'])->name('hr.documents.document-categories.index');
-            Route::post('hr/documents/document-categories', [DocumentCategoryController::class, 'store'])->middleware('permission:create-document-categories')->name('hr.documents.document-categories.store');
-            Route::put('hr/documents/document-categories/{documentCategory}', [DocumentCategoryController::class, 'update'])->middleware('permission:edit-document-categories')->name('hr.documents.document-categories.update');
-            Route::delete('hr/documents/document-categories/{documentCategory}', [DocumentCategoryController::class, 'destroy'])->middleware('permission:delete-document-categories')->name('hr.documents.document-categories.destroy');
-            Route::put('hr/documents/document-categories/{documentCategory}/toggle-status', [DocumentCategoryController::class, 'toggleStatus'])->middleware('permission:edit-document-categories')->name('hr.documents.document-categories.toggle-status');
+            Route::get('documents/document-categories', [DocumentCategoryController::class, 'index'])->name('hr.documents.document-categories.index');
+            Route::post('documents/document-categories', [DocumentCategoryController::class, 'store'])->middleware('permission:create-document-categories')->name('hr.documents.document-categories.store');
+            Route::put('documents/document-categories/{documentCategory}', [DocumentCategoryController::class, 'update'])->middleware('permission:edit-document-categories')->name('hr.documents.document-categories.update');
+            Route::delete('documents/document-categories/{documentCategory}', [DocumentCategoryController::class, 'destroy'])->middleware('permission:delete-document-categories')->name('hr.documents.document-categories.destroy');
+            Route::put('documents/document-categories/{documentCategory}/toggle-status', [DocumentCategoryController::class, 'toggleStatus'])->middleware('permission:edit-document-categories')->name('hr.documents.document-categories.toggle-status');
         });
 
         // HR Documents Routes
         Route::middleware('permission:manage-hr-documents')->group(function () {
-            Route::get('hr/documents/hr-documents', [HrDocumentController::class, 'index'])->name('hr.documents.hr-documents.index');
-            Route::post('hr/documents/hr-documents', [HrDocumentController::class, 'store'])->middleware('permission:create-hr-documents')->name('hr.documents.hr-documents.store');
-            Route::put('hr/documents/hr-documents/{hrDocument}', [HrDocumentController::class, 'update'])->middleware('permission:edit-hr-documents')->name('hr.documents.hr-documents.update');
-            Route::delete('hr/documents/hr-documents/{hrDocument}', [HrDocumentController::class, 'destroy'])->middleware('permission:delete-hr-documents')->name('hr.documents.hr-documents.destroy');
-            Route::get('hr/documents/hr-documents/{hrDocument}/download', [HrDocumentController::class, 'download'])->middleware('permission:view-hr-documents')->name('hr.documents.hr-documents.download');
-            Route::put('hr/documents/hr-documents/{hrDocument}/status', [HrDocumentController::class, 'updateStatus'])->middleware('permission:edit-hr-documents')->name('hr.documents.hr-documents.update-status');
+            Route::get('documents/hr-documents', [HrDocumentController::class, 'index'])->name('hr.documents.hr-documents.index');
+            Route::post('documents/hr-documents', [HrDocumentController::class, 'store'])->middleware('permission:create-hr-documents')->name('hr.documents.hr-documents.store');
+            Route::put('documents/hr-documents/{hrDocument}', [HrDocumentController::class, 'update'])->middleware('permission:edit-hr-documents')->name('hr.documents.hr-documents.update');
+            Route::delete('documents/hr-documents/{hrDocument}', [HrDocumentController::class, 'destroy'])->middleware('permission:delete-hr-documents')->name('hr.documents.hr-documents.destroy');
+            Route::get('documents/hr-documents/{hrDocument}/download', [HrDocumentController::class, 'download'])->middleware('permission:view-hr-documents')->name('hr.documents.hr-documents.download');
+            Route::put('documents/hr-documents/{hrDocument}/status', [HrDocumentController::class, 'updateStatus'])->middleware('permission:edit-hr-documents')->name('hr.documents.hr-documents.update-status');
         });
 
         // Document Acknowledgments Routes
         Route::middleware('permission:manage-document-acknowledgments')->group(function () {
-            Route::get('hr/documents/document-acknowledgments', [DocumentAcknowledgmentController::class, 'index'])->name('hr.documents.document-acknowledgments.index');
-            Route::post('hr/documents/document-acknowledgments', [DocumentAcknowledgmentController::class, 'store'])->middleware('permission:create-document-acknowledgments')->name('hr.documents.document-acknowledgments.store');
-            Route::put('hr/documents/document-acknowledgments/{documentAcknowledgment}', [DocumentAcknowledgmentController::class, 'update'])->middleware('permission:edit-document-acknowledgments')->name('hr.documents.document-acknowledgments.update');
-            Route::delete('hr/documents/document-acknowledgments/{documentAcknowledgment}', [DocumentAcknowledgmentController::class, 'destroy'])->middleware('permission:delete-document-acknowledgments')->name('hr.documents.document-acknowledgments.destroy');
-            Route::put('hr/documents/document-acknowledgments/{documentAcknowledgment}/acknowledge', [DocumentAcknowledgmentController::class, 'acknowledge'])->middleware('permission:acknowledge-document-acknowledgments')->name('hr.documents.document-acknowledgments.acknowledge');
-            Route::post('hr/documents/document-acknowledgments/bulk-assign', [DocumentAcknowledgmentController::class, 'bulkAssign'])->middleware('permission:create-document-acknowledgments')->name('hr.documents.document-acknowledgments.bulk-assign');
+            Route::get('documents/document-acknowledgments', [DocumentAcknowledgmentController::class, 'index'])->name('hr.documents.document-acknowledgments.index');
+            Route::post('documents/document-acknowledgments', [DocumentAcknowledgmentController::class, 'store'])->middleware('permission:create-document-acknowledgments')->name('hr.documents.document-acknowledgments.store');
+            Route::put('documents/document-acknowledgments/{documentAcknowledgment}', [DocumentAcknowledgmentController::class, 'update'])->middleware('permission:edit-document-acknowledgments')->name('hr.documents.document-acknowledgments.update');
+            Route::delete('documents/document-acknowledgments/{documentAcknowledgment}', [DocumentAcknowledgmentController::class, 'destroy'])->middleware('permission:delete-document-acknowledgments')->name('hr.documents.document-acknowledgments.destroy');
+            Route::put('documents/document-acknowledgments/{documentAcknowledgment}/acknowledge', [DocumentAcknowledgmentController::class, 'acknowledge'])->middleware('permission:acknowledge-document-acknowledgments')->name('hr.documents.document-acknowledgments.acknowledge');
+            Route::post('documents/document-acknowledgments/bulk-assign', [DocumentAcknowledgmentController::class, 'bulkAssign'])->middleware('permission:create-document-acknowledgments')->name('hr.documents.document-acknowledgments.bulk-assign');
         });
 
         // Document Templates Routes
         Route::middleware('permission:manage-document-templates')->group(function () {
-            Route::get('hr/documents/document-templates', [DocumentTemplateController::class, 'index'])->name('hr.documents.document-templates.index');
-            Route::get('hr/documents/document-templates/create', [DocumentTemplateController::class, 'create'])->middleware('permission:create-document-templates')->name('hr.documents.document-templates.create');
-            Route::post('hr/documents/document-templates', [DocumentTemplateController::class, 'store'])->middleware('permission:create-document-templates')->name('hr.documents.document-templates.store');
-            Route::get('hr/documents/document-templates/{documentTemplate}', [DocumentTemplateController::class, 'show'])->middleware('permission:view-document-templates')->name('hr.documents.document-templates.show');
-            Route::get('hr/documents/document-templates/{documentTemplate}/edit', [DocumentTemplateController::class, 'edit'])->middleware('permission:edit-document-templates')->name('hr.documents.document-templates.edit');
-            Route::put('hr/documents/document-templates/{documentTemplate}', [DocumentTemplateController::class, 'update'])->middleware('permission:edit-document-templates')->name('hr.documents.document-templates.update');
-            Route::delete('hr/documents/document-templates/{documentTemplate}', [DocumentTemplateController::class, 'destroy'])->middleware('permission:delete-document-templates')->name('hr.documents.document-templates.destroy');
-            Route::put('hr/documents/document-templates/{documentTemplate}/toggle-status', [DocumentTemplateController::class, 'toggleStatus'])->middleware('permission:edit-document-templates')->name('hr.documents.document-templates.toggle-status');
-            Route::post('hr/documents/document-templates/{documentTemplate}/preview', [DocumentTemplateController::class, 'preview'])->middleware('permission:view-document-templates')->name('hr.documents.document-templates.preview');
-            Route::post('hr/documents/document-templates/{documentTemplate}/generate', [DocumentTemplateController::class, 'generate'])->middleware('permission:view-document-templates')->name('hr.documents.document-templates.generate');
+            Route::get('documents/document-templates', [DocumentTemplateController::class, 'index'])->name('hr.documents.document-templates.index');
+            Route::get('documents/document-templates/create', [DocumentTemplateController::class, 'create'])->middleware('permission:create-document-templates')->name('hr.documents.document-templates.create');
+            Route::post('documents/document-templates', [DocumentTemplateController::class, 'store'])->middleware('permission:create-document-templates')->name('hr.documents.document-templates.store');
+            Route::get('documents/document-templates/{documentTemplate}', [DocumentTemplateController::class, 'show'])->middleware('permission:view-document-templates')->name('hr.documents.document-templates.show');
+            Route::get('documents/document-templates/{documentTemplate}/edit', [DocumentTemplateController::class, 'edit'])->middleware('permission:edit-document-templates')->name('hr.documents.document-templates.edit');
+            Route::put('documents/document-templates/{documentTemplate}', [DocumentTemplateController::class, 'update'])->middleware('permission:edit-document-templates')->name('hr.documents.document-templates.update');
+            Route::delete('documents/document-templates/{documentTemplate}', [DocumentTemplateController::class, 'destroy'])->middleware('permission:delete-document-templates')->name('hr.documents.document-templates.destroy');
+            Route::put('documents/document-templates/{documentTemplate}/toggle-status', [DocumentTemplateController::class, 'toggleStatus'])->middleware('permission:edit-document-templates')->name('hr.documents.document-templates.toggle-status');
+            Route::post('documents/document-templates/{documentTemplate}/preview', [DocumentTemplateController::class, 'preview'])->middleware('permission:view-document-templates')->name('hr.documents.document-templates.preview');
+            Route::post('documents/document-templates/{documentTemplate}/generate', [DocumentTemplateController::class, 'generate'])->middleware('permission:view-document-templates')->name('hr.documents.document-templates.generate');
         });
 
         // Leave Types routes
         Route::middleware('permission:manage-leave-types')->group(function () {
-            Route::get('hr/leave-types', [LeaveTypeController::class, 'index'])->name('hr.leave-types.index');
-            Route::post('hr/leave-types', [LeaveTypeController::class, 'store'])->middleware('permission:create-leave-types')->name('hr.leave-types.store');
-            Route::put('hr/leave-types/{leaveType}', [LeaveTypeController::class, 'update'])->middleware('permission:edit-leave-types')->name('hr.leave-types.update');
-            Route::delete('hr/leave-types/{leaveType}', [LeaveTypeController::class, 'destroy'])->middleware('permission:delete-leave-types')->name('hr.leave-types.destroy');
-            Route::put('hr/leave-types/{leaveType}/toggle-status', [LeaveTypeController::class, 'toggleStatus'])->middleware('permission:edit-leave-types')->name('hr.leave-types.toggle-status');
+            Route::get('leave-types', [LeaveTypeController::class, 'index'])->name('hr.leave-types.index');
+            Route::post('leave-types', [LeaveTypeController::class, 'store'])->middleware('permission:create-leave-types')->name('hr.leave-types.store');
+            Route::put('leave-types/{leaveType}', [LeaveTypeController::class, 'update'])->middleware('permission:edit-leave-types')->name('hr.leave-types.update');
+            Route::delete('leave-types/{leaveType}', [LeaveTypeController::class, 'destroy'])->middleware('permission:delete-leave-types')->name('hr.leave-types.destroy');
+            Route::put('leave-types/{leaveType}/toggle-status', [LeaveTypeController::class, 'toggleStatus'])->middleware('permission:edit-leave-types')->name('hr.leave-types.toggle-status');
         });
 
         // Leave Policies routes
         Route::middleware('permission:manage-leave-policies')->group(function () {
-            Route::get('hr/leave-policies', [LeavePolicyController::class, 'index'])->name('hr.leave-policies.index');
-            Route::post('hr/leave-policies', [LeavePolicyController::class, 'store'])->middleware('permission:create-leave-policies')->name('hr.leave-policies.store');
-            Route::put('hr/leave-policies/{leavePolicy}', [LeavePolicyController::class, 'update'])->middleware('permission:edit-leave-policies')->name('hr.leave-policies.update');
-            Route::delete('hr/leave-policies/{leavePolicy}', [LeavePolicyController::class, 'destroy'])->middleware('permission:delete-leave-policies')->name('hr.leave-policies.destroy');
-            Route::put('hr/leave-policies/{leavePolicy}/toggle-status', [LeavePolicyController::class, 'toggleStatus'])->middleware('permission:edit-leave-policies')->name('hr.leave-policies.toggle-status');
+            Route::get('leave-policies', [LeavePolicyController::class, 'index'])->name('hr.leave-policies.index');
+            Route::post('leave-policies', [LeavePolicyController::class, 'store'])->middleware('permission:create-leave-policies')->name('hr.leave-policies.store');
+            Route::put('leave-policies/{leavePolicy}', [LeavePolicyController::class, 'update'])->middleware('permission:edit-leave-policies')->name('hr.leave-policies.update');
+            Route::delete('leave-policies/{leavePolicy}', [LeavePolicyController::class, 'destroy'])->middleware('permission:delete-leave-policies')->name('hr.leave-policies.destroy');
+            Route::put('leave-policies/{leavePolicy}/toggle-status', [LeavePolicyController::class, 'toggleStatus'])->middleware('permission:edit-leave-policies')->name('hr.leave-policies.toggle-status');
         });
 
         // Leave Applications routes
         Route::middleware('permission:manage-leave-applications')->group(function () {
-            Route::get('hr/leave-applications', [LeaveApplicationController::class, 'index'])->name('hr.leave-applications.index');
-            Route::get('hr/leave-applications/export', [LeaveApplicationController::class, 'export'])->name('hr.leave-applications.export');
-            Route::post('hr/leave-applications', [LeaveApplicationController::class, 'store'])->middleware('permission:create-leave-applications')->name('hr.leave-applications.store');
-            Route::put('hr/leave-applications/{leaveApplication}', [LeaveApplicationController::class, 'update'])->middleware('permission:edit-leave-applications')->name('hr.leave-applications.update');
-            Route::delete('hr/leave-applications/{leaveApplication}', [LeaveApplicationController::class, 'destroy'])->middleware('permission:delete-leave-applications')->name('hr.leave-applications.destroy');
-            Route::put('hr/leave-applications/{leaveApplication}/status', [LeaveApplicationController::class, 'updateStatus'])->middleware('permission:approve-leave-applications')->name('hr.leave-applications.update-status');
+            Route::get('leave-applications', [LeaveApplicationController::class, 'index'])->name('hr.leave-applications.index');
+            Route::get('leave-applications/export', [LeaveApplicationController::class, 'export'])->name('hr.leave-applications.export');
+            Route::post('leave-applications', [LeaveApplicationController::class, 'store'])->middleware('permission:create-leave-applications')->name('hr.leave-applications.store');
+            Route::put('leave-applications/{leaveApplication}', [LeaveApplicationController::class, 'update'])->middleware('permission:edit-leave-applications')->name('hr.leave-applications.update');
+            Route::delete('leave-applications/{leaveApplication}', [LeaveApplicationController::class, 'destroy'])->middleware('permission:delete-leave-applications')->name('hr.leave-applications.destroy');
+            Route::put('leave-applications/{leaveApplication}/status', [LeaveApplicationController::class, 'updateStatus'])->middleware('permission:approve-leave-applications')->name('hr.leave-applications.update-status');
         });
 
         // Leave Balances routes
         Route::middleware('permission:manage-leave-balances')->group(function () {
-            Route::get('hr/leave-balances', [LeaveBalanceController::class, 'index'])->name('hr.leave-balances.index');
-            Route::get('hr/leave-balances/sync-history', [LeaveBalanceController::class, 'syncHistory'])->name('hr.leave-balances.sync-history');
-            Route::post('hr/leave-balances/sync', [LeaveBalanceController::class, 'sync'])->name('hr.leave-balances.sync');
-            Route::post('hr/leave-balances', [LeaveBalanceController::class, 'store'])->middleware('permission:create-leave-balances')->name('hr.leave-balances.store');
-            Route::put('hr/leave-balances/{leaveBalance}', [LeaveBalanceController::class, 'update'])->middleware('permission:edit-leave-balances')->name('hr.leave-balances.update');
-            Route::delete('hr/leave-balances/{leaveBalance}', [LeaveBalanceController::class, 'destroy'])->middleware('permission:delete-leave-balances')->name('hr.leave-balances.destroy');
-            Route::put('hr/leave-balances/{leaveBalance}/adjust', [LeaveBalanceController::class, 'adjust'])->middleware('permission:adjust-leave-balances')->name('hr.leave-balances.adjust');
+            Route::get('leave-balances', [LeaveBalanceController::class, 'index'])->name('hr.leave-balances.index');
+            Route::get('leave-balances/sync-history', [LeaveBalanceController::class, 'syncHistory'])->name('hr.leave-balances.sync-history');
+            Route::post('leave-balances/sync', [LeaveBalanceController::class, 'sync'])->name('hr.leave-balances.sync');
+            Route::post('leave-balances', [LeaveBalanceController::class, 'store'])->middleware('permission:create-leave-balances')->name('hr.leave-balances.store');
+            Route::put('leave-balances/{leaveBalance}', [LeaveBalanceController::class, 'update'])->middleware('permission:edit-leave-balances')->name('hr.leave-balances.update');
+            Route::delete('leave-balances/{leaveBalance}', [LeaveBalanceController::class, 'destroy'])->middleware('permission:delete-leave-balances')->name('hr.leave-balances.destroy');
+            Route::put('leave-balances/{leaveBalance}/adjust', [LeaveBalanceController::class, 'adjust'])->middleware('permission:adjust-leave-balances')->name('hr.leave-balances.adjust');
         });
 
         // Shifts routes
         Route::middleware('permission:manage-shifts')->group(function () {
-            Route::get('hr/shifts', [ShiftController::class, 'index'])->name('hr.shifts.index');
-            Route::post('hr/shifts', [ShiftController::class, 'store'])->middleware('permission:create-shifts')->name('hr.shifts.store');
-            Route::put('hr/shifts/{shift}', [ShiftController::class, 'update'])->middleware('permission:edit-shifts')->name('hr.shifts.update');
-            Route::delete('hr/shifts/{shift}', [ShiftController::class, 'destroy'])->middleware('permission:delete-shifts')->name('hr.shifts.destroy');
-            Route::put('hr/shifts/{shift}/toggle-status', [ShiftController::class, 'toggleStatus'])->middleware('permission:edit-shifts')->name('hr.shifts.toggle-status');
+            Route::get('shifts', [ShiftController::class, 'index'])->name('hr.shifts.index');
+            Route::post('shifts', [ShiftController::class, 'store'])->middleware('permission:create-shifts')->name('hr.shifts.store');
+            Route::put('shifts/{shift}', [ShiftController::class, 'update'])->middleware('permission:edit-shifts')->name('hr.shifts.update');
+            Route::delete('shifts/{shift}', [ShiftController::class, 'destroy'])->middleware('permission:delete-shifts')->name('hr.shifts.destroy');
+            Route::put('shifts/{shift}/toggle-status', [ShiftController::class, 'toggleStatus'])->middleware('permission:edit-shifts')->name('hr.shifts.toggle-status');
         });
 
         // Attendance Policies routes
         Route::middleware('permission:manage-attendance-policies')->group(function () {
-            Route::get('hr/attendance-policies', [AttendancePolicyController::class, 'index'])->name('hr.attendance-policies.index');
-            Route::post('hr/attendance-policies', [AttendancePolicyController::class, 'store'])->middleware('permission:create-attendance-policies')->name('hr.attendance-policies.store');
-            Route::put('hr/attendance-policies/{attendancePolicy}', [AttendancePolicyController::class, 'update'])->middleware('permission:edit-attendance-policies')->name('hr.attendance-policies.update');
-            Route::delete('hr/attendance-policies/{attendancePolicy}', [AttendancePolicyController::class, 'destroy'])->middleware('permission:delete-attendance-policies')->name('hr.attendance-policies.destroy');
-            Route::put('hr/attendance-policies/{attendancePolicy}/toggle-status', [AttendancePolicyController::class, 'toggleStatus'])->middleware('permission:edit-attendance-policies')->name('hr.attendance-policies.toggle-status');
+            Route::get('attendance-policies', [AttendancePolicyController::class, 'index'])->name('hr.attendance-policies.index');
+            Route::post('attendance-policies', [AttendancePolicyController::class, 'store'])->middleware('permission:create-attendance-policies')->name('hr.attendance-policies.store');
+            Route::put('attendance-policies/{attendancePolicy}', [AttendancePolicyController::class, 'update'])->middleware('permission:edit-attendance-policies')->name('hr.attendance-policies.update');
+            Route::delete('attendance-policies/{attendancePolicy}', [AttendancePolicyController::class, 'destroy'])->middleware('permission:delete-attendance-policies')->name('hr.attendance-policies.destroy');
+            Route::put('attendance-policies/{attendancePolicy}/toggle-status', [AttendancePolicyController::class, 'toggleStatus'])->middleware('permission:edit-attendance-policies')->name('hr.attendance-policies.toggle-status');
         });
 
         // Attendance Records routes
         Route::middleware('permission:manage-attendance-records')->group(function () {
-            // Route::get('hr/attendance-records', [AttendanceRecordController::class, 'index'])->name('hr.attendance-records.index');
-            Route::get('hr/attendance-records', [AttendanceRecordController::class, 'monthlyView'])->name('hr.attendance-records.index');
+            // Route::get('attendance-records', [AttendanceRecordController::class, 'index'])->name('hr.attendance-records.index');
+            Route::get('attendance-records', [AttendanceRecordController::class, 'monthlyView'])->name('hr.attendance-records.index');
 
-            Route::get('hr/attendance-records/export', [AttendanceRecordController::class, 'export'])->name('hr.attendance-records.export');
-            Route::get('hr/attendance-records/download-template', [AttendanceRecordController::class, 'downloadTemplate'])->name('hr.attendance-records.download.template');
-            Route::post('hr/attendance-records/parse', [AttendanceRecordController::class, 'parseFile'])->name('hr.attendance-records.parse');
-            Route::post('hr/attendance-records/import', [AttendanceRecordController::class, 'fileImport'])->name('hr.attendance-records.import');
+            Route::get('attendance-records/export', [AttendanceRecordController::class, 'export'])->name('hr.attendance-records.export');
+            Route::get('attendance-records/download-template', [AttendanceRecordController::class, 'downloadTemplate'])->name('hr.attendance-records.download.template');
+            Route::post('attendance-records/parse', [AttendanceRecordController::class, 'parseFile'])->name('hr.attendance-records.parse');
+            Route::post('attendance-records/import', [AttendanceRecordController::class, 'fileImport'])->name('hr.attendance-records.import');
 
-            Route::post('hr/attendance-records', [AttendanceRecordController::class, 'store'])->middleware('permission:create-attendance-records')->name('hr.attendance-records.store');
-            Route::put('hr/attendance-records/{attendanceRecord}', [AttendanceRecordController::class, 'update'])->middleware('permission:edit-attendance-records')->name('hr.attendance-records.update');
-            Route::delete('hr/attendance-records/{attendanceRecord}', [AttendanceRecordController::class, 'destroy'])->middleware('permission:delete-attendance-records')->name('hr.attendance-records.destroy');
+            Route::post('attendance-records', [AttendanceRecordController::class, 'store'])->middleware('permission:create-attendance-records')->name('hr.attendance-records.store');
+            Route::put('attendance-records/{attendanceRecord}', [AttendanceRecordController::class, 'update'])->middleware('permission:edit-attendance-records')->name('hr.attendance-records.update');
+            Route::delete('attendance-records/{attendanceRecord}', [AttendanceRecordController::class, 'destroy'])->middleware('permission:delete-attendance-records')->name('hr.attendance-records.destroy');
         });
 
         // Clock In/Out routes
         Route::middleware('permission:clock-in-out')->group(function () {
-            Route::get('hr/attendance/webauthn/status', [AttendanceWebAuthnController::class, 'status'])->name('hr.attendance.webauthn.status');
-            Route::post('hr/attendance/webauthn/registration-options', [AttendanceWebAuthnController::class, 'registrationOptions'])->name('hr.attendance.webauthn.registration-options');
-            Route::post('hr/attendance/webauthn/register', [AttendanceWebAuthnController::class, 'register'])->name('hr.attendance.webauthn.register');
-            Route::post('hr/attendance/webauthn/assertion-options', [AttendanceWebAuthnController::class, 'assertionOptions'])->name('hr.attendance.webauthn.assertion-options');
-            Route::post('hr/attendance/webauthn/verify', [AttendanceWebAuthnController::class, 'verifyAssertion'])->name('hr.attendance.webauthn.verify');
-            Route::post('hr/attendance/clock-in', [AttendanceRecordController::class, 'clockIn'])->name('hr.attendance.clock-in');
-            Route::post('hr/attendance/clock-out', [AttendanceRecordController::class, 'clockOut'])->name('hr.attendance.clock-out');
+            Route::get('attendance/webauthn/status', [AttendanceWebAuthnController::class, 'status'])->name('hr.attendance.webauthn.status');
+            Route::post('attendance/webauthn/registration-options', [AttendanceWebAuthnController::class, 'registrationOptions'])->name('hr.attendance.webauthn.registration-options');
+            Route::post('attendance/webauthn/register', [AttendanceWebAuthnController::class, 'register'])->name('hr.attendance.webauthn.register');
+            Route::post('attendance/webauthn/assertion-options', [AttendanceWebAuthnController::class, 'assertionOptions'])->name('hr.attendance.webauthn.assertion-options');
+            Route::post('attendance/webauthn/verify', [AttendanceWebAuthnController::class, 'verifyAssertion'])->name('hr.attendance.webauthn.verify');
+            Route::get('attendance/face/status', [AttendanceFaceController::class, 'status'])->name('hr.attendance.face.status');
+            Route::post('attendance/face/enroll', [AttendanceFaceController::class, 'enroll'])->name('hr.attendance.face.enroll');
+            Route::post('attendance/face/verify', [AttendanceFaceController::class, 'verify'])->name('hr.attendance.face.verify');
+            Route::delete('attendance/face', [AttendanceFaceController::class, 'destroy'])->name('hr.attendance.face.destroy');
+            Route::post('attendance/clock-in', [AttendanceRecordController::class, 'clockIn'])->name('hr.attendance.clock-in');
+            Route::post('attendance/clock-out', [AttendanceRecordController::class, 'clockOut'])->name('hr.attendance.clock-out');
         });
 
         // Attendance Regularizations routes
         Route::middleware('permission:manage-attendance-regularizations')->group(function () {
-            Route::get('hr/attendance-regularizations', [AttendanceRegularizationController::class, 'index'])->name('hr.attendance-regularizations.index');
-            Route::post('hr/attendance-regularizations', [AttendanceRegularizationController::class, 'store'])->middleware('permission:create-attendance-regularizations')->name('hr.attendance-regularizations.store');
-            Route::put('hr/attendance-regularizations/{regularization}', [AttendanceRegularizationController::class, 'update'])->middleware('permission:edit-attendance-regularizations')->name('hr.attendance-regularizations.update');
-            Route::delete('hr/attendance-regularizations/{regularization}', [AttendanceRegularizationController::class, 'destroy'])->middleware('permission:delete-attendance-regularizations')->name('hr.attendance-regularizations.destroy');
-            Route::put('hr/attendance-regularizations/{regularization}/status', [AttendanceRegularizationController::class, 'updateStatus'])->middleware('permission:approve-attendance-regularizations')->name('hr.attendance-regularizations.update-status');
-            Route::get('hr/attendance-regularizations/get-employee-attendance/{id}', [AttendanceRegularizationController::class, 'getEmployeeAttendance'])->name('hr.attendance-regularizations.get-employee-attendance');
+            Route::get('attendance-regularizations', [AttendanceRegularizationController::class, 'index'])->name('hr.attendance-regularizations.index');
+            Route::post('attendance-regularizations', [AttendanceRegularizationController::class, 'store'])->middleware('permission:create-attendance-regularizations')->name('hr.attendance-regularizations.store');
+            Route::put('attendance-regularizations/{regularization}', [AttendanceRegularizationController::class, 'update'])->middleware('permission:edit-attendance-regularizations')->name('hr.attendance-regularizations.update');
+            Route::delete('attendance-regularizations/{regularization}', [AttendanceRegularizationController::class, 'destroy'])->middleware('permission:delete-attendance-regularizations')->name('hr.attendance-regularizations.destroy');
+            Route::put('attendance-regularizations/{regularization}/status', [AttendanceRegularizationController::class, 'updateStatus'])->middleware('permission:approve-attendance-regularizations')->name('hr.attendance-regularizations.update-status');
+            Route::get('attendance-regularizations/get-employee-attendance/{id}', [AttendanceRegularizationController::class, 'getEmployeeAttendance'])->name('hr.attendance-regularizations.get-employee-attendance');
         });
 
         // Time Entries routes
         Route::middleware('permission:manage-time-entries')->group(function () {
-            Route::get('hr/time-entries', [TimeEntryController::class, 'index'])->name('hr.time-entries.index');
+            Route::get('time-entries', [TimeEntryController::class, 'index'])->name('hr.time-entries.index');
 
-            Route::get('hr/time-entries/export', [TimeEntryController::class, 'export'])->name('hr.time-entries.export');
-            Route::get('hr/time-entries/download-template', [TimeEntryController::class, 'downloadTemplate'])->name('hr.time-entries.download.template');
-            Route::post('hr/time-entries/parse', [TimeEntryController::class, 'parseFile'])->name('hr.time-entries.parse');
-            Route::post('hr/time-entries/import', [TimeEntryController::class, 'fileImport'])->name('hr.time-entries.import');
+            Route::get('time-entries/export', [TimeEntryController::class, 'export'])->name('hr.time-entries.export');
+            Route::get('time-entries/download-template', [TimeEntryController::class, 'downloadTemplate'])->name('hr.time-entries.download.template');
+            Route::post('time-entries/parse', [TimeEntryController::class, 'parseFile'])->name('hr.time-entries.parse');
+            Route::post('time-entries/import', [TimeEntryController::class, 'fileImport'])->name('hr.time-entries.import');
 
-            Route::post('hr/time-entries', [TimeEntryController::class, 'store'])->middleware('permission:create-time-entries')->name('hr.time-entries.store');
-            Route::put('hr/time-entries/{timeEntry}', [TimeEntryController::class, 'update'])->middleware('permission:edit-time-entries')->name('hr.time-entries.update');
-            Route::delete('hr/time-entries/{timeEntry}', [TimeEntryController::class, 'destroy'])->middleware('permission:delete-time-entries')->name('hr.time-entries.destroy');
-            Route::put('hr/time-entries/{timeEntry}/status', [TimeEntryController::class, 'updateStatus'])->middleware('permission:approve-time-entries')->name('hr.time-entries.update-status');
+            Route::post('time-entries', [TimeEntryController::class, 'store'])->middleware('permission:create-time-entries')->name('hr.time-entries.store');
+            Route::put('time-entries/{timeEntry}', [TimeEntryController::class, 'update'])->middleware('permission:edit-time-entries')->name('hr.time-entries.update');
+            Route::delete('time-entries/{timeEntry}', [TimeEntryController::class, 'destroy'])->middleware('permission:delete-time-entries')->name('hr.time-entries.destroy');
+            Route::put('time-entries/{timeEntry}/status', [TimeEntryController::class, 'updateStatus'])->middleware('permission:approve-time-entries')->name('hr.time-entries.update-status');
         });
 
         // Salary Components routes
         Route::middleware('permission:manage-salary-components')->group(function () {
-            Route::get('hr/salary-components', [SalaryComponentController::class, 'index'])->name('hr.salary-components.index');
-            Route::post('hr/salary-components', [SalaryComponentController::class, 'store'])->middleware('permission:create-salary-components')->name('hr.salary-components.store');
-            Route::put('hr/salary-components/{salaryComponent}', [SalaryComponentController::class, 'update'])->middleware('permission:edit-salary-components')->name('hr.salary-components.update');
-            Route::delete('hr/salary-components/{salaryComponent}', [SalaryComponentController::class, 'destroy'])->middleware('permission:delete-salary-components')->name('hr.salary-components.destroy');
-            Route::put('hr/salary-components/{salaryComponent}/toggle-status', [SalaryComponentController::class, 'toggleStatus'])->middleware('permission:edit-salary-components')->name('hr.salary-components.toggle-status');
+            Route::get('salary-components', [SalaryComponentController::class, 'index'])->name('hr.salary-components.index');
+            Route::post('salary-components', [SalaryComponentController::class, 'store'])->middleware('permission:create-salary-components')->name('hr.salary-components.store');
+            Route::put('salary-components/{salaryComponent}', [SalaryComponentController::class, 'update'])->middleware('permission:edit-salary-components')->name('hr.salary-components.update');
+            Route::delete('salary-components/{salaryComponent}', [SalaryComponentController::class, 'destroy'])->middleware('permission:delete-salary-components')->name('hr.salary-components.destroy');
+            Route::put('salary-components/{salaryComponent}/toggle-status', [SalaryComponentController::class, 'toggleStatus'])->middleware('permission:edit-salary-components')->name('hr.salary-components.toggle-status');
         });
 
         // Employee Salaries routes
         Route::middleware('permission:manage-employee-salaries')->group(function () {
-            Route::get('hr/employee-salaries', [EmployeeSalaryController::class, 'index'])->name('hr.employee-salaries.index');
-            Route::post('hr/employee-salaries', [EmployeeSalaryController::class, 'store'])->middleware('permission:create-employee-salaries')->name('hr.employee-salaries.store');
-            Route::put('hr/employee-salaries/{employeeSalary}', [EmployeeSalaryController::class, 'update'])->middleware('permission:edit-employee-salaries')->name('hr.employee-salaries.update');
-            Route::delete('hr/employee-salaries/{employeeSalary}', [EmployeeSalaryController::class, 'destroy'])->middleware('permission:delete-employee-salaries')->name('hr.employee-salaries.destroy');
-            Route::put('hr/employee-salaries/{employeeSalary}/toggle-status', [EmployeeSalaryController::class, 'toggleStatus'])->middleware('permission:edit-employee-salaries')->name('hr.employee-salaries.toggle-status');
-            Route::get('hr/employee-salaries/{employeeSalary}/payroll', [EmployeeSalaryController::class, 'showPayroll'])->middleware('permission:view-employee-salaries')->name('hr.employee-salaries.show-payroll');
-            Route::get('hr/employee-salaries/{employeeSalary}/payroll/{payrollRun}', [EmployeeSalaryController::class, 'getPayrollCalculation'])->middleware('permission:view-employee-salaries')->name('hr.employee-salaries.get-payroll-calculation');
+            Route::get('employee-salaries', [EmployeeSalaryController::class, 'index'])->name('hr.employee-salaries.index');
+            Route::post('employee-salaries', [EmployeeSalaryController::class, 'store'])->middleware('permission:create-employee-salaries')->name('hr.employee-salaries.store');
+            Route::put('employee-salaries/{employeeSalary}', [EmployeeSalaryController::class, 'update'])->middleware('permission:edit-employee-salaries')->name('hr.employee-salaries.update');
+            Route::delete('employee-salaries/{employeeSalary}', [EmployeeSalaryController::class, 'destroy'])->middleware('permission:delete-employee-salaries')->name('hr.employee-salaries.destroy');
+            Route::put('employee-salaries/{employeeSalary}/toggle-status', [EmployeeSalaryController::class, 'toggleStatus'])->middleware('permission:edit-employee-salaries')->name('hr.employee-salaries.toggle-status');
+            Route::get('employee-salaries/{employeeSalary}/payroll', [EmployeeSalaryController::class, 'showPayroll'])->middleware('permission:view-employee-salaries')->name('hr.employee-salaries.show-payroll');
+            Route::get('employee-salaries/{employeeSalary}/payroll/{payrollRun}', [EmployeeSalaryController::class, 'getPayrollCalculation'])->middleware('permission:view-employee-salaries')->name('hr.employee-salaries.get-payroll-calculation');
         });
 
         // Payroll Runs routes
         Route::middleware('permission:manage-payroll-runs')->group(function () {
-            Route::get('hr/payroll-runs', [PayrollRunController::class, 'index'])->name('hr.payroll-runs.index');
-            Route::get('hr/payroll-runs/export', [PayrollRunController::class, 'export'])->name('hr.payroll-runs.export');
-            Route::get('hr/payroll-runs/download-template', [PayrollRunController::class, 'downloadTemplate'])->name('hr.payroll-runs.download.template');
-            Route::post('hr/payroll-runs/parse', [PayrollRunController::class, 'parseFile'])->name('hr.payroll-runs.parse');
-            Route::post('hr/payroll-runs/import', [PayrollRunController::class, 'fileImport'])->name('hr.payroll-runs.import');
-            Route::get('hr/payroll-runs/{payrollRun}', [PayrollRunController::class, 'show'])->middleware('permission:view-payroll-runs')->name('hr.payroll-runs.show');
-            Route::post('hr/payroll-runs', [PayrollRunController::class, 'store'])->middleware('permission:create-payroll-runs')->name('hr.payroll-runs.store');
-            Route::put('hr/payroll-runs/{payrollRun}', [PayrollRunController::class, 'update'])->middleware('permission:edit-payroll-runs')->name('hr.payroll-runs.update');
-            Route::delete('hr/payroll-runs/{payrollRun}', [PayrollRunController::class, 'destroy'])->middleware('permission:delete-payroll-runs')->name('hr.payroll-runs.destroy');
-            Route::post('hr/payroll-runs/{payrollRun}/process', [PayrollRunController::class, 'process'])->middleware('permission:process-payroll-runs')->name('hr.payroll-runs.process');
-            Route::delete('hr/payroll-entries/{payrollEntry}', [PayrollRunController::class, 'destroyEntry'])->name('hr.payroll-entries.destroy');
+            Route::get('payroll-runs', [PayrollRunController::class, 'index'])->name('hr.payroll-runs.index');
+            Route::get('payroll-runs/export', [PayrollRunController::class, 'export'])->name('hr.payroll-runs.export');
+            Route::get('payroll-runs/download-template', [PayrollRunController::class, 'downloadTemplate'])->name('hr.payroll-runs.download.template');
+            Route::post('payroll-runs/parse', [PayrollRunController::class, 'parseFile'])->name('hr.payroll-runs.parse');
+            Route::post('payroll-runs/import', [PayrollRunController::class, 'fileImport'])->name('hr.payroll-runs.import');
+            Route::get('payroll-runs/{payrollRun}', [PayrollRunController::class, 'show'])->middleware('permission:view-payroll-runs')->name('hr.payroll-runs.show');
+            Route::post('payroll-runs', [PayrollRunController::class, 'store'])->middleware('permission:create-payroll-runs')->name('hr.payroll-runs.store');
+            Route::put('payroll-runs/{payrollRun}', [PayrollRunController::class, 'update'])->middleware('permission:edit-payroll-runs')->name('hr.payroll-runs.update');
+            Route::delete('payroll-runs/{payrollRun}', [PayrollRunController::class, 'destroy'])->middleware('permission:delete-payroll-runs')->name('hr.payroll-runs.destroy');
+            Route::post('payroll-runs/{payrollRun}/process', [PayrollRunController::class, 'process'])->middleware('permission:process-payroll-runs')->name('hr.payroll-runs.process');
+            Route::delete('payroll-entries/{payrollEntry}', [PayrollRunController::class, 'destroyEntry'])->name('hr.payroll-entries.destroy');
         });
 
         // Payslips routes
         Route::middleware('permission:manage-payslips')->group(function () {
-            Route::get('hr/payslips', [PayslipController::class, 'index'])->name('hr.payslips.index');
-            Route::post('hr/payslips/generate', [PayslipController::class, 'generate'])->middleware('permission:create-payslips')->name('hr.payslips.generate');
-            Route::post('hr/payslips/bulk-generate', [PayslipController::class, 'bulkGenerate'])->middleware('permission:create-payslips')->name('hr.payslips.bulk-generate');
-            Route::get('hr/payslips/{payslip}/download', [PayslipController::class, 'download'])->middleware('permission:download-payslips')->name('hr.payslips.download');
+            Route::get('payslips', [PayslipController::class, 'index'])->name('hr.payslips.index');
+            Route::post('payslips/generate', [PayslipController::class, 'generate'])->middleware('permission:create-payslips')->name('hr.payslips.generate');
+            Route::post('payslips/bulk-generate', [PayslipController::class, 'bulkGenerate'])->middleware('permission:create-payslips')->name('hr.payslips.bulk-generate');
+            Route::get('payslips/{payslip}/download', [PayslipController::class, 'download'])->middleware('permission:download-payslips')->name('hr.payslips.download');
         });
 
         // Biometric Attendance routes
         Route::middleware('permission:manage-biometric-attendance')->group(function () {
-            Route::get('hr/biometric-attendance', [BiometricAttendanceController::class, 'index'])->name('hr.biometric-attendance.index');
-            Route::get('hr/biometric-attendance/{employeeCode}/{date}', [BiometricAttendanceController::class, 'show'])->name('hr.biometric-attendance.show');
-            Route::post('hr/biometric-attendance/{id}/sync', [BiometricAttendanceController::class, 'sync'])->name('hr.biometric-attendance.sync');
+            Route::get('biometric-attendance', [BiometricAttendanceController::class, 'index'])->name('hr.biometric-attendance.index');
+            Route::get('biometric-attendance/{employeeCode}/{date}', [BiometricAttendanceController::class, 'show'])->name('hr.biometric-attendance.show');
+            Route::post('biometric-attendance/{id}/sync', [BiometricAttendanceController::class, 'sync'])->name('hr.biometric-attendance.sync');
         });
 
         // Plans management routes (admin only)
@@ -1318,6 +1327,7 @@ Route::middleware(['auth', 'verified', 'setting'])->group(function () {
 
 require __DIR__ . '/settings.php';
 require __DIR__ . '/auth.php';
+});
 
 Route::match(['GET', 'POST'], 'payments/easebuzz/success', [EasebuzzPaymentController::class, 'success'])->name('easebuzz.success');
 Route::post('payments/easebuzz/callback', [EasebuzzPaymentController::class, 'callback'])->name('easebuzz.callback');

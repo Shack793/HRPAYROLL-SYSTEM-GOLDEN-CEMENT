@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use Inertia\Response;
+use Laravel\Socialite\Facades\Socialite;
 
 class AuthenticatedSessionController extends Controller
 {
@@ -150,11 +151,23 @@ class AuthenticatedSessionController extends Controller
      */
     public function destroy(Request $request): RedirectResponse
     {
+        $logoutUrl = null;
+        $keycloakBaseUrl = config('services.keycloak.base_url');
+        $keycloakClientId = config('services.keycloak.client_id');
+
+        if (is_string($keycloakBaseUrl) && $keycloakBaseUrl !== '' && is_string($keycloakClientId) && $keycloakClientId !== '') {
+            $chooserUrl = rtrim(route('home', absolute: true), '/') . '/';
+            $logoutUrl = Socialite::driver('keycloak')->getLogoutUrl(
+                $chooserUrl,
+                $keycloakClientId,
+            );
+        }
+
         Auth::guard('web')->logout();
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route('login');
+        return $logoutUrl ? redirect()->away($logoutUrl) : redirect()->to(route('home', [], false));
     }
 }

@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
 use App\Models\Role;
+use Illuminate\Validation\Rule;
 
 class UserRequest extends FormRequest
 {
@@ -23,13 +24,24 @@ class UserRequest extends FormRequest
     public function rules(): array
     {
         $userId = $this->route('user') ? $this->route('user')->id : null;
+        $keycloakSubjectRule = Rule::unique('users', 'keycloak_subject');
+
+        if ($userId) {
+            $keycloakSubjectRule->ignore($userId);
+        }
         
         return [
             'name'             => 'required|string',
             'email'            => 'required|email|unique:users,email' . ($userId ? ',' . $userId : ''),
             'password'         => $this->isMethod('POST') ? 'required|string|min:6' : 'nullable|string|min:6',
             'password_confirmation' => $this->isMethod('POST') ? 'required|same:password' : 'nullable|same:password',
-            'roles'            => 'required'
+            'roles'            => 'required',
+            'keycloak_subject' => [
+                'nullable',
+                'string',
+                'max:255',
+                $keycloakSubjectRule,
+            ],
         ];
     }
 }
