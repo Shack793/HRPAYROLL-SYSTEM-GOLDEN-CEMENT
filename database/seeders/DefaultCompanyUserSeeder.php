@@ -5,7 +5,6 @@ namespace Database\Seeders;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
-use Faker\Factory as Faker;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 
@@ -13,7 +12,6 @@ class DefaultCompanyUserSeeder extends Seeder
 {
     public function run(): void
     {
-        $faker = Faker::create();
         $companies = User::where('type', 'company')->get();
 
         if ($companies->isEmpty()) {
@@ -24,7 +22,7 @@ class DefaultCompanyUserSeeder extends Seeder
 
         foreach ($companies as $company) {
             $this->createRoles($company);
-            $this->createUsers($company, $faker);
+            $this->createUsers($company);
         }
     }
 
@@ -52,7 +50,7 @@ class DefaultCompanyUserSeeder extends Seeder
         $hrRole->syncPermissions(Permission::whereIn('name', $this->getHRPermissions())->get());
     }
 
-    private function createUsers($company, $faker)
+    private function createUsers($company)
     {
         $isDemo = config('app.is_demo');
         $isSaas = isSaas();
@@ -89,7 +87,7 @@ class DefaultCompanyUserSeeder extends Seeder
 
         foreach ($roles as $roleData) {
             for ($i = 1; $i <= $roleData['count']; $i++) {
-                $userData = $this->getUserData($roleData['role'], $faker, $isDemo, $i);
+                $userData = $this->getUserData($roleData['role'], $i);
 
                 $user = User::firstOrCreate(
                     ['email' => $userData['email']],
@@ -107,11 +105,13 @@ class DefaultCompanyUserSeeder extends Seeder
         }
     }
 
-    private function getUserData($roleType, $faker, $isDemo, $index)
+    private function getUserData($roleType, $index)
     {
-        // If index > 1, use faker data to avoid duplicates
         if ($index > 1) {
-            return ['name' => $faker->name, 'email' => $faker->unique()->safeEmail];
+            return [
+                'name' => ucfirst($roleType) . ' ' . $index,
+                'email' => $roleType . $index . '@example.com',
+            ];
         }
 
         switch ($roleType) {
@@ -122,7 +122,10 @@ class DefaultCompanyUserSeeder extends Seeder
             case 'employee':
                 return ['name' => 'Employee', 'email' => 'employee@example.com'];
             default:
-                return ['name' => $faker->name, 'email' => $faker->unique()->safeEmail];
+                return [
+                    'name' => ucfirst($roleType) . ' ' . $index,
+                    'email' => $roleType . $index . '@example.com',
+                ];
         }
     }
 
