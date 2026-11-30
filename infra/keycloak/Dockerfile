@@ -14,6 +14,7 @@ COPY --from=build /opt/keycloak/ /opt/keycloak/
 COPY keycloak.conf /opt/keycloak/conf/keycloak.conf
 COPY password-blacklists/ /opt/keycloak/data/password-blacklists/
 COPY realm-pms.prod.json /opt/keycloak/data/import/realm-pms.json
+RUN chmod 644 /opt/keycloak/conf/keycloak.conf /opt/keycloak/data/import/realm-pms.json
 USER 1000
 ENTRYPOINT ["/opt/keycloak/bin/kc.sh"]
 CMD ["start", "--optimized", "--import-realm"]
