@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\RequireSharedSignIn;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Models\LoginHistory;
 use Illuminate\Http\RedirectResponse;
@@ -32,6 +33,7 @@ class AuthenticatedSessionController extends Controller
             'canResetPassword' => Route::has('password.request'),
             'status' => $request->session()->get('status'),
             'settings' => settings(),
+            'ssoOnly' => RequireSharedSignIn::enabled(),
         ]);
     }
 

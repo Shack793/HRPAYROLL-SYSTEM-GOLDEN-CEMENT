@@ -16,12 +16,15 @@ Route::middleware(['guest', 'landing.enabled'])->group(function () {
 
     Route::middleware('checksaas')->group(function () {
         Route::get('register', [RegisteredUserController::class, 'create'])
+            ->middleware('sso.only')
             ->name('register');
-        Route::post('register', [RegisteredUserController::class, 'store']);
+        Route::post('register', [RegisteredUserController::class, 'store'])
+            ->middleware('sso.only');
     });
 
 
     Route::get('login', [AuthenticatedSessionController::class, 'create'])
+        ->middleware('sso.only')
         ->name('login');
 
     Route::get('sso/keycloak/redirect', [KeycloakAuthController::class, 'redirect'])
@@ -33,18 +36,23 @@ Route::middleware(['guest', 'landing.enabled'])->group(function () {
     Route::get('portal/login', [PortalAuthController::class, 'login'])
         ->name('portal.login');
 
-    Route::post('login', [AuthenticatedSessionController::class, 'store']);
+    Route::post('login', [AuthenticatedSessionController::class, 'store'])
+        ->middleware('sso.only');
 
     Route::get('forgot-password', [PasswordResetLinkController::class, 'create'])
+        ->middleware('sso.only')
         ->name('password.request');
 
     Route::post('forgot-password', [PasswordResetLinkController::class, 'store'])
+        ->middleware('sso.only')
         ->name('password.email');
 
     Route::get('reset-password/{token}', [NewPasswordController::class, 'create'])
+        ->middleware('sso.only')
         ->name('password.reset');
 
     Route::post('reset-password', [NewPasswordController::class, 'store'])
+        ->middleware('sso.only')
         ->name('password.store');
 });
 

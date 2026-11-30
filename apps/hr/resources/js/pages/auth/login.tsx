@@ -34,9 +34,10 @@ interface LoginProps {
     status?: string;
     canResetPassword: boolean;
     demoBusinesses?: Business[];
+    ssoOnly?: boolean;
 }
 
-export default function Login({ status, canResetPassword, demoBusinesses = [] }: LoginProps) {
+export default function Login({ status, canResetPassword, demoBusinesses = [], ssoOnly = false }: LoginProps) {
     const { t } = useTranslation();
     const [recaptchaToken, setRecaptchaToken] = useState<string>('');
     const [validationErrors, setValidationErrors] = useState<any>({});
@@ -97,6 +98,22 @@ export default function Login({ status, canResetPassword, demoBusinesses = [] }:
     const planExpiredMessage = (errors as any).plan_expired;
     const displayStatus = planExpiredMessage || status;
     const displayStatusType = planExpiredMessage ? 'error' : 'success';
+
+    if (ssoOnly) {
+        // The shared Golden Cement sign-in is the only way in. This page only explains a refused sign-in.
+        const refusal = (props as any).errors?.email as string | undefined;
+
+        return (
+            <AuthLayout title={t('Sign in to Golden Cement')} description={t('Use your Golden Cement account to continue.')} status={refusal} statusType="error">
+                <a
+                    href={route('portal.login')}
+                    className="flex w-full items-center justify-center rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground transition hover:opacity-90"
+                >
+                    {t('Continue to sign-in')}
+                </a>
+            </AuthLayout>
+        );
+    }
     return (
             <AuthLayout
                 title={t("Log in to your account")}

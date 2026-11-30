@@ -45,6 +45,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'verified' => App\Http\Middleware\EnsureEmailIsVerified::class,
             'plan.access' => \App\Http\Middleware\CheckPlanAccess::class,
             'setting' => \App\Http\Middleware\SettingMiddleware::class,
+            'sso.only' => \App\Http\Middleware\RequireSharedSignIn::class,
             'checksaas' => \App\Http\Middleware\CheckSaas::class,
             'career.shared' => \App\Http\Middleware\CareerSharedDataMiddleware::class,
         ]);
