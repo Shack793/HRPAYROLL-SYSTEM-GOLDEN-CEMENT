@@ -32,6 +32,8 @@ COPY --from=assets /app/public/build ./public/build
 COPY . .
 RUN cp docker/apache-vhost.conf /etc/apache2/sites-available/000-default.conf \
     && mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
+    && find /var/www/html -path /var/www/html/storage -prune -o -type d -exec chmod 755 {} + \
+    && find /var/www/html -path /var/www/html/storage -prune -o -type f -exec chmod 644 {} + \
     && chown -R www-data:www-data storage bootstrap/cache \
     && chmod -R ug+rwX storage bootstrap/cache
 COPY docker/entrypoint.sh /usr/local/bin/hr-entrypoint.sh
