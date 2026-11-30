@@ -8,6 +8,7 @@
  *   node scripts/totp.mjs --keys         prints the setup keys (base32)
  */
 import { createHmac } from "node:crypto";
+import { pathToFileURL } from "node:url";
 
 export const DEMO_SECRETS = { manager: "PmsDemoManagerTotp26", sysadmin: "PmsDemoSysadminTotp6" };
 
@@ -29,7 +30,7 @@ function base32(text) {
   return out;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const who = process.argv[2];
   if (who === "--keys") {
     for (const [user, secret] of Object.entries(DEMO_SECRETS)) console.log(`${user.padEnd(9)} ${base32(secret)}  (Golden Cement Ghana Ltd., SHA1, 6 digits, 30 s)`);

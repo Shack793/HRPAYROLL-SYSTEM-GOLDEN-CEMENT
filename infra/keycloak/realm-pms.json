@@ -415,6 +415,7 @@
       "defaultClientScopes": [
         "profile",
         "email",
+        "roles",
         "web-origins",
         "acr",
         "basic"
@@ -1167,6 +1168,29 @@
   "scopeMappings": [
     {
       "client": "finance-web",
+      "roles": [
+        "finance_officer",
+        "cashier",
+        "credit_controller",
+        "finance_supervisor",
+        "finance_manager",
+        "auditor",
+        "executive",
+        "customer",
+        "system_admin",
+        "distributor",
+        "sales_manager",
+        "sales_officer",
+        "appointment_officer",
+        "weighbridge_operator",
+        "raw_material_officer",
+        "finished_goods_officer",
+        "operations_supervisor",
+        "operations_viewer"
+      ]
+    },
+    {
+      "client": "hr-web",
       "roles": [
         "finance_officer",
         "cashier",
