@@ -9,7 +9,7 @@ default test host is `gc3.169-58-166-26.sslip.io`; it is not the production
 
 Run `scripts/package-3in1.sh` from the published Finance/Plant release checkout.
 By default, the script packages the current Finance/Plant branch and the published
-HR `origin/master` revision. It stores generated secrets and the generated Keycloak
+HR `origin/deploy/3in1-trusted-proxy` revision. It stores generated secrets and the generated Keycloak
 realm under the ignored `.local/3in1/` directory, then creates
 `.local/3in1/golden-cement-3in1.tar.gz`. Do not commit or share the generated `.env`
 or realm file.
@@ -37,6 +37,10 @@ sudo bash /home/gnsw/install-3in1-release.sh \
 The Compose project and named volumes are dedicated to this stack. Only loopback
 ports 3320–3323 are published. The release installer builds images sequentially,
 starts the services, then installs the HTTPS vhost and obtains the TLS certificate.
+Before face clocking can succeed, a company administrator must enable IP Restriction
+in HR settings and add the factory's public egress IP/CIDR. The HR app trusts proxy
+headers only because Nginx is the sole public entry point and overwrites the forwarded
+client-IP header; the Compose app ports remain loopback-only.
 
 The installer refuses to overwrite an existing unrelated site, uses a separate
 Let's Encrypt webroot, enables HTTP-to-HTTPS redirects, and installs a reload hook
