@@ -7,7 +7,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
 import { Dialog as NavigationDialog } from "radix-ui";
-import { BrandLockup, Monogram } from "@/components/brand";
+import { BrandLockup, Emblem } from "@/components/brand";
 import { useTheme } from "@/components/providers";
 import { api, useApi } from "@/lib/api";
 import { LiveProvider, useLive } from "@/lib/live";
@@ -223,9 +223,9 @@ function Shell({ me, children, portal = false }: { me: Me; children: React.React
 
 function Brand({ collapsed, portal = false }: { collapsed: boolean; portal?: boolean }) {
   return (
-    <div className={cn("sidebar-brand flex h-[88px] shrink-0 items-center px-5", collapsed && "justify-center px-0")}>
+    <div className={cn("sidebar-brand flex h-[104px] shrink-0 items-center px-5", collapsed && "justify-center px-0")}>
       {collapsed ? (
-        <Monogram className="size-9 drop-shadow-[0_6px_14px_rgba(0,0,0,.35)]" title="Golden Cement Ghana Ltd." />
+        <Emblem className="w-11 drop-shadow-[0_6px_14px_rgba(0,0,0,.35)]" title="Golden Cement Ghana Ltd." />
       ) : (
         <BrandLockup className="sidebar-label" product={portal ? "Distributor portal" : "Finance, Billing & Sales"} />
       )}

@@ -15,6 +15,14 @@
 .finance-sidebar nav a[aria-current="page"] { background: #cce5ad; color: #153723; box-shadow: 0 4px 16px #0001; --accent: #315b36; }
 .finance-sidebar nav a[aria-current="page"] > span:first-child { display: none; }
 .sidebar-brand { border-bottom: 1px solid #ffffff0c; margin-bottom: 22px; }
+/* The company name beside the eagle, in the logo's gold capitals (deeper on light surfaces so it stays readable). */
+:root { --brand-gold: #b8914f; }
+.dark, .finance-sidebar, .executive-hero { --brand-gold: #d3ab6c; }
+.brand-name { display: flex; flex-direction: column; align-items: flex-start; color: var(--brand-gold); text-transform: uppercase; line-height: 1; white-space: nowrap; }
+.brand-name > span:first-child { font-size: 15px; font-weight: 800; letter-spacing: .055em; }
+.brand-name > span:last-child { margin-top: 5px; font-size: 8.5px; font-weight: 700; letter-spacing: .44em; opacity: .9; }
+.executive-footer-mark .brand-name > span:first-child { font-size: 10px; }
+.executive-footer-mark .brand-name > span:last-child { margin-top: 3px; font-size: 6.5px; }
 .workspace-header { background: color-mix(in srgb, var(--bg) 88%, transparent); }
 .workspace-main { animation: enter-workspace .45s cubic-bezier(.16,1,.3,1) both; }
 @keyframes enter-workspace { from { opacity: 0; transform: translateY(9px); } to { opacity: 1; transform: translateY(0); } }

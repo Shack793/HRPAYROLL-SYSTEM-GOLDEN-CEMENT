@@ -2,8 +2,8 @@
 /*
  * Draws the link-preview ("featured") image shown when the app's address is shared on WhatsApp,
  * Teams, Slack, LinkedIn, X and the like: 1200 x 630, the brand wordmark over the Tsopoli plant at blue
- * hour. The wordmark and headline sit in the centre so a square crop (WhatsApp's small preview) still
- * reads. Uses the real wordmark paths from src/components/brand.tsx and the theme's Geist font.
+ * hour. The official logo (on a cream medallion) and headline sit in the centre so a square crop
+ * (WhatsApp's small preview) still reads. Uses public/brand/golden-cement-logo.webp and the theme's Geist font.
  *
  *   cd apps/finance-web && node scripts/build-share-image.mjs
  * Writes public/share/golden-cement-preview.jpg (and a PNG copy for inspection in the scratch folder
@@ -18,8 +18,7 @@ import { fileURLToPath } from "node:url";
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), "..");
 const REPO = join(WEB, "../..");
-const brand = readFileSync(join(WEB, "src/components/brand.tsx"), "utf8");
-const path = (name) => brand.match(new RegExp(`const ${name} = "([^"]+)"`))[1];
+const logo = join(WEB, "public/brand/golden-cement-logo.webp");
 const font = join(REPO, "infra/keycloak/themes/pms/login/resources/fonts/Geist-Variable.woff2");
 const photo = join(REPO, "infra/keycloak/themes/pms/login/resources/operations/assets/plant-blue-hour.webp");
 
@@ -33,8 +32,10 @@ body { width: 1200px; height: 630px; overflow: hidden; font-family: Geist, sans-
     radial-gradient(ellipse 60% 70% at 50% 42%, rgba(9,27,20,.93) 0%, rgba(9,27,20,.86) 45%, rgba(9,27,20,.55) 75%, rgba(9,27,20,.35) 100%),
     linear-gradient(180deg, rgba(8,24,18,.55) 0%, rgba(8,24,18,0) 30%, rgba(8,24,18,0) 62%, rgba(8,24,18,.9) 100%); }
 .frame { position: absolute; inset: 22px; border: 1px solid rgba(217,173,79,.28); border-radius: 22px; }
-.wrap { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; text-align: center; padding-top: 58px; }
-.wordmark { width: 300px; height: auto; color: #eef2e6; filter: drop-shadow(0 6px 18px rgba(0,0,0,.45)); }
+.wrap { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; text-align: center; padding-top: 42px; }
+.medal { display: grid; place-items: center; width: 184px; height: 184px; border-radius: 50%; background: radial-gradient(circle at 50% 38%, #fffdf7, #f6efdf);
+  box-shadow: 0 0 0 3px #d3ab6c, 0 0 0 10px rgba(211,171,108,.16), 0 20px 44px rgba(0,0,0,.5); }
+.medal img { width: 150px; height: auto; margin-top: 4px; }
 .eyebrow { margin-top: 18px; color: #d9ad4f; font-size: 15px; font-weight: 600; letter-spacing: .32em; }
 h1 { margin-top: 18px; color: #f3f5ec; font-size: 58px; font-weight: 650; letter-spacing: -.02em; line-height: 1.04; text-shadow: 0 4px 24px rgba(0,0,0,.4); }
 h1 span { color: #e6c46f; }
@@ -47,13 +48,8 @@ h1 span { color: #e6c46f; }
 </style></head><body>
 <div class="photo"></div><div class="shade"></div><div class="frame"></div>
 <div class="wrap">
-  <svg class="wordmark" viewBox="-30.2 13.8 288.0 158.3" role="img" aria-label="Golden Cement">
-    <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6e4ab"/><stop offset=".5" stop-color="#e1bb65"/><stop offset="1" stop-color="#b68b3e"/></linearGradient></defs>
-    <path d="${path("SCRIPT")}" fill="url(#g)"/>
-    <path d="${path("CAPS")}" fill="currentColor"/>
-    <path d="${path("RULES")}" stroke="#d9ad4f" stroke-width="1.6" stroke-linecap="round" fill="none"/>
-  </svg>
-  <p class="eyebrow">GHANA LTD. · TSOPOLI</p>
+  <div class="medal"><img src="file://${logo}" alt="Golden Cement Ghana Ltd."></div>
+  <p class="eyebrow">GOLDEN CEMENT · TSOPOLI</p>
   <h1>Finance, Billing <span>&amp;</span> Sales</h1>
   <p class="sub">Order by the truckload · Approve · Load · Invoice · Get paid</p>
   <div class="chips">

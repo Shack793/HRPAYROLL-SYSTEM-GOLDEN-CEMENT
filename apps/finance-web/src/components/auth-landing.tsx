@@ -1,7 +1,7 @@
 import { LockKeyhole } from "lucide-react";
 import Link from "next/link";
 import { AuthScene } from "@/components/auth-scene";
-import { BrandLockup } from "@/components/brand";
+import { LogoLockup } from "@/components/brand";
 
 /** The public landing beside the plant scene: shown after signing out, and to link-preview bots. */
 export function AuthLanding({ title, body, alert, cta, ctaHref }: {
@@ -16,7 +16,7 @@ export function AuthLanding({ title, body, alert, cta, ctaHref }: {
         <p className="auth-band-note">From the loading bay to a balanced ledger.</p>
       </div>
       <section className="auth-panel">
-        <BrandLockup product="Finance, Billing & Sales" markClassName="w-[132px]" />
+        <LogoLockup product="Finance, Billing & Sales" />
         <div className="auth-content">
           <span className="mb-6 inline-flex items-center gap-2 rounded-full bg-accent-soft px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[.12em] text-accent-ink"><LockKeyhole className="size-3" />Your secure workspace</span>
           <h1 className="text-[clamp(32px,4vw,46px)] font-semibold leading-[1.1] tracking-[-.05em]">{title ?? "Great work starts here."}</h1>

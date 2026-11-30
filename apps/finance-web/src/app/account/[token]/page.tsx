@@ -1,7 +1,7 @@
 import { CircleX, Eye } from "lucide-react";
 import type { Metadata } from "next";
 import { type AccountInvoice, type AccountStatement, type AccountSummary, AccountView } from "@/components/account-view";
-import { Wordmark } from "@/components/brand";
+import { Logo } from "@/components/brand";
 import { headers } from "next/headers";
 import { clientIp } from "@/server/client-ip";
 import { env } from "@/server/env";
@@ -28,7 +28,7 @@ export default async function AccountPage({ params }: { params: Promise<{ token:
     return (
       <main className="grid min-h-dvh place-items-center bg-bg px-4">
         <div className="grid max-w-sm justify-items-center gap-3 rounded-2xl border border-border bg-surface px-8 py-10 text-center shadow-pop">
-          <Wordmark className="mb-3 w-[130px] text-ink" />
+          <Logo className="mb-3 w-[104px]" priority />
           <span className="grid size-12 place-items-center rounded-full bg-bad-soft text-bad"><CircleX className="size-6" /></span>
           <h1 className="text-[19px] font-semibold">This link has expired</h1>
           <p className="text-[13.5px] text-muted">Account links last a limited time and can be withdrawn. Ask our accounts office for a new one.</p>
@@ -40,7 +40,7 @@ export default async function AccountPage({ params }: { params: Promise<{ token:
     <main className="min-h-dvh bg-bg">
       <header className="border-b border-border bg-surface/80 backdrop-blur">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-5 py-4">
-          <div className="flex min-w-0 items-center gap-4"><Wordmark className="w-[104px] shrink-0 text-ink" /><span className="h-9 w-px shrink-0 bg-border" aria-hidden /><div className="min-w-0"><p className="text-[12px] text-faint">{summary.customer.code}</p><p className="truncate text-[17px] font-semibold text-ink">{summary.customer.name}</p></div></div>
+          <div className="flex min-w-0 items-center gap-4"><Logo className="w-[68px] shrink-0" priority /><span className="h-12 w-px shrink-0 bg-border" aria-hidden /><div className="min-w-0"><p className="text-[12px] text-faint">{summary.customer.code}</p><p className="truncate text-[17px] font-semibold text-ink">{summary.customer.name}</p></div></div>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-3 px-3 py-1 text-[12px] font-medium text-muted"><Eye className="size-3.5" />Read-only</span>
         </div>
       </header>

@@ -164,11 +164,11 @@ public class DocumentService implements DocumentsApi {
         return out;
     }
 
-    /** The Golden Cement wordmark printed at the top of every document (a transparent PNG; PDFs can't use SVG here). */
+    /** The Golden Cement logo printed at the top of every document (a transparent PNG built by scripts/brand/build-logo.mjs). */
     private static final String LOGO = logoDataUri();
 
     private static String logoDataUri() {
-        try (InputStream in = new ClassPathResource("brand/golden-cement-wordmark.png").getInputStream()) {
+        try (InputStream in = new ClassPathResource("brand/golden-cement-logo.png").getInputStream()) {
             return "data:image/png;base64," + Base64.getEncoder().encodeToString(in.readAllBytes());
         } catch (IOException e) {
             return null;
