@@ -7,7 +7,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const session = await getSession();
   if (!session) redirect("/api/auth/login");
   const me = await currentViewer();
-  const staff = (me.permissions ?? []).includes("FINANCE_VIEW");
+  const staff = (me.permissions ?? []).some((p) => p === "FINANCE_VIEW" || p === "OPERATIONS_VIEW");
   if (!staff) redirect((me.permissions ?? []).includes("PORTAL_SELF") ? "/portal" : "/signed-out?error=no-access");
   return <AppShell me={me}>{children}</AppShell>;
 }

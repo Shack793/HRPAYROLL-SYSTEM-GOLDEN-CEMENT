@@ -41,6 +41,19 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
+    label: "Plant operations",
+    items: [
+      // In the order material moves: trucks booked, weighed, received into the warehouse, made into cement.
+      { href: "/plant", label: "Operations overview", icon: <Gauge /> },
+      { href: "/plant/approvals", label: "Operations approvals", icon: <ClipboardCheck /> },
+      { href: "/plant/appointments", label: "Truck appointments", icon: <CalendarCheck /> },
+      { href: "/plant/weighbridge", label: "Weighbridge", icon: <Scale /> },
+      { href: "/plant/warehouse", label: "Warehouse", icon: <Warehouse /> },
+      { href: "/plant/production", label: "Production", icon: <Factory /> },
+      { href: "/plant/fleet", label: "Fleet register", icon: <Truck /> },
+    ],
+  },
+  {
     label: "Billing",
     items: [
       { href: "/billing/unbilled", label: "Unbilled deliveries", icon: <Truck />, badge: "unbilled" },

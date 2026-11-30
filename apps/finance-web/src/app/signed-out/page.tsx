@@ -19,7 +19,7 @@ export default async function SignedOut({ searchParams }: { searchParams: Promis
   const m = error ? MESSAGES[error] ?? MESSAGES.signin : null;
   return (
     <AuthLanding title={m?.title} body={m?.body}
-      alert={m ? (error === "no-access" ? "Contact your administrator to request access." : "You can securely sign in again below.") : null}
+      alert={m ? (error === "no-access" ? "Contact your administrator to request access." : "You can sign in again below.") : null}
       cta={error === "auth-unavailable" ? "Try signing in again" : undefined}
       ctaHref={error === "auth-unavailable" ? `/api/auth/login?returnTo=${encodeURIComponent(returnTo)}` : undefined} />
   );

@@ -10,7 +10,8 @@ import { useCan } from "@/lib/me";
 
 type App = {
   id: string; app_no: string; business_name: string; tin: string | null; segment: string; account_type: string; contact_first: string; contact_last: string;
-  email: string; phone: string; region: string | null; address: string | null; digital_address: string | null; officer_id: string; officer_name: string;
+  email: string; phone: string; region: string | null; address: string | null; digital_address: string | null; officer_id: string | null; officer_name: string | null;
+  source: "OFFICER" | "SELF";
   status: "DRAFT" | "SUBMITTED" | "APPROVED" | "REJECTED"; note: string | null; decided_name: string | null; decided_at: string | null; customer_id: string | null;
   created_at: string; updated_at: string; files: number; documents?: { id: string; kind: string; filename: string; size: number; uploaded_at: string }[];
 };
@@ -40,10 +41,10 @@ export default function Applications() {
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {list.data.map((a) => (
             <button key={a.id} type="button" onClick={() => setOpen(a.id)} className="grid gap-2 rounded-xl border border-border bg-surface p-4 text-left shadow-card transition-colors hover:border-border-strong">
-              <div className="flex items-start justify-between gap-2"><p className="font-semibold text-ink">{a.business_name}</p><Badge tone={TONE[a.status]}>{LABEL[a.status]}</Badge></div>
+              <div className="flex items-start justify-between gap-2"><p className="font-semibold text-ink">{a.business_name}</p><span className="flex shrink-0 gap-1.5">{a.source === "SELF" ? <Badge tone="neutral">Self-registered</Badge> : null}<Badge tone={TONE[a.status]}>{LABEL[a.status]}</Badge></span></div>
               <p className="text-[12.5px] text-muted">{a.contact_first} {a.contact_last} · {a.phone}</p>
               <p className="text-[12px] text-faint"><span className="font-mono">{a.app_no}</span> · {a.region ?? "—"} · {humanize(a.account_type)} · {a.files} document{a.files === 1 ? "" : "s"}</p>
-              <p className="text-[12px] text-faint">{a.officer_name} · {relative(a.updated_at)}</p>
+              <p className="text-[12px] text-faint">{a.officer_name ?? "Officer chosen on approval"} · {relative(a.updated_at)}</p>
             </button>
           ))}
         </div>
@@ -65,7 +66,7 @@ function AppSheet({ id, onClose, manager }: { id: string | null; onClose: () => 
   const upload = useAction((f: File) => { const fd = new FormData(); fd.append("file", f); return api(`/api/v1/sales/applications/${id}/files?kind=${kind}`, { body: fd }); },
     { success: "Document attached", invalidate: inv });
   const submit = useAction(() => api(`/api/v1/sales/applications/${id}/submit`, { body: {} }), { success: "Sent to the sales manager", invalidate: inv });
-  const editable = a && ["DRAFT", "REJECTED"].includes(a.status);
+  const editable = a && a.source !== "SELF" && ["DRAFT", "REJECTED"].includes(a.status);
   return (
     <Sheet open={!!id} onOpenChange={(o) => !o && onClose()} title={a ? a.business_name : "Application"} subtitle={a ? `${a.app_no} · ${LABEL[a.status]}` : null}
       actions={a ? <div className="flex gap-2">
@@ -80,7 +81,8 @@ function AppSheet({ id, onClose, manager }: { id: string | null; onClose: () => 
           {a.status === "APPROVED" && a.customer_id ? <p className="rounded-lg bg-good-soft px-3 py-2 text-[13px] text-good">Account opened. <Link href={`/sales/distributors/${a.customer_id}`} className="font-semibold underline">Open the distributor</Link></p> : null}
           <dl className="grid gap-x-6 gap-y-3 rounded-xl border border-border bg-surface p-4 sm:grid-cols-2">
             {([["Contact", `${a.contact_first} ${a.contact_last}`], ["Phone", a.phone], ["Email (portal sign-in)", a.email], ["TIN", a.tin ?? "—"], ["Pays", a.account_type === "ACCOUNT" ? "Credit account" : humanize(a.account_type)],
-              ["Region", a.region ?? "—"], ["Address", a.address ?? "—"], ["Digital address", a.digital_address ?? "—"], ["Officer", a.officer_name]] as [string, string][]).map(([k, v]) => (
+              ["Region", a.region ?? "—"], ["Address", a.address ?? "—"], ["Digital address", a.digital_address ?? "—"],
+              ["Officer", a.officer_name ?? "Chosen when approved"], ["Came from", a.source === "SELF" ? "Registered online" : "Sales officer"]] as [string, string][]).map(([k, v]) => (
               <div key={k}><dt className="text-[12px] text-muted">{k}</dt><dd className="text-[13.5px] font-medium text-fg">{v}</dd></div>
             ))}
           </dl>
@@ -103,7 +105,7 @@ function AppSheet({ id, onClose, manager }: { id: string | null; onClose: () => 
         </div>
       )}
       <AppForm open={edit} onClose={() => setEdit(false)} value={a ?? undefined} onSaved={() => setEdit(false)} />
-      <DecideDialog id={id} mode={decide} onClose={() => setDecide(null)} onApproved={(r) => setOpened(r)} />
+      <DecideDialog id={id} self={a?.source === "SELF"} mode={decide} onClose={() => setDecide(null)} onApproved={(r) => setOpened(r)} />
       <Dialog open={!!opened} onOpenChange={(o) => !o && setOpened(null)} title={`Account ${opened?.code ?? ""} is open`} footer={<Button variant="primary" onClick={() => setOpened(null)}>Done</Button>}>
         {opened?.sent ? <p className="text-[13.5px]">The owner has been emailed a link to choose a password for the distributor portal. Finance sets a credit limit if one is needed.</p> : (
           <div className="grid gap-3 text-[13.5px]"><p>The invitation email couldn't be sent. Give the owner this temporary password:</p>
@@ -114,18 +116,28 @@ function AppSheet({ id, onClose, manager }: { id: string | null; onClose: () => 
   );
 }
 
-function DecideDialog({ id, mode, onClose, onApproved }: { id: string | null; mode: "approve" | "decline" | null; onClose: () => void; onApproved: (r: { code: string; sent: boolean; password: string | null }) => void }) {
+function DecideDialog({ id, self, mode, onClose, onApproved }: { id: string | null; self: boolean; mode: "approve" | "decline" | null; onClose: () => void; onApproved: (r: { code: string; sent: boolean; password: string | null }) => void }) {
   const [note, setNote] = React.useState("");
-  React.useEffect(() => { if (mode) setNote(""); }, [mode]);
-  const go = useAction(() => api<{ customerCode?: string; invitationSent?: boolean; temporaryPassword?: string | null }>(`/api/v1/sales/applications/${id}/decide`, { body: { approve: mode === "approve", note: note || null } }), {
+  const [officerId, setOfficerId] = React.useState("");
+  const staff = useApi<{ id: string; name: string; enabled: boolean }[]>(self && mode === "approve" ? "/api/v1/sales/staff" : null);
+  React.useEffect(() => { if (mode) { setNote(""); setOfficerId(""); } }, [mode]);
+  const go = useAction(() => api<{ customerCode?: string; invitationSent?: boolean; temporaryPassword?: string | null }>(`/api/v1/sales/applications/${id}/decide`, { body: { approve: mode === "approve", note: note || null, officerId: self && mode === "approve" ? officerId : null } }), {
     success: mode === "approve" ? "Approved: account opened" : "Declined", invalidate: ["/api/v1/sales"],
     onSuccess: (r) => { onClose(); if (mode === "approve") onApproved({ code: r.customerCode ?? "", sent: !!r.invitationSent, password: r.temporaryPassword ?? null }); },
   });
   return (
     <Dialog open={!!mode} onOpenChange={(o) => !o && onClose()} title={mode === "approve" ? "Approve and open the account" : "Decline this application"}
-      description={mode === "approve" ? "Opens the distributor account on prepaid or cash terms as applied, gives it to the officer, and invites the owner to the portal." : "The officer sees your reason and can fix and resend it."}
-      footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant={mode === "approve" ? "primary" : "danger"} disabled={mode === "decline" && note.trim().length < 3} loading={go.isPending} onClick={() => go.mutate(undefined)}>{mode === "approve" ? "Approve" : "Decline"}</Button></>}>
-      <Field label={mode === "approve" ? "Note (optional)" : "What is missing or why"}><Textarea rows={3} autoFocus value={note} onChange={(e) => setNote(e.target.value)} /></Field>
+      description={mode === "approve" ? (self ? "Opens the distributor account on prepaid terms, gives it to the officer you choose, and invites the owner to the portal." : "Opens the distributor account on prepaid or cash terms as applied, gives it to the officer, and invites the owner to the portal.") : self ? "The applicant is emailed your reason and can register again." : "The officer sees your reason and can fix and resend it."}
+      footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant={mode === "approve" ? "primary" : "danger"} disabled={(mode === "decline" && note.trim().length < 3) || (self && mode === "approve" && !officerId)} loading={go.isPending} onClick={() => go.mutate(undefined)}>{mode === "approve" ? "Approve" : "Decline"}</Button></>}>
+      {self && mode === "approve" ? (
+        <Field label="Sales officer" hint="Looks after this distributor from now on">
+          <NativeSelect value={officerId} onChange={(e) => setOfficerId(e.target.value)}>
+            <option value="">Choose…</option>
+            {(staff.data ?? []).filter((m) => m.enabled).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+          </NativeSelect>
+        </Field>
+      ) : null}
+      <Field label={mode === "approve" ? "Note (optional)" : "What is missing or why"}><Textarea rows={3} autoFocus={!self || mode !== "approve"} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
     </Dialog>
   );
 }

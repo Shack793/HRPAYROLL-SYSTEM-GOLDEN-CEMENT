@@ -41,7 +41,7 @@ public class DistributorService {
 
     static final long MAX_FILE = 5L * 1024 * 1024;
     private static final Set<String> IMAGE_OR_PDF = Set.of("image/jpeg", "image/png", "image/webp", "image/heic", "application/pdf");
-    private static final Pattern EMAIL = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
+    static final Pattern EMAIL = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
     private static final Pattern GHANA_POST = Pattern.compile("^[A-Z]{2}-\\d{3,4}-\\d{3,4}$");
 
     private final JdbcClient jdbc;
@@ -695,7 +695,7 @@ public class DistributorService {
     static final String APP_SELECT = """
             SELECT a.id, a.app_no, a.business_name, a.tin, a.segment, a.account_type, a.contact_first, a.contact_last, a.email, a.phone,
                    a.region, a.address, a.digital_address, a.officer_id, a.officer_name, a.status, a.note, a.decided_name, a.decided_at,
-                   a.customer_id, a.created_at, a.updated_at,
+                   a.customer_id, a.source, a.created_at, a.updated_at,
                    (SELECT count(*) FROM sales.application_files f WHERE f.application_id = a.id)::int AS files
             FROM sales.applications a
             """;
@@ -813,9 +813,10 @@ public class DistributorService {
 
     /**
      * Approving opens the distributor's account (no credit: finance sets limits), gives it to the
-     * officer who brought it in, and invites the contact to the portal as the account owner.
+     * officer who brought it in (for a self-registered distributor, the officer the manager names),
+     * and invites the contact to the portal as the account owner.
      */
-    public Map<String, Object> decideApplication(UUID id, boolean approve, String note) {
+    public Map<String, Object> decideApplication(UUID id, boolean approve, String note, String officerId) {
         if (!access.isManager()) {
             throw new BusinessRuleException("NOT_MANAGER", "Only the sales manager approves new distributors.");
         }
@@ -823,6 +824,7 @@ public class DistributorService {
         if (!"SUBMITTED".equals(a.get("status"))) {
             throw new BusinessRuleException("NOT_SUBMITTED", "This application isn't waiting for a decision.");
         }
+        boolean self = "SELF".equals(a.get("source"));
         CurrentUser u = access.user();
         if (!approve) {
             requireText(note, "Say what is missing or why it is declined.");
@@ -831,9 +833,24 @@ public class DistributorService {
                         updated_at = now() WHERE id = :id
                     """).param("n", note.trim()).param("by", u.id()).param("name", u.label()).param("id", id).update();
             audit.record("sales.application_rejected", "application", id, null, Map.of("note", note.trim()));
-            notices.applicationDecided(officerEmail((String) a.get("officer_id")), (String) a.get("app_no"), (String) a.get("business_name"),
-                    "REJECTED", note.trim(), id);
+            if (self) {
+                notices.applicantDecided((String) a.get("email"), (String) a.get("contact_first"), (String) a.get("business_name"), false,
+                        "We could not open a distributor account for " + a.get("business_name") + " (" + a.get("app_no") + ").\n\n" + note.trim()
+                                + "\n\nYou can register again with the missing details.", id);
+            } else {
+                notices.applicationDecided(officerEmail((String) a.get("officer_id")), (String) a.get("app_no"), (String) a.get("business_name"),
+                        "REJECTED", note.trim(), id);
+            }
             return application(id);
+        }
+        if (self) {
+            if (officerId == null || officerId.isBlank()) {
+                throw new BusinessRuleException("OFFICER_REQUIRED", "Choose the sales officer who will look after this distributor.");
+            }
+            StaffApi.Member officer = salesPerson(officerId);
+            jdbc.sql("UPDATE sales.applications SET officer_id = :o, officer_name = :n, updated_at = now() WHERE id = :id")
+                    .param("o", officer.id()).param("n", officer.name()).param("id", id).update();
+            a = appRow(id);
         }
         CustomerView c = customers.create(new CustomersApi.NewDistributor((String) a.get("business_name"), (String) a.get("tin"),
                 (String) a.get("segment"), (String) a.get("account_type"), (String) a.get("email"), (String) a.get("phone"),
@@ -866,6 +883,13 @@ public class DistributorService {
                 "APPROVED", "Account " + c.code() + " is open. " + (login.invitationSent()
                         ? "The owner has been emailed a link to choose their password."
                         : "Give the owner this temporary password: " + login.temporaryPassword()), id);
+        if (self) {
+            notices.applicantDecided((String) a.get("email"), (String) a.get("contact_first"), c.name(), true,
+                    "Your distributor account " + c.code() + " is open. " + (login.invitationSent()
+                            ? "A separate email has a link to choose your password for the distributor portal."
+                            : a.get("officer_name") + ", your sales officer, will give you your sign-in details.")
+                            + " " + a.get("officer_name") + " looks after your account.", id);
+        }
         Map<String, Object> out = new LinkedHashMap<>(application(id));
         out.put("customerCode", c.code());
         out.put("invitationSent", login.invitationSent());
@@ -889,7 +913,7 @@ public class DistributorService {
         }
     }
 
-    private static void checkFile(String contentType, byte[] bytes) {
+    static void checkFile(String contentType, byte[] bytes) {
         if (bytes == null || bytes.length == 0) {
             throw new BusinessRuleException("FILE_EMPTY", "The file is empty.");
         }
@@ -916,7 +940,7 @@ public class DistributorService {
         };
     }
 
-    private static String safeName(String name) {
+    static String safeName(String name) {
         String n = Objects.toString(name, "file").replaceAll("[^A-Za-z0-9._ -]", "_").trim();
         return n.isEmpty() ? "file" : n.length() > 120 ? n.substring(n.length() - 120) : n;
     }

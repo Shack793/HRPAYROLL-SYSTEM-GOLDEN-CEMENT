@@ -26,7 +26,7 @@ test("reduced motion starts paused and the scene fits a phone", async ({ page })
   await expect(page.locator("#metric")).toHaveText("54,400");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.goto("/signed-out");
-  await expect(page.frameLocator(".auth-simulation").getByRole("heading", { name: "A plant in motion. Finance in flow." })).toBeVisible();
+  await expect(page.frameLocator(".auth-simulation").getByRole("heading", { name: "Factory operations" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
@@ -35,7 +35,7 @@ test("the real Keycloak sign-in includes the interactive scene", async ({ page }
   await expect(page.locator("#username")).toBeVisible();
   await expect(page.locator("#password")).toBeVisible();
   const scene = page.frameLocator(".operations-frame");
-  await expect(scene.getByRole("heading", { name: "A plant in motion. Finance in flow." })).toBeVisible();
+  await expect(scene.getByRole("heading", { name: "Factory operations" })).toBeVisible();
   await scene.getByRole("button", { name: "Pause operations simulation" }).click();
   await scene.getByRole("button", { name: "Explore Invoice", exact: true }).click();
   await expect(scene.locator("#metric")).toHaveText("54,400");

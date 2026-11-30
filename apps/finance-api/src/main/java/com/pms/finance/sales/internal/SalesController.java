@@ -468,7 +468,7 @@ public class SalesController {
     @PostMapping("/applications/{id}/decide")
     @PreAuthorize("hasAuthority('PERM_SALES_APPROVE')")
     public Map<String, Object> decideApplication(@PathVariable UUID id, @RequestBody AppDecision in) {
-        return distributors.decideApplication(id, in.approve(), in.note());
+        return distributors.decideApplication(id, in.approve(), in.note(), in.officerId());
     }
 
     /* ================================================================ helpers */
@@ -510,6 +510,6 @@ public class SalesController {
     public record NoticeStatus(String status) {
     }
 
-    public record AppDecision(boolean approve, String note) {
+    public record AppDecision(boolean approve, String note, String officerId) {
     }
 }

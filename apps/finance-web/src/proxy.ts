@@ -9,7 +9,7 @@ import { type NextRequest, NextResponse } from "next/server";
  *  - anyone without a session cookie goes to sign-in (the session itself is checked on the server),
  *    except link-preview bots, which are shown the public /welcome page so shared links get a preview.
  */
-const PUBLIC = ["/verify", "/account/", "/signed-out", "/privacy", "/welcome"];
+const PUBLIC = ["/verify", "/account/", "/signed-out", "/privacy", "/welcome", "/register"];
 /** Crawlers that read a page's Open Graph tags to draw a link preview; they never sign in. */
 const PREVIEW_BOTS = /whatsapp|facebookexternalhit|facebot|meta-externalagent|twitterbot|linkedinbot|slackbot|slack-imgproxy|telegrambot|discordbot|skypeuripreview|microsoftpreview|teamsbot|applebot|pinterest|redditbot|embedly|iframely|vkshare|viber|snapchat|kakaotalk|line-poker|mastodon|bluesky|cardyb|googlebot|bingbot|duckduckbot|yandex/i;
 const secure = (process.env.APP_URL ?? "").startsWith("https://");

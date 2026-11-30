@@ -57,6 +57,16 @@ public enum SettingKey {
     SALES_AUTO_DELIVERED_DAYS("sales", "Mark delivered after (days)", Type.INTEGER, "3",
             "When the distributor hasn't confirmed receipt."),
 
+    OPS_TARE_TOLERANCE_KG("operations", "Company truck empty-weight tolerance (kg)", Type.DECIMAL, "100",
+            "A company truck that leaves heavier than on its last trip by more than this is flagged: material may still be on board."),
+    OPS_WAYBILL_TOLERANCE("operations", "Report waybill differences above (%)", Type.DECIMAL, "0.50",
+            "Stock always follows the weighbridge net weight; larger differences from the supplier's waybill are reported."),
+    OPS_SUPPLIER_TICKET_HOURS("operations", "Alert when a supplier truck stays on site over (hours)", Type.INTEGER, "4",
+            "Counted from its first weighing."),
+    OPS_TRIP_TICKET_HOURS("operations", "Alert when a company truck trip stays open over (hours)", Type.INTEGER, "24",
+            "Counted from its departure weighing."),
+    OPS_DOCUMENT_WARNING_DAYS("operations", "Warn before truck papers and driving licences expire (days)", Type.INTEGER, "30", ""),
+
     SECURITY_DORMANT_DAYS("security", "Suspend staff who haven't signed in for (days)", Type.INTEGER, "60",
             "0 turns this off. Counted from the first check; customer logins are not affected."),
     SECURITY_ALERT_EMAIL("security", "Send security alerts to", Type.TEXT, "",

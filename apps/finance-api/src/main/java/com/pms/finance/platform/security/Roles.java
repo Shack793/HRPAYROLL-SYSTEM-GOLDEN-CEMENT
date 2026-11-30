@@ -20,10 +20,23 @@ public final class Roles {
     public static final String CUSTOMER = "customer";
     public static final String SALES_MANAGER = "sales_manager";
     public static final String SALES_OFFICER = "sales_officer";
+    /** Plant operations: keeps the company fleet register and books trucks out. */
+    public static final String APPOINTMENT_OFFICER = "appointment_officer";
+    /** Plant operations: weighs trucks in and out at the weighbridge. */
+    public static final String WEIGHBRIDGE_OPERATOR = "weighbridge_operator";
+    /** Plant operations: the raw-material warehouse (offloads, issues to production, returns). */
+    public static final String RAW_MATERIAL_OFFICER = "raw_material_officer";
+    /** Plant operations: the end product (production from confirmed orders, output, finished goods). */
+    public static final String FINISHED_GOODS_OFFICER = "finished_goods_officer";
+    /** Plant operations: approves exceptions (typed weights, stored tares, stock adjustments, counts, bills of quantities). */
+    public static final String OPERATIONS_SUPERVISOR = "operations_supervisor";
+    /** Plant operations, read only. */
+    public static final String OPERATIONS_VIEWER = "operations_viewer";
     public static final String SYSTEM_ADMIN = "system_admin";
 
     public static final List<String> ALL = List.of(FINANCE_OFFICER, CASHIER, CREDIT_CONTROLLER, FINANCE_SUPERVISOR,
-            FINANCE_MANAGER, AUDITOR, EXECUTIVE, SALES_MANAGER, SALES_OFFICER, DISTRIBUTOR, SYSTEM_ADMIN);
+            FINANCE_MANAGER, AUDITOR, EXECUTIVE, SALES_MANAGER, SALES_OFFICER, APPOINTMENT_OFFICER, WEIGHBRIDGE_OPERATOR,
+            RAW_MATERIAL_OFFICER, FINISHED_GOODS_OFFICER, OPERATIONS_SUPERVISOR, OPERATIONS_VIEWER, DISTRIBUTOR, SYSTEM_ADMIN);
 
     /** A distributor sign-in, under the current or the former role name. */
     public static boolean isDistributor(String role) {

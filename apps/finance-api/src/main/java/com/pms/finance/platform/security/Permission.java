@@ -47,7 +47,25 @@ public enum Permission {
     /** Take orders for assigned distributors, follow up, prepare distributor applications. */
     SALES_ORDERS,
     /** Approve, return or reject orders; assign distributors; set targets; approve applications. */
-    SALES_APPROVE;
+    SALES_APPROVE,
+    /** Works in the plant: signs in to the plant workspace. Opens no area by itself; each area needs its own permission. */
+    OPERATIONS_VIEW,
+    /** Sees every plant area, read only: the overview, the weighbridge, stock, production and the fleet. */
+    OPERATIONS_OVERSIGHT,
+    /** Company vehicles and drivers. */
+    FLEET_MANAGE,
+    /** Book company trucks out and record them at the gate. */
+    APPOINTMENTS_MANAGE,
+    /** Weigh trucks in and out (raw-material deliveries and company trips). */
+    WEIGHBRIDGE_RECORD,
+    /** Raw-material warehouse: confirm offloads, issue to production, take back unused material, counts. */
+    RAW_MATERIALS_MANAGE,
+    /** End product: production orders, output into finished goods, finished-goods counts. */
+    FINISHED_GOODS_MANAGE,
+    /** Draft bills of quantities. */
+    BOQ_EDIT,
+    /** Approve plant exceptions; never one's own request. */
+    OPERATIONS_APPROVE;
 
     public String authority() {
         return "PERM_" + name();

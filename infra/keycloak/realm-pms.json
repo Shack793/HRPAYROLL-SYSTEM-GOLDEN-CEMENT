@@ -326,6 +326,30 @@
       {
         "name": "sales_officer",
         "description": "Sales officer: looks after assigned distributors and takes orders for them"
+      },
+      {
+        "name": "appointment_officer",
+        "description": "Appointment officer: keeps the fleet register and books factory trucks out for raw-material pickups and deliveries"
+      },
+      {
+        "name": "weighbridge_operator",
+        "description": "Weighbridge operator: records first and second weighings on weighbridge tickets"
+      },
+      {
+        "name": "raw_material_officer",
+        "description": "Raw material officer: receives weighed material into the warehouse, issues it to production and takes back what is unused"
+      },
+      {
+        "name": "finished_goods_officer",
+        "description": "Finished goods officer: plans production from confirmed orders, records the bags and tonnes made, keeps the bills of quantities"
+      },
+      {
+        "name": "operations_supervisor",
+        "description": "Operations supervisor: approves held tickets, corrections, stock adjustments, counts, losses and bills of quantities"
+      },
+      {
+        "name": "operations_viewer",
+        "description": "Operations viewer: reads plant operations, changes nothing"
       }
     ],
     "client": {
@@ -890,6 +914,126 @@
       ]
     },
     {
+      "id": "7d2c4e81-3a5f-4b9e-8c10-4f6a2b9d1e01",
+      "username": "appointments",
+      "email": "appointments@pms.local",
+      "emailVerified": true,
+      "firstName": "Kofi",
+      "lastName": "Ansah",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Cement@2026!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "appointment_officer",
+        "default-roles-pms"
+      ]
+    },
+    {
+      "id": "7d2c4e81-3a5f-4b9e-8c10-4f6a2b9d1e02",
+      "username": "weighbridge",
+      "email": "weighbridge@pms.local",
+      "emailVerified": true,
+      "firstName": "Yaw",
+      "lastName": "Mensah",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Cement@2026!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "weighbridge_operator",
+        "default-roles-pms"
+      ]
+    },
+    {
+      "id": "7d2c4e81-3a5f-4b9e-8c10-4f6a2b9d1e03",
+      "username": "rawmaterials",
+      "email": "rawmaterials@pms.local",
+      "emailVerified": true,
+      "firstName": "Akosua",
+      "lastName": "Boateng",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Cement@2026!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "raw_material_officer",
+        "default-roles-pms"
+      ]
+    },
+    {
+      "id": "7d2c4e81-3a5f-4b9e-8c10-4f6a2b9d1e04",
+      "username": "finishedgoods",
+      "email": "finishedgoods@pms.local",
+      "emailVerified": true,
+      "firstName": "Kwesi",
+      "lastName": "Appiah",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Cement@2026!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "finished_goods_officer",
+        "default-roles-pms"
+      ]
+    },
+    {
+      "id": "7d2c4e81-3a5f-4b9e-8c10-4f6a2b9d1e05",
+      "username": "opsupervisor",
+      "email": "opsupervisor@pms.local",
+      "emailVerified": true,
+      "firstName": "Adwoa",
+      "lastName": "Frimpong",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Cement@2026!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "operations_supervisor",
+        "default-roles-pms"
+      ]
+    },
+    {
+      "id": "7d2c4e81-3a5f-4b9e-8c10-4f6a2b9d1e06",
+      "username": "opsviewer",
+      "email": "opsviewer@pms.local",
+      "emailVerified": true,
+      "firstName": "Ebo",
+      "lastName": "Quansah",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Cement@2026!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "operations_viewer",
+        "default-roles-pms"
+      ]
+    },
+    {
       "username": "service-account-inventory-service",
       "enabled": true,
       "serviceAccountClientId": "inventory-service",
@@ -993,7 +1137,13 @@
         "system_admin",
         "distributor",
         "sales_manager",
-        "sales_officer"
+        "sales_officer",
+        "appointment_officer",
+        "weighbridge_operator",
+        "raw_material_officer",
+        "finished_goods_officer",
+        "operations_supervisor",
+        "operations_viewer"
       ]
     },
     {
@@ -1010,7 +1160,13 @@
         "system_admin",
         "distributor",
         "sales_manager",
-        "sales_officer"
+        "sales_officer",
+        "appointment_officer",
+        "weighbridge_operator",
+        "raw_material_officer",
+        "finished_goods_officer",
+        "operations_supervisor",
+        "operations_viewer"
       ]
     }
   ],

@@ -184,6 +184,8 @@ test("choosing a new password shows the rules as they are met", async ({ page, b
     await context.close();
   }
   await page.reload();
+  // Find the account by search: the list shows one page of people at a time.
+  await page.getByPlaceholder("Name, username, email or distributor").fill(username);
   await page.locator("tbody tr").filter({ hasText: username }).getByRole("button", { name: /Actions for/ }).click();
   await page.getByRole("menuitem", { name: "Delete" }).click();
   await page.getByRole("dialog").getByRole("textbox").fill(username);

@@ -328,6 +328,30 @@
       {
         "name": "sales_officer",
         "description": "Sales officer: looks after assigned distributors and takes orders for them"
+      },
+      {
+        "name": "appointment_officer",
+        "description": "Appointment officer: keeps the fleet register and books factory trucks out for raw-material pickups and deliveries"
+      },
+      {
+        "name": "weighbridge_operator",
+        "description": "Weighbridge operator: records first and second weighings on weighbridge tickets"
+      },
+      {
+        "name": "raw_material_officer",
+        "description": "Raw material officer: receives weighed material into the warehouse, issues it to production and takes back what is unused"
+      },
+      {
+        "name": "finished_goods_officer",
+        "description": "Finished goods officer: plans production from confirmed orders, records the bags and tonnes made, keeps the bills of quantities"
+      },
+      {
+        "name": "operations_supervisor",
+        "description": "Operations supervisor: approves held tickets, corrections, stock adjustments, counts, losses and bills of quantities"
+      },
+      {
+        "name": "operations_viewer",
+        "description": "Operations viewer: reads plant operations, changes nothing"
       }
     ],
     "client": {
@@ -699,7 +723,13 @@
         "system_admin",
         "distributor",
         "sales_manager",
-        "sales_officer"
+        "sales_officer",
+        "appointment_officer",
+        "weighbridge_operator",
+        "raw_material_officer",
+        "finished_goods_officer",
+        "operations_supervisor",
+        "operations_viewer"
       ]
     }
   ],

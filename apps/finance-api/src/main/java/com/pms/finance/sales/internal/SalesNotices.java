@@ -221,6 +221,40 @@ class SalesNotices {
                 "application", applicationId, "app:" + applicationId + ":" + status));
     }
 
+    /* ------------------------------------------------------------ distributors registering themselves */
+
+    void registrationLink(String email, String name, String link, UUID registrationId) {
+        send(Message.email(email, "Confirm your distributor registration",
+                "Hello " + name + ",\n\nTo send your registration to " + settings.text(SettingKey.COMPANY_NAME)
+                        + "'s sales team, open this link within 24 hours and press Confirm:\n\n" + link
+                        + "\n\nIf you did not register, ignore this email: nothing is sent without the confirmation." + sign(),
+                "registration", registrationId, "reg:" + registrationId + ":link"));
+    }
+
+    /** The same sign-up page answer for an address already known, so the page never says which addresses are. */
+    void registrationKnown(String email, UUID registrationId) {
+        send(Message.email(email, "Your distributor registration",
+                "We received a registration for this email address, but it already has a distributor account or an application "
+                        + "with our sales team.\n\nSign in at " + link("/") + " (use \"Forgot password\" there if you need to), "
+                        + "or contact your sales officer." + sign(),
+                "registration", registrationId, "reg:" + registrationId + ":known"));
+    }
+
+    void selfRegistered(String appNo, String business, UUID applicationId) {
+        for (String to : managers()) {
+            send(Message.email(to, "New distributor to approve: " + business,
+                    business + " registered online and confirmed their email (" + appNo + "). Name their sales officer when you approve."
+                            + "\n\nLook at it here: " + link("/sales/applications") + sign(),
+                    "application", applicationId, "app:" + applicationId + ":submitted"));
+        }
+    }
+
+    void applicantDecided(String email, String name, String business, boolean approved, String text, UUID applicationId) {
+        send(Message.email(email, approved ? "Your distributor account is open" : "Your distributor registration: " + business,
+                "Hello " + name + ",\n\n" + text + sign(), "application", applicationId,
+                "app:" + applicationId + ":applicant:" + (approved ? "APPROVED" : "REJECTED")));
+    }
+
     /* ------------------------------------------------------------ live screens */
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)

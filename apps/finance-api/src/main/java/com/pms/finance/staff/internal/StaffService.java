@@ -68,6 +68,12 @@ public class StaffService {
             Map.entry(Roles.SYSTEM_ADMIN, new String[] {"System administrator", "Manages staff, settings and approval rules; cannot post money."}),
             Map.entry(Roles.SALES_MANAGER, new String[] {"Sales manager", "Approves distributor orders, assigns distributors to officers, sets targets."}),
             Map.entry(Roles.SALES_OFFICER, new String[] {"Sales officer", "Looks after assigned distributors, takes orders for them, prepares new distributors."}),
+            Map.entry(Roles.APPOINTMENT_OFFICER, new String[] {"Appointment officer", "Keeps the company fleet register and books trucks out for raw-material pickups and deliveries."}),
+            Map.entry(Roles.WEIGHBRIDGE_OPERATOR, new String[] {"Weighbridge operator", "Weighs trucks in and out; typed weights wait for the operations supervisor."}),
+            Map.entry(Roles.RAW_MATERIAL_OFFICER, new String[] {"Raw material officer", "Confirms offloads into the raw-material warehouse, issues material to production and takes back what is unused."}),
+            Map.entry(Roles.FINISHED_GOODS_OFFICER, new String[] {"Finished goods officer", "Plans production from confirmed orders, records the bags and tonnes made and keeps the finished goods."}),
+            Map.entry(Roles.OPERATIONS_SUPERVISOR, new String[] {"Operations supervisor", "Approves typed weights, stored tares, stock adjustments, counts and bills of quantities; never their own."}),
+            Map.entry(Roles.OPERATIONS_VIEWER, new String[] {"Operations viewer", "Sees plant operations; changes nothing."}),
             Map.entry(Roles.DISTRIBUTOR, new String[] {"Distributor", "Orders, pays and follows deliveries for their own account in the distributor portal."}));
 
     /** Roles that are never given by one person alone. */

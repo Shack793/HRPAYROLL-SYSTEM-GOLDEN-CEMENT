@@ -20,7 +20,9 @@ import { PortalTools, PortalMobileNav } from "@/components/portal/tools";
 export function AppShell({ me, children, portal = false }: { me: Me; children: React.ReactNode; portal?: boolean }) {
   return (
     <MeProvider me={me}>
-      {portal ? <Shell me={me} portal>{children}</Shell> : <LiveProvider><Shell me={me}>{children}</Shell></LiveProvider>}
+      {portal ? <Shell me={me} portal>{children}</Shell>
+        : (me.permissions ?? []).includes("FINANCE_VIEW") ? <LiveProvider><Shell me={me}>{children}</Shell></LiveProvider>
+        : <Shell me={me}>{children}</Shell>}
     </MeProvider>
   );
 }
@@ -132,7 +134,8 @@ function Shell({ me, children, portal = false }: { me: Me; children: React.React
   const currentHref = portal && tab && tab !== "invoices" ? `${pathname}?tab=${tab}` : pathname;
   const isActive = (href: string) => portal
     ? href === currentHref || (!href.includes("?") && href !== "/portal" && currentHref.startsWith(`${href}/`))
-    : href === "/" ? pathname === "/" : href === "/sales" ? pathname === "/sales" : pathname === href || pathname.startsWith(`${href}/`);
+    : href === "/" ? pathname === "/" : href === "/sales" || href === "/plant" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
+  const plant = pathname.startsWith("/plant") || (perms.has("OPERATIONS_VIEW") && !perms.has("FINANCE_VIEW"));
   const currentPage = groups.flatMap((g) => g.items).find((i) => isActive(i.href))?.label ?? (pathname.endsWith("/profile") ? "Profile" : portal ? "Distributor portal" : "Finance workspace");
 
   const renderNav = (compact: boolean) => (
@@ -169,7 +172,7 @@ function Shell({ me, children, portal = false }: { me: Me; children: React.React
       <aside id="desktop-sidebar" aria-label="Sidebar" data-collapsed={collapsed}
         className={cn("finance-sidebar desktop-sidebar sticky top-0 z-40 hidden h-dvh shrink-0 flex-col border-r border-border bg-surface-2/60 backdrop-blur lg:flex",
           collapsed ? "w-[76px]" : "w-[252px]")}>
-        <Brand collapsed={collapsed} portal={portal} />
+        <Brand collapsed={collapsed} portal={portal} plant={plant} />
         {renderNav(collapsed)}
         <SidebarFooter me={me} collapsed={collapsed} portal={portal} />
       </aside>
@@ -182,7 +185,7 @@ function Shell({ me, children, portal = false }: { me: Me; children: React.React
             <NavigationDialog.Title className="sr-only">Navigation menu</NavigationDialog.Title>
             <NavigationDialog.Description className="sr-only">{portal ? "Distributor portal navigation" : "Finance workspace navigation"}</NavigationDialog.Description>
             <NavigationDialog.Close className="sidebar-drawer-close" aria-label="Close navigation"><X aria-hidden="true" /></NavigationDialog.Close>
-            <Brand collapsed={false} portal={portal} />
+            <Brand collapsed={false} portal={portal} plant={plant} />
             {renderNav(false)}
             <SidebarFooter me={me} collapsed={false} portal={portal} />
           </NavigationDialog.Content>
@@ -193,7 +196,7 @@ function Shell({ me, children, portal = false }: { me: Me; children: React.React
         <header className="workspace-header sticky top-0 z-30 flex h-[76px] items-center gap-3 border-b border-border bg-bg/80 px-4 backdrop-blur-md md:px-6">
           <button ref={mobileTrigger} className="navigation-trigger lg:hidden" onClick={() => setMobileOpen(true)} aria-expanded={mobileOpen} aria-haspopup="dialog" aria-label="Open navigation"><PanelLeft className="size-5" /></button>
           <button className="navigation-trigger hidden lg:inline-flex" onClick={toggle} aria-expanded={!collapsed} aria-controls="desktop-sidebar" aria-label={collapsed ? "Expand navigation" : "Collapse navigation"}><PanelLeft className="size-[18px]" /></button>
-          <div className="mr-auto hidden min-w-0 md:block"><p className="text-[10px] font-semibold uppercase tracking-[.18em] text-faint">Workspace / {portal ? "Distributor portal" : pathname.startsWith("/sales") ? "Sales" : "Finance"}</p><p className="mt-1 truncate text-sm font-semibold text-ink">{currentPage}</p></div>
+          <div className="mr-auto hidden min-w-0 md:block"><p className="text-[10px] font-semibold uppercase tracking-[.18em] text-faint">Workspace / {portal ? "Distributor portal" : plant ? "Operations" : pathname.startsWith("/sales") ? "Sales" : "Finance"}</p><p className="mt-1 truncate text-sm font-semibold text-ink">{currentPage}</p></div>
           <button onClick={() => setPaletteOpen(true)} aria-label="Search anything"
             className="flex size-9 shrink-0 items-center justify-center gap-2 rounded-lg border border-border bg-surface text-[13.5px] text-faint shadow-[0_1px_1px_rgba(11,27,51,.03)] transition-colors hover:border-border-strong sm:h-9 sm:w-auto sm:min-w-0 sm:max-w-[330px] sm:flex-1 sm:justify-start sm:px-3">
             <Search className="size-4" />
@@ -201,7 +204,7 @@ function Shell({ me, children, portal = false }: { me: Me; children: React.React
             <Kbd>⌘K</Kbd>
           </button>
           <div className="ml-auto flex shrink-0 items-center gap-2">
-            {!portal ? <LiveStatus /> : null}
+            {!portal && perms.has("FINANCE_VIEW") ? <LiveStatus /> : null}
             {portal ? <PortalTools /> : null}
             <ThemeButton />
             <a href="/api/auth/logout"
@@ -221,13 +224,13 @@ function Shell({ me, children, portal = false }: { me: Me; children: React.React
   );
 }
 
-function Brand({ collapsed, portal = false }: { collapsed: boolean; portal?: boolean }) {
+function Brand({ collapsed, portal = false, plant = false }: { collapsed: boolean; portal?: boolean; plant?: boolean }) {
   return (
     <div className={cn("sidebar-brand flex h-[88px] shrink-0 items-center px-5", collapsed && "justify-center px-0")}>
       {collapsed ? (
         <Monogram className="size-9 drop-shadow-[0_6px_14px_rgba(0,0,0,.35)]" title="Golden Cement Ghana Ltd." />
       ) : (
-        <BrandLockup className="sidebar-label" product={portal ? "Distributor portal" : "Finance, Billing & Sales"} />
+        <BrandLockup className="sidebar-label" product={portal ? "Distributor portal" : plant ? "Plant operations" : "Finance, Billing & Sales"} />
       )}
     </div>
   );
