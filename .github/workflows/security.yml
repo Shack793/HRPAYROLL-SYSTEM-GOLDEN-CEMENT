@@ -79,6 +79,7 @@ jobs:
           docker build -t golden-cement/finance-api apps/finance-api
           docker build -t golden-cement/finance-web -f apps/finance-web/Dockerfile .
           docker build -t golden-cement/keycloak infra/keycloak
+          docker build -t golden-cement/hr apps/hr
       - name: Scan (fails on fixable critical and high)
         run: |
           for image in finance-api finance-web keycloak; do

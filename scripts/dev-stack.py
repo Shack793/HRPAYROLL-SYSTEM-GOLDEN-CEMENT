@@ -14,7 +14,9 @@ SERVICES = [
     ("mail", 8025, "http://127.0.0.1:8025/", ["bash", "scripts/dev-mail.sh"], ROOT),
     ("keycloak", 8180, "http://localhost:8180/realms/pms/.well-known/openid-configuration", ["bash", "scripts/dev-keycloak.sh"], ROOT),
     ("api", 8080, "http://localhost:8080/actuator/health", ["./mvnw", "-q", "spring-boot:run"], ROOT / "apps/finance-api"),
-    ("web", 3000, "http://localhost:3000/signed-out", ["npm", "run", "dev"], ROOT),
+    ("web", 3000, "http://localhost:3000/finance/signed-out", ["npm", "run", "dev"], ROOT),
+    # The first start installs HR's packages and builds its front end, so it gets longer.
+    ("hr", 8000, "http://localhost:8000/up", ["bash", "scripts/dev-hr.sh"], ROOT, 900),
 ]
 
 
@@ -34,7 +36,7 @@ def healthy(url):
         return False
 
 
-def ensure(name, port, url, command, cwd):
+def ensure(name, port, url, command, cwd, timeout=150):
     if healthy(url):
         print(f"{name}: ready", flush=True)
         return
@@ -48,7 +50,7 @@ def ensure(name, port, url, command, cwd):
         print(f"{name}: starting; log {log_path.relative_to(ROOT)}", flush=True)
     else:
         print(f"{name}: waiting for the existing process on port {port}", flush=True)
-    deadline = time.monotonic() + 150
+    deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         if healthy(url):
             print(f"{name}: ready", flush=True)
@@ -69,7 +71,7 @@ def main():
     subprocess.run(["bash", "scripts/dev-postgres.sh"], cwd=ROOT, check=True)
     for service in SERVICES:
         ensure(*service)
-    print("Golden Cement Ghana Ltd. finance is ready at http://localhost:3000", flush=True)
+    print("Golden Cement Ghana Ltd. is ready: sign in at http://localhost:8000 (HR & Payroll, Finance & Billing, Plant Operations)", flush=True)
     return 0
 
 

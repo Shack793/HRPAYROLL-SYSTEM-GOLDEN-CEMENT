@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Starts a project-local PostgreSQL cluster on 127.0.0.1:55432 (no Docker needed).
-# Data lives in .local/pgdata. Creates the finance, finance_test and keycloak databases.
+# Data lives in .local/pgdata. Creates the finance, finance_test and keycloak databases, and HR & Payroll's
+# own login and schema (hr) in the shared finance database.
 #   scripts/dev-postgres.sh          start (initialising on first run)
 #   scripts/dev-postgres.sh stop     stop
 set -euo pipefail
@@ -40,10 +41,13 @@ psql_() { "$BIN/psql" -h 127.0.0.1 -p "$PORT" -U postgres -v ON_ERROR_STOP=1 -qt
 psql_ "SELECT 1 FROM pg_roles WHERE rolname='finance'" | grep -q 1 || psql_ "CREATE ROLE finance LOGIN PASSWORD 'finance' CREATEDB"
 # The application's login: rows only, owns nothing (grants come from db/migration/afterMigrate.sql).
 psql_ "SELECT 1 FROM pg_roles WHERE rolname='finance_app'" | grep -q 1 || psql_ "CREATE ROLE finance_app LOGIN PASSWORD 'finance_app' NOSUPERUSER NOCREATEDB NOCREATEROLE"
+# HR & Payroll's login: owns its own schema in the shared database and nothing else.
+psql_ "SELECT 1 FROM pg_roles WHERE rolname='hr'" | grep -q 1 || psql_ "CREATE ROLE hr LOGIN PASSWORD 'hr' NOSUPERUSER NOCREATEDB NOCREATEROLE"
 for db in finance finance_test keycloak; do
   psql_ "SELECT 1 FROM pg_database WHERE datname='$db'" | grep -q 1 || psql_ "CREATE DATABASE $db OWNER finance"
 done
 for db in finance finance_test; do
   "$BIN/psql" -h 127.0.0.1 -p "$PORT" -U postgres -d "$db" -qtAc "CREATE EXTENSION IF NOT EXISTS btree_gist; CREATE EXTENSION IF NOT EXISTS pgcrypto;" >/dev/null
 done
-echo "PostgreSQL $("$BIN/postgres" --version | awk '{print $3}') running on 127.0.0.1:$PORT (databases: finance, finance_test, keycloak)"
+"$BIN/psql" -h 127.0.0.1 -p "$PORT" -U postgres -d finance -qtAc "CREATE SCHEMA IF NOT EXISTS hr AUTHORIZATION hr;" >/dev/null
+echo "PostgreSQL $("$BIN/postgres" --version | awk '{print $3}') running on 127.0.0.1:$PORT (databases: finance with schema hr, finance_test, keycloak)"
