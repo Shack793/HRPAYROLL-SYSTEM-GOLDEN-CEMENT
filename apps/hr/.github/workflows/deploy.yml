@@ -1,0 +1,109 @@
+name: Test and deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: bcmath, ctype, fileinfo, gd, intl, mbstring, pdo_mysql, pdo_sqlite, zip
+          coverage: none
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install PHP dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Install JavaScript dependencies
+        run: npm ci
+
+      - name: Type-check frontend
+        continue-on-error: true
+        run: npm run types
+
+      - name: Build frontend
+        run: npm run build
+
+      - name: Run Laravel unit tests
+        run: php artisan test --testsuite=Unit
+        env:
+          APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+
+      - name: Prepare production dependencies
+        run: composer install --no-dev --no-interaction --prefer-dist --no-progress --optimize-autoloader
+
+      - name: Package release
+        run: tar --exclude=.git --exclude=.env --exclude=SERVER.MD --exclude=storage --exclude=node_modules --exclude=.github -czf release.tar.gz .
+
+      - name: Upload release
+        uses: actions/upload-artifact@v4
+        with:
+          name: golden-cement-release
+          path: release.tar.gz
+          retention-days: 1
+
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Download release
+        uses: actions/download-artifact@v4
+        with:
+          name: golden-cement-release
+
+      - name: Configure SSH
+        env:
+          SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
+          SERVER_KNOWN_HOSTS: ${{ secrets.SERVER_KNOWN_HOSTS }}
+        run: |
+          test -n "$SERVER_SSH_KEY"
+          test -n "$SERVER_KNOWN_HOSTS"
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s\n' "$SERVER_SSH_KEY" > "$HOME/.ssh/deploy_key"
+          printf '%s\n' "$SERVER_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/deploy_key" "$HOME/.ssh/known_hosts"
+
+      - name: Deploy release over SSH
+        env:
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+          SERVER_PORT: ${{ secrets.SERVER_PORT }}
+          SERVER_USER: ${{ secrets.SERVER_USER }}
+          SERVER_DEPLOY_PATH: ${{ secrets.SERVER_DEPLOY_PATH }}
+        run: |
+          test -n "$SERVER_HOST"
+          test -n "$SERVER_PORT"
+          test -n "$SERVER_USER"
+          test -n "$SERVER_DEPLOY_PATH"
+          [[ "$SERVER_DEPLOY_PATH" =~ ^/[A-Za-z0-9._/-]+$ ]]
+          ssh -p "$SERVER_PORT" -i "$HOME/.ssh/deploy_key" \
+            -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes \
+            "$SERVER_USER@$SERVER_HOST" \
+            "mkdir -p '$SERVER_DEPLOY_PATH' && if [ ! -f '$SERVER_DEPLOY_PATH/.env' ]; then echo 'Missing .env in dedicated deployment path'; exit 1; fi"
+          mkdir release
+          tar -xzf release.tar.gz -C release
+          rsync -az -e "ssh -p $SERVER_PORT -i $HOME/.ssh/deploy_key -o UserKnownHostsFile=$HOME/.ssh/known_hosts -o StrictHostKeyChecking=yes" \
+            --exclude='.env' --exclude='storage/***' --exclude='public/storage' \
+            release/ "$SERVER_USER@$SERVER_HOST:$SERVER_DEPLOY_PATH/"
+          ssh -p "$SERVER_PORT" -i "$HOME/.ssh/deploy_key" \
+            -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes \
+            "$SERVER_USER@$SERVER_HOST" \
+            "cd '$SERVER_DEPLOY_PATH' && php artisan migrate --force && php artisan optimize:clear"
