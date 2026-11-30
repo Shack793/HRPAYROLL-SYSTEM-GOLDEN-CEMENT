@@ -362,6 +362,22 @@
       {
         "name": "gate_officer",
         "description": "Record checked cement gate exits through the site API"
+      },
+      {
+        "name": "hr_admin",
+        "description": "HR administrator: runs HR & Payroll (employees, payroll, leave and HR settings)"
+      },
+      {
+        "name": "hr_officer",
+        "description": "HR officer: keeps employee records, attendance and leave, and prepares payroll"
+      },
+      {
+        "name": "hr_manager",
+        "description": "HR manager: manages a team in HR & Payroll (their leave, attendance and performance)"
+      },
+      {
+        "name": "employee",
+        "description": "Employee: their own payslips, leave and attendance in HR & Payroll"
       }
     ],
     "client": {
@@ -422,7 +438,10 @@
       "fullScopeAllowed": false,
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "http://localhost:8000/##http://localhost:8000##http://127.0.0.1:8000/##http://127.0.0.1:8000##http://localhost:8010/##http://localhost:8010##http://127.0.0.1:8010/##http://127.0.0.1:8010##https://goldencementhrpayroll.jesghana.com/##https://goldencementhrpayroll.jesghana.com"
+        "post.logout.redirect.uris": "http://localhost:8000/##http://localhost:8000##http://127.0.0.1:8000/##http://127.0.0.1:8000##http://localhost:8010/##http://localhost:8010##http://127.0.0.1:8010/##http://127.0.0.1:8010##https://goldencementhrpayroll.jesghana.com/##https://goldencementhrpayroll.jesghana.com",
+        "backchannel.logout.url": "http://localhost:8000/hr/sso/keycloak/backchannel-logout",
+        "backchannel.logout.session.required": "true",
+        "backchannel.logout.revoke.offline.tokens": "false"
       },
       "defaultClientScopes": [
         "profile",
@@ -1206,6 +1225,47 @@
         ]
       },
       "realmRoles": [
+        "default-roles-pms"
+      ]
+    },
+    {
+      "id": "9f1c2b3a-4d5e-4f60-8a71-2b3c4d5e6f70",
+      "username": "employee",
+      "email": "employee@example.com",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Kojo",
+      "lastName": "Asamoah",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Cement@2026!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "employee",
+        "default-roles-pms"
+      ]
+    },
+    {
+      "id": "4b1e6d2a-7c3f-4e8a-9d10-5a6b7c8d9e01",
+      "username": "hradmin",
+      "email": "hradmin@pms.local",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Efua",
+      "lastName": "Darko",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Cement@2026!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "hr_admin",
+        "employee",
         "default-roles-pms"
       ]
     }

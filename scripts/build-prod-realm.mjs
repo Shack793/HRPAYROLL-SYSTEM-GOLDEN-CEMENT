@@ -49,6 +49,7 @@ function build() {
       c.attributes = {
         ...c.attributes,
         "post.logout.redirect.uris": "${APP_URL}/##${APP_URL}##${APP_URL}/hr/*",
+        "backchannel.logout.url": "${APP_URL}/hr/sso/keycloak/backchannel-logout",
       };
     }
     if (c.clientId === "finance-web") {

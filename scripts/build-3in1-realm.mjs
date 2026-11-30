@@ -75,6 +75,7 @@ for (const c of realm.clients) {
     c.attributes = {
       ...c.attributes,
       'post.logout.redirect.uris': `${portalUrl}/*`,
+      'backchannel.logout.url': `${portalUrl}/hr/sso/keycloak/backchannel-logout`,
     };
   }
 }
@@ -87,7 +88,7 @@ for (const u of realm.users) {
 
 const manager = realm.users.find((u) => u.username === 'manager');
 if (manager) {
-  manager.realmRoles = Array.from(new Set([...(manager.realmRoles ?? []), 'operations_supervisor']));
+  manager.realmRoles = Array.from(new Set([...(manager.realmRoles ?? []), 'operations_supervisor', 'hr_manager', 'employee']));
 }
 
 const employeeId = '9f1c2b3a-4d5e-4f60-8a71-2b3c4d5e6f70';

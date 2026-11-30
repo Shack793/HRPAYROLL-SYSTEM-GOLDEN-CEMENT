@@ -2,7 +2,7 @@
 
 import type { Me } from "@pms/api-client";
 import { cn, CommandPalette, type CommandItem, Kbd, LiveDot, Menu, Tooltip, compactMoney } from "@pms/ui";
-import { X, ClipboardList, FileText, LayoutDashboard, LogOut, Moon, PackagePlus, PanelLeft, Plus, Receipt, Search, Sun, Truck, UserRound, Users } from "lucide-react";
+import { X, ClipboardList, FileText, LayoutDashboard, LogOut, Moon, PackagePlus, PanelLeft, Plus, Receipt, Search, Sun, Truck, UserRound, Users, UsersRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
@@ -18,17 +18,17 @@ import { IdleGuard } from "./idle-guard";
 import { NAV, type NavGroup } from "./nav";
 import { PortalTools, PortalMobileNav } from "@/components/portal/tools";
 
-export function AppShell({ me, children, portal = false }: { me: Me; children: React.ReactNode; portal?: boolean }) {
+export function AppShell({ me, children, portal = false, hrUrl }: { me: Me; children: React.ReactNode; portal?: boolean; hrUrl?: string }) {
   return (
     <MeProvider me={me}>
       {portal ? <Shell me={me} portal>{children}</Shell>
-        : (me.permissions ?? []).includes("FINANCE_VIEW") ? <LiveProvider><Shell me={me}>{children}</Shell></LiveProvider>
-        : <Shell me={me}>{children}</Shell>}
+        : (me.permissions ?? []).includes("FINANCE_VIEW") ? <LiveProvider><Shell me={me} hrUrl={hrUrl}>{children}</Shell></LiveProvider>
+        : <Shell me={me} hrUrl={hrUrl}>{children}</Shell>}
     </MeProvider>
   );
 }
 
-function Shell({ me, children, portal = false }: { me: Me; children: React.ReactNode; portal?: boolean }) {
+function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: React.ReactNode; portal?: boolean; hrUrl?: string }) {
   const pathname = usePathname();
   const router = useRouter();
   const params = useSearchParams();
@@ -112,6 +112,7 @@ function Shell({ me, children, portal = false }: { me: Me; children: React.React
 
   const commandItems: CommandItem[] = [
     ...groups.flatMap((g) => g.items.map((i) => ({ id: `nav:${i.href}`, group: "Go to", label: i.label, hint: g.label, icon: i.icon, onSelect: () => router.push(i.href) }))),
+    ...(hrUrl ? [{ id: "mod:hr", group: "Go to", label: "HR & Payroll", hint: "HR & Payroll", icon: <UsersRound />, onSelect: () => window.location.assign(hrUrl) }] : []),
     ...(perms.has("RECEIPTS_RECORD") ? [{ id: "act:receipt", group: "Actions", label: "Record a receipt", icon: <Receipt />, keywords: ["payment", "cash", "momo"], onSelect: () => router.push("/receivables/receipts?new=1") }] : []),
     ...(perms.has("BILLING_RUN") ? [{ id: "act:run", group: "Actions", label: "Start a billing run", icon: <Plus />, keywords: ["invoice"], onSelect: () => router.push("/billing/runs?new=1") }] : []),
     ...(perms.has("CUSTOMERS_EDIT") ? [{ id: "act:customer", group: "Actions", label: "Add a distributor account", icon: <Users />, onSelect: () => router.push("/customers?new=1") }] : []),
@@ -165,6 +166,23 @@ function Shell({ me, children, portal = false }: { me: Me; children: React.React
           })}
         </div>
       ))}
+      {hrUrl ? (
+        <div className="grid gap-0.5">
+          {!compact ? <p className="px-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-faint">HR &amp; Payroll</p> : <div className="mx-2.5 mb-1 h-px bg-border" />}
+          {(() => {
+            // HR & Payroll is served by its own engine on the same host: a full page load, not client navigation.
+            const link = (
+              <a href={hrUrl} aria-label="HR & Payroll"
+                className={cn("group relative flex h-9 items-center gap-3 rounded-lg px-2.5 text-[13.5px] font-medium text-muted transition-colors hover:bg-surface-3/70 hover:text-fg [&_svg]:size-[17px] [&_svg]:shrink-0",
+                  compact && "justify-center px-0")}>
+                <span className="text-faint group-hover:text-muted"><UsersRound /></span>
+                {!compact ? <span className="sidebar-label flex-1 truncate">HR &amp; Payroll</span> : null}
+              </a>
+            );
+            return compact ? <Tooltip content="HR & Payroll" side="right">{link}</Tooltip> : link;
+          })()}
+        </div>
+      ) : null}
     </nav>
   );
 

@@ -364,6 +364,22 @@
       {
         "name": "gate_officer",
         "description": "Record checked cement gate exits through the site API"
+      },
+      {
+        "name": "hr_admin",
+        "description": "HR administrator: runs HR & Payroll (employees, payroll, leave and HR settings)"
+      },
+      {
+        "name": "hr_officer",
+        "description": "HR officer: keeps employee records, attendance and leave, and prepares payroll"
+      },
+      {
+        "name": "hr_manager",
+        "description": "HR manager: manages a team in HR & Payroll (their leave, attendance and performance)"
+      },
+      {
+        "name": "employee",
+        "description": "Employee: their own payslips, leave and attendance in HR & Payroll"
       }
     ],
     "client": {
@@ -420,7 +436,10 @@
       "fullScopeAllowed": false,
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "${APP_URL}/##${APP_URL}##${APP_URL}/hr/*"
+        "post.logout.redirect.uris": "${APP_URL}/##${APP_URL}##${APP_URL}/hr/*",
+        "backchannel.logout.url": "${APP_URL}/hr/sso/keycloak/backchannel-logout",
+        "backchannel.logout.session.required": "true",
+        "backchannel.logout.revoke.offline.tokens": "false"
       },
       "defaultClientScopes": [
         "profile",

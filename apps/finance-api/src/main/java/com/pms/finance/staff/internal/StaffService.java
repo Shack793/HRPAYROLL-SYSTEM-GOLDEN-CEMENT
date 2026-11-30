@@ -77,6 +77,10 @@ public class StaffService {
             Map.entry(Roles.FINISHED_GOODS_OFFICER, new String[] {"Finished goods officer", "Plans production from confirmed orders, records the bags and tonnes made and keeps the finished goods."}),
             Map.entry(Roles.OPERATIONS_SUPERVISOR, new String[] {"Operations supervisor", "Approves typed weights, stored tares, stock adjustments, counts and bills of quantities; never their own."}),
             Map.entry(Roles.OPERATIONS_VIEWER, new String[] {"Operations viewer", "Sees plant operations; changes nothing."}),
+            Map.entry(Roles.HR_ADMIN, new String[] {"HR administrator", "Runs HR & Payroll: employees, payroll, leave and HR settings."}),
+            Map.entry(Roles.HR_OFFICER, new String[] {"HR officer", "Keeps employee records, attendance and leave, and prepares payroll."}),
+            Map.entry(Roles.HR_MANAGER, new String[] {"HR manager", "Manages a team in HR & Payroll: their leave, attendance and performance."}),
+            Map.entry(Roles.EMPLOYEE, new String[] {"Employee", "Sees their own payslips, leave and attendance in HR & Payroll."}),
             Map.entry(Roles.DISTRIBUTOR, new String[] {"Distributor", "Orders, pays and follows deliveries for their own account in the distributor portal."}));
 
     /** Roles that are never given by one person alone. */
