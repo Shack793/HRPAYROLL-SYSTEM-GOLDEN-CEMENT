@@ -1,7 +1,8 @@
+import { applyThemeColor } from '@/lib/theme-color';
 import { useCallback, useEffect, useState } from 'react';
 
 export type Appearance = 'light' | 'dark' | 'system';
-export type ThemeColor = 'blue' | 'green' | 'purple' | 'orange' | 'red' | 'custom';
+export type ThemeColor = 'gold' | 'blue' | 'green' | 'purple' | 'orange' | 'red' | 'custom';
 
 export interface ThemeSettings {
     appearance: Appearance;
@@ -11,12 +12,13 @@ export interface ThemeSettings {
 
 const DEFAULT_THEME: ThemeSettings = {
     appearance: 'system',
-    themeColor: 'blue',
-    customColor: '#3b82f6', // Default blue color
+    themeColor: 'gold',
+    customColor: '#8f611a',
 };
 
 // Preset theme colors
 export const THEME_COLORS = {
+    gold: '#8f611a',
     blue: '#3b82f6',
     green: '#10b77f',
     purple: '#8b5cf6',
@@ -50,10 +52,8 @@ const applyTheme = (settings: ThemeSettings) => {
     document.body.classList.toggle('dark', isDark);
     
     // Apply theme color — guard against undefined
-    const color = (themeColor === 'custom' ? customColor : THEME_COLORS[themeColor]) || THEME_COLORS['blue'];
-    document.documentElement.style.setProperty('--theme-color', color);
-    document.documentElement.style.setProperty('--primary', color);
-    document.documentElement.style.setProperty('--chart-1', color);
+    const color = (themeColor === 'custom' ? customColor : THEME_COLORS[themeColor]) || THEME_COLORS['gold'];
+    applyThemeColor(themeColor, color, isDark);
     
     // Generate a lighter/darker variant for hover states — guard against invalid hex
     try {

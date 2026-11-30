@@ -12,9 +12,17 @@
 
 @custom-variant dark (&:is(.dark *));
 
+@font-face {
+    font-family: 'Geist';
+    src: url('../fonts/Geist-Variable.woff2') format('woff2');
+    font-weight: 100 900;
+    font-style: normal;
+    font-display: swap;
+}
+
 @theme {
     --font-sans:
-        'Inter', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+        'Geist', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
 
     --radius-lg: var(--radius);
     --radius-md: calc(var(--radius) - 2px);
@@ -54,6 +62,18 @@
     --color-chart-4: var(--chart-4);
     --color-chart-5: var(--chart-5);
 
+    --color-ink: var(--ink);
+    --color-faint: var(--faint);
+    --color-surface-2: var(--surface-2);
+    --color-surface-3: var(--surface-3);
+    --color-good: var(--good);
+    --color-good-soft: var(--good-soft);
+    --color-warn: var(--warn);
+    --color-warn-soft: var(--warn-soft);
+
+    --shadow-card: var(--shadow-card);
+    --shadow-pop: var(--shadow-pop);
+
     --color-sidebar: var(--sidebar);
     --color-sidebar-foreground: var(--sidebar-foreground);
     --color-sidebar-primary: var(--sidebar-primary);
@@ -78,79 +98,120 @@
     ::before,
     ::backdrop,
     ::file-selector-button {
-        border-color: var(--color-gray-200, currentColor);
+        border-color: var(--border, currentColor);
     }
 }
 
 :root {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
-    --destructive-foreground: oklch(0.577 0.245 27.325);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.87 0 0);
-    --chart-1: oklch(0.646 0.222 41.116);
-    --chart-2: oklch(0.6 0.118 184.704);
-    --chart-3: oklch(0.398 0.07 227.392);
-    --chart-4: oklch(0.828 0.189 84.429);
-    --chart-5: oklch(0.769 0.188 70.08);
+    /* Golden Cement tokens, the same palette as the finance app */
+    --gold-50: #fdf9ef;
+    --gold-100: #f8eed6;
+    --gold-200: #f1dcab;
+    --gold-300: #e6c277;
+    --gold-400: #d6a646;
+    --gold-500: #c08a2c;
+    --gold-600: #a8761f;
+    --gold-700: #8f611a;
+    --gold-800: #6b4812;
+    --gold-900: #4a320c;
+    --gold-1: #cfa041;
+    --gold-2: #a8761f;
+    --gold-3: #7c5310;
+    --ink: #1f1810;
+    --faint: #75664f;
+    --surface-2: #fdfaf3;
+    --surface-3: #f6efe0;
+    --good: #0e7a4e;
+    --good-soft: #e2f3ea;
+    --warn: #b54708;
+    --warn-soft: #fdeee0;
+    --shadow-card: 0 1px 2px rgba(61, 42, 11, 0.05), 0 10px 28px -16px rgba(61, 42, 11, 0.18);
+    --shadow-pop: 0 2px 6px rgba(61, 42, 11, 0.07), 0 24px 56px -24px rgba(61, 42, 11, 0.34);
+
+    --background: #fbf8f1;
+    --foreground: #2b2318;
+    --card: #ffffff;
+    --card-foreground: #2b2318;
+    --popover: #ffffff;
+    --popover-foreground: #2b2318;
+    --primary: #8f611a;
+    --primary-foreground: #ffffff;
+    --secondary: #f6efe0;
+    --secondary-foreground: #2b2318;
+    --muted: #f6efe0;
+    --muted-foreground: #6b5d48;
+    --accent: #f8eed6;
+    --accent-foreground: #7a5212;
+    --destructive: #b42318;
+    --destructive-foreground: #b42318;
+    --border: #eee4cf;
+    --input: #e3d7bc;
+    --ring: #d6a646;
+    --chart-1: #a8761f;
+    --chart-2: #d8bf86;
+    --chart-3: #eb6834;
+    --chart-4: #6250d6;
+    --chart-5: #1f8a80;
     --radius: 0.625rem;
-    --sidebar: oklch(1 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.87 0 0);
+    --sidebar: #fdfaf3;
+    --sidebar-foreground: #2b2318;
+    --sidebar-primary: #8f611a;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #f8eed6;
+    --sidebar-accent-foreground: #7a5212;
+    --sidebar-border: #eee4cf;
+    --sidebar-ring: #d6a646;
+    color-scheme: light;
 }
 
 .dark {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.145 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.145 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.985 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.396 0.141 25.723);
-    --destructive-foreground: oklch(0.637 0.237 25.331);
-    --border: oklch(0.269 0 0);
-    --input: oklch(0.269 0 0);
-    --ring: oklch(0.439 0 0);
-    --chart-1: oklch(0.488 0.243 264.376);
-    --chart-2: oklch(0.696 0.17 162.48);
-    --chart-3: oklch(0.769 0.188 70.08);
-    --chart-4: oklch(0.627 0.265 303.9);
-    --chart-5: oklch(0.645 0.246 16.439);
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.985 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.269 0 0);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(0.269 0 0);
-    --sidebar-ring: oklch(0.439 0 0);
+    --gold-1: #f6dc93;
+    --gold-2: #e2b85a;
+    --gold-3: #c18f33;
+    --ink: #fbf5e8;
+    --faint: #a99c84;
+    --surface-2: #17130e;
+    --surface-3: #241e15;
+    --good: #41cc8f;
+    --good-soft: #0f2a1f;
+    --warn: #f0914f;
+    --warn-soft: #2e1d12;
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px -18px rgba(0, 0, 0, 0.6);
+    --shadow-pop: 0 2px 8px rgba(0, 0, 0, 0.4), 0 28px 64px -24px rgba(0, 0, 0, 0.7);
+
+    --background: #12100c;
+    --foreground: #efe7d6;
+    --card: #1b1711;
+    --card-foreground: #efe7d6;
+    --popover: #1b1711;
+    --popover-foreground: #efe7d6;
+    --primary: #e2b553;
+    --primary-foreground: #1a1407;
+    --secondary: #241e15;
+    --secondary-foreground: #efe7d6;
+    --muted: #241e15;
+    --muted-foreground: #b9ac95;
+    --accent: #2d2414;
+    --accent-foreground: #f2d792;
+    --destructive: #f37767;
+    --destructive-foreground: #f37767;
+    --border: #2f281c;
+    --input: #3a3123;
+    --ring: #d6a646;
+    --chart-1: #e2b553;
+    --chart-2: #8f7a52;
+    --chart-3: #d95926;
+    --chart-4: #9085e9;
+    --chart-5: #4fb8ad;
+    --sidebar: #17130e;
+    --sidebar-foreground: #efe7d6;
+    --sidebar-primary: #e2b553;
+    --sidebar-primary-foreground: #1a1407;
+    --sidebar-accent: #2d2414;
+    --sidebar-accent-foreground: #f2d792;
+    --sidebar-border: #2f281c;
+    --sidebar-ring: #d6a646;
+    color-scheme: dark;
 }
 
 @layer base {
@@ -160,12 +221,13 @@
 
     body {
         @apply bg-background text-foreground;
+        font-feature-settings: 'cv11', 'ss01';
     }
 
     /* Custom thin scrollbar */
     * {
         scrollbar-width: thin;
-        scrollbar-color: #9ca3af #f3f4f6;
+        scrollbar-color: #d8c9a6 transparent;
     }
 
     *::-webkit-scrollbar {
@@ -179,29 +241,29 @@
     }
 
     *::-webkit-scrollbar-thumb {
-        background: #9ca3af;
+        background: #d8c9a6;
         border-radius: 3px;
     }
 
     *::-webkit-scrollbar-thumb:hover {
-        background: #6b7280;
+        background: #bda877;
     }
 
     /* Dark mode scrollbar */
     .dark * {
-        scrollbar-color: #4b5563 #1f2937;
+        scrollbar-color: #4a3f2c #1b1711;
     }
 
     .dark *::-webkit-scrollbar-track {
-        background: #1f2937;
+        background: #1b1711;
     }
 
     .dark *::-webkit-scrollbar-thumb {
-        background: #4b5563;
+        background: #4a3f2c;
     }
 
     .dark *::-webkit-scrollbar-thumb:hover {
-        background: #6b7280;
+        background: #6f6248;
     }
 
     /* Ensure all text inputs have proper dark mode styling */
@@ -225,9 +287,13 @@
     }
 }
 
-/* Theme color variables */
+/* Theme color variables: the Golden Cement accent, brighter on dark */
 :root {
-  --theme-color: #3b82f6;
+  --theme-color: #8f611a;
+}
+
+.dark {
+  --theme-color: #e2b553;
 }
 
 /* Apply theme color to various elements */
@@ -247,15 +313,10 @@
   --tw-ring-color: var(--theme-color);
 }
 
-/* Override primary colors with theme color */
-:root {
-  --primary: var(--theme-color);
-  --chart-1: var(--theme-color);
-}
-
+/* Primary follows the theme color */
+:root,
 .dark {
   --primary: var(--theme-color);
-  --chart-1: var(--theme-color);
 }
 
 /* Apply theme color to buttons and interactive elements */
@@ -311,7 +372,7 @@ a:hover,
 .dark [role="table"],
 .dark table {
   --tw-border-opacity: 1;
-  border-color: rgba(55, 65, 81, var(--tw-border-opacity));
+  border-color: var(--border);
 }
 
 .dark [role="row"],
@@ -375,8 +436,8 @@ a:hover,
 /* Dark mode support */
 @media (prefers-color-scheme: dark) {
   .iyzipay-checkout-form {
-    border-color: #374151;
-    background-color: #1f2937;
+    border-color: var(--border);
+    background-color: var(--card);
   }
 }
 
@@ -404,7 +465,7 @@ a:hover,
   width: 40px;
   height: 40px;
   border: 4px solid #e2e8f0;
-  border-top: 4px solid #3b82f6;
+  border-top: 4px solid var(--primary);
   border-radius: 50%;
   animation: spin 1s linear infinite;
 }

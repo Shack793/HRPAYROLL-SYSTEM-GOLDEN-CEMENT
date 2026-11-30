@@ -63,7 +63,7 @@ class SystemSettingsController extends Controller
                 'settings.footerText' => 'nullable|string|max:500',
                 'settings.companyMobile' => 'nullable|string|max:20',
                 'settings.companyAddress' => 'nullable',
-                'settings.themeColor' => 'nullable|string|in:blue,green,purple,orange,red,custom',
+                'settings.themeColor' => 'nullable|string|in:gold,blue,green,purple,orange,red,custom',
                 'settings.customColor' => 'nullable|string|regex:/^#[0-9A-Fa-f]{6}$/',
                 'settings.sidebarVariant' => 'nullable|string|in:inset,floating,minimal',
                 'settings.sidebarStyle' => 'nullable|string|in:plain,colored,gradient',
