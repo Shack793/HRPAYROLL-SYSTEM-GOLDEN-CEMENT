@@ -22,32 +22,22 @@ fail.
 
 ## Install on the test host
 
-Upload the archive as `/home/gnsw/golden-cement-3in1.tar.gz`, then unpack it into a
-new release directory. Keep the `.env` file private and do not replace
-`/opt/golden-cement-test` or any SmartPort files:
+Upload the archive and `scripts/install-3in1-release.sh` to `/home/gnsw/`. The
+installer creates a versioned release under `/opt/golden-cement-3in1`, builds it
+before switching the `current` symlink, starts the isolated Compose project, and
+configures its dedicated HTTPS Nginx site. It leaves earlier releases in place for
+rollback. Keep the `.env` file private and do not replace `/opt/golden-cement-test`
+or any SmartPort files:
 
 ```sh
-RELEASE=/opt/golden-cement-3in1/releases/<release-id>
-sudo install -d -o gnsw "$RELEASE"
-sudo tar -xzf /home/gnsw/golden-cement-3in1.tar.gz -C "$RELEASE"
-sudo chown -R gnsw "$RELEASE"
-sudo ln -s "$RELEASE" /opt/golden-cement-3in1/current.new
-sudo mv -Tf /opt/golden-cement-3in1/current.new /opt/golden-cement-3in1/current
-cd /opt/golden-cement-3in1/current/src/infra/3in1
-COMPOSE_PARALLEL_LIMIT=1 docker compose build
-docker compose up -d
+sudo bash /home/gnsw/install-3in1-release.sh \
+  /home/gnsw/golden-cement-3in1.tar.gz <release-id>
 ```
 
 The Compose project and named volumes are dedicated to this stack. Only loopback
-ports 3320–3323 are published. Before starting it on a host, confirm those ports are
-free and that Docker Compose is available.
-
-After unpacking, bring up the Compose services, then install the dedicated Nginx site
-and obtain its TLS certificate:
-
-```sh
-sudo /opt/golden-cement-3in1/current/src/scripts/install-3in1-nginx.sh
-```
+ports 3320–3323 are published. The release installer builds with one concurrent
+image build, starts the services, then installs the HTTPS vhost and obtains the TLS
+certificate.
 
 The installer refuses to overwrite an existing unrelated site, uses a separate
 Let's Encrypt webroot, enables HTTP-to-HTTPS redirects, and installs a reload hook
