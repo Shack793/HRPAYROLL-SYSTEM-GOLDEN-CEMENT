@@ -165,6 +165,8 @@ class AuthenticatedSessionController extends Controller
             );
         }
 
+        \App\Models\KeycloakSession::forget($request->session()->getId());
+
         Auth::guard('web')->logout();
 
         $request->session()->invalidate();

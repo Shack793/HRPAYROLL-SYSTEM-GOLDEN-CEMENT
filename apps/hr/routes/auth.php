@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
+use App\Http\Controllers\Auth\BackchannelLogoutController;
 use App\Http\Controllers\Auth\KeycloakAuthController;
 use App\Http\Controllers\Auth\ConfirmablePasswordController;
 use App\Http\Controllers\Auth\EmailVerificationNotificationController;
@@ -11,6 +12,11 @@ use App\Http\Controllers\Auth\PortalAuthController;
 use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\Auth\VerifyEmailController;
 use Illuminate\Support\Facades\Route;
+
+// Called by Keycloak itself: no session, no CSRF token.
+Route::post('sso/keycloak/backchannel-logout', BackchannelLogoutController::class)
+    ->withoutMiddleware('web')
+    ->name('sso.keycloak.backchannel-logout');
 
 Route::middleware(['guest', 'landing.enabled'])->group(function () {
 

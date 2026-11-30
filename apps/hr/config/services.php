@@ -45,6 +45,8 @@ return [
         'redirect' => env('KEYCLOAK_REDIRECT_URI'),
         'base_url' => env('KEYCLOAK_BASE_URL'),
         'realms' => env('KEYCLOAK_REALM', 'pms'),
+        // Token issuer when it differs from base_url (public vs internal address).
+        'issuer' => env('KEYCLOAK_ISSUER'),
     ],
 
     'finance' => [
