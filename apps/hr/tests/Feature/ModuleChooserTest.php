@@ -1,9 +1,6 @@
 <?php
 
-use App\Http\Middleware\CheckInstallation;
 use App\Models\User;
-
-beforeEach(fn () => $this->withoutMiddleware(CheckInstallation::class));
 
 test('the chooser lists only the workspaces the person may open, with their roles', function () {
     $user = User::factory()->create();
