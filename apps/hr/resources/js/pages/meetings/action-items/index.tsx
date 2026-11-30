@@ -14,6 +14,7 @@ import View from './view';
 import { Plus, CheckSquare, User, Calendar, AlertTriangle, Clock, LayoutGrid, CircleDot, Loader2, BadgeCheck, AlertOctagon } from 'lucide-react';
 import { format } from 'date-fns';
 import { useInitials } from '@/hooks/use-initials';
+import AvatarImg from '@/components/avatar-img';
 
 export default function ActionItems() {
   const { t } = useTranslation();
@@ -315,7 +316,7 @@ export default function ActionItems() {
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-white overflow-hidden shrink-0">
             {row.assignee?.avatar ? (
-              <img src={row.assignee.avatar} alt={row.assignee?.name} className="h-full w-full object-cover" />
+              <AvatarImg src={row.assignee.avatar} alt={row.assignee?.name} className="h-full w-full object-cover" />
             ) : (
               getInitials(row.assignee?.name || '')
             )}

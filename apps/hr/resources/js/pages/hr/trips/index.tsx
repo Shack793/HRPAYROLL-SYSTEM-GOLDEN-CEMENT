@@ -15,6 +15,7 @@ import { Plus, LayoutGrid, CalendarClock, Loader2, BadgeCheck, XCircle, Briefcas
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import MediaPicker from '@/components/MediaPicker';
 import { useInitials } from '@/hooks/use-initials';
+import AvatarImg from '@/components/avatar-img';
 
 export default function Trips() {
   const { t } = useTranslation();
@@ -555,7 +556,7 @@ export default function Trips() {
                           <div className="flex items-center gap-3">
                             <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-white overflow-hidden shrink-0 text-xs font-semibold">
                               {trip.employee?.avatar
-                                ? <img src={trip.employee.avatar} alt={trip.employee?.name} className="h-full w-full object-cover" />
+                                ? <AvatarImg src={trip.employee.avatar} alt={trip.employee?.name} className="h-full w-full object-cover" />
                                 : getInitials(trip.employee?.name || '')}
                             </div>
                             <div>

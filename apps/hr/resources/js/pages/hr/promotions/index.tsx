@@ -18,6 +18,7 @@ import { format } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import MediaPicker from '@/components/MediaPicker';
 import { getImagePath } from '@/utils/helpers';
+import AvatarImg from '@/components/avatar-img';
 
 export default function Promotions() {
   const { t } = useTranslation();
@@ -273,7 +274,7 @@ export default function Promotions() {
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-white overflow-hidden shrink-0">
             {row.employee?.avatar ? (
-              <img src={row.employee.avatar} alt={row.employee?.name} className="h-full w-full object-cover" />
+              <AvatarImg src={row.employee.avatar} alt={row.employee?.name} className="h-full w-full object-cover" />
             ) : (
               getInitials(row.employee?.name || '')
             )}

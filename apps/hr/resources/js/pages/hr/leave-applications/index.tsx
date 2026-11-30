@@ -17,6 +17,7 @@ import { SearchAndFilterBar } from '@/components/ui/search-and-filter-bar';
 import { Dialog } from '@/components/ui/dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import View from './view';
+import AvatarImg from '@/components/avatar-img';
 
 export default function LeaveApplications() {
   const { t } = useTranslation();
@@ -456,7 +457,7 @@ export default function LeaveApplications() {
                       <div className="flex items-center gap-3">
                         <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-primary font-semibold text-sm overflow-hidden shrink-0">
                           {emp.avatar
-                            ? <img src={emp.avatar} alt={emp.name} className="h-full w-full object-cover rounded-full" />
+                            ? <AvatarImg src={emp.avatar} alt={emp.name} className="h-full w-full object-cover rounded-full" />
                             : getInitials(emp.name || '')
                           }
                         </div>
@@ -618,7 +619,7 @@ export default function LeaveApplications() {
                   <div className="flex items-center gap-3">
                     <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-white overflow-hidden shrink-0">
                       {row.employee?.avatar
-                        ? <img src={row.employee.avatar} alt={row.employee?.name} className="h-full w-full object-cover" />
+                        ? <AvatarImg src={row.employee.avatar} alt={row.employee?.name} className="h-full w-full object-cover" />
                         : getInitials(row.employee?.name || '')}
                     </div>
                     <div>

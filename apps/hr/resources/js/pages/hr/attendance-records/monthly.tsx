@@ -12,6 +12,7 @@ import { ImportModal } from '@/components/ImportModal';
 import { toast } from '@/components/custom-toast';
 import { SearchAndFilterBar } from '@/components/ui/search-and-filter-bar';
 import { Pagination } from '@/components/ui/pagination';
+import AvatarImg from '@/components/avatar-img';
 import {
     Table,
     TableBody,
@@ -406,7 +407,7 @@ export default function MonthlyAttendance() {
                                         <div className="flex items-center gap-3">
                                             <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-primary font-semibold text-sm overflow-hidden shrink-0">
                                                 {emp.avatar
-                                                    ? <img src={emp.avatar} alt={emp.name} className="h-full w-full object-cover rounded-full" />
+                                                    ? <AvatarImg src={emp.avatar} alt={emp.name} className="h-full w-full object-cover rounded-full" />
                                                     : getInitials(emp.name || '')
                                                 }
                                             </div>

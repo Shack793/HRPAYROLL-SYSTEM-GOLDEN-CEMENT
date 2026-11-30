@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Calendar, Clock, Users, TentTree, Cake } from 'lucide-react';
+import AvatarImg from '@/components/avatar-img';
 
 interface CalendarEvent {
   id: number;
@@ -169,7 +170,7 @@ export default function CalendarIndex({ events, canManage }: CalendarProps) {
                     >
                       <div className="w-2.5 h-2.5 rounded-full mt-1.5 flex-shrink-0"/>
                       {(event.type === 'leave' || event.type === 'birthday') && event.avatar ? (
-                        <img src={event.avatar} alt={event.title} className="h-10 w-10 flex-shrink-0 rounded-lg object-cover" />
+                        <AvatarImg src={event.avatar} alt={event.title} className="h-10 w-10 flex-shrink-0 rounded-lg object-cover" />
                       ) : (
                         <div className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg ${typeIconBoxClass(event.type)}`}>
                           {typeIcon(event.type)}

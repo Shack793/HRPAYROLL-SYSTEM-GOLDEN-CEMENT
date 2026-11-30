@@ -18,6 +18,7 @@ import { Plus, FileText, LayoutGrid, Clock, CheckCircle2, XCircle } from 'lucide
 import { format } from 'date-fns';
 import MediaPicker from '@/components/MediaPicker';
 import { useInitials } from '@/hooks/use-initials';
+import AvatarImg from '@/components/avatar-img';
 
 export default function Transfers() {
   const { t } = useTranslation();
@@ -346,7 +347,7 @@ export default function Transfers() {
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-white overflow-hidden shrink-0">
             {row.employee?.avatar ? (
-              <img src={row.employee.avatar} alt={row.employee?.name} className="h-full w-full object-cover" />
+              <AvatarImg src={row.employee.avatar} alt={row.employee?.name} className="h-full w-full object-cover" />
             ) : (
               getInitials(row.employee?.name || '')
             )}

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { UserX, Calendar, Clock, FileText, Tag, Eye } from 'lucide-react';
 import { useInitials } from '@/hooks/use-initials';
 import { getImagePath } from '@/utils/helpers';
+import AvatarImg from '@/components/avatar-img';
 interface ViewTerminationProps {
     termination: any;
 }
@@ -31,7 +32,7 @@ export default function View({ termination }: ViewTerminationProps) {
                     <div className="flex items-center gap-3">
                         <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-white overflow-hidden shrink-0">
                             {termination.employee?.avatar ? (
-                                <img src={termination.employee.avatar} alt={termination.employee?.name} className="h-full w-full object-cover" />
+                                <AvatarImg src={termination.employee.avatar} alt={termination.employee?.name} className="h-full w-full object-cover" />
                             ) : (
                                 getInitials(termination.employee?.name || '')
                             )}

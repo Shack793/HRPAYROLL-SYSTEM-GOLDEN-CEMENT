@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { Dialog } from '@/components/ui/dialog';
 import View from './view';
 import { useInitials } from '@/hooks/use-initials';
+import AvatarImg from '@/components/avatar-img';
 
 export default function DocumentAcknowledgments() {
     const { t } = useTranslation();
@@ -341,7 +342,7 @@ export default function DocumentAcknowledgments() {
                 <div className="flex items-center gap-3">
                     <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-white overflow-hidden shrink-0">
                         {row.user?.avatar ? (
-                            <img src={row.user.avatar} alt={row.user?.name} className="h-full w-full object-cover" />
+                            <AvatarImg src={row.user.avatar} alt={row.user?.name} className="h-full w-full object-cover" />
                         ) : (
                             getInitials(row.user?.name || '')
                         )}
@@ -407,7 +408,7 @@ export default function DocumentAcknowledgments() {
                 <div className="flex items-center gap-3">
                     <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-white overflow-hidden shrink-0">
                         {row.assigned_by?.avatar ? (
-                            <img src={row.assigned_by.avatar} alt={row.assigned_by?.name} className="h-full w-full object-cover" />
+                            <AvatarImg src={row.assigned_by.avatar} alt={row.assigned_by?.name} className="h-full w-full object-cover" />
                         ) : (
                             getInitials(row.assigned_by?.name || '')
                         )}

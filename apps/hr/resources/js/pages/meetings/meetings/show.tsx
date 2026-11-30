@@ -17,6 +17,7 @@ import { ArrowLeft, Edit, Trash2, RefreshCw, Plus, CalendarDays, Clock, MapPin, 
 import { getImagePath } from '@/utils/helpers';
 import { useInitials } from '@/hooks/use-initials';
 import UserInitials from '@/components/user-initials';
+import AvatarImg from '@/components/avatar-img';
 
 export default function MeetingShow() {
     const { t } = useTranslation();
@@ -348,7 +349,7 @@ export default function MeetingShow() {
                     <p className="text-xs text-muted-foreground dark:text-muted-foreground mb-0.5">{t('Organizer')}</p>
                     <div className="flex items-center gap-1.5">
                         {meeting.organizer?.avatar ? (
-                            <img src={meeting.organizer.avatar} alt={meeting.organizer.name} className="h-8 w-8 rounded-full object-cover shrink-0" onError={(e) => { (e.target as HTMLImageElement).src = getImagePath('avatars/avatar.png'); }} />
+                            <AvatarImg src={meeting.organizer.avatar} alt={meeting.organizer.name} className="h-8 w-8 rounded-full object-cover shrink-0" />
                         ) : (
                             <UserInitials name={meeting.organizer?.name || ''} />
                         )}
@@ -398,7 +399,7 @@ export default function MeetingShow() {
                 <div className="flex items-center gap-3">
                     <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-white overflow-hidden shrink-0">
                         {row.user?.avatar
-                            ? <img src={row.user.avatar} alt={row.user?.name} className="h-full w-full object-cover" onError={(e) => { (e.target as HTMLImageElement).src = getImagePath('avatars/avatar.png'); }} />
+                            ? <AvatarImg src={row.user.avatar} alt={row.user?.name} className="h-full w-full object-cover" />
                             : <span className="text-sm font-semibold">{getInitials(row.user?.name || '')}</span>}
                     </div>
                     <div>
@@ -539,7 +540,7 @@ export default function MeetingShow() {
                 <div className="flex items-center gap-3">
                     <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-white overflow-hidden shrink-0">
                         {row.recorder?.avatar
-                            ? <img src={row.recorder.avatar} alt={row.recorder?.name} className="h-full w-full object-cover" onError={(e) => { (e.target as HTMLImageElement).src = getImagePath('avatars/avatar.png'); }} />
+                            ? <AvatarImg src={row.recorder.avatar} alt={row.recorder?.name} className="h-full w-full object-cover" />
                             : <span className="text-sm font-semibold">{getInitials(row.recorder?.name || '')}</span>}
                     </div>
                     <div>

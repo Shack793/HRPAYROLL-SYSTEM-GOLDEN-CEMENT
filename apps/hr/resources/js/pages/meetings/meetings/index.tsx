@@ -12,6 +12,7 @@ import { Plus, ChevronLeft, ChevronRight, MapPin, Users, Clock, CalendarDays, Ey
 import { format, addDays, subDays, startOfMonth, endOfMonth, eachDayOfInterval, getDay, addMonths, subMonths, isToday, parseISO } from 'date-fns';
 import { getImagePath } from '@/utils/helpers';
 import UserInitials from '@/components/user-initials';
+import AvatarImg from '@/components/avatar-img';
 
 export default function Meetings() {
     const { t } = useTranslation();
@@ -243,7 +244,7 @@ export default function Meetings() {
                             {/* Organizer avatar — hidden on xs */}
                             <div className="hidden sm:block shrink-0 mt-0.5">
                                 {meeting.organizer?.avatar ? (
-                                    <img src={meeting.organizer.avatar} alt={meeting.organizer.name} className="h-9 w-9 rounded-full object-cover" onError={(e) => { (e.target as HTMLImageElement).src = getImagePath('avatars/avatar.png'); }} />
+                                    <AvatarImg src={meeting.organizer.avatar} alt={meeting.organizer.name} className="h-9 w-9 rounded-full object-cover" />
                                 ) : (
                                     <div className={`h-9 w-9 rounded-full flex items-center justify-center text-white text-xs font-bold ${avatarColor(meeting.organizer?.name ?? '')}`}>
                                         {initials(meeting.organizer?.name ?? '')}
@@ -299,7 +300,7 @@ export default function Meetings() {
                                             <TooltipProvider key={a.id}><Tooltip><TooltipTrigger asChild>
                                                 <div className="-ml-1.5 first:ml-0 h-6 w-6 rounded-full ring-2 ring-white dark:ring-gray-900 overflow-hidden shrink-0 cursor-default" style={{ zIndex: 10 - i }}>
                                                     {a.user?.avatar ? (
-                                                        <img src={a.user.avatar} alt={a.user?.name} className="h-full w-full object-cover" onError={(e) => { (e.target as HTMLImageElement).src = getImagePath('avatars/avatar.png'); }} />
+                                                        <AvatarImg src={a.user.avatar} alt={a.user?.name} className="h-full w-full object-cover" />
                                                     ) : (
                                                         <UserInitials name={a.user?.name || ''}/>
                                                     )}

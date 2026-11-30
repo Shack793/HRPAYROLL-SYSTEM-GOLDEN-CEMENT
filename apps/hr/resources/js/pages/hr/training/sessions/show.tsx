@@ -17,6 +17,7 @@ import { toast } from '@/components/custom-toast';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useInitials } from '@/hooks/use-initials';
 import { getImagePath } from '@/utils/helpers';
+import AvatarImg from '@/components/avatar-img';
 
 export default function TrainingSessionShow() {
   const { t } = useTranslation();
@@ -389,7 +390,7 @@ export default function TrainingSessionShow() {
                     <div key={trainer.id} className="flex items-center space-x-3">
                       <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-white overflow-hidden shrink-0">
                         {trainer.avatar ? (
-                          <img src={trainer.avatar} alt={trainer.name} className="h-full w-full object-cover" />
+                          <AvatarImg src={trainer.avatar} alt={trainer.name} className="h-full w-full object-cover" />
                         ) : (
                           getInitials(trainer.name || '')
                         )}

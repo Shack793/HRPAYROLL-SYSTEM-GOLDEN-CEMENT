@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { useInitials } from '@/hooks/use-initials';
 import { Pagination } from '@/components/ui/pagination';
 import { SearchAndFilterBar } from '@/components/ui/search-and-filter-bar';
+import AvatarImg from '@/components/avatar-img';
 
 export default function Payslips() {
   const { t } = useTranslation();
@@ -159,7 +160,7 @@ export default function Payslips() {
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-white overflow-hidden shrink-0">
             {row.employee?.avatar
-              ? <img src={row.employee.avatar} alt={row.employee?.name} className="h-full w-full object-cover" />
+              ? <AvatarImg src={row.employee.avatar} alt={row.employee?.name} className="h-full w-full object-cover" />
               : getInitials(row.employee?.name || '')}
           </div>
           <div>
@@ -434,7 +435,7 @@ export default function Payslips() {
               <div className="flex items-center gap-3 p-3 rounded-lg bg-surface-2 dark:bg-muted">
                 <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-white overflow-hidden shrink-0">
                   {viewingPayslip.employee?.avatar
-                    ? <img src={viewingPayslip.employee.avatar} alt={viewingPayslip.employee?.name} className="h-full w-full object-cover" />
+                    ? <AvatarImg src={viewingPayslip.employee.avatar} alt={viewingPayslip.employee?.name} className="h-full w-full object-cover" />
                     : getInitials(viewingPayslip.employee?.name || '')}
                 </div>
                 <div className="min-w-0">

@@ -11,6 +11,7 @@ import { SearchAndFilterBar } from '@/components/ui/search-and-filter-bar';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ArrowLeft, User, Mail, Building, Globe, Clock, Monitor, Settings, Smartphone, Wifi, MapPin } from 'lucide-react';
 import UserInitials from '@/components/user-initials';
+import AvatarImg from '@/components/avatar-img';
 
 export default function LoginHistory() {
   const { t } = useTranslation();
@@ -129,7 +130,7 @@ export default function LoginHistory() {
       render: (_, row) => (
         <div className="flex items-center gap-3">
           {row.avatar ?
-            <img src={row.avatar} alt={row.name} className="w-10 h-10 rounded-full object-cover" /> :
+            <AvatarImg src={row.avatar} alt={row.name} className="w-10 h-10 rounded-full object-cover" /> :
             <UserInitials name={`${row.name}`} />
           }
           <div>

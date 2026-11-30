@@ -17,6 +17,7 @@ import { SearchAndFilterBar } from '@/components/ui/search-and-filter-bar';
 import { CrudFormModal } from '@/components/CrudFormModal';
 import { getImagePath } from '@/utils/helpers';
 import { ImportModal } from '@/components/ImportModal';
+import AvatarImg from '@/components/avatar-img';
 
 export default function Employees() {
   const { t } = useTranslation();
@@ -305,7 +306,7 @@ export default function Employees() {
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-white overflow-hidden">
               {row.avatar ? (
-                <img src={row.avatar} alt={row.name} className="h-full w-full object-cover" />
+                <AvatarImg src={row.avatar} alt={row.name} className="h-full w-full object-cover" />
               ) : (
                 getInitials(row.name)
               )}

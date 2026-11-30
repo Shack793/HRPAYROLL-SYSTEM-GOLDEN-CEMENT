@@ -22,6 +22,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import View from './view';
+import AvatarImg from '@/components/avatar-img';
 
 const MONTH_NAMES = [
   'January','February','March','April','May','June',
@@ -487,7 +488,7 @@ return (
                         <div className="flex items-center gap-3">
                           <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-primary font-semibold text-sm overflow-hidden shrink-0">
                             {emp?.avatar
-                              ? <img src={emp.avatar} alt={emp.name} className="h-full w-full object-cover rounded-full" />
+                              ? <AvatarImg src={emp.avatar} alt={emp.name} className="h-full w-full object-cover rounded-full" />
                               : getInitials(emp?.name || '')
                             }
                           </div>

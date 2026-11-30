@@ -18,6 +18,7 @@ import { hasPermission } from '@/utils/authorization';
 import { toast } from '@/components/custom-toast';
 import { getImagePath } from '@/utils/helpers';
 import { getCompanyId } from '@/utils/helpers';
+import AvatarImg from '@/components/avatar-img';
 
 
 export function AppSidebar() {
@@ -500,7 +501,7 @@ export function AppSidebar() {
                                 >
                                     <div className="relative shrink-0">
                                         {auth.user?.avatar ? (
-                                            <img src={auth.user.avatar} alt={auth.user.name} className="h-9 w-9 rounded-full object-cover" />
+                                            <AvatarImg src={auth.user.avatar} alt={auth.user.name} className="h-9 w-9 rounded-full object-cover" />
                                         ) : (
                                             <div className="h-9 w-9 rounded-full bg-primary flex items-center justify-center text-white text-sm font-semibold line-clamp-1">
                                                 {auth.user?.name?.charAt(0).toUpperCase()}
@@ -565,7 +566,7 @@ export function AppSidebar() {
                         >
                             <div className="shrink-0">
                                 {auth.user?.avatar ? (
-                                    <img src={auth.user.avatar} alt={auth.user.name} className="h-8 w-8 rounded-full object-cover" />
+                                    <AvatarImg src={auth.user.avatar} alt={auth.user.name} className="h-8 w-8 rounded-full object-cover" />
                                 ) : (
                                     <div className="h-8 w-8 rounded-full bg-primary flex items-center justify-center text-white text-sm font-semibold">
                                         {auth.user?.name?.charAt(0).toUpperCase()}

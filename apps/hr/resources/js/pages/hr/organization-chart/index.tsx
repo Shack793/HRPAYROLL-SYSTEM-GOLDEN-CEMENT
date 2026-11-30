@@ -4,6 +4,7 @@ import { usePage } from '@inertiajs/react';
 import { useTranslation } from 'react-i18next';
 import { Users, ChevronUp } from 'lucide-react';
 import { useInitials } from '@/hooks/use-initials';
+import AvatarImg from '@/components/avatar-img';
 
 interface Employee {
     id: number;
@@ -56,7 +57,7 @@ function NodeCard({ node, isRoot = false }: { node: Employee; isRoot?: boolean }
                         color: 'white', fontWeight: 700, fontSize: '16px',
                     }}>
                         {node.avatar
-                            ? <img src={node.avatar} alt={node.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                            ? <AvatarImg src={node.avatar} alt={node.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                             : getInitials(node.name)
                         }
                     </div>

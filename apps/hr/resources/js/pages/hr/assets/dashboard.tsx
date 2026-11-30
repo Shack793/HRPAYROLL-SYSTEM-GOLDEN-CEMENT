@@ -8,6 +8,7 @@ import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip as RechartsTo
 import { useState, useEffect } from 'react';
 import { getImagePath } from '@/utils/helpers';
 import { CrudTable } from '@/components/CrudTable';
+import AvatarImg from '@/components/avatar-img';
 
 export default function AssetDashboard() {
     const { t } = useTranslation();
@@ -364,7 +365,7 @@ export default function AssetDashboard() {
                                     <div key={assignment.id} className="flex items-center justify-between group">
                                         <div className="flex items-center gap-3">
                                             <div className="h-9 w-9 rounded-full bg-primary/10 text-primary flex items-center justify-center font-semibold text-sm shrink-0">
-                                                <img src={assignment.employee.avatar} alt={assignment.employee.name} className="h-9 w-9 rounded-full" />
+                                                <AvatarImg src={assignment.employee.avatar} alt={assignment.employee.name} className="h-9 w-9 rounded-full" />
                                             </div>
                                             <div>
                                                 <p className="text-sm font-medium text-foreground dark:text-foreground">{assignment.employee?.name}</p>

@@ -12,6 +12,7 @@ import { useInitials } from '@/hooks/use-initials';
 import { useTranslation } from 'react-i18next';
 import { Edit, Trash2, Download, FileText, Calendar, Phone, Mail, MapPin, Building, Briefcase, CreditCard, User, Lock, Unlock, ArrowLeft, Check, X, ChevronDown, Eye } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import AvatarImg from '@/components/avatar-img';
 
 export default function EmployeeShow() {
   const { t } = useTranslation();
@@ -168,7 +169,7 @@ export default function EmployeeShow() {
             <div className="flex flex-col items-center">
               <div className="h-24 w-24 sm:h-32 sm:w-32 rounded-full bg-primary text-white flex items-center justify-center text-2xl sm:text-3xl font-bold mb-4 overflow-hidden">
                 {employee.avatar ? (
-                  <img src={employee.avatar} alt={employee.name} className="h-full w-full object-cover" />
+                  <AvatarImg src={employee.avatar} alt={employee.name} className="h-full w-full object-cover" />
                 ) : (
                   getInitials(employee.name)
                 )}

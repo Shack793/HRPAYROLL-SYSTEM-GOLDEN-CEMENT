@@ -12,6 +12,7 @@ import { useInitials } from '@/hooks/use-initials';
 import { Info, RefreshCw, History, X } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import AvatarImg from '@/components/avatar-img';
 
 export default function LeaveBalances() {
   const { t } = useTranslation();
@@ -221,7 +222,7 @@ export default function LeaveBalances() {
               <div className="flex items-center gap-3 mb-3">
                 <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-primary/10 text-primary font-bold overflow-hidden shrink-0">
                   {emp.avatar
-                    ? <img src={emp.avatar} alt={emp.name} className="h-full w-full object-cover rounded-lg" />
+                    ? <AvatarImg src={emp.avatar} alt={emp.name} className="h-full w-full object-cover rounded-lg" />
                     : getInitials(emp.name || '')}
                 </div>
                 <div className="flex-1 min-w-0">

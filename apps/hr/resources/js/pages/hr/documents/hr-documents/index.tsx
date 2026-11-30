@@ -17,6 +17,7 @@ import { format } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Badge } from '@/components/ui/badge';
+import AvatarImg from '@/components/avatar-img';
 
 export default function HrDocuments() {
   const { t } = useTranslation();
@@ -532,7 +533,7 @@ export default function HrDocuments() {
                   <div className="flex items-center justify-between pt-2 border-t border-border dark:border-border mt-auto">
                     <div className="flex items-center gap-1.5">
                       {document.uploader?.avatar ? (
-                        <img src={document.uploader.avatar} alt={document.uploader.name} className="h-7 w-7 rounded-full object-cover" />
+                        <AvatarImg src={document.uploader.avatar} alt={document.uploader.name} className="h-7 w-7 rounded-full object-cover" />
                       ) : (
                         <div className="h-7 w-7 rounded-full bg-primary flex items-center justify-center text-white text-xs font-bold">
                           {document.uploader?.name?.charAt(0)?.toUpperCase() || 'U'}

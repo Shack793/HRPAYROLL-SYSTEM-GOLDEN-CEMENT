@@ -20,6 +20,7 @@ import {
 import { hasPermission } from '@/utils/authorization';
 import UserInitials from '@/components/user-initials';
 import { getImagePath } from '@/utils/helpers';
+import AvatarImg from '@/components/avatar-img';
 
 interface CompanyDashboardData {
   stats: {
@@ -490,7 +491,7 @@ console.log(navigator.clipboard);
                         <div key={emp.id} className="flex items-center gap-3 px-5 py-3.5 hover:bg-muted/50 dark:hover:bg-muted/60 transition-colors duration-150">
                           <div className="shrink-0">
                             {emp.avatar ?
-                              <img src={emp.avatar} alt={emp.name} className="h-10 w-10 rounded-full object-cover" onError={(e) => { (e.target as HTMLImageElement).src = getImagePath('avatars/avatar.png'); }} />
+                              <AvatarImg src={emp.avatar} alt={emp.name} className="h-10 w-10 rounded-full object-cover" />
                               : <UserInitials name={emp?.name || 'E'} />
                             }
                           </div>
@@ -549,7 +550,7 @@ console.log(navigator.clipboard);
                         <div key={emp.id} className="flex items-center gap-3 px-5 py-3.5 hover:bg-muted/50 dark:hover:bg-muted/60 transition-colors duration-150">
                           <div className="shrink-0">
                             {emp.avatar ?
-                              <img src={emp.avatar} alt={emp.name} className="h-10 w-10 rounded-full object-cover" onError={(e) => { (e.target as HTMLImageElement).src = getImagePath('avatars/avatar.png'); }} />
+                              <AvatarImg src={emp.avatar} alt={emp.name} className="h-10 w-10 rounded-full object-cover" />
                               : <UserInitials name={emp.name} />
                             }
                           </div>

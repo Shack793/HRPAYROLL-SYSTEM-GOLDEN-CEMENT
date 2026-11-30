@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { LogOut, User, Calendar, Clock, FileText, Eye } from 'lucide-react';
 import { useInitials } from '@/hooks/use-initials';
 import { getImagePath } from '@/utils/helpers';
+import AvatarImg from '@/components/avatar-img';
 interface ViewResignationProps {
     resignation: any;
 }
@@ -33,7 +34,7 @@ export default function View({ resignation }: ViewResignationProps) {
                     <div className="flex items-center gap-3">
                         <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-white overflow-hidden shrink-0">
                             {resignation.employee?.avatar ? (
-                                <img src={resignation.employee.avatar} alt={resignation.employee?.name} className="h-full w-full object-cover" />
+                                <AvatarImg src={resignation.employee.avatar} alt={resignation.employee?.name} className="h-full w-full object-cover" />
                             ) : (
                                 getInitials(resignation.employee?.name || '')
                             )}

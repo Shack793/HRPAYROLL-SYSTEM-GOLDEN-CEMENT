@@ -14,6 +14,7 @@ import View from './view';
 import { Plus, User, Calendar, CheckCircle, XCircle, Clock, AlertCircle } from 'lucide-react';
 import { format } from 'date-fns';
 import { useInitials } from '@/hooks/use-initials';
+import AvatarImg from '@/components/avatar-img';
 
 export default function MeetingAttendees() {
   const { t } = useTranslation();
@@ -341,7 +342,7 @@ export default function MeetingAttendees() {
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-white overflow-hidden shrink-0">
             {row.user?.avatar ? (
-              <img src={row.user.avatar} alt={row.user?.name} className="h-full w-full object-cover" />
+              <AvatarImg src={row.user.avatar} alt={row.user?.name} className="h-full w-full object-cover" />
             ) : (
               getInitials(row.user?.name || '')
             )}

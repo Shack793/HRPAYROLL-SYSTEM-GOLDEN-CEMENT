@@ -8,6 +8,7 @@ import { CrudDeleteModal } from '@/components/CrudDeleteModal';
 import { useState } from 'react';
 import { useBrand } from '@/contexts/BrandContext';
 import { THEME_COLORS } from '@/hooks/use-appearance';
+import AvatarImg from '@/components/avatar-img';
 
 export default function PayrollRunShow() {
   const { t } = useTranslation();
@@ -256,7 +257,7 @@ export default function PayrollRunShow() {
                       <div className="flex items-center gap-3 min-w-0 flex-1">
                         <div className="flex-shrink-0 w-10 h-10 rounded-full overflow-hidden flex items-center justify-center text-white text-sm font-bold" style={{ backgroundColor: primaryColor }}>
                           {entry.employee?.avatar ? (
-                            <img src={entry.employee.avatar} alt={entry.employee?.name} className="h-full w-full object-cover" />
+                            <AvatarImg src={entry.employee.avatar} alt={entry.employee?.name} className="h-full w-full object-cover" />
                           ) : (
                             entry.employee?.name?.charAt(0).toUpperCase() || '?'
                           )}
