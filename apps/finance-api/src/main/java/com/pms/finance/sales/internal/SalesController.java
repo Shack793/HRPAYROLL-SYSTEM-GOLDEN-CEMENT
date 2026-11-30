@@ -242,6 +242,20 @@ public class SalesController {
         return orders.assignTrucks(id, in);
     }
 
+    @Operation(summary = "Send a confirmed order for loading: the gate lets its trucks in from now on")
+    @PostMapping("/orders/{id}/send-for-loading")
+    @PreAuthorize("hasAuthority('PERM_SALES_ORDERS')")
+    public OrderView sendForLoading(@PathVariable UUID id, @RequestBody(required = false) Note in) {
+        return orders.sendForLoading(id, in == null ? null : in.note());
+    }
+
+    @Operation(summary = "Mark an order loaded: its trucks leave for delivery, are billed, and the distributor is asked to confirm receipt")
+    @PostMapping("/orders/{id}/mark-loaded")
+    @PreAuthorize("hasAuthority('PERM_SALES_ORDERS')")
+    public OrderView markLoaded(@PathVariable UUID id, @RequestBody(required = false) Note in) {
+        return loading.markLoaded(id, in == null ? null : in.note());
+    }
+
     @GetMapping("/orders/{id}/pdf")
     public ResponseEntity<byte[]> orderPdf(@PathVariable UUID id) {
         reads.detail(id);
@@ -268,7 +282,7 @@ public class SalesController {
         return loading.reweigh(id, in.note());
     }
 
-    @Operation(summary = "Orders waiting for the sales manager, oldest first, with the checks for each")
+    @Operation(summary = "Orders waiting for the sales manager, newest first, with the checks for each")
     @GetMapping("/approvals")
     public List<OrderReads.QueueItem> approvals() {
         return reads.queue();
@@ -412,8 +426,8 @@ public class SalesController {
 
     @PostMapping("/payment-notices/{id}")
     @PreAuthorize("hasAuthority('PERM_RECEIPTS_RECORD')")
-    public Map<String, Object> markNotice(@PathVariable UUID id, @RequestBody NoticeStatus in) {
-        return distributors.markNotice(id, in.status());
+    public Map<String, Object> markNotice(@PathVariable UUID id, @RequestBody OrderPaymentVerification.Decision in) {
+        return distributors.markNotice(id, in);
     }
 
     @GetMapping("/payment-notices/{id}/slip")

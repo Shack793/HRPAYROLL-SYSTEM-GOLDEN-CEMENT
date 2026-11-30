@@ -85,7 +85,7 @@ public class CreditControlService implements CreditControlApi, ApprovalHandler {
         if (holds > 0) {
             reasons.add("ON_HOLD");
         }
-        if (c.prepaid() || c.cash()) {
+        if (c.prepaid() || c.cash() || r.prepayment()) {
             BigDecimal deposits = receivables.depositBalance(c.id());
             exposure = reserved;
             available = deposits.subtract(reserved);
@@ -113,7 +113,7 @@ public class CreditControlService implements CreditControlApi, ApprovalHandler {
         } else if (reasons.isEmpty()) {
             decision = "APPROVED";
         } else {
-            overrideId = usableOverride(c.id(), r.orderRef(), amount);
+            overrideId = r.prepayment() ? null : usableOverride(c.id(), r.orderRef(), amount);
             if (overrideId != null) {
                 decision = "APPROVED";
                 reasons.add("OVERRIDE_APPLIED");

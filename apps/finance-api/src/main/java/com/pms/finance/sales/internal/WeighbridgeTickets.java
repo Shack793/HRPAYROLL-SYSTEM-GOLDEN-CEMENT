@@ -13,8 +13,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional
 public class WeighbridgeTickets {
- private final JdbcClient db;private final Json json;private final LoadingService loading;private final com.pms.finance.platform.audit.AuditService audit;
- public WeighbridgeTickets(JdbcClient db,Json json,LoadingService loading,com.pms.finance.platform.audit.AuditService audit){this.db=db;this.json=json;this.loading=loading;this.audit=audit;}
+ private final JdbcClient db;private final Json json;private final LoadingService loading;private final OrderService orders;private final com.pms.finance.platform.audit.AuditService audit;
+ public WeighbridgeTickets(JdbcClient db,Json json,LoadingService loading,OrderService orders,com.pms.finance.platform.audit.AuditService audit){this.db=db;this.json=json;this.loading=loading;this.orders=orders;this.audit=audit;}
  public record Intake(String phase,String loadingSlipRef,Map<String,Object> ticket){}
  public record Result(UUID id,String source,String ticketNo,String status,String message,String slipRef,UUID slipId,boolean duplicate,Map<String,Object> ticket,Map<String,Object> latestTicket,String currentSlipStatus){}
  private record Stored(UUID id,String source,String ticketNo,String payload,String fingerprint,String slipRef,String phase,String status,String message,UUID slipId,String latestPayload,String latestFingerprint){}
@@ -76,7 +76,12 @@ public class WeighbridgeTickets {
   if(slip.vehicleReg()!=null&&!norm(slip.vehicleReg()).equals(norm(vehicle)))return status(row,"REVIEW_REQUIRED","Truck registration does not match the loading slip.",null);
   if(slip.tareKg()!=null&&slip.tareKg().subtract(tare).abs().compareTo(new BigDecimal("1.0"))>0)return status(row,"REVIEW_REQUIRED","Tare differs from the recorded empty weighing.",null);
   if(!Set.of("ISSUED","WEIGHED_IN","LOADED").contains(slip.status()))return status(row,"REVIEW_REQUIRED","Loading slip is not open for weighing.",null);
-  if("ISSUED".equals(slip.status()))loading.weighedIn(row.slipRef(),new LoadingService.WeighIn(vehicle,tare,row.ticketNo(),null));
+  if("ISSUED".equals(slip.status())){
+   // Sales releases an order to the plant; until then the ticket waits and can be retried.
+   var order=orders.get(slip.orderId());
+   if("CONFIRMED".equals(order.status()))return status(row,"AWAITING_RELEASE","Order "+order.orderNo()+" hasn't been sent for loading yet. Retry this ticket once sales sends it.",slip.id());
+   loading.weighedIn(row.slipRef(),new LoadingService.WeighIn(vehicle,tare,row.ticketNo(),null));
+  }
   if("WEIGHED_IN".equals(row.phase()))return status(row,"WEIGHED_IN","Empty weighing recorded.",slip.id());
   boolean required=db.sql("SELECT require_loader_confirmation FROM sales.weighbridge_site_policy WHERE id=true").query(Boolean.class).single();
   slip=loading.find(row.slipRef());
@@ -99,7 +104,7 @@ public class WeighbridgeTickets {
  }
  public Result link(String source,String ticket,String ref){Stored row=load(source,ticket,true);if(!"CEMENT_DISPATCH".equals(text(json.readMap(row.payload()),"movement_type")))throw new BusinessRuleException("MOVEMENT_TYPE","Only explicitly classified cement dispatch tickets may link to sales slips.");if(Set.of("DISPATCHED","HELD","CORRECTION_REQUIRED").contains(row.status()))throw new BusinessRuleException("ALREADY_PROCESSED","Processed tickets require the controlled correction workflow.");if(ref==null||ref.isBlank()||ref.length()>150)throw new BusinessRuleException("SLIP_REF","Send a loading-slip reference.");db.sql("UPDATE sales.weighbridge_tickets SET slip_ref=:r,updated_at=now() WHERE id=:id").param("r",ref.trim()).param("id",row.id()).update();return result(load(source,ticket,false),false);}
  public Result get(String source,String ticket,boolean service){if(service)source(source,false);return result(load(source,ticket,false),false);}
- public List<Map<String,Object>> list(String source,String status,boolean service){if(service)source(source,false);return db.sql("SELECT id,source,ticket_no,slip_ref,phase,status,message,slip_id,received_at,updated_at,payload->>'gh_truck_no' AS vehicle,payload->>'tare' AS tare_kg,payload->>'gross' AS gross_kg,payload->>'net' AS net_kg,payload->>'date' AS weighed_at FROM sales.weighbridge_tickets WHERE source=:s AND (CAST(:status AS text) IS NULL OR status=:status) ORDER BY updated_at DESC LIMIT 100").param("s",source).param("status",status).query().listOfRows();}
+ public List<Map<String,Object>> list(String source,String status,boolean service){if(service)source(source,false);return db.sql("SELECT id,source,ticket_no,slip_ref,phase,status,message,slip_id,received_at,updated_at,payload->>'gh_truck_no' AS vehicle,payload->>'tare' AS tare_kg,payload->>'gross' AS gross_kg,payload->>'net' AS net_kg,payload->>'date' AS weighed_at FROM sales.weighbridge_tickets WHERE source=:s AND (CAST(:status AS text) IS NULL OR status=:status) ORDER BY received_at DESC, id DESC LIMIT 100").param("s",source).param("status",status).query().listOfRows();}
  private Stored load(String s,String t,boolean lock){return db.sql("SELECT id,source,ticket_no,payload::text,fingerprint,slip_ref,phase,status,message,slip_id,latest_payload::text AS latest_payload,latest_fingerprint FROM sales.weighbridge_tickets WHERE source=:s AND ticket_no=:t"+(lock?" FOR UPDATE":"")).param("s",s).param("t",t).query(Stored.class).optional().orElseThrow(()->NotFoundException.of("Weighbridge ticket",t));}
  private Result status(Stored r,String status,String message,UUID slip){db.sql("UPDATE sales.weighbridge_tickets SET status=:status,message=:message,slip_id=coalesce(:slip,slip_id),updated_at=now() WHERE id=:id").param("status",status).param("message",message).param("slip",slip).param("id",r.id()).update();return result(load(r.source(),r.ticketNo(),false),false);}
  private Result result(Stored r,boolean duplicate){return new Result(r.id(),r.source(),r.ticketNo(),r.status(),r.message(),r.slipRef(),r.slipId(),duplicate,json.readMap(r.payload()),r.latestPayload()==null?null:json.readMap(r.latestPayload()),r.slipId()==null?null:db.sql("SELECT status FROM sales.loading_slips WHERE id=:id").param("id",r.slipId()).query(String.class).optional().orElse(null));}

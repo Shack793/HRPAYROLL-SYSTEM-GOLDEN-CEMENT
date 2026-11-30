@@ -41,6 +41,7 @@ class SalesJobs {
     private final JdbcClient jdbc;
     private final OrderService orders;
     private final BillingApi billing;
+    private final com.pms.finance.receivables.ReceivablesApi receipts;
     private final SettingsService settings;
     private final NotificationsApi notifications;
     private final SalesNotices notices;
@@ -48,10 +49,11 @@ class SalesJobs {
     private final TransactionTemplate tx;
 
     SalesJobs(JdbcClient jdbc, OrderService orders, BillingApi billing, SettingsService settings, NotificationsApi notifications,
-              SalesNotices notices, FinanceProperties properties, PlatformTransactionManager txManager) {
+              SalesNotices notices, FinanceProperties properties, PlatformTransactionManager txManager, com.pms.finance.receivables.ReceivablesApi receipts) {
         this.jdbc = jdbc;
         this.orders = orders;
         this.billing = billing;
+        this.receipts=receipts;
         this.settings = settings;
         this.notifications = notifications;
         this.notices = notices;
@@ -62,6 +64,23 @@ class SalesJobs {
     }
 
     /* ------------------------------------------------------------ money arrived: try held orders again */
+
+    /** Account customers choosing bank/MoMo prepayment also settle their dispatched loads from cleared deposits. */
+    @ApplicationModuleListener
+    void prepaidAccountInvoice(BillingEvents.InvoiceIssued e){
+        if(!"ACCOUNT".equals(e.accountType()))return;
+        var invoice=billing.snapshot(e.invoiceId());
+        BigDecimal eligible=BigDecimal.ZERO;
+        for(var line:invoice.lines()){
+            if(line.sourceRef()!=null&&jdbc.sql("SELECT count(*) FROM sales.loading_slips s JOIN sales.orders o ON o.id=s.order_id WHERE s.slip_no=:ref AND o.customer_id=:c AND o.payment_method<>'CREDIT'").param("ref",line.sourceRef()).param("c",e.customerId()).query(Long.class).single()>0)
+                eligible=eligible.add(line.net()).add(line.tax());
+        }
+        BigDecimal take=eligible.subtract(invoice.header().paidTotal()).max(BigDecimal.ZERO).min(invoice.header().balance()).min(receipts.depositBalance(e.customerId()));
+        if(take.signum()>0){
+            BigDecimal amount=take;
+            CurrentUserProvider.runAs(ACTOR,()->receipts.applyDeposits(e.customerId(),List.of(new com.pms.finance.receivables.ReceivablesApi.Allocation(e.invoiceId(),amount))));
+        }
+    }
 
     @ApplicationModuleListener
     void receipt(ReceivablesEvents.ReceiptPosted e) {

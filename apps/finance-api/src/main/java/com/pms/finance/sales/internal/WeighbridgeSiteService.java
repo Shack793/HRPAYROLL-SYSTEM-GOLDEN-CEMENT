@@ -216,7 +216,7 @@ public class WeighbridgeSiteService {
         out.put("events",db.sql("SELECT id,event_key,payload::text AS payload,status,message,approved_by,approval_reason,received_at FROM sales.weighbridge_trip_events WHERE trip_id=:t ORDER BY received_at,id").param("t",out.get("id")).query().listOfRows());
         @SuppressWarnings("unchecked") var events=(List<Map<String,Object>>)out.get("events");
         events.forEach(e->e.put("payload",json.readMap((String)e.get("payload"))));
-        out.put("receiptLedger",db.sql("SELECT * FROM sales.weighbridge_receipt_ledger WHERE trip_id=:t ORDER BY created_at,id").param("t",out.get("id")).query().listOfRows());
+        out.put("receiptLedger",db.sql("SELECT * FROM sales.weighbridge_receipt_ledger WHERE trip_id=:t ORDER BY created_at DESC,id DESC").param("t",out.get("id")).query().listOfRows());
         out.put("confirmedReceiptKg",db.sql("SELECT coalesce(sum(quantity_kg),0) FROM sales.weighbridge_receipt_ledger WHERE trip_id=:t").param("t",out.get("id")).query(BigDecimal.class).single());
         out.put("tareDifferenceAlert",tareAlert(out));
         out.put("supplierDifferenceKg",out.get("net_kg")==null||out.get("supplier_net_kg")==null?null:decimal(out,"net_kg").subtract(decimal(out,"supplier_net_kg")));

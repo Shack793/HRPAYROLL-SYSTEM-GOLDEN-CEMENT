@@ -191,7 +191,7 @@ public class PayablesService implements PayablesApi {
                        EXISTS (SELECT 1 FROM payables.bill_lines bl JOIN payables.bills b ON b.id = bl.bill_id
                                WHERE bl.grn_no = g.grn_no AND b.status NOT IN ('REJECTED','VOID')) AS billed
                 FROM payables.goods_received g JOIN payables.suppliers s ON s.id = g.supplier_id
-                WHERE (CAST(:s AS uuid) IS NULL OR g.supplier_id = :s) ORDER BY g.received_on DESC LIMIT 200
+                WHERE (CAST(:s AS uuid) IS NULL OR g.supplier_id = :s) ORDER BY g.created_at DESC, g.id DESC LIMIT 200
                 """).param("s", supplierId).query().listOfRows();
     }
 
@@ -602,7 +602,7 @@ public class PayablesService implements PayablesApi {
                 FROM payables.bills b JOIN payables.suppliers s ON s.id = b.supplier_id
                 WHERE (CAST(:st AS text) IS NULL OR b.status = :st) AND (CAST(:s AS uuid) IS NULL OR b.supplier_id = :s)
                   AND (NOT :due OR (b.status IN ('POSTED','PART_PAID') AND b.due_date <= :today + 7))
-                ORDER BY b.created_at DESC LIMIT 300
+                ORDER BY b.created_at DESC, b.id DESC LIMIT 300
                 """).param("today", clock.today()).param("st", status).param("s", supplierId)
                 .param("due", Boolean.TRUE.equals(due)).query().listOfRows();
     }
@@ -613,7 +613,7 @@ public class PayablesService implements PayablesApi {
         out.put("taxes", jdbc.sql("SELECT * FROM payables.bill_taxes WHERE bill_id = :id").param("id", id).query().listOfRows());
         out.put("payments", jdbc.sql("""
                 SELECT i.id, r.run_no, i.amount, i.wht_amount, i.net_amount, i.status, i.payout_ref, i.paid_at
-                FROM payables.payment_run_items i JOIN payables.payment_runs r ON r.id = i.run_id WHERE i.bill_id = :id ORDER BY r.created_at
+                FROM payables.payment_run_items i JOIN payables.payment_runs r ON r.id = i.run_id WHERE i.bill_id = :id ORDER BY r.created_at DESC, r.id DESC
                 """).param("id", id).query().listOfRows());
         return out;
     }
@@ -627,7 +627,7 @@ public class PayablesService implements PayablesApi {
         return jdbc.sql("""
                 SELECT r.*, (SELECT count(*) FROM payables.payment_run_items i WHERE i.run_id = r.id) AS items,
                        (SELECT count(*) FROM payables.payment_run_items i WHERE i.run_id = r.id AND i.status = 'PAID') AS paid_items
-                FROM payables.payment_runs r ORDER BY r.created_at DESC LIMIT 100
+                FROM payables.payment_runs r ORDER BY r.created_at DESC, r.id DESC LIMIT 100
                 """).query().listOfRows();
     }
 

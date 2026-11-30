@@ -112,16 +112,20 @@ public class ReceiptService implements ReceivablesApi, ApprovalHandler {
             }
         }
         if (c.paymentId() != null) {
+            jdbc.sql("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))").param("key","receipt-payment:"+c.paymentId()).query().listOfRows();
             Optional<Map<String, Object>> existing = jdbc.sql("SELECT id, receipt_no FROM receivables.receipts WHERE payment_id = :p")
                     .param("p", c.paymentId()).query().listOfRows().stream().findFirst();
             if (existing.isPresent()) {
                 UUID id = (UUID) existing.get().get("id");
                 Receipt r = receipt(id);
+                if(!customer.id().equals(r.customerId())||!method.equals(r.method())||amount.compareTo(r.amount())!=0||settled.compareTo(r.settledAmount())!=0||!java.util.Objects.equals(reference==null?null:reference.toUpperCase(java.util.Locale.ROOT),r.reference()==null?null:r.reference().trim().toUpperCase(java.util.Locale.ROOT)))
+                    throw new BusinessRuleException("PAYMENT_ID_CONFLICT","This payment ID was already recorded with different customer or payment details.");
                 return new ReceiptResult(id, r.receiptNo(), r.settledAmount(), r.applied(), r.settledAmount().subtract(r.applied()),
                         List.of(), true);
             }
         }
-        if (reference != null && jdbc.sql("SELECT count(*) FROM receivables.receipts WHERE method = :m AND reference = :r AND status = 'POSTED'")
+        if(reference!=null)jdbc.sql("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))").param("key","receipt-reference:"+method+":"+reference.toUpperCase(java.util.Locale.ROOT)).query().listOfRows();
+        if (reference != null && jdbc.sql("SELECT count(*) FROM receivables.receipts WHERE method = :m AND upper(trim(reference)) = upper(:r) AND status = 'POSTED'")
                 .param("m", method).param("r", reference).query(Long.class).single() > 0) {
             throw new BusinessRuleException("DUPLICATE_REFERENCE", "Reference " + reference + " has already been receipted.");
         }

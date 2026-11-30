@@ -63,7 +63,7 @@ public class BillingQueries {
                        c.name AS customer_name, c.code AS customer_code, c.account_type, b.order_ref, b.sku,
                        p.name AS product_name, b.quantity, b.uom, b.tonnes, b.estimated_total, b.price_error, b.status,
                        b.invoice_id, i.invoice_no, b.vehicle, b.weighbridge_ticket, b.received_at
-                """ + from_ + where + " ORDER BY b.delivery_date DESC, b.source_ref, b.line_no LIMIT :limit OFFSET :offset")
+                """ + from_ + where + " ORDER BY b.received_at DESC, b.source_ref DESC, b.line_no, b.id DESC LIMIT :limit OFFSET :offset")
                 .params(args).query(ItemView.class).list();
         return new PageResult<>(items, page == null ? 0 : page, PageResult.limit(size), total);
     }
@@ -135,7 +135,7 @@ public class BillingQueries {
             case "due" -> " ORDER BY i.due_date NULLS LAST, i.invoice_no";
             case "amount" -> " ORDER BY i.total DESC";
             case "balance" -> " ORDER BY (i.total - i.paid_total - i.credited_total - i.written_off_total) DESC";
-            default -> " ORDER BY coalesce(i.issued_at, i.created_at) DESC";
+            default -> " ORDER BY coalesce(i.issued_at, i.created_at) DESC, i.id DESC";
         };
         List<InvoiceRow> items = jdbc.sql(ROW + base + where + order + " LIMIT :limit OFFSET :offset")
                 .params(args).query(InvoiceRow.class).list();
@@ -183,21 +183,21 @@ public class BillingQueries {
         List<Map<String, Object>> allocations = jdbc.sql("""
                 SELECT a.id, a.kind, a.amount, a.created_at, r.id AS receipt_id, r.receipt_no, r.method, r.received_at
                 FROM receivables.allocations a LEFT JOIN receivables.receipts r ON r.id = a.receipt_id
-                WHERE a.invoice_id = :id ORDER BY a.created_at
+                WHERE a.invoice_id = :id ORDER BY a.created_at DESC, a.id DESC
                 """).param("id", id).query().listOfRows();
         List<Map<String, Object>> credits = jdbc.sql("""
                 SELECT id, cn_no, kind, total, reason, status, requested_name, requested_at, decided_name, decided_at
-                FROM receivables.credit_notes WHERE invoice_id = :id ORDER BY requested_at
+                FROM receivables.credit_notes WHERE invoice_id = :id ORDER BY requested_at DESC, id DESC
                 """).param("id", id).query().listOfRows();
         List<Map<String, Object>> writeOffs = jdbc.sql("""
                 SELECT id, write_off_no, amount, reason, status, requested_name, created_at FROM receivables.write_offs
-                WHERE invoice_id = :id ORDER BY created_at
+                WHERE invoice_id = :id ORDER BY created_at DESC, id DESC
                 """).param("id", id).query().listOfRows();
         List<Map<String, Object>> journals = jdbc.sql("""
                 SELECT id, entry_no, entry_date, source_type, memo, total FROM ledger.journal_entries
                 WHERE source_id = :id OR source_id IN (SELECT id FROM receivables.credit_notes WHERE invoice_id = :id)
                    OR source_id IN (SELECT id FROM receivables.write_offs WHERE invoice_id = :id)
-                ORDER BY created_at
+                ORDER BY created_at DESC, id DESC
                 """).param("id", id).query().listOfRows();
         List<Map<String, Object>> docs = jdbc.sql("""
                 SELECT id, doc_type, doc_no, version, sha256, created_at FROM documents.documents WHERE subject_id = :id ORDER BY version DESC

@@ -155,7 +155,8 @@ public class BillingIntake {
         events.publishEvent(new BillingEvents.ItemsReceived(customer.id(), blank(e.orderRef()), e.source().ref(),
                 Amounts.money(estimated), ids));
 
-        boolean autoInvoice = (customer.cash() || customer.prepaid()) && settings.flag(SettingKey.BILLING_AUTO_ISSUE_CASH_PREPAID);
+        boolean prepaidSalesOrder="sales".equals(e.source().module())&&"LOADING_SLIP".equals(e.source().type())&&e.attributes()!=null&&Boolean.TRUE.equals(e.attributes().get("prepaidOrder"));
+        boolean autoInvoice = (customer.cash() || customer.prepaid() || prepaidSalesOrder) && settings.flag(SettingKey.BILLING_AUTO_ISSUE_CASH_PREPAID);
         if (autoInvoice && warnings.isEmpty()) {
             try {
                 InvoiceService.Issued issued = savepoint.execute(s -> {

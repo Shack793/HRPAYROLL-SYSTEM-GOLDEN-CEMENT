@@ -40,3 +40,6 @@ __pycache__/
 # Test-server deploys: generated secrets and realm, never committed
 infra/test-server/.env
 infra/test-server/realm-pms.json
+
+# Throwaway browser scripts
+apps/finance-web/.*.mjs

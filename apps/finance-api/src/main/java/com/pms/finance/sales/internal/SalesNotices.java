@@ -71,7 +71,7 @@ class SalesNotices {
         }
         String officer = officerEmail(o);
         if (officer != null && "PORTAL".equals(o.channel())) {
-            email(officer, o.customerName() + " placed order " + o.orderNo(), body, o, "submitted-officer");
+            email(officer, o.customerName() + " placed order " + o.orderNo(), o.customerName()+" submitted an order. It is with the sales manager.\n\n"+summary(o)+"\nView order: "+link("/sales/orders/"+o.id()), o, "submitted-officer");
         }
         if ("OFFICER".equals(o.channel())) {
             toDistributor(o, "We have placed order " + o.orderNo() + " for you",
@@ -141,6 +141,32 @@ class SalesNotices {
                 + portal(o), "dispatched");
     }
 
+    /* ------------------------------------------------------------ loading */
+
+    /** The order is released to the plant: the distributor and the account phone hear it. */
+    void sentForLoading(OrderView o) {
+        String when = o.scheduledDate() == null ? "" : " on " + DAY.format(o.scheduledDate());
+        String where = o.loadingPoint() == null ? "" : " at loading point " + o.loadingPoint();
+        toDistributor(o, "Order " + o.orderNo() + " is being loaded", "Order " + o.orderNo() + " has been sent for loading" + when + where + ".\n\n"
+                + "Trucks:\n" + trucks(o) + "\nEach driver brings their loading slip (printed or on a phone) to the Tsopoli gate. "
+                + "Your loading slips are here: " + portal(o), "sent-for-loading");
+        sms(o, "Golden Cement: order " + o.orderNo() + " has been sent for loading" + when + where + ". Drivers bring their loading slip to the gate.",
+                "sent-for-loading");
+    }
+
+    /** One line per truck waiting to load. */
+    private String trucks(OrderView o) {
+        StringBuilder b = new StringBuilder();
+        jdbc.sql("""
+                SELECT slip_no, vehicle_reg, driver_name, driver_phone, quantity, uom FROM sales.loading_slips
+                WHERE order_id = :o AND status = 'ISSUED' ORDER BY truck_seq
+                """).param("o", o.id()).query().listOfRows().forEach(r -> b.append("  ").append(r.get("slip_no")).append("  ")
+                .append(r.get("vehicle_reg") == null ? "truck to be named" : r.get("vehicle_reg"))
+                .append(r.get("driver_name") == null ? "" : " · " + r.get("driver_name"))
+                .append(" · ").append(qty((BigDecimal) r.get("quantity"), (String) r.get("uom"))).append('\n'));
+        return b.isEmpty() ? "  (none waiting)\n" : b.toString();
+    }
+
     /** The driver's own copy: slip number, where and when, and the check link the gate scans. */
     void driverSlip(OrderView o, UUID slipId) {
         Map<String, Object> s = jdbc.sql("""
@@ -192,6 +218,19 @@ class SalesNotices {
                         o, "claim-cn:" + claimNo);
             }
         }
+    }
+
+    void paymentReversed(OrderView o,String receiptNo,String reason){
+        String body="Receipt "+receiptNo+" was reversed: "+reason+". Check your order before sending a truck.\n\nOrder: "+portal(o);
+        toDistributor(o,"Payment reversed for "+o.orderNo(),body,"payment-reversed:"+receiptNo);
+        officer(o,"Payment reversed for "+o.orderNo(),body,"payment-reversed:"+receiptNo);
+    }
+
+    void paymentChecked(OrderView o,UUID noticeId,boolean found,BigDecimal amount,String receiptNo,String note){
+        String subject=found?"Payment verified for "+o.orderNo():"Payment needs checking for "+o.orderNo();
+        String body=found?"Accounts verified GHS "+money(amount)+". Receipt "+receiptNo+".\n\n"+("CONFIRMED".equals(o.status())?"Your order is confirmed and loading slips are ready.":"SUBMITTED".equals(o.status())?"Payment is recorded. Your order is awaiting the sales manager's approval.":"Your payment is recorded. "+(o.creditMessage()==null?"Check your order for the next step.":o.creditMessage())):"Accounts could not find the payment.\n\n"+note;
+        toDistributor(o,subject,body+"\n\nView order: "+portal(o),"payment-check:"+noticeId+":"+found);
+        officer(o,subject,body,"payment-check:"+noticeId+":"+found);
     }
 
     void paymentNotice(OrderView o, BigDecimal amount, String method, String reference) {

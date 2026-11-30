@@ -102,6 +102,11 @@ class SalesFlowIntegrationTest {
         assertThat(as(WEIGHBRIDGE,()->weighbridgeTickets.intake(source,empty)).duplicate()).isTrue();
         assertThat(orders.get(order.id()).status()).isEqualTo("CONFIRMED");
         as(MANAGER,()->weighbridgeTickets.link(source,"WB-TEST-1",slip.slipNo()));
+        as(portal,()->orders.assignTrucks(order.id(),List.of(new Sales.TruckAssignment(slip.id(),null,vehicle,"Kofi Asante",null))));
+        assertThat(as(MANAGER,()->weighbridgeTickets.processTicket(source,"WB-TEST-1")).status())
+                .as("the weighbridge waits until sales sends the order for loading").isEqualTo("AWAITING_RELEASE");
+        assertThat(loading.get(slip.id()).status()).isEqualTo("ISSUED");
+        as(MANAGER,()->orders.sendForLoading(order.id(),null));
         assertThat(as(MANAGER,()->weighbridgeTickets.processTicket(source,"WB-TEST-1")).status()).isEqualTo("WEIGHED_IN");
         var full=new com.pms.finance.sales.internal.WeighbridgeTickets.Intake("COMPLETED",null,Map.of("movement_type","CEMENT_DISPATCH","ticket_no","WB-TEST-1","gh_truck_no",vehicle,"tare","15000","gross","45000","net","30000"));
         as(WEIGHBRIDGE,()->weighbridgeTickets.intake(source,full));
@@ -127,6 +132,7 @@ class SalesFlowIntegrationTest {
         Sales.OrderView second=as(portal,()->orders.create(order(c,600,true)));
         as(MANAGER,()->orders.approve(second.id(),null));
         Sales.SlipView secondSlip=loading.forOrder(second.id()).getFirst();
+        clearForLoading(portal,second,"OTHER"+vehicle);
         loading.weighedIn(secondSlip.slipNo(),new LoadingService.WeighIn("OTHER"+vehicle,new BigDecimal("15000"),null,null));
         loading.loaded(secondSlip.slipNo(),new LoadingService.Loaded(new BigDecimal("600"),2,null));
         var held=new com.pms.finance.sales.internal.WeighbridgeTickets.Intake("COMPLETED",secondSlip.slipNo(),Map.of("movement_type","CEMENT_DISPATCH","ticket_no","WB-HELD","gh_truck_no","OTHER"+vehicle,"tare","15000","gross","45500","net","30500"));
@@ -174,8 +180,8 @@ class SalesFlowIntegrationTest {
         CurrentUser portal = portalUser(c);
         CustomerView other = distributor("ACCOUNT");
         CurrentUser otherPortal = portalUser(other);
-        Sales.OrderView mine = as(portal, () -> orders.create(order(c, 600, true)));
-        Sales.OrderView theirs = as(otherPortal, () -> orders.create(order(other, 600, true)));
+        Sales.OrderView mine = as(portal, () -> orders.create(new Sales.OrderInput(c.id(),List.of(new Sales.LineInput("CEM-SALES-50",new BigDecimal("600"))),"PICKUP",null,LocalDate.now(),null,null,true)));
+        Sales.OrderView theirs = as(otherPortal, () -> orders.create(new Sales.OrderInput(other.id(),List.of(new Sales.LineInput("CEM-SALES-50",new BigDecimal("600"))),"PICKUP",null,LocalDate.now(),null,null,true)));
         as(MANAGER, () -> orders.approve(mine.id(), null));
         as(MANAGER, () -> orders.approve(theirs.id(), null));
 
@@ -248,6 +254,17 @@ class SalesFlowIntegrationTest {
 
         as(portal, () -> orders.assignTrucks(o.id(), List.of(
                 new Sales.TruckAssignment(first.id(), null, "gr 4521-22", "Kofi Asante", "+233244000111"))));
+        assertRule(() -> as(MANAGER, () -> orders.sendForLoading(o.id(), null)), "TRUCKS_MISSING");
+        as(portal, () -> orders.assignTrucks(o.id(), List.of(
+                new Sales.TruckAssignment(second.id(), null, "GN 2020-19", "Yaw Mensah", null))));
+        assertRule(() -> as(WEIGHBRIDGE, () -> loading.weighedIn(first.slipNo(), new LoadingService.WeighIn("GR 4521-22", new BigDecimal("15000"), "WB-1", null))),
+                "NOT_SENT_FOR_LOADING");
+        assertThat(loading.gate(first.slipNo()).problems()).anyMatch(p -> p.contains("sent for loading"));
+        assertThat(as(portal, () -> reads.detail(o.id())).can().sendForLoading()).isFalse();
+        assertThat(as(MANAGER, () -> reads.detail(o.id())).can().sendForLoading()).isTrue();
+        as(MANAGER, () -> orders.sendForLoading(o.id(), "Gate told"));
+        assertThat(orders.get(o.id()).status()).isEqualTo("LOADING");
+        assertThat(loading.gate(first.slipNo()).problems()).noneMatch(p -> p.contains("loading"));
         assertRule(() -> as(WEIGHBRIDGE, () -> loading.weighedIn(first.slipNo(), new LoadingService.WeighIn("AS 1111-20", new BigDecimal("15000"), "WB-1", null))),
                 "VEHICLE_MISMATCH");
 
@@ -282,7 +299,60 @@ class SalesFlowIntegrationTest {
         assertThat(as(portal, () -> distributors.claimPhotos(claim.id()))).hasSize(1);
         assertThat(as(portal, () -> distributors.claims(null))).anyMatch(k -> k.id().equals(claim.id()) && k.status().equals("OPEN"));
         assertThat(as(portal, () -> reads.detail(o.id())).events()).extracting(Sales.EventView::kind)
-                .contains("CREATED", "SUBMITTED", "APPROVED", "CONFIRMED", "LOADING", "TRUCK_HELD", "TRUCK_RELEASED", "DISPATCHED", "DELIVERED");
+                .contains("CREATED", "SUBMITTED", "APPROVED", "CONFIRMED", "SENT_FOR_LOADING", "WEIGHED_IN", "TRUCK_HELD", "TRUCK_RELEASED", "DISPATCHED", "DELIVERED");
+    }
+
+    @Test
+    void theOfficerSendsForLoadingMarksItLoadedAndTheDistributorConfirmsReceipt() {
+        CustomerView c = distributor("ACCOUNT");
+        CurrentUser portal = portalUser(c);
+        assign(c, OFFICER);
+        Sales.OrderView o = as(OFFICER, () -> orders.create(order(c, 1200, true)));
+        assertThat(as(MANAGER, () -> orders.approve(o.id(), null)).order().status()).isEqualTo("CONFIRMED");
+        List<Sales.SlipView> slips = loading.forOrder(o.id());
+
+        // Every truck is named before the order goes to the plant.
+        assertThat(as(OFFICER, () -> reads.detail(o.id())).can().sendForLoading()).isTrue();
+        assertRule(() -> as(OFFICER, () -> orders.sendForLoading(o.id(), null)), "TRUCKS_MISSING");
+        as(OFFICER, () -> orders.assignTrucks(o.id(), List.of(
+                new Sales.TruckAssignment(slips.get(0).id(), null, "GE 7001-24", "Kwame Ofori", null),
+                new Sales.TruckAssignment(slips.get(1).id(), null, "GE 7002-24", "Yaw Boakye", null))));
+        assertRule(() -> as(OTHER_OFFICER, () -> orders.sendForLoading(o.id(), null)), "NOT_YOUR_DISTRIBUTOR");
+        assertRule(() -> as(portal, () -> orders.sendForLoading(o.id(), null)), "FORBIDDEN");
+        assertRule(() -> as(OFFICER, () -> loading.markLoaded(o.id(), null)), "NOT_LOADING");
+
+        Sales.OrderView sent = as(OFFICER, () -> orders.sendForLoading(o.id(), "Trucks are at the gate"));
+        assertThat(sent.status()).isEqualTo("LOADING");
+        assertThat(as(OFFICER, () -> orders.sendForLoading(o.id(), null)).version()).as("sending twice changes nothing").isEqualTo(sent.version());
+        assertRule(() -> as(portal, () -> orders.cancel(o.id(), null)), "NOT_CANCELLABLE");
+        assertThat(loading.gate(slips.get(0).slipNo()).problems()).noneMatch(p -> p.contains("sent for loading"));
+        assertThat(as(OFFICER, () -> reads.detail(o.id())).can().markLoaded()).isTrue();
+        assertThat(as(portal, () -> reads.detail(o.id())).can().markLoaded()).isFalse();
+
+        // Marked loaded: both trucks leave, are billed, and the distributor is asked to confirm receipt.
+        Sales.OrderView loaded = as(OFFICER, () -> loading.markLoaded(o.id(), null));
+        assertThat(loaded.status()).isEqualTo("DISPATCHED");
+        assertThat(loading.forOrder(o.id())).allMatch(x -> "DISPATCHED".equals(x.status()) && x.bagsLoaded().compareTo(new BigDecimal("600")) == 0);
+        assertThat(jdbc.sql("SELECT count(*) FROM billing.billable_items WHERE order_ref = :o AND source_module = 'sales'")
+                .param("o", o.orderNo()).query(Long.class).single()).isEqualTo(2);
+        assertThat(as(portal, () -> reads.detail(o.id())).can().confirmReceipt()).isTrue();
+        as(portal, () -> orders.confirmReceipt(o.id()));
+        assertThat(orders.get(o.id()).status()).isEqualTo("DELIVERED");
+        assertThat(as(portal, () -> reads.detail(o.id())).events()).extracting(Sales.EventView::kind)
+                .containsSubsequence("CONFIRMED", "SENT_FOR_LOADING", "MARKED_LOADED", "DISPATCHED", "DELIVERED");
+    }
+
+    @Test
+    void anOrderSentForLoadingCanBeCancelledByStaffUntilATruckIsWeighed() {
+        CustomerView c = distributor("ACCOUNT");
+        CurrentUser portal = portalUser(c);
+        Sales.OrderView o = as(portal, () -> orders.create(order(c, 600, true)));
+        as(MANAGER, () -> orders.approve(o.id(), null));
+        clearForLoading(portal, o, "GW 1200-25");
+        assertThat(orders.get(o.id()).status()).isEqualTo("LOADING");
+        assertThat(as(MANAGER, () -> orders.cancel(o.id(), "Distributor called it off")).status()).isEqualTo("CANCELLED");
+        assertThat(loading.forOrder(o.id())).allMatch(x -> "CANCELLED".equals(x.status()));
+        assertThat(credit.reserved(c.id())).isEqualByComparingTo("0");
     }
 
     @Test
@@ -362,10 +432,245 @@ class SalesFlowIntegrationTest {
 
     /* ------------------------------------------------------------ helpers */
 
+    @Autowired com.pms.finance.sales.internal.OrderPaymentVerification paymentVerification;
+    @Autowired com.pms.finance.documents.DocumentsApi documents;
+    @Autowired com.pms.finance.portal.internal.PortalService accountPortal;
+    @Autowired com.pms.finance.ledger.LedgerApi ledger;
+    @Autowired com.pms.finance.receivables.internal.ReceiptService receiptService;
+    @Autowired com.pms.finance.approvals.internal.ApprovalService approvals;
+    @Autowired org.springframework.transaction.PlatformTransactionManager transactions;
+    static final CurrentUser CASHIER=person("test-cashier","Test cashier",Roles.CASHIER,null);
+
+    private UUID tellPaid(CurrentUser portal, Sales.OrderView order, String amount, String ref){
+        return (UUID)as(portal,()->distributors.paymentNotice(order.id(),new com.pms.finance.sales.internal.DistributorService.NoticeInput(new BigDecimal(amount),"BANK_TRANSFER",ref,LocalDate.now()),null,null,null)).get("id");
+    }
+    private Map<String,Object> verifyPaid(UUID notice,String amount){
+        return as(CASHIER,()->paymentVerification.decide(notice,new com.pms.finance.sales.internal.OrderPaymentVerification.Decision("CONFIRMED",new BigDecimal(amount),"BANK_TRANSFER",null,null)));
+    }
+
+    @Test void submittedOrdersImmediatelyHaveAnAccountScopedProforma(){
+        CustomerView c=distributor("PREPAID");CurrentUser portal=portalUser(c);
+        var draft=as(portal,()->orders.create(order(c,600,false)));
+        assertThat(draft.proformaDocId()).isNull();
+        var submitted=as(portal,()->orders.submit(draft.id()));
+        assertThat(submitted.proformaDocId()).isNotNull();
+        byte[] pdf=documents.content(submitted.proformaDocId());assertThat(new String(pdf,0,4,java.nio.charset.StandardCharsets.US_ASCII)).isEqualTo("%PDF");
+        assertThat(as(portal,()->reads.proformas())).extracting(Sales.OrderView::id).contains(submitted.id());
+        var other=portalUser(distributor("PREPAID"));assertThat(as(other,()->reads.proformas())).extracting(Sales.OrderView::id).doesNotContain(submitted.id());
+        assertThat(jdbc.sql("SELECT count(*) FROM billing.invoices WHERE order_ref=:o").param("o",submitted.orderNo()).query(Long.class).single()).isZero();
+    }
+
+    @Test void cashierVerificationPostsOneReceiptAndContinuesTheApprovedOrder(){
+        CustomerView c=distributor("PREPAID");CurrentUser portal=portalUser(c);
+        var order=as(portal,()->orders.create(order(c,600,true)));
+        assertThat(as(MANAGER,()->orders.approve(order.id(),null)).order().status()).isEqualTo("CREDIT_HOLD");
+        String ref="PAY-"+Ids.newToken();UUID notice=tellPaid(portal,order,"54000",ref);
+        assertThat(tellPaid(portal,order,"54000",ref)).isEqualTo(notice);
+        assertThat(receivables.depositBalance(c.id())).isEqualByComparingTo("0");
+        assertThat(orders.get(order.id()).status()).isEqualTo("CREDIT_HOLD");
+        assertRule(()->as(MANAGER,()->paymentVerification.decide(notice,new com.pms.finance.sales.internal.OrderPaymentVerification.Decision("CONFIRMED",new BigDecimal("54000"),"BANK_TRANSFER",null,null))),"FORBIDDEN");
+        var found=verifyPaid(notice,"54000");assertThat(found.get("receipt_id")).isNotNull();assertThat(found.get("order_status")).isEqualTo("CONFIRMED");
+        assertThat(verifyPaid(notice,"54000").get("receipt_id")).isEqualTo(found.get("receipt_id"));
+        assertThat(jdbc.sql("SELECT count(*) FROM receivables.receipts WHERE payment_id=:p").param("p","order-notice:"+notice).query(Long.class).single()).isEqualTo(1);
+        assertThat(loading.forOrder(order.id())).hasSize(1);
+        @SuppressWarnings("unchecked") var accountBalances=(Map<String,Object>)accountPortal.summary(c.id()).get("balances");
+        assertThat((BigDecimal)accountBalances.get("available")).isEqualByComparingTo(credit.position(c.id()).available());
+        assertThat((BigDecimal)accountBalances.get("reserved")).isEqualByComparingTo("54000");
+        assertRule(()->as(CASHIER,()->paymentVerification.decide(notice,new com.pms.finance.sales.internal.OrderPaymentVerification.Decision("NOT_FOUND",null,null,null,"Undo"))),"PAYMENT_ALREADY_POSTED");
+        var detail=as(portal,()->reads.detail(order.id()));assertThat(detail.notices().getFirst().receiptId()).isEqualTo(found.get("receipt_id"));
+    }
+
+    @Test void partialPaymentAndPaymentBeforeApprovalCannotReleaseAnOrderOrFundAnotherOrder(){
+        CustomerView c=distributor("PREPAID");CurrentUser portal=portalUser(c);
+        var first=as(portal,()->orders.create(order(c,600,true)));
+        UUID part=tellPaid(portal,first,"27000","PART-"+Ids.newToken());verifyPaid(part,"27000");
+        assertThat(orders.get(first.id()).status()).isEqualTo("SUBMITTED");assertThat(loading.forOrder(first.id())).isEmpty();
+        assertThat(credit.reserved(c.id())).isEqualByComparingTo("27000");
+        var second=as(portal,()->orders.create(order(c,600,true)));
+        assertThat(as(MANAGER,()->orders.approve(second.id(),null)).order().status()).isEqualTo("CREDIT_HOLD");
+        assertThat(as(MANAGER,()->orders.approve(first.id(),null)).order().status()).isEqualTo("CREDIT_HOLD");
+        UUID remainder=tellPaid(portal,first,"27000","REST-"+Ids.newToken());verifyPaid(remainder,"27000");
+        assertThat(orders.get(first.id()).status()).isEqualTo("CONFIRMED");
+        assertThat(orders.get(second.id()).status()).isEqualTo("CREDIT_HOLD");
+        assertThat(credit.reserved(c.id())).isEqualByComparingTo("54000");
+    }
+
+    @Test void prepaymentByACreditCustomerWaitsForCashierAndSettlesItsDispatchInvoice(){
+        CustomerView c=distributor("ACCOUNT");CurrentUser portal=portalUser(c);
+        var order=as(portal,()->orders.create(withPayment(order(c,600,true),"BANK_TRANSFER")));
+        assertThat(as(MANAGER,()->orders.approve(order.id(),null)).order().status()).isEqualTo("CREDIT_HOLD");
+        assertThat(orders.get(order.id()).creditReasons()).contains("PAYMENT_REQUIRED");
+        UUID notice=tellPaid(portal,order,"54000","ACCOUNT-BANK-"+Ids.newToken());verifyPaid(notice,"54000");
+        assertThat(orders.get(order.id()).status()).isEqualTo("CONFIRMED");
+        var slip=loading.forOrder(order.id()).getFirst();
+        String bankTruck="BANK"+Ids.newToken().substring(0,6);
+        clearForLoading(portal,order,bankTruck);
+        loading.weighedIn(slip.slipNo(),new LoadingService.WeighIn(bankTruck,new BigDecimal("15000"),"WB-BANK",null));
+        loading.loaded(slip.slipNo(),new LoadingService.Loaded(new BigDecimal("600"),1,null));
+        var dispatched=loading.weighedOut(slip.slipNo(),new LoadingService.WeighOut(new BigDecimal("45000"),null,"WB-BANK",null));
+        assertThat(dispatched.held()).isFalse();
+        waitFor(()->jdbc.sql("SELECT count(*) FROM billing.invoices WHERE order_ref=:o AND status='PAID'").param("o",order.orderNo()).query(Long.class).single()==1);
+        assertThat(jdbc.sql("SELECT count(*) FROM billing.invoices WHERE order_ref=:o AND kind='INVOICE'").param("o",order.orderNo()).query(Long.class).single()).isEqualTo(1);
+        assertThat(ledger.balance(com.pms.finance.ledger.AccountPurpose.RECEIVABLES,c.id(),null,null)).isEqualByComparingTo("0");
+        assertThat(receivables.depositBalance(c.id())).isEqualByComparingTo("0");
+    }
+
+    @Test void existingReceiptsAreLinkedAndNotFoundNoticesExplainTheHold(){
+        CustomerView c=distributor("PREPAID");CurrentUser portal=portalUser(c);
+        var order=as(portal,()->orders.create(order(c,600,true)));
+        as(MANAGER,()->orders.approve(order.id(),null));
+        String ref="EXISTING-"+Ids.newToken();UUID notice=tellPaid(portal,order,"54000",ref);
+        as(CASHIER,()->paymentVerification.decide(notice,new com.pms.finance.sales.internal.OrderPaymentVerification.Decision("NOT_FOUND",null,null,null,"Check the transfer reference and bank date")));
+        assertThat(orders.get(order.id()).status()).isEqualTo("CREDIT_HOLD");
+        assertThat(as(portal,()->reads.detail(order.id())).notices().getFirst().checkNote()).contains("transfer reference");
+        var receipt=as(CASHIER,()->receivables.recordReceipt(new ReceivablesApi.RecordReceipt(c.id(),"BANK_TRANSFER",new BigDecimal("54000"),null,null,null,null,ref,null,OffsetDateTime.now(),null,List.of(),null,null)));
+        var found=verifyPaid(notice,"54000");assertThat(found.get("receipt_id")).isEqualTo(receipt.receiptId());
+        assertThat(jdbc.sql("SELECT count(*) FROM receivables.receipts WHERE reference=:r").param("r",ref).query(Long.class).single()).isEqualTo(1);
+        assertThat(orders.get(order.id()).status()).isEqualTo("CONFIRMED");
+    }
+
+    @Test void rejectedPreapprovedPaymentsReleaseEarmarkedFundsAndBadNoticesCannotBePosted(){
+        CustomerView c=distributor("PREPAID");CurrentUser portal=portalUser(c);
+        var draft=as(portal,()->orders.create(order(c,600,false)));
+        assertRule(()->tellPaid(portal,draft,"54000","DRAFT-"+Ids.newToken()),"PAYMENT_NOT_ALLOWED");
+        var submitted=as(portal,()->orders.submit(draft.id()));
+        UUID notice=tellPaid(portal,submitted,"54000","PAID-BEFORE-"+Ids.newToken());verifyPaid(notice,"54000");
+        assertThat(orders.get(submitted.id()).status()).isEqualTo("SUBMITTED");
+        assertThat(credit.reserved(c.id())).isEqualByComparingTo("54000");
+        as(MANAGER,()->orders.reject(submitted.id(),"Duplicate order; cleared funds remain on your account"));
+        assertThat(credit.reserved(c.id())).isEqualByComparingTo("0");
+        assertThat(receivables.depositBalance(c.id())).isEqualByComparingTo("54000");
+    }
+
+    @Test void simultaneousCashierConfirmationsCannotPostTwice() throws Exception {
+        CustomerView c=distributor("PREPAID");CurrentUser portal=portalUser(c);
+        var order=as(portal,()->orders.create(order(c,600,true)));as(MANAGER,()->orders.approve(order.id(),null));
+        UUID notice=tellPaid(portal,order,"54000","CONCURRENT-"+Ids.newToken());
+        try(var pool=java.util.concurrent.Executors.newFixedThreadPool(2)){
+            var start=new java.util.concurrent.CountDownLatch(1);
+            java.util.concurrent.Callable<Map<String,Object>> action=()->{start.await();return verifyPaid(notice,"54000");};
+            var a=pool.submit(action);var b=pool.submit(action);start.countDown();
+            assertThat(a.get(10,java.util.concurrent.TimeUnit.SECONDS).get("receipt_id")).isEqualTo(b.get(10,java.util.concurrent.TimeUnit.SECONDS).get("receipt_id"));
+        }
+        assertThat(jdbc.sql("SELECT count(*) FROM receivables.receipts WHERE payment_id=:p").param("p","order-notice:"+notice).query(Long.class).single()).isEqualTo(1);
+    }
+
+    @Test void mobileMoneyProviderAndVerifiedAmountAreCheckedBeforePosting(){
+        CustomerView c=distributor("PREPAID");CurrentUser portal=portalUser(c);
+        var order=as(portal,()->orders.create(withPayment(order(c,600,true),"MOMO")));as(MANAGER,()->orders.approve(order.id(),null));
+        UUID notice=(UUID)as(portal,()->distributors.paymentNotice(order.id(),new com.pms.finance.sales.internal.DistributorService.NoticeInput(new BigDecimal("54000"),"MOMO","TEL-"+Ids.newToken(),LocalDate.now()),null,null,null)).get("id");
+        assertRule(()->verifyPaid(notice,"54000"),"RECEIPT_METHOD");
+        assertRule(()->as(CASHIER,()->paymentVerification.decide(notice,new com.pms.finance.sales.internal.OrderPaymentVerification.Decision("CONFIRMED",new BigDecimal("27000"),"TELECEL_CASH",null,null))),"NOTE_REQUIRED");
+        assertThat(receivables.depositBalance(c.id())).isEqualByComparingTo("0");
+        var result=as(CASHIER,()->paymentVerification.decide(notice,new com.pms.finance.sales.internal.OrderPaymentVerification.Decision("CONFIRMED",new BigDecimal("54000"),"TELECEL_CASH",null,"Checked provider statement")));
+        assertThat(jdbc.sql("SELECT method FROM receivables.receipts WHERE id=:id").param("id",result.get("receipt_id")).query(String.class).single()).isEqualTo("TELECEL_CASH");
+        assertThat(orders.get(order.id()).status()).isEqualTo("CONFIRMED");
+    }
+
+    @Test void reversedClearedFundsBlockLoadingEvenAfterAnOrderWasConfirmed(){
+        CustomerView c=distributor("PREPAID");CurrentUser portal=portalUser(c);
+        var order=as(portal,()->orders.create(order(c,600,true)));as(MANAGER,()->orders.approve(order.id(),null));
+        UUID notice=tellPaid(portal,order,"54000","REVERSED-"+Ids.newToken());var found=verifyPaid(notice,"54000");
+        clearForLoading(portal,order,"GC-REVERSED");
+        UUID posting=jdbc.sql("SELECT posted_entry_id FROM receivables.receipts WHERE id=:id").param("id",found.get("receipt_id")).query(UUID.class).single();
+        as(FINANCE,()->new org.springframework.transaction.support.TransactionTemplate(transactions).execute(tx->ledger.reverse(posting,LocalDate.now(),"Test returned bank transfer")));
+        var slip=loading.forOrder(order.id()).getFirst();
+        assertRule(()->loading.weighedIn(slip.slipNo(),new LoadingService.WeighIn("GC-REVERSED",new BigDecimal("15000"),"WB-REVERSED",null)),"PAYMENT_NOT_CLEARED");
+        assertThat(loading.gate(slip.slipNo()).problems()).anyMatch(p->p.contains("Cleared payment"));
+    }
+
+    @Test void anApprovedReceiptReversalSuspendsUnusedSlipsAndANewPaymentCanResumeTheOrder(){
+        CustomerView c=distributor("PREPAID");CurrentUser portal=portalUser(c);
+        var order=as(portal,()->orders.create(order(c,600,true)));as(MANAGER,()->orders.approve(order.id(),null));
+        UUID notice=tellPaid(portal,order,"54000","RETURNED-"+Ids.newToken());var found=verifyPaid(notice,"54000");
+        var original=loading.forOrder(order.id()).getFirst();
+        var request=as(FINANCE,()->receiptService.requestReversal((UUID)found.get("receipt_id"),"Bank returned the transfer"));
+        var approver=person("test-finance-manager","Finance manager",Roles.FINANCE_MANAGER,null);
+        as(approver,()->approvals.decide(request.id(),true,"Verified bank return"));
+        waitFor(()->"CREDIT_HOLD".equals(orders.get(order.id()).status()));
+        assertThat(loading.get(original.id()).status()).isEqualTo("CANCELLED");
+        assertThat(as(portal,()->reads.detail(order.id())).notices().getFirst().status()).isEqualTo("REVERSED");
+        assertRule(()->verifyPaid(notice,"54000"),"PAYMENT_REVERSED");
+        UUID replacement=tellPaid(portal,order,"54000","REPLACEMENT-"+Ids.newToken());verifyPaid(replacement,"54000");
+        assertThat(orders.get(order.id()).status()).isEqualTo("CONFIRMED");
+        assertThat(loading.forOrder(order.id())).hasSize(2).filteredOn(s->"ISSUED".equals(s.status())).hasSize(1);
+        assertThat(loading.gate(original.slipNo()).mayEnter()).isFalse();
+    }
+
+    @Test void changingAnApprovedOrderRefreshesItsProformaAndIssuesNewSlipsWithoutSequenceConflicts(){
+        CustomerView c=distributor("ACCOUNT");CurrentUser portal=portalUser(c);
+        var order=as(portal,()->orders.create(order(c,600,true)));as(MANAGER,()->orders.approve(order.id(),null));
+        var original=loading.forOrder(order.id()).getFirst();
+        var changed=as(portal,()->orders.update(order.id(),order(c,1200,true)));
+        assertThat(changed.status()).isEqualTo("SUBMITTED");assertThat(changed.proformaDocId()).isNotEqualTo(order.proformaDocId());
+        assertThat(loading.get(original.id()).status()).isEqualTo("CANCELLED");
+        assertThat(as(MANAGER,()->orders.approve(order.id(),null)).order().status()).isEqualTo("CONFIRMED");
+        assertThat(loading.forOrder(order.id())).hasSize(3).filteredOn(s->"ISSUED".equals(s.status())).hasSize(2);
+        assertThat(loading.forOrder(order.id())).extracting(Sales.SlipView::truckSeq).doesNotHaveDuplicates();
+    }
+
+    private UUID savedTruck(CurrentUser portal,UUID customer,String registration,String kind,String capacity){
+        return (UUID)as(portal,()->distributors.saveTruck(customer,null,new com.pms.finance.sales.internal.DistributorService.TruckInput(registration,kind,new BigDecimal(capacity),"Driver "+registration,"+233244000111"))).get("id");
+    }
+    private Sales.OrderInput withTrucks(Sales.OrderInput in,List<com.pms.finance.sales.internal.OrderTruckPlans.Selection> selected){
+        return new Sales.OrderInput(in.customerId(),in.lines(),in.collection(),in.siteId(),in.requestedDate(),in.paymentMethod(),in.notes(),in.submit(),selected);
+    }
+    private com.pms.finance.sales.internal.OrderTruckPlans.Selection selectedTruck(int load,UUID truck){return new com.pms.finance.sales.internal.OrderTruckPlans.Selection("CEM-SALES-50",load,truck);}
+
+    @Test void selectedTrucksPersistBeforeApprovalAndPopulateTheCorrectLoadingSlips(){
+        CustomerView c=distributor("ACCOUNT");CurrentUser portal=portalUser(c);
+        UUID one=savedTruck(portal,c.id(),"GR SELECT 1","FLATBED","30"),two=savedTruck(portal,c.id(),"GR SELECT 2","FLATBED","32");
+        var draft=as(portal,()->orders.create(withTrucks(order(c,1200,false),List.of(selectedTruck(1,one),selectedTruck(2,two)))));
+        assertThat(loading.forOrder(draft.id())).isEmpty();
+        assertThat(as(portal,()->reads.detail(draft.id())).plannedTrucks()).extracting(t->t.truckId()).containsExactly(one,two);
+        var submitted=as(portal,()->orders.submit(draft.id()));assertThat(submitted.proformaDocId()).isNotNull();
+        as(MANAGER,()->orders.approve(draft.id(),null));
+        assertThat(loading.forOrder(draft.id())).extracting(Sales.SlipView::truckId).containsExactly(one,two);
+        assertThat(loading.forOrder(draft.id())).extracting(Sales.SlipView::vehicleReg).containsExactly("GR SELECT 1","GR SELECT 2");
+        assertThat(loading.forOrder(draft.id())).allMatch(s->s.driverName()!=null&&s.driverPhone()!=null);
+    }
+
+    @Test void truckSelectionRejectsOtherAccountsDuplicatesWrongTypesAndInsufficientCapacity(){
+        CustomerView c=distributor("ACCOUNT");CurrentUser portal=portalUser(c);
+        CustomerView other=distributor("ACCOUNT");CurrentUser otherPortal=portalUser(other);
+        UUID own=savedTruck(portal,c.id(),"OWN SELECT","FLATBED","30"),foreign=savedTruck(otherPortal,other.id(),"OTHER SELECT","FLATBED","30"),small=savedTruck(portal,c.id(),"SMALL SELECT","FLATBED","20"),tanker=savedTruck(portal,c.id(),"TANK SELECT","TANKER","35");
+        assertRule(()->as(portal,()->orders.create(withTrucks(order(c,600,true),List.of(selectedTruck(1,foreign))))),"TRUCK_UNAVAILABLE");
+        assertRule(()->as(portal,()->orders.create(withTrucks(order(c,1200,true),List.of(selectedTruck(1,own),selectedTruck(2,own))))),"DUPLICATE_TRUCK");
+        assertRule(()->as(portal,()->orders.create(withTrucks(order(c,600,true),List.of(selectedTruck(1,small))))),"TRUCK_CAPACITY");
+        assertRule(()->as(portal,()->orders.create(withTrucks(order(c,600,true),List.of(selectedTruck(1,tanker))))),"TRUCK_KIND");
+        assertRule(()->as(portal,()->orders.create(withTrucks(order(c,600,true),List.of(selectedTruck(2,own))))),"TRUCK_LOAD");
+    }
+
+    @Test void truckChoicesSurviveEditingAndAreRevalidatedWhenApprovalIssuesTheSlips(){
+        CustomerView c=distributor("ACCOUNT");CurrentUser portal=portalUser(c);
+        UUID one=savedTruck(portal,c.id(),"EDIT SELECT 1","FLATBED","30"),two=savedTruck(portal,c.id(),"EDIT SELECT 2","FLATBED","30");
+        var draft=as(portal,()->orders.create(withTrucks(order(c,1200,false),List.of(selectedTruck(1,one),selectedTruck(2,two)))));
+        as(portal,()->orders.update(draft.id(),order(c,600,false)));
+        assertThat(as(portal,()->reads.detail(draft.id())).plannedTrucks()).extracting(t->t.truckId()).containsExactly(one);
+        as(portal,()->orders.submit(draft.id()));
+        as(portal,()->{distributors.removeTruck(c.id(),one);return null;});
+        assertRule(()->as(MANAGER,()->orders.approve(draft.id(),null)),"TRUCK_UNAVAILABLE");
+        assertThat(orders.get(draft.id()).status()).isEqualTo("SUBMITTED");assertThat(loading.forOrder(draft.id())).isEmpty();
+        as(portal,()->orders.update(draft.id(),withTrucks(order(c,600,true),List.of(selectedTruck(1,two)))));
+        as(MANAGER,()->orders.approve(draft.id(),null));
+        assertThat(loading.forOrder(draft.id())).extracting(Sales.SlipView::truckId).containsExactly(two);
+    }
+
     private CustomerView distributor(String type) {
         return as(FINANCE, () -> customers.create(new CustomerService.CustomerInput(null, "Test distributor " + Ids.newToken().substring(0, 6),
                 null, "DISTRIBUTOR", type, "ACCOUNT".equals(type) ? 30 : 0, "ACCOUNT".equals(type) ? new BigDecimal("1000000") : BigDecimal.ZERO,
                 "PER_DELIVERY", priceList, true, false, false, null, null, null, "Greater Accra", null, null, null)));
+    }
+
+    /** Names a truck on every open slip and sends the order for loading. */
+    private void clearForLoading(CurrentUser portal, Sales.OrderView o, String... regs) {
+        List<Sales.SlipView> open = loading.forOrder(o.id()).stream().filter(x -> "ISSUED".equals(x.status())).toList();
+        List<Sales.TruckAssignment> trucks = new java.util.ArrayList<>();
+        for (int i = 0; i < open.size(); i++) {
+            trucks.add(new Sales.TruckAssignment(open.get(i).id(), null, regs[Math.min(i, regs.length - 1)] + (i < regs.length ? "" : "-" + i), "Driver " + (i + 1), null));
+        }
+        as(portal, () -> orders.assignTrucks(o.id(), trucks));
+        as(MANAGER, () -> orders.sendForLoading(o.id(), null));
     }
 
     private void assign(CustomerView c, CurrentUser officer) {

@@ -204,7 +204,7 @@ public class BillingRunService {
         return jdbc.sql("""
                 SELECT id, run_no, date_from, date_to, status, drafts_created, items_billed, total, created_name, created_at,
                        finished_at, jsonb_array_length(coalesce(exceptions, '[]'::jsonb)) AS exception_count
-                FROM billing.billing_runs ORDER BY created_at DESC LIMIT 100
+                FROM billing.billing_runs ORDER BY created_at DESC, id DESC LIMIT 100
                 """).query(RunSummary.class).list();
     }
 
@@ -216,7 +216,7 @@ public class BillingRunService {
         List<Map<String, Object>> drafts = jdbc.sql("""
                 SELECT i.id, i.invoice_no, i.status, i.total, i.group_key, c.name AS customer_name, c.code AS customer_code
                 FROM billing.invoices i JOIN customers.customers c ON c.id = i.customer_id
-                WHERE i.billing_run_id = :id ORDER BY c.name, i.group_key
+                WHERE i.billing_run_id = :id ORDER BY i.created_at DESC, i.id DESC
                 """).param("id", id).query().listOfRows();
         return Map.of("run", s, "exceptions", json.readList(exceptions), "invoices", drafts);
     }

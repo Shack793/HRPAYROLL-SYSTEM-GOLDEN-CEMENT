@@ -1582,7 +1582,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/NoticeStatus"
+                "$ref": "#/components/schemas/OrderPaymentVerificationDecision"
               }
             }
           },
@@ -1798,6 +1798,47 @@
         }
       }
     },
+    "/api/v1/sales/orders/{id}/send-for-loading": {
+      "post": {
+        "tags": [
+          "Sales"
+        ],
+        "summary": "Send a confirmed order for loading: the gate lets its trucks in from now on",
+        "operationId": "sendForLoading",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Note"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/sales/orders/{id}/return": {
       "post": {
         "tags": [
@@ -1939,6 +1980,47 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sales/orders/{id}/mark-loaded": {
+      "post": {
+        "tags": [
+          "Sales"
+        ],
+        "summary": "Mark an order loaded: its trucks leave for delivery, are billed, and the distributor is asked to confirm receipt",
+        "operationId": "markLoaded",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Note"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "OK",
@@ -8485,7 +8567,7 @@
         "tags": [
           "Sales"
         ],
-        "summary": "Orders waiting for the sales manager, oldest first, with the checks for each",
+        "summary": "Orders waiting for the sales manager, newest first, with the checks for each",
         "operationId": "approvals",
         "responses": {
           "200": {
@@ -9407,6 +9489,29 @@
                   "items": {
                     "type": "object",
                     "additionalProperties": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/proformas": {
+      "get": {
+        "tags": [
+          "Distributor portal"
+        ],
+        "operationId": "proformas",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OrderView"
                   }
                 }
               }
@@ -12142,6 +12247,28 @@
           },
           "submit": {
             "type": "boolean"
+          },
+          "plannedTrucks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderTruckSelection"
+            }
+          }
+        }
+      },
+      "OrderTruckSelection": {
+        "type": "object",
+        "properties": {
+          "sku": {
+            "type": "string"
+          },
+          "loadIndex": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "truckId": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
@@ -12904,10 +13031,23 @@
           }
         }
       },
-      "NoticeStatus": {
+      "OrderPaymentVerificationDecision": {
         "type": "object",
         "properties": {
           "status": {
+            "type": "string"
+          },
+          "verifiedAmount": {
+            "type": "number"
+          },
+          "receiptMethod": {
+            "type": "string"
+          },
+          "receiptId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "note": {
             "type": "string"
           }
         }
@@ -14567,6 +14707,9 @@
           "ttlHours": {
             "type": "integer",
             "format": "int32"
+          },
+          "prepayment": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -15543,6 +15686,12 @@
           },
           "askOverride": {
             "type": "boolean"
+          },
+          "sendForLoading": {
+            "type": "boolean"
+          },
+          "markLoaded": {
+            "type": "boolean"
           }
         }
       },
@@ -15669,6 +15818,19 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "receiptId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "receiptNo": {
+            "type": "string"
+          },
+          "verifiedAmount": {
+            "type": "number"
+          },
+          "checkNote": {
+            "type": "string"
           }
         }
       },
@@ -15723,6 +15885,43 @@
           },
           "can": {
             "$ref": "#/components/schemas/Actions"
+          },
+          "plannedTrucks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlannedOrderTruck"
+            }
+          }
+        }
+      },
+      "PlannedOrderTruck": {
+        "type": "object",
+        "properties": {
+          "sku": {
+            "type": "string"
+          },
+          "loadIndex": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "truckId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "vehicleReg": {
+            "type": "string"
+          },
+          "driverName": {
+            "type": "string"
+          },
+          "driverPhone": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "capacityT": {
+            "type": "number"
           }
         }
       },

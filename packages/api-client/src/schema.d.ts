@@ -606,6 +606,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sales/orders/{id}/send-for-loading": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a confirmed order for loading: the gate lets its trucks in from now on */
+        post: operations["sendForLoading"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sales/orders/{id}/return": {
         parameters: {
             query?: never;
@@ -665,6 +682,23 @@ export interface paths {
         put?: never;
         /** Ask credit control again for an order waiting for payment or credit */
         post: operations["recheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/orders/{id}/mark-loaded": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark an order loaded: its trucks leave for delivery, are billed, and the distributor is asked to confirm receipt */
+        post: operations["markLoaded"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3052,7 +3086,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Orders waiting for the sales manager, oldest first, with the checks for each */
+        /** Orders waiting for the sales manager, newest first, with the checks for each */
         get: operations["approvals"];
         put?: never;
         post?: never;
@@ -3454,6 +3488,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["receipts_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/proformas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["proformas"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4596,6 +4646,14 @@ export interface components {
             paymentMethod?: string;
             notes?: string;
             submit?: boolean;
+            plannedTrucks?: components["schemas"]["OrderTruckSelection"][];
+        };
+        OrderTruckSelection: {
+            sku?: string;
+            /** Format: int32 */
+            loadIndex?: number;
+            /** Format: uuid */
+            truckId?: string;
         };
         OrderView: {
             /** Format: uuid */
@@ -4878,8 +4936,13 @@ export interface components {
             perTruck?: number;
             kind?: string;
         };
-        NoticeStatus: {
+        OrderPaymentVerificationDecision: {
             status?: string;
+            verifiedAmount?: number;
+            receiptMethod?: string;
+            /** Format: uuid */
+            receiptId?: string;
+            note?: string;
         };
         TruckAssignment: {
             /** Format: uuid */
@@ -5504,6 +5567,7 @@ export interface components {
             reserve?: boolean;
             /** Format: int32 */
             ttlHours?: number;
+            prepayment?: boolean;
         };
         CreditDecision: {
             /** Format: uuid */
@@ -5858,6 +5922,8 @@ export interface components {
             reschedule?: boolean;
             payNotice?: boolean;
             askOverride?: boolean;
+            sendForLoading?: boolean;
+            markLoaded?: boolean;
         };
         Check: {
             key?: string;
@@ -5906,6 +5972,11 @@ export interface components {
             hasSlip?: boolean;
             /** Format: date-time */
             createdAt?: string;
+            /** Format: uuid */
+            receiptId?: string;
+            receiptNo?: string;
+            verifiedAmount?: number;
+            checkNote?: string;
         };
         OrderDetail: {
             order?: components["schemas"]["OrderView"];
@@ -5919,6 +5990,19 @@ export interface components {
             claims?: components["schemas"]["ClaimView"][];
             notices?: components["schemas"]["NoticeView"][];
             can?: components["schemas"]["Actions"];
+            plannedTrucks?: components["schemas"]["PlannedOrderTruck"][];
+        };
+        PlannedOrderTruck: {
+            sku?: string;
+            /** Format: int32 */
+            loadIndex?: number;
+            /** Format: uuid */
+            truckId?: string;
+            vehicleReg?: string;
+            driverName?: string;
+            driverPhone?: string;
+            kind?: string;
+            capacityT?: number;
         };
         CatalogItem: {
             sku?: string;
@@ -7529,7 +7613,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["NoticeStatus"];
+                "application/json": components["schemas"]["OrderPaymentVerificationDecision"];
             };
         };
         responses: {
@@ -7647,6 +7731,32 @@ export interface operations {
             };
         };
     };
+    sendForLoading: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["Note"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderView"];
+                };
+            };
+        };
+    };
     returnOrder: {
         parameters: {
             query?: never;
@@ -7735,6 +7845,32 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderView"];
+                };
+            };
+        };
+    };
+    markLoaded: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["Note"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -12901,6 +13037,26 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     }[];
+                };
+            };
+        };
+    };
+    proformas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderView"][];
                 };
             };
         };

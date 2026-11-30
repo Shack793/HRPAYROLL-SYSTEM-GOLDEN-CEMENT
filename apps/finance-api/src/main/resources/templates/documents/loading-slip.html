@@ -9,10 +9,21 @@
   .reg { font-family: "Geist Mono", monospace; font-size: 18pt; font-weight: 600; letter-spacing: 1pt; }
   .blank { border-bottom: 1px solid #8792a2; }
   .gate { border: 2px solid #163b2e; border-radius: 8pt; padding: 10pt 12pt; margin-bottom: 12pt; }
+  .clearance { border-radius: 6pt; padding: 6pt 10pt; margin-bottom: 10pt; font-size: 9.5pt; }
+  .clearance.ok { background: #e7f3ec; color: #14532d; border: 1px solid #9cc9ad; }
+  .clearance.wait { background: #fdf3e1; color: #7a4b05; border: 1px solid #e6c48a; }
 </style>
 </head>
 <body>
 <div th:replace="~{documents/_parts :: header(${title}, ${slip.slipNo})}"></div>
+
+<div class="clearance ok" th:if="${released}">
+  <strong>Sent for loading</strong>
+  <span th:if="${releasedBy != null}" th:text="${' by ' + releasedBy + ' on ' + releasedAt}">by the sales officer</span>
+</div>
+<div class="clearance wait" th:unless="${released}">
+  <strong>Not yet sent for loading.</strong> The gate admits this truck once the sales officer sends the order for loading.
+</div>
 
 <div class="gate">
   <table style="width: 100%; border-collapse: collapse;">

@@ -41,7 +41,8 @@ public interface CreditControlApi {
      *                {@code ttlHours} pass (default from Settings)
      */
     record CheckRequest(@NotBlank String customerRef, @NotNull @Positive BigDecimal amount, String orderRef,
-                        boolean reserve, Integer ttlHours) {
+                        boolean reserve, Integer ttlHours, boolean prepayment) {
+        public CheckRequest(String customerRef,BigDecimal amount,String orderRef,boolean reserve,Integer ttlHours){this(customerRef,amount,orderRef,reserve,ttlHours,false);}
     }
 
     /**

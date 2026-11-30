@@ -70,7 +70,7 @@ public class ReceivablesQueries {
                 .params(args).query(BigDecimal.class).single();
         args.put("limit", PageResult.limit(size));
         args.put("offset", PageResult.offset(page, size));
-        List<Receipt> items = jdbc.sql(ReceiptService.RECEIPT_SELECT + where + " ORDER BY r.received_at DESC LIMIT :limit OFFSET :offset")
+        List<Receipt> items = jdbc.sql(ReceiptService.RECEIPT_SELECT + where + " ORDER BY r.created_at DESC, r.id DESC LIMIT :limit OFFSET :offset")
                 .params(args).query(Receipt.class).list();
         return new ReceiptList(items, page == null ? 0 : page, PageResult.limit(size), total, Amounts.money(sum));
     }
@@ -80,10 +80,10 @@ public class ReceivablesQueries {
         List<Map<String, Object>> allocations = jdbc.sql("""
                 SELECT a.id, a.invoice_id, i.invoice_no, i.invoice_date, a.amount, a.kind, a.created_at, a.reversed_at
                 FROM receivables.allocations a JOIN billing.invoices i ON i.id = a.invoice_id
-                WHERE a.receipt_id = :id ORDER BY a.created_at
+                WHERE a.receipt_id = :id ORDER BY a.created_at DESC, a.id DESC
                 """).param("id", id).query().listOfRows();
         List<Map<String, Object>> entries = jdbc.sql("""
-                SELECT id, entry_no, entry_date, source_type, memo, total FROM ledger.journal_entries WHERE source_id = :id ORDER BY created_at
+                SELECT id, entry_no, entry_date, source_type, memo, total FROM ledger.journal_entries WHERE source_id = :id ORDER BY created_at DESC, id DESC
                 """).param("id", id).query().listOfRows();
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("receipt", r);
@@ -232,7 +232,7 @@ public class ReceivablesQueries {
         long total = jdbc.sql("SELECT count(*) FROM (" + select + where + ") x").params(args).query(Long.class).single();
         args.put("limit", PageResult.limit(size));
         args.put("offset", PageResult.offset(page, size));
-        List<Map<String, Object>> items = jdbc.sql(select + where + " ORDER BY " + order + " DESC LIMIT :limit OFFSET :offset")
+        List<Map<String, Object>> items = jdbc.sql(select + where + " ORDER BY " + order + " DESC, " + alias + ".id DESC LIMIT :limit OFFSET :offset")
                 .params(args).query().listOfRows();
         return new PageResult<>(items, page == null ? 0 : page, PageResult.limit(size), total);
     }

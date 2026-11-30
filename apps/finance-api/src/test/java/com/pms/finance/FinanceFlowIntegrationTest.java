@@ -75,6 +75,8 @@ class FinanceFlowIntegrationTest {
     @Autowired BillingRunService runs;
     @Autowired InvoiceService invoices;
     @Autowired ReceivablesApi receivables;
+    @Autowired com.pms.finance.receivables.internal.ReceivablesQueries transactionLists;
+    @Autowired com.pms.finance.portal.internal.PortalService portalAccounts;
     @Autowired CorrectionsService corrections;
     @Autowired ApprovalService approvals;
     @Autowired CreditControlApi credit;
@@ -229,6 +231,41 @@ class FinanceFlowIntegrationTest {
         assertThat(as(OFFICER, () -> wallets.settleOpenInvoices(c.id()))).isEqualByComparingTo("0.00");
         assertThat(receivables.depositBalance(c.id())).isEqualByComparingTo("1000.00");
         assertTrialBalanceAgrees();
+    }
+
+    @Test
+    void aPaymentIdCannotMoveMoneyBetweenCustomersAndReferenceCaseCannotPostTwice(){
+        CustomerView c=customer("PREPAID","PER_DELIVERY"),other=customer("PREPAID","PER_DELIVERY");
+        String ref="CaseRef-"+Ids.newToken(),payment="payment-"+Ids.newToken();
+        var command=new ReceivablesApi.RecordReceipt(c.id(),"BANK_TRANSFER",new BigDecimal("10000"),null,null,null,null,ref,null,OffsetDateTime.now(),payment,List.of(),null,null);
+        var first=as(OFFICER,()->receivables.recordReceipt(command));
+        assertThat(as(OFFICER,()->receivables.recordReceipt(command)).receiptId()).isEqualTo(first.receiptId());
+        assertThatThrownBy(()->as(OFFICER,()->receivables.recordReceipt(new ReceivablesApi.RecordReceipt(other.id(),"BANK_TRANSFER",new BigDecimal("10000"),null,null,null,null,ref,null,OffsetDateTime.now(),payment,List.of(),null,null))))
+            .isInstanceOf(BusinessRuleException.class).hasMessageContaining("payment ID");
+        assertThatThrownBy(()->as(OFFICER,()->receivables.recordReceipt(new ReceivablesApi.RecordReceipt(c.id(),"BANK_TRANSFER",new BigDecimal("10000"),null,null,null,null,ref.toUpperCase(java.util.Locale.ROOT),null,OffsetDateTime.now(),null,List.of(),null,null))))
+            .isInstanceOf(BusinessRuleException.class).hasMessageContaining("already been receipted");
+        assertThat(receivables.depositBalance(c.id())).isEqualByComparingTo("10000");
+        assertThat(receivables.depositBalance(other.id())).isEqualByComparingTo("0");
+        assertTrialBalanceAgrees();
+    }
+
+    @Test
+    void newBackdatedReceiptsAppearFirstAndEqualTimestampsHaveStablePages(){
+        CustomerView c=customer("PREPAID","PER_DELIVERY");
+        var old=as(OFFICER,()->receivables.recordReceipt(new ReceivablesApi.RecordReceipt(c.id(),"BANK_TRANSFER",new BigDecimal("100"),null,null,null,null,"OLD-"+Ids.newToken(),null,OffsetDateTime.now(),null,List.of(),null,null)));
+        var latest=as(OFFICER,()->receivables.recordReceipt(new ReceivablesApi.RecordReceipt(c.id(),"BANK_TRANSFER",new BigDecimal("200"),null,null,null,null,"NEW-"+Ids.newToken(),null,OffsetDateTime.now().minusDays(1),null,List.of(),null,null)));
+        var first=transactionLists.receipts(c.id(),null,null,null,null,null,0,1);
+        var second=transactionLists.receipts(c.id(),null,null,null,null,null,1,1);
+        assertThat(first.items()).extracting(r->r.id()).containsExactly(latest.receiptId());
+        assertThat(second.items()).extracting(r->r.id()).containsExactly(old.receiptId());
+        assertThat(portalAccounts.receipts(c.id()).getFirst().get("id")).isEqualTo(latest.receiptId());
+        jdbc.sql("UPDATE receivables.receipts SET created_at=date_trunc('second',now()) WHERE customer_id=:c").param("c",c.id()).update();
+        var pageOne=transactionLists.receipts(c.id(),null,null,null,null,null,0,1).items().getFirst().id();
+        var pageTwo=transactionLists.receipts(c.id(),null,null,null,null,null,1,1).items().getFirst().id();
+        assertThat(pageOne).isNotEqualTo(pageTwo);
+        assertThat(transactionLists.receipts(c.id(),null,null,null,null,null,0,1).items().getFirst().id()).isEqualTo(pageOne);
+        assertThat(transactionLists.receipts(c.id(),null,null,null,null,null,1,1).items().getFirst().id()).isEqualTo(pageTwo);
+        assertThat(receivables.depositBalance(c.id())).isEqualByComparingTo("300");
     }
 
     /* ---------------------------------------------------------------- helpers */
