@@ -1,5 +1,5 @@
-# Golden Cement HR & Payroll (Laravel + Inertia) for the shared 3-in-1 test server.
-# Build context: the HR repository root, with this file copied to ./Dockerfile.
+# Golden Cement HR & Payroll (Laravel + Inertia). Build context: apps/hr.
+# It runs on PostgreSQL (schema hr in the shared database); MySQL still works.
 FROM node:22-alpine AS assets
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -11,9 +11,9 @@ FROM composer:2 AS composer-bin
 
 FROM php:8.3-apache AS php-base
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        libfreetype6-dev libjpeg62-turbo-dev libpng-dev libzip-dev libicu-dev libonig-dev libsqlite3-dev unzip \
+        libfreetype6-dev libjpeg62-turbo-dev libpng-dev libzip-dev libicu-dev libonig-dev libsqlite3-dev libpq-dev unzip \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
-    && docker-php-ext-install -j"$(nproc)" pdo_mysql pdo_sqlite bcmath gd intl zip exif opcache \
+    && docker-php-ext-install -j"$(nproc)" pdo_pgsql pdo_mysql pdo_sqlite bcmath gd intl zip exif opcache \
     && a2enmod rewrite headers \
     && rm -rf /var/lib/apt/lists/*
 

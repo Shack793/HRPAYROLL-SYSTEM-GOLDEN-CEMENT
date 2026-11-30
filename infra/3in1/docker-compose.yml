@@ -23,21 +23,21 @@ services:
       retries: 30
     restart: unless-stopped
 
-  mysql:
-    image: mysql:8.0
+  # Every start, as the owner: HR's own login and schema in the shared database (infra/3in1/hr/db-setup.sh).
+  hr-db-setup:
+    image: postgres:16-alpine
     environment:
-      MYSQL_DATABASE: golden_cement_hr
-      MYSQL_USER: hr
-      MYSQL_PASSWORD: ${HR_DB_PASSWORD}
-      MYSQL_ROOT_PASSWORD: ${HR_DB_ROOT_PASSWORD}
+      PGHOST: postgres
+      PGUSER: finance
+      PGPASSWORD: ${DB_OWNER_PASSWORD}
+      PGDATABASE: finance
+      HR_DB_PASSWORD: ${HR_DB_PASSWORD}
     volumes:
-      - mysql-data:/var/lib/mysql
-    healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${HR_DB_ROOT_PASSWORD}"]
-      interval: 5s
-      timeout: 5s
-      retries: 40
-    restart: unless-stopped
+      - ./hr/db-setup.sh:/db-setup.sh:ro
+    entrypoint: ["sh", "/db-setup.sh"]
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: "no"
 
   redis:
     image: redis:8-alpine
@@ -116,7 +116,7 @@ services:
 
   hr:
     build:
-      context: ../../hr
+      context: ../../apps/hr
       dockerfile: Dockerfile
     environment:
       APP_NAME: "Golden Cement HR"
@@ -126,10 +126,11 @@ services:
       APP_URL: ${PORTAL_URL}
       APP_LOG_LEVEL: error
       LOG_CHANNEL: stderr
-      DB_CONNECTION: mysql
-      DB_HOST: mysql
-      DB_PORT: "3306"
-      DB_DATABASE: golden_cement_hr
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_DATABASE: finance
+      DB_SCHEMA: hr
       DB_USERNAME: hr
       DB_PASSWORD: ${HR_DB_PASSWORD}
       CACHE_STORE: file
@@ -160,12 +161,11 @@ services:
     volumes:
       - ./hr/bootstrap-demo-users.php:/opt/3in1/bootstrap-demo-users.php:ro
     depends_on:
-      mysql: { condition: service_healthy }
+      hr-db-setup: { condition: service_completed_successfully }
       keycloak: { condition: service_started }
     restart: unless-stopped
 
 volumes:
   pg-data:
-  mysql-data:
   redis-data:
   documents:

@@ -3,12 +3,10 @@ set -euo pipefail
 umask 077
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-HR_ROOT="$(cd "$ROOT/.." && pwd)"
 STATE_DIR="${GC3_STATE_DIR:-$ROOT/.local/3in1}"
 RELEASE_DIR="$STATE_DIR/release.XXXXXX"
 CURRENT_BRANCH="$(git -C "$ROOT" branch --show-current)"
 FINANCE_REF="${1:-origin/$CURRENT_BRANCH}"
-HR_REF="${2:-origin/deploy/3in1-trusted-proxy}"
 SECRETS_FILE="$STATE_DIR/.env"
 REALM_FILE="$STATE_DIR/realm-pms.json"
 PORTAL_HOST="${PORTAL_HOST:-gc3.169-58-166-26.sslip.io}"
@@ -24,8 +22,6 @@ done
 
 git -C "$ROOT" cat-file -e "${FINANCE_REF}^{commit}" 2>/dev/null \
     || fail "Finance/Plant ref not found: $FINANCE_REF"
-git -C "$HR_ROOT" cat-file -e "${HR_REF}^{commit}" 2>/dev/null \
-    || fail "HR ref not found: $HR_REF"
 
 mkdir -p "$STATE_DIR"
 chmod 700 "$STATE_DIR"
@@ -47,7 +43,6 @@ if [[ ! -f "$SECRETS_FILE" ]]; then
         printf 'DB_APP_PASSWORD=%s\n' "$(openssl rand -hex 32)"
         printf 'KEYCLOAK_DB_PASSWORD=%s\n' "$(openssl rand -hex 32)"
         printf 'HR_DB_PASSWORD=%s\n' "$(openssl rand -hex 32)"
-        printf 'HR_DB_ROOT_PASSWORD=%s\n' "$(openssl rand -hex 32)"
         printf 'REDIS_PASSWORD=%s\n' "$(openssl rand -hex 32)"
         printf 'KEYCLOAK_ADMIN_PASSWORD=%s\n' "$(openssl rand -hex 32)"
         printf 'SESSION_SECRET=%s\n' "$(openssl rand -hex 48)"
@@ -65,16 +60,10 @@ set -a
 . "$SECRETS_FILE"
 set +a
 
-mkdir -p "$RELEASE_DIR/src/hr/docker"
+mkdir -p "$RELEASE_DIR/src"
 
 git -C "$ROOT" archive "$FINANCE_REF" | tar -x -C "$RELEASE_DIR/src"
-git -C "$HR_ROOT" archive "$HR_REF" | tar -x -C "$RELEASE_DIR/src/hr"
 
-cp "$ROOT/infra/3in1/hr/Dockerfile" "$RELEASE_DIR/src/hr/Dockerfile"
-cp "$ROOT/infra/3in1/hr/.dockerignore" "$RELEASE_DIR/src/hr/.dockerignore"
-cp "$ROOT/infra/3in1/hr/apache-vhost.conf" "$RELEASE_DIR/src/hr/docker/apache-vhost.conf"
-cp "$ROOT/infra/3in1/hr/entrypoint.sh" "$RELEASE_DIR/src/hr/docker/entrypoint.sh"
-cp "$ROOT/infra/3in1/hr/bootstrap-demo-users.php" "$RELEASE_DIR/src/infra/3in1/hr/bootstrap-demo-users.php"
 
 node "$RELEASE_DIR/src/scripts/build-3in1-realm.mjs" "$REALM_FILE"
 cp "$REALM_FILE" "$RELEASE_DIR/src/infra/3in1/realm-pms.json"
@@ -97,5 +86,5 @@ cp "$SECRETS_FILE" "$RELEASE_DIR/src/infra/3in1/.env"
 tar -czf "$STATE_DIR/golden-cement-3in1.tar.gz" -C "$RELEASE_DIR" src
 chmod 600 "$STATE_DIR/golden-cement-3in1.tar.gz"
 printf 'Prepared isolated test release at %s\n' "$STATE_DIR/golden-cement-3in1.tar.gz"
-printf 'Finance/Plant ref: %s\nHR ref: %s\n' "$FINANCE_REF" "$HR_REF"
+printf 'Release ref (HR, Finance and Plant): %s\n' "$FINANCE_REF"
 printf 'Test URL: %s\nFinance & Plant: %s\nSign-in: %s\n' "$PORTAL_URL" "$FINANCE_URL" "$ID_URL"
