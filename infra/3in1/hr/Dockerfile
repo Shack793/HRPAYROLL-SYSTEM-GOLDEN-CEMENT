@@ -9,7 +9,7 @@ RUN npm run build
 
 FROM composer:2 AS composer-bin
 
-FROM php:8.2-apache AS php-base
+FROM php:8.3-apache AS php-base
 RUN apt-get update && apt-get install -y --no-install-recommends \
         libfreetype6-dev libjpeg62-turbo-dev libpng-dev libzip-dev libicu-dev libonig-dev libsqlite3-dev unzip \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
