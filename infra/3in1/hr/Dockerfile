@@ -1,0 +1,37 @@
+# Golden Cement HR & Payroll (Laravel + Inertia) for the shared 3-in-1 test server.
+# Build context: the HR repository root, with this file copied to ./Dockerfile.
+FROM node:22-alpine AS assets
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY . .
+RUN npm run build
+
+FROM composer:2 AS vendor
+WORKDIR /app
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --no-interaction --prefer-dist --no-scripts --no-autoloader
+COPY . .
+RUN composer dump-autoload --optimize --no-dev --no-scripts
+
+FROM php:8.2-apache
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        libfreetype6-dev libjpeg62-turbo-dev libpng-dev libzip-dev libicu-dev libonig-dev unzip \
+    && docker-php-ext-configure gd --with-freetype --with-jpeg \
+    && docker-php-ext-install -j"$(nproc)" pdo_mysql pdo_sqlite bcmath gd intl zip exif opcache \
+    && a2enmod rewrite headers \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /var/www/html
+COPY --from=vendor /app/vendor ./vendor
+COPY --from=assets /app/public/build ./public/build
+COPY . .
+RUN cp docker/apache-vhost.conf /etc/apache2/sites-available/000-default.conf \
+    && chown -R www-data:www-data storage bootstrap/cache \
+    && chmod -R ug+rwX storage bootstrap/cache
+COPY docker/entrypoint.sh /usr/local/bin/hr-entrypoint.sh
+RUN chmod +x /usr/local/bin/hr-entrypoint.sh
+
+EXPOSE 80
+ENTRYPOINT ["/usr/local/bin/hr-entrypoint.sh"]
+CMD ["apache2-foreground"]
