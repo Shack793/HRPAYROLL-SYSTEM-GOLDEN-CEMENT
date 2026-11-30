@@ -134,7 +134,6 @@ services:
       DB_PASSWORD: ${HR_DB_PASSWORD}
       CACHE_STORE: file
       SESSION_DRIVER: file
-      SESSION_SECURE_COOKIE: "false"
       QUEUE_CONNECTION: sync
       MAIL_MAILER: smtp
       MAIL_HOST: mailpit
