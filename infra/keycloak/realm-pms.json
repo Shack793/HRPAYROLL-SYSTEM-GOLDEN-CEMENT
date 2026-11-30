@@ -1234,8 +1234,8 @@
       "email": "employee@example.com",
       "emailVerified": true,
       "enabled": true,
-      "firstName": "Kojo",
-      "lastName": "Asamoah",
+      "firstName": "Kofi",
+      "lastName": "Antwi",
       "credentials": [
         {
           "type": "password",
@@ -1265,6 +1265,27 @@
       ],
       "realmRoles": [
         "hr_admin",
+        "employee",
+        "default-roles-pms"
+      ]
+    },
+    {
+      "id": "6d2f8a1c-3b4e-4c5d-8e9f-0a1b2c3d4e5f",
+      "username": "hrofficer",
+      "email": "hrofficer@pms.local",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Abena",
+      "lastName": "Owusu",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Cement@2026!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "hr_officer",
         "employee",
         "default-roles-pms"
       ]
