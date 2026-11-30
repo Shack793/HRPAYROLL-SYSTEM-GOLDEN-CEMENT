@@ -5,6 +5,7 @@ import { Building2, CircleCheck, FileCheck2, FileText, FileUp, MailCheck, MapPin
 import Link from "next/link";
 import * as React from "react";
 import { Steps } from "@/components/public-shell";
+import { financePath } from "@/lib/paths";
 
 const REGIONS = ["Greater Accra", "Ashanti", "Central", "Eastern", "Western", "Western North", "Volta", "Oti", "Bono", "Bono East", "Ahafo", "Northern", "Savannah", "North East", "Upper East", "Upper West"];
 const TYPES = "image/jpeg,image/png,image/webp,image/heic,application/pdf";
@@ -52,7 +53,7 @@ export function RegisterForm() {
     }
     setBusy(true);
     try {
-      const res = await fetch("/api/register", { method: "POST", body: form, headers: { "x-pms-csrf": "1" } });
+      const res = await fetch(financePath("/api/register"), { method: "POST", body: form, headers: { "x-pms-csrf": "1" } });
       const body = (await res.json().catch(() => ({}))) as { detail?: string; code?: string };
       if (res.ok) {
         setSentTo(String(form.get("email") ?? "").trim().toLowerCase());
@@ -173,7 +174,7 @@ export function ConfirmRegistration({ token }: { token: string }) {
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch("/api/register/confirm", {
+      const res = await fetch(financePath("/api/register/confirm"), {
         method: "POST", headers: { "content-type": "application/json", "x-pms-csrf": "1" }, body: JSON.stringify({ token }),
       });
       const body = (await res.json().catch(() => ({}))) as { appNo?: string; detail?: string };

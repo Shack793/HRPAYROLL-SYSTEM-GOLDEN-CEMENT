@@ -6,7 +6,12 @@ separate:
 - The module chooser is `/`.
 - HR & Payroll is served under `/hr`; its Laravel routes, including login, use that prefix.
 - Finance & Billing is served under `/finance`.
+- Plant Operations is served under `/finance/plant` (the same Next.js app and Finance API, plant schemas).
 - Keycloak is reached at `/auth` in the production single-host setup.
+
+`/hr/portal/login` signs in once through `hr-web`, reads the realm roles from the access token,
+and sends the person straight to their only workspace, or to the chooser when several match. HR
+matches on an active linked HR account; Finance and Plant match on their Keycloak realm roles.
 
 Keycloak SSO shares the browser's Keycloak session between the apps. Each app still creates and
 validates its own local session.
@@ -46,7 +51,12 @@ KEYCLOAK_CLIENT_ID=hr-web
 KEYCLOAK_CLIENT_SECRET=<secret for hr-web>
 KEYCLOAK_REDIRECT_URI=https://goldencementhrpayroll.jesghana.com/hr/sso/keycloak/callback
 FINANCE_APP_URL=/finance
+PLANT_APP_URL=/finance/plant
 ```
+
+Plant uses the Finance Keycloak client and the Finance API; there is no separate Plant client. Its
+roles are `appointment_officer`, `weighbridge_operator`, `raw_material_officer`,
+`finished_goods_officer`, `operations_supervisor` and `operations_viewer`.
 
 Finance's `apps/finance-web/.env.local` should contain:
 
@@ -63,7 +73,8 @@ for Finance, and `http://localhost:8180` as Keycloak's base URL/issuer. Set Lara
 `FINANCE_LOCAL_APP_URL` to the local Finance URL if it is not using port 3000 (for example,
 `http://localhost:3100/finance`). When `FINANCE_APP_URL` is a same-host path such as `/finance`,
 the chooser uses this local URL only in the local environment; production continues to use the
-same-host `/finance` path.
+same-host `/finance` path. The same pattern applies to `PLANT_APP_URL`/`PLANT_LOCAL_APP_URL`
+(`/finance/plant` in production, `http://localhost:3000/finance/plant` locally).
 
 Apply the Laravel migration with `php artisan migrate --force` before enabling HR SSO. Then use
 **Users Management → Edit User → Keycloak Subject ID** to explicitly link each existing HR account
