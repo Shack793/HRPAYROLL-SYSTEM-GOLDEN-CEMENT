@@ -7,7 +7,7 @@ import { useSidebarSettings } from '@/contexts/SidebarContext';
 import { useBrand } from '@/contexts/BrandContext';
 import { type NavItem } from '@/types';
 import { Link, usePage, router } from '@inertiajs/react';
-import { BookOpen, Folder, LayoutGrid, ShoppingBag, Users, Tag, FileIcon, Settings, BarChart, BarChart2, Barcode, FileText, Briefcase, CheckSquare, Calendar, CreditCard, Ticket, Gift, DollarSign, MessageSquare, CalendarDays, Palette, Image, Mail, Mail as VCard, ChevronDown, Building2, Globe, Clock, Timer, Coins, Fingerprint, RefreshCw, UserPlus, Package, Search, X, LogOut, User, HelpCircle, ChevronRight } from 'lucide-react';
+import { BookOpen, Folder, LayoutGrid, ShoppingBag, Users, Tag, FileIcon, Settings, BarChart, BarChart2, Barcode, FileText, Briefcase, CheckSquare, Calendar, CreditCard, Ticket, Gift, DollarSign, MessageSquare, CalendarDays, Palette, Image, Mail, Mail as VCard, ChevronDown, Building2, Globe, Clock, Timer, Coins, Fingerprint, RefreshCw, UserPlus, Package, Search, X, LogOut, User, HelpCircle, ChevronRight, Factory } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
 import AppLogo from './app-logo';
@@ -23,7 +23,8 @@ import AvatarImg from '@/components/avatar-img';
 
 export function AppSidebar() {
     const { t, i18n } = useTranslation();
-    const { auth, globalSettings, companySlug } = usePage().props as any;
+    const { auth, globalSettings, companySlug, modules, sso } = usePage().props as any;
+    const sharedSignIn = !!sso?.enabled;
     const userRole = auth.user?.type || auth.user?.role;
     const permissions = auth?.permissions || [];
     const isSaas = globalSettings?.is_saas;
@@ -256,7 +257,7 @@ export function AppSidebar() {
 
         // 16. System Users
         const staffChildren: any[] = [];
-        if (hasPermission(permissions, 'manage-users')) {
+        if (hasPermission(permissions, 'manage-users') && !sharedSignIn) {
             staffChildren.push({ title: t('Users'), href: route('users.index') });
         }
         if (hasPermission(permissions, 'manage-roles')) {
@@ -315,7 +316,7 @@ export function AppSidebar() {
 
         // 17. System Users
         const staffChildren: any[] = [];
-        if (hasPermission(permissions, 'manage-users')) {
+        if (hasPermission(permissions, 'manage-users') && !sharedSignIn) {
             staffChildren.push({ title: t('Users'), href: route('users.index') });
         }
         if (hasPermission(permissions, 'manage-roles')) {
@@ -338,11 +339,23 @@ export function AppSidebar() {
         return items;
     };
 
-    const mainNavItems = userRole === 'superadmin'
-        ? getSuperAdminNavItems()
-        : isSaas
-            ? getSaasCompanyNavItems()
-            : getNonSaasNavItems();
+    // Other Golden Cement modules this person may open (full page load: they are separate apps).
+    const moduleNavItems: any[] = ((modules as { key: string; label: string; url: string }[] | undefined) ?? []).map((module) => ({
+        title: t('Open {{module}}', { module: module.label }),
+        href: module.url,
+        icon: module.key === 'plant' ? Factory : Coins,
+        group: module.label,
+        external: true,
+    }));
+
+    const mainNavItems = [
+        ...(userRole === 'superadmin'
+            ? getSuperAdminNavItems()
+            : isSaas
+                ? getSaasCompanyNavItems()
+                : getNonSaasNavItems()),
+        ...moduleNavItems,
+    ];
 
     const { position, effectivePosition } = useLayout();
     const { variant, collapsible, style } = useSidebarSettings();

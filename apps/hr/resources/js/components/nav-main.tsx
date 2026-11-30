@@ -344,11 +344,10 @@ export function NavMain({ items = [], position, searchQuery = '' }: { items: Nav
                                     ) : (
                                         <SidebarMenuItem>
                                             <SidebarMenuButton asChild isActive={isActive(item.href)} tooltip={{ children: item.title }}>
-                                                {item.target === '_blank' ? (
+                                                {item.target === '_blank' || item.external ? (
                                                     <a
                                                         href={item.href || '#'}
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
+                                                        {...(item.target === '_blank' ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
                                                         className={`flex items-center gap-2 ${effectivePosition === 'right' ? 'justify-end text-right' : 'justify-start text-left'}`}
                                                     >
                                                         {effectivePosition === 'right' ? (

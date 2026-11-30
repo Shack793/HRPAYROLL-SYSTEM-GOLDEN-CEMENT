@@ -20,6 +20,18 @@ class RequireSharedSignIn
         return is_string($clientId) && $clientId !== '';
     }
 
+    /** The Keycloak account console, where the shared password and profile are managed. */
+    public static function accountUrl(): ?string
+    {
+        $baseUrl = config('services.keycloak.base_url');
+
+        if (! self::enabled() || ! is_string($baseUrl) || $baseUrl === '') {
+            return null;
+        }
+
+        return rtrim($baseUrl, '/').'/realms/'.config('services.keycloak.realms').'/account';
+    }
+
     public function handle(Request $request, Closure $next): Response
     {
         if (! self::enabled()) {
