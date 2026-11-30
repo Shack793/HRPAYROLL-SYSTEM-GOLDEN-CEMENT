@@ -2,12 +2,13 @@ import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import type * as React from "react";
 import { BrandLockup } from "@/components/brand";
+import { financePath } from "@/lib/paths";
 
 /** The frame of the public registration pages: the plant scene beside a card, as on the sign-in page. */
 export function PublicShell({ product, children }: { product: string; children: React.ReactNode }) {
   return (
     <main className="auth-layout">
-      <iframe className="auth-simulation" src="/operations/index.html" title="Golden Cement factory operations illustration" sandbox="allow-scripts" />
+      <iframe className="auth-simulation" src={financePath("/operations/index.html")} title="Golden Cement factory operations illustration" sandbox="allow-scripts" />
       <section className="auth-panel">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <BrandLockup product={product} markClassName="w-[96px]" />

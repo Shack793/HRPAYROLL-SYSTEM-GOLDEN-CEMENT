@@ -35,6 +35,7 @@ services:
     ports: ["8180:8180"]
     volumes:
       - ./keycloak/realm-pms.json:/opt/keycloak/data/import/realm-pms.json:ro
+      - ./keycloak/password-blacklists:/opt/keycloak/data/password-blacklists:ro
       - ./keycloak/themes/pms:/opt/keycloak/themes/pms:ro
     depends_on:
       postgres: { condition: service_healthy }
@@ -75,7 +76,7 @@ services:
       SPRING_RABBITMQ_USERNAME: finance
       SPRING_RABBITMQ_PASSWORD: finance
       MAIL_HOST: mailpit
-      FINANCE_PUBLIC_URL: http://localhost:3000
+      FINANCE_PUBLIC_URL: http://localhost:3000/finance
       FINANCE_DOCUMENTS_DIR: /var/lib/finance/documents
       FINANCE_DEMO_DATA: "true"
     ports: ["8080:8080"]
@@ -89,7 +90,7 @@ services:
     profiles: [app]
     build: { context: .., dockerfile: apps/finance-web/Dockerfile }
     environment:
-      APP_URL: http://localhost:3000
+      APP_URL: http://localhost:3000/finance
       FINANCE_API_URL: http://finance-api:8080
       OIDC_ISSUER: http://localhost:8180/realms/pms
       OIDC_CLIENT_ID: finance-web

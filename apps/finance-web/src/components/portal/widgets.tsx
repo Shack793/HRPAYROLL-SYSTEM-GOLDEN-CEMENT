@@ -7,6 +7,7 @@ import { useApi } from "@/lib/api";
 import { usePortalPreferences } from "@/lib/portal";
 import { EVENT_LABEL, type EventView, type OrderStatus, type Position, type SlipView, STEPS, stepOf, shortDay, qty } from "@/lib/sales";
 import { OrderBadge, SlipBadge } from "@/components/sales/bits";
+import { financePath } from "@/lib/paths";
 
 export function TruckArt({ bulk = false }: { bulk?: boolean }) {
   return <svg viewBox="0 0 240 100" aria-hidden="true"><ellipse cx="124" cy="84" rx="100" ry="5" fill="currentColor" opacity=".09" />
@@ -54,7 +55,7 @@ export function TruckBoard({ compact = false }: { compact?: boolean }) {
         <div className="portal-truck-stage" aria-hidden="true">{[0,1,2,3].map(i => <span key={i} className={i <= stage ? 'is-done' : ''} />)}</div>
         <dl className="portal-facts"><div><dt>Driver</dt><dd>{s.driverName || 'Awaiting assignment'}</dd></div><div><dt>Load</dt><dd>{qty(s.quantity,s.uom)}</dd></div><div><dt>Loading point</dt><dd>{s.loadingPoint || 'Not assigned'}</dd></div><div><dt>Scheduled</dt><dd>{shortDay(s.scheduledDate)}</dd></div></dl>
         {s.holdReason ? <p className="rounded-lg bg-warn-soft p-3 text-xs text-warn">{s.holdReason}</p> : null}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3"><Link className="text-xs font-medium text-accent-ink" href={`/portal/orders/${s.orderId}`}>{s.orderNo} →</Link><a className="text-xs text-muted hover:text-ink" href={`/api/bff/api/v1/portal/slips/${s.id}/pdf`} target="_blank" rel="noopener"><FileText className="inline size-3 mr-1" />Loading slip</a></div>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3"><Link className="text-xs font-medium text-accent-ink" href={`/portal/orders/${s.orderId}`}>{s.orderNo} →</Link><a className="text-xs text-muted hover:text-ink" href={financePath(`/api/bff/api/v1/portal/slips/${s.id}/pdf`)} target="_blank" rel="noopener"><FileText className="inline size-3 mr-1" />Loading slip</a></div>
         <p className="text-[10px] text-faint">{s.dispatchedAt ? `Dispatched ${dateTime(s.dispatchedAt)}` : s.loadedAt ? `Loaded ${dateTime(s.loadedAt)}` : s.weighedInAt ? `Weighed in ${dateTime(s.weighedInAt)}` : 'Awaiting weigh-in'} · Stage tracking</p>
       </article>;
     })}</div>}

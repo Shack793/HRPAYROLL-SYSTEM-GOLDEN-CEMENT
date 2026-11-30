@@ -23,7 +23,7 @@ async function forward(request: NextRequest, ctx: { params: Promise<{ path: stri
   if (request.method !== "GET" && request.method !== "HEAD") {
     const origin = request.headers.get("origin");
     const site = request.headers.get("sec-fetch-site");
-    const sameSite = (!origin || origin === env.appUrl) && (!site || site === "same-origin" || site === "none");
+    const sameSite = (!origin || origin === new URL(env.appUrl).origin) && (!site || site === "same-origin" || site === "none");
     if (!sameSite || request.headers.get("x-pms-csrf") !== "1") {
       return NextResponse.json({ title: "Forbidden", detail: "Cross-site request refused.", code: "CSRF" }, { status: 403 });
     }

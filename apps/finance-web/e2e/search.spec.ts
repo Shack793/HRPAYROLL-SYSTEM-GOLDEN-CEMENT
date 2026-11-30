@@ -1,7 +1,8 @@
+import { financePath } from "../src/lib/paths";
 import { expect, type Page, test } from "@playwright/test";
 
 async function signIn(page: Page, user: string, returnTo: string) {
-  await page.goto(`/api/auth/login?returnTo=${encodeURIComponent(returnTo)}`);
+  await page.goto(financePath(`/api/auth/login?returnTo=${encodeURIComponent(returnTo)}`));
   await page.locator("#username").fill(user);
   await page.locator("#password").fill(process.env.E2E_PASSWORD ?? "Cement@2026!");
   await page.locator("#kc-login").click();
@@ -19,14 +20,14 @@ test("lists that had no search can now be searched and filtered", async ({ page 
   await expect(page.locator("tbody tr").first()).toContainText("Kumasi Building Supplies");
 
   // Trial balance: find an account; grand totals stay whole.
-  await page.goto("/ledger/trial-balance");
+  await page.goto(financePath("/ledger/trial-balance"));
   await page.getByPlaceholder("Account code or name").fill("receivable");
   await expect(page.getByText("the totals below are for the whole trial balance")).toBeVisible();
   await expect(page.locator("tbody tr").filter({ hasText: "Trade receivables" })).toHaveCount(1);
   await expect(page.locator("tbody tr").filter({ hasText: "Cash on hand" })).toHaveCount(0);
 
   // Reports catalogue.
-  await page.goto("/reports");
+  await page.goto(financePath("/reports"));
   await page.getByPlaceholder(/Find a report/).fill("VAT");
   await expect(page.getByRole("link", { name: /VAT, NHIL and GETFund return/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Aged receivables/ })).toHaveCount(0);

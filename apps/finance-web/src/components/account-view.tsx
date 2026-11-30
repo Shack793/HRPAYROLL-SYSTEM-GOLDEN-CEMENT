@@ -4,6 +4,7 @@ import { matchesQuery, SearchBox } from "@/components/toolbar";
 import { cn, compactMoney, date, money, Pagination, paymentMethod, Segmented, StatusBadge, toNumber, tonnes, usePaged } from "@pms/ui";
 import { Download, FileText } from "lucide-react";
 import * as React from "react";
+import { financePath } from "@/lib/paths";
 
 export type AccountSummary = {
   customer: { id: string; code: string; name: string; accountType: string; termsDays: number };
@@ -38,7 +39,7 @@ export function AccountView({ summary, invoices, receipts, statement, docBase, s
   activeTab?: "invoices" | "payments" | "statement";
   onTabChange?: (tab: "invoices" | "payments" | "statement") => void;
 }) {
-  const docUrl = (id: string) => `${docBase}${id}`;
+  const docUrl = (id: string) => financePath(`${docBase}${id}`);
   const [localTab, setLocalTab] = React.useState<"invoices" | "payments" | "statement">("invoices");
   const tab = activeTab ?? localTab;
   const [q, setQ] = React.useState("");
@@ -105,7 +106,7 @@ export function AccountView({ summary, invoices, receipts, statement, docBase, s
               {tab === "invoices" ? <Segmented value={which} onChange={setWhich} options={[{ value: "all", label: "All" }, { value: "open", label: "To pay" }, { value: "paid", label: "Paid" }]} /> : null}
             </div>
           ) : null}
-          {tab === "statement" && statementPdf ? <a href={statementPdf} target="_blank" rel="noopener" className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-[13px] font-medium hover:border-border-strong"><Download className="size-4" />Statement PDF</a> : null}
+          {tab === "statement" && statementPdf ? <a href={financePath(statementPdf)} target="_blank" rel="noopener" className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-[13px] font-medium hover:border-border-strong"><Download className="size-4" />Statement PDF</a> : null}
         </div>
         <div className="overflow-x-auto rounded-2xl border border-border bg-surface shadow-card">
           {tab === "invoices" ? (

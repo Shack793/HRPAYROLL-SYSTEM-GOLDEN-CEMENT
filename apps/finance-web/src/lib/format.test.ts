@@ -52,9 +52,9 @@ describe("tonnes", () => {
 describe("url", () => {
   it("goes through the BFF and leaves out empty filters", () => {
     expect(url("/api/v1/billing/invoices", { status: "DRAFT", q: "", page: 0, overdue: undefined }))
-      .toBe("/api/bff/api/v1/billing/invoices?status=DRAFT&page=0");
+      .toBe("/finance/api/bff/api/v1/billing/invoices?status=DRAFT&page=0");
   });
   it("repeats array parameters", () => {
-    expect(url("/api/v1/x", { id: ["a", "b"] })).toBe("/api/bff/api/v1/x?id=a&id=b");
+    expect(url("/api/v1/x", { id: ["a", "b"] })).toBe("/finance/api/bff/api/v1/x?id=a&id=b");
   });
 });

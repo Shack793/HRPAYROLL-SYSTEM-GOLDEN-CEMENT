@@ -6,6 +6,7 @@ import Link from "next/link";
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
 import { api, useAction, useApi } from "@/lib/api";
+import { financePath } from "@/lib/paths";
 
 type Notice = {
   id: string; order_id: string; order_no: string; customer_id: string; customer_name: string; customer_code: string; amount: string; method: string;
@@ -23,7 +24,7 @@ export default function PaymentNotices() {
     { accessorKey: "amount", header: "Amount", meta: { align: "right" }, cell: ({ row: { original: n } }) => <span className="font-semibold tabular">{money(n.amount)}</span> },
     { accessorKey: "method", header: "How", cell: ({ row: { original: n } }) => <div><p>{n.method === "MOMO" ? "Mobile money" : n.method === "BANK_DEPOSIT" ? "Bank deposit" : "Bank transfer"}</p><p className="font-mono text-[11.5px] text-faint">{n.reference}</p></div> },
     { accessorKey: "paid_on", header: "Paid on", cell: ({ row: { original: n } }) => <div><p>{date(n.paid_on)}</p><p className="text-[11.5px] text-faint">told us {relative(n.created_at)} · {n.raised_name}</p></div> },
-    { id: "slip", header: "Slip", cell: ({ row: { original: n } }) => n.has_slip ? <a href={`/api/bff/api/v1/sales/payment-notices/${n.id}/slip`} target="_blank" rel="noopener" className="inline-flex items-center gap-1 text-[12.5px] text-accent hover:underline"><Paperclip className="size-3.5" />View</a> : <span className="text-faint">—</span> },
+    { id: "slip", header: "Slip", cell: ({ row: { original: n } }) => n.has_slip ? <a href={financePath(`/api/bff/api/v1/sales/payment-notices/${n.id}/slip`)} target="_blank" rel="noopener" className="inline-flex items-center gap-1 text-[12.5px] text-accent hover:underline"><Paperclip className="size-3.5" />View</a> : <span className="text-faint">—</span> },
     { id: "act", header: "", cell: ({ row: { original: n } }) => n.status === "NEW" ? (
       <div className="flex justify-end gap-1.5">
         <Button size="sm" asChild><Link href="/receivables/receipts?new=1"><Receipt />Record</Link></Button>

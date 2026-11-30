@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { BrandLockup } from "@/components/brand";
+import { financePath } from "@/lib/paths";
 
 /** The public landing beside the plant scene: shown after signing out, and to link-preview bots. */
 export function AuthLanding({ title, body, alert, cta, ctaHref }: {
@@ -7,7 +8,7 @@ export function AuthLanding({ title, body, alert, cta, ctaHref }: {
 }) {
   return (
     <main className="auth-layout">
-      <iframe className="auth-simulation" src="/operations/index.html" title="Golden Cement factory operations illustration" sandbox="allow-scripts" />
+      <iframe className="auth-simulation" src={financePath("/operations/index.html")} title="Golden Cement factory operations illustration" sandbox="allow-scripts" />
       <section className="auth-panel">
         <BrandLockup product="Finance, Billing & Sales" markClassName="w-[132px]" />
         <div className="auth-content">

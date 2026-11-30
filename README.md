@@ -12,6 +12,9 @@ The finance module of Golden Cement Ghana Ltd.'s production management system fo
 
 Integrating another module? Start with **[docs/integration.md](docs/integration.md)**.
 
+The shared Keycloak sign-in, module chooser, URL prefixes, account-linking steps, and production
+proxy requirements are documented in **[docs/shared-sso.md](docs/shared-sso.md)**.
+
 ## Run it locally
 
 You need Java 25, Node 22 or later, PostgreSQL 16 or later (`initdb`, `pg_ctl` on the path) and `curl`/`unzip`. Docker is not required; if you prefer it, see [With Docker](#with-docker).
@@ -36,7 +39,7 @@ scripts/dev-mail.sh
 cd apps/finance-api && ./mvnw spring-boot:run
 #    FINANCE_LIVE_TRAFFIC=true ./mvnw spring-boot:run   adds a delivery, payment or held load every 15-35 s
 
-# 4. Web app on http://localhost:3000
+# 4. Web app on http://localhost:3000/finance
 npm install && npm run dev
 ```
 
@@ -66,13 +69,13 @@ The Keycloak admin console is at http://localhost:8180/admin (admin / admin, loc
 
 | | |
 |---|---|
-| Finance app | http://localhost:3000 |
-| Customer portal | http://localhost:3000/portal |
+| Finance app | http://localhost:3000/finance |
+| Customer portal | http://localhost:3000/finance/portal |
 | API docs (Swagger UI) | http://localhost:8080/swagger-ui.html |
 | Contracts | [`contracts/openapi.json`](contracts/openapi.json), [`contracts/asyncapi.yaml`](contracts/asyncapi.yaml) |
 | Health | http://localhost:8080/actuator/health |
 | Development mail (Mailpit) | http://localhost:8025 |
-| Privacy notice | http://localhost:3000/privacy |
+| Privacy notice | http://localhost:3000/finance/privacy |
 
 ## What is in the app
 

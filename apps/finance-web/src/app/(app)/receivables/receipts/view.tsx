@@ -16,6 +16,7 @@ import { DateRange, Facts, MiniTable, SearchBox, Section, Toolbar } from "@/comp
 import { api, useAction, useApi } from "@/lib/api";
 import { parseAsFlag } from "@/lib/flags";
 import { useCan } from "@/lib/me";
+import { financePath } from "@/lib/paths";
 
 type Detail = {
   receipt: Receipt & { documentId: string | null };
@@ -93,7 +94,7 @@ function ReceiptSheet({ id, onClose }: { id: string | null; onClose: () => void 
       title={r ? <DocumentHeading kind="Receipt" reference={r.receiptNo ?? "Receipt"} status={r.status} /> : "Receipt"}
       subtitle={r ? <Link textOnly href={`/customers/${r.customerId}`} className="hover:text-accent hover:underline">{r.customerCode} · {r.customerName}</Link> : null}
       actions={r ? <>
-        {r.documentId ? <Button size="sm" onClick={() => window.open(`/api/bff/api/v1/documents/${r.documentId}/pdf`, "_blank", "noopener")}><FileText />PDF</Button>
+        {r.documentId ? <Button size="sm" onClick={() => window.open(financePath(`/api/bff/api/v1/documents/${r.documentId}/pdf`), "_blank", "noopener")}><FileText />PDF</Button>
           : can("RECEIPTS_RECORD") ? <Button size="sm" loading={render.isPending} onClick={() => render.mutate(undefined)}><FileText />Create PDF</Button> : null}
         {r.status === "POSTED" && (can("RECEIPTS_RECORD") || can("RECEIPTS_REVERSE")) ? <Button size="sm" variant="ghost" onClick={() => setReversing(true)}><Undo2 />Reverse</Button> : null}
       </> : null}>
