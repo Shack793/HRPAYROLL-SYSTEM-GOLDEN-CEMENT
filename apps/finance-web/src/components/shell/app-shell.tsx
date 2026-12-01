@@ -8,6 +8,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
 import { Dialog as NavigationDialog } from "radix-ui";
 import { BrandLockup, Emblem } from "@/components/brand";
+import { HR_ROLES } from "@/lib/modules";
 import { useTheme } from "@/components/providers";
 import { api, useApi } from "@/lib/api";
 import { LiveProvider, useLive } from "@/lib/live";
@@ -258,7 +259,8 @@ function Brand({ collapsed, portal = false }: { collapsed: boolean; portal?: boo
 function SidebarFooter({ me, collapsed, portal = false }: { me: Me; collapsed: boolean; portal?: boolean }) {
   const router = useRouter();
   const initials = (me.name ?? me.username ?? "?").split(/\s+/).map((p) => p[0]).slice(0, 2).join("").toUpperCase();
-  const role = [...(me.roles ?? [])][0]?.replace(/_/g, " ") ?? "";
+  // Here the finance, sales or plant role describes the person best; HR roles come second.
+  const role = ((me.roles ?? []).find((r) => !HR_ROLES.includes(r)) ?? me.roles?.[0] ?? "").replace(/_/g, " ");
   return (
     <div className="border-t border-border p-3">
       <Menu
