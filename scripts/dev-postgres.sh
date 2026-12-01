@@ -38,6 +38,13 @@ if ! "$BIN/pg_ctl" -D "$DATA" status >/dev/null 2>&1; then
 fi
 
 psql_() { "$BIN/psql" -h 127.0.0.1 -p "$PORT" -U postgres -v ON_ERROR_STOP=1 -qtAc "$1"; }
+
+# Room for the apps, the tunnel's copy and a test run at the same time: with the default 100 the connections ran
+# out and HR's pages came back empty. Set once; PostgreSQL restarts that one time to apply it.
+if [ "$(psql_ "SHOW max_connections")" -lt 300 ]; then
+  psql_ "ALTER SYSTEM SET max_connections = 300"
+  "$BIN/pg_ctl" -D "$DATA" -l "$ROOT/.local/postgres.log" -w restart >/dev/null
+fi
 psql_ "SELECT 1 FROM pg_roles WHERE rolname='finance'" | grep -q 1 || psql_ "CREATE ROLE finance LOGIN PASSWORD 'finance' CREATEDB"
 # The application's login: rows only, owns nothing (grants come from db/migration/afterMigrate.sql).
 psql_ "SELECT 1 FROM pg_roles WHERE rolname='finance_app'" | grep -q 1 || psql_ "CREATE ROLE finance_app LOGIN PASSWORD 'finance_app' NOSUPERUSER NOCREATEDB NOCREATEROLE"
