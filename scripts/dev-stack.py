@@ -54,13 +54,16 @@ def services(public):
     ]
     if public:
         found += [
+            # Sessions for the tunnel's Finance, which as a production build keeps them in Redis (memory only here).
+            ("redis-tunnel", 6390, "tcp://127.0.0.1:6390",
+             ["redis-server", "--port", "6390", "--bind", "127.0.0.1", "--save", "", "--appendonly", "no"], ROOT, {}, 30),
             # Finance for the tunnel: a production build (fast, and the dev server refuses other origins), started
             # beside the dev server. Copies of generated files that iCloud makes ("x 2.ts") would fail its type check.
             ("web-tunnel", 3001, "http://localhost:3001/finance/welcome",
              ["bash", "-c", "find apps/finance-web/.next \\( -name '* [0-9]' -o -name '* [0-9].*' \\) -prune -exec rm -rf {} + 2>/dev/null;"
                             " npm run build -w @pms/finance-web && cd apps/finance-web && exec npx next start --port 3001"], ROOT,
              {"APP_URL": f"{public}/finance", "MODULE_CHOOSER_URL": f"{public}/", "OIDC_ISSUER": f"{public}/realms/pms",
-              "OIDC_INTERNAL_URL": KEYCLOAK}, 900),
+              "OIDC_INTERNAL_URL": KEYCLOAK, "REDIS_URL": "redis://127.0.0.1:6390"}, 900),
             # HR for the tunnel: same code, data and sessions; browsers are sent to the public address, while its
             # own calls to Keycloak go to localhost on behalf of that address.
             ("hr-tunnel", 8001, "http://localhost:8001/up", ["bash", "scripts/dev-hr.sh"], ROOT, {
@@ -83,6 +86,8 @@ def listening(port):
 
 
 def healthy(url):
+    if url.startswith("tcp://"):
+        return listening(int(url.rsplit(":", 1)[1]))
     try:
         with urlopen(url, timeout=3) as response:
             return response.status == 200
@@ -202,7 +207,7 @@ def main():
     if public != previous:
         # The tunnel copy reads its address when it starts, so a new address (or none) restarts that copy and
         # the API, which accepts the tunnel's tokens. Everything else on localhost keeps running untouched.
-        tunnel = {"web-tunnel", "hr-tunnel", "gateway", "api"}
+        tunnel = {"redis-tunnel", "web-tunnel", "hr-tunnel", "gateway", "api"}
         for name, port, *_ in reversed(services(previous or "http://placeholder.invalid")):
             if name in tunnel and listening(port):
                 stop(name, port)
