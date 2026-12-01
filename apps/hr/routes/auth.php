@@ -20,12 +20,11 @@ Route::post('sso/keycloak/backchannel-logout', BackchannelLogoutController::clas
 
 Route::middleware(['guest', 'landing.enabled'])->group(function () {
 
-    Route::middleware('checksaas')->group(function () {
+    // The shared sign-in check runs first: with Keycloak, registering means a distributor sign-up in Finance.
+    Route::middleware(['sso.only', 'checksaas'])->group(function () {
         Route::get('register', [RegisteredUserController::class, 'create'])
-            ->middleware('sso.only')
             ->name('register');
-        Route::post('register', [RegisteredUserController::class, 'store'])
-            ->middleware('sso.only');
+        Route::post('register', [RegisteredUserController::class, 'store']);
     });
 
 

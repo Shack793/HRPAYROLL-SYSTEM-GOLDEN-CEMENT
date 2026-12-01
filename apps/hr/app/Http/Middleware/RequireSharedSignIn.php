@@ -44,6 +44,11 @@ class RequireSharedSignIn
             return $next($request);
         }
 
+        // New distributors register on the Finance app's public sign-up page.
+        if ($request->routeIs('register')) {
+            return redirect()->away(\App\Services\PortalRouter::financeUrl() . '/register');
+        }
+
         return redirect()->route('portal.login');
     }
 }

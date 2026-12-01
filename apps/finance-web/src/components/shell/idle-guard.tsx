@@ -43,7 +43,7 @@ export function IdleGuard({ idleMs = IDLE_MS, warnMs = WARN_MS }: { idleMs?: num
       const idle = Date.now() - lastActivity(local.current);
       if (idle >= idleMs) {
         window.clearInterval(tick);
-        window.location.href = `${financePath("/api/auth/logout")}?reason=idle`;
+        window.location.href = financePath("/api/auth/logout");
       } else if (idle >= idleMs - warnMs) {
         setLeft(idleMs - idle);
       } else {

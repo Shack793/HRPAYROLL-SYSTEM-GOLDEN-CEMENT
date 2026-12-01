@@ -159,9 +159,11 @@ class AuthenticatedSessionController extends Controller
 
         if (is_string($keycloakBaseUrl) && $keycloakBaseUrl !== '' && is_string($keycloakClientId) && $keycloakClientId !== '') {
             $chooserUrl = rtrim(route('home', absolute: true), '/') . '/';
+            $idToken = $request->session()->get('keycloak.id_token');
             $logoutUrl = Socialite::driver('keycloak')->getLogoutUrl(
                 $chooserUrl,
                 $keycloakClientId,
+                is_string($idToken) ? $idToken : null,
             );
         }
 

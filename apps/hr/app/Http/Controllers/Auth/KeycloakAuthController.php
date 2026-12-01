@@ -42,6 +42,8 @@ class KeycloakAuthController extends Controller
         $intent = $request->session()->pull('sso.intent');
 
         $idToken = (array) ($identity->accessTokenResponseBody ?? []);
+        // Kept for signing out: with the ID token Keycloak ends the session without asking for confirmation.
+        $request->session()->put('keycloak.id_token', is_string($idToken['id_token'] ?? null) ? $idToken['id_token'] : null);
         $idClaims = KeycloakToken::claims($idToken['id_token'] ?? null);
         $accessClaims = KeycloakToken::claims($identity->token);
         $claims = array_merge((array) ($identity->user ?? []), $accessClaims, $idClaims);

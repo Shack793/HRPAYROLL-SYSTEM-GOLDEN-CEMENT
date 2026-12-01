@@ -42,6 +42,23 @@ describe('when Keycloak SSO is configured', function () {
     test('the shared sign-in route still starts the Keycloak flow', function () {
         $this->get(route('portal.login'))->assertRedirect(route('sso.keycloak.redirect', ['portal' => 1]));
     });
+
+    test('registering sends new distributors to the Finance sign-up page', function () {
+        $this->get(route('register'))->assertRedirect(App\Services\PortalRouter::financeUrl() . '/register');
+    });
+
+    test('signing out ends the Keycloak session straight away, with the ID token as the hint', function () {
+        config(['services.keycloak.base_url' => 'https://id.example.test', 'services.keycloak.realms' => 'pms']);
+        $user = User::factory()->create();
+
+        $response = $this->actingAs($user)->withSession(['keycloak.id_token' => 'header.claims.signature'])->post(route('logout'));
+
+        expect($response->headers->get('Location'))
+            ->toStartWith('https://id.example.test/realms/pms/protocol/openid-connect/logout')
+            ->toContain('id_token_hint=header.claims.signature')
+            ->toContain('post_logout_redirect_uri=');
+        $this->assertGuest();
+    });
 });
 
 describe('when Keycloak SSO is not configured', function () {

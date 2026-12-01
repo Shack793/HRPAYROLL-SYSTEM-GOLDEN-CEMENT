@@ -220,8 +220,9 @@ test("after 28 quiet minutes the app warns, and at 30 it signs out", async ({ pa
   await page.getByRole("button", { name: "Stay signed in" }).click();
   await expect(page.getByRole("dialog", { name: "Are you still there?" })).toBeHidden();
   await quietFor(30.1);
-  await page.waitForURL(/\/signed-out/, { timeout: 30_000 });
-  await expect(page.getByRole("heading", { name: "Your session ended" })).toBeVisible();
+  // Signed out for inactivity: straight back to the shared sign-in page, no in-between page.
+  await page.waitForURL(/\/protocol\/openid-connect\/auth/, { timeout: 30_000 });
+  await expect(page.locator("#kc-login")).toBeVisible();
 });
 
 test("forgot password e-mails a reset link (development mail goes to Mailpit)", async ({ page, request }) => {
