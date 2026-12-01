@@ -121,7 +121,16 @@ def stop(name, port):
             os.kill(int(pid), signal.SIGTERM)
         except ProcessLookupError:
             pass
-    deadline = time.monotonic() + 30
+    deadline = time.monotonic() + 20
+    while listening(port) and time.monotonic() < deadline:
+        time.sleep(0.5)
+    # PHP's server workers can outlive a polite stop; force whatever still holds the port.
+    for pid in subprocess.run(["lsof", "-nP", f"-iTCP:{port}", "-sTCP:LISTEN", "-t"], capture_output=True, text=True).stdout.split():
+        try:
+            os.kill(int(pid), signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+    deadline = time.monotonic() + 10
     while listening(port) and time.monotonic() < deadline:
         time.sleep(0.5)
     if listening(port):
