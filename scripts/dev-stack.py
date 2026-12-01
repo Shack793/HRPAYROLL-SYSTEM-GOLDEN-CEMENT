@@ -1,23 +1,64 @@
 #!/usr/bin/env python3
-"""Start the existing local stack without resetting data or duplicating healthy processes."""
+"""Start the existing local stack without resetting data or duplicating healthy processes.
+
+    python3 scripts/dev-stack.py                    everything on localhost: sign in at http://localhost:3000 or :8000
+    python3 scripts/dev-stack.py --public-url URL   everything behind one public address (a VS Code forwarded port)
+    python3 scripts/dev-stack.py --status           what is running
+
+VS Code port forwarding: in the Ports panel forward port 8088, copy its address (https://...-8088....devtunnels.ms)
+and run with --public-url and that address. Port 8088 is a small gateway (scripts/dev-gateway.mjs) in front of HR,
+Finance and the Keycloak sign-in, like production's nginx; every app is told the public address while the apps
+still reach each other on localhost, and Finance runs as a production build. Running without --public-url switches
+back to localhost. A port's visibility is Private by default (your GitHub sign-in); set it to Public to share it.
+"""
+import json
 import os
 from pathlib import Path
+import signal
 import socket
 import subprocess
 import sys
 import time
-from urllib.request import urlopen
+from urllib.parse import urlencode, urlsplit
+from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parent.parent
 RUNTIME = ROOT / ".local"
-SERVICES = [
-    ("mail", 8025, "http://127.0.0.1:8025/", ["bash", "scripts/dev-mail.sh"], ROOT),
-    ("keycloak", 8180, "http://localhost:8180/realms/pms/.well-known/openid-configuration", ["bash", "scripts/dev-keycloak.sh"], ROOT),
-    ("api", 8080, "http://localhost:8080/actuator/health", ["./mvnw", "-q", "spring-boot:run"], ROOT / "apps/finance-api"),
-    ("web", 3000, "http://localhost:3000/finance/welcome", ["npm", "run", "dev"], ROOT),
-    # The first start installs HR's packages and builds its front end, so it gets longer.
-    ("hr", 8000, "http://localhost:8000/up", ["bash", "scripts/dev-hr.sh"], ROOT, 900),
-]
+MODE_FILE = RUNTIME / "dev-mode"   # the public address the running stack was started for; empty for localhost
+KEYCLOAK = "http://localhost:8180"
+GATEWAY_PORT = 8088
+
+
+def services(public):
+    """(name, port, health address, command, folder, environment, start-up timeout), in start order."""
+    hr_env = {} if not public else {
+        "APP_URL": public, "KEYCLOAK_BASE_URL": public, "KEYCLOAK_INTERNAL_URL": KEYCLOAK,
+        "KEYCLOAK_REDIRECT_URI": f"{public}/hr/sso/keycloak/callback", "FINANCE_LOCAL_APP_URL": f"{public}/finance",
+        "PLANT_LOCAL_APP_URL": f"{public}/finance/plant", "TRUSTED_PROXIES": "127.0.0.1",
+        "SESSION_SECURE_COOKIE": "true", "WEBAUTHN_RP_ID": urlsplit(public).hostname,
+    }
+    # The API's database follows PGPORT_LOCAL (as scripts/dev-postgres.sh does) unless FINANCE_DB_URL says otherwise.
+    db_env = {} if os.environ.get("FINANCE_DB_URL") or not os.environ.get("PGPORT_LOCAL") else {
+        "FINANCE_DB_URL": f"jdbc:postgresql://127.0.0.1:{os.environ['PGPORT_LOCAL']}/finance"}
+    found = [
+        ("mail", 8025, "http://127.0.0.1:8025/", ["bash", "scripts/dev-mail.sh"], ROOT, {}, 150),
+        ("keycloak", 8180, f"{KEYCLOAK}/realms/pms/.well-known/openid-configuration", ["bash", "scripts/dev-keycloak.sh"], ROOT,
+         {} if not public else {"KC_HOSTNAME": public, "KC_HOSTNAME_BACKCHANNEL_DYNAMIC": "true", "KC_PROXY_HEADERS": "xforwarded"}, 150),
+        ("api", 8080, "http://localhost:8080/actuator/health", ["./mvnw", "-q", "spring-boot:run"], ROOT / "apps/finance-api",
+         db_env if not public else {**db_env, "KEYCLOAK_ISSUER": f"{public}/realms/pms",
+                                    "SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI": f"{KEYCLOAK}/realms/pms/protocol/openid-connect/certs"}, 150),
+        ("web", 3000, "http://localhost:3000/finance/welcome", ["npm", "run", "dev"], ROOT, {}, 150) if not public else
+        # A production build behind a public address: much faster, and the dev server refuses other origins.
+        ("web", 3000, "http://localhost:3000/finance/welcome",
+         ["bash", "-c", "npm run build -w @pms/finance-web && exec npm run start -w @pms/finance-web"], ROOT,
+         {"APP_URL": f"{public}/finance", "MODULE_CHOOSER_URL": f"{public}/", "OIDC_ISSUER": f"{public}/realms/pms",
+          "OIDC_INTERNAL_URL": KEYCLOAK}, 900),
+        # The first start installs HR's packages and builds its front end, so it gets longer.
+        ("hr", 8000, "http://localhost:8000/up", ["bash", "scripts/dev-hr.sh"], ROOT, hr_env, 900),
+    ]
+    if public:
+        found.append(("gateway", GATEWAY_PORT, f"http://127.0.0.1:{GATEWAY_PORT}/up", ["node", "scripts/dev-gateway.mjs"], ROOT, {}, 30))
+    return found
 
 
 def listening(port):
@@ -36,7 +77,7 @@ def healthy(url):
         return False
 
 
-def ensure(name, port, url, command, cwd, timeout=150):
+def ensure(name, port, url, command, cwd, extra_env, timeout):
     if healthy(url):
         print(f"{name}: ready", flush=True)
         return
@@ -44,7 +85,7 @@ def ensure(name, port, url, command, cwd, timeout=150):
     process = None
     if not listening(port):
         with log_path.open("ab") as log:
-            process = subprocess.Popen(command, cwd=cwd, env=os.environ.copy(), stdin=subprocess.DEVNULL,
+            process = subprocess.Popen(command, cwd=cwd, env={**os.environ, **extra_env}, stdin=subprocess.DEVNULL,
                                        stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
         (RUNTIME / f"dev-{name}.pid").write_text(str(process.pid))
         print(f"{name}: starting; log {log_path.relative_to(ROOT)}", flush=True)
@@ -61,17 +102,97 @@ def ensure(name, port, url, command, cwd, timeout=150):
     raise RuntimeError(f"{name} did not become ready on port {port}. Check {log_path}.")
 
 
+def stop(name, port):
+    """Stops a service: the process group this script started it in, and anything else listening on its port."""
+    pid_file = RUNTIME / f"dev-{name}.pid"
+    if pid_file.exists():
+        try:
+            leader = int(pid_file.read_text())
+            if os.getpgid(leader) == leader:
+                os.killpg(leader, signal.SIGTERM)
+        except (ValueError, ProcessLookupError, PermissionError):
+            pass
+    listeners = subprocess.run(["lsof", "-nP", f"-iTCP:{port}", "-sTCP:LISTEN", "-t"], capture_output=True, text=True).stdout.split()
+    for pid in listeners:
+        try:
+            os.kill(int(pid), signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+    deadline = time.monotonic() + 30
+    while listening(port) and time.monotonic() < deadline:
+        time.sleep(0.5)
+    if listening(port):
+        raise RuntimeError(f"{name} on port {port} did not stop; stop it by hand and run this again.")
+    print(f"{name}: stopped", flush=True)
+
+
+def allow_public_address(public):
+    """Lets the Finance and HR sign-in clients return people to the public address (the localhost ones stay)."""
+    login = urlencode({"client_id": "admin-cli", "grant_type": "password",
+                       "username": os.environ.get("KC_BOOTSTRAP_ADMIN_USERNAME", "admin"),
+                       "password": os.environ.get("KC_BOOTSTRAP_ADMIN_PASSWORD", "admin")}).encode()
+    with urlopen(Request(f"{KEYCLOAK}/realms/master/protocol/openid-connect/token", data=login), timeout=10) as response:
+        token = json.load(response)["access_token"]
+
+    def call(path, body=None):
+        request = Request(f"{KEYCLOAK}/admin/realms/pms{path}", method="PUT" if body else "GET",
+                          data=json.dumps(body).encode() if body else None,
+                          headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
+        with urlopen(request, timeout=10) as response:
+            return json.load(response) if response.status == 200 else None
+
+    wanted = {"finance-web": ([f"{public}/finance/api/auth/callback"], [f"{public}/"]),
+              "hr-web": ([f"{public}/hr/sso/keycloak/callback"], [f"{public}/", public])}
+    for client_id, (redirects, after_logout) in wanted.items():
+        client = call(f"/clients?clientId={client_id}")[0]
+        client["redirectUris"] = client.get("redirectUris", []) + [u for u in redirects if u not in client.get("redirectUris", [])]
+        client["webOrigins"] = client.get("webOrigins", []) + ([public] if public not in client.get("webOrigins", []) else [])
+        attributes = client.setdefault("attributes", {})
+        current = [u for u in attributes.get("post.logout.redirect.uris", "").split("##") if u]
+        attributes["post.logout.redirect.uris"] = "##".join(current + [u for u in after_logout if u not in current])
+        call(f"/clients/{client['id']}", client)
+    print(f"keycloak: sign-in clients accept {public}", flush=True)
+
+
+def public_address(args):
+    if "--public-url" not in args:
+        return ""
+    index = args.index("--public-url")
+    address = args[index + 1].rstrip("/") if index + 1 < len(args) else ""
+    parts = urlsplit(address)
+    if parts.scheme not in ("http", "https") or not parts.hostname or parts.path or parts.query:
+        raise RuntimeError("--public-url needs a bare address, e.g. https://abcd1234-8088.euw.devtunnels.ms")
+    return address
+
+
 def main():
-    if "--status" in sys.argv:
-        states = [("database", listening(55432))] + [(s[0], healthy(s[2])) for s in SERVICES]
+    args = sys.argv[1:]
+    RUNTIME.mkdir(exist_ok=True)
+    previous = MODE_FILE.read_text().strip() if MODE_FILE.exists() else ""
+    if "--status" in args:
+        database = listening(int(os.environ.get("PGPORT_LOCAL", "55432")))
+        states = [("database", database)] + [(s[0], healthy(s[2])) for s in services(previous)]
         for name, ok in states:
             print(f"{name}: {'ready' if ok else 'not ready'}")
+        print(f"address: {previous or 'localhost'}")
         return 0 if all(ok for _, ok in states) else 1
-    RUNTIME.mkdir(exist_ok=True)
+    public = public_address(args)
+    if public != previous:
+        # The apps read their addresses when they start, so switching restarts them (mail and data stay as they are).
+        for name, port, *_ in reversed(services(previous)):
+            if name != "mail" and listening(port):
+                stop(name, port)
+        MODE_FILE.write_text(public)
     subprocess.run(["bash", "scripts/dev-postgres.sh"], cwd=ROOT, check=True)
-    for service in SERVICES:
+    for service in services(public):
         ensure(*service)
-    print("Golden Cement Ghana Ltd. is ready: sign in at http://localhost:8000 (HR & Payroll, Finance & Billing, Plant Operations)", flush=True)
+        if service[0] == "keycloak" and public:
+            allow_public_address(public)
+    if public:
+        print(f"Golden Cement SmartProSys is ready at {public} (VS Code Ports panel: port {GATEWAY_PORT}). "
+              "Back to localhost: python3 scripts/dev-stack.py", flush=True)
+    else:
+        print("Golden Cement SmartProSys is ready: sign in at http://localhost:3000 or http://localhost:8000", flush=True)
     return 0
 
 

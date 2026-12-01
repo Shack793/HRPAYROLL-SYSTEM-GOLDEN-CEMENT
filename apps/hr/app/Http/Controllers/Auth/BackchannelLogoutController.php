@@ -57,7 +57,9 @@ class BackchannelLogoutController extends Controller
             return null;
         }
 
-        $claims = (array) JWT::decode($token, $this->keys($baseUrl, $realm, $header['kid'] ?? null));
+        // The keys come from wherever this server reaches Keycloak; the issuer below stays the public one.
+        $keysUrl = rtrim((string) (config('services.keycloak.internal_url') ?: $baseUrl), '/');
+        $claims = (array) JWT::decode($token, $this->keys($keysUrl, $realm, $header['kid'] ?? null));
         $claims = json_decode((string) json_encode($claims), true);
 
         $issuer = rtrim((string) (config('services.keycloak.issuer') ?: $baseUrl.'/realms/'.$realm), '/');

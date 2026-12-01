@@ -12,7 +12,7 @@ use App\Providers\AssetServiceProvider;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use SocialiteProviders\Manager\SocialiteWasCalled;
-use SocialiteProviders\Keycloak\Provider as KeycloakProvider;
+use App\Services\KeycloakProvider;
 
 class AppServiceProvider extends ServiceProvider
 {

@@ -7,11 +7,28 @@ import { type Session, store } from "./session";
 
 let configPromise: Promise<client.Configuration> | null = null;
 
-/** Keycloak's discovery document, fetched once. */
+/**
+ * A Keycloak address as this server should call it. With OIDC_INTERNAL_URL set (a tunnel or proxy in front of a
+ * local stack), requests for the public address go to the internal one instead; the browser keeps the public one.
+ */
+export function serverUrl(url: string): string {
+  if (!env.oidcInternalUrl) return url;
+  const target = new URL(url);
+  if (target.origin !== new URL(env.issuer).origin) return url;
+  const internal = new URL(env.oidcInternalUrl);
+  target.protocol = internal.protocol;
+  target.host = internal.host;
+  return target.href;
+}
+
+/** Keycloak's discovery document, fetched once. Tokens are still checked against the public issuer. */
 export function oidc(): Promise<client.Configuration> {
+  const insecure = env.issuer.startsWith("http://") || !!env.oidcInternalUrl?.startsWith("http://");
   configPromise ??= client
-    .discovery(new URL(env.issuer), env.clientId, env.clientSecret, undefined,
-      env.issuer.startsWith("http://") ? { execute: [client.allowInsecureRequests] } : undefined)
+    .discovery(new URL(env.issuer), env.clientId, env.clientSecret, undefined, {
+      ...(insecure ? { execute: [client.allowInsecureRequests] } : {}),
+      ...(env.oidcInternalUrl ? { [client.customFetch]: (url: string, options: client.CustomFetchOptions) => fetch(serverUrl(url), options as RequestInit) } : {}),
+    })
     .catch((e) => {
       configPromise = null;
       throw e;

@@ -1,9 +1,10 @@
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { NextResponse, type NextRequest } from "next/server";
 import { env } from "@/server/env";
+import { serverUrl } from "@/server/oidc";
 import { store } from "@/server/session";
 
-const jwks = createRemoteJWKSet(new URL(`${env.issuer}/protocol/openid-connect/certs`));
+const jwks = createRemoteJWKSet(new URL(serverUrl(`${env.issuer}/protocol/openid-connect/certs`)));
 
 /**
  * Keycloak calls this when a user signs out elsewhere or an administrator ends their session:

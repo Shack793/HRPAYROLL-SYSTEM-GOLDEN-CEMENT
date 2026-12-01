@@ -47,6 +47,8 @@ return [
         'realms' => env('KEYCLOAK_REALM', 'pms'),
         // Token issuer when it differs from base_url (public vs internal address).
         'issuer' => env('KEYCLOAK_ISSUER'),
+        // Where this server reaches Keycloak when the browser uses another address (a tunnel or proxy in front).
+        'internal_url' => env('KEYCLOAK_INTERNAL_URL'),
     ],
 
     'finance' => [
