@@ -37,10 +37,13 @@ test('HR managers and employees without other roles go to the HR dashboard', fun
         ->get(route('home'))->assertRedirect(route('dashboard', absolute: false));
 })->with(['hr_manager', 'employee']);
 
-test('a finance person with no HR session goes to the Finance app, not around in circles', function () {
+test('without an HR session, remembered roles are not trusted: a fresh sign-in reads the current ones', function () {
     enableSso();
 
-    $this->withSession(['keycloak.roles' => ['cashier']])->get(route('home'))->assertRedirect('/finance');
+    // Left by someone who signed in here earlier (a distributor, say) before another person signed in through Finance.
+    $this->withSession(['keycloak.roles' => ['distributor']])->get(route('home'))
+        ->assertRedirect(route('portal.login'))
+        ->assertSessionMissing('keycloak.roles');
 });
 
 test('a person with no usable role sees the not-set-up message instead of a loop', function () {
