@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import * as client from "openid-client";
 import { env } from "@/server/env";
-import { oidc } from "@/server/oidc";
+import { browserUrl, oidc } from "@/server/oidc";
 import { getSession, SESSION_COOKIE, store } from "@/server/session";
 
 /** Ends the session here and in Keycloak (RP-initiated logout), then returns to the shared sign-in. */
@@ -13,10 +13,10 @@ export async function GET() {
   if (session) {
     await store.delete(session.id);
     try {
-      target = client.buildEndSessionUrl(await oidc(), {
+      target = browserUrl(client.buildEndSessionUrl(await oidc(), {
         post_logout_redirect_uri: back,
         ...(session.idToken ? { id_token_hint: session.idToken } : { client_id: env.clientId }),
-      }).href;
+      }));
     } catch {
       // Keycloak unreachable: the local session is gone, which is what matters here
     }

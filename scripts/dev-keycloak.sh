@@ -28,6 +28,9 @@ cp -R "$ROOT/infra/keycloak/themes/pms" "$KC/themes/pms"
 mkdir -p "$KC/data/password-blacklists"
 cp "$ROOT/infra/keycloak/password-blacklists/"*.txt "$KC/data/password-blacklists/"
 
+# Requests through scripts/dev-gateway.mjs (a forwarded port) carry X-Forwarded-* headers, and Keycloak answers them
+# on that address; requests straight to localhost carry none and stay on localhost.
+export KC_PROXY_HEADERS="${KC_PROXY_HEADERS:-xforwarded}"
 export KC_BOOTSTRAP_ADMIN_USERNAME="${KC_BOOTSTRAP_ADMIN_USERNAME:-admin}"
 export KC_BOOTSTRAP_ADMIN_PASSWORD="${KC_BOOTSTRAP_ADMIN_PASSWORD:-admin}"
 # Security notices by email: password, authenticator and passkey changes (not every failed sign-in).

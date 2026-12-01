@@ -2,14 +2,15 @@
 """Start the existing local stack without resetting data or duplicating healthy processes.
 
     python3 scripts/dev-stack.py                    everything on localhost: sign in at http://localhost:3000 or :8000
-    python3 scripts/dev-stack.py --public-url URL   everything behind one public address (a VS Code forwarded port)
+    python3 scripts/dev-stack.py --public-url URL   the same, plus a copy reachable through one forwarded port
     python3 scripts/dev-stack.py --status           what is running
 
 VS Code port forwarding: in the Ports panel forward port 8088, copy its address (https://...-8088....devtunnels.ms)
-and run with --public-url and that address. Port 8088 is a small gateway (scripts/dev-gateway.mjs) in front of HR,
-Finance and the Keycloak sign-in, like production's nginx; every app is told the public address while the apps
-still reach each other on localhost, and Finance runs as a production build. Running without --public-url switches
-back to localhost. A port's visibility is Private by default (your GitHub sign-in); set it to Public to share it.
+and run with --public-url and that address. Localhost keeps working exactly as before; the tunnel gets its own copy
+of Finance (a production build on 3001) and HR (on 8001) behind a small gateway on 8088 (scripts/dev-gateway.mjs),
+which also serves the Keycloak sign-in pages, like production's nginx. Both copies share the API, the database
+and Keycloak, which answers each visitor on the address they came in on. Running without --public-url stops the
+tunnel's copy again. A port's visibility is Private by default (your GitHub sign-in); set it to Public to share it.
 """
 import json
 import os
@@ -24,42 +25,42 @@ from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parent.parent
 RUNTIME = ROOT / ".local"
-MODE_FILE = RUNTIME / "dev-mode"   # the public address the running stack was started for; empty for localhost
+MODE_FILE = RUNTIME / "dev-mode"   # the public address the tunnel copy was started for; empty when there is none
 KEYCLOAK = "http://localhost:8180"
 GATEWAY_PORT = 8088
 
 
 def services(public):
     """(name, port, health address, command, folder, environment, start-up timeout), in start order."""
-    hr_env = {} if not public else {
-        "APP_URL": public, "KEYCLOAK_BASE_URL": public, "KEYCLOAK_INTERNAL_URL": KEYCLOAK,
-        "KEYCLOAK_REDIRECT_URI": f"{public}/hr/sso/keycloak/callback", "FINANCE_LOCAL_APP_URL": f"{public}/finance",
-        "PLANT_LOCAL_APP_URL": f"{public}/finance/plant", "TRUSTED_PROXIES": "127.0.0.1",
-        "SESSION_SECURE_COOKIE": "true", "WEBAUTHN_RP_ID": urlsplit(public).hostname,
-    }
     # The API's database follows PGPORT_LOCAL (as scripts/dev-postgres.sh does) unless FINANCE_DB_URL says otherwise.
     db_env = {} if os.environ.get("FINANCE_DB_URL") or not os.environ.get("PGPORT_LOCAL") else {
         "FINANCE_DB_URL": f"jdbc:postgresql://127.0.0.1:{os.environ['PGPORT_LOCAL']}/finance"}
     found = [
         ("mail", 8025, "http://127.0.0.1:8025/", ["bash", "scripts/dev-mail.sh"], ROOT, {}, 150),
-        ("keycloak", 8180, f"{KEYCLOAK}/realms/pms/.well-known/openid-configuration", ["bash", "scripts/dev-keycloak.sh"], ROOT,
-         {} if not public else {"KC_HOSTNAME": public, "KC_HOSTNAME_BACKCHANNEL_DYNAMIC": "true", "KC_PROXY_HEADERS": "xforwarded"}, 150),
-        ("api", 8080, "http://localhost:8080/actuator/health", ["./mvnw", "-q", "spring-boot:run"], ROOT / "apps/finance-api",
-         db_env if not public else {**db_env, "KEYCLOAK_ISSUER": f"{public}/realms/pms",
-                                    "SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI": f"{KEYCLOAK}/realms/pms/protocol/openid-connect/certs"}, 150),
-        ("web", 3000, "http://localhost:3000/finance/welcome", ["npm", "run", "dev"], ROOT, {}, 150) if not public else
-        # A production build behind a public address: much faster, and the dev server refuses other origins. The
-        # route types the dev server left behind are cleared first, as the build type-checks them too.
-        ("web", 3000, "http://localhost:3000/finance/welcome",
-         ["bash", "-c", "rm -rf apps/finance-web/.next/types apps/finance-web/.next/dev/types"
-                        " && npm run build -w @pms/finance-web && exec npm run start -w @pms/finance-web"], ROOT,
-         {"APP_URL": f"{public}/finance", "MODULE_CHOOSER_URL": f"{public}/", "OIDC_ISSUER": f"{public}/realms/pms",
-          "OIDC_INTERNAL_URL": KEYCLOAK}, 900),
+        ("keycloak", 8180, f"{KEYCLOAK}/realms/pms/.well-known/openid-configuration", ["bash", "scripts/dev-keycloak.sh"], ROOT, {}, 150),
+        ("api", 8080, "http://localhost:8080/actuator/health", ["./mvnw", "-q", "spring-boot:run"], ROOT / "apps/finance-api", db_env, 150),
+        ("web", 3000, "http://localhost:3000/finance/welcome", ["npm", "run", "dev"], ROOT, {}, 150),
         # The first start installs HR's packages and builds its front end, so it gets longer.
-        ("hr", 8000, "http://localhost:8000/up", ["bash", "scripts/dev-hr.sh"], ROOT, hr_env, 900),
+        ("hr", 8000, "http://localhost:8000/up", ["bash", "scripts/dev-hr.sh"], ROOT, {}, 900),
     ]
     if public:
-        found.append(("gateway", GATEWAY_PORT, f"http://127.0.0.1:{GATEWAY_PORT}/up", ["node", "scripts/dev-gateway.mjs"], ROOT, {}, 30))
+        found += [
+            # Finance for the tunnel: a production build (fast, and the dev server refuses other origins), started
+            # beside the dev server. Copies of generated files that iCloud makes ("x 2.ts") would fail its type check.
+            ("web-tunnel", 3001, "http://localhost:3001/finance/welcome",
+             ["bash", "-c", "find apps/finance-web/.next \\( -name '* [0-9]' -o -name '* [0-9].*' \\) -prune -exec rm -rf {} + 2>/dev/null;"
+                            " npm run build -w @pms/finance-web && cd apps/finance-web && exec npx next start --port 3001"], ROOT,
+             {"APP_URL": f"{public}/finance", "MODULE_CHOOSER_URL": f"{public}/", "OIDC_PUBLIC_URL": public}, 900),
+            # HR for the tunnel: same code, data and sessions; browsers are sent to the public address, while its
+            # own calls to Keycloak stay on localhost.
+            ("hr-tunnel", 8001, "http://localhost:8001/up", ["bash", "scripts/dev-hr.sh"], ROOT, {
+                "HR_PORT": "8001", "APP_URL": public, "KEYCLOAK_BASE_URL": public, "KEYCLOAK_INTERNAL_URL": KEYCLOAK,
+                "KEYCLOAK_ISSUER": f"{KEYCLOAK}/realms/pms", "KEYCLOAK_REDIRECT_URI": f"{public}/hr/sso/keycloak/callback",
+                "FINANCE_LOCAL_APP_URL": f"{public}/finance", "PLANT_LOCAL_APP_URL": f"{public}/finance/plant",
+                "TRUSTED_PROXIES": "127.0.0.1", "SESSION_SECURE_COOKIE": "true", "WEBAUTHN_RP_ID": urlsplit(public).hostname}, 300),
+            ("gateway", GATEWAY_PORT, f"http://127.0.0.1:{GATEWAY_PORT}/up", ["node", "scripts/dev-gateway.mjs"], ROOT,
+             {"FINANCE_PORT": "3001", "HR_PORT": "8001"}, 30),
+        ]
     return found
 
 
@@ -180,9 +181,10 @@ def main():
         return 0 if all(ok for _, ok in states) else 1
     public = public_address(args)
     if public != previous:
-        # The apps read their addresses when they start, so switching restarts them (mail and data stay as they are).
-        for name, port, *_ in reversed(services(previous)):
-            if name != "mail" and listening(port):
+        # The tunnel copy reads its address when it starts, so a new address (or none) restarts only that copy.
+        tunnel = {"web-tunnel", "hr-tunnel", "gateway"}
+        for name, port, *_ in reversed(services(previous or "http://placeholder.invalid")):
+            if name in tunnel and listening(port):
                 stop(name, port)
         MODE_FILE.write_text(public)
     subprocess.run(["bash", "scripts/dev-postgres.sh"], cwd=ROOT, check=True)
@@ -191,8 +193,8 @@ def main():
         if service[0] == "keycloak" and public:
             allow_public_address(public)
     if public:
-        print(f"Golden Cement SmartProSys is ready at {public} (VS Code Ports panel: port {GATEWAY_PORT}). "
-              "Back to localhost: python3 scripts/dev-stack.py", flush=True)
+        print(f"Golden Cement SmartProSys is ready on http://localhost:3000 and at {public} (VS Code Ports panel: "
+              f"port {GATEWAY_PORT}). Stop the tunnel copy: python3 scripts/dev-stack.py", flush=True)
     else:
         print("Golden Cement SmartProSys is ready: sign in at http://localhost:3000 or http://localhost:8000", flush=True)
     return 0
