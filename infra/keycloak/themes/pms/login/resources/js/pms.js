@@ -118,7 +118,28 @@
     again.addEventListener("input", check);
   }
 
+  /* ------------------------------------------------------------ register link */
+  // The link names the app's configured address. Reached through another one (a forwarded port), it should open
+  // the app where the person came from: the return address this sign-in already accepted (redirect_uri, or the
+  // "ru" in client_data on the pages after a first attempt).
+  function registerLink() {
+    const link = $('a.pms-link[href$="/register"]');
+    if (!link) return;
+    const params = new URLSearchParams(location.search);
+    let back = params.get("redirect_uri");
+    if (!back && params.get("client_data")) {
+      try { back = JSON.parse(atob(params.get("client_data").replace(/-/g, "+").replace(/_/g, "/"))).ru; } catch { back = null; }
+    }
+    if (!back) return;
+    try {
+      const configured = new URL(link.href);
+      const origin = new URL(back).origin;
+      if (origin !== configured.origin) link.href = origin + configured.pathname;
+    } catch { /* keep the configured link */ }
+  }
+
   function start() {
+    registerLink();
     initials();
     toggles();
     capsLock();
