@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use Inertia\Response;
 use Laravel\Socialite\Facades\Socialite;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 class AuthenticatedSessionController extends Controller
 {
@@ -151,7 +152,7 @@ class AuthenticatedSessionController extends Controller
     /**
      * Destroy an authenticated session.
      */
-    public function destroy(Request $request): RedirectResponse
+    public function destroy(Request $request): SymfonyResponse
     {
         $logoutUrl = null;
         $keycloakBaseUrl = config('services.keycloak.base_url');
@@ -174,6 +175,8 @@ class AuthenticatedSessionController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return $logoutUrl ? redirect()->away($logoutUrl) : redirect()->to(route('home', [], false));
+        // The menu signs out with an Inertia request, which cannot follow a redirect to Keycloak: Inertia::location
+        // makes the browser itself open Keycloak's sign-out (a plain form post still gets an ordinary redirect).
+        return $logoutUrl ? Inertia::location($logoutUrl) : redirect()->to(route('home', [], false));
     }
 }

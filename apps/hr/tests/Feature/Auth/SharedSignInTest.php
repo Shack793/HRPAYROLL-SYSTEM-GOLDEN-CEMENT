@@ -59,6 +59,20 @@ describe('when Keycloak SSO is configured', function () {
             ->toContain('post_logout_redirect_uri=');
         $this->assertGuest();
     });
+
+    test('signing out from the menu, an Inertia request, sends the browser itself to Keycloak', function () {
+        config(['services.keycloak.base_url' => 'https://id.example.test', 'services.keycloak.realms' => 'pms']);
+        $user = User::factory()->create();
+
+        $response = $this->actingAs($user)->withSession(['keycloak.id_token' => 'header.claims.signature'])
+            ->withHeaders(['X-Inertia' => 'true'])->post(route('logout'));
+
+        $response->assertStatus(409);
+        expect($response->headers->get('X-Inertia-Location'))
+            ->toStartWith('https://id.example.test/realms/pms/protocol/openid-connect/logout')
+            ->toContain('id_token_hint=header.claims.signature');
+        $this->assertGuest();
+    });
 });
 
 describe('when Keycloak SSO is not configured', function () {
