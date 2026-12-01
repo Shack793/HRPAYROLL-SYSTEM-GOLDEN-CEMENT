@@ -67,4 +67,12 @@ fi
 php artisan storage:link >/dev/null 2>&1 || true
 touch storage/installed   # the web installer is not used here: the settings come from .env and the seeders
 
-exec php artisan serve --host=127.0.0.1 --port=8000
+# PHP's built-in server, started from public/ like `artisan serve` (Laravel's router looks for files there), with
+# OPcache and four workers so pages, their files and background requests are served side by side instead of one
+# at a time. macOS crashes forked workers unless OBJC_DISABLE_INITIALIZE_FORK_SAFETY is set. Unlike `artisan
+# serve`, this passes the environment through, which dev-stack.py uses to point HR at a tunnel's address.
+cd public
+export OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES PHP_CLI_SERVER_WORKERS="${PHP_CLI_SERVER_WORKERS:-4}"
+exec php -d opcache.enable_cli=1 -d opcache.validate_timestamps=1 -d opcache.revalidate_freq=2 \
+  -d opcache.memory_consumption=256 -d opcache.max_accelerated_files=20000 \
+  -S 127.0.0.1:8000 ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php
