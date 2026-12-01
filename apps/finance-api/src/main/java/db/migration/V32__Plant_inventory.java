@@ -11,7 +11,7 @@ import org.flywaydb.core.api.migration.Context;
  * already left the weighbridge) may take finished goods below zero, which then shows output that was
  * never recorded. Adjustments and counts need a second person.
  */
-public class V24__Plant_inventory extends BaseJavaMigration {
+public class V32__Plant_inventory extends BaseJavaMigration {
 
     private static final String LOCATIONS = "('RAW_MATERIALS','PRODUCTION','FINISHED_GOODS')";
 

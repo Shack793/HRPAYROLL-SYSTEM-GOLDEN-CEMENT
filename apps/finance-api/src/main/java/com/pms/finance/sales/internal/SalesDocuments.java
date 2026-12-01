@@ -43,9 +43,10 @@ class SalesDocuments implements DocumentsApi.StatusSource {
     private final PricingApi pricing;
     private final DocumentsApi documents;
     private final FinanceProperties properties;
+    private final OrderTruckPlans truckPlans;
 
     SalesDocuments(JdbcClient jdbc, OrderService orders, LoadingService loading, CustomersApi customers, PricingApi pricing,
-                   DocumentsApi documents, FinanceProperties properties) {
+                   DocumentsApi documents, FinanceProperties properties,OrderTruckPlans truckPlans) {
         this.jdbc = jdbc;
         this.orders = orders;
         this.loading = loading;
@@ -53,6 +54,7 @@ class SalesDocuments implements DocumentsApi.StatusSource {
         this.pricing = pricing;
         this.documents = documents;
         this.properties = properties;
+        this.truckPlans=truckPlans;
     }
 
     /** The order PDF: the stored copy, or a new one if prices were fixed again since. Callers check access first. */
@@ -68,10 +70,11 @@ class SalesDocuments implements DocumentsApi.StatusSource {
         }
         CustomerView c = customers.get(o.customerId());
         Map<String, Object> model = new HashMap<>();
-        model.put("title", "Sales order");
+        model.put("title", "Pro-forma invoice");
         model.put("order", o);
         model.put("customer", c);
         model.put("lines", orders.lines(orderId));
+        model.put("plannedTrucks",truckPlans.get(orderId));
         model.put("day", o.scheduledDate() != null ? o.scheduledDate() : o.requestedDate());
         model.put("status", OrderService.label(o.status()).substring(0, 1).toUpperCase() + OrderService.label(o.status()).substring(1));
         model.put("payment", OrderService.label(o.paymentMethod()).replace("momo", "mobile money"));
@@ -100,6 +103,18 @@ class SalesDocuments implements DocumentsApi.StatusSource {
         model.put("slip", s);
         model.put("customer", c);
         model.put("trucks", o.trucks());
+        // Whether sales has released the order to the plant, and who did it, for the gate.
+        boolean released = List.of("LOADING", "DISPATCHED", "DELIVERED", "CLOSED").contains(o.status());
+        model.put("released", released);
+        if (released) {
+            jdbc.sql("SELECT actor_name, at FROM sales.order_events WHERE order_id = :o AND kind = 'SENT_FOR_LOADING' ORDER BY id DESC LIMIT 1")
+                    .param("o", o.id()).query((rs, n) -> {
+                        model.put("releasedBy", rs.getString("actor_name"));
+                        model.put("releasedAt", rs.getObject("at", java.time.OffsetDateTime.class).atZoneSameInstant(java.time.ZoneId.of(properties.timeZone()))
+                                .format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", java.util.Locale.UK)));
+                        return true;
+                    }).list();
+        }
         model.put("day", o.scheduledDate() != null ? o.scheduledDate() : o.requestedDate());
         model.put("product", pricing.product(s.sku()).map(PricingApi.Product::name).orElse(s.sku()));
         String n = s.quantity().stripTrailingZeros().toPlainString();

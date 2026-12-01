@@ -105,9 +105,14 @@ public class LoadingService {
         if (!Set.of("CONFIRMED", "LOADING").contains(o.status())) {
             problems.add("The order is " + OrderService.label(o.status()) + ".");
         }
+        if ("CONFIRMED".equals(o.status())) {
+            problems.add("Not yet sent for loading by the sales officer.");
+        }
         if (o.scheduledDate() != null && o.scheduledDate().isAfter(clock.today())) {
             problems.add("Booked for " + o.scheduledDate() + ", not today.");
         }
+        String funding=orders.fundingProblem(o);
+        if(funding!=null)problems.add(funding);
         return new GateCheck(s, o.orderNo(), o.customerName(), o.customerCode(), o.scheduledDate(), o.loadingPoint(),
                 problems.isEmpty(), problems);
     }
@@ -127,6 +132,10 @@ public class LoadingService {
         if (!Set.of("CONFIRMED", "LOADING").contains(o.status())) {
             throw new BusinessRuleException("ORDER_NOT_CONFIRMED", "Order " + o.orderNo() + " is " + OrderService.label(o.status()) + ": don't load.");
         }
+        if ("CONFIRMED".equals(o.status())) {
+            throw new BusinessRuleException("NOT_SENT_FOR_LOADING", "Order " + o.orderNo() + " hasn't been sent for loading yet: the sales officer sends it first.");
+        }
+        orders.requireFunding(o);
         String reg = norm(in.vehicleReg());
         if (s.vehicleReg() != null && reg != null && !norm(s.vehicleReg()).equals(reg)) {
             throw new BusinessRuleException("VEHICLE_MISMATCH", "Slip " + s.slipNo() + " is for " + s.vehicleReg() + ", not " + in.vehicleReg() + ".");
@@ -138,11 +147,8 @@ public class LoadingService {
                 UPDATE sales.loading_slips SET status = 'WEIGHED_IN', tare_kg = :t, vehicle_reg = coalesce(vehicle_reg, :r),
                     weighbridge_ticket = coalesce(:k, weighbridge_ticket), weighed_in_at = coalesce(:at, now()) WHERE id = :id
                 """).param("t", in.tareKg()).param("r", reg).param("k", in.ticket()).param("at", in.at()).param("id", s.id()).update();
-        if ("CONFIRMED".equals(o.status())) {
-            orders.move(o, "LOADING", "LOADING", "First truck at the weighbridge: " + (reg != null ? reg : s.vehicleReg()), Map.of("slip", s.slipNo()));
-        } else {
-            orders.event(o.id(), "WEIGHED_IN", o.status(), o.status(), s.slipNo() + " weighed in", Map.of("slip", s.slipNo()));
-        }
+        orders.event(o.id(), "WEIGHED_IN", o.status(), o.status(), s.slipNo() + " weighed in: " + (reg != null ? reg : s.vehicleReg()),
+                Map.of("slip", s.slipNo()));
         orders.slipChanged(s.id());
         return get(s.id());
     }
@@ -206,6 +212,54 @@ public class LoadingService {
         return dispatch(get(s.id()), in.at(), null);
     }
 
+    /* ================================================================ the sales officer, at the plant */
+
+    /**
+     * The sales officer marks an order loaded: every truck still at the plant is recorded as loaded
+     * with what its slip says (or what the weighbridge measured), leaves for delivery and is billed.
+     * The distributor is then asked to confirm receipt.
+     */
+    public OrderView markLoaded(UUID orderId, String note) {
+        OrderView o = orders.lock(orderId);
+        if (access.isPortal() || (!access.isOfficer() && !access.canDecide())) {
+            throw new BusinessRuleException("FORBIDDEN", "Only sales staff mark orders as loaded.");
+        }
+        access.requireCustomer(o.customerId());
+        if (!"LOADING".equals(o.status())) {
+            throw new BusinessRuleException("NOT_LOADING", "Order " + o.orderNo() + " is " + OrderService.label(o.status())
+                    + ": only an order sent for loading can be marked as loaded.");
+        }
+        List<SlipView> slips = forOrder(orderId);
+        List<String> held = slips.stream().filter(x -> "HELD".equals(x.status())).map(SlipView::slipNo).toList();
+        if (!held.isEmpty()) {
+            throw new BusinessRuleException("TRUCK_HELD", String.join(", ", held) + (held.size() == 1 ? " is" : " are")
+                    + " held at the weighbridge. The sales manager releases or reloads it first.");
+        }
+        List<SlipView> open = slips.stream().filter(x -> Set.of("ISSUED", "WEIGHED_IN", "LOADED").contains(x.status())).toList();
+        if (open.isEmpty()) {
+            return orders.get(orderId);
+        }
+        long unnamed = open.stream().filter(x -> x.vehicleReg() == null).count();
+        if (unnamed > 0) {
+            throw new BusinessRuleException("TRUCKS_MISSING", "Add the truck for every loading slip before marking it loaded.");
+        }
+        String text = note == null || note.isBlank() ? null : note.trim();
+        orders.event(orderId, "MARKED_LOADED", o.status(), o.status(), text != null ? text
+                : open.size() + (open.size() == 1 ? " truck loaded" : " trucks loaded"), Map.of("trucks", open.size()));
+        audit.record("order.marked_loaded", "order", orderId, Map.of("status", "LOADING"),
+                Map.of("slips", open.stream().map(SlipView::slipNo).toList()));
+        for (SlipView x : open) {
+            lockSlip(x.id());
+            jdbc.sql("""
+                    UPDATE sales.loading_slips SET status = 'LOADED', bags_loaded = coalesce(bags_loaded, CASE WHEN uom = 'BAG' THEN quantity END),
+                        net_kg = coalesce(net_kg, tonnes * 1000), weighed_in_at = coalesce(weighed_in_at, now()), loaded_at = coalesce(loaded_at, now())
+                    WHERE id = :id
+                    """).param("id", x.id()).update();
+            dispatch(get(x.id()), null, null);
+        }
+        return orders.get(orderId);
+    }
+
     /* ================================================================ the sales manager, for held trucks */
 
     /** Accepts the weighed load as it is and lets the truck go. */
@@ -241,6 +295,7 @@ public class LoadingService {
 
     private WeighOutResult dispatch(SlipView s, OffsetDateTime at, String releaseNote) {
         OrderView o = orders.get(s.orderId());
+        orders.requireFunding(o);
         List<LineView> lines = orders.lines(o.id());
         LineView product = lines.stream().filter(l -> "PRODUCT".equals(l.kind()) && l.sku().equals(s.sku())).findFirst()
                 .orElseThrow(() -> new IllegalStateException("Slip " + s.slipNo() + " has no order line"));
@@ -254,6 +309,7 @@ public class LoadingService {
                 new BillableEvent.DeliveryLine(d.sku(), bulk ? netT : s.tonnes(), d.uom(), d.unitPrice(), d.description())));
         Map<String, Object> attributes = new LinkedHashMap<>();
         attributes.put("loadingSlip", s.slipNo());
+        attributes.put("prepaidOrder",!"CREDIT".equals(o.paymentMethod()));
         attributes.put("truck", s.truckSeq());
         if (s.loadingPoint() != null) {
             attributes.put("loadingPoint", s.loadingPoint());

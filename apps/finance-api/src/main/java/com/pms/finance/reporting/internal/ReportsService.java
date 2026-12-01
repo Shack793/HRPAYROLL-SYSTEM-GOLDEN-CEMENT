@@ -178,7 +178,7 @@ public class ReportsService {
                     col("price_error", "Problem")), """
                     SELECT b.delivery_date, b.source_ref, b.order_ref, c.name AS customer, b.sku, b.quantity, b.uom, b.estimated_total, b.price_error
                     FROM billing.billable_items b JOIN customers.customers c ON c.id = b.customer_id
-                    WHERE b.status IN ('UNBILLED','ON_DRAFT') AND b.delivery_date <= :at ORDER BY b.delivery_date
+                    WHERE b.status IN ('UNBILLED','ON_DRAFT') AND b.delivery_date <= :at ORDER BY b.received_at DESC, b.id DESC
                     """, Map.of("at", at), List.of("quantity", "estimated_total"));
             case "trial-balance" -> table("Trial balance", "As at " + fmt(at), List.of(
                     col("code", "Account"), col("name", "Name"), col("type", "Type"), money("debit", "Debit"), money("credit", "Credit")), """

@@ -172,7 +172,7 @@ public class CollectionsService {
                        p.note, p.created_name, p.created_at, p.resolved_at
                 FROM collections.promises p JOIN customers.customers c ON c.id = p.customer_id
                 LEFT JOIN billing.invoices i ON i.id = p.invoice_id
-                WHERE (CAST(:s AS text) IS NULL OR p.status = :s) ORDER BY p.promised_date
+                WHERE (CAST(:s AS text) IS NULL OR p.status = :s) ORDER BY p.created_at DESC, p.id DESC
                 """).param("s", status).query().listOfRows();
     }
 

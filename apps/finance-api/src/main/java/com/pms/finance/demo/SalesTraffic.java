@@ -61,7 +61,7 @@ public class SalesTraffic {
     private void truck() {
         List<Map<String, Object>> next = jdbc.sql("""
                 SELECT l.slip_no, l.status, l.tonnes, l.vehicle_reg, l.tare_kg FROM sales.loading_slips l JOIN sales.orders o ON o.id = l.order_id
-                WHERE o.scheduled_date = current_date AND o.status IN ('CONFIRMED','LOADING') AND l.status IN ('ISSUED','WEIGHED_IN','LOADED')
+                WHERE o.scheduled_date = current_date AND o.status = 'LOADING' AND l.status IN ('ISSUED','WEIGHED_IN','LOADED')
                 ORDER BY (l.status <> 'ISSUED') DESC, random() LIMIT 1
                 """).query().listOfRows();
         if (next.isEmpty()) {

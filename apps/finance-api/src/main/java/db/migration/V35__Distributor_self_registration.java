@@ -10,7 +10,7 @@ import org.flywaydb.core.api.migration.Context;
  * application with no sales officer, and the sales manager names the officer when approving it.
  * Unconfirmed sign-ups are removed when they expire.
  */
-public class V27__Distributor_self_registration extends BaseJavaMigration {
+public class V35__Distributor_self_registration extends BaseJavaMigration {
 
     private static final String[] SQL = {
             "ALTER TABLE sales.applications ALTER COLUMN officer_id DROP NOT NULL",

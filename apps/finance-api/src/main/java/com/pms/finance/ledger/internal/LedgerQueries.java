@@ -55,7 +55,7 @@ public class LedgerQueries {
                 SELECT e.id, e.entry_no, e.entry_date, e.period, e.source_type, e.source_id, e.source_no, e.memo, e.total,
                        e.reversal_of, e.created_name, e.created_at,
                        EXISTS (SELECT 1 FROM ledger.journal_entries r WHERE r.reversal_of = e.id) AS reversed
-                FROM ledger.journal_entries e""" + where + " ORDER BY e.entry_date DESC, e.entry_no DESC LIMIT :limit OFFSET :offset")
+                FROM ledger.journal_entries e""" + where + " ORDER BY e.created_at DESC, e.id DESC LIMIT :limit OFFSET :offset")
                 .params(args).query(EntrySummary.class).list();
         return new PageResult<>(items, page == null ? 0 : page, PageResult.limit(size), total);
     }
@@ -85,7 +85,7 @@ public class LedgerQueries {
                 SELECT e.id, e.entry_no, e.entry_date, e.period, e.source_type, e.source_id, e.source_no, e.memo, e.total,
                        e.reversal_of, e.created_name, e.created_at,
                        EXISTS (SELECT 1 FROM ledger.journal_entries r WHERE r.reversal_of = e.id) AS reversed
-                FROM ledger.journal_entries e WHERE e.source_id = :id ORDER BY e.created_at
+                FROM ledger.journal_entries e WHERE e.source_id = :id ORDER BY e.created_at DESC, e.id DESC
                 """).param("id", sourceId).query(EntrySummary.class).list();
     }
 

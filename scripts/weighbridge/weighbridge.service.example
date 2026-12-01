@@ -1,0 +1,23 @@
+[Unit]
+Description=Golden Cement weighbridge ticket bridge
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=golden-bridge
+WorkingDirectory=/opt/golden-cement
+EnvironmentFile=/etc/golden-cement/weighbridge.env
+ExecStart=/usr/bin/python3 /opt/golden-cement/scripts/weighbridge/bridge.py
+Restart=always
+RestartSec=10
+NoNewPrivileges=true
+PrivateTmp=true
+StateDirectory=golden-weighbridge
+StateDirectoryMode=0700
+UMask=0077
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

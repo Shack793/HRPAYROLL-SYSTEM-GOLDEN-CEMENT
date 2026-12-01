@@ -7,7 +7,7 @@ import { Badge, Button, Card, Dialog, Field, Input, NativeSelect, Skeleton, Text
 import { useCan } from '@/lib/me';
 import { api, download, useAction, useApi } from '@/lib/api';
 import { CommandClock } from '@/components/command-clock';
-import { LineMark } from '@/components/brand';
+import { BrandMark } from '@/components/brand';
 import { MiniTable, SearchBox, monthStart, today } from '@/components/toolbar';
 
 type Row = Record<string, string | number | null>;
@@ -87,7 +87,7 @@ export default function ExecutiveCockpit() {
   const count = data?.exceptionCounts ?? {};
   return <div className="executive-board" data-presenting={presenting}>
     <section className="executive-hero">
-      <div className="executive-hero-top"><LineMark className="w-44 max-w-full" /><span className="executive-edition"><ShieldCheck className="size-3.5" />Executive intelligence</span></div>
+      <div className="executive-hero-top"><BrandMark emblemClassName="w-[52px]" /><span className="executive-edition"><ShieldCheck className="size-3.5" />Executive intelligence</span></div>
       <div className="executive-hero-main"><div><p className="executive-kicker">THE BUSINESS. IN PERSPECTIVE.</p><h1>Chairman’s cockpit<span>A clear view. A confident next move.</span></h1><p className="executive-live"><span />{data ? `Updated ${dateTime(data.asAt)} · Africa/Accra` : 'Connecting to Golden Cement records…'}</p></div><CommandClock /></div>
       <div className="executive-controls"><div className="executive-dates"><label>From<Input type="date" value={from} max={to || today()} onChange={e => setFrom(e.target.value)} /></label><label>To<Input type="date" value={to} min={from} max={today()} onChange={e => setTo(e.target.value)} /></label><button className="executive-month" onClick={() => { setFrom(monthStart()); setTo(today()); }}>This month</button></div><div className="executive-actions"><Button onClick={() => void result.refetch()} disabled={!valid || result.isFetching} aria-label="Refresh executive data"><RefreshCw className={result.isFetching ? 'animate-spin' : ''} /></Button><Button onClick={toggleBoard}>{presenting ? <X /> : <Expand />}{presenting ? 'Exit board view' : 'Board view'}</Button><Button variant="primary" onClick={() => void boardPack()} loading={pdfBusy} disabled={!data || !valid}><Download />Board pack PDF</Button></div></div>
     </section>
@@ -126,7 +126,7 @@ export default function ExecutiveCockpit() {
         { h: 'Payment behaviour', c: c => <div className="whitespace-nowrap"><span className={n(c.overdue) > 0 ? 'text-warn' : 'text-good'}>{n(c.overdue) > 0 ? `${compactMoney(c.overdue)} overdue` : 'No overdue balance'}</span><small className="mt-1 block text-faint">{c.days_to_pay == null ? 'No receipt history' : `${c.days_to_pay} weighted days to pay`}</small></div> },
       ]} /><p className="executive-footnote">Gross contribution uses posted revenue less recorded standard cost of sales, before overhead and finance costs. Exposure includes open invoices, unbilled deliveries and active loading reservations.</p></section>
       <section className="executive-ask"><div className="executive-section-heading"><div><p className="executive-kicker">ASK GOLDEN CEMENT</p><h2>Your next question, answered.</h2></div><MessageCircle className="size-6 text-accent" /></div><p className="text-[13px] text-muted">Answers calculated from your recorded business data, with sources and reporting dates.</p><div className="executive-question-chips">{questions.map(q => <button key={q} disabled={ask.isPending} onClick={() => { setQuestion(q); ask.mutate(q); }}>{q}<ArrowRight className="size-3" /></button>)}</div><form className="executive-question-form" onSubmit={e => { e.preventDefault(); if (question.trim()) ask.mutate(question.trim()); }}><Input aria-label="Ask Golden Cement" placeholder="Ask about collections, overdue debt, margin or cash…" maxLength={300} value={question} onChange={e => setQuestion(e.target.value)} /><Button type="submit" variant="primary" disabled={!question.trim()} loading={ask.isPending}><Send />Ask</Button></form>{ask.error ? <p role="alert" className="text-[13px] text-bad">{ask.error.message}</p> : null}{answer ? <div className="executive-answer" aria-live="polite"><p>{answer.answer}</p><div><span>{date(answer.from)} — {date(answer.to)} · {dateTime(answer.asAt)}</span>{answer.evidence ? <button onClick={() => show(answer.evidence!)}>View source records<ArrowRight className="size-3.5" /></button> : null}</div><small>Structured, calculated answers · supported finance questions · no external AI service</small></div> : null}</section>
-      <footer className="executive-footer"><LineMark className="w-28" /><span>GHS · Africa/Accra · Recorded data refreshed every minute</span><span>Board pack includes the selected period and cash assumptions</span></footer>
+      <footer className="executive-footer"><BrandMark className="executive-footer-mark" emblemClassName="w-8" /><span>GHS · Africa/Accra · Recorded data refreshed every minute</span><span>Board pack includes the selected period and cash assumptions</span></footer>
     </> : null}
     <Evidence open={evidence} onClose={() => setEvidence(null)} from={from} to={to} />
     {can('EXECUTIVE_MANAGE') ? <Review issue={review} onClose={() => setReview(null)} /> : null}

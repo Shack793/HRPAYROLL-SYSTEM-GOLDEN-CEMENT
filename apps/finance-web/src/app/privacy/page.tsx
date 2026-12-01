@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Wordmark } from "@/components/brand";
+import { Logo } from "@/components/brand";
 
 export const metadata: Metadata = { title: "Privacy notice" };
 
@@ -53,7 +53,7 @@ export default function PrivacyPage() {
     <main className="min-h-dvh bg-bg px-5 py-10">
       <article className="mx-auto grid max-w-2xl gap-8">
         <header className="grid gap-5">
-          <Wordmark className="w-[140px] text-ink" />
+          <Logo className="w-[104px]" priority />
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-faint">Finance &amp; Billing</p>
             <h1 className="mt-2 text-[clamp(28px,4vw,38px)] font-semibold leading-tight tracking-[-0.03em] text-ink">Privacy notice</h1>

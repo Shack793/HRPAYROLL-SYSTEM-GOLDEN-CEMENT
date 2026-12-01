@@ -226,7 +226,7 @@ public class ApprovalService implements ApprovalsApi {
             where.append(" AND r.requested_by = :me");
             args.put("me", user.id());
         }
-        List<RequestView> all = jdbc.sql(SELECT + where + " ORDER BY r.requested_at DESC").params(args)
+        List<RequestView> all = jdbc.sql(SELECT + where + " ORDER BY r.requested_at DESC, r.id DESC").params(args)
                 .query(RequestView.class).list();
         if (decidable) {
             all = all.stream().filter(r -> "PENDING".equals(r.status()) && !user.id().equals(r.requestedBy())

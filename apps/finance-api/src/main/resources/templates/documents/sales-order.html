@@ -2,7 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org">
 <head>
 <meta charset="UTF-8" />
-<title th:text="${order.orderNo}">Sales order</title>
+<title th:text="${order.orderNo}">Pro-forma invoice</title>
 <style th:replace="~{documents/_parts :: styles}"></style>
 </head>
 <body>
@@ -54,12 +54,16 @@
   </tbody>
 </table>
 
+<table class="lines" th:if="${!#lists.isEmpty(plannedTrucks)}">
+  <thead><tr><th>Product / load</th><th>Selected truck</th><th>Driver</th></tr></thead>
+  <tbody><tr th:each="t : ${plannedTrucks}"><td th:text="${t.sku} + ' / ' + ${t.loadIndex}"></td><td th:text="${t.vehicleReg}"></td><td th:text="${t.driverName != null ? t.driverName : 'To be assigned'}"></td></tr></tbody>
+</table>
 <table class="totals">
   <tr>
     <td style="width: 55%;" rowspan="4">
       <div class="muted" style="margin-top: 4pt; padding-right: 12pt;" th:if="${order.notes != null}" th:text="'Notes: ' + ${order.notes}">notes</div>
       <div class="muted" style="margin-top: 6pt; padding-right: 12pt;">
-        This is a sales order, not a tax invoice. Each truck is invoiced at the weighbridge as it leaves the plant.
+        Pro-forma invoice for payment against this order. This is not a tax invoice or a loading authorisation. Your final invoice follows dispatch. Quote the order number with your payment.
       </div>
     </td>
     <td class="muted">Net</td>

@@ -45,7 +45,8 @@ export function AccountView({ summary, invoices, receipts, statement, docBase, s
   const [which, setWhich] = React.useState<"all" | "open" | "paid">("all");
   const inv = usePaged(invoices.filter((i) => (which === "all" || (which === "open" ? toNumber(i.balance) > 0 && i.status !== "VOID" : toNumber(i.balance) <= 0)) && matchesQuery(q, i.invoice_no, i.order_ref, i.status)), 15);
   const pay = usePaged((receipts ?? []).filter((r) => matchesQuery(q, r.receipt_no, r.reference, r.method)), 15);
-  const st = usePaged(statement?.lines, 15);
+  const newestStatement = React.useMemo(() => [...(statement?.lines ?? [])].reverse(), [statement?.lines]);
+  const st = usePaged(newestStatement, 15);
   const setTab = onTabChange ?? setLocalTab;
   const b = summary.balances;
   const account = summary.customer.accountType === "ACCOUNT";
@@ -157,7 +158,6 @@ export function AccountView({ summary, invoices, receipts, statement, docBase, s
                 <th className="px-4 py-2.5">Date</th><th className="px-4 py-2.5">Document</th><th className="px-4 py-2.5">Details</th><th className="px-4 py-2.5 text-right">Charged</th><th className="px-4 py-2.5 text-right">Paid</th><th className="px-4 py-2.5 text-right">Balance</th>
               </tr></thead>
               <tbody>
-                {st.pager.page === 0 ? <tr className="border-b border-border bg-surface-2/60 text-muted"><td className="px-4 py-2" colSpan={5}>Brought forward at {date(statement.from)}</td><td className="px-4 py-2 text-right tabular">{money(statement.opening)}</td></tr> : null}
                 {st.rows.map((l, i) => (
                   <tr key={i} className="border-b border-border last:border-0">
                     <td className="px-4 py-2 text-muted">{date(l.date)}</td>
@@ -168,6 +168,7 @@ export function AccountView({ summary, invoices, receipts, statement, docBase, s
                     <td className="px-4 py-2 text-right font-medium tabular">{money(l.balance, { symbol: false })}</td>
                   </tr>
                 ))}
+                {(st.pager.page + 1) * st.pager.pageSize >= st.pager.total ? <tr className="border-b border-border bg-surface-2/60 text-muted"><td className="px-4 py-2" colSpan={5}>Brought forward at {date(statement.from)}</td><td className="px-4 py-2 text-right tabular">{money(statement.opening)}</td></tr> : null}
               </tbody>
               <tfoot><tr className="border-t-2 border-border-strong bg-surface-2 font-semibold text-ink"><td className="px-4 py-3" colSpan={5}>Balance at {date(statement.to)}</td><td className="px-4 py-3 text-right tabular">{money(statement.closing)}</td></tr></tfoot>
             </table>

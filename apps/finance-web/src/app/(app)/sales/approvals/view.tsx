@@ -12,7 +12,7 @@ import { api, useAction, useApi } from "@/lib/api";
 import { useCan } from "@/lib/me";
 import { type Decision, type QueueItem, qty, shortDay, truckCount, waited } from "@/lib/sales";
 
-/** The sales manager's queue: oldest first, each order with the facts that matter, decided in one or two clicks. */
+/** The sales manager's queue: newest first, each order with the facts that matter, decided in one or two clicks. */
 export default function ApprovalsView() {
   const can = useCan();
   const params = useSearchParams();
@@ -44,7 +44,7 @@ export default function ApprovalsView() {
   return (
     <>
       <PageHeader eyebrow="Sales" title="Order approvals"
-        description="Distributor orders waiting for a decision, oldest first. Approving reserves their credit or prepaid funds and issues the loading slips."
+        description="Distributor orders waiting for a decision, newest first. Approving reserves their credit or prepaid funds and issues the loading slips."
         actions={clear.length ? (
           <Button variant="primary" loading={many.isPending} disabled={!selected.size} onClick={() => many.mutate([...selected])}>
             <CheckCheck />Approve {selected.size ? selected.size : ""} selected

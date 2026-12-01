@@ -11,7 +11,7 @@ import org.flywaydb.core.api.migration.Context;
  * correction is its own record approved by a second person. Typed weights and stored tares are
  * approved by someone other than whoever recorded them.
  */
-public class V25__Plant_weighbridge extends BaseJavaMigration {
+public class V33__Plant_weighbridge extends BaseJavaMigration {
 
     private static final String[] SQL = {
             "CREATE SCHEMA IF NOT EXISTS weighbridge",

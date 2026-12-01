@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { BrandLockup } from "@/components/brand";
+import { AuthScene } from "@/components/auth-scene";
+import { LogoLockup } from "@/components/brand";
 
 /** The public landing beside the plant scene: shown after signing out, and to link-preview bots. */
 export function AuthLanding({ title, body, alert, cta, ctaHref }: {
@@ -7,9 +8,14 @@ export function AuthLanding({ title, body, alert, cta, ctaHref }: {
 }) {
   return (
     <main className="auth-layout">
-      <iframe className="auth-simulation" src="/operations/index.html" title="Golden Cement factory operations illustration" sandbox="allow-scripts" />
+      <AuthScene />
+      <div className="auth-band" aria-hidden="true">
+        <span className="auth-band-tag">GOLDEN CEMENT · FINANCE, BILLING &amp; SALES</span>
+        <p className="auth-band-title">A plant in motion. <span>Finance in flow.</span></p>
+        <p className="auth-band-note">From the loading bay to a balanced ledger.</p>
+      </div>
       <section className="auth-panel">
-        <BrandLockup product="Finance, Billing & Sales" markClassName="w-[132px]" />
+        <LogoLockup product="Finance, Billing & Sales" />
         <div className="auth-content">
           <h1 className="text-[clamp(32px,4vw,46px)] font-semibold leading-[1.1] tracking-[-.05em]">{title ?? "Sign in"}</h1>
           <p className="mt-5 text-[15px] leading-7 text-muted">{body ?? "Use your Golden Cement Ghana Ltd. account."}</p>

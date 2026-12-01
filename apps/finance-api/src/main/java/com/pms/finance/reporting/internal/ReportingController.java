@@ -150,14 +150,14 @@ public class ReportingController {
         out.put("openInvoices", jdbc.sql("""
                 SELECT id, invoice_no, invoice_date, due_date, total, total - paid_total - credited_total - written_off_total AS balance, status,
                        CASE WHEN due_date < :today THEN CAST(:today AS date) - due_date ELSE 0 END AS days_overdue
-                FROM billing.invoices WHERE customer_id = :c AND status IN ('ISSUED','PART_PAID') ORDER BY invoice_date
+                FROM billing.invoices WHERE customer_id = :c AND status IN ('ISSUED','PART_PAID') ORDER BY coalesce(issued_at,created_at) DESC, id DESC
                 """).param("c", id).param("today", today).query().listOfRows());
         out.put("timeline", jdbc.sql("""
                 (SELECT 'INVOICE' AS type, issued_at AS at, invoice_no AS ref, total AS amount, status AS detail, id
                  FROM billing.invoices WHERE customer_id = :c AND issued_at IS NOT NULL ORDER BY issued_at DESC LIMIT 15)
                 UNION ALL
                 (SELECT 'RECEIPT', received_at, receipt_no, settled_amount, replace(lower(method), '_', ' '), id
-                 FROM receivables.receipts WHERE customer_id = :c ORDER BY received_at DESC LIMIT 15)
+                 FROM receivables.receipts WHERE customer_id = :c ORDER BY created_at DESC, id DESC LIMIT 15)
                 UNION ALL
                 (SELECT 'CREDIT_NOTE', coalesce(decided_at, requested_at), coalesce(cn_no, 'requested'), total, status, id
                  FROM receivables.credit_notes WHERE customer_id = :c ORDER BY requested_at DESC LIMIT 10)

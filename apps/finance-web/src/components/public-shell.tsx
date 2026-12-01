@@ -1,7 +1,7 @@
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import type * as React from "react";
-import { BrandLockup } from "@/components/brand";
+import { LogoLockup } from "@/components/brand";
 
 /** The frame of the public registration pages: the plant scene beside a card, as on the sign-in page. */
 export function PublicShell({ product, children }: { product: string; children: React.ReactNode }) {
@@ -10,7 +10,7 @@ export function PublicShell({ product, children }: { product: string; children: 
       <iframe className="auth-simulation" src="/operations/index.html" title="Golden Cement factory operations illustration" sandbox="allow-scripts" />
       <section className="auth-panel">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <BrandLockup product={product} markClassName="w-[96px]" />
+          <LogoLockup product={product} />
           <Link href="/api/auth/login" className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-2 text-[13px] font-medium text-fg shadow-sm transition-colors hover:border-border-strong">
             <ArrowLeft className="size-4" />Back to sign in
           </Link>

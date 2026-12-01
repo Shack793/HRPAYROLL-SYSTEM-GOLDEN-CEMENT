@@ -26,7 +26,7 @@ public interface BillingApi {
 
     InvoiceSnapshot snapshot(UUID invoiceId);
 
-    /** Invoices (and debit notes) raised for a sales order, oldest first. */
+    /** Invoices (and debit notes) raised for a sales order, newest first. */
     List<InvoiceBalance> invoicesForOrder(String orderRef);
 
     /** What the customer owes and what is still to be billed, for credit control. */

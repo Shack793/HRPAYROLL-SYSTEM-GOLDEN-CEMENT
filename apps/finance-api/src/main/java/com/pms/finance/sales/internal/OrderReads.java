@@ -48,11 +48,13 @@ public class OrderReads {
     private final SalesAccess access;
     private final CreditControlApi credit;
     private final BillingApi billing;
+    private final OrderTruckPlans truckPlans;
     private final SettingsService settings;
     private final FinanceClock clock;
+    private final com.pms.finance.receivables.ReceivablesApi receipts;
 
     public OrderReads(JdbcClient jdbc, OrderService orders, LoadingService loading, SalesAccess access, CreditControlApi credit,
-                      BillingApi billing, SettingsService settings, FinanceClock clock) {
+                      BillingApi billing, SettingsService settings, FinanceClock clock,com.pms.finance.receivables.ReceivablesApi receipts,OrderTruckPlans truckPlans) {
         this.jdbc = jdbc;
         this.orders = orders;
         this.loading = loading;
@@ -61,6 +63,8 @@ public class OrderReads {
         this.billing = billing;
         this.settings = settings;
         this.clock = clock;
+        this.receipts=receipts;
+        this.truckPlans=truckPlans;
     }
 
     /* ================================================================ lists */
@@ -108,9 +112,14 @@ public class OrderReads {
         }
         String base = OrderService.SELECT + where;
         long total = jdbc.sql("SELECT count(*) FROM (" + base + ") x").params(p).query(Long.class).single();
-        List<OrderView> items = jdbc.sql(base + " ORDER BY o.created_at DESC LIMIT :limit OFFSET :offset").params(p)
+        List<OrderView> items = jdbc.sql(base + " ORDER BY o.created_at DESC, o.id DESC LIMIT :limit OFFSET :offset").params(p)
                 .param("limit", size).param("offset", (long) page * size).query(OrderView.class).list();
         return new PageResult<>(items, page, size, total);
+    }
+
+    public List<OrderView> proformas(){
+        return jdbc.sql(OrderService.SELECT+" WHERE o.customer_id=:c AND o.submitted_at IS NOT NULL AND o.status<>'DRAFT' ORDER BY o.submitted_at DESC, o.id DESC LIMIT 200")
+            .param("c",access.portalCustomer()).query(OrderView.class).list();
     }
 
     /* ================================================================ one order */
@@ -142,11 +151,11 @@ public class OrderReads {
             m.put("status", i.status());
             return m;
         }).toList();
-        return new OrderDetail(o, lines, slips, events, checks, invoices, claims(id), notices(id), actions(o, slips));
+        return new OrderDetail(o, lines, slips, events, checks, invoices, claims(id), notices(id), actions(o, slips), truckPlans.get(id));
     }
 
     List<ClaimView> claims(UUID orderId) {
-        return jdbc.sql(CLAIM_SELECT + " WHERE k.order_id = :o ORDER BY k.created_at DESC").param("o", orderId).query(ClaimView.class).list();
+        return jdbc.sql(CLAIM_SELECT + " WHERE k.order_id = :o ORDER BY k.created_at DESC, k.id DESC").param("o", orderId).query(ClaimView.class).list();
     }
 
     static final String CLAIM_SELECT = """
@@ -159,8 +168,9 @@ public class OrderReads {
 
     private List<NoticeView> notices(UUID orderId) {
         return jdbc.sql("""
-                SELECT id, amount, method, reference, paid_on, status, raised_name, slip_bytes IS NOT NULL AS has_slip, created_at
-                FROM sales.payment_notices WHERE order_id = :o ORDER BY created_at DESC
+                SELECT n.id,n.amount,n.method,n.reference,n.paid_on,CASE WHEN r.status='REVERSED' THEN 'REVERSED' ELSE n.status END AS status,n.raised_name,n.slip_bytes IS NOT NULL AS has_slip,n.created_at,
+                       n.receipt_id,r.receipt_no,n.verified_amount,n.check_note
+                FROM sales.payment_notices n LEFT JOIN receivables.receipts r ON r.id=n.receipt_id WHERE n.order_id = :o ORDER BY n.created_at DESC, n.id DESC
                 """).param("o", orderId).query(NoticeView.class).list();
     }
 
@@ -183,8 +193,8 @@ public class OrderReads {
                     orders && Set.of("DISPATCHED", "DELIVERED").contains(s),
                     orders && Set.of("CONFIRMED", "LOADING").contains(s) && openSlips,
                     false,
-                    pays && Set.of("SUBMITTED", "APPROVED", "CREDIT_HOLD", "CONFIRMED").contains(s) && !"CREDIT".equals(o.paymentMethod()),
-                    false);
+                    pays && Set.of("SUBMITTED", "APPROVED", "CREDIT_HOLD", "CONFIRMED", "LOADING").contains(s) && !"CREDIT".equals(o.paymentMethod()),
+                    false, false, false);
         }
         boolean staff = access.isOfficer() || access.canDecide();
         boolean decider = access.canDecide();
@@ -193,14 +203,17 @@ public class OrderReads {
                 staff && EDITABLE.contains(s) && !started,
                 staff && Set.of("DRAFT", "RETURNED").contains(s),
                 decider && "SUBMITTED".equals(s) && !own,
-                staff && CANCELLABLE.contains(s) && !started,
+                staff && (CANCELLABLE.contains(s) || "LOADING".equals(s)) && !started,
                 staff && "CREDIT_HOLD".equals(s),
                 false,
                 false,
                 staff && Set.of("CONFIRMED", "LOADING").contains(s) && openSlips,
                 decider && Set.of("CONFIRMED", "CREDIT_HOLD").contains(s),
                 false,
-                decider && "CREDIT_HOLD".equals(s) && !orders.overrideAsked(o.id()));
+                decider && "CREDIT".equals(o.paymentMethod()) && "CREDIT_HOLD".equals(s) && !orders.overrideAsked(o.id()),
+                staff && "CONFIRMED".equals(s) && openSlips,
+                staff && "LOADING".equals(s) && slips.stream().anyMatch(x -> Set.of("ISSUED", "WEIGHED_IN", "LOADED").contains(x.status()))
+                        && slips.stream().noneMatch(x -> "HELD".equals(x.status())));
     }
 
     /* ================================================================ the approval queue */
@@ -210,7 +223,7 @@ public class OrderReads {
             return List.of();
         }
         int hours = settings.integer(SettingKey.SALES_APPROVAL_HOURS);
-        List<OrderView> waiting = jdbc.sql(OrderService.SELECT + " WHERE o.status = 'SUBMITTED' ORDER BY o.submitted_at")
+        List<OrderView> waiting = jdbc.sql(OrderService.SELECT + " WHERE o.status = 'SUBMITTED' ORDER BY o.submitted_at DESC, o.id DESC")
                 .query(OrderView.class).list();
         List<QueueItem> out = new ArrayList<>();
         for (OrderView o : waiting) {
@@ -244,7 +257,7 @@ public class OrderReads {
         if (p.onHold()) {
             out.add(new Check("hold", "stop", "Finance has put this account on credit hold."));
         }
-        if ("ACCOUNT".equals(p.accountType())) {
+        if ("CREDIT".equals(o.paymentMethod())) {
             if ("CREDIT_HOLD".equals(o.status()) || p.available().compareTo(need) < 0) {
                 BigDecimal shortBy = need.subtract(p.available()).max(BigDecimal.ZERO);
                 out.add(new Check("cover", "warn", "Over the credit limit by GHS " + SalesNotices.money(shortBy)
@@ -253,11 +266,13 @@ public class OrderReads {
                 out.add(new Check("cover", "ok", "Within credit: GHS " + SalesNotices.money(p.available()) + " available."));
             }
         } else {
-            if (p.available().compareTo(need) < 0) {
-                out.add(new Check("cover", "warn", "Needs GHS " + SalesNotices.money(need.subtract(p.available()).max(BigDecimal.ZERO))
-                        + " more paid in before loading (GHS " + SalesNotices.money(p.available().max(BigDecimal.ZERO)) + " on account)."));
+            BigDecimal own=o.reservationId()==null?BigDecimal.ZERO:jdbc.sql("SELECT coalesce(sum(remaining),0) FROM creditcontrol.reservations WHERE id=:id AND status='ACTIVE' AND expires_at>now()").param("id",o.reservationId()).query(BigDecimal.class).single();
+            BigDecimal available=receipts.depositBalance(o.customerId()).subtract(credit.reserved(o.customerId())).add(own);
+            if (available.compareTo(need) < 0) {
+                out.add(new Check("cover", "warn", "Needs GHS " + SalesNotices.money(need.subtract(available).max(BigDecimal.ZERO))
+                        + " more paid in before loading (GHS " + SalesNotices.money(available.max(BigDecimal.ZERO)) + " on account)."));
             } else {
-                out.add(new Check("cover", "ok", "Paid in: GHS " + SalesNotices.money(p.available()) + " on account covers it."));
+                out.add(new Check("cover", "ok", "Paid in: GHS " + SalesNotices.money(available) + " on account covers it."));
             }
         }
         if (p.overdue().signum() > 0) {
@@ -352,7 +367,7 @@ public class OrderReads {
         out.put("upcoming", jdbc.sql(OrderService.SELECT + """
                  WHERE o.customer_id = :c AND o.status IN ('SUBMITTED','APPROVED','CREDIT_HOLD','CONFIRMED','LOADING')
                  ORDER BY coalesce(o.scheduled_date, o.requested_date) LIMIT 6""").param("c", c).query(OrderView.class).list());
-        out.put("recent", jdbc.sql(OrderService.SELECT + " WHERE o.customer_id = :c AND o.status <> 'DRAFT' ORDER BY o.created_at DESC LIMIT 6")
+        out.put("recent", jdbc.sql(OrderService.SELECT + " WHERE o.customer_id = :c AND o.status <> 'DRAFT' ORDER BY o.created_at DESC, o.id DESC LIMIT 6")
                 .param("c", c).query(OrderView.class).list());
         LocalDate month = clock.today().withDayOfMonth(1);
         out.put("month", jdbc.sql("""
@@ -368,7 +383,7 @@ public class OrderReads {
         // The last order, to order the same again in one step.
         out.put("lastOrder", jdbc.sql("""
                 SELECT o.id, o.order_no, o.collection, o.site_id FROM sales.orders o
-                WHERE o.customer_id = :c AND o.status IN (:sold) ORDER BY o.created_at DESC LIMIT 1
+                WHERE o.customer_id = :c AND o.status IN (:sold) ORDER BY o.created_at DESC, o.id DESC LIMIT 1
                 """).param("c", c).param("sold", Sales.SOLD).query().listOfRows().stream().findFirst().map(r -> {
             Map<String, Object> m = new LinkedHashMap<>(r);
             m.put("lines", jdbc.sql("SELECT sku, description, quantity, uom FROM sales.order_lines WHERE order_id = :o AND kind = 'PRODUCT' ORDER BY line_no")

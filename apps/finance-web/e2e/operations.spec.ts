@@ -25,9 +25,15 @@ test("reduced motion starts paused and the scene fits a phone", async ({ page })
   await page.getByRole("button", { name: "Explore Payment", exact: true }).click();
   await expect(page.locator("#metric")).toHaveText("54,400");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  // On a phone the landing shows the brand band instead and never loads the scene.
   await page.goto("/signed-out");
-  await expect(page.frameLocator(".auth-simulation").getByRole("heading", { name: "Factory operations" })).toBeVisible();
+  await expect(page.locator(".auth-band")).toContainText("A plant in motion. Finance in flow.");
+  await expect(page.locator(".auth-simulation")).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  // On a wide screen the scene sits beside the card again.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.frameLocator(".auth-simulation").getByRole("heading", { name: "A plant in motion. Finance in flow." })).toBeVisible();
+  await expect(page.locator(".auth-band")).toBeHidden();
 });
 
 test("the real Keycloak sign-in includes the interactive scene", async ({ page }) => {
@@ -35,7 +41,7 @@ test("the real Keycloak sign-in includes the interactive scene", async ({ page }
   await expect(page.locator("#username")).toBeVisible();
   await expect(page.locator("#password")).toBeVisible();
   const scene = page.frameLocator(".operations-frame");
-  await expect(scene.getByRole("heading", { name: "Factory operations" })).toBeVisible();
+  await expect(scene.getByRole("heading", { name: "A plant in motion. Finance in flow." })).toBeVisible();
   await scene.getByRole("button", { name: "Pause operations simulation" }).click();
   await scene.getByRole("button", { name: "Explore Invoice", exact: true }).click();
   await expect(scene.locator("#metric")).toHaveText("54,400");

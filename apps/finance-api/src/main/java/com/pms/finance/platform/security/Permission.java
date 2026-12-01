@@ -65,7 +65,15 @@ public enum Permission {
     /** Draft bills of quantities. */
     BOQ_EDIT,
     /** Approve plant exceptions; never one's own request. */
-    OPERATIONS_APPROVE;
+    OPERATIONS_APPROVE,
+    /** See weighbridge records (Codex's cement ticket intake). */
+    WEIGHBRIDGE_VIEW,
+    /** Approve weighbridge exceptions (Codex's cement ticket intake). */
+    WEIGHBRIDGE_APPROVE,
+    /** Confirm a raw-material offload (Codex's trips API). */
+    WAREHOUSE_RECEIVE,
+    /** Record a checked gate exit. */
+    WEIGHBRIDGE_GATE;
 
     public String authority() {
         return "PERM_" + name();

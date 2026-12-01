@@ -37,15 +37,19 @@ export type ClaimView = {
   quantity: string | null; description: string; status: "OPEN" | "ACCEPTED" | "REJECTED"; resolution: string | null; raisedName: string;
   decidedName: string | null; decidedAt: string | null; createdAt: string; customerName: string; photos: number;
 };
-export type NoticeView = { id: string; amount: string; method: string; reference: string; paidOn: string; status: string; raisedName: string; hasSlip: boolean; createdAt: string };
+export type NoticeView = { id: string; amount: string; method: string; reference: string; paidOn: string; status: string; raisedName: string; hasSlip: boolean; createdAt: string; receiptId: string | null; receiptNo: string | null; verifiedAmount: string | null; checkNote: string | null };
 export type Actions = {
   edit: boolean; submit: boolean; approve: boolean; cancel: boolean; recheck: boolean; confirmReceipt: boolean; claim: boolean;
   assignTrucks: boolean; reschedule: boolean; payNotice: boolean; askOverride: boolean;
+  /** Sales staff release a confirmed order to the plant. */
+  sendForLoading: boolean;
+  /** Sales staff record the trucks loaded: they leave, are billed, and the distributor confirms receipt. */
+  markLoaded: boolean;
 };
 export type OrderInvoice = { id: string; invoiceNo: string; kind: string; invoiceDate: string; dueDate: string; total: string; balance: string; status: string };
 export type OrderDetail = {
   order: OrderView; lines: LineView[]; slips: SlipView[]; events: EventView[]; checks: Check[]; invoices: OrderInvoice[];
-  claims: ClaimView[]; notices: NoticeView[]; can: Actions;
+  claims: ClaimView[]; notices: NoticeView[]; can: Actions; plannedTrucks?: PlannedTruck[];
 };
 export type QueueItem = {
   order: OrderView; lines: { sku: string; description: string; quantity: string; uom: string; kind: string; net: string }[];
@@ -66,9 +70,10 @@ export type Position = {
 export type Site = { id: string; name: string; address: string; digital_address: string | null; zone: "A" | "B"; contact_phone: string | null };
 export type Truck = { id: string; reg_no: string; kind: "FLATBED" | "TANKER"; capacity_t: string; driver_name: string | null; driver_phone: string | null; last_trip?: string | null };
 export type Day = { date: string; booked: number; capacity: number; level: "open" | "busy" | "full" };
+export type PlannedTruck = {sku:string;loadIndex:number;truckId:string;vehicleReg:string;driverName:string|null;driverPhone:string|null;kind:string;capacityT:string};
 export type OrderInput = {
   customerId?: string | null; lines: { sku: string; quantity: number }[]; collection: "PICKUP" | "DELIVERY"; siteId?: string | null;
-  requestedDate: string; paymentMethod?: string | null; notes?: string | null; submit?: boolean;
+  requestedDate: string; paymentMethod?: string | null; notes?: string | null; submit?: boolean; plannedTrucks?: {sku:string;loadIndex:number;truckId:string}[];
 };
 
 export const STATUS_META: Record<OrderStatus, { label: string; tone: Tone; portal?: string }> = {
@@ -77,8 +82,8 @@ export const STATUS_META: Record<OrderStatus, { label: string; tone: Tone; porta
   RETURNED: { label: "Returned", tone: "violet", portal: "Needs your changes" },
   APPROVED: { label: "Approved", tone: "accent" },
   CREDIT_HOLD: { label: "Waiting for payment", tone: "bad", portal: "Payment needed" },
-  CONFIRMED: { label: "Confirmed", tone: "good" },
-  LOADING: { label: "Loading", tone: "accent", portal: "Loading at the plant" },
+  CONFIRMED: { label: "Confirmed", tone: "good", portal: "Confirmed: loading soon" },
+  LOADING: { label: "Sent for loading", tone: "accent", portal: "Loading at the plant" },
   DISPATCHED: { label: "On the way", tone: "accent" },
   DELIVERED: { label: "Delivered", tone: "good" },
   CLOSED: { label: "Closed", tone: "neutral", portal: "Done" },
@@ -100,7 +105,7 @@ export const STEPS: { status: OrderStatus[]; label: string }[] = [
   { status: ["SUBMITTED", "RETURNED"], label: "Sent" },
   { status: ["APPROVED", "CREDIT_HOLD"], label: "Approved" },
   { status: ["CONFIRMED"], label: "Confirmed" },
-  { status: ["LOADING"], label: "Loading" },
+  { status: ["LOADING"], label: "Sent for loading" },
   { status: ["DISPATCHED"], label: "On the way" },
   { status: ["DELIVERED", "CLOSED"], label: "Delivered" },
 ];
@@ -124,6 +129,7 @@ export const EVENT_LABEL: Record<string, string> = {
   CREATED: "Order started", SUBMITTED: "Sent for approval", CHANGED: "Order changed", REPRICED: "Prices updated", APPROVED: "Approved",
   RETURNED: "Sent back for changes", REJECTED: "Not accepted", CREDIT_HOLD: "Waiting for payment or credit", CONFIRMED: "Confirmed: loading slips issued",
   OVERRIDE_REQUESTED: "Credit override asked of finance", RESCHEDULED: "Moved to another day", TRUCKS_ASSIGNED: "Trucks added", LOADING: "Loading started",
+  SENT_FOR_LOADING: "Sent for loading", MARKED_LOADED: "Marked as loaded",
   WEIGHED_IN: "Truck on the weighbridge", LOADED: "Truck loaded", TRUCK_HELD: "Truck held at the weighbridge", TRUCK_RELEASED: "Held truck released",
   TRUCK_REWEIGH: "Truck sent back to reload", TRUCK_DISPATCHED: "Truck left the plant", DISPATCHED: "All trucks left the plant", DELIVERED: "Delivered",
   CLOSED: "Closed: delivered and paid", CANCELLED: "Cancelled", INVOICED: "Invoiced", CLAIM_RAISED: "Problem reported", CLAIM_ACCEPTED: "Claim accepted",

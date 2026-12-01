@@ -10,7 +10,7 @@ import org.flywaydb.core.api.migration.Context;
  * issued, what the output consumed at the BOQ rate, what came back unused and what was written off.
  * A BOQ is fixed once submitted; only one version per product is active.
  */
-public class V26__Plant_production extends BaseJavaMigration {
+public class V34__Plant_production extends BaseJavaMigration {
 
     private static final String[] SQL = {
             "CREATE SCHEMA IF NOT EXISTS production",

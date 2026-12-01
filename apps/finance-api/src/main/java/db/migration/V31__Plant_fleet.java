@@ -9,7 +9,7 @@ import org.flywaydb.core.api.migration.Context;
  * raw materials, deliver finished product or run another errand. A truck or driver is never booked
  * twice for overlapping times, and nothing here is ever deleted.
  */
-public class V23__Plant_fleet extends BaseJavaMigration {
+public class V31__Plant_fleet extends BaseJavaMigration {
 
     private static final String[] SQL = {
             "CREATE SCHEMA IF NOT EXISTS fleet",

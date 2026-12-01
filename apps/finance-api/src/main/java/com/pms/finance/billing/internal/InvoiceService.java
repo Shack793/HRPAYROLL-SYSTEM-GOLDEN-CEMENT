@@ -323,7 +323,7 @@ public class InvoiceService implements BillingApi {
 
     @Override
     public List<InvoiceBalance> invoicesForOrder(String orderRef) {
-        return jdbc.sql(BALANCE + "\n WHERE order_ref = :o AND kind IN ('INVOICE','DEBIT_NOTE') ORDER BY invoice_date, invoice_no")
+        return jdbc.sql(BALANCE + "\n WHERE order_ref = :o AND kind IN ('INVOICE','DEBIT_NOTE') ORDER BY coalesce(issued_at,created_at) DESC, id DESC")
                 .param("o", orderRef).query(InvoiceBalance.class).list();
     }
 

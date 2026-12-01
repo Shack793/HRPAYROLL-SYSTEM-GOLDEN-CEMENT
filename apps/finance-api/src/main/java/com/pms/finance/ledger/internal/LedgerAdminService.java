@@ -258,7 +258,7 @@ public class LedgerAdminService {
     }
 
     public List<ManualJournal> manualJournals() {
-        return jdbc.sql(MJ_SELECT + " ORDER BY created_at DESC LIMIT 200").query(ManualJournal.class).list();
+        return jdbc.sql(MJ_SELECT + " ORDER BY created_at DESC, id DESC LIMIT 200").query(ManualJournal.class).list();
     }
 
     public ManualJournal manualJournal(UUID id) {

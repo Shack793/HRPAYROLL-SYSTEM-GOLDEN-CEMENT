@@ -12,7 +12,7 @@ import { type PortalPreferences } from "@/lib/portal";
 import { api, ApiError, useAction, useApi } from "@/lib/api";
 import {
   type CatalogItem, type Day, type OrderDetail, type OrderInput, type OrderView, PAYMENT_BY_TYPE, PAYMENT_LABEL, type Position, type Priced,
-  qty, shortDay, type Site, truckCount,
+  qty, shortDay, type Site, type Truck as SavedTruck, truckCount,
 } from "@/lib/sales";
 
 type Mode = "portal" | "staff";
@@ -45,9 +45,11 @@ export function OrderForm({ mode, customerId, edit, from, accountType, position,
   const base = mode === "portal" ? "/api/v1/portal" : "/api/v1/sales";
   const catalog = useApi<CatalogItem[]>(customerId ? (mode === "portal" ? `${base}/catalog` : `${base}/catalog`) : null, mode === "staff" && customerId ? { customerId } : undefined);
   const sites = useApi<Site[]>(customerId ? (mode === "portal" ? `${base}/sites` : `${base}/distributors/${customerId}/sites`) : null);
+  const fleet = useApi<SavedTruck[]>(customerId ? (mode === "portal" ? `${base}/trucks` : `${base}/distributors/${customerId}/trucks`) : null);
   const days = useApi<Day[]>(`${base}/availability`, { days: 21 });
 
   const seed = edit ?? from ?? null;
+  const [chosenVehicles, setChosenVehicles] = React.useState<Record<string,string>>(() => initialTruckChoices(edit ?? from ?? null));
   const [trucks, setTrucks] = React.useState<Record<string, number>>({});
   const [collection, setCollection] = React.useState<"PICKUP" | "DELIVERY">(seed?.order.collection ?? "PICKUP");
   const [siteId, setSiteId] = React.useState<string | null>(seed?.order.siteId ?? null);
@@ -91,6 +93,7 @@ export function OrderForm({ mode, customerId, edit, from, accountType, position,
           if (typeof d.siteId === 'string' || d.siteId === null) setSiteId(d.siteId);
           if (typeof d.date === 'string') setDate(d.date);
           if (typeof d.payment === 'string') setPayment(d.payment);
+          if(d.chosenVehicles && typeof d.chosenVehicles==='object' && !Array.isArray(d.chosenVehicles)) setChosenVehicles(Object.fromEntries(Object.entries(d.chosenVehicles).slice(0,200).filter(([key,value])=>key.length<160&&typeof value==='string'&&value.length===36)) as Record<string,string>);
           if (typeof d.notes === 'string') setNotes(d.notes.slice(0,500));
           setRecovered(true);
         }
@@ -103,12 +106,12 @@ export function OrderForm({ mode, customerId, edit, from, accountType, position,
     const timer = setTimeout(() => {
       try {
         if (!Object.values(trucks).some(n => n > 0) && !notes) { localStorage.removeItem(draftKey); setDraftSaved(false); return; }
-        localStorage.setItem(draftKey, JSON.stringify({ trucks,collection,siteId,date,payment,notes }));
+        localStorage.setItem(draftKey, JSON.stringify({ trucks,collection,siteId,date,payment,notes,chosenVehicles }));
         setDraftSaved(true);
       } catch { setDraftSaved(false); }
     },500);
     return () => clearTimeout(timer);
-  },[draftKey,draftReady,trucks,collection,siteId,date,payment,notes]);
+  },[draftKey,draftReady,trucks,collection,siteId,date,payment,notes,chosenVehicles]);
   const appliedPreference = React.useRef(false);
   React.useEffect(() => {
     if (mode !== 'portal' || !draftReady || recovered || seed || !prefs.data || !sites.data || appliedPreference.current) return;
@@ -120,13 +123,20 @@ export function OrderForm({ mode, customerId, edit, from, accountType, position,
     const c = catalog.data?.find((x) => x.sku === sku);
     return { sku, quantity: n * toNumber(c?.perTruck ?? 600) };
   });
+  const loadSlots=Object.entries(trucks).flatMap(([sku,count])=>Array.from({length:count},(_,i)=>{
+    const item=catalog.data?.find(c=>c.sku===sku);
+    return {sku,index:i+1,key:`${sku}:${i+1}`,name:item?.name ?? sku,kind:item?.uom==='TONNE'?'TANKER':'FLATBED',tonnes:item?.uom==='TONNE'?toNumber(item.perTruck):toNumber(item?.perTruck ?? 600)*toNumber(item?.kgPerUnit ?? 50)/1000};
+  }));
+  const eligible=(slot:typeof loadSlots[number],truck:SavedTruck)=>truck.kind===slot.kind&&toNumber(truck.capacity_t)>=slot.tonnes;
+  const plannedTrucks=loadSlots.filter(s=>!!chosenVehicles[s.key]).map(s=>({sku:s.sku,loadIndex:s.index,truckId:chosenVehicles[s.key]}));
+  const vehicleChoicesValid=plannedTrucks.length===new Set(plannedTrucks.map(s=>s.truckId)).size && loadSlots.every(s=>!chosenVehicles[s.key]||fleet.data?.some(t=>t.id===chosenVehicles[s.key]&&eligible(s,t)));
   const input: OrderInput = {
     customerId: mode === "staff" ? customerId : undefined, lines, collection, siteId: collection === "DELIVERY" ? siteId : null,
-    requestedDate: date, paymentMethod: payment || null, notes: notes.trim() || null,
+    requestedDate: date, paymentMethod: payment || null, notes: notes.trim() || null, plannedTrucks,
   };
-  const ready = !!customerId && lines.length > 0 && !!date && (collection === "PICKUP" || !!siteId);
+  const ready = vehicleChoicesValid && !!customerId && lines.length > 0 && !!date && (collection === "PICKUP" || !!siteId);
   const quote = useQuery<Priced, ApiError>({
-    queryKey: ["quote", base, JSON.stringify({ ...input, notes: null })],
+    queryKey: ["quote", base, JSON.stringify({ ...input, notes: null, plannedTrucks: undefined })],
     queryFn: () => api<Priced>(`${base}/quote`, { method: "POST", body: input }),
     enabled: ready,
     placeholderData: (prev) => prev,
@@ -165,7 +175,7 @@ export function OrderForm({ mode, customerId, edit, from, accountType, position,
   return (
     <div className={cn("grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]", mode === "portal" && "portal-form portal-enter")}>
       <div className="grid min-w-0 gap-6">
-        {mode === 'portal' ? <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface p-4"><p className="text-xs text-muted" role="status">{recovered ? 'Your unfinished order was restored on this device.' : draftSaved ? 'Draft saved on this device.' : 'Your progress is saved on this device as you order.'}</p>{(recovered || draftSaved) ? <Button size="sm" onClick={() => { setTrucks({}); setNotes(''); setRecovered(false); setDraftSaved(false); if (draftKey) try { localStorage.removeItem(draftKey); } catch {} }}>Clear local draft</Button> : null}</div> : null}
+        {mode === 'portal' ? <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface p-4"><p className="text-xs text-muted" role="status">{recovered ? 'Your unfinished order was restored on this device.' : draftSaved ? 'Draft saved on this device.' : 'Your progress is saved on this device as you order.'}</p>{(recovered || draftSaved) ? <Button size="sm" onClick={() => { setTrucks({}); setChosenVehicles({}); setNotes(''); setRecovered(false); setDraftSaved(false); if (draftKey) try { localStorage.removeItem(draftKey); } catch {} }}>Clear local draft</Button> : null}</div> : null}
         {mode === "staff" && !edit ? (
           <Card className="p-5">
             <Field label="Distributor">
@@ -196,7 +206,7 @@ export function OrderForm({ mode, customerId, edit, from, accountType, position,
             { value: "DELIVERY", label: <span className="inline-flex items-center gap-1.5"><Truck className="size-3.5" />Deliver to a site</span> },
           ]} />
           {collection === "PICKUP" ? (
-            <p className="text-[13px] text-muted">Your trucks load at the Golden Cement plant, Tsopoli. Add the trucks and drivers once the order is confirmed.</p>
+            <p className="text-[13px] text-muted">Your trucks load at the Golden Cement plant, Tsopoli.</p>
           ) : !sites.data ? <Skeleton className="h-20" /> : sites.data.length === 0 ? (
             <div className="rounded-xl border border-dashed border-border-strong p-4 text-[13px] text-muted">
               No delivery sites yet. {mode === "portal" ? <Link href="/portal/trucks?tab=sites" className="font-medium text-accent hover:underline">Add a site</Link> : "Add one on the distributor's page."}
@@ -217,6 +227,26 @@ export function OrderForm({ mode, customerId, edit, from, accountType, position,
               ))}
             </div>
           )}
+          <div className="mt-5 border-t border-border pt-5">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="flex items-center gap-2 text-sm font-semibold"><Truck className="size-4 text-accent"/>Trucks to load</h3>{mode==='portal'?<Link className="text-xs font-medium text-accent hover:underline" href="/portal/trucks">Manage trucks</Link>:null}</div>
+            {!loadSlots.length?<p className="text-sm text-muted">Choose a product load first.</p>:fleet.isLoading?<Skeleton className="h-24"/>:<div className="grid gap-3">
+              {loadSlots.map((slot)=>{
+                const selected=fleet.data?.find(t=>t.id===chosenVehicles[slot.key]);
+                return <div key={slot.key} className={cn("rounded-xl border p-3.5 transition-colors",selected?"border-accent/30 bg-accent/5":"border-border bg-surface")}>
+                  <Field label={`${slot.name} · Load ${slot.index}`}>
+                    <NativeSelect aria-label={`Truck for ${slot.name} load ${slot.index}`} value={chosenVehicles[slot.key]??''} onChange={e=>setChosenVehicles(old=>({...old,[slot.key]:e.target.value}))}>
+                      <option value="">Assign later</option>
+                      {chosenVehicles[slot.key]&&!selected?<option value={chosenVehicles[slot.key]} disabled>Truck unavailable — choose another</option>:null}
+                      {(fleet.data??[]).filter(t=>eligible(slot,t)).map(t=><option key={t.id} value={t.id} disabled={plannedTrucks.some(p=>p.truckId===t.id&&!(p.sku===slot.sku&&p.loadIndex===slot.index))}>{t.reg_no}{t.driver_name?` · ${t.driver_name}`:''} · {t.capacity_t} t</option>)}
+                    </NativeSelect>
+                  </Field>
+                  {selected?<p className="mt-2 text-xs text-muted">{selected.driver_name??'Driver not yet assigned'}{selected.driver_phone?` · ${selected.driver_phone}`:''}{!eligible(slot,selected)?' · Choose a suitable truck for this load.':''}</p>:null}
+                </div>;
+              })}
+              {!fleet.data?.length?<p className="text-xs text-muted">No saved trucks yet. Add them under Trucks and sites, or assign them later.</p>:null}
+              {!vehicleChoicesValid?<p role="alert" className="text-sm text-bad">Choose a different, suitable saved truck for each selected load.</p>:null}
+            </div>}
+          </div>
         </section>
 
         {mode === 'portal' && siteId && collection === 'DELIVERY' ? <button type="button" className="justify-self-start text-xs font-medium text-accent-ink" disabled={prefs.save.isPending} onClick={() => prefs.save.mutate({ key:'preferredSite', value:siteId })}>{prefs.data?.preferredSite === siteId ? '✓ Preferred delivery site' : 'Use this site by default'}</button> : null}
@@ -332,7 +362,7 @@ export function OrderForm({ mode, customerId, edit, from, accountType, position,
       </aside>
       <Dialog open={review} onOpenChange={setReview} title="Review your order" description="Check the details before sending it to the sales manager."
         footer={<><Button variant="ghost" onClick={() => setReview(false)}>Keep editing</Button><Button variant="primary" disabled={!ready || quote.isFetching || !!quote.error || !quote.data} loading={save.isPending} onClick={() => save.mutate(!edit || ['DRAFT','RETURNED'].includes(edit.order.status))}><Send />Confirm and send</Button></>}>
-        <dl className="grid gap-4 text-sm"><div><dt className="text-muted">Load</dt><dd className="mt-1 text-ink">{quote.data ? `${quote.data.tonnes} t · ${truckCount(quote.data.trucks)}` : 'Calculating…'}</dd></div><div><dt className="text-muted">Day & destination</dt><dd className="mt-1 text-ink">{shortDay(date)} · {collection === 'PICKUP' ? 'Collect at Tsopoli' : sites.data?.find(s => s.id === siteId)?.name}</dd></div><div><dt className="text-muted">Payment</dt><dd className="mt-1 text-ink">{PAYMENT_LABEL[payment]}</dd></div><div className="border-t border-border pt-4"><dt className="text-muted">Total including tax</dt><dd className="mt-1 text-2xl font-semibold text-ink">{quote.data ? money(quote.data.total) : '…'}</dd></div></dl>
+        <dl className="grid gap-4 text-sm"><div><dt className="text-muted">Load</dt><dd className="mt-1 text-ink">{quote.data ? `${quote.data.tonnes} t · ${truckCount(quote.data.trucks)}` : 'Calculating…'}</dd></div><div><dt className="text-muted">Day & destination</dt><dd className="mt-1 text-ink">{shortDay(date)} · {collection === 'PICKUP' ? 'Collect at Tsopoli' : sites.data?.find(s => s.id === siteId)?.name}</dd></div><div><dt className="text-muted">Trucks</dt><dd className="mt-1 text-ink">{plannedTrucks.length?plannedTrucks.map(p=>fleet.data?.find(t=>t.id===p.truckId)?.reg_no).join(', '):'Assign later'}{plannedTrucks.length>0&&plannedTrucks.length<loadSlots.length?` · ${loadSlots.length-plannedTrucks.length} to assign later`:''}</dd></div><div><dt className="text-muted">Payment</dt><dd className="mt-1 text-ink">{PAYMENT_LABEL[payment]}</dd></div><div className="border-t border-border pt-4"><dt className="text-muted">Total including tax</dt><dd className="mt-1 text-2xl font-semibold text-ink">{quote.data ? money(quote.data.total) : '…'}</dd></div></dl>
       </Dialog>
     </div>
   );
@@ -387,4 +417,14 @@ function usePortalPreferencesForForm(mode: Mode) {
   const query = useApi<PortalPreferences>(mode === 'portal' ? '/api/v1/portal/preferences' : null);
   const save = useAction((change: { key: keyof PortalPreferences; value: unknown }) => api<PortalPreferences>(`/api/v1/portal/preferences/${change.key}`, {method:'PUT',body:{value:change.value}}),{invalidate:['/api/v1/portal/preferences']});
   return {...query,save};
+}
+
+function initialTruckChoices(seed:OrderDetail|null):Record<string,string>{
+  const result=Object.fromEntries((seed?.plannedTrucks??[]).map(p=>[`${p.sku}:${p.loadIndex}`,p.truckId]));
+  const indices:Record<string,number>={};
+  for(const slip of [...(seed?.slips??[])].filter(s=>s.status!=='CANCELLED').sort((a,b)=>a.truckSeq-b.truckSeq)){
+    const index=(indices[slip.sku]??0)+1;indices[slip.sku]=index;
+    if(slip.truckId)result[`${slip.sku}:${index}`]=slip.truckId;else delete result[`${slip.sku}:${index}`];
+  }
+  return result;
 }
