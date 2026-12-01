@@ -43,7 +43,10 @@ def services(public):
         ("api", 8080, "http://localhost:8080/actuator/health",
          ["bash", "-c", "find target \\( -name '* [0-9]' -o -name '* [0-9].*' \\) -prune -exec rm -rf {} + 2>/dev/null;"
                         " exec ./mvnw -q spring-boot:run"], ROOT / "apps/finance-api", db_env, 150),
-        ("web", 3000, "http://localhost:3000/finance/welcome", ["npm", "run", "dev"], ROOT, {}, 150),
+        # Same for the web app's build cache, which refuses to open with a stray copy in it.
+        ("web", 3000, "http://localhost:3000/finance/welcome",
+         ["bash", "-c", "find apps/finance-web/.next \\( -name '* [0-9]' -o -name '* [0-9].*' \\) -prune -exec rm -rf {} + 2>/dev/null;"
+                        " exec npm run dev"], ROOT, {}, 150),
         # The first start installs HR's packages and builds its front end, so it gets longer.
         ("hr", 8000, "http://localhost:8000/up", ["bash", "scripts/dev-hr.sh"], ROOT, {}, 900),
     ]
