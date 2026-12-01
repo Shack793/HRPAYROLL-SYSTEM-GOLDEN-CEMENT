@@ -475,7 +475,7 @@
       "fullScopeAllowed": false,
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "${APP_URL}/##${APP_URL}/finance/signed-out",
+        "post.logout.redirect.uris": "${APP_URL}/",
         "backchannel.logout.url": "${APP_URL}/finance/api/auth/backchannel-logout",
         "backchannel.logout.session.required": "true",
         "backchannel.logout.revoke.offline.tokens": "false",

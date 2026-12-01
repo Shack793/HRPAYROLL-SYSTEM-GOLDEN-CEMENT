@@ -59,7 +59,7 @@ function build() {
       c.webOrigins = ["${APP_URL}"];
       c.attributes = {
         ...c.attributes,
-        "post.logout.redirect.uris": "${APP_URL}/##${APP_URL}/finance/signed-out",
+        "post.logout.redirect.uris": "${APP_URL}/",
         "backchannel.logout.url": "${APP_URL}/finance/api/auth/backchannel-logout",
       };
     }

@@ -45,17 +45,20 @@ test('phones get the form alone, without the brand panel', async ({ browser }) =
     }
 });
 
-test('signed-out and welcome are the same simple split page, with a Sign in button', async ({ page }) => {
-    for (const [path, heading] of [['/signed-out', "You're signed out"], ['/welcome', 'Golden Cement']] as const) {
+test('unavailable and welcome are the same simple split page', async ({ page }) => {
+    for (const [path, heading, cta, href] of [
+        ['/unavailable?reason=auth', 'Sign-in is temporarily unavailable', 'Try signing in again', '/api/auth/login?returnTo=%2F'],
+        ['/welcome', 'Golden Cement SmartProSys', 'Sign in', '/api/auth/login'],
+    ] as const) {
         await page.setViewportSize({ width: 1440, height: 900 });
         await page.goto(financePath(path));
         await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
         await expect(page.locator('.auth-brand')).toBeVisible();
         await expect(page.locator('iframe')).toHaveCount(0);
-        await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toHaveAttribute('href', financePath('/api/auth/login'));
+        await expect(page.getByRole('link', { name: cta, exact: true })).toHaveAttribute('href', financePath(href));
         await page.setViewportSize({ width: 390, height: 844 });
         await expect(page.locator('.auth-brand')).toBeHidden();
-        await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toBeInViewport();
+        await expect(page.getByRole('link', { name: cta, exact: true })).toBeInViewport();
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     }
 });

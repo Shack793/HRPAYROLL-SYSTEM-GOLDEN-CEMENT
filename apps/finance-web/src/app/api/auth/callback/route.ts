@@ -42,6 +42,7 @@ export async function GET(request: NextRequest) {
     return res;
   } catch (e) {
     console.error("Sign-in failed", e);
-    return NextResponse.redirect(`${env.appUrl}/signed-out?error=signin`);
+    // Back to the sign-in form (see ?retry=1 in the login route), then on to the page that was asked for.
+    return NextResponse.redirect(`${env.appUrl}/api/auth/login?retry=1&returnTo=${encodeURIComponent(tx.returnTo)}`);
   }
 }

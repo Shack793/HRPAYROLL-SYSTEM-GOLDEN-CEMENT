@@ -8,7 +8,7 @@ test("saved theme applies without a React script warning", async ({ page }) => {
   });
   page.on("pageerror", error => errors.push(error.message));
   await page.addInitScript(() => localStorage.setItem("pms-theme", "dark"));
-  await page.goto(financePath("/signed-out?error=auth-unavailable"));
+  await page.goto(financePath("/unavailable?reason=auth"));
   await expect(page.locator("html")).toHaveClass(/dark/);
   await expect.poll(() => page.evaluate(() => document.cookie.includes("pms-theme=dark"))).toBe(true);
   await page.waitForLoadState("networkidle");

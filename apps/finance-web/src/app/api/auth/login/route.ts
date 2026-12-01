@@ -12,6 +12,7 @@ import { FINANCE_BASE_PATH } from "@/lib/paths";
  * for the signed-in user, so passwords and second factors are only ever entered on Keycloak's pages.
  * ?prompt=login asks for the password and a second factor again (step-up before an approval);
  * ?mfa=1 asks only for the second factor, on top of the current sign-in (staff when MFA is required).
+ * ?retry=1 signs in again after a failed sign-in: it shows the sign-in form, so a repeating failure cannot loop.
  * Limited to 60 starts a minute per address.
  */
 export async function GET(request: NextRequest) {
@@ -29,10 +30,10 @@ export async function GET(request: NextRequest) {
     configuration = await oidc();
   } catch {
     console.error("Sign-in discovery is unavailable; check the authentication service.");
-    const retry = new URL(`${env.appUrl}/signed-out`);
-    retry.searchParams.set("error", "auth-unavailable");
-    retry.searchParams.set("returnTo", returnTo);
-    return NextResponse.redirect(retry);
+    const unavailable = new URL(`${env.appUrl}/unavailable`);
+    unavailable.searchParams.set("reason", "auth");
+    unavailable.searchParams.set("returnTo", returnTo);
+    return NextResponse.redirect(unavailable);
   }
   const url = client.buildAuthorizationUrl(configuration, {
     redirect_uri: redirectUri(),
@@ -42,6 +43,7 @@ export async function GET(request: NextRequest) {
     state,
     nonce,
     ...(prompt === "login" && !action ? { prompt: "login", acr_values: "2" } : {}),
+    ...(request.nextUrl.searchParams.get("retry") === "1" && prompt !== "login" && !action ? { prompt: "login" } : {}),
     ...(request.nextUrl.searchParams.get("mfa") === "1" && prompt !== "login" && !action ? { acr_values: "2" } : {}),
     ...(action ? { kc_action: action } : {}),
   });

@@ -17,7 +17,7 @@ export async function serverApi<T>(path: string): Promise<T> {
   const session = await getSession();
   const token = session ? await freshToken(session) : null;
   if (!token) redirect(`${env.appUrl}/api/auth/login?returnTo=${returnTo}`);
-  const unavailableUrl = `${env.appUrl}/signed-out?error=api-unavailable&returnTo=${returnTo}`;
+  const unavailableUrl = `${env.appUrl}/unavailable?reason=api&returnTo=${returnTo}`;
   let res: Response;
   try {
     res = await fetch(`${env.apiUrl}${path}`, { headers: { authorization: `Bearer ${token}` }, cache: "no-store" });

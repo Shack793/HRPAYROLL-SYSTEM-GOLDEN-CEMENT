@@ -14,7 +14,7 @@ SERVICES = [
     ("mail", 8025, "http://127.0.0.1:8025/", ["bash", "scripts/dev-mail.sh"], ROOT),
     ("keycloak", 8180, "http://localhost:8180/realms/pms/.well-known/openid-configuration", ["bash", "scripts/dev-keycloak.sh"], ROOT),
     ("api", 8080, "http://localhost:8080/actuator/health", ["./mvnw", "-q", "spring-boot:run"], ROOT / "apps/finance-api"),
-    ("web", 3000, "http://localhost:3000/finance/signed-out", ["npm", "run", "dev"], ROOT),
+    ("web", 3000, "http://localhost:3000/finance/welcome", ["npm", "run", "dev"], ROOT),
     # The first start installs HR's packages and builds its front end, so it gets longer.
     ("hr", 8000, "http://localhost:8000/up", ["bash", "scripts/dev-hr.sh"], ROOT, 900),
 ]

@@ -14,10 +14,8 @@ export function AuthBrandPanel() {
   );
 }
 
-/** The public landing: shown after signing out, and to link-preview bots (see proxy.ts). */
-export function AuthLanding({ title, body, alert, cta, ctaHref }: {
-  title: string; body: string; alert?: string | null; cta?: string; ctaHref?: string;
-}) {
+/** The public landing: shown to link-preview bots (see proxy.ts), and when the system or sign-in is unavailable. */
+export function AuthLanding({ title, body, cta, ctaHref }: { title: string; body: string; cta?: string; ctaHref?: string }) {
   return (
     <main className="auth-layout">
       <AuthBrandPanel />
@@ -26,7 +24,6 @@ export function AuthLanding({ title, body, alert, cta, ctaHref }: {
         <div className="auth-content">
           <h1 className="auth-title">{title}</h1>
           <p className="auth-body">{body}</p>
-          {alert ? <p role="alert" className="mt-5 rounded-xl border border-warn/20 bg-warn-soft p-4 text-sm text-warn">{alert}</p> : null}
           <a href={financePath(ctaHref ?? "/api/auth/login")} className="auth-cta">{cta ?? "Sign in"}</a>
         </div>
         <footer>© Golden Cement Ghana Ltd.</footer>

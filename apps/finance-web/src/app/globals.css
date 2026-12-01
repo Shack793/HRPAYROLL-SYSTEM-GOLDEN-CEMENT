@@ -45,7 +45,7 @@
 .workspace-main > *, .workspace-main .grid > * { min-width: 0; }
 .workspace-main .grid { min-width: 0; }
 
-/* Public pages (signed out, welcome, registration): a gold brand panel beside a white column. No motion. */
+/* Public pages (unavailable, welcome, registration): a gold brand panel beside a white column. No motion. */
 .auth-layout { display: flex; flex-direction: column; min-height: 100dvh; background: #fff; }
 .auth-brand { display: none; }
 .auth-panel { display: flex; flex-direction: column; flex: 1; padding: 32px 24px 24px; background: #fff; }
