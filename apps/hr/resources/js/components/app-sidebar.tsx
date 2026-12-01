@@ -341,20 +341,20 @@ export function AppSidebar() {
 
     // Other Golden Cement modules this person may open (full page load: they are separate apps).
     const moduleNavItems: any[] = ((modules as { key: string; label: string; url: string }[] | undefined) ?? []).map((module) => ({
-        title: t('Open {{module}}', { module: module.label }),
+        title: module.label,
         href: module.url,
         icon: module.key === 'plant' ? Factory : Coins,
-        group: module.label,
+        group: t('Modules'),
         external: true,
     }));
 
     const mainNavItems = [
+        ...moduleNavItems,
         ...(userRole === 'superadmin'
             ? getSuperAdminNavItems()
             : isSaas
                 ? getSaasCompanyNavItems()
                 : getNonSaasNavItems()),
-        ...moduleNavItems,
     ];
 
     const { position, effectivePosition } = useLayout();
@@ -440,7 +440,7 @@ export function AppSidebar() {
                     <Link href={getFirstAvailableHref()} prefetch className="flex items-center justify-center">
                         {/* Lockup for the expanded sidebar */}
                         <div className="group-data-[collapsible=icon]:hidden flex items-center">
-                            <BrandLockup product="HR & Payroll" />
+                            <BrandLockup product="Golden Cement" />
                         </div>
 
                         {/* Eagle tile for the collapsed sidebar */}

@@ -142,6 +142,23 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
 
   const renderNav = (compact: boolean) => (
     <nav aria-label={portal ? "Distributor navigation" : "Finance navigation"} className="flex flex-1 flex-col gap-5 overflow-y-auto px-3 pb-4 scrollbar-thin">
+      {hrUrl ? (
+        <div className="grid gap-0.5">
+          {!compact ? <p className="px-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-faint">Modules</p> : <div className="mx-2.5 mb-1 h-px bg-border" />}
+          {(() => {
+            // HR & Payroll is served by its own engine on the same host: a full page load, not client navigation.
+            const link = (
+              <a href={hrUrl} aria-label="HR & Payroll"
+                className={cn("group relative flex h-9 items-center gap-3 rounded-lg px-2.5 text-[13.5px] font-medium text-muted transition-colors hover:bg-surface-3/70 hover:text-fg [&_svg]:size-[17px] [&_svg]:shrink-0",
+                  compact && "justify-center px-0")}>
+                <span className="text-faint group-hover:text-muted"><UsersRound /></span>
+                {!compact ? <span className="sidebar-label flex-1 truncate">HR &amp; Payroll</span> : null}
+              </a>
+            );
+            return compact ? <Tooltip content="HR & Payroll" side="right">{link}</Tooltip> : link;
+          })()}
+        </div>
+      ) : null}
       {groups.map((g) => (
         <div key={g.label} className="grid gap-0.5">
           {!compact ? <p className="px-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-faint">{g.label}</p> : <div className="mx-2.5 mb-1 h-px bg-border" />}
@@ -166,23 +183,6 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
           })}
         </div>
       ))}
-      {hrUrl ? (
-        <div className="grid gap-0.5">
-          {!compact ? <p className="px-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-faint">HR &amp; Payroll</p> : <div className="mx-2.5 mb-1 h-px bg-border" />}
-          {(() => {
-            // HR & Payroll is served by its own engine on the same host: a full page load, not client navigation.
-            const link = (
-              <a href={hrUrl} aria-label="HR & Payroll"
-                className={cn("group relative flex h-9 items-center gap-3 rounded-lg px-2.5 text-[13.5px] font-medium text-muted transition-colors hover:bg-surface-3/70 hover:text-fg [&_svg]:size-[17px] [&_svg]:shrink-0",
-                  compact && "justify-center px-0")}>
-                <span className="text-faint group-hover:text-muted"><UsersRound /></span>
-                {!compact ? <span className="sidebar-label flex-1 truncate">HR &amp; Payroll</span> : null}
-              </a>
-            );
-            return compact ? <Tooltip content="HR & Payroll" side="right">{link}</Tooltip> : link;
-          })()}
-        </div>
-      ) : null}
     </nav>
   );
 
@@ -191,7 +191,7 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
       <aside id="desktop-sidebar" aria-label="Sidebar" data-collapsed={collapsed}
         className={cn("finance-sidebar desktop-sidebar sticky top-0 z-40 hidden h-dvh shrink-0 flex-col border-r border-border bg-surface-2/60 backdrop-blur lg:flex",
           collapsed ? "w-[76px]" : "w-[252px]")}>
-        <Brand collapsed={collapsed} portal={portal} plant={plant} />
+        <Brand collapsed={collapsed} portal={portal} />
         {renderNav(collapsed)}
         <SidebarFooter me={me} collapsed={collapsed} portal={portal} />
       </aside>
@@ -204,7 +204,7 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
             <NavigationDialog.Title className="sr-only">Navigation menu</NavigationDialog.Title>
             <NavigationDialog.Description className="sr-only">{portal ? "Distributor portal navigation" : "Finance workspace navigation"}</NavigationDialog.Description>
             <NavigationDialog.Close className="sidebar-drawer-close" aria-label="Close navigation"><X aria-hidden="true" /></NavigationDialog.Close>
-            <Brand collapsed={false} portal={portal} plant={plant} />
+            <Brand collapsed={false} portal={portal} />
             {renderNav(false)}
             <SidebarFooter me={me} collapsed={false} portal={portal} />
           </NavigationDialog.Content>
@@ -243,13 +243,13 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
   );
 }
 
-function Brand({ collapsed, portal = false, plant = false }: { collapsed: boolean; portal?: boolean; plant?: boolean }) {
+function Brand({ collapsed, portal = false }: { collapsed: boolean; portal?: boolean }) {
   return (
     <div className={cn("sidebar-brand flex h-[104px] shrink-0 items-center px-5", collapsed && "justify-center px-0")}>
       {collapsed ? (
         <Emblem className="w-11 drop-shadow-[0_6px_14px_rgba(0,0,0,.35)]" title="Golden Cement Ghana Ltd." />
       ) : (
-        <BrandLockup className="sidebar-label" product={portal ? "Distributor portal" : plant ? "Plant operations" : "Finance, Billing & Sales"} />
+        <BrandLockup className="sidebar-label" product={portal ? "Distributor portal" : "Golden Cement"} />
       )}
     </div>
   );
