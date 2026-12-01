@@ -8,6 +8,10 @@ const config: NextConfig = {
     devIndicators: false,
     transpilePackages: ['@pms/ui', '@pms/api-client'],
     poweredByHeader: false,
+    // The bare address of this server (local development) opens the app; behind the proxy "/" is the shared home.
+    async redirects() {
+        return [{ source: '/', destination: '/finance', basePath: false, permanent: false }];
+    },
     reactStrictMode: true,
     async headers() {
         return [

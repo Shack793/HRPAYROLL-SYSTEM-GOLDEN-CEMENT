@@ -104,7 +104,7 @@ export default function Login({ status, canResetPassword, demoBusinesses = [], s
         const refusal = (props as any).errors?.email as string | undefined;
 
         return (
-            <AuthLayout title={t('Sign in to Golden Cement')} description={t('Use your Golden Cement account to continue.')} status={refusal} statusType="error">
+            <AuthLayout title={t('Sign in to Golden Cement SmartProSys')} description={t('Use your Golden Cement SmartProSys account to continue.')} status={refusal} statusType="error">
                 <a
                     href={route('portal.login')}
                     className="flex w-full items-center justify-center rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground transition hover:opacity-90"
@@ -125,7 +125,7 @@ export default function Login({ status, canResetPassword, demoBusinesses = [], s
                 href={route('sso.keycloak.redirect')}
                 className="mb-5 flex w-full items-center justify-center rounded-md border border-border bg-card px-4 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-surface-2"
             >
-                {t('Continue with Golden Cement SSO')}
+                {t('Continue with Golden Cement SmartProSys')}
             </a>
             <form className="space-y-5" onSubmit={submit}>
                 <div className="mb-4">

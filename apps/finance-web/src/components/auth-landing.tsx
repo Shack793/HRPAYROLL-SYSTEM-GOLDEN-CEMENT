@@ -7,7 +7,7 @@ export function AuthBrandPanel() {
     <aside className="auth-brand" aria-hidden="true">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img className="auth-brand-eagle" src={financePath("/brand/golden-cement-eagle.webp")} alt="" width={64} height={64} />
-      <p className="auth-brand-title">Golden Cement</p>
+      <p className="auth-brand-title">Golden Cement SmartProSys</p>
       <span className="auth-brand-bar" />
       <p className="auth-brand-line">One sign-in for HR &amp; Payroll, Finance &amp; Billing and Plant Operations.</p>
     </aside>

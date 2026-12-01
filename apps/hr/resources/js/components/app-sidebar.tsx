@@ -440,12 +440,12 @@ export function AppSidebar() {
                     <Link href={getFirstAvailableHref()} prefetch className="flex items-center justify-center">
                         {/* Lockup for the expanded sidebar */}
                         <div className="group-data-[collapsible=icon]:hidden flex items-center">
-                            <BrandLockup product="Golden Cement" />
+                            <BrandLockup product="Golden Cement" name="SmartProSys" />
                         </div>
 
                         {/* Eagle tile for the collapsed sidebar */}
                         <div className="hidden group-data-[collapsible=icon]:block">
-                            <Monogram className="h-8 w-8" title="Golden Cement" />
+                            <Monogram className="h-8 w-8" title="Golden Cement SmartProSys" />
                         </div>
                     </Link>
                 </div>

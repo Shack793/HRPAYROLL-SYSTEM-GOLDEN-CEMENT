@@ -6,5 +6,5 @@ import { AuthLanding } from "@/components/auth-landing";
  * description and image instead of a redirect to sign-in. People are still sent straight to sign-in.
  */
 export default function Welcome() {
-  return <AuthLanding title="Golden Cement" body="Sign in with your Golden Cement Ghana Ltd. account." />;
+  return <AuthLanding title="Golden Cement SmartProSys" body="Sign in with your Golden Cement Ghana Ltd. account." />;
 }

@@ -84,16 +84,19 @@ export function Monogram({ className, title }: { className?: string; title?: str
 }
 
 /**
- * The company and the product side by side: the wordmark, a hairline, and what this app is
- * ("Finance, Billing & Sales" or "Distributor portal").
+ * The company and the product side by side: the wordmark, a hairline, and what this is ("Distributor
+ * portal"), or with `name` the system's name on two lines (Golden Cement / SmartProSys).
  */
-export function BrandLockup({ product, className, markClassName }: { product: string; className?: string; markClassName?: string }) {
+export function BrandLockup({ product, name, className, markClassName }: { product: string; name?: string; className?: string; markClassName?: string }) {
   return (
     <span className={cn("flex items-center gap-3", className)}>
       <Wordmark className={cn("w-[72px] text-ink", markClassName)} />
       <span className="h-9 w-px shrink-0 bg-border" aria-hidden />
       <span className="flex min-w-0 flex-col items-start gap-2">
-        <span className="max-w-[86px] text-[10.5px] font-medium uppercase leading-[1.4] tracking-[0.14em] text-faint">{product}</span>
+        <span className={cn("text-[10.5px] font-medium uppercase leading-[1.4] tracking-[0.14em] text-faint", name ? "whitespace-nowrap" : "max-w-[86px]")}>
+          {product}
+          {name ? <><br />{name}</> : null}
+        </span>
       </span>
     </span>
   );

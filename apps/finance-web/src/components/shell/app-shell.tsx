@@ -249,7 +249,7 @@ function Brand({ collapsed, portal = false }: { collapsed: boolean; portal?: boo
       {collapsed ? (
         <Emblem className="w-11 drop-shadow-[0_6px_14px_rgba(0,0,0,.35)]" title="Golden Cement Ghana Ltd." />
       ) : (
-        <BrandLockup className="sidebar-label" product={portal ? "Distributor portal" : "Golden Cement"} />
+        <BrandLockup className="sidebar-label" product={portal ? "Distributor portal" : "Golden Cement"} name={portal ? undefined : "SmartProSys"} />
       )}
     </div>
   );
