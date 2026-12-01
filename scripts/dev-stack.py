@@ -40,9 +40,11 @@ def services(public):
         ("keycloak", 8180, f"{KEYCLOAK}/realms/pms/.well-known/openid-configuration", ["bash", "scripts/dev-keycloak.sh"], ROOT, {}, 150),
         # Copies of compiled classes that iCloud makes ("X 2.class") would give the API two main classes and two of
         # each migration, so they are removed before it starts.
+        # With a tunnel copy the API also accepts tokens issued for the tunnel's address (see ExtraIssuersConfig).
         ("api", 8080, "http://localhost:8080/actuator/health",
          ["bash", "-c", "find target \\( -name '* [0-9]' -o -name '* [0-9].*' \\) -prune -exec rm -rf {} + 2>/dev/null;"
-                        " exec ./mvnw -q spring-boot:run"], ROOT / "apps/finance-api", db_env, 150),
+                        " exec ./mvnw -q spring-boot:run"], ROOT / "apps/finance-api",
+         {**db_env, "FINANCE_EXTRA_ISSUERS": f"{public}/realms/pms"} if public else db_env, 150),
         # Same for the web app's build cache, which refuses to open with a stray copy in it.
         ("web", 3000, "http://localhost:3000/finance/welcome",
          ["bash", "-c", "find apps/finance-web/.next \\( -name '* [0-9]' -o -name '* [0-9].*' \\) -prune -exec rm -rf {} + 2>/dev/null;"
@@ -57,12 +59,13 @@ def services(public):
             ("web-tunnel", 3001, "http://localhost:3001/finance/welcome",
              ["bash", "-c", "find apps/finance-web/.next \\( -name '* [0-9]' -o -name '* [0-9].*' \\) -prune -exec rm -rf {} + 2>/dev/null;"
                             " npm run build -w @pms/finance-web && cd apps/finance-web && exec npx next start --port 3001"], ROOT,
-             {"APP_URL": f"{public}/finance", "MODULE_CHOOSER_URL": f"{public}/", "OIDC_PUBLIC_URL": public}, 900),
+             {"APP_URL": f"{public}/finance", "MODULE_CHOOSER_URL": f"{public}/", "OIDC_ISSUER": f"{public}/realms/pms",
+              "OIDC_INTERNAL_URL": KEYCLOAK}, 900),
             # HR for the tunnel: same code, data and sessions; browsers are sent to the public address, while its
-            # own calls to Keycloak stay on localhost.
+            # own calls to Keycloak go to localhost on behalf of that address.
             ("hr-tunnel", 8001, "http://localhost:8001/up", ["bash", "scripts/dev-hr.sh"], ROOT, {
                 "HR_PORT": "8001", "APP_URL": public, "KEYCLOAK_BASE_URL": public, "KEYCLOAK_INTERNAL_URL": KEYCLOAK,
-                "KEYCLOAK_ISSUER": f"{KEYCLOAK}/realms/pms", "KEYCLOAK_REDIRECT_URI": f"{public}/hr/sso/keycloak/callback",
+                "KEYCLOAK_REDIRECT_URI": f"{public}/hr/sso/keycloak/callback",
                 "FINANCE_LOCAL_APP_URL": f"{public}/finance", "PLANT_LOCAL_APP_URL": f"{public}/finance/plant",
                 "TRUSTED_PROXIES": "127.0.0.1", "SESSION_SECURE_COOKIE": "true", "WEBAUTHN_RP_ID": urlsplit(public).hostname}, 300),
             ("gateway", GATEWAY_PORT, f"http://127.0.0.1:{GATEWAY_PORT}/up", ["node", "scripts/dev-gateway.mjs"], ROOT,
@@ -197,8 +200,9 @@ def main():
         return 0 if all(ok for _, ok in states) else 1
     public = public_address(args)
     if public != previous:
-        # The tunnel copy reads its address when it starts, so a new address (or none) restarts only that copy.
-        tunnel = {"web-tunnel", "hr-tunnel", "gateway"}
+        # The tunnel copy reads its address when it starts, so a new address (or none) restarts that copy and
+        # the API, which accepts the tunnel's tokens. Everything else on localhost keeps running untouched.
+        tunnel = {"web-tunnel", "hr-tunnel", "gateway", "api"}
         for name, port, *_ in reversed(services(previous or "http://placeholder.invalid")):
             if name in tunnel and listening(port):
                 stop(name, port)

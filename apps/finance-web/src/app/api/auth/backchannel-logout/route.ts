@@ -3,7 +3,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { env } from "@/server/env";
 import { store } from "@/server/session";
 
-const jwks = createRemoteJWKSet(new URL(`${env.issuer}/protocol/openid-connect/certs`));
+// The signing keys are the same on every address; a tunnel copy fetches them from Keycloak directly.
+const jwks = createRemoteJWKSet(new URL(`${env.oidcInternalUrl ? `${env.oidcInternalUrl}/realms/${env.issuer.split("/realms/")[1]}` : env.issuer}/protocol/openid-connect/certs`));
 
 /**
  * Keycloak calls this when a user signs out elsewhere or an administrator ends their session:

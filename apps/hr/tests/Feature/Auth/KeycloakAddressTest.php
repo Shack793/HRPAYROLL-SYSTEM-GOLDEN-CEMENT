@@ -20,12 +20,16 @@ test('people are sent to the public Keycloak address while the server exchanges 
 
     expect((fn () => $this->getTokenUrl())->call($provider))->toBe('http://localhost:8180/realms/pms/protocol/openid-connect/token')
         ->and((fn () => $this->getAuthUrl('state'))->call($provider))->toStartWith('https://portal.example.test/realms/pms/protocol/openid-connect/auth')
-        ->and($provider->getLogoutUrl())->toStartWith('https://portal.example.test/realms/pms/protocol/openid-connect/logout');
+        ->and($provider->getLogoutUrl())->toStartWith('https://portal.example.test/realms/pms/protocol/openid-connect/logout')
+        ->and((fn () => $this->getTokenHeaders('code'))->call($provider))
+        ->toMatchArray(['X-Forwarded-Host' => 'portal.example.test', 'X-Forwarded-Proto' => 'https']);
 });
 
 test('without an internal address every Keycloak call uses the public one, as before', function () {
     keycloakBehindTunnel(null);
 
-    expect((fn () => $this->getTokenUrl())->call(Socialite::driver('keycloak')))
-        ->toBe('https://portal.example.test/realms/pms/protocol/openid-connect/token');
+    $provider = Socialite::driver('keycloak');
+
+    expect((fn () => $this->getTokenUrl())->call($provider))->toBe('https://portal.example.test/realms/pms/protocol/openid-connect/token')
+        ->and((fn () => $this->getTokenHeaders('code'))->call($provider))->toBe(['Accept' => 'application/json']);
 });

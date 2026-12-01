@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import * as client from "openid-client";
-import { ACCOUNT_ACTIONS, type AccountAction, browserUrl, oidc, redirectUri, sealTransaction } from "@/server/oidc";
+import { ACCOUNT_ACTIONS, type AccountAction, oidc, redirectUri, sealTransaction } from "@/server/oidc";
 import { clientIp } from "@/server/client-ip";
 import { env } from "@/server/env";
 import { rateLimit, tooMany } from "@/server/rate-limit";
@@ -47,7 +47,7 @@ export async function GET(request: NextRequest) {
     ...(request.nextUrl.searchParams.get("mfa") === "1" && prompt !== "login" && !action ? { acr_values: "2" } : {}),
     ...(action ? { kc_action: action } : {}),
   });
-  const res = NextResponse.redirect(browserUrl(url));
+  const res = NextResponse.redirect(url);
   res.cookies.set("pms_auth", await sealTransaction({ verifier, state, nonce, returnTo, action }), {
     httpOnly: true, secure: env.secureCookies, sameSite: "lax", path: `${FINANCE_BASE_PATH}/api/auth`, maxAge: 600,
   });

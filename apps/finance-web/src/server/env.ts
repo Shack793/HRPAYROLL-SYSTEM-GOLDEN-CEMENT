@@ -33,8 +33,8 @@ export const env = {
   moduleChooserUrl: new URL(moduleChooserUrl).toString(),
   apiUrl: required("FINANCE_API_URL", "http://localhost:8080").replace(/\/$/, ""),
   issuer: required("OIDC_ISSUER", "http://localhost:8180/realms/pms"),
-  // The Keycloak address browsers use when it differs from OIDC_ISSUER (this copy served through a tunnel).
-  oidcPublicUrl: value("OIDC_PUBLIC_URL")?.replace(/\/$/, ""),
+  // Where this server reaches Keycloak when browsers use another address, the one in OIDC_ISSUER (a tunnel).
+  oidcInternalUrl: value("OIDC_INTERNAL_URL")?.replace(/\/$/, ""),
   clientId: required("OIDC_CLIENT_ID", "finance-web"),
   clientSecret: required("OIDC_CLIENT_SECRET", "finance-web-dev-secret"),
   sessionSecret,
