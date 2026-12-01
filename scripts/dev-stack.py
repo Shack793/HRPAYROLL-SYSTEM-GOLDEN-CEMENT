@@ -48,9 +48,11 @@ def services(public):
          db_env if not public else {**db_env, "KEYCLOAK_ISSUER": f"{public}/realms/pms",
                                     "SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI": f"{KEYCLOAK}/realms/pms/protocol/openid-connect/certs"}, 150),
         ("web", 3000, "http://localhost:3000/finance/welcome", ["npm", "run", "dev"], ROOT, {}, 150) if not public else
-        # A production build behind a public address: much faster, and the dev server refuses other origins.
+        # A production build behind a public address: much faster, and the dev server refuses other origins. The
+        # route types the dev server left behind are cleared first, as the build type-checks them too.
         ("web", 3000, "http://localhost:3000/finance/welcome",
-         ["bash", "-c", "npm run build -w @pms/finance-web && exec npm run start -w @pms/finance-web"], ROOT,
+         ["bash", "-c", "rm -rf apps/finance-web/.next/types apps/finance-web/.next/dev/types"
+                        " && npm run build -w @pms/finance-web && exec npm run start -w @pms/finance-web"], ROOT,
          {"APP_URL": f"{public}/finance", "MODULE_CHOOSER_URL": f"{public}/", "OIDC_ISSUER": f"{public}/realms/pms",
           "OIDC_INTERNAL_URL": KEYCLOAK}, 900),
         # The first start installs HR's packages and builds its front end, so it gets longer.
