@@ -38,6 +38,11 @@ function forwardedHeaders(req, keepHop = false) {
   headers["x-forwarded-proto"] = proto;
   headers["x-forwarded-port"] = req.headers["x-forwarded-port"] ?? (proto === "https" ? "443" : String(PORT));
   headers["x-forwarded-for"] = [req.headers["x-forwarded-for"], req.socket.remoteAddress].filter(Boolean).join(", ");
+  // VS Code's tunnel rewrites Origin to the local address; the apps' cross-site checks need the one the browser used.
+  const origin = req.headers.origin;
+  if (origin && req.headers["x-forwarded-host"] && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+    headers.origin = `${proto}://${req.headers["x-forwarded-host"]}`;
+  }
   return headers;
 }
 
