@@ -7,15 +7,32 @@ use App\Models\KeycloakSession;
 use App\Services\HrAccountSync;
 use App\Services\KeycloakToken;
 use App\Services\PortalRouter;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cookie;
+use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
 use Laravel\Socialite\Facades\Socialite;
+use Laravel\Socialite\Two\InvalidStateException;
+use Symfony\Component\HttpFoundation\Response;
 
 class KeycloakAuthController extends Controller
 {
-    public function redirect(Request $request): RedirectResponse
+    /** Set for a minute when a stale sign-in is started again, so a second failure is explained instead of looping. */
+    private const RESTARTED = 'hr_sso_restarted';
+
+    public function redirect(Request $request): Response
     {
+        // Only a page the person opens starts a sign-in. A background request from a page whose session has
+        // ended must not replace the sign-in already under way, or its state no longer matches on the way back.
+        if ($request->header('X-Inertia')) {
+            return Inertia::location($request->fullUrl());
+        }
+        if ($request->expectsJson() || $request->ajax()
+            || ($request->headers->has('Sec-Fetch-Mode') && $request->header('Sec-Fetch-Mode') !== 'navigate')) {
+            abort(401);
+        }
+
         if (! $request->boolean('portal')) {
             $request->session()->forget('sso.intent');
         }
@@ -26,11 +43,18 @@ class KeycloakAuthController extends Controller
             ->redirect();
     }
 
-    public function callback(Request $request): RedirectResponse
+    public function callback(Request $request): Response|InertiaResponse
     {
-        $identity = Socialite::driver('keycloak')
-            ->enablePKCE()
-            ->user();
+        try {
+            $identity = Socialite::driver('keycloak')
+                ->enablePKCE()
+                ->user();
+        } catch (InvalidStateException) {
+            return $this->restartOrExplain($request);
+        }
+        if ($request->cookie(self::RESTARTED)) {
+            Cookie::queue(Cookie::forget(self::RESTARTED));
+        }
         $subject = $identity->getId();
 
         if (! is_string($subject) || $subject === '') {
@@ -83,5 +107,29 @@ class KeycloakAuthController extends Controller
         }
 
         return PortalRouter::redirectFor($request, $refusal);
+    }
+
+    /**
+     * The browser came back from a sign-in this session no longer expects (a newer one was started in another
+     * tab, or the session ended meanwhile): start a fresh one once, and explain if that fails too.
+     */
+    private function restartOrExplain(Request $request): Response|InertiaResponse
+    {
+        if (! $request->cookie(self::RESTARTED)) {
+            Cookie::queue(self::RESTARTED, '1', 1);
+
+            return redirect()->route('sso.keycloak.redirect', $request->session()->get('sso.intent') === 'portal' ? ['portal' => 1] : []);
+        }
+
+        Cookie::queue(Cookie::forget(self::RESTARTED));
+
+        // Shown here, not after a redirect: the session that would carry the message may be the one that was lost.
+        return Inertia::render('auth/login', [
+            'canResetPassword' => false,
+            'status' => null,
+            'settings' => settings(),
+            'ssoOnly' => true,
+            'errors' => ['email' => __('The sign-in did not complete. Please try again.')],
+        ]);
     }
 }

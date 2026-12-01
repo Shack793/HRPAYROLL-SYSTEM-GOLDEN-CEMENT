@@ -60,6 +60,33 @@ describe('when Keycloak SSO is configured', function () {
         $this->assertGuest();
     });
 
+    test('a sign-in this session no longer expects starts again once', function () {
+        config(['services.keycloak' => array_merge(config('services.keycloak', []), ['client_id' => 'hr-web', 'client_secret' => 'secret', 'redirect' => 'http://localhost/hr/sso/keycloak/callback', 'base_url' => 'https://id.example.test', 'realms' => 'pms'])]);
+
+        $this->get(route('sso.keycloak.callback', ['state' => 'stale', 'code' => 'abc']))
+            ->assertRedirect(route('sso.keycloak.redirect'))
+            ->assertCookie('hr_sso_restarted');
+        $this->assertGuest();
+    });
+
+    test('a second stale sign-in is explained on the login page instead of looping', function () {
+        config(['services.keycloak' => array_merge(config('services.keycloak', []), ['client_id' => 'hr-web', 'client_secret' => 'secret', 'redirect' => 'http://localhost/hr/sso/keycloak/callback', 'base_url' => 'https://id.example.test', 'realms' => 'pms'])]);
+
+        $this->withCookie('hr_sso_restarted', '1')
+            ->get(route('sso.keycloak.callback', ['state' => 'stale', 'code' => 'abc']))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->component('auth/login')->where('errors.email', 'The sign-in did not complete. Please try again.'));
+    });
+
+    test('background requests never start a sign-in', function () {
+        $this->getJson(route('sso.keycloak.redirect'))->assertUnauthorized();
+        $this->withHeaders(['X-Inertia' => 'true'])->get(route('sso.keycloak.redirect'))
+            ->assertStatus(409)
+            ->assertHeader('X-Inertia-Location', route('sso.keycloak.redirect'));
+        $this->flushHeaders()->withHeaders(['Sec-Fetch-Mode' => 'cors'])->get(route('sso.keycloak.redirect'))->assertUnauthorized();
+        expect(session()->has('state'))->toBeFalse();
+    });
+
     test('signing out from the menu, an Inertia request, sends the browser itself to Keycloak', function () {
         config(['services.keycloak.base_url' => 'https://id.example.test', 'services.keycloak.realms' => 'pms']);
         $user = User::factory()->create();
