@@ -21,6 +21,7 @@ APP_NAME="Golden Cement"
 APP_ENV=local
 APP_KEY=
 APP_DEBUG=true
+DEBUGBAR_ENABLED=false
 APP_URL=http://localhost:8000
 LOG_CHANNEL=single
 DB_CONNECTION=pgsql
