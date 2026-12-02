@@ -112,12 +112,12 @@ export function AppSidebarHeader({ breadcrumbs = [] }: { breadcrumbs?: Breadcrum
                     {/* Dark/Light Mode Toggle */}
                     <button
                         onClick={handleToggle}
-                        className="flex items-center justify-center h-9 w-9 rounded-md border shadow-sm bg-card dark:bg-card dark:border-border hover:bg-surface-2 dark:hover:bg-muted transition-colors cursor-pointer"
+                        className="flex items-center justify-center h-9 w-9 rounded-md border shadow-sm bg-white dark:bg-gray-900 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors cursor-pointer"
                         title={isDark ? t('Switch to Light Mode') : t('Switch to Dark Mode')}
                     >
                         {isDark
                             ? <Sun className="h-4 w-4 text-yellow-500" />
-                            : <Moon className="h-4 w-4 text-muted-foreground dark:text-muted-foreground" />
+                            : <Moon className="h-4 w-4 text-gray-600 dark:text-gray-400" />
                         }
                     </button>
                     <LanguageSwitcher />

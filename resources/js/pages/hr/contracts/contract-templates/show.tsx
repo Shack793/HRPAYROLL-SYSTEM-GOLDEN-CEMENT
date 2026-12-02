@@ -40,20 +40,20 @@ export default function ShowContractTemplate() {
                 {/* Basic Information */}
                 <Card>
                     <CardHeader>
-                        <CardTitle className="text-lg font-semibold text-foreground dark:text-foreground">
+                        <CardTitle className="text-lg font-semibold text-gray-900 dark:text-gray-100">
                             {t('Basic Information')}
                         </CardTitle>
                     </CardHeader>
                     <CardContent>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div>
-                                <p className="text-xs font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Template Name')}</p>
+                                <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Template Name')}</p>
                                 <div className="flex items-center gap-2">
                                     <div className="w-8 h-8 rounded-lg bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center shrink-0">
                                         <FileText className="h-4 w-4 text-blue-600 dark:text-blue-400" />
                                     </div>
                                     <div className="flex items-center gap-1.5">
-                                        <p className="text-sm font-semibold text-foreground dark:text-foreground">{contractTemplate.name}</p>
+                                        <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">{contractTemplate.name}</p>
                                         {contractTemplate.is_default && (
                                             <Star className="h-4 w-4 text-yellow-500 fill-current" />
                                         )}
@@ -62,15 +62,15 @@ export default function ShowContractTemplate() {
                             </div>
 
                             <div>
-                                <p className="text-xs font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Contract Type')}</p>
+                                <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Contract Type')}</p>
                                 <div className="flex items-center gap-1.5">
-                                    <Tag className="h-4 w-4 text-muted-foreground" />
-                                    <p className="text-sm text-foreground dark:text-foreground">{contractTemplate.contract_type?.name || '-'}</p>
+                                    <Tag className="h-4 w-4 text-gray-400" />
+                                    <p className="text-sm text-gray-900 dark:text-gray-100">{contractTemplate.contract_type?.name || '-'}</p>
                                 </div>
                             </div>
 
                             <div>
-                                <p className="text-xs font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Status')}</p>
+                                <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Status')}</p>
                                 <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${
                                     contractTemplate.status === 'active'
                                         ? 'bg-green-50 text-green-700 ring-green-600/20'
@@ -81,17 +81,17 @@ export default function ShowContractTemplate() {
                             </div>
 
                             <div>
-                                <p className="text-xs font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Created At')}</p>
+                                <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Created At')}</p>
                                 <div className="flex items-center gap-1.5">
-                                    <Calendar className="h-4 w-4 text-muted-foreground" />
-                                    <p className="text-sm text-foreground dark:text-foreground">{window.appSettings?.formatDateTimeSimple(contractTemplate.created_at, false) || new Date(contractTemplate.created_at).toLocaleDateString()}</p>
+                                    <Calendar className="h-4 w-4 text-gray-400" />
+                                    <p className="text-sm text-gray-900 dark:text-gray-100">{window.appSettings?.formatDateTimeSimple(contractTemplate.created_at, false) || new Date(contractTemplate.created_at).toLocaleDateString()}</p>
                                 </div>
                             </div>
 
                             {contractTemplate.description && (
                                 <div className="md:col-span-2">
-                                    <p className="text-xs font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Description')}</p>
-                                    <p className="text-sm text-foreground dark:text-foreground">{contractTemplate.description}</p>
+                                    <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Description')}</p>
+                                    <p className="text-sm text-gray-700 dark:text-gray-300">{contractTemplate.description}</p>
                                 </div>
                             )}
                         </div>
@@ -101,17 +101,17 @@ export default function ShowContractTemplate() {
                 {/* Template Content */}
                 <Card>
                     <CardHeader>
-                        <CardTitle className="text-lg font-semibold text-foreground dark:text-foreground">
+                        <CardTitle className="text-lg font-semibold text-gray-900 dark:text-gray-100">
                             {t('Template Content')}
                         </CardTitle>
                     </CardHeader>
                     <CardContent>
-                        <div className="bg-surface-2 dark:bg-muted rounded-lg border border-border dark:border-border p-4">
-                            <pre className="whitespace-pre-wrap text-sm font-mono text-foreground dark:text-foreground">
+                        <div className="bg-gray-50 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-4">
+                            <pre className="whitespace-pre-wrap text-sm font-mono text-gray-800 dark:text-gray-200">
                                 {contractTemplate.template_content || t('No content available')}
                             </pre>
                         </div>
-                        <p className="text-xs text-muted-foreground dark:text-muted-foreground mt-2">
+                        <p className="text-xs text-gray-400 dark:text-gray-500 mt-2">
                             {contractTemplate.template_content?.length || 0} {t('characters')}
                         </p>
                     </CardContent>
@@ -121,10 +121,10 @@ export default function ShowContractTemplate() {
                 {variables.length > 0 && (
                     <Card>
                         <CardHeader>
-                            <CardTitle className="flex items-center gap-2 text-lg font-semibold text-foreground dark:text-foreground">
-                                <Code className="h-5 w-5 text-muted-foreground" />
+                            <CardTitle className="flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-gray-100">
+                                <Code className="h-5 w-5 text-gray-400" />
                                 {t('Variables')}
-                                <span className="text-sm font-normal text-muted-foreground">({variables.length})</span>
+                                <span className="text-sm font-normal text-gray-500">({variables.length})</span>
                             </CardTitle>
                         </CardHeader>
                         <CardContent>
@@ -146,9 +146,9 @@ export default function ShowContractTemplate() {
                 {clauses.length > 0 && (
                     <Card>
                         <CardHeader>
-                            <CardTitle className="text-lg font-semibold text-foreground dark:text-foreground">
+                            <CardTitle className="text-lg font-semibold text-gray-900 dark:text-gray-100">
                                 {t('Clauses')}
-                                <span className="text-sm font-normal text-muted-foreground ml-2">({clauses.length})</span>
+                                <span className="text-sm font-normal text-gray-500 ml-2">({clauses.length})</span>
                             </CardTitle>
                         </CardHeader>
                         <CardContent>
@@ -156,7 +156,7 @@ export default function ShowContractTemplate() {
                                 {clauses.map((clause: string, index: number) => (
                                     <span
                                         key={index}
-                                        className="inline-flex items-center rounded-md bg-surface-2 dark:bg-muted px-2.5 py-1 text-xs font-medium text-foreground dark:text-foreground ring-1 ring-inset ring-gray-600/20"
+                                        className="inline-flex items-center rounded-md bg-gray-50 dark:bg-gray-800 px-2.5 py-1 text-xs font-medium text-gray-700 dark:text-gray-300 ring-1 ring-inset ring-gray-600/20"
                                     >
                                         {clause}
                                     </span>

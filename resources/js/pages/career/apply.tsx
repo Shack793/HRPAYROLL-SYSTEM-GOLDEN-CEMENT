@@ -164,12 +164,12 @@ export default function JobApplication() {
         )}
       </Head>
 
-      <div className="min-h-screen bg-surface-2">
+      <div className="min-h-screen bg-gray-50">
         {/* Success Modal with Animation */}
         {showSuccessModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
             {/* Modal */}
-            <div className="relative bg-card rounded-lg shadow-xl max-w-md w-full mx-auto transform transition-all duration-300 animate-in zoom-in-95 slide-in-from-bottom-4 pointer-events-auto">
+            <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full mx-auto transform transition-all duration-300 animate-in zoom-in-95 slide-in-from-bottom-4 pointer-events-auto">
               <div className="p-6 text-center">
                 {/* Success Icon with Animation */}
                 <div className="mx-auto flex items-center justify-center h-16 w-16 rounded-full bg-green-100 mb-4 animate-in zoom-in duration-500 delay-200">
@@ -179,12 +179,12 @@ export default function JobApplication() {
                 </div>
 
                 {/* Title */}
-                <h3 className="text-lg font-semibold text-foreground mb-2 animate-in slide-in-from-bottom-2 duration-500 delay-300">
+                <h3 className="text-lg font-semibold text-gray-900 mb-2 animate-in slide-in-from-bottom-2 duration-500 delay-300">
                   {t('Application Submitted Successfully!')}
                 </h3>
 
                 {/* Message */}
-                <p className="text-sm text-muted-foreground mb-6 animate-in slide-in-from-bottom-2 duration-500 delay-400">
+                <p className="text-sm text-gray-600 mb-6 animate-in slide-in-from-bottom-2 duration-500 delay-400">
                   {t('We will review your application and get back to you soon.')}
                 </p>
 
@@ -218,10 +218,10 @@ export default function JobApplication() {
           <Card className="mb-8">
             <CardContent className="p-6">
               <div>
-                <h1 className="text-2xl font-bold text-foreground mb-2">
+                <h1 className="text-2xl font-bold text-gray-900 mb-2">
                   {t('Apply for')} {jobPosting.title}
                 </h1>
-                <p className="text-muted-foreground">
+                <p className="text-gray-600">
                   {jobPosting.branch?.name || 'General'} • {jobPosting.location?.name || 'Remote'} • {jobPosting.job_type?.name || 'Full-time'}
                 </p>
               </div>
@@ -247,7 +247,7 @@ export default function JobApplication() {
               <CardContent className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <Label required htmlFor="firstName" className="text-sm font-medium text-foreground"> {t('First Name')} </Label>
+                    <Label required htmlFor="firstName" className="text-sm font-medium text-gray-700"> {t('First Name')} </Label>
                     <Input
                       id="firstName"
                       value={data.first_name}
@@ -259,7 +259,7 @@ export default function JobApplication() {
                     {errors.first_name && <p className="text-sm text-red-500 mt-1">{errors.first_name}</p>}
                   </div>
                   <div>
-                    <Label htmlFor="lastName" className="text-sm font-medium text-foreground" required>{t('Last Name')} </Label>
+                    <Label htmlFor="lastName" className="text-sm font-medium text-gray-700" required>{t('Last Name')} </Label>
                     <Input
                       id="lastName"
                       value={data.last_name}
@@ -274,7 +274,7 @@ export default function JobApplication() {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <Label htmlFor="email" className="text-sm font-medium text-foreground" required>{t('Email Address')}</Label>
+                    <Label htmlFor="email" className="text-sm font-medium text-gray-700" required>{t('Email Address')}</Label>
                     <Input
                       id="email"
                       type="email"
@@ -287,7 +287,7 @@ export default function JobApplication() {
                     {errors.email && <p className="text-sm text-red-500 mt-1">{errors.email}</p>}
                   </div>
                   <div>
-                    <Label htmlFor="phone" className="text-sm font-medium text-foreground" required>{t('Phone Number')}</Label>
+                    <Label htmlFor="phone" className="text-sm font-medium text-gray-700" required>{t('Phone Number')}</Label>
                     <Input
                       id="phone"
                       type="tel"
@@ -304,7 +304,7 @@ export default function JobApplication() {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {applicantFields.includes('gender') && (
                       <div>
-                        <Label htmlFor="gender" className="text-sm font-medium text-foreground">{t('Gender')}</Label>
+                        <Label htmlFor="gender" className="text-sm font-medium text-gray-700">{t('Gender')}</Label>
                         <Select value={data.gender} onValueChange={(value) => setData('gender', value)}>
                           <SelectTrigger className="mt-1">
                             <SelectValue placeholder={t('Select Gender')} />
@@ -320,7 +320,7 @@ export default function JobApplication() {
                     )}
                     {applicantFields.includes('date_of_birth') && (
                       <div>
-                        <Label htmlFor="date_of_birth" className="text-sm font-medium text-foreground">{t('Date of Birth')}</Label>
+                        <Label htmlFor="date_of_birth" className="text-sm font-medium text-gray-700">{t('Date of Birth')}</Label>
                         <Input
                           id="date_of_birth"
                           type="date"
@@ -337,7 +337,7 @@ export default function JobApplication() {
 
 
                 <div>
-                  <Label htmlFor="address" className="text-sm font-medium text-foreground" required>{t('Address')}</Label>
+                  <Label htmlFor="address" className="text-sm font-medium text-gray-700" required>{t('Address')}</Label>
                   <Input
                     id="address"
                     value={data.address}
@@ -350,7 +350,7 @@ export default function JobApplication() {
 
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                   <div>
-                    <Label htmlFor="city" className="text-sm font-medium text-foreground" required>{t('City')}</Label>
+                    <Label htmlFor="city" className="text-sm font-medium text-gray-700" required>{t('City')}</Label>
                     <Input
                       id="city"
                       value={data.city}
@@ -361,7 +361,7 @@ export default function JobApplication() {
                     {errors.city && <p className="text-sm text-red-500 mt-1">{errors.city}</p>}
                   </div>
                   <div>
-                    <Label htmlFor="state" className="text-sm font-medium text-foreground" required>{t('State')}</Label>
+                    <Label htmlFor="state" className="text-sm font-medium text-gray-700" required>{t('State')}</Label>
                     <Input
                       id="state"
                       value={data.state}
@@ -372,7 +372,7 @@ export default function JobApplication() {
                     {errors.state && <p className="text-sm text-red-500 mt-1">{errors.state}</p>}
                   </div>
                   <div>
-                    <Label htmlFor="zip_code" className="text-sm font-medium text-foreground" required>{t('ZIP Code')}</Label>
+                    <Label htmlFor="zip_code" className="text-sm font-medium text-gray-700" required>{t('ZIP Code')}</Label>
                     <Input
                       id="zip_code"
                       value={data.zip_code}
@@ -383,7 +383,7 @@ export default function JobApplication() {
                     {errors.zip_code && <p className="text-sm text-red-500 mt-1">{errors.zip_code}</p>}
                   </div>
                   <div>
-                    <Label htmlFor="country" className="text-sm font-medium text-foreground" required>{t('Country')}</Label>
+                    <Label htmlFor="country" className="text-sm font-medium text-gray-700" required>{t('Country')}</Label>
                     <Select value={data.country} onValueChange={(value) => setData('country', value)}>
                       <SelectTrigger className="mt-1">
                         <SelectValue placeholder={t('Select Country')} />
@@ -453,7 +453,7 @@ export default function JobApplication() {
               <CardContent className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <Label htmlFor="currentPosition" className="text-sm font-medium text-foreground" required>{t('Current Position')}</Label>
+                    <Label htmlFor="currentPosition" className="text-sm font-medium text-gray-700" required>{t('Current Position')}</Label>
                     <Input
                       id="currentPosition"
                       value={data.current_position}
@@ -464,7 +464,7 @@ export default function JobApplication() {
                     {errors.current_position && <p className="text-sm text-red-500 mt-1">{errors.current_position}</p>}
                   </div>
                   <div>
-                    <Label htmlFor="currentCompany" className="text-sm font-medium text-foreground" required>{t('Current Company')}</Label>
+                    <Label htmlFor="currentCompany" className="text-sm font-medium text-gray-700" required>{t('Current Company')}</Label>
                     <Input
                       id="currentCompany"
                       value={data.current_company}
@@ -478,7 +478,7 @@ export default function JobApplication() {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <Label htmlFor="experience" className="text-sm font-medium text-foreground" required>{t('Years of Experience')}</Label>
+                    <Label htmlFor="experience" className="text-sm font-medium text-gray-700" required>{t('Years of Experience')}</Label>
                     <Input
                       id="experience"
                       type="number"
@@ -494,7 +494,7 @@ export default function JobApplication() {
                     {errors.experience_years && <p className="text-sm text-red-500 mt-1">{errors.experience_years}</p>}
                   </div>
                   <div>
-                    <Label required htmlFor="currentSalary" className="text-sm font-medium text-foreground">{t('Current Salary')}</Label>
+                    <Label required htmlFor="currentSalary" className="text-sm font-medium text-gray-700">{t('Current Salary')}</Label>
                     <Input
                       id="currentSalary"
                       type="number"
@@ -508,7 +508,7 @@ export default function JobApplication() {
                     {errors.current_salary && <p className="text-sm text-red-500 mt-1">{errors.current_salary}</p>}
                   </div>
                   <div>
-                    <Label htmlFor="expectedSalary" className="text-sm font-medium text-foreground" required>{t('Expected Salary')}</Label>
+                    <Label htmlFor="expectedSalary" className="text-sm font-medium text-gray-700" required>{t('Expected Salary')}</Label>
                     <Input
                       id="expectedSalary"
                       type="number"
@@ -535,12 +535,12 @@ export default function JobApplication() {
               </CardHeader>
               <CardContent className="space-y-6">
                 <div>
-                  <Label className="text-sm font-medium text-foreground" required>{t('Resume/CV')}</Label>
-                  <div className="mt-2 flex justify-center px-6 pt-5 pb-6 border-2 border-border border-dashed rounded-lg hover:border-blue-400 transition-colors">
+                  <Label className="text-sm font-medium text-gray-700" required>{t('Resume/CV')}</Label>
+                  <div className="mt-2 flex justify-center px-6 pt-5 pb-6 border-2 border-gray-300 border-dashed rounded-lg hover:border-blue-400 transition-colors">
                     <div className="space-y-2 text-center">
-                      <Upload className="mx-auto h-10 w-10 text-muted-foreground" />
-                      <div className="text-sm text-muted-foreground">
-                        <label htmlFor="resume" className="relative cursor-pointer bg-card rounded-md font-medium text-blue-600 hover:text-blue-500 focus-within:outline-none focus-within:ring-2 focus-within:ring-blue-500">
+                      <Upload className="mx-auto h-10 w-10 text-gray-400" />
+                      <div className="text-sm text-gray-600">
+                        <label htmlFor="resume" className="relative cursor-pointer bg-white rounded-md font-medium text-blue-600 hover:text-blue-500 focus-within:outline-none focus-within:ring-2 focus-within:ring-blue-500">
                           <span>{t('Upload your resume')}</span>
                           <input
                             id="resume"
@@ -549,7 +549,7 @@ export default function JobApplication() {
                             onChange={(e) => e.target.files?.[0] && handleFileUpload(e.target.files[0], 'resume')}
                           />
                         </label>
-                        <span className="text-muted-foreground"> {t('or drag and drop')}</span>
+                        <span className="text-gray-500"> {t('or drag and drop')}</span>
                       </div>
                       {resumeFile && (
                         <p className="text-sm text-green-600 font-medium flex items-center justify-center gap-1">
@@ -563,12 +563,12 @@ export default function JobApplication() {
 
                 {visibilityFields && visibilityFields.includes('cover_letter') && (
                   <div>
-                    <Label className="text-sm font-medium text-foreground" required>{t('Cover Letter')} <span className="text-muted-foreground text-xs">({t('Optional')})</span></Label>
-                    <div className="mt-2 flex justify-center px-6 pt-5 pb-6 border-2 border-border border-dashed rounded-lg hover:border-blue-400 transition-colors">
+                    <Label className="text-sm font-medium text-gray-700" required>{t('Cover Letter')} <span className="text-gray-500 text-xs">({t('Optional')})</span></Label>
+                    <div className="mt-2 flex justify-center px-6 pt-5 pb-6 border-2 border-gray-300 border-dashed rounded-lg hover:border-blue-400 transition-colors">
                       <div className="space-y-2 text-center">
-                        <Upload className="mx-auto h-10 w-10 text-muted-foreground" />
-                        <div className="text-sm text-muted-foreground">
-                          <label htmlFor="coverLetterFile" className="relative cursor-pointer bg-card rounded-md font-medium text-blue-600 hover:text-blue-500 focus-within:outline-none focus-within:ring-2 focus-within:ring-blue-500">
+                        <Upload className="mx-auto h-10 w-10 text-gray-400" />
+                        <div className="text-sm text-gray-600">
+                          <label htmlFor="coverLetterFile" className="relative cursor-pointer bg-white rounded-md font-medium text-blue-600 hover:text-blue-500 focus-within:outline-none focus-within:ring-2 focus-within:ring-blue-500">
                             <span>{t('Upload cover letter')}</span>
                             <input
                               id="coverLetterFile"
@@ -577,7 +577,7 @@ export default function JobApplication() {
                               onChange={(e) => e.target.files?.[0] && handleFileUpload(e.target.files[0], 'coverLetter')}
                             />
                           </label>
-                          <span className="text-muted-foreground"> {t('or drag and drop')}</span>
+                          <span className="text-gray-500"> {t('or drag and drop')}</span>
                         </div>
                         {coverLetterFile && (
                           <p className="text-sm text-green-600 font-medium flex items-center justify-center gap-1">
@@ -600,7 +600,7 @@ export default function JobApplication() {
               <CardContent className="space-y-4">
                 {visibilityFields && visibilityFields.includes('cover_letter') && (
                   <div>
-                    <Label htmlFor="coverLetter" className="text-sm font-medium text-foreground" required>{t('Cover Letter Message')}</Label>
+                    <Label htmlFor="coverLetter" className="text-sm font-medium text-gray-700" required>{t('Cover Letter Message')}</Label>
                     <Textarea
                       id="coverLetter"
                       value={data.coverletter_message}
@@ -614,7 +614,7 @@ export default function JobApplication() {
                 )}
 
                 <div>
-                  <Label required htmlFor="howDidYouHear" className="text-sm font-medium text-foreground">{t('How did you hear about this position?')}</Label>
+                  <Label required htmlFor="howDidYouHear" className="text-sm font-medium text-gray-700">{t('How did you hear about this position?')}</Label>
                   <Select value={data.source_id} onValueChange={(value) => setData('source_id', value)}>
                     <SelectTrigger className="mt-1">
                       <SelectValue placeholder={t('Select an option')} />
@@ -641,7 +641,7 @@ export default function JobApplication() {
                 {customQuestions && customQuestions.length > 0 ? (
                   customQuestions.map((question, index) => (
                     <div key={question.id}>
-                      <Label className="text-sm font-medium text-foreground" required={question.required === 1}>
+                      <Label className="text-sm font-medium text-gray-700" required={question.required === 1}>
                         {question.question}
                       </Label>
                       <Textarea
@@ -656,7 +656,7 @@ export default function JobApplication() {
                     </div>
                   ))
                 ) : (
-                  <p className="text-sm text-muted-foreground">{t('No additional questions at this time.')}</p>
+                  <p className="text-sm text-gray-600">{t('No additional questions at this time.')}</p>
                 )}
               </CardContent>
             </Card>
@@ -672,7 +672,7 @@ export default function JobApplication() {
                       onCheckedChange={(checked) => setData('terms_condition_check', checked as boolean)}
                       className="mt-0.5"
                     />
-                    <Label htmlFor="acceptTerms" className="text-sm leading-5 text-foreground">
+                    <Label htmlFor="acceptTerms" className="text-sm leading-5 text-gray-700">
                       {t('I accept the terms and conditions for this position')}
                     </Label>
                   </div>

@@ -12,11 +12,11 @@ export default function View({ meeting }: ViewMeetingProps) {
             case 'In Progress': return 'bg-yellow-50 text-yellow-800 ring-1 ring-inset ring-yellow-600/20';
             case 'Completed': return 'bg-green-50 text-green-700 ring-1 ring-inset ring-green-600/20';
             case 'Cancelled': return 'bg-red-50 text-red-700 ring-1 ring-inset ring-red-600/10';
-            default: return 'bg-surface-2 text-muted-foreground ring-1 ring-inset ring-gray-500/10';
+            default: return 'bg-gray-50 text-gray-600 ring-1 ring-inset ring-gray-500/10';
         }
     };
     const getRecurrenceClass = (recurrence: string) => {
-        if (recurrence === 'None') return 'bg-surface-2 text-muted-foreground ring-1 ring-inset ring-gray-500/10';
+        if (recurrence === 'None') return 'bg-gray-50 text-gray-600 ring-1 ring-inset ring-gray-500/10';
         return 'bg-purple-50 text-purple-700 ring-1 ring-inset ring-purple-600/20';
     };
     return (
@@ -32,36 +32,36 @@ export default function View({ meeting }: ViewMeetingProps) {
             <div className="px-6 py-4 pb-6 space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <CalendarDays className="h-4 w-4" />
                             {t('Meeting Title')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">{meeting.title || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900">{meeting.title || '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Meeting Type')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">{meeting.type?.name || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900">{meeting.type?.name || '-'}</p>
                     </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <CalendarDays className="h-4 w-4" />
                             {t('Meeting Date')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">
+                        <p className="mt-1 text-sm font-medium text-gray-900">
                             {meeting.meeting_date ? (window.appSettings?.formatDateTimeSimple(meeting.meeting_date, false) || meeting.meeting_date) : '-'}
                         </p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <Clock className="h-4 w-4" />
                             {t('Time')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">
+                        <p className="mt-1 text-sm font-medium text-gray-900">
                             {meeting.start_time && meeting.end_time
                                 ? `${window.appSettings?.formatTime(meeting.start_time) || meeting.start_time} - ${window.appSettings?.formatTime(meeting.end_time) || meeting.end_time}`
                                 : '-'}
@@ -70,23 +70,23 @@ export default function View({ meeting }: ViewMeetingProps) {
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <User className="h-4 w-4" />
                             {t('Organizer')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">{meeting.organizer?.name || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900">{meeting.organizer?.name || '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <MapPin className="h-4 w-4" />
                             {t('Room')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">{meeting.room?.name || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900">{meeting.room?.name || '-'}</p>
                     </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Status')}
                         </label>
@@ -97,7 +97,7 @@ export default function View({ meeting }: ViewMeetingProps) {
                         </p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <RefreshCw className="h-4 w-4" />
                             {t('Recurrence')}
                         </label>
@@ -110,20 +110,20 @@ export default function View({ meeting }: ViewMeetingProps) {
                 </div>
                 {meeting.agenda && (
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Agenda')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">{meeting.agenda}</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900">{meeting.agenda}</p>
                     </div>
                 )}
                 {meeting.description && (
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Description')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">{meeting.description}</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900">{meeting.description}</p>
                     </div>
                 )}
             </div>

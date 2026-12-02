@@ -207,16 +207,17 @@ export default function EmployeeCreate() {
       submitData.append('profile_image', profileImage);
     }
 
-    // Add documents (only rows that actually have a file)
-    let docIndex = 0;
-    formData.documents.forEach((doc: any) => {
-      if (!doc.file) return;
-      submitData.append(`documents[${docIndex}][document_type_id]`, doc.document_type_id);
-      submitData.append(`documents[${docIndex}][file]`, doc.file);
-      if (doc.expiry_date) {
-        submitData.append(`documents[${docIndex}][expiry_date]`, doc.expiry_date);
+    // Add documents
+    formData.documents.forEach((doc: any, index: number) => {
+      if (doc.document_type_id) {
+        submitData.append(`documents[${index}][document_type_id]`, doc.document_type_id);
       }
-      docIndex++;
+      if (doc.file) {
+        submitData.append(`documents[${index}][file]`, doc.file);
+      }
+      if (doc.expiry_date) {
+        submitData.append(`documents[${index}][expiry_date]`, doc.expiry_date);
+      }
     });
 
     if (!isDemo) setIsSubmitting(true);
@@ -289,12 +290,7 @@ export default function EmployeeCreate() {
     2: ['address_line_1', 'city', 'state', 'country', 'postal_code', 'emergency_contact_name', 'emergency_contact_relationship', 'emergency_contact_number'],
     3: ['bank_name', 'account_holder_name', 'account_number', 'bank_identifier_code', 'bank_branch', 'salary'],
   };
-  const stepHasError = (i: number) => {
-    if (i === 4) {
-      return Boolean(errors.documents) || Object.keys(errors).some(key => key.startsWith('documents.'));
-    }
-    return (STEP_FIELDS[i] || []).some(f => errors[f]);
-  };
+  const stepHasError = (i: number) => (STEP_FIELDS[i] || []).some(f => errors[f]);
 
   const STEPS = [
     { key: 'personal',   label: t('Personal') },
@@ -339,20 +335,20 @@ export default function EmployeeCreate() {
                   <div className={`h-8 w-8 rounded-full flex items-center justify-center text-sm font-semibold border-2 transition-colors ${
                     hasErr ? 'bg-red-50 border-red-500 text-red-600' :
                     done   ? 'bg-primary border-primary text-white' :
-                    active ? 'border-primary text-primary bg-card dark:bg-card' :
-                             'border-border dark:border-border text-muted-foreground bg-card dark:bg-card'
+                    active ? 'border-primary text-primary bg-white dark:bg-gray-900' :
+                             'border-gray-300 dark:border-gray-600 text-gray-400 bg-white dark:bg-gray-900'
                   }`}>
                     {done && !hasErr ? <Check className="h-4 w-4" /> : i + 1}
                   </div>
                   <span className={`text-sm font-medium hidden sm:block ${
                     hasErr ? 'text-red-600' :
                     active ? 'text-primary' :
-                    done   ? 'text-foreground dark:text-foreground' :
-                             'text-muted-foreground dark:text-muted-foreground'
+                    done   ? 'text-gray-700 dark:text-gray-300' :
+                             'text-gray-400 dark:text-gray-500'
                   }`}>{s.label}</span>
                 </div>
                 {i < STEPS.length - 1 && (
-                  <div className={`flex-1 h-px mx-3 transition-colors ${done && !hasErr ? 'bg-primary' : 'bg-muted dark:bg-muted'}`} />
+                  <div className={`flex-1 h-px mx-3 transition-colors ${done && !hasErr ? 'bg-primary' : 'bg-gray-200 dark:bg-gray-700'}`} />
                 )}
               </div>
             );
@@ -361,7 +357,7 @@ export default function EmployeeCreate() {
 
         {/* Basic Information Card */}
         {currentStep === 0 && <Card>
-          <CardHeader className='pb-2 border-b border-border'>
+          <CardHeader className='pb-2 border-b border-gray-300'>
             <CardTitle>{t('Basic Information')}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4 pt-2">
@@ -517,7 +513,7 @@ export default function EmployeeCreate() {
         </Card>}
 
         {currentStep === 1 && <Card>
-          <CardHeader className='pb-2 border-b border-border'>
+          <CardHeader className='pb-2 border-b border-gray-300'>
             <CardTitle>{t('Employment Details')}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4 pt-2">
@@ -687,7 +683,7 @@ export default function EmployeeCreate() {
         </Card>}
 
         {currentStep === 2 && <Card>
-          <CardHeader className='pb-2 border-b border-border'>
+          <CardHeader className='pb-2 border-b border-gray-300'>
             <CardTitle>{t('Contact Information')}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4 pt-2">
@@ -816,7 +812,7 @@ export default function EmployeeCreate() {
         </Card>}
 
         {currentStep === 3 && <Card>
-          <CardHeader className='pb-2 border-b border-border'>
+          <CardHeader className='pb-2 border-b border-gray-300'>
             <CardTitle>{t('Banking Information')}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4 pt-2">
@@ -917,15 +913,10 @@ export default function EmployeeCreate() {
         </Card>}
 
         {currentStep === 4 && <Card>
-          <CardHeader className='pb-2 border-b border-border'>
+          <CardHeader className='pb-2 border-b border-gray-300'>
             <CardTitle>{t('Documents')}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4 pt-2">
-            {errors.documents && (
-              <div className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-                {errors.documents}
-              </div>
-            )}
             {formData.documents.map((document: any, index: number) => (
               <div key={index} className="border rounded-md p-4 space-y-4">
                 <div className="flex justify-between items-center">
@@ -937,7 +928,7 @@ export default function EmployeeCreate() {
                       size="sm"
                       onClick={() => removeDocument(index)}
                     >
-                      <Trash2 className="h-4 w-4 text-muted-foreground" />
+                      <Trash2 className="h-4 w-4 text-gray-500" />
                     </Button>
                   )}
                 </div>

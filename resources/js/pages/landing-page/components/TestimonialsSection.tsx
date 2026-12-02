@@ -67,13 +67,13 @@ export default function TestimonialsSection({ testimonials, settings, sectionDat
   };
   
   return (
-    <section className="py-12 sm:py-16 lg:py-20 bg-surface-2" ref={ref}>
+    <section className="py-12 sm:py-16 lg:py-20 bg-gray-50" ref={ref}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className={`text-center mb-8 sm:mb-12 lg:mb-16 transition-all duration-700 ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'}`}>
-          <h2 className="text-3xl md:text-4xl font-bold text-foreground mb-4">
+          <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-4">
             {sectionData?.title || t('What Our Clients Say')}
           </h2>
-          <p className="text-lg text-muted-foreground max-w-3xl mx-auto leading-relaxed font-medium">
+          <p className="text-lg text-gray-600 max-w-3xl mx-auto leading-relaxed font-medium">
             {sectionData?.subtitle || t('Experiences from Golden Cement teams and administrators.')}
           </p>
         </div>
@@ -82,7 +82,7 @@ export default function TestimonialsSection({ testimonials, settings, sectionDat
           {displayTestimonials.map((testimonial) => (
             <div
               key={testimonial.id}
-              className="bg-card border border-border rounded-xl p-6 hover:border-border transition-colors relative"
+              className="bg-white border border-gray-200 rounded-xl p-6 hover:border-gray-300 transition-colors relative"
             >
               {/* Quote Icon */}
               <div className="absolute -top-3 left-6">
@@ -97,7 +97,7 @@ export default function TestimonialsSection({ testimonials, settings, sectionDat
               </div>
 
               {/* Testimonial Content */}
-              <p className="text-foreground mb-6 leading-relaxed">
+              <p className="text-gray-700 mb-6 leading-relaxed">
                 "{testimonial.content}"
               </p>
 
@@ -117,13 +117,13 @@ export default function TestimonialsSection({ testimonials, settings, sectionDat
                   )}
                 </div>
                 <div>
-                  <h4 className="font-semibold text-foreground">
+                  <h4 className="font-semibold text-gray-900">
                     {testimonial.name}
                   </h4>
-                  <p className="text-sm text-muted-foreground">
+                  <p className="text-sm text-gray-600">
                     {testimonial.role}
                     {testimonial.company && (
-                      <span className="text-muted-foreground"> • {testimonial.company}</span>
+                      <span className="text-gray-400"> • {testimonial.company}</span>
                     )}
                   </p>
                 </div>
@@ -135,15 +135,15 @@ export default function TestimonialsSection({ testimonials, settings, sectionDat
         {/* Trust Indicators */}
         {(sectionData?.trust_stats && sectionData.trust_stats.length > 0) && (
           <div className="mt-8 sm:mt-12 lg:mt-16 text-center">
-            <div className="bg-card rounded-xl p-8 border border-border">
-              <h3 className="text-2xl font-bold text-foreground mb-6">
+            <div className="bg-white rounded-xl p-8 border border-gray-200">
+              <h3 className="text-2xl font-bold text-gray-900 mb-6">
                 {sectionData?.trust_title || t('Golden Cement workforce operations')}
               </h3>
               <div className="flex justify-center items-center gap-8 flex-wrap">
                 {sectionData.trust_stats.map((stat, index) => (
                   <div key={index} className="text-center">
-                    <div className="text-3xl font-bold text-foreground">{stat.value}</div>
-                    <div className="text-muted-foreground">{stat.label}</div>
+                    <div className="text-3xl font-bold text-gray-900">{stat.value}</div>
+                    <div className="text-gray-600">{stat.label}</div>
                   </div>
                 ))}
               </div>

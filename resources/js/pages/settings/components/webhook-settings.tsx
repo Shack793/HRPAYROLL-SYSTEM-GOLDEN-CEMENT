@@ -119,7 +119,7 @@ export default function WebhookSettings({ webhooks = [] }: WebhookSettingsProps)
       <div className="space-y-4">
         <Table>
           <TableHeader>
-            <TableRow className="bg-surface-2 dark:bg-muted border-b dark:border-border">
+            <TableRow className="bg-gray-50 dark:bg-gray-800 border-b dark:border-gray-700">
               <TableHead className="py-2.5 font-semibold">{t("Module")}</TableHead>
               <TableHead className="py-2.5 font-semibold">{t("Method")}</TableHead>
               <TableHead className="py-2.5 font-semibold">{t("URL")}</TableHead>
@@ -129,13 +129,13 @@ export default function WebhookSettings({ webhooks = [] }: WebhookSettingsProps)
           <TableBody>
             {webhookList.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={4} className="h-24 text-center text-muted-foreground dark:text-muted-foreground">
+                <TableCell colSpan={4} className="h-24 text-center text-muted-foreground dark:text-gray-400">
                   {t("No webhooks configured")}
                 </TableCell>
               </TableRow>
             ) : (
               webhookList.map((webhook) => (
-                <TableRow key={webhook.id} className="hover:bg-surface-2 dark:hover:bg-muted border-b dark:border-border dark:bg-card">
+                <TableRow key={webhook.id} className="hover:bg-gray-50 dark:hover:bg-gray-700 border-b dark:border-gray-700 dark:bg-gray-900">
                   <TableCell className="py-2.5">
                     <div className="flex items-center">
                       <Link2 className="h-4 w-4 mr-2 text-muted-foreground" />
@@ -152,7 +152,7 @@ export default function WebhookSettings({ webhooks = [] }: WebhookSettingsProps)
                     </span>
                   </TableCell>
                   <TableCell className="py-2.5">
-                    <div className="max-w-xs truncate text-sm font-mono text-muted-foreground dark:text-muted-foreground">
+                    <div className="max-w-xs truncate text-sm font-mono text-muted-foreground dark:text-gray-400">
                       {webhook.url}
                     </div>
                   </TableCell>

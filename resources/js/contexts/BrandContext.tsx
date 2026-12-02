@@ -1,5 +1,4 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { applyThemeColor } from '@/lib/theme-color';
 import { getBrandSettings, type BrandSettings } from '@/pages/settings/components/brand-settings';
 
 interface BrandContextType extends BrandSettings {
@@ -51,18 +50,19 @@ export function BrandProvider({ children, globalSettings, user }: { children: Re
     if (updatedSettings) {
       // Apply theme color globally
       const color = updatedSettings.themeColor === 'custom' ? updatedSettings.customColor : {
-        gold: '#8f611a',
         blue: '#3b82f6',
         green: '#10b77f',
         purple: '#8b5cf6',
         orange: '#f97316',
         red: '#ef4444'
-      }[updatedSettings.themeColor] || '#8f611a';
+      }[updatedSettings.themeColor] || '#3b82f6';
+
+      document.documentElement.style.setProperty('--theme-color', color);
+      document.documentElement.style.setProperty('--primary', color);
 
       // Apply theme mode
       const isDark = updatedSettings.themeMode === 'dark' ||
         (updatedSettings.themeMode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
-      applyThemeColor(updatedSettings.themeColor, color, isDark);
       document.documentElement.classList.toggle('dark', isDark);
       document.body.classList.toggle('dark', isDark);
       

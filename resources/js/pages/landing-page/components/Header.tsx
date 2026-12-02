@@ -87,11 +87,11 @@ export default function Header({ settings, sectionData, customPages = [], brandC
   const getHeaderClasses = () => {
     if (isTransparent) {
       return isScrolled 
-        ? `bg-white/95 ${isDark ? 'dark:bg-card/95' : ''} backdrop-blur-xl shadow-lg border-b border-border/50 ${isDark ? 'dark:border-border/50' : ''}`
+        ? `bg-white/95 ${isDark ? 'dark:bg-gray-900/95' : ''} backdrop-blur-xl shadow-lg border-b border-gray-200/50 ${isDark ? 'dark:border-gray-700/50' : ''}`
         : 'bg-transparent';
     }
     return isScrolled 
-      ? `shadow-lg border-b border-border/50 ${isDark ? 'dark:border-border/50' : ''}`
+      ? `shadow-lg border-b border-gray-200/50 ${isDark ? 'dark:border-gray-700/50' : ''}`
       : '';
   };
 
@@ -119,7 +119,7 @@ export default function Header({ settings, sectionData, customPages = [], brandC
                   e.currentTarget.nextElementSibling?.classList.remove('hidden');
                 }}
               />
-              <span className={`hidden text-2xl font-bold ${isDark ? 'text-white' : 'text-foreground'} transition-colors`}>
+              <span className={`hidden text-2xl font-bold ${isDark ? 'text-white' : 'text-gray-900'} transition-colors`}>
                 {settings.company_name}
               </span>
             </Link>
@@ -202,7 +202,7 @@ export default function Header({ settings, sectionData, customPages = [], brandC
           <div className="md:hidden">
             <button
               onClick={() => setIsMenuOpen(!isMenuOpen)}
-              className={`p-2 ${isDark ? 'text-gray-300 hover:text-white hover:bg-ink' : 'text-muted-foreground hover:text-foreground hover:bg-muted'} rounded-lg transition-colors`}
+              className={`p-2 ${isDark ? 'text-gray-300 hover:text-white hover:bg-gray-800' : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'} rounded-lg transition-colors`}
               aria-label={isMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
               aria-expanded={isMenuOpen}
               aria-controls="mobile-menu"
@@ -214,9 +214,9 @@ export default function Header({ settings, sectionData, customPages = [], brandC
 
         {/* Mobile Navigation */}
         {isMenuOpen && (
-          <div className={`md:hidden border-t ${isDark ? 'border-gray-700' : 'border-border'}`} id="mobile-menu">
+          <div className={`md:hidden border-t ${isDark ? 'border-gray-700' : 'border-gray-200'}`} id="mobile-menu">
             <div 
-              className={`px-4 py-6 space-y-4 ${isDark ? 'bg-ink' : 'bg-card'}`}
+              className={`px-4 py-6 space-y-4 ${isDark ? 'bg-gray-900' : 'bg-white'}`}
               style={isTransparent ? {} : { backgroundColor }}
             >
               <Link
@@ -242,7 +242,7 @@ export default function Header({ settings, sectionData, customPages = [], brandC
                   {item.name}
                 </Link>
               ))}
-              <div className={`pt-4 space-y-3 border-t ${isDark ? 'border-gray-700' : 'border-border'}`}>
+              <div className={`pt-4 space-y-3 border-t ${isDark ? 'border-gray-700' : 'border-gray-200'}`}>
                 {auth?.user ? (
                   <Link
                     href={route('dashboard')}

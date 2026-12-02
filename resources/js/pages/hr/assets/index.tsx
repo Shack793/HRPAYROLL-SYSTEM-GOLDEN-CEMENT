@@ -416,12 +416,12 @@ export default function Assets() {
           <img
             src={row.image_url}
             alt={row.name}
-            className="h-9 w-9 cursor-pointer rounded-full object-cover ring-2 ring-border dark:ring-border"
+            className="h-9 w-9 cursor-pointer rounded-full object-cover ring-2 ring-gray-100 dark:ring-gray-800"
             onClick={() => window.open(row.image_url, '_blank')}
           />
           <div>
-            <div className="font-medium text-foreground dark:text-foreground">{value}</div>
-            <div className="text-xs text-muted-foreground">{row.asset_type?.name || '-'}</div>
+            <div className="font-medium text-gray-900 dark:text-gray-100">{value}</div>
+            <div className="text-xs text-gray-500">{row.asset_type?.name || '-'}</div>
           </div>
         </div>
       )
@@ -459,7 +459,7 @@ export default function Assets() {
       render: (value, row) => (
         <div>
           <div>{value || '-'}</div>
-          <div className="text-xs text-muted-foreground">{row.serial_number || '-'}</div>
+          <div className="text-xs text-gray-500">{row.serial_number || '-'}</div>
         </div>
       )
     },
@@ -605,7 +605,7 @@ export default function Assets() {
       noPadding
     >
       {/* Search and filters section */}
-      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -662,7 +662,7 @@ export default function Assets() {
       </div>
 
       {/* Content section */}
-      <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden">
         <CrudTable
           columns={columns}
           actions={actions}

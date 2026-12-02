@@ -14,7 +14,6 @@ import View from './view';
 import { Plus, CheckSquare, User, Calendar, AlertTriangle, Clock, LayoutGrid, CircleDot, Loader2, BadgeCheck, AlertOctagon } from 'lucide-react';
 import { format } from 'date-fns';
 import { useInitials } from '@/hooks/use-initials';
-import AvatarImg from '@/components/avatar-img';
 
 export default function ActionItems() {
   const { t } = useTranslation();
@@ -270,11 +269,11 @@ export default function ActionItems() {
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'Not Started': return 'bg-surface-2 text-muted-foreground ring-gray-500/10';
+      case 'Not Started': return 'bg-gray-50 text-gray-600 ring-gray-500/10';
       case 'In Progress': return 'bg-blue-50 text-blue-700 ring-blue-600/20';
       case 'Completed': return 'bg-green-50 text-green-700 ring-green-600/20';
       case 'Overdue': return 'bg-red-50 text-red-700 ring-red-600/10';
-      default: return 'bg-surface-2 text-muted-foreground ring-gray-500/10';
+      default: return 'bg-gray-50 text-gray-600 ring-gray-500/10';
     }
   };
 
@@ -284,7 +283,7 @@ export default function ActionItems() {
       case 'Medium': return 'bg-yellow-50 text-yellow-800 ring-yellow-600/20';
       case 'High': return 'bg-orange-50 text-orange-700 ring-orange-600/20';
       case 'Critical': return 'bg-red-50 text-red-700 ring-red-600/10';
-      default: return 'bg-surface-2 text-muted-foreground ring-gray-500/10';
+      default: return 'bg-gray-50 text-gray-600 ring-gray-500/10';
     }
   };
 
@@ -305,7 +304,7 @@ export default function ActionItems() {
       render: (value, row) => (
         <div>
           <div className="font-medium">{value}</div>
-          <div className="text-xs text-muted-foreground">{row.meeting?.title}</div>
+          <div className="text-xs text-gray-500">{row.meeting?.title}</div>
         </div>
       )
     },
@@ -316,7 +315,7 @@ export default function ActionItems() {
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-white overflow-hidden shrink-0">
             {row.assignee?.avatar ? (
-              <AvatarImg src={row.assignee.avatar} alt={row.assignee?.name} className="h-full w-full object-cover" />
+              <img src={row.assignee.avatar} alt={row.assignee?.name} className="h-full w-full object-cover" />
             ) : (
               getInitials(row.assignee?.name || '')
             )}
@@ -337,12 +336,12 @@ export default function ActionItems() {
         const daysRemaining = getDaysRemaining(value, row.status);
         return (
           <div>
-            <div className="flex items-left gap-2 whitespace-nowrap overflow-hidden text-ellipsis text-muted-foreground">
+            <div className="flex items-left gap-2 whitespace-nowrap overflow-hidden text-ellipsis text-gray-500">
                 {value && <Calendar className="h-4 w-4" />}
                 <span>{window.appSettings?.formatDateTimeSimple(value, false) || '-'}</span>
             </div>
             {daysRemaining !== null && (
-              <div className={`text-xs ${daysRemaining < 0 ? 'text-red-600' : daysRemaining <= 3 ? 'text-orange-600' : 'text-muted-foreground'}`}>
+              <div className={`text-xs ${daysRemaining < 0 ? 'text-red-600' : daysRemaining <= 3 ? 'text-orange-600' : 'text-gray-500'}`}>
                 {daysRemaining < 0 ? `${Math.abs(daysRemaining)} days overdue` :
                  daysRemaining === 0 ? 'Due today' :
                  `${daysRemaining} days remaining`}
@@ -367,12 +366,12 @@ export default function ActionItems() {
       render: (value, row) => (
         <div className="w-full">
           <div className="flex items-center justify-between mb-1">
-            <span className="text-xs text-muted-foreground">{value}%</span>
+            <span className="text-xs text-gray-600">{value}%</span>
             <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${getStatusColor(row.status)}`}>
               {t(row.status)}
             </span>
           </div>
-          <div className="w-full bg-muted rounded-full h-2">
+          <div className="w-full bg-gray-200 rounded-full h-2">
             <div
               className={`h-2 rounded-full ${
                 row.status === 'Completed' ? 'bg-green-500' :
@@ -475,7 +474,7 @@ export default function ActionItems() {
       breadcrumbs={breadcrumbs}
       noPadding
     >
-      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -519,7 +518,7 @@ export default function ActionItems() {
         />
       </div>
 
-      <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden">
         <CrudTable
           columns={columns}
           actions={actions}

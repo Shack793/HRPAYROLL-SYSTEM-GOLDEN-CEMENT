@@ -134,15 +134,15 @@ export default function ConductEmployeeReview() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="space-y-4">
                   <div>
-                    <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground">{t('Employee')}</p>
-                    <p className="mt-1 text-sm font-medium text-foreground dark:text-foreground">
+                    <p className="text-sm font-medium text-gray-500 dark:text-gray-400">{t('Employee')}</p>
+                    <p className="mt-1 text-sm font-medium text-gray-900 dark:text-gray-100">
                       {review.employee?.name}
                     </p>
                   </div>
 
                   <div>
-                    <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground">{t('Review Cycle')}</p>
-                    <p className="mt-1 text-sm font-medium text-foreground dark:text-foreground">
+                    <p className="text-sm font-medium text-gray-500 dark:text-gray-400">{t('Review Cycle')}</p>
+                    <p className="mt-1 text-sm font-medium text-gray-900 dark:text-gray-100">
                       {review.review_cycle?.name}
                     </p>
                   </div>
@@ -150,8 +150,8 @@ export default function ConductEmployeeReview() {
 
                 <div className="space-y-4">
                   <div>
-                    <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground">{t('Review Date')}</p>
-                    <p className="mt-1 text-sm font-medium text-foreground dark:text-foreground">
+                    <p className="text-sm font-medium text-gray-500 dark:text-gray-400">{t('Review Date')}</p>
+                    <p className="mt-1 text-sm font-medium text-gray-900 dark:text-gray-100">
                       {review.review_date ? (window.appSettings?.formatDateTimeSimple(review.review_date, false) || new Date(review.review_date).toLocaleString()) : '-'}
                     </p>
                   </div>
@@ -170,7 +170,7 @@ export default function ConductEmployeeReview() {
               <div className="space-y-8">
                 {Object.entries(indicatorsByCategory).map(([category, categoryIndicators]: [string, any]) => (
                   <div key={category} className="space-y-4">
-                    <h3 className="text-base font-semibold text-foreground dark:text-foreground">{category}</h3>
+                    <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100">{category}</h3>
                     <div className="space-y-6">
                       {categoryIndicators.map((indicator: any, index: number) => {
                         const ratingIndex = ratings.findIndex(r => r.indicator_id === indicator.id);
@@ -179,8 +179,8 @@ export default function ConductEmployeeReview() {
                           <div key={indicator.id} className="border rounded-md p-4">
                             <div className="space-y-4">
                               <div>
-                                <h4 className="text-sm font-semibold text-foreground dark:text-foreground">{indicator.name}</h4>
-                                <p className="text-sm text-muted-foreground dark:text-muted-foreground mt-1">
+                                <h4 className="text-sm font-semibold text-gray-900 dark:text-gray-100">{indicator.name}</h4>
+                                <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
                                   {indicator.description || t('No description')}
                                 </p>
                                 <div className="flex flex-wrap gap-2 mt-2">
@@ -217,7 +217,7 @@ export default function ConductEmployeeReview() {
                                   onChange={(e) => handleRatingChange(ratingIndex, parseFloat(e.target.value))}
                                   className="w-full accent-zinc-900 cursor-pointer"
                                 />
-                                <div className="flex justify-between text-xs text-muted-foreground">
+                                <div className="flex justify-between text-xs text-gray-500">
                                   <span>{t('Poor')}</span>
                                   <span>{t('Average')}</span>
                                   <span>{t('Excellent')}</span>

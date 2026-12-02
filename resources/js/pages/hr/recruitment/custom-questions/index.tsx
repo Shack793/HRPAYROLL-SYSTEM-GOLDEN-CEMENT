@@ -207,7 +207,7 @@ export default function CustomQuestions() {
       render: (value) => (
         <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ${value == 1
           ? 'bg-green-50 text-green-700 ring-1 ring-inset ring-green-600/20'
-          : 'bg-surface-2 text-foreground ring-1 ring-inset ring-gray-600/20'
+          : 'bg-gray-50 text-gray-700 ring-1 ring-inset ring-gray-600/20'
         }`}>
           {value == 1 ? t('Yes') : t('No')}
         </span>
@@ -254,7 +254,7 @@ export default function CustomQuestions() {
       breadcrumbs={breadcrumbs}
       noPadding
     >
-      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -268,7 +268,7 @@ export default function CustomQuestions() {
         />
       </div>
 
-      <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden">
         <CrudTable
           columns={columns}
           actions={actions}

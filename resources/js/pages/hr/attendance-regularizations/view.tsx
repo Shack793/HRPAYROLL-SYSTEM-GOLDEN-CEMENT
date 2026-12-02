@@ -31,18 +31,18 @@ export default function View({ record }: ViewProps) {
                 {/* Employee & Date */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <User className="h-4 w-4" />
                             {t('Employee')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">{record.employee?.name || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900">{record.employee?.name || '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <Calendar className="h-4 w-4" />
                             {t('Date')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">
+                        <p className="mt-1 text-sm font-medium text-gray-900">
                             {record.date ? (window.appSettings?.formatDateTimeSimple(record.date, false) || record.date) : '-'}
                         </p>
                     </div>
@@ -50,15 +50,15 @@ export default function View({ record }: ViewProps) {
 
                 {/* Time Comparison */}
                 <div>
-                    <label className="text-sm font-medium text-muted-foreground flex items-center gap-2 mb-3">
+                    <label className="text-sm font-medium text-gray-500 flex items-center gap-2 mb-3">
                         <Clock className="h-4 w-4" />
                         {t('Time Adjustment')}
                     </label>
-                    <div className="bg-surface-2 rounded-lg p-4">
+                    <div className="bg-gray-50 rounded-lg p-4">
                         <div className="flex items-center justify-between">
                             {/* Original */}
                             <div className="text-center flex-1">
-                                <p className="text-xs text-muted-foreground font-medium mb-2">{t('Original')}</p>
+                                <p className="text-xs text-gray-500 font-medium mb-2">{t('Original')}</p>
                                 <div className="space-y-2">
                                     <div className="flex items-center justify-center gap-1 text-red-600">
                                         <Clock className="h-3.5 w-3.5" />
@@ -75,11 +75,11 @@ export default function View({ record }: ViewProps) {
                                 </div>
                             </div>
                             <div className="px-4">
-                                <ArrowRight className="h-5 w-5 text-muted-foreground" />
+                                <ArrowRight className="h-5 w-5 text-gray-400" />
                             </div>
                             {/* Requested */}
                             <div className="text-center flex-1">
-                                <p className="text-xs text-muted-foreground font-medium mb-2">{t('Requested')}</p>
+                                <p className="text-xs text-gray-500 font-medium mb-2">{t('Requested')}</p>
                                 <div className="space-y-2">
                                     <div className="flex items-center justify-center gap-1 text-green-600">
                                         <Clock className="h-3.5 w-3.5" />
@@ -102,7 +102,7 @@ export default function View({ record }: ViewProps) {
                 {/* Status & Requested On */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <StatusIcon className="h-4 w-4" />
                             {t('Status')}
                         </label>
@@ -113,11 +113,11 @@ export default function View({ record }: ViewProps) {
                         </div>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <Calendar className="h-4 w-4" />
                             {t('Requested On')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">
+                        <p className="mt-1 text-sm font-medium text-gray-900">
                             {record.created_at ? (window.appSettings?.formatDateTimeSimple(record.created_at, false) || record.created_at) : '-'}
                         </p>
                     </div>
@@ -126,11 +126,11 @@ export default function View({ record }: ViewProps) {
                 {/* Approved/Rejected At */}
                 {record.status !== 'pending' && record.approved_at && (
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <Calendar className="h-4 w-4" />
                             {record.status === 'approved' ? t('Approved At') : t('Rejected At')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">
+                        <p className="mt-1 text-sm font-medium text-gray-900">
                             {window.appSettings?.formatDateTimeSimple(record.approved_at, false) || record.approved_at}
                         </p>
                     </div>
@@ -138,21 +138,21 @@ export default function View({ record }: ViewProps) {
 
                 {/* Reason */}
                 <div>
-                    <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                    <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                         <MessageSquare className="h-4 w-4" />
                         {t('Reason')}
                     </label>
-                    <p className="mt-1 text-sm font-medium text-foreground">{record.reason || '-'}</p>
+                    <p className="mt-1 text-sm font-medium text-gray-900">{record.reason || '-'}</p>
                 </div>
 
                 {/* Manager Comments */}
                 {record.manager_comments && record.status !== 'pending' && record.manager_comments !== 'Approved' && record.manager_comments !== 'Rejected' && (
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <MessageSquare className="h-4 w-4" />
                             {t('Manager Comments')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground italic">"{record.manager_comments}"</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900 italic">"{record.manager_comments}"</p>
                     </div>
                 )}
             </div>

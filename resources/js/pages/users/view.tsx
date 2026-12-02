@@ -24,25 +24,25 @@ export default function View({ record }: ViewProps) {
                 {/* Name & Email */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <User className="h-4 w-4" />
                             {t('Name')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground dark:text-white">{record.name || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900 dark:text-white">{record.name || '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <Mail className="h-4 w-4" />
                             {t('Email')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground dark:text-white">{record.email || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900 dark:text-white">{record.email || '-'}</p>
                     </div>
                 </div>
 
                 {/* Status & Joined */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <Lock className="h-4 w-4" />
                             {t('Status')}
                         </label>
@@ -57,29 +57,29 @@ export default function View({ record }: ViewProps) {
                         </div>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <Calendar className="h-4 w-4" />
                             {t('Joined')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground dark:text-white">
+                        <p className="mt-1 text-sm font-medium text-gray-900 dark:text-white">
                             {record.created_at ? (window.appSettings?.formatDateTimeSimple(record.created_at, false) || record.created_at) : '-'}
                         </p>
                     </div>
                 </div>
 
                 <div>
-                    <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                    <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                         <KeyRound className="h-4 w-4" />
                         {t('Keycloak SSO')}
                     </label>
-                    <p className="mt-1 text-sm font-medium text-foreground dark:text-white">
+                    <p className="mt-1 text-sm font-medium text-gray-900 dark:text-white">
                         {record.keycloak_subject ? t('Linked') : t('Not linked')}
                     </p>
                 </div>
 
                 {/* Roles */}
                 <div>
-                    <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                    <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                         <ShieldCheck className="h-4 w-4" />
                         {t('Roles')}
                     </label>
@@ -91,7 +91,7 @@ export default function View({ record }: ViewProps) {
                                 </span>
                             ))
                         ) : (
-                            <p className="text-sm text-muted-foreground">{t('No roles assigned')}</p>
+                            <p className="text-sm text-gray-500">{t('No roles assigned')}</p>
                         )}
                     </div>
                 </div>

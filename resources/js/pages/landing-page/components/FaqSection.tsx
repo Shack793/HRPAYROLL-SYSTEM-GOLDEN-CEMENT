@@ -103,13 +103,13 @@ export default function FaqSection({ faqs, settings, sectionData, brandColor = '
   };
 
   return (
-    <section className={`py-12 sm:py-16 lg:py-20 ${isDark ? 'bg-ink' : 'bg-card'}`}>
+    <section className={`py-12 sm:py-16 lg:py-20 ${isDark ? 'bg-gray-900' : 'bg-white'}`}>
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center mb-8 sm:mb-12 lg:mb-16">
-          <h2 className={`text-3xl md:text-4xl font-bold ${isDark ? 'text-white' : 'text-foreground'} mb-4`}>
+          <h2 className={`text-3xl md:text-4xl font-bold ${isDark ? 'text-white' : 'text-gray-900'} mb-4`}>
             {sectionData?.title || 'Frequently Asked Questions'}
           </h2>
-          <p className={`text-lg ${isDark ? 'text-gray-300' : 'text-muted-foreground'} leading-relaxed font-medium`}>
+          <p className={`text-lg ${isDark ? 'text-gray-300' : 'text-gray-600'} leading-relaxed font-medium`}>
             {sectionData?.subtitle || 'Got questions? We\'ve got answers. If you can\'t find what you\'re looking for, feel free to contact our support team.'}
           </p>
         </div>
@@ -118,28 +118,28 @@ export default function FaqSection({ faqs, settings, sectionData, brandColor = '
           {displayFaqs.map((faq) => (
             <div
               key={faq.id}
-              className={`${isDark ? 'bg-ink border-gray-700' : 'bg-surface-2 border-border'} border rounded-lg`}
+              className={`${isDark ? 'bg-gray-800 border-gray-700' : 'bg-gray-50 border-gray-200'} border rounded-lg`}
             >
               <button
                 onClick={() => toggleFaq(faq.id)}
-                className={`w-full px-6 py-4 text-left flex justify-between items-center ${isDark ? 'hover:bg-ink' : 'hover:bg-muted'} transition-colors`}
+                className={`w-full px-6 py-4 text-left flex justify-between items-center ${isDark ? 'hover:bg-gray-700' : 'hover:bg-gray-100'} transition-colors`}
                 aria-expanded={openFaq === faq.id}
                 aria-controls={`faq-answer-${faq.id}`}
                 aria-describedby={`faq-question-${faq.id}`}
               >
-                <h3 className={`text-lg font-semibold ${isDark ? 'text-white' : 'text-foreground'} pr-4`} id={`faq-question-${faq.id}`}>
+                <h3 className={`text-lg font-semibold ${isDark ? 'text-white' : 'text-gray-900'} pr-4`} id={`faq-question-${faq.id}`}>
                   {faq.question}
                 </h3>
                 {openFaq === faq.id ? (
-                  <ChevronUp className={`w-5 h-5 ${isDark ? 'text-muted-foreground' : 'text-muted-foreground'} flex-shrink-0`} aria-hidden="true" />
+                  <ChevronUp className={`w-5 h-5 ${isDark ? 'text-gray-400' : 'text-gray-600'} flex-shrink-0`} aria-hidden="true" />
                 ) : (
-                  <ChevronDown className={`w-5 h-5 ${isDark ? 'text-muted-foreground' : 'text-muted-foreground'} flex-shrink-0`} aria-hidden="true" />
+                  <ChevronDown className={`w-5 h-5 ${isDark ? 'text-gray-400' : 'text-gray-600'} flex-shrink-0`} aria-hidden="true" />
                 )}
               </button>
 
               {openFaq === faq.id && (
-                <div className={`px-6 pb-4 border-t ${isDark ? 'border-gray-700' : 'border-border'}`} id={`faq-answer-${faq.id}`} role="region" aria-labelledby={`faq-question-${faq.id}`}>
-                  <p className={`${isDark ? 'text-gray-300' : 'text-muted-foreground'} leading-relaxed pt-4`}>
+                <div className={`px-6 pb-4 border-t ${isDark ? 'border-gray-700' : 'border-gray-200'}`} id={`faq-answer-${faq.id}`} role="region" aria-labelledby={`faq-question-${faq.id}`}>
+                  <p className={`${isDark ? 'text-gray-300' : 'text-gray-600'} leading-relaxed pt-4`}>
                     {faq.answer}
                   </p>
                 </div>
@@ -150,7 +150,7 @@ export default function FaqSection({ faqs, settings, sectionData, brandColor = '
 
         {(sectionData?.cta_text || sectionData?.button_text) && (
           <div className="text-center mt-8 sm:mt-12">
-            <p className={`${isDark ? 'text-gray-300' : 'text-muted-foreground'} mb-4`}>
+            <p className={`${isDark ? 'text-gray-300' : 'text-gray-600'} mb-4`}>
               {sectionData?.cta_text || 'Still have questions?'}
             </p>
             <a

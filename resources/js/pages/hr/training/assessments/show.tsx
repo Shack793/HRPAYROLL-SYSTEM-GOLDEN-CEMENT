@@ -133,12 +133,12 @@ export default function TrainingAssessmentShow() {
             <CardHeader>
               <div className="flex justify-between items-start">
                 <div>
-                  <CardTitle className="text-lg font-semibold text-foreground dark:text-foreground">{trainingAssessment.name}</CardTitle>
+                  <CardTitle className="text-lg font-semibold text-gray-900 dark:text-gray-100">{trainingAssessment.name}</CardTitle>
                   <CardDescription className="mt-2">
                     {trainingAssessment.training_program?.name || t('Unknown Program')}
                   </CardDescription>
                 </div>
-                <Badge className={`${typeClasses[trainingAssessment.type] || 'bg-muted text-foreground border-border'} capitalize`}>
+                <Badge className={`${typeClasses[trainingAssessment.type] || 'bg-gray-100 text-gray-800 border-gray-200'} capitalize`}>
                   {trainingAssessment.type.charAt(0).toUpperCase() + trainingAssessment.type.slice(1)}
                 </Badge>
               </div>
@@ -146,26 +146,26 @@ export default function TrainingAssessmentShow() {
             <CardContent>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                 <div>
-                  <h3 className="text-xs font-medium text-muted-foreground dark:text-muted-foreground  tracking-wide">{t('Passing Score')}</h3>
-                  <p className="text-sm font-medium text-foreground dark:text-foreground mt-1">{trainingAssessment.passing_score}%</p>
+                  <h3 className="text-xs font-medium text-gray-500 dark:text-gray-400  tracking-wide">{t('Passing Score')}</h3>
+                  <p className="text-sm font-medium text-gray-900 dark:text-gray-100 mt-1">{trainingAssessment.passing_score}%</p>
                 </div>
                 <div>
-                  <h3 className="text-xs font-medium text-muted-foreground dark:text-muted-foreground  tracking-wide">{t('Created By')}</h3>
-                  <p className="text-sm font-medium text-foreground dark:text-foreground mt-1">{trainingAssessment.creator?.name || '-'}</p>
+                  <h3 className="text-xs font-medium text-gray-500 dark:text-gray-400  tracking-wide">{t('Created By')}</h3>
+                  <p className="text-sm font-medium text-gray-900 dark:text-gray-100 mt-1">{trainingAssessment.creator?.name || '-'}</p>
                 </div>
               </div>
 
               {trainingAssessment.description && (
                 <div className="mb-4">
-                  <h3 className="text-xs font-medium text-muted-foreground dark:text-muted-foreground  tracking-wide">{t('Description')}</h3>
-                  <p className="text-sm text-foreground dark:text-foreground mt-1">{trainingAssessment.description}</p>
+                  <h3 className="text-xs font-medium text-gray-500 dark:text-gray-400  tracking-wide">{t('Description')}</h3>
+                  <p className="text-sm text-gray-700 dark:text-gray-300 mt-1">{trainingAssessment.description}</p>
                 </div>
               )}
 
               {trainingAssessment.criteria && (
                 <div>
-                  <h3 className="text-xs font-medium text-muted-foreground dark:text-muted-foreground  tracking-wide">{t('Assessment Criteria')}</h3>
-                  <p className="text-sm text-foreground dark:text-foreground mt-1">{trainingAssessment.criteria}</p>
+                  <h3 className="text-xs font-medium text-gray-500 dark:text-gray-400  tracking-wide">{t('Assessment Criteria')}</h3>
+                  <p className="text-sm text-gray-700 dark:text-gray-300 mt-1">{trainingAssessment.criteria}</p>
                 </div>
               )}
             </CardContent>
@@ -174,7 +174,7 @@ export default function TrainingAssessmentShow() {
           {/* Assessment Results */}
           <Card>
             <CardHeader>
-              <CardTitle className="text-lg font-semibold text-foreground dark:text-foreground">{t('Assessment Results')}</CardTitle>
+              <CardTitle className="text-lg font-semibold text-gray-900 dark:text-gray-100">{t('Assessment Results')}</CardTitle>
             </CardHeader>
             <CardContent>
               {trainingAssessment.employee_results && trainingAssessment.employee_results.length > 0 ? (
@@ -192,11 +192,11 @@ export default function TrainingAssessmentShow() {
                     {trainingAssessment.employee_results.map((result: any) => (
                       <TableRow key={result.id}>
                         <TableCell>
-                          <div className="font-medium text-foreground dark:text-foreground">{result.employee_training?.employee?.name || '-'}</div>
-                          <div className="text-xs text-muted-foreground dark:text-muted-foreground">{result.employee_training?.employee?.employee?.employee_id || '-'}</div>
+                          <div className="font-medium text-gray-900 dark:text-gray-100">{result.employee_training?.employee?.name || '-'}</div>
+                          <div className="text-xs text-gray-500 dark:text-gray-400">{result.employee_training?.employee?.employee?.employee_id || '-'}</div>
                         </TableCell>
                         <TableCell>
-                            <div className="flex items-left gap-2 whitespace-nowrap overflow-hidden text-ellipsis text-muted-foreground">
+                            <div className="flex items-left gap-2 whitespace-nowrap overflow-hidden text-ellipsis text-gray-500">
                                 {result.assessment_date && <Calendar className="h-4 w-4" />}
                                 <span>{window.appSettings?.formatDateTimeSimple(result.assessment_date, false) || '-'}</span>
                             </div>
@@ -223,7 +223,7 @@ export default function TrainingAssessmentShow() {
                   </TableBody>
                 </Table>
               ) : (
-                <div className="text-center py-12 text-sm text-muted-foreground dark:text-muted-foreground">
+                <div className="text-center py-12 text-sm text-gray-500 dark:text-gray-400">
                   {t('No assessment results available')}
                 </div>
               )}
@@ -235,21 +235,21 @@ export default function TrainingAssessmentShow() {
         <div>
           <Card className="mb-6">
             <CardHeader>
-              <CardTitle className="text-lg font-semibold text-foreground dark:text-foreground">{t('Statistics')}</CardTitle>
+              <CardTitle className="text-lg font-semibold text-gray-900 dark:text-gray-100">{t('Statistics')}</CardTitle>
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
                 <div>
                   <div className="flex justify-between mb-1">
-                    <span className="text-sm font-medium text-foreground dark:text-foreground">{t('Total Results')}</span>
-                    <span className="text-sm font-semibold text-foreground dark:text-foreground">{statistics.totalResults}</span>
+                    <span className="text-sm font-medium text-gray-700 dark:text-gray-300">{t('Total Results')}</span>
+                    <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">{statistics.totalResults}</span>
                   </div>
                 </div>
 
                 <div>
                   <div className="flex justify-between mb-1">
-                    <span className="text-sm font-medium text-foreground dark:text-foreground">{t('Pass Rate')}</span>
-                    <span className="text-sm font-semibold text-foreground dark:text-foreground">{statistics.passRate.toFixed(1)}%</span>
+                    <span className="text-sm font-medium text-gray-700 dark:text-gray-300">{t('Pass Rate')}</span>
+                    <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">{statistics.passRate.toFixed(1)}%</span>
                   </div>
                   <Progress
                     value={statistics.passRate}
@@ -259,8 +259,8 @@ export default function TrainingAssessmentShow() {
 
                 <div>
                   <div className="flex justify-between mb-1">
-                    <span className="text-sm font-medium text-foreground dark:text-foreground">{t('Average Score')}</span>
-                    <span className="text-sm font-semibold text-foreground dark:text-foreground">{statistics.averageScore.toFixed(1)}%</span>
+                    <span className="text-sm font-medium text-gray-700 dark:text-gray-300">{t('Average Score')}</span>
+                    <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">{statistics.averageScore.toFixed(1)}%</span>
                   </div>
                   <Progress
                     value={statistics.averageScore}
@@ -270,14 +270,14 @@ export default function TrainingAssessmentShow() {
 
                 <div className="pt-2 border-t">
                   <div className="flex justify-between mb-1">
-                    <span className="text-sm font-medium text-foreground dark:text-foreground">{t('Passed')}</span>
+                    <span className="text-sm font-medium text-gray-700 dark:text-gray-300">{t('Passed')}</span>
                     <span className="text-sm font-semibold text-green-600 dark:text-green-400">{statistics.passedResults}</span>
                   </div>
                 </div>
 
                 <div>
                   <div className="flex justify-between mb-1">
-                    <span className="text-sm font-medium text-foreground dark:text-foreground">{t('Failed')}</span>
+                    <span className="text-sm font-medium text-gray-700 dark:text-gray-300">{t('Failed')}</span>
                     <span className="text-sm font-semibold text-red-600 dark:text-red-400">{statistics.failedResults}</span>
                   </div>
                 </div>

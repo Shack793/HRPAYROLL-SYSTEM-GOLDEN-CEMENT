@@ -62,8 +62,8 @@ export const DEFAULT_BRAND_SETTINGS: BrandSettings = {
   footerText: '© 2024 Golden Cement. All rights reserved.',
   companyMobile: '',
   companyAddress: '',
-  themeColor: 'gold',
-  customColor: '#8f611a',
+  themeColor: 'green',
+  customColor: '#3b82f6',
   sidebarVariant: 'inset',
   sidebarStyle: 'plain',
   layoutDirection: 'left',
@@ -537,8 +537,8 @@ export default function BrandSettings({ settings }: BrandSettingsProps) {
                   </div>
                   <Separator className="my-2" />
 
-                  <div className="grid grid-cols-7 gap-2">
-                    {Object.entries({ gold: '#8f611a', blue: '#3b82f6', green: '#10b77f', purple: '#8b5cf6', orange: '#f97316', red: '#ef4444' }).map(([color, hex]) => (
+                  <div className="grid grid-cols-6 gap-2">
+                    {Object.entries({ blue: '#3b82f6', green: '#10b77f', purple: '#8b5cf6', orange: '#f97316', red: '#ef4444' }).map(([color, hex]) => (
                       <Button
                         key={color}
                         type="button"
@@ -590,7 +590,7 @@ export default function BrandSettings({ settings }: BrandSettingsProps) {
                           type="text"
                           value={brandSettings.customColor}
                           onChange={(e) => handleCustomColorChange(e.target.value)}
-                          placeholder="#8f611a"
+                          placeholder="#3b82f6"
                         />
                       </div>
                     </div>

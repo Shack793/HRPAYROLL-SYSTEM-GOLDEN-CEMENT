@@ -176,8 +176,8 @@ export function ImportModal({
           </DialogHeader>
           <div className="space-y-4">
             {sampleRoute && (
-              <div className="flex items-center justify-between p-3 border border-border rounded-md">
-                <p className="text-sm text-foreground">{t('Download sample template for required format')}</p>
+              <div className="flex items-center justify-between p-3 border border-gray-200 rounded-md">
+                <p className="text-sm text-gray-700">{t('Download sample template for required format')}</p>
                 <Button
                   type="button"
                   variant="ghost"

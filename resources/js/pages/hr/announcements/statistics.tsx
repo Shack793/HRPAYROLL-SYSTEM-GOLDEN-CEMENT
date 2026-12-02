@@ -38,7 +38,7 @@ export default function AnnouncementStatistics() {
       {/* Announcement Details */}
       <Card className="mb-6">
         <CardHeader>
-          <CardTitle className="flex items-center justify-between text-lg font-semibold text-foreground dark:text-foreground">
+          <CardTitle className="flex items-center justify-between text-lg font-semibold text-gray-900 dark:text-gray-100">
             <span>{announcement.title}</span>
             <div className="flex gap-2">
               {announcement.is_featured && (
@@ -57,24 +57,24 @@ export default function AnnouncementStatistics() {
         <CardContent>
           <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
             <div>
-              <p className="text-xs font-medium text-muted-foreground dark:text-muted-foreground uppercase tracking-wide mb-1">{t('Category')}</p>
-              <p className="text-sm font-medium text-foreground dark:text-foreground">{announcement.category}</p>
+              <p className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-1">{t('Category')}</p>
+              <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{announcement.category}</p>
             </div>
             <div>
-              <p className="text-xs font-medium text-muted-foreground dark:text-muted-foreground uppercase tracking-wide mb-1">{t('Target Branch')}</p>
-              <p className="text-sm font-medium text-foreground dark:text-foreground">{announcement.branches?.[0]?.name || t('Company-wide')}</p>
+              <p className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-1">{t('Target Branch')}</p>
+              <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{announcement.branches?.[0]?.name || t('Company-wide')}</p>
             </div>
             <div>
-              <p className="text-xs font-medium text-muted-foreground dark:text-muted-foreground uppercase tracking-wide mb-1">{t('Target Department')}</p>
-              <p className="text-sm font-medium text-foreground dark:text-foreground">{announcement.departments?.[0]?.name || t('All Departments')}</p>
+              <p className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-1">{t('Target Department')}</p>
+              <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{announcement.departments?.[0]?.name || t('All Departments')}</p>
             </div>
             <div>
-              <p className="text-xs font-medium text-muted-foreground dark:text-muted-foreground uppercase tracking-wide mb-1">{t('Start Date')}</p>
-              <p className="text-sm font-medium text-foreground dark:text-foreground">{announcement.start_date ? (window.appSettings?.formatDateTimeSimple(announcement.start_date, false) || new Date(announcement.start_date).toLocaleString()) : '-'}</p>
+              <p className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-1">{t('Start Date')}</p>
+              <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{announcement.start_date ? (window.appSettings?.formatDateTimeSimple(announcement.start_date, false) || new Date(announcement.start_date).toLocaleString()) : '-'}</p>
             </div>
             <div>
-              <p className="text-xs font-medium text-muted-foreground dark:text-muted-foreground uppercase tracking-wide mb-1">{t('End Date')}</p>
-              <p className="text-sm font-medium text-foreground dark:text-foreground">
+              <p className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-1">{t('End Date')}</p>
+              <p className="text-sm font-medium text-gray-900 dark:text-gray-100">
                 {announcement.end_date ? (window.appSettings?.formatDateTimeSimple(announcement.end_date, false) || new Date(announcement.end_date).toLocaleString()) : t('Ongoing')}
               </p>
             </div>
@@ -91,8 +91,8 @@ export default function AnnouncementStatistics() {
                 <Users className="h-6 w-6 text-blue-600" />
               </div>
               <div className="ml-4">
-                <p className="text-xl font-bold text-foreground dark:text-foreground">{totalEmployees}</p>
-                <p className="text-sm text-muted-foreground dark:text-muted-foreground">{t('Total Employees')}</p>
+                <p className="text-xl font-bold text-gray-900 dark:text-gray-100">{totalEmployees}</p>
+                <p className="text-sm text-gray-600 dark:text-gray-400">{t('Total Employees')}</p>
               </div>
             </div>
           </CardContent>
@@ -105,8 +105,8 @@ export default function AnnouncementStatistics() {
                 <Eye className="h-6 w-6 text-green-600" />
               </div>
               <div className="ml-4">
-                <p className="text-xl font-bold text-foreground dark:text-foreground">{viewedCount}</p>
-                <p className="text-sm text-muted-foreground dark:text-muted-foreground">{t('Views')}</p>
+                <p className="text-xl font-bold text-gray-900 dark:text-gray-100">{viewedCount}</p>
+                <p className="text-sm text-gray-600 dark:text-gray-400">{t('Views')}</p>
               </div>
             </div>
           </CardContent>
@@ -119,8 +119,8 @@ export default function AnnouncementStatistics() {
                 <TrendingUp className="h-6 w-6 text-purple-600" />
               </div>
               <div className="ml-4">
-                <p className="text-xl font-bold text-foreground dark:text-foreground">{viewPercentage}%</p>
-                <p className="text-sm text-muted-foreground dark:text-muted-foreground">{t('View Rate')}</p>
+                <p className="text-xl font-bold text-gray-900 dark:text-gray-100">{viewPercentage}%</p>
+                <p className="text-sm text-gray-600 dark:text-gray-400">{t('View Rate')}</p>
               </div>
             </div>
           </CardContent>
@@ -131,23 +131,23 @@ export default function AnnouncementStatistics() {
       {departmentStats && departmentStats.length > 0 && (
         <Card className="mb-6">
           <CardHeader>
-            <CardTitle className="text-lg font-semibold text-foreground dark:text-foreground">{t('Target Department Statistics')}</CardTitle>
+            <CardTitle className="text-lg font-semibold text-gray-900 dark:text-gray-100">{t('Target Department Statistics')}</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="space-y-4">
               {departmentStats.map((branchData: any, branchIndex: number) => (
                 <div key={branchIndex}>
                   {branchData.departments.map((dept: any, deptIndex: number) => (
-                    <div key={deptIndex} className="flex items-center justify-between p-4 border rounded-lg bg-surface-2 dark:bg-muted">
+                    <div key={deptIndex} className="flex items-center justify-between p-4 border rounded-lg bg-gray-50 dark:bg-gray-800">
                       <div>
-                        <h4 className="text-sm font-semibold text-foreground dark:text-foreground">{dept.department}</h4>
-                        <p className="text-xs text-muted-foreground dark:text-muted-foreground mt-1">
+                        <h4 className="text-sm font-semibold text-gray-900 dark:text-gray-100">{dept.department}</h4>
+                        <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">
                           {dept.viewed} of {dept.total} employees viewed
                         </p>
                       </div>
                       <div className="text-right">
-                        <div className="text-xl font-bold text-foreground dark:text-foreground">{dept.percentage}%</div>
-                        <div className="w-24 bg-muted dark:bg-muted rounded-full h-2 mt-2">
+                        <div className="text-xl font-bold text-gray-900 dark:text-gray-100">{dept.percentage}%</div>
+                        <div className="w-24 bg-gray-200 dark:bg-gray-700 rounded-full h-2 mt-2">
                           <div
                             className="bg-blue-500 h-2 rounded-full"
                             style={{ width: `${dept.percentage}%` }}
@@ -167,21 +167,21 @@ export default function AnnouncementStatistics() {
       {branchStats && branchStats.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-lg font-semibold text-foreground dark:text-foreground">{t('Target Branch Statistics')}</CardTitle>
+            <CardTitle className="text-lg font-semibold text-gray-900 dark:text-gray-100">{t('Target Branch Statistics')}</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="space-y-4">
               {branchStats.map((branch: any, index: number) => (
-                <div key={index} className="flex items-center justify-between p-4 border rounded-lg bg-surface-2 dark:bg-muted">
+                <div key={index} className="flex items-center justify-between p-4 border rounded-lg bg-gray-50 dark:bg-gray-800">
                   <div>
-                    <h4 className="text-sm font-semibold text-foreground dark:text-foreground">{branch.branch}</h4>
-                    <p className="text-xs text-muted-foreground dark:text-muted-foreground mt-1">
+                    <h4 className="text-sm font-semibold text-gray-900 dark:text-gray-100">{branch.branch}</h4>
+                    <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">
                       {branch.viewed} of {branch.total} employees viewed
                     </p>
                   </div>
                   <div className="text-right">
-                    <div className="text-xl font-bold text-foreground dark:text-foreground">{branch.percentage}%</div>
-                    <div className="w-24 bg-muted dark:bg-muted rounded-full h-2 mt-2">
+                    <div className="text-xl font-bold text-gray-900 dark:text-gray-100">{branch.percentage}%</div>
+                    <div className="w-24 bg-gray-200 dark:bg-gray-700 rounded-full h-2 mt-2">
                       <div
                         className="bg-green-500 h-2 rounded-full"
                         style={{ width: `${branch.percentage}%` }}

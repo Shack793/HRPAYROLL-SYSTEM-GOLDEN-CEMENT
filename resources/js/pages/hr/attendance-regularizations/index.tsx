@@ -409,7 +409,7 @@ export default function AttendanceRegularizations() {
     const isPending = request.status === 'pending';
 
     return (
-      <div key={request.id} className="bg-card dark:bg-muted rounded-lg border border-border dark:border-border p-4 hover:shadow-md hover:border-border dark:hover:border-border transition-all duration-200">
+      <div key={request.id} className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-4 hover:shadow-md hover:border-gray-300 dark:hover:border-gray-600 transition-all duration-200">
         {/* Header */}
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center space-x-3">
@@ -427,20 +427,20 @@ export default function AttendanceRegularizations() {
                 />
               ) : null}
               <div
-                className={`avatar-fallback w-10 h-10 rounded-lg bg-muted dark:bg-muted flex items-center justify-center text-foreground dark:text-foreground font-semibold text-sm${request.employee?.avatar ? ' hidden' : ''}`}
+                className={`avatar-fallback w-10 h-10 rounded-lg bg-gray-100 dark:bg-gray-700 flex items-center justify-center text-gray-700 dark:text-gray-300 font-semibold text-sm${request.employee?.avatar ? ' hidden' : ''}`}
               >
                 {request.employee?.name?.charAt(0)?.toUpperCase() || 'U'}
               </div>
-              <div className={`absolute -top-1 -right-1 w-3 h-3 rounded-full border-2 border-white dark:border-border ${statusConfig.dotColor}`}></div>
+              <div className={`absolute -top-1 -right-1 w-3 h-3 rounded-full border-2 border-white dark:border-gray-800 ${statusConfig.dotColor}`}></div>
             </div>
             <div className="min-w-0 flex-1">
-              <h3 className="text-foreground dark:text-white text-sm truncate">
+              <h3 className="text-gray-900 dark:text-white text-sm truncate">
                 <p className='font-semibold '>{request.employee?.name || t('Unknown Employee')}</p>
-                <div className="text-xs text-muted-foreground dark:text-muted-foreground">{request.employee?.employee?.employee_id}</div>
+                <div className="text-xs text-gray-500 dark:text-gray-400">{request.employee?.employee?.employee_id}</div>
               </h3>
                 {/* Date and Status */}
                 <div className="flex items-center space-x-2 mt-1 mb-2">
-                    <span className="text-xs text-muted-foreground dark:text-muted-foreground">
+                    <span className="text-xs text-gray-500 dark:text-gray-400">
                         {window.appSettings?.formatDateTimeSimple(request.date, false) || new Date(request.date).toLocaleDateString()}
                     </span>
                     <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${statusConfig.className}`}>
@@ -458,7 +458,7 @@ export default function AttendanceRegularizations() {
                   variant="ghost"
                   size="sm"
                   onClick={() => handleAction('approve', request)}
-                  className="h-7 w-7 p-0 text-muted-foreground"
+                  className="h-7 w-7 p-0 text-gray-500"
                   title={t('Approve Request')}
                 >
                   <CheckCircle className="h-3.5 w-3.5" />
@@ -467,7 +467,7 @@ export default function AttendanceRegularizations() {
                   variant="ghost"
                   size="sm"
                   onClick={() => handleAction('reject', request)}
-                  className="h-7 w-7 p-0 text-muted-foreground"
+                  className="h-7 w-7 p-0 text-gray-500"
                   title={t('Reject Request')}
                 >
                   <XCircle className="h-3.5 w-3.5" />
@@ -479,7 +479,7 @@ export default function AttendanceRegularizations() {
                 variant="ghost"
                 size="sm"
                 onClick={() => handleAction('view', request)}
-                className="h-7 w-7 p-0 text-muted-foreground"
+                className="h-7 w-7 p-0 text-gray-500"
                 title={t('View Request')}
               >
                 <Eye className="h-3.5 w-3.5" />
@@ -490,7 +490,7 @@ export default function AttendanceRegularizations() {
                 variant="ghost"
                 size="sm"
                 onClick={() => handleAction('edit', request)}
-                className="h-7 w-7 p-0 text-muted-foreground"
+                className="h-7 w-7 p-0 text-gray-500"
                 title={t('Edit Request')}
               >
                 <Edit className="h-3.5 w-3.5" />
@@ -501,7 +501,7 @@ export default function AttendanceRegularizations() {
                 variant="ghost"
                 size="sm"
                 onClick={() => handleAction('delete', request)}
-                className="h-7 w-7 p-0 text-muted-foreground"
+                className="h-7 w-7 p-0 text-gray-500"
                 title={t('Delete Request')}
               >
                 <Trash2 className="h-3.5 w-3.5" />
@@ -510,11 +510,11 @@ export default function AttendanceRegularizations() {
           </div>
         </div>
         {/* Time Comparison */}
-        <div className="bg-surface-2 dark:bg-muted/30 rounded-lg p-3 mb-3">
+        <div className="bg-gray-50 dark:bg-gray-700/30 rounded-lg p-3 mb-3">
           <div className="flex items-center justify-between text-sm">
             {/* Original Times */}
             <div className="text-center">
-              <p className="text-xs text-muted-foreground dark:text-muted-foreground font-medium mb-1">{t('Original')}</p>
+              <p className="text-xs text-gray-500 dark:text-gray-400 font-medium mb-1">{t('Original')}</p>
               <div className="space-y-1">
                 <div className="flex items-center space-x-1 text-red-600 dark:text-red-400">
                   <Clock className="h-3 w-3" />
@@ -533,12 +533,12 @@ export default function AttendanceRegularizations() {
 
             {/* Arrow */}
             <div className="flex items-center">
-              <ArrowRight className="h-4 w-4 text-muted-foreground" />
+              <ArrowRight className="h-4 w-4 text-gray-400" />
             </div>
 
             {/* Requested Times */}
             <div className="text-center">
-              <p className="text-xs text-muted-foreground dark:text-muted-foreground font-medium mb-1">{t('Requested')}</p>
+              <p className="text-xs text-gray-500 dark:text-gray-400 font-medium mb-1">{t('Requested')}</p>
               <div className="space-y-1">
                 <div className="flex items-center space-x-1 text-green-600 dark:text-green-400">
                   <Clock className="h-3 w-3" />
@@ -560,10 +560,10 @@ export default function AttendanceRegularizations() {
         {/* Reason */}
         <div className="mb-3">
           <div className="flex items-start space-x-2">
-            <MessageSquare className="h-4 w-4 text-muted-foreground mt-0.5 flex-shrink-0" />
+            <MessageSquare className="h-4 w-4 text-gray-400 mt-0.5 flex-shrink-0" />
             <div className="min-w-0 flex-1">
-              <p className="text-xs text-muted-foreground dark:text-muted-foreground font-medium mb-1">{t('Reason')}</p>
-              <p className="text-sm text-foreground dark:text-foreground line-clamp-2 leading-relaxed">
+              <p className="text-xs text-gray-500 dark:text-gray-400 font-medium mb-1">{t('Reason')}</p>
+              <p className="text-sm text-gray-700 dark:text-gray-300 line-clamp-2 leading-relaxed">
                 {request.reason || t('No reason provided')}
               </p>
             </div>
@@ -571,14 +571,14 @@ export default function AttendanceRegularizations() {
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between text-xs pt-3 border-t border-border dark:border-border">
-          <div className="flex items-center space-x-2 text-muted-foreground dark:text-muted-foreground">
+        <div className="flex items-center justify-between text-xs pt-3 border-t border-gray-200 dark:border-gray-700">
+          <div className="flex items-center space-x-2 text-gray-500 dark:text-gray-400">
             <Calendar className="h-3 w-3" />
             <span>{t('Requested on : ')} {window.appSettings?.formatDateTimeSimple(request.created_at, false) || new Date(request.created_at).toLocaleDateString()}</span>
           </div>
 
           {request.status !== 'pending' && request.approved_at && (
-            <div className="flex items-center space-x-2 text-muted-foreground dark:text-muted-foreground">
+            <div className="flex items-center space-x-2 text-gray-500 dark:text-gray-400">
               <User className="h-3 w-3" />
               <span>{request.status === 'approved' ? t('Approved : ') : t('Rejected : ')} {window.appSettings?.formatDateTimeSimple(request.approved_at, false)}</span>
             </div>
@@ -587,9 +587,9 @@ export default function AttendanceRegularizations() {
 
         {/* Manager Comments */}
         {request.manager_comments && request.status !== 'pending' && request.manager_comments !== 'Approved' && request.manager_comments !== 'Rejected' && (
-          <div className="mt-3 pt-3 border-t border-border dark:border-border">
-            <p className="text-xs text-muted-foreground dark:text-muted-foreground font-medium mb-1">{t('Manager Comments')}</p>
-            <p className="text-xs text-muted-foreground dark:text-muted-foreground italic">
+          <div className="mt-3 pt-3 border-t border-gray-200 dark:border-gray-700">
+            <p className="text-xs text-gray-500 dark:text-gray-400 font-medium mb-1">{t('Manager Comments')}</p>
+            <p className="text-xs text-gray-600 dark:text-gray-400 italic">
               "{request.manager_comments}"
             </p>
           </div>
@@ -610,30 +610,30 @@ export default function AttendanceRegularizations() {
       {/* Summary Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
         {/* Total Requests */}
-        <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
-          <div className="absolute top-0 right-0 w-24 h-24 bg-muted dark:bg-muted/40 rounded-bl-full" />
+        <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+          <div className="absolute top-0 right-0 w-24 h-24 bg-gray-100 dark:bg-gray-700/40 rounded-bl-full" />
           <div className="relative flex items-start justify-between">
             <div>
-              <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Total Requests')}</p>
-              <p className="text-2xl font-bold text-foreground dark:text-white">{summaryStats?.total ?? 0}</p>
+              <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Total Requests')}</p>
+              <p className="text-2xl font-bold text-gray-900 dark:text-white">{summaryStats?.total ?? 0}</p>
               <div className="flex items-center gap-1.5 mt-2">
-                <span className="inline-block w-2 h-2 rounded-full bg-muted-foreground/40"></span>
-                <span className="text-xs text-muted-foreground dark:text-muted-foreground font-medium">{t('All time')}</span>
+                <span className="inline-block w-2 h-2 rounded-full bg-gray-400"></span>
+                <span className="text-xs text-gray-500 dark:text-gray-400 font-medium">{t('All time')}</span>
               </div>
             </div>
-            <div className="relative z-10 p-3 bg-muted dark:bg-muted rounded-xl">
-              <Calendar className="h-7 w-7 text-muted-foreground dark:text-muted-foreground" />
+            <div className="relative z-10 p-3 bg-gray-100 dark:bg-gray-700 rounded-xl">
+              <Calendar className="h-7 w-7 text-gray-600 dark:text-gray-400" />
             </div>
           </div>
         </div>
 
         {/* Pending */}
-        <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+        <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
           <div className="absolute top-0 right-0 w-24 h-24 bg-yellow-50 dark:bg-yellow-900/20 rounded-bl-full" />
           <div className="relative flex items-start justify-between">
             <div>
-              <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Pending')}</p>
-              <p className="text-2xl font-bold text-foreground dark:text-white">{summaryStats?.pending ?? 0}</p>
+              <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Pending')}</p>
+              <p className="text-2xl font-bold text-gray-900 dark:text-white">{summaryStats?.pending ?? 0}</p>
               <div className="flex items-center gap-1.5 mt-2">
                 <span className="text-xs text-yellow-600 dark:text-yellow-400 font-medium">{t('Needs Review')}</span>
               </div>
@@ -645,12 +645,12 @@ export default function AttendanceRegularizations() {
         </div>
 
         {/* Approved */}
-        <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+        <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
           <div className="absolute top-0 right-0 w-24 h-24 bg-green-50 dark:bg-green-900/20 rounded-bl-full" />
           <div className="relative flex items-start justify-between">
             <div>
-              <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Approved')}</p>
-              <p className="text-2xl font-bold text-foreground dark:text-white">{summaryStats?.approved ?? 0}</p>
+              <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Approved')}</p>
+              <p className="text-2xl font-bold text-gray-900 dark:text-white">{summaryStats?.approved ?? 0}</p>
               <div className="flex items-center gap-1.5 mt-2">
                 <span className="text-xs text-green-600 dark:text-green-400 font-medium">
                   {summaryStats?.total > 0 ? (((summaryStats?.approved ?? 0) / summaryStats.total) * 100).toFixed(1) : '0'}% {t('rate')}
@@ -664,12 +664,12 @@ export default function AttendanceRegularizations() {
         </div>
 
         {/* Rejected */}
-        <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+        <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
           <div className="absolute top-0 right-0 w-24 h-24 bg-red-50 dark:bg-red-900/20 rounded-bl-full" />
           <div className="relative flex items-start justify-between">
             <div>
-              <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Rejected')}</p>
-              <p className="text-2xl font-bold text-foreground dark:text-white">{summaryStats?.rejected ?? 0}</p>
+              <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Rejected')}</p>
+              <p className="text-2xl font-bold text-gray-900 dark:text-white">{summaryStats?.rejected ?? 0}</p>
               <div className="flex items-center gap-1.5 mt-2">
                 <span className="text-xs text-red-600 dark:text-red-400 font-medium">{t('Declined')}</span>
               </div>
@@ -681,7 +681,7 @@ export default function AttendanceRegularizations() {
         </div>
       </div>
       {/* Search and filters section */}
-      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -730,17 +730,17 @@ export default function AttendanceRegularizations() {
           {regularizations?.data?.map((request: any) => renderRegularizationCard(request))}
         </div>
         {regularizations?.data?.length === 0 && (
-          <div className="flex flex-col items-center justify-center py-16 bg-card dark:bg-card rounded-xl border border-dashed border-border dark:border-border">
-            <div className="p-4 rounded-full bg-muted dark:bg-muted mb-4">
-              <ClipboardX className="h-8 w-8 text-muted-foreground dark:text-muted-foreground" />
+          <div className="flex flex-col items-center justify-center py-16 bg-white dark:bg-gray-900 rounded-xl border border-dashed border-gray-200 dark:border-gray-700">
+            <div className="p-4 rounded-full bg-gray-100 dark:bg-gray-800 mb-4">
+              <ClipboardX className="h-8 w-8 text-gray-400 dark:text-gray-500" />
             </div>
-            <p className="text-sm font-semibold text-foreground dark:text-white">{t('No regularization requests found')}</p>
-            <p className="text-xs text-muted-foreground dark:text-muted-foreground mt-1">{t('Try adjusting your filters or search term')}</p>
+            <p className="text-sm font-semibold text-gray-900 dark:text-white">{t('No regularization requests found')}</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{t('Try adjusting your filters or search term')}</p>
           </div>
         )}
 
         {/* Pagination */}
-        <div className="bg-card dark:bg-card rounded-lg shadow border border-border dark:border-border overflow-hidden">
+        <div className="bg-white dark:bg-gray-900 rounded-lg shadow border border-gray-200 dark:border-gray-700 overflow-hidden">
           <Pagination
             from={regularizations?.from || 0}
             to={regularizations?.to || 0}

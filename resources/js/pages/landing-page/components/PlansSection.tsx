@@ -157,19 +157,19 @@ function PlansSection({ plans, settings, sectionData, brandColor = '#3b82f6' }: 
 
 
   return (
-    <section id="pricing" className={`py-12 sm:py-16 lg:py-20 ${isDark ? 'bg-ink' : 'bg-card'}`} ref={ref}>
+    <section id="pricing" className={`py-12 sm:py-16 lg:py-20 ${isDark ? 'bg-gray-900' : 'bg-white'}`} ref={ref}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className={`text-center mb-8 sm:mb-12 lg:mb-16 transition-all duration-700 ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'}`}>
-          <h2 className={`text-3xl md:text-4xl font-bold ${isDark ? 'text-white' : 'text-foreground'} mb-4`}>
+          <h2 className={`text-3xl md:text-4xl font-bold ${isDark ? 'text-white' : 'text-gray-900'} mb-4`}>
             {sectionData?.title || t('Golden Cement workplace plans')}
           </h2>
-          <p className={`text-lg ${isDark ? 'text-gray-300' : 'text-muted-foreground'} max-w-3xl mx-auto mb-8 leading-relaxed font-medium`}>
+          <p className={`text-lg ${isDark ? 'text-gray-300' : 'text-gray-600'} max-w-3xl mx-auto mb-8 leading-relaxed font-medium`}>
             {sectionData?.subtitle || t('Review the available workplace options, with prices shown in Ghana cedis.')}
           </p>
 
           {/* Billing Toggle */}
           <div className="flex items-center justify-center gap-4">
-            <span className={`text-sm ${billingCycle === 'monthly' ? (isDark ? 'text-white' : 'text-foreground') + ' font-semibold' : (isDark ? 'text-muted-foreground' : 'text-muted-foreground')}`}>
+            <span className={`text-sm ${billingCycle === 'monthly' ? (isDark ? 'text-white' : 'text-gray-900') + ' font-semibold' : (isDark ? 'text-gray-400' : 'text-gray-500')}`}>
               {t('Monthly')}
             </span>
             <button
@@ -178,15 +178,15 @@ function PlansSection({ plans, settings, sectionData, brandColor = '#3b82f6' }: 
               style={{ backgroundColor: billingCycle === 'yearly' ? brandColor : (isDark ? '#374151' : '#e5e7eb'), direction: 'ltr' }}
             >
               <span
-                className={`inline-block h-4 w-4 transform rounded-full bg-card transition-transform ${billingCycle === 'yearly' ? 'translate-x-6' : 'translate-x-1'
+                className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${billingCycle === 'yearly' ? 'translate-x-6' : 'translate-x-1'
                   }`}
               />
             </button>
-            <span className={`text-sm ${billingCycle === 'yearly' ? (isDark ? 'text-white' : 'text-foreground') + ' font-semibold' : (isDark ? 'text-muted-foreground' : 'text-muted-foreground')}`}>
+            <span className={`text-sm ${billingCycle === 'yearly' ? (isDark ? 'text-white' : 'text-gray-900') + ' font-semibold' : (isDark ? 'text-gray-400' : 'text-gray-500')}`}>
               {t('Yearly')}
             </span>
             {/* {billingCycle === 'yearly' && (
-              <span className="bg-muted text-foreground text-xs font-semibold px-2.5 py-0.5 rounded-full border">
+              <span className="bg-gray-100 text-gray-700 text-xs font-semibold px-2.5 py-0.5 rounded-full border">
                 Save 20%
               </span>
             )} */}
@@ -226,18 +226,18 @@ function PlansSection({ plans, settings, sectionData, brandColor = '#3b82f6' }: 
                 )}
 
                 {/* Card Header */}
-                <div className={`p-6 text-center border-b ${isDark ? 'border-gray-700' : 'border-border'}`}>
-                  <h3 className={`text-xl font-bold mb-2 ${isDark ? 'text-white' : 'text-foreground'}`}>
+                <div className={`p-6 text-center border-b ${isDark ? 'border-gray-700' : 'border-gray-100'}`}>
+                  <h3 className={`text-xl font-bold mb-2 ${isDark ? 'text-white' : 'text-gray-900'}`}>
                     {plan.name}
                   </h3>
 
                   {/* Pricing */}
                   <div className="mb-4">
                     <div className="flex items-center justify-center">
-                      <span className={`text-4xl font-mono ${isDark ? 'text-white' : 'text-foreground'}`}>
+                      <span className={`text-4xl font-mono ${isDark ? 'text-white' : 'text-gray-900'}`}>
                         {formatCurrency(getPrice(plan))}
                       </span>
-                      <span className={`ml-1 ${isDark ? 'text-muted-foreground' : 'text-muted-foreground'}`}>
+                      <span className={`ml-1 ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
                         /{billingCycle === 'yearly' ? t('year') : t('month')}
                       </span>
                     </div>
@@ -250,7 +250,7 @@ function PlansSection({ plans, settings, sectionData, brandColor = '#3b82f6' }: 
                   </div>
 
                   {/* Description */}
-                  <p className={`text-sm mb-4 ${isDark ? 'text-muted-foreground' : 'text-muted-foreground'}`}>
+                  <p className={`text-sm mb-4 ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
                     {plan.description}
                   </p>
                 </div>
@@ -261,21 +261,21 @@ function PlansSection({ plans, settings, sectionData, brandColor = '#3b82f6' }: 
                   {/* Usage Stats */}
                   {plan.stats && (
                     <div className="mb-6">
-                      <h4 className={`text-sm font-semibold mb-3 uppercase tracking-wide ${isDark ? 'text-muted-foreground' : 'text-foreground'}`}>
+                      <h4 className={`text-sm font-semibold mb-3 uppercase tracking-wide ${isDark ? 'text-gray-400' : 'text-gray-900'}`}>
                         {t("What's Included")}
                       </h4>
                       <div className="space-y-3">
                         <div className="flex items-center justify-between">
-                          <span className={`text-sm ${isDark ? 'text-gray-300' : 'text-foreground'}`}>{t('Users')}</span>
-                          <span className={`text-sm font-semibold ${isDark ? 'text-white' : 'text-foreground'}`}>{plan.stats?.users || 'N/A'}</span>
+                          <span className={`text-sm ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>{t('Users')}</span>
+                          <span className={`text-sm font-semibold ${isDark ? 'text-white' : 'text-gray-900'}`}>{plan.stats?.users || 'N/A'}</span>
                         </div>
                         <div className="flex items-center justify-between">
-                          <span className={`text-sm ${isDark ? 'text-gray-300' : 'text-foreground'}`}>{t('Employees')}</span>
-                          <span className={`text-sm font-semibold ${isDark ? 'text-white' : 'text-foreground'}`}>{plan.stats?.employees || 'N/A'}</span>
+                          <span className={`text-sm ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>{t('Employees')}</span>
+                          <span className={`text-sm font-semibold ${isDark ? 'text-white' : 'text-gray-900'}`}>{plan.stats?.employees || 'N/A'}</span>
                         </div>
                         <div className="flex items-center justify-between">
-                          <span className={`text-sm ${isDark ? 'text-gray-300' : 'text-foreground'}`}>{t('Storage')}</span>
-                          <span className={`text-sm font-semibold ${isDark ? 'text-white' : 'text-foreground'}`}>{plan.stats?.storage || 'N/A'}</span>
+                          <span className={`text-sm ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>{t('Storage')}</span>
+                          <span className={`text-sm font-semibold ${isDark ? 'text-white' : 'text-gray-900'}`}>{plan.stats?.storage || 'N/A'}</span>
                         </div>
                       </div>
                     </div>
@@ -284,7 +284,7 @@ function PlansSection({ plans, settings, sectionData, brandColor = '#3b82f6' }: 
                   {/* Features */}
                   {plan.features && plan.features.length > 0 && (
                     <div className="mb-6 flex-1">
-                      <h4 className={`text-sm font-semibold mb-3 uppercase tracking-wide ${isDark ? 'text-muted-foreground' : 'text-foreground'}`}>
+                      <h4 className={`text-sm font-semibold mb-3 uppercase tracking-wide ${isDark ? 'text-gray-400' : 'text-gray-900'}`}>
                         {t('Features')}
                       </h4>
                       <ul className="space-y-2">
@@ -296,7 +296,7 @@ function PlansSection({ plans, settings, sectionData, brandColor = '#3b82f6' }: 
                             >
                               <Check className="h-3 w-3" />
                             </div>
-                            <span className={`text-sm ${isDark ? 'text-gray-300' : 'text-foreground'}`}>{feature}</span>
+                            <span className={`text-sm ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>{feature}</span>
                           </li>
                         ))}
                       </ul>
@@ -304,7 +304,7 @@ function PlansSection({ plans, settings, sectionData, brandColor = '#3b82f6' }: 
                   )}
 
                   {/* Actions */}
-                  <div className={`mt-auto pt-4 border-t ${isDark ? 'border-gray-700' : 'border-border'}`}>
+                  <div className={`mt-auto pt-4 border-t ${isDark ? 'border-gray-700' : 'border-gray-200'}`}>
                     {isSaas && isUserRegistrationEnabled() ? (
                       <Link
                         href={route('register', { plan: encryptPlanId(plan.id) })}
@@ -340,7 +340,7 @@ function PlansSection({ plans, settings, sectionData, brandColor = '#3b82f6' }: 
         {/* FAQ Link */}
         {sectionData?.faq_text && (
           <div className="text-center mt-8 sm:mt-12">
-            <p className={isDark ? 'text-gray-300' : 'text-muted-foreground'}>
+            <p className={isDark ? 'text-gray-300' : 'text-gray-600'}>
               {sectionData.faq_text}
             </p>
           </div>

@@ -20,34 +20,6 @@ const getFaceApi = (): Promise<FaceApi> => {
     if (!faceApiPromise) {
         faceApiPromise = (async () => {
             const faceapi = await import('@vladmandic/face-api');
-
-            // The bundled tfjs runtime must have a backend selected and be fully
-            // initialized before any model is loaded or any tensor op runs.
-            const tf = (faceapi as unknown as {
-                tf?: {
-                    setBackend: (name: string) => Promise<boolean>;
-                    ready: () => Promise<void>;
-                };
-            }).tf;
-
-            if (tf) {
-                let ready = false;
-                for (const backend of ['webgl', 'cpu']) {
-                    try {
-                        if (await tf.setBackend(backend)) {
-                            await tf.ready();
-                            ready = true;
-                            break;
-                        }
-                    } catch {
-                        // Try the next backend.
-                    }
-                }
-                if (!ready) {
-                    await tf.ready();
-                }
-            }
-
             await Promise.all([
                 faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
                 faceapi.nets.faceLandmark68TinyNet.loadFromUri(MODEL_URL),
@@ -129,20 +101,6 @@ export default function FaceVerificationDialog({
         ctx.strokeStyle = '#22c55e';
         ctx.lineWidth = 4;
         ctx.strokeRect(box.x, box.y, box.width, box.height);
-    }, []);
-
-    const captureImage = useCallback((): string | null => {
-        const video = videoRef.current;
-        if (!video || !video.videoWidth || !video.videoHeight) return null;
-
-        const canvas = document.createElement('canvas');
-        canvas.width = video.videoWidth;
-        canvas.height = video.videoHeight;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return null;
-
-        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-        return canvas.toDataURL('image/jpeg', 0.85);
     }, []);
 
     const startDetectionLoop = useCallback(async () => {
@@ -258,12 +216,6 @@ export default function FaceVerificationDialog({
             return;
         }
 
-        const image = captureImage();
-        if (!image) {
-            setError(t('Could not capture the camera image. Please try again.'));
-            return;
-        }
-
         setIsProcessing(true);
         setError(null);
         setMessage(null);
@@ -277,7 +229,6 @@ export default function FaceVerificationDialog({
             const routeName = mode === 'enroll' ? 'hr.attendance.face.enroll' : 'hr.attendance.face.verify';
             const payload: Record<string, unknown> = {
                 descriptor: Array.from(descriptor),
-                image,
             };
             if (mode === 'verify') payload.action = action;
 

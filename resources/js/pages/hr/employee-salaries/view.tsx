@@ -23,20 +23,20 @@ export default function View({ record }: ViewProps) {
                 {/* Employee Name & Basic Salary */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <User className="h-4 w-4" />
                             {t('Employee')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">
+                        <p className="mt-1 text-sm font-medium text-gray-900">
                             {record.employee?.name || '-'}
                         </p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <DollarSign className="h-4 w-4" />
                             {t('Basic Salary')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground font-mono">
+                        <p className="mt-1 text-sm font-medium text-gray-900 font-mono">
                             {window.appSettings?.formatCurrency(record.basic_salary || 0)}
                         </p>
                     </div>
@@ -45,7 +45,7 @@ export default function View({ record }: ViewProps) {
                 {/* Status & Created At */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <Lock className="h-4 w-4" />
                             {t('Status')}
                         </label>
@@ -60,11 +60,11 @@ export default function View({ record }: ViewProps) {
                         </div>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <Calendar className="h-4 w-4" />
                             {t('Created At')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">
+                        <p className="mt-1 text-sm font-medium text-gray-900">
                             {record.created_at ? (window.appSettings?.formatDateTimeSimple(record.created_at, false) || record.created_at) : '-'}
                         </p>
                     </div>
@@ -72,7 +72,7 @@ export default function View({ record }: ViewProps) {
 
                 {/* Salary Components */}
                 <div>
-                    <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                    <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                         <Layers className="h-4 w-4" />
                         {t('Salary Components')}
                     </label>
@@ -93,7 +93,7 @@ export default function View({ record }: ViewProps) {
                                 })}
                             </div>
                         ) : (
-                            <p className="text-sm font-medium text-foreground">{t('Basic only')}</p>
+                            <p className="text-sm font-medium text-gray-900">{t('Basic only')}</p>
                         )}
                     </div>
                 </div>
@@ -101,11 +101,11 @@ export default function View({ record }: ViewProps) {
                 {/* Notes */}
                 {record.notes && (
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Notes')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">{record.notes}</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900">{record.notes}</p>
                     </div>
                 )}
             </div>

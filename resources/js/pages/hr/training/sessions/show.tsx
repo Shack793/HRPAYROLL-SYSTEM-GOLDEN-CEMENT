@@ -17,7 +17,6 @@ import { toast } from '@/components/custom-toast';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useInitials } from '@/hooks/use-initials';
 import { getImagePath } from '@/utils/helpers';
-import AvatarImg from '@/components/avatar-img';
 
 export default function TrainingSessionShow() {
   const { t } = useTranslation();
@@ -212,7 +211,7 @@ export default function TrainingSessionShow() {
             <CardHeader>
               <div className="flex justify-between items-start">
                 <div>
-                  <CardTitle className="text-lg font-semibold text-foreground dark:text-foreground">{trainingSession.training_program?.name || ''}</CardTitle>
+                  <CardTitle className="text-lg font-semibold text-gray-900 dark:text-gray-100">{trainingSession.training_program?.name || ''}</CardTitle>
                 </div>
                 <div>
                   <span className={`inline-flex items-center rounded-md px-2 py-1 text-sm font-medium ring-1 ring-inset ${statusClasses[trainingSession.status] || ''}`}>
@@ -224,17 +223,17 @@ export default function TrainingSessionShow() {
             <CardContent>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <h3 className="text-xs font-medium text-muted-foreground dark:text-muted-foreground tracking-wide">{t('Start Date')}</h3>
-                  <p className="text-sm font-medium text-foreground dark:text-foreground mt-1">{trainingSession.start_date ? window.appSettings?.formatDateTimeSimple(trainingSession.start_date, false) || format(new Date(trainingSession.start_date), 'MMMM dd, yyyy') : '-'}</p>
+                  <h3 className="text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wide">{t('Start Date')}</h3>
+                  <p className="text-sm font-medium text-gray-900 dark:text-gray-100 mt-1">{trainingSession.start_date ? window.appSettings?.formatDateTimeSimple(trainingSession.start_date, false) || format(new Date(trainingSession.start_date), 'MMMM dd, yyyy') : '-'}</p>
                 </div>
                 <div>
-                  <h3 className="text-xs font-medium text-muted-foreground dark:text-muted-foreground tracking-wide">{t('End Date')}</h3>
-                  <p className="text-sm font-medium text-foreground dark:text-foreground mt-1">
+                  <h3 className="text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wide">{t('End Date')}</h3>
+                  <p className="text-sm font-medium text-gray-900 dark:text-gray-100 mt-1">
                     {trainingSession.end_date ? window.appSettings?.formatDateTimeSimple(trainingSession.end_date, false) || format(new Date(trainingSession.end_date), 'MMMM dd, yyyy') : '-'}
                   </p>
                 </div>
                 <div>
-                  <h3 className="text-xs font-medium text-muted-foreground dark:text-muted-foreground tracking-wide">{t('Location Type')}</h3>
+                  <h3 className="text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wide">{t('Location Type')}</h3>
                   <p className="mt-1">
                     <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${trainingSession.location_type === 'virtual' ? 'bg-blue-50 text-blue-700 ring-blue-600/20' : 'bg-green-50 text-green-700 ring-green-600/20'}`}>
                       {trainingSession.location_type === 'virtual' ? t('Virtual') : t('Physical')}
@@ -242,14 +241,14 @@ export default function TrainingSessionShow() {
                   </p>
                 </div>
                 <div>
-                  <h3 className="text-xs font-medium text-muted-foreground dark:text-muted-foreground tracking-wide">{t('Created By')}</h3>
-                  <p className="text-sm font-medium text-foreground dark:text-foreground mt-1">{trainingSession?.creator?.name || '-'}</p>
+                  <h3 className="text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wide">{t('Created By')}</h3>
+                  <p className="text-sm font-medium text-gray-900 dark:text-gray-100 mt-1">{trainingSession?.creator?.name || '-'}</p>
                 </div>
                 <div>
-                  <h3 className="text-xs font-medium text-muted-foreground dark:text-muted-foreground tracking-wide">
+                  <h3 className="text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wide">
                     {trainingSession.location_type === 'virtual' ? t('Meeting Link') : t('Location')}
                   </h3>
-                  <p className="text-sm font-medium text-foreground dark:text-foreground mt-1">
+                  <p className="text-sm font-medium text-gray-900 dark:text-gray-100 mt-1">
                     {trainingSession.location_type === 'virtual'
                       ? (trainingSession.meeting_link
                           ? <a href={trainingSession.meeting_link} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">{trainingSession.meeting_link}</a>
@@ -262,8 +261,8 @@ export default function TrainingSessionShow() {
 
               {trainingSession.notes && (
                 <div className="mt-4">
-                  <h3 className="text-xs font-medium text-muted-foreground dark:text-muted-foreground tracking-wide">{t('Notes')}</h3>
-                  <p className="text-sm text-foreground dark:text-foreground mt-1">{trainingSession.notes}</p>
+                  <h3 className="text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wide">{t('Notes')}</h3>
+                  <p className="text-sm text-gray-700 dark:text-gray-300 mt-1">{trainingSession.notes}</p>
                 </div>
               )}
             </CardContent>
@@ -272,13 +271,13 @@ export default function TrainingSessionShow() {
           {/* Attendance */}
           <Card>
             <CardHeader>
-              <CardTitle className="text-lg font-semibold text-foreground dark:text-foreground">{t('Attendance')}</CardTitle>
+              <CardTitle className="text-lg font-semibold text-gray-900 dark:text-gray-100">{t('Attendance')}</CardTitle>
             </CardHeader>
             <CardContent>
               {attendance && attendance.length > 0 ? (
                 <Table>
                   <TableHeader>
-                    <TableRow className="dark:bg-muted dark:border-border">
+                    <TableRow className="dark:bg-gray-800 dark:border-gray-700">
                       <TableHead>{t('Employee')}</TableHead>
                       <TableHead>{t('Status')}</TableHead>
                       <TableHead>{t('Notes')}</TableHead>
@@ -286,7 +285,7 @@ export default function TrainingSessionShow() {
                   </TableHeader>
                   <TableBody>
                     {attendance.map((item: any) => (
-                      <TableRow key={item.employee_id} className="dark:bg-card dark:border-border dark:hover:bg-muted">
+                      <TableRow key={item.employee_id} className="dark:bg-gray-900 dark:border-gray-700 dark:hover:bg-gray-800">
                         <TableCell className="font-medium">
                             <div className="flex items-center gap-3">
                                 <img
@@ -319,7 +318,7 @@ export default function TrainingSessionShow() {
                   </TableBody>
                 </Table>
               ) : (
-                <div className="text-center py-12 text-sm text-muted-foreground dark:text-muted-foreground">
+                <div className="text-center py-12 text-sm text-gray-500 dark:text-gray-400">
                   {t('No attendance data available')}
                 </div>
               )}
@@ -344,25 +343,25 @@ export default function TrainingSessionShow() {
           {/* Program Details */}
           <Card className="mb-6">
             <CardHeader>
-              <CardTitle className="text-lg font-semibold text-foreground dark:text-foreground">{t('Program Details')}</CardTitle>
+              <CardTitle className="text-lg font-semibold text-gray-900 dark:text-gray-100">{t('Program Details')}</CardTitle>
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
                 <div>
-                  <h3 className="text-xs font-medium text-muted-foreground dark:text-muted-foreground tracking-wide">{t('Program Name')}</h3>
-                  <p className="text-sm font-medium text-foreground dark:text-foreground mt-1">{trainingSession.training_program?.name || '-'}</p>
+                  <h3 className="text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wide">{t('Program Name')}</h3>
+                  <p className="text-sm font-medium text-gray-900 dark:text-gray-100 mt-1">{trainingSession.training_program?.name || '-'}</p>
                 </div>
                 <div>
-                  <h3 className="text-xs font-medium text-muted-foreground dark:text-muted-foreground tracking-wide">{t('Duration')}</h3>
-                  <p className="text-sm font-medium text-foreground dark:text-foreground mt-1">{trainingSession.training_program?.duration ? `${trainingSession.training_program.duration} ${t('hours')}` : '-'}</p>
+                  <h3 className="text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wide">{t('Duration')}</h3>
+                  <p className="text-sm font-medium text-gray-900 dark:text-gray-100 mt-1">{trainingSession.training_program?.duration ? `${trainingSession.training_program.duration} ${t('hours')}` : '-'}</p>
                 </div>
                 <div>
-                  <h3 className="text-xs font-medium text-muted-foreground dark:text-muted-foreground tracking-wide">{t('Cost')}</h3>
-                  <p className="text-sm font-medium text-foreground dark:text-foreground mt-1 font-mono">{trainingSession.training_program?.cost ? window.appSettings?.formatCurrency(parseFloat(trainingSession.training_program.cost)) : '-'}</p>
+                  <h3 className="text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wide">{t('Cost')}</h3>
+                  <p className="text-sm font-medium text-gray-900 dark:text-gray-100 mt-1 font-mono">{trainingSession.training_program?.cost ? window.appSettings?.formatCurrency(parseFloat(trainingSession.training_program.cost)) : '-'}</p>
                 </div>
                 <div>
-                  <h3 className="text-xs font-medium text-muted-foreground dark:text-muted-foreground tracking-wide">{t('Capacity')}</h3>
-                  <p className="text-sm font-medium text-foreground dark:text-foreground mt-1">{trainingSession.training_program?.capacity || '-'}</p>
+                  <h3 className="text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wide">{t('Capacity')}</h3>
+                  <p className="text-sm font-medium text-gray-900 dark:text-gray-100 mt-1">{trainingSession.training_program?.capacity || '-'}</p>
                 </div>
               </div>
 
@@ -381,7 +380,7 @@ export default function TrainingSessionShow() {
           {/* Trainers */}
           <Card>
             <CardHeader>
-              <CardTitle className="text-lg font-semibold text-foreground dark:text-foreground">{t('Trainers')}</CardTitle>
+              <CardTitle className="text-lg font-semibold text-gray-900 dark:text-gray-100">{t('Trainers')}</CardTitle>
             </CardHeader>
             <CardContent>
               {trainingSession.trainers && trainingSession.trainers.length > 0 ? (
@@ -390,20 +389,20 @@ export default function TrainingSessionShow() {
                     <div key={trainer.id} className="flex items-center space-x-3">
                       <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-white overflow-hidden shrink-0">
                         {trainer.avatar ? (
-                          <AvatarImg src={trainer.avatar} alt={trainer.name} className="h-full w-full object-cover" />
+                          <img src={trainer.avatar} alt={trainer.name} className="h-full w-full object-cover" />
                         ) : (
                           getInitials(trainer.name || '')
                         )}
                       </div>
                       <div>
                         <p className="font-medium">{trainer.name}</p>
-                        <p className="text-xs text-muted-foreground dark:text-muted-foreground">{trainer.email}</p>
+                        <p className="text-xs text-gray-600 dark:text-gray-400">{trainer.email}</p>
                       </div>
                     </div>
                   ))}
                 </div>
               ) : (
-                <div className="text-center py-12 text-sm text-muted-foreground dark:text-muted-foreground">
+                <div className="text-center py-12 text-sm text-gray-500 dark:text-gray-400">
                   {t('No trainers assigned')}
                 </div>
               )}
@@ -575,7 +574,7 @@ export default function TrainingSessionShow() {
                 </TableBody>
               </Table>
             ) : (
-              <div className="text-center py-8 text-sm text-muted-foreground dark:text-muted-foreground">
+              <div className="text-center py-8 text-sm text-gray-500 dark:text-gray-400">
                 {t('No attendance data available')}
               </div>
             )}

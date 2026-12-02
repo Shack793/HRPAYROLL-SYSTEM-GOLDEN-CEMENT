@@ -369,7 +369,7 @@ export default function MediaLibraryDemo() {
     if (mimeType.includes('csv') || mimeType.includes('spreadsheet')) return <div className="h-4 w-4 bg-green-500 rounded text-white text-xs flex items-center justify-center font-bold">CSV</div>;
     if (mimeType.startsWith('video/')) return <div className="h-4 w-4 bg-purple-500 rounded text-white text-xs flex items-center justify-center font-bold">VID</div>;
     if (mimeType.startsWith('audio/')) return <div className="h-4 w-4 bg-orange-500 rounded text-white text-xs flex items-center justify-center font-bold">AUD</div>;
-    return <div className="h-4 w-4 bg-muted-foreground rounded text-white text-xs flex items-center justify-center font-bold">FILE</div>;
+    return <div className="h-4 w-4 bg-gray-500 rounded text-white text-xs flex items-center justify-center font-bold">FILE</div>;
   };
 
   const totalPages = Math.ceil(filteredMedia.length / itemsPerPage);
@@ -651,7 +651,7 @@ export default function MediaLibraryDemo() {
 
           {/* Media Grid - Responsive */}
           <Card className="flex-1 flex flex-col min-h-0 lg:h-[calc(100vh-20rem)]">
-            <CardContent className="p-3 lg:p-6 flex flex-col h-full overflow-hidden bg-[#F0F0F1] dark:bg-muted">
+            <CardContent className="p-3 lg:p-6 flex flex-col h-full overflow-hidden bg-[#F0F0F1] dark:bg-gray-800">
               {loading ? (
                 <div className="text-center py-12">
                   <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
@@ -716,7 +716,7 @@ export default function MediaLibraryDemo() {
                                 <div className="absolute inset-0 bg-black/0 hover:bg-black/10 transition-all duration-200 flex items-center justify-center">
                                   <div className="opacity-0 hover:opacity-100 transition-opacity duration-200">
                                     <div className="bg-white/90 backdrop-blur-sm rounded-full p-2">
-                                      <Search className="h-4 w-4 text-foreground" />
+                                      <Search className="h-4 w-4 text-gray-700" />
                                     </div>
                                   </div>
                                 </div>
@@ -886,7 +886,7 @@ export default function MediaLibraryDemo() {
               className={`relative border-2 border-dashed rounded-xl p-6 sm:p-12 text-center transition-all duration-200 ${
                 dragActive
                   ? 'border-blue-500 bg-blue-50 scale-[1.02]'
-                  : 'border-border hover:border-input hover:bg-surface-2'
+                  : 'border-gray-300 hover:border-gray-400 hover:bg-gray-50'
               }`}
               onDragEnter={handleDrag}
               onDragLeave={handleDrag}
@@ -894,10 +894,10 @@ export default function MediaLibraryDemo() {
               onDrop={handleDrop}
             >
               <div className={`transition-all duration-200 ${dragActive ? 'scale-110' : ''}`}>
-                <div className="mx-auto w-16 h-16 bg-muted rounded-full flex items-center justify-center mb-4">
+                <div className="mx-auto w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mb-4">
                   <Upload
                     className={`h-8 w-8 transition-colors ${
-                      dragActive ? 'text-blue-500' : 'text-muted-foreground'
+                      dragActive ? 'text-blue-500' : 'text-gray-400'
                     }`}
                   />
                 </div>
@@ -955,7 +955,7 @@ export default function MediaLibraryDemo() {
           {selectedMediaInfo && (
             <div className="flex flex-col lg:flex-row lg:h-[calc(95vh-4rem)] overflow-hidden">
               {/* Image Display Area - Fully Responsive */}
-              <div className="flex-1 flex items-center justify-center bg-[#F0F0F1] dark:bg-muted p-3 sm:p-4 md:p-6 min-h-[200px] sm:min-h-[250px] md:min-h-[300px] lg:min-h-0 max-h-[40vh] lg:max-h-none overflow-hidden">
+              <div className="flex-1 flex items-center justify-center bg-[#F0F0F1] dark:bg-gray-800 p-3 sm:p-4 md:p-6 min-h-[200px] sm:min-h-[250px] md:min-h-[300px] lg:min-h-0 max-h-[40vh] lg:max-h-none overflow-hidden">
                 {selectedMediaInfo.mime_type.startsWith('image/') ? (
                   <img
                     src={selectedMediaInfo.url}

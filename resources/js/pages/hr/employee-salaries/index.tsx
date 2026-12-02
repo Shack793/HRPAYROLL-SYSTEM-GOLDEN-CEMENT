@@ -278,14 +278,14 @@ export default function EmployeeSalaries() {
                 }}
               />
             ) : null}
-            <div className={`avatar-fallback w-8 h-8 rounded-full bg-muted flex items-center justify-center text-foreground font-semibold text-xs${row.employee?.avatar ? ' hidden' : ''}`}>
+            <div className={`avatar-fallback w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-gray-700 font-semibold text-xs${row.employee?.avatar ? ' hidden' : ''}`}>
               {row.employee?.name?.charAt(0)?.toUpperCase() || 'U'}
             </div>
           </div>
           <div className="flex flex-col">
             <span className="font-medium">{row.employee?.name || '-'}</span>
             {row.employee?.employee_id && (
-              <span className="text-xs text-muted-foreground">{row.employee.employee_id}</span>
+              <span className="text-xs text-gray-500">{row.employee.employee_id}</span>
             )}
           </div>
         </div>
@@ -383,7 +383,7 @@ export default function EmployeeSalaries() {
       noPadding
     >
       {/* Search and filters section */}
-      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -411,7 +411,7 @@ export default function EmployeeSalaries() {
       </div>
 
       {/* Content section */}
-      <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden">
         <CrudTable
           columns={columns}
           actions={actions}

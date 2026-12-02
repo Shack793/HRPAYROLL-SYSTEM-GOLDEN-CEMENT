@@ -180,7 +180,7 @@ export function LanguageSwitcher() {
         <>
             <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" className="flex items-center gap-2 rounded-md border shadow-sm bg-card">
+                    <Button variant="ghost" className="flex items-center gap-2 rounded-md border shadow-sm bg-white">
                         <Globe className="h-4 w-4" />
                         {currentLanguage && (
                             <>

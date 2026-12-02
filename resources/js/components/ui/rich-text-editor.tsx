@@ -82,7 +82,7 @@ const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>(({
       ListItem,
       Blockquote.configure({
         HTMLAttributes: {
-          class: 'border-l-4 border-border pl-4 italic',
+          class: 'border-l-4 border-gray-300 pl-4 italic',
         },
       }),
       TextStyle,
@@ -327,7 +327,7 @@ const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>(({
         <textarea
           value={htmlContent}
           onChange={handleHtmlChange}
-          className="w-full p-4 min-h-[200px] font-mono text-sm border-0 resize-none focus:outline-none bg-surface-2"
+          className="w-full p-4 min-h-[200px] font-mono text-sm border-0 resize-none focus:outline-none bg-gray-50"
           placeholder="Enter HTML content..."
         />
       ) : (

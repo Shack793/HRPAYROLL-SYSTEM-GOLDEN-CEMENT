@@ -7,24 +7,21 @@ import { useSidebarSettings } from '@/contexts/SidebarContext';
 import { useBrand } from '@/contexts/BrandContext';
 import { type NavItem } from '@/types';
 import { Link, usePage, router } from '@inertiajs/react';
-import { BookOpen, Folder, LayoutGrid, ShoppingBag, Users, Tag, FileIcon, Settings, BarChart, BarChart2, Barcode, FileText, Briefcase, CheckSquare, Calendar, CreditCard, Ticket, Gift, DollarSign, MessageSquare, CalendarDays, Palette, Image, Mail, Mail as VCard, ChevronDown, Building2, Globe, Clock, Timer, Coins, Fingerprint, RefreshCw, UserPlus, Package, Search, X, LogOut, User, HelpCircle, ChevronRight, Factory } from 'lucide-react';
+import { BookOpen, Folder, LayoutGrid, ShoppingBag, Users, Tag, FileIcon, Settings, BarChart, BarChart2, Barcode, FileText, Briefcase, CheckSquare, Calendar, CreditCard, Ticket, Gift, DollarSign, MessageSquare, CalendarDays, Palette, Image, Mail, Mail as VCard, ChevronDown, Building2, Globe, Clock, Timer, Coins, Fingerprint, RefreshCw, UserPlus, Package, Search, X, LogOut, User, HelpCircle, ChevronRight } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
 import AppLogo from './app-logo';
-import { BrandLockup, Monogram } from './brand';
 import { useEffect, useState, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { hasPermission } from '@/utils/authorization';
 import { toast } from '@/components/custom-toast';
 import { getImagePath } from '@/utils/helpers';
 import { getCompanyId } from '@/utils/helpers';
-import AvatarImg from '@/components/avatar-img';
 
 
 export function AppSidebar() {
     const { t, i18n } = useTranslation();
-    const { auth, globalSettings, companySlug, modules, sso } = usePage().props as any;
-    const sharedSignIn = !!sso?.enabled;
+    const { auth, globalSettings, companySlug } = usePage().props as any;
     const userRole = auth.user?.type || auth.user?.role;
     const permissions = auth?.permissions || [];
     const isSaas = globalSettings?.is_saas;
@@ -257,7 +254,7 @@ export function AppSidebar() {
 
         // 16. System Users
         const staffChildren: any[] = [];
-        if (hasPermission(permissions, 'manage-users') && !sharedSignIn) {
+        if (hasPermission(permissions, 'manage-users')) {
             staffChildren.push({ title: t('Users'), href: route('users.index') });
         }
         if (hasPermission(permissions, 'manage-roles')) {
@@ -316,7 +313,7 @@ export function AppSidebar() {
 
         // 17. System Users
         const staffChildren: any[] = [];
-        if (hasPermission(permissions, 'manage-users') && !sharedSignIn) {
+        if (hasPermission(permissions, 'manage-users')) {
             staffChildren.push({ title: t('Users'), href: route('users.index') });
         }
         if (hasPermission(permissions, 'manage-roles')) {
@@ -339,23 +336,11 @@ export function AppSidebar() {
         return items;
     };
 
-    // Other Golden Cement modules this person may open (full page load: they are separate apps).
-    const moduleNavItems: any[] = ((modules as { key: string; label: string; url: string }[] | undefined) ?? []).map((module) => ({
-        title: module.label,
-        href: module.url,
-        icon: module.key === 'plant' ? Factory : Coins,
-        group: t('Modules'),
-        external: true,
-    }));
-
-    const mainNavItems = [
-        ...moduleNavItems,
-        ...(userRole === 'superadmin'
-            ? getSuperAdminNavItems()
-            : isSaas
-                ? getSaasCompanyNavItems()
-                : getNonSaasNavItems()),
-    ];
+    const mainNavItems = userRole === 'superadmin'
+        ? getSuperAdminNavItems()
+        : isSaas
+            ? getSaasCompanyNavItems()
+            : getNonSaasNavItems();
 
     const { position, effectivePosition } = useLayout();
     const { variant, collapsible, style } = useSidebarSettings();
@@ -438,14 +423,48 @@ export function AppSidebar() {
             <SidebarHeader className={style !== 'plain' ? 'sidebar-styled' : ''} style={sidebarStyle}>
                 <div className="flex justify-center items-center p-2">
                     <Link href={getFirstAvailableHref()} prefetch className="flex items-center justify-center">
-                        {/* Lockup for the expanded sidebar */}
+                        {/* Logo for expanded sidebar */}
                         <div className="group-data-[collapsible=icon]:hidden flex items-center">
-                            <BrandLockup product="Golden Cement" name="SmartProSys" />
+                            {(() => {
+                                const isDark = document.documentElement.classList.contains('dark');
+                                const currentLogo = isDark ? logoLight : logoDark;
+                                const displayUrl = getImagePath(currentLogo) ?? currentLogo;
+
+                                return displayUrl ? (
+                                    <img
+                                        key={`${currentLogo}-${Date.now()}`}
+                                        src={displayUrl}
+                                        alt="Logo"
+                                        className="h-20 w-auto max-w-[120px] object-contain transition-all duration-200"
+                                        onError={() => updateBrandSettings({ [isDark ? 'logoLight' : 'logoDark']: '' })}
+                                    />
+                                ) : (
+                                    <div className="h-12 text-inherit font-semibold flex items-center text-lg tracking-tight">
+                                        WorkDo
+                                    </div>
+                                );
+                            })()}
                         </div>
 
-                        {/* Eagle tile for the collapsed sidebar */}
-                        <div className="hidden group-data-[collapsible=icon]:block">
-                            <Monogram className="h-8 w-8" title="Golden Cement SmartProSys" />
+                        {/* Icon for collapsed sidebar */}
+                        <div className="h-8 w-8 hidden group-data-[collapsible=icon]:block">
+                            {(() => {
+                                const displayFavicon = favicon ? getImagePath(favicon) : '';
+
+                                return displayFavicon ? (
+                                    <img
+                                        key={`${favicon}-${Date.now()}`}
+                                        src={displayFavicon}
+                                        alt="Icon"
+                                        className="h-8 w-8 transition-all duration-200"
+                                        onError={() => updateBrandSettings({ favicon: '' })}
+                                    />
+                                ) : (
+                                    <div className="h-8 w-8 bg-primary text-white rounded flex items-center justify-center font-bold shadow-sm">
+                                        W
+                                    </div>
+                                );
+                            })()}
                         </div>
                     </Link>
                 </div>
@@ -453,18 +472,18 @@ export function AppSidebar() {
                 {/* Search Input */}
                 <div className="group-data-[collapsible=icon]:hidden px-2 pb-2">
                     <div className="relative">
-                        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
                         <input
                             type="text"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                             placeholder={t('Search menu...')}
-                            className="w-full rounded-md border-1 border-border dark:border-border bg-surface-2 dark:bg-muted py-1.5 pl-8 pr-7 text-sm text-foreground dark:text-foreground placeholder-muted-foreground dark:placeholder-muted-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all"
+                            className="w-full rounded-md border-1 border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-800 py-1.5 pl-8 pr-7 text-sm text-gray-700 dark:text-gray-300 placeholder-gray-400 dark:placeholder-gray-500 outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all"
                         />
                         {searchQuery && (
                             <button
                                 onClick={() => setSearchQuery('')}
-                                className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-muted-foreground dark:hover:text-foreground cursor-pointer"
+                                className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 cursor-pointer"
                             >
                                 <X className="h-3.5 w-3.5" />
                             </button>
@@ -505,16 +524,16 @@ export function AppSidebar() {
                     return <div ref={userMenuRef} className="relative group-data-[collapsible=icon]:hidden">
                         {/* Popup panel — expands above */}
                         {userMenuOpen && (
-                            <div className="absolute bottom-full left-0 right-0 mb-2 bg-card dark:bg-card border border-border dark:border-border rounded-xl shadow-xl overflow-hidden z-50">
+                            <div className="absolute bottom-full left-0 right-0 mb-2 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl shadow-xl overflow-hidden z-50">
                                 {/* User info row */}
                                 <Link
                                     href={route('profile')}
                                     onClick={() => setUserMenuOpen(false)}
-                                    className="flex items-center gap-3 px-3 py-3 hover:bg-surface-2 dark:hover:bg-muted transition-colors border-b border-border dark:border-border"
+                                    className="flex items-center gap-3 px-3 py-3 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors border-b border-gray-100 dark:border-gray-800"
                                 >
                                     <div className="relative shrink-0">
                                         {auth.user?.avatar ? (
-                                            <AvatarImg src={auth.user.avatar} alt={auth.user.name} className="h-9 w-9 rounded-full object-cover" />
+                                            <img src={auth.user.avatar} alt={auth.user.name} className="h-9 w-9 rounded-full object-cover" />
                                         ) : (
                                             <div className="h-9 w-9 rounded-full bg-primary flex items-center justify-center text-white text-sm font-semibold line-clamp-1">
                                                 {auth.user?.name?.charAt(0).toUpperCase()}
@@ -522,10 +541,10 @@ export function AppSidebar() {
                                         )}
                                     </div>
                                     <div className="flex-1 min-w-0">
-                                        <p className="text-sm font-semibold text-foreground dark:text-white truncate line-clamp-1">{auth.user?.name}</p>
-                                        <p className="text-xs text-muted-foreground dark:text-muted-foreground truncate line-clamp-1">{auth.user?.email}</p>
+                                        <p className="text-sm font-semibold text-gray-900 dark:text-white truncate line-clamp-1">{auth.user?.name}</p>
+                                        <p className="text-xs text-gray-500 dark:text-gray-400 truncate line-clamp-1">{auth.user?.email}</p>
                                     </div>
-                                    <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
+                                    <ChevronRight className="h-4 w-4 text-gray-400 shrink-0" />
                                 </Link>
 
                                 {/* Actions */}
@@ -533,38 +552,38 @@ export function AppSidebar() {
                                     <Link
                                         href={route('referral.index')}
                                         onClick={() => setUserMenuOpen(false)}
-                                        className="flex items-center gap-3 px-3 py-2 text-sm text-foreground dark:text-foreground hover:bg-surface-2 dark:hover:bg-muted transition-colors"
+                                        className="flex items-center gap-3 px-3 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
                                     >
-                                        <Gift className="h-4 w-4 text-muted-foreground" />
+                                        <Gift className="h-4 w-4 text-gray-400" />
                                         {t('Referral Program')}
                                     </Link>
                                     <Link
                                         href={route('plans.index')}
                                         onClick={() => setUserMenuOpen(false)}
-                                        className="flex items-center gap-3 px-3 py-2 text-sm text-foreground dark:text-foreground hover:bg-surface-2 dark:hover:bg-muted transition-colors"
+                                        className="flex items-center gap-3 px-3 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
                                     >
-                                        <CreditCard className="h-4 w-4 text-muted-foreground" />
+                                        <CreditCard className="h-4 w-4 text-gray-400" />
                                         {t('Plans')}
                                     </Link>
                                     <Link
                                         href={route('settings')}
                                         onClick={() => setUserMenuOpen(false)}
-                                        className="flex items-center gap-3 px-3 py-2 text-sm text-foreground dark:text-foreground hover:bg-surface-2 dark:hover:bg-muted transition-colors"
+                                        className="flex items-center gap-3 px-3 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
                                     >
-                                        <Settings className="h-4 w-4 text-muted-foreground" />
+                                        <Settings className="h-4 w-4 text-gray-400" />
                                         {t('Settings')}
                                     </Link>
                                 </div>
 
-                                <div className="border-t border-border dark:border-border py-1">
+                                <div className="border-t border-gray-100 dark:border-gray-800 py-1">
                                     <Link
                                         href={route('logout')}
                                         method="post"
                                         as="button"
                                         onClick={() => setUserMenuOpen(false)}
-                                        className="flex cursor-pointer w-full items-center gap-3 px-3 py-2 text-sm text-foreground dark:text-foreground hover:bg-surface-2 dark:hover:bg-muted transition-colors"
+                                        className="flex cursor-pointer w-full items-center gap-3 px-3 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
                                     >
-                                        <LogOut className="h-4 w-4 text-muted-foreground" />
+                                        <LogOut className="h-4 w-4 text-gray-400" />
                                         {t('Log out')}
                                     </Link>
                                 </div>
@@ -579,7 +598,7 @@ export function AppSidebar() {
                         >
                             <div className="shrink-0">
                                 {auth.user?.avatar ? (
-                                    <AvatarImg src={auth.user.avatar} alt={auth.user.name} className="h-8 w-8 rounded-full object-cover" />
+                                    <img src={auth.user.avatar} alt={auth.user.name} className="h-8 w-8 rounded-full object-cover" />
                                 ) : (
                                     <div className="h-8 w-8 rounded-full bg-primary flex items-center justify-center text-white text-sm font-semibold">
                                         {auth.user?.name?.charAt(0).toUpperCase()}
@@ -593,7 +612,7 @@ export function AppSidebar() {
                             <Link
                                 href={route('plans.index')}
                                 onClick={e => e.stopPropagation()}
-                                className="shrink-0 text-xs font-semibold px-2.5 py-1 rounded-lg bg-card text-foreground hover:!text-foreground hover:bg-muted border border-border"
+                                className="shrink-0 text-xs font-semibold px-2.5 py-1 rounded-lg bg-white text-gray-900 hover:!text-gray-900 hover:bg-gray-100 border border-gray-300"
                             >
                                 {t('Upgrade')}
                             </Link>

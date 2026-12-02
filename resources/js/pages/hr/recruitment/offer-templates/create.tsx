@@ -64,7 +64,7 @@ export default function CreateOfferTemplate() {
                 {/* Basic Information */}
                 <Card>
                     <CardHeader>
-                        <CardTitle className="text-lg font-semibold text-foreground dark:text-foreground">{t('Basic Information')}</CardTitle>
+                        <CardTitle className="text-lg font-semibold text-gray-900 dark:text-gray-100">{t('Basic Information')}</CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-4">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -101,12 +101,12 @@ export default function CreateOfferTemplate() {
                 {/* Template Content */}
                 <Card>
                     <CardHeader>
-                        <CardTitle className="text-lg font-semibold text-foreground dark:text-foreground">{t('Template Content')}</CardTitle>
+                        <CardTitle className="text-lg font-semibold text-gray-900 dark:text-gray-100">{t('Template Content')}</CardTitle>
                     </CardHeader>
                     <CardContent>
                         <div>
                             <Label htmlFor="template_content" required>{t('Content')}</Label>
-                            <p className="text-xs text-muted-foreground mb-1">{t('Use {{variable_name}} for dynamic content')}</p>
+                            <p className="text-xs text-gray-500 mb-1">{t('Use {{variable_name}} for dynamic content')}</p>
                             <Textarea
                                 id="template_content"
                                 value={data.template_content}
@@ -124,12 +124,12 @@ export default function CreateOfferTemplate() {
                 {/* Variables */}
                 <Card>
                     <CardHeader>
-                        <CardTitle className="text-lg font-semibold text-foreground dark:text-foreground">{t('Variables')}</CardTitle>
+                        <CardTitle className="text-lg font-semibold text-gray-900 dark:text-gray-100">{t('Variables')}</CardTitle>
                     </CardHeader>
                     <CardContent>
                         <div>
                             <Label htmlFor="variables" required>{t('Variables')}</Label>
-                            <p className="text-xs text-muted-foreground mb-1">{t('Comma-separated list of variable names (without {{}})')}</p>
+                            <p className="text-xs text-gray-500 mb-1">{t('Comma-separated list of variable names (without {{}})')}</p>
                             <Input
                             required
                                 id="variables"

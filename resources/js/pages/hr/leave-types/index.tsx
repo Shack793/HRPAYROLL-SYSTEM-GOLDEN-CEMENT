@@ -287,12 +287,12 @@ export default function LeaveTypes() {
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
                 {/* Left Side - Form */}
                 <div className="lg:col-span-1">
-                    <div className="sticky top-4 rounded-lg border border-border bg-card shadow-sm dark:border-border dark:bg-muted">
-                        <div className="border-b border-border p-6 dark:border-border">
-                            <h2 className="text-lg font-semibold text-foreground dark:text-white">
+                    <div className="sticky top-4 rounded-lg border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
+                        <div className="border-b border-gray-200 p-6 dark:border-gray-700">
+                            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
                                 {formMode === 'create' ? t('Add New Leave Type') : t('Edit Leave Type')}
                             </h2>
-                            <p className="mt-1 text-sm text-muted-foreground dark:text-muted-foreground">
+                            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
                                 {formMode === 'create'
                                     ? t('Fill in the details to create a new leave type')
                                     : t('Update the leave type details below')}
@@ -381,10 +381,10 @@ export default function LeaveTypes() {
                             </div>
 
                             <div className="space-y-2 pt-2">
-                                <div className="flex items-center justify-between rounded-lg border border-border p-4 dark:border-border">
+                                <div className="flex items-center justify-between rounded-lg border border-gray-200 p-4 dark:border-gray-700">
                                     <div className="space-y-0.5">
                                         <Label className="text-base">{t('Paid Leave')}</Label>
-                                        <p className="text-xs text-muted-foreground dark:text-muted-foreground">
+                                        <p className="text-xs text-gray-500 dark:text-gray-400">
                                             {t('Employees will receive salary for these days')}
                                         </p>
                                     </div>
@@ -418,7 +418,7 @@ export default function LeaveTypes() {
                                 {formErrors.status && <p className="text-sm text-red-500">{formErrors.status}</p>}
                             </div>
 
-                            <div className="flex items-center gap-3 border-t border-border pt-4 dark:border-border">
+                            <div className="flex items-center gap-3 border-t border-gray-200 pt-4 dark:border-gray-700">
                                 {(canCreate || canEdit) && (
                                     <Button type="submit" className="flex-1">
                                         {formMode === 'create' ? t('Add Leave Type') : t('Update Leave Type')}
@@ -436,11 +436,11 @@ export default function LeaveTypes() {
 
                 {/* Right Side - List */}
                 <div className="space-y-4 lg:col-span-2">
-                    <div className="rounded-lg border border-border bg-card p-4 shadow-sm dark:border-border dark:bg-muted">
+                    <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800">
                         <div className="space-y-4">
                             <div className="flex gap-2">
                                 <div className="relative flex-1">
-                                    <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 transform text-muted-foreground" />
+                                    <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 transform text-gray-400" />
                                     <Input
                                         type="text"
                                         placeholder={t('Search leave types...')}
@@ -476,23 +476,23 @@ export default function LeaveTypes() {
                         </div>
                     </div>
 
-                    <div className="overflow-hidden rounded-lg border border-border bg-card shadow-sm dark:border-border dark:bg-muted">
+                    <div className="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
                         {(leaveTypes?.data || []).length > 0 ? (
                             <>
-                                {/* <div className="border-b border-border px-6 py-4 dark:border-border">
-                                    <h3 className="text-lg font-semibold text-foreground dark:text-white">{t('Leave Types')}</h3>
-                                    <p className="mt-1 text-sm text-muted-foreground dark:text-muted-foreground">
+                                {/* <div className="border-b border-gray-200 px-6 py-4 dark:border-gray-700">
+                                    <h3 className="text-lg font-semibold text-gray-900 dark:text-white">{t('Leave Types')}</h3>
+                                    <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
                                         {t('Manage leave policies and maximum allocated days.')}
                                     </p>
                                 </div> */}
 
                                 <div className="hidden lg:block">
                                     <div className="overflow-x-auto">
-                                        <table className="min-w-full divide-y divide-border dark:divide-border">
-                                            <thead className="bg-surface-2 dark:bg-muted">
-                                                <tr className="bg-[#F0F0F1] hover:bg-[#F0F0F1] dark:border-gray-900 dark:bg-card border-t">
+                                        <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                                            <thead className="bg-gray-50 dark:bg-gray-700">
+                                                <tr className="bg-[#F0F0F1] hover:bg-[#F0F0F1] dark:border-gray-900 dark:bg-gray-900 border-t">
                                                     <th
-                                                        className="cursor-pointer px-4 py-3 text-left text-xs font-medium tracking-wider text-muted-foreground select-none dark:text-foreground dark:bg-card"
+                                                        className="cursor-pointer px-4 py-3 text-left text-xs font-medium tracking-wider text-gray-500 select-none dark:text-gray-300 dark:bg-gray-900"
                                                         onClick={() => handleSort('name')}
                                                     >
                                                         <div className="flex items-center gap-1">
@@ -508,23 +508,23 @@ export default function LeaveTypes() {
                                                             )}
                                                         </div>
                                                     </th>
-                                                    <th className="px-3 py-3 text-left text-xs font-medium tracking-wider text-muted-foreground dark:text-foreground dark:bg-card">
+                                                    <th className="px-3 py-3 text-left text-xs font-medium tracking-wider text-gray-500 dark:text-gray-300 dark:bg-gray-900">
                                                         {t('Days/Year')}
                                                     </th>
-                                                    <th className="px-3 py-3 text-left text-xs font-medium tracking-wider text-muted-foreground dark:text-foreground dark:bg-card">
+                                                    <th className="px-3 py-3 text-left text-xs font-medium tracking-wider text-gray-500 dark:text-gray-300 dark:bg-gray-900">
                                                         {t('Payment Type')}
                                                     </th>
-                                                    <th className="px-3 py-3 text-left text-xs font-medium tracking-wider text-muted-foreground dark:text-foreground dark:bg-card">
+                                                    <th className="px-3 py-3 text-left text-xs font-medium tracking-wider text-gray-500 dark:text-gray-300 dark:bg-gray-900">
                                                         {t('Status')}
                                                     </th>
-                                                    <th className="px-4 py-3 text-right text-xs font-medium tracking-wider text-muted-foreground dark:text-foreground dark:bg-card pr-[50px]">
+                                                    <th className="px-4 py-3 text-right text-xs font-medium tracking-wider text-gray-500 dark:text-gray-300 dark:bg-gray-900 pr-[50px]">
                                                         {t('Actions')}
                                                     </th>
                                                 </tr>
                                             </thead>
-                                            <tbody className="divide-y divide-border bg-card dark:divide-border dark:bg-muted">
+                                            <tbody className="divide-y divide-gray-200 bg-white dark:divide-gray-700 dark:bg-gray-800">
                                                 {leaveTypes.data.map((item: any) => (
-                                                    <tr key={item.id} className="transition-colors hover:bg-surface-2 dark:hover:bg-muted/50">
+                                                    <tr key={item.id} className="transition-colors hover:bg-gray-50 dark:hover:bg-gray-700/50">
                                                         <td className="px-4 py-4">
                                                             <div className="flex items-center">
                                                                 <div
@@ -534,11 +534,11 @@ export default function LeaveTypes() {
                                                                     <Calendar className="h-5 w-5" />
                                                                 </div>
                                                                 <div className="ml-3">
-                                                                    <div className="flex flex-row items-center gap-1.5 text-sm font-medium text-foreground dark:text-white">
+                                                                    <div className="flex flex-row items-center gap-1.5 text-sm font-medium text-gray-900 dark:text-white">
                                                                         {item.name}
                                                                     </div>
                                                                     {item.description && (
-                                                                        <div className="mt-0.5 max-w-xs text-sm text-muted-foreground dark:text-muted-foreground">
+                                                                        <div className="mt-0.5 max-w-xs text-sm text-gray-500 dark:text-gray-400">
                                                                             <div className={expandedDescriptions.has(item.id) ? '' : 'line-clamp-2'}>
                                                                                 {item.description}
                                                                             </div>
@@ -566,7 +566,7 @@ export default function LeaveTypes() {
                                                             </div>
                                                         </td>
                                                         <td className="px-3 py-4">
-                                                            <span className="inline-flex items-center font-mono font-semibold text-foreground dark:text-foreground">
+                                                            <span className="inline-flex items-center font-mono font-semibold text-gray-900 dark:text-gray-100">
                                                                 {item.max_days_per_year} {t('Days')}
                                                             </span>
                                                         </td>
@@ -599,7 +599,7 @@ export default function LeaveTypes() {
                                                                         variant="ghost"
                                                                         size="sm"
                                                                         onClick={() => handleAction('edit', item)}
-                                                                        className="h-8 w-8 p-0 text-muted-foreground"
+                                                                        className="h-8 w-8 p-0 text-gray-500"
                                                                         title={t('Edit Type')}
                                                                     >
                                                                         <Edit className="h-4 w-4" />
@@ -610,7 +610,7 @@ export default function LeaveTypes() {
                                                                         variant="ghost"
                                                                         size="sm"
                                                                         onClick={() => handleAction('toggle-status', item)}
-                                                                        className="h-8 w-8 p-0 text-muted-foreground"
+                                                                        className="h-8 w-8 p-0 text-gray-500"
                                                                         title={item.status === 'active' ? t('Deactivate') : t('Activate')}
                                                                     >
                                                                         <Lock className="h-4 w-4" />
@@ -621,7 +621,7 @@ export default function LeaveTypes() {
                                                                         variant="ghost"
                                                                         size="sm"
                                                                         onClick={() => handleAction('delete', item)}
-                                                                        className="h-8 w-8 p-0 text-muted-foreground"
+                                                                        className="h-8 w-8 p-0 text-gray-500"
                                                                         title={t('Delete Type')}
                                                                     >
                                                                         <Trash2 className="h-4 w-4" />
@@ -641,7 +641,7 @@ export default function LeaveTypes() {
                                     {leaveTypes.data.map((item: any) => (
                                         <div
                                             key={item.id}
-                                            className="rounded-lg border border-border bg-card p-4 shadow-sm dark:border-border dark:bg-muted"
+                                            className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800"
                                         >
                                             <div className="mb-3 flex items-start justify-between">
                                                 <div className="flex gap-3">
@@ -652,11 +652,11 @@ export default function LeaveTypes() {
                                                         <Calendar className="h-5 w-5" />
                                                     </div>
                                                     <div>
-                                                        <h4 className="flex items-center gap-1.5 text-sm font-semibold text-foreground dark:text-white">
+                                                        <h4 className="flex items-center gap-1.5 text-sm font-semibold text-gray-900 dark:text-white">
                                                             {item.name}
                                                         </h4>
                                                         {item.description && (
-                                                            <p className="mt-1 line-clamp-2 text-sm text-muted-foreground dark:text-muted-foreground">
+                                                            <p className="mt-1 line-clamp-2 text-sm text-gray-500 dark:text-gray-400">
                                                                 {item.description}
                                                             </p>
                                                         )}
@@ -668,7 +668,7 @@ export default function LeaveTypes() {
                                                             variant="ghost"
                                                             size="sm"
                                                             onClick={() => handleAction('edit', item)}
-                                                            className="h-8 w-8 p-0 text-muted-foreground"
+                                                            className="h-8 w-8 p-0 text-gray-500"
                                                         >
                                                             <Edit className="h-4 w-4" />
                                                         </Button>
@@ -678,7 +678,7 @@ export default function LeaveTypes() {
                                                             variant="ghost"
                                                             size="sm"
                                                             onClick={() => handleAction('toggle-status', item)}
-                                                            className="h-8 w-8 p-0 text-muted-foreground"
+                                                            className="h-8 w-8 p-0 text-gray-500"
                                                         >
                                                             <Lock className="h-4 w-4" />
                                                         </Button>
@@ -688,7 +688,7 @@ export default function LeaveTypes() {
                                                             variant="ghost"
                                                             size="sm"
                                                             onClick={() => handleAction('delete', item)}
-                                                            className="h-8 w-8 p-0 text-muted-foreground"
+                                                            className="h-8 w-8 p-0 text-gray-500"
                                                         >
                                                             <Trash2 className="h-4 w-4" />
                                                         </Button>
@@ -696,15 +696,15 @@ export default function LeaveTypes() {
                                                 </div>
                                             </div>
 
-                                            <div className="mt-3 grid grid-cols-2 gap-4 border-t border-border pt-3 dark:border-border">
+                                            <div className="mt-3 grid grid-cols-2 gap-4 border-t border-gray-100 pt-3 dark:border-gray-700">
                                                 <div>
-                                                    <p className="mb-1 text-xs text-muted-foreground dark:text-muted-foreground">{t('Days/Year')}</p>
-                                                    <span className="font-mono text-xs font-medium text-foreground dark:text-foreground">
+                                                    <p className="mb-1 text-xs text-gray-500 dark:text-gray-400">{t('Days/Year')}</p>
+                                                    <span className="font-mono text-xs font-medium text-gray-900 dark:text-gray-100">
                                                         {item.max_days_per_year} {t('Days')}
                                                     </span>
                                                 </div>
                                                 <div>
-                                                    <p className="mb-1 text-xs text-muted-foreground dark:text-muted-foreground">{t('Payment Type')}</p>
+                                                    <p className="mb-1 text-xs text-gray-500 dark:text-gray-400">{t('Payment Type')}</p>
                                                     <span
                                                         className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${
                                                             item.is_paid
@@ -724,7 +724,7 @@ export default function LeaveTypes() {
                                                     </span>
                                                 </div>
                                                 <div className="col-span-2">
-                                                    <p className="mb-1 text-xs text-muted-foreground dark:text-muted-foreground">{t('Status')}</p>
+                                                    <p className="mb-1 text-xs text-gray-500 dark:text-gray-400">{t('Status')}</p>
                                                     <span
                                                         className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${
                                                             item.status === 'active'
@@ -741,7 +741,7 @@ export default function LeaveTypes() {
                                 </div>
 
                                 {leaveTypes?.total > (leaveTypes?.per_page || 10) && (
-                                    <div className="border-t border-border dark:border-border">
+                                    <div className="border-t border-gray-200 dark:border-gray-700">
                                         <Pagination
                                             from={leaveTypes?.from || 0}
                                             to={leaveTypes?.to || 0}
@@ -768,17 +768,17 @@ export default function LeaveTypes() {
                             </>
                         ) : (
                             <div className="p-12 text-center">
-                                <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-muted dark:bg-muted">
-                                    <Calendar className="h-8 w-8 text-muted-foreground" />
+                                <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-gray-100 dark:bg-gray-700">
+                                    <Calendar className="h-8 w-8 text-gray-400" />
                                 </div>
-                                <h3 className="mb-2 text-lg font-medium text-foreground dark:text-white">{t('No leave types found')}</h3>
-                                <p className="mx-auto mb-6 max-w-sm text-muted-foreground dark:text-muted-foreground">
+                                <h3 className="mb-2 text-lg font-medium text-gray-900 dark:text-white">{t('No leave types found')}</h3>
+                                <p className="mx-auto mb-6 max-w-sm text-gray-500 dark:text-gray-400">
                                     {hasActiveFilters()
                                         ? t('No leave types match your search criteria. Try adjusting your filters.')
                                         : t('Create leave types to start managing your employee time off.')}
                                 </p>
                                 {!hasActiveFilters() && canCreate && (
-                                    <p className="text-sm text-muted-foreground dark:text-muted-foreground">
+                                    <p className="text-sm text-gray-500 dark:text-gray-400">
                                         {t('Use the form on the left to add your first leave type.')}
                                     </p>
                                 )}

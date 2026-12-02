@@ -174,19 +174,19 @@ export default function EditJobPosting() {
                 <div className="flex items-center gap-2 shrink-0">
                   <div className={`h-8 w-8 rounded-full flex items-center justify-center text-sm font-semibold border-2 transition-colors ${hasErr ? 'bg-red-50 border-red-500 text-red-600' :
                     done ? 'bg-primary border-primary text-white' :
-                      active ? 'border-primary text-primary bg-card dark:bg-card' :
-                        'border-border dark:border-border text-muted-foreground bg-card dark:bg-card'
+                      active ? 'border-primary text-primary bg-white dark:bg-gray-900' :
+                        'border-gray-300 dark:border-gray-600 text-gray-400 bg-white dark:bg-gray-900'
                     }`}>
                     {done && !hasErr ? <Check className="h-4 w-4" /> : i + 1}
                   </div>
                   <span className={`text-sm font-medium hidden sm:block ${hasErr ? 'text-red-600' :
                     active ? 'text-primary font-semibold' :
-                      done ? 'text-foreground dark:text-foreground' :
-                        'text-muted-foreground dark:text-muted-foreground'
+                      done ? 'text-gray-700 dark:text-gray-300' :
+                        'text-gray-400 dark:text-gray-500'
                     }`}>{s.label}</span>
                 </div>
                 {i < STEPS.length - 1 && (
-                  <div className={`flex-1 h-px mx-3 transition-colors ${done && !hasErr ? 'bg-primary' : 'bg-muted dark:bg-muted'}`} />
+                  <div className={`flex-1 h-px mx-3 transition-colors ${done && !hasErr ? 'bg-primary' : 'bg-gray-200 dark:bg-gray-700'}`} />
                 )}
               </div>
             );
@@ -197,7 +197,7 @@ export default function EditJobPosting() {
         {currentStep === 0 && (
           <Card>
             <CardHeader>
-              <CardTitle className="text-lg font-semibold text-foreground dark:text-foreground">{t('Basic Information')}</CardTitle>
+              <CardTitle className="text-lg font-semibold text-gray-900 dark:text-gray-100">{t('Basic Information')}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -421,7 +421,7 @@ export default function EditJobPosting() {
         {currentStep === 1 && (
           <Card>
             <CardHeader>
-              <CardTitle className="text-lg font-semibold text-foreground dark:text-foreground">{t('Experience & Salary')}</CardTitle>
+              <CardTitle className="text-lg font-semibold text-gray-900 dark:text-gray-100">{t('Experience & Salary')}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -498,7 +498,7 @@ export default function EditJobPosting() {
           <>
             <Card>
               <CardHeader>
-                <CardTitle className="text-lg font-semibold text-foreground dark:text-foreground">{t('Job Details')}</CardTitle>
+                <CardTitle className="text-lg font-semibold text-gray-900 dark:text-gray-100">{t('Job Details')}</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div>
@@ -539,7 +539,7 @@ export default function EditJobPosting() {
             {customQuestions && customQuestions.length > 0 && (
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-lg font-semibold text-foreground dark:text-foreground">{t('Custom Questions')}</CardTitle>
+                  <CardTitle className="text-lg font-semibold text-gray-900 dark:text-gray-100">{t('Custom Questions')}</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   {customQuestions.map((question: any) => (
@@ -568,7 +568,7 @@ export default function EditJobPosting() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-lg font-semibold text-foreground dark:text-foreground">{t('Need to Ask?')}</CardTitle>
+                  <CardTitle className="text-lg font-semibold text-gray-900 dark:text-gray-100">{t('Need to Ask?')}</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   {[
@@ -595,7 +595,7 @@ export default function EditJobPosting() {
 
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-lg font-semibold text-foreground dark:text-foreground">{t('Need to Show Option?')}</CardTitle>
+                  <CardTitle className="text-lg font-semibold text-gray-900 dark:text-gray-100">{t('Need to Show Option?')}</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   {[

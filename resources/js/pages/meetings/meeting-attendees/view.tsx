@@ -12,7 +12,7 @@ export default function View({ attendee }: ViewMeetingAttendeeProps) {
             case 'Declined': return 'bg-red-50 text-red-700 ring-1 ring-inset ring-red-600/10';
             case 'Tentative': return 'bg-yellow-50 text-yellow-800 ring-1 ring-inset ring-yellow-600/20';
             case 'Pending': return 'bg-orange-50 text-orange-700 ring-1 ring-inset ring-orange-600/20';
-            default: return 'bg-surface-2 text-muted-foreground ring-1 ring-inset ring-gray-500/10';
+            default: return 'bg-gray-50 text-gray-600 ring-1 ring-inset ring-gray-500/10';
         }
     };
     const getRsvpIcon = (status: string) => {
@@ -29,7 +29,7 @@ export default function View({ attendee }: ViewMeetingAttendeeProps) {
             case 'Late': return 'bg-yellow-50 text-yellow-800 ring-1 ring-inset ring-yellow-600/20';
             case 'Left Early': return 'bg-orange-50 text-orange-700 ring-1 ring-inset ring-orange-600/20';
             case 'Not Attended': return 'bg-red-50 text-red-700 ring-1 ring-inset ring-red-600/10';
-            default: return 'bg-surface-2 text-muted-foreground ring-1 ring-inset ring-gray-500/10';
+            default: return 'bg-gray-50 text-gray-600 ring-1 ring-inset ring-gray-500/10';
         }
     };
     return (
@@ -45,14 +45,14 @@ export default function View({ attendee }: ViewMeetingAttendeeProps) {
             <div className="px-6 py-4 pb-6 space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <User className="h-4 w-4" />
                             {t('Attendee')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">{attendee.user?.name || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900">{attendee.user?.name || '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Attendance Type')}
                         </label>
@@ -65,28 +65,28 @@ export default function View({ attendee }: ViewMeetingAttendeeProps) {
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <CalendarDays className="h-4 w-4" />
                             {t('Meeting')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">{attendee.meeting?.title || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900">{attendee.meeting?.title || '-'}</p>
                         {attendee.meeting?.meeting_date && (
-                            <p className="text-xs text-muted-foreground">{window.appSettings?.formatDateTimeSimple(attendee.meeting.meeting_date, false) || attendee.meeting.meeting_date}</p>
+                            <p className="text-xs text-gray-500">{window.appSettings?.formatDateTimeSimple(attendee.meeting.meeting_date, false) || attendee.meeting.meeting_date}</p>
                         )}
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <Clock className="h-4 w-4" />
                             {t('RSVP Date')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">
+                        <p className="mt-1 text-sm font-medium text-gray-900">
                             {attendee.rsvp_date ? (window.appSettings?.formatDateTimeSimple(attendee.rsvp_date, false) || attendee.rsvp_date) : '-'}
                         </p>
                     </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <CheckCircle className="h-4 w-4" />
                             {t('RSVP Status')}
                         </label>
@@ -97,7 +97,7 @@ export default function View({ attendee }: ViewMeetingAttendeeProps) {
                         </p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <Users className="h-4 w-4" />
                             {t('Attendance')}
                         </label>
@@ -110,11 +110,11 @@ export default function View({ attendee }: ViewMeetingAttendeeProps) {
                 </div>
                 {attendee.decline_reason && (
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Decline Reason')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">{attendee.decline_reason}</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900">{attendee.decline_reason}</p>
                     </div>
                 )}
             </div>

@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
 import { useBrand } from '@/contexts/BrandContext';
-import { applyThemeColor } from '@/lib/theme-color';
 import { THEME_COLORS } from '@/hooks/use-appearance';
 
 export function useBrandTheme() {
@@ -10,10 +9,11 @@ export function useBrandTheme() {
     // Apply theme color
     const color = themeColor === 'custom' ? customColor : THEME_COLORS[themeColor as keyof typeof THEME_COLORS];
     if (color) {
-      const isDark = document.documentElement.classList.contains('dark');
-      applyThemeColor(themeColor, color, isDark);
+      document.documentElement.style.setProperty('--theme-color', color);
+      document.documentElement.style.setProperty('--primary', color);
+      document.documentElement.style.setProperty('--chart-1', color);
     }
-  }, [themeColor, customColor, themeMode]);
+  }, [themeColor, customColor]);
 
   useEffect(() => {
     // Apply theme mode

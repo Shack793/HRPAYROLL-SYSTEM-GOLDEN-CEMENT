@@ -17,7 +17,6 @@ import { ArrowLeft, Edit, Trash2, RefreshCw, Plus, CalendarDays, Clock, MapPin, 
 import { getImagePath } from '@/utils/helpers';
 import { useInitials } from '@/hooks/use-initials';
 import UserInitials from '@/components/user-initials';
-import AvatarImg from '@/components/avatar-img';
 
 export default function MeetingShow() {
     const { t } = useTranslation();
@@ -283,10 +282,10 @@ export default function MeetingShow() {
         'Completed': 'bg-green-50 text-green-700 ring-green-700/10',
         'Cancelled': 'bg-red-50 text-red-700 ring-red-700/10',
     };
-    const statusBadge = (s: string) => statusConfig[s] ?? 'bg-surface-2 text-muted-foreground ring-gray-500/10';
-    const rsvpBadge = (s: string) => ({ 'Accepted': 'bg-green-50 text-green-700 ring-green-600/20', 'Declined': 'bg-red-50 text-red-700 ring-red-600/10', 'Tentative': 'bg-yellow-50 text-yellow-800 ring-yellow-600/20', 'Pending': 'bg-orange-50 text-orange-700 ring-orange-600/20' }[s] ?? 'bg-surface-2 text-muted-foreground ring-gray-500/10');
-    const attendanceBadge = (s: string) => ({ 'Present': 'bg-green-50 text-green-700 ring-green-600/20', 'Late': 'bg-yellow-50 text-yellow-800 ring-yellow-600/20', 'Left Early': 'bg-orange-50 text-orange-700 ring-orange-600/20', 'Not Attended': 'bg-red-50 text-red-700 ring-red-600/10' }[s] ?? 'bg-surface-2 text-muted-foreground ring-gray-500/10');
-    const minuteTypeBadge = (s: string) => ({ 'Discussion': 'bg-blue-50 text-blue-700 ring-blue-600/20', 'Decision': 'bg-green-50 text-green-700 ring-green-600/20', 'Action Item': 'bg-orange-50 text-orange-700 ring-orange-600/20', 'Note': 'bg-yellow-50 text-yellow-800 ring-yellow-600/20' }[s] ?? 'bg-surface-2 text-muted-foreground ring-gray-500/10');
+    const statusBadge = (s: string) => statusConfig[s] ?? 'bg-gray-50 text-gray-600 ring-gray-500/10';
+    const rsvpBadge = (s: string) => ({ 'Accepted': 'bg-green-50 text-green-700 ring-green-600/20', 'Declined': 'bg-red-50 text-red-700 ring-red-600/10', 'Tentative': 'bg-yellow-50 text-yellow-800 ring-yellow-600/20', 'Pending': 'bg-orange-50 text-orange-700 ring-orange-600/20' }[s] ?? 'bg-gray-50 text-gray-600 ring-gray-500/10');
+    const attendanceBadge = (s: string) => ({ 'Present': 'bg-green-50 text-green-700 ring-green-600/20', 'Late': 'bg-yellow-50 text-yellow-800 ring-yellow-600/20', 'Left Early': 'bg-orange-50 text-orange-700 ring-orange-600/20', 'Not Attended': 'bg-red-50 text-red-700 ring-red-600/10' }[s] ?? 'bg-gray-50 text-gray-600 ring-gray-500/10');
+    const minuteTypeBadge = (s: string) => ({ 'Discussion': 'bg-blue-50 text-blue-700 ring-blue-600/20', 'Decision': 'bg-green-50 text-green-700 ring-green-600/20', 'Action Item': 'bg-orange-50 text-orange-700 ring-orange-600/20', 'Note': 'bg-yellow-50 text-yellow-800 ring-yellow-600/20' }[s] ?? 'bg-gray-50 text-gray-600 ring-gray-500/10');
 
     const employeeOptions = (employees || []).map((e: any) => ({ value: e.id.toString(), label: e.name }));
     const typeOptions = (meetingTypes || []).map((m: any) => ({ value: m.id.toString(), label: m.name }));
@@ -305,85 +304,85 @@ export default function MeetingShow() {
     // ── Details card ──────────────────────────────────────────────────────────
 
     const detailsCard = (
-        <div className="bg-card dark:bg-card rounded-lg border border-border dark:border-border shadow-sm p-5">
+        <div className="bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm p-5">
             <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-5">
                 <div>
-                    <h2 className="text-base font-semibold text-foreground dark:text-white">{meeting.title}</h2>
-                    {meeting.description && <p className="text-sm text-muted-foreground dark:text-muted-foreground mt-0.5">{meeting.description}</p>}
+                    <h2 className="text-base font-semibold text-gray-900 dark:text-white">{meeting.title}</h2>
+                    {meeting.description && <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">{meeting.description}</p>}
                 </div>
                 <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${statusBadge(meeting.status)}`}>{t(meeting.status)}</span>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
                 <div>
-                    <p className="text-xs text-muted-foreground dark:text-muted-foreground mb-0.5">{t('Date')}</p>
-                    <p className="text-sm font-medium text-foreground dark:text-white flex items-center gap-1.5">
-                        <CalendarDays className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                    <p className="text-xs text-gray-500 dark:text-gray-400 mb-0.5">{t('Date')}</p>
+                    <p className="text-sm font-medium text-gray-900 dark:text-white flex items-center gap-1.5">
+                        <CalendarDays className="h-3.5 w-3.5 text-gray-400 shrink-0" />
                         {meeting.meeting_date ? window.appSettings?.formatDateTimeSimple(meeting.meeting_date, false) : '-'}
                     </p>
                 </div>
                 <div>
-                    <p className="text-xs text-muted-foreground dark:text-muted-foreground mb-0.5">{t('Time')}</p>
-                    <p className="text-sm font-medium text-foreground dark:text-white flex items-center gap-1.5">
-                        <Clock className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                    <p className="text-xs text-gray-500 dark:text-gray-400 mb-0.5">{t('Time')}</p>
+                    <p className="text-sm font-medium text-gray-900 dark:text-white flex items-center gap-1.5">
+                        <Clock className="h-3.5 w-3.5 text-gray-400 shrink-0" />
                         {meeting.start_time && meeting.end_time
                             ? `${window.appSettings?.formatTime(meeting.start_time)} – ${window.appSettings?.formatTime(meeting.end_time)}`
                             : '-'}
-                        {meeting.duration && <span className="text-muted-foreground text-xs">({meeting.duration}m)</span>}
+                        {meeting.duration && <span className="text-gray-400 text-xs">({meeting.duration}m)</span>}
                     </p>
                 </div>
                 <div>
-                    <p className="text-xs text-muted-foreground dark:text-muted-foreground mb-0.5">{t('Room')}</p>
-                    <p className="text-sm font-medium text-foreground dark:text-white flex items-center gap-1.5">
-                        <MapPin className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                    <p className="text-xs text-gray-500 dark:text-gray-400 mb-0.5">{t('Room')}</p>
+                    <p className="text-sm font-medium text-gray-900 dark:text-white flex items-center gap-1.5">
+                        <MapPin className="h-3.5 w-3.5 text-gray-400 shrink-0" />
                         {meeting.room?.name || t('No location')}
                     </p>
                 </div>
                 <div>
-                    <p className="text-xs text-muted-foreground dark:text-muted-foreground mb-0.5">{t('Type')}</p>
-                    <p className="text-sm font-medium text-foreground dark:text-white flex items-center gap-1.5">
-                        <FileText className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                    <p className="text-xs text-gray-500 dark:text-gray-400 mb-0.5">{t('Type')}</p>
+                    <p className="text-sm font-medium text-gray-900 dark:text-white flex items-center gap-1.5">
+                        <FileText className="h-3.5 w-3.5 text-gray-400 shrink-0" />
                         {meeting.type?.name || '-'}
                     </p>
                 </div>
                 <div>
-                    <p className="text-xs text-muted-foreground dark:text-muted-foreground mb-0.5">{t('Organizer')}</p>
+                    <p className="text-xs text-gray-500 dark:text-gray-400 mb-0.5">{t('Organizer')}</p>
                     <div className="flex items-center gap-1.5">
                         {meeting.organizer?.avatar ? (
-                            <AvatarImg src={meeting.organizer.avatar} alt={meeting.organizer.name} className="h-8 w-8 rounded-full object-cover shrink-0" />
+                            <img src={meeting.organizer.avatar} alt={meeting.organizer.name} className="h-8 w-8 rounded-full object-cover shrink-0" onError={(e) => { (e.target as HTMLImageElement).src = getImagePath('avatars/avatar.png'); }} />
                         ) : (
                             <UserInitials name={meeting.organizer?.name || ''} />
                         )}
                         <div>
-                            <p className="text-sm font-medium text-foreground dark:text-white">{meeting.organizer?.name || '-'}</p>
-                            <p className="text-sm text-muted-foreground dark:text-white">{meeting.organizer?.email || '-'}</p>
+                            <p className="text-sm font-medium text-gray-900 dark:text-white">{meeting.organizer?.name || '-'}</p>
+                            <p className="text-sm text-gray-500 dark:text-white">{meeting.organizer?.email || '-'}</p>
                         </div>
                     </div>
                 </div>
                 <div>
-                    <p className="text-xs text-muted-foreground dark:text-muted-foreground mb-0.5">{t('Recurrence')}</p>
-                    <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${meeting.recurrence === 'None' ? 'bg-surface-2 text-muted-foreground ring-gray-500/10' : 'bg-purple-50 text-purple-700 ring-purple-700/10'}`}>
+                    <p className="text-xs text-gray-500 dark:text-gray-400 mb-0.5">{t('Recurrence')}</p>
+                    <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${meeting.recurrence === 'None' ? 'bg-gray-50 text-gray-600 ring-gray-500/10' : 'bg-purple-50 text-purple-700 ring-purple-700/10'}`}>
                         {t(meeting.recurrence) || '-'}
                     </span>
                 </div>
                 <div>
-                    <p className="text-xs text-muted-foreground dark:text-muted-foreground mb-0.5">{t('Attendees')}</p>
-                    <p className="text-sm font-medium text-foreground dark:text-white flex items-center gap-1.5">
-                        <Users className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                    <p className="text-xs text-gray-500 dark:text-gray-400 mb-0.5">{t('Attendees')}</p>
+                    <p className="text-sm font-medium text-gray-900 dark:text-white flex items-center gap-1.5">
+                        <Users className="h-3.5 w-3.5 text-gray-400 shrink-0" />
                         {meeting.attendees_count ?? meetingAttendees?.total ?? 0}
                     </p>
                 </div>
                 <div>
-                    <p className="text-xs text-muted-foreground dark:text-muted-foreground mb-0.5">{t('Minutes')}</p>
-                    <p className="text-sm font-medium text-foreground dark:text-white flex items-center gap-1.5">
-                        <FileText className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                    <p className="text-xs text-gray-500 dark:text-gray-400 mb-0.5">{t('Minutes')}</p>
+                    <p className="text-sm font-medium text-gray-900 dark:text-white flex items-center gap-1.5">
+                        <FileText className="h-3.5 w-3.5 text-gray-400 shrink-0" />
                         {meeting.minutes_count ?? meetingMinutes?.total ?? 0}
                     </p>
                 </div>
             </div>
             {meeting.agenda && (
-                <div className="mt-4 pt-4 border-t border-border dark:border-border">
-                    <p className="text-xs text-muted-foreground dark:text-muted-foreground mb-1">{t('Agenda')}</p>
-                    <p className="text-sm text-foreground dark:text-foreground whitespace-pre-line">{meeting.agenda}</p>
+                <div className="mt-4 pt-4 border-t border-gray-100 dark:border-gray-800">
+                    <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">{t('Agenda')}</p>
+                    <p className="text-sm text-gray-700 dark:text-gray-300 whitespace-pre-line">{meeting.agenda}</p>
                 </div>
             )}
         </div>
@@ -399,7 +398,7 @@ export default function MeetingShow() {
                 <div className="flex items-center gap-3">
                     <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-white overflow-hidden shrink-0">
                         {row.user?.avatar
-                            ? <AvatarImg src={row.user.avatar} alt={row.user?.name} className="h-full w-full object-cover" />
+                            ? <img src={row.user.avatar} alt={row.user?.name} className="h-full w-full object-cover" onError={(e) => { (e.target as HTMLImageElement).src = getImagePath('avatars/avatar.png'); }} />
                             : <span className="text-sm font-semibold">{getInitials(row.user?.name || '')}</span>}
                     </div>
                     <div>
@@ -460,8 +459,8 @@ export default function MeetingShow() {
             <div className="p-4 bg-primary/10 rounded-full mb-4">
                 <Users className="h-8 w-8 text-primary" />
             </div>
-            <h3 className="text-base font-semibold text-foreground dark:text-white mb-1">{t('No attendees yet')}</h3>
-            <p className="text-sm text-muted-foreground dark:text-muted-foreground mb-5 max-w-xs">{t('Add attendees to track who is invited, their RSVP status, and attendance.')}</p>
+            <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-1">{t('No attendees yet')}</h3>
+            <p className="text-sm text-gray-500 dark:text-gray-400 mb-5 max-w-xs">{t('Add attendees to track who is invited, their RSVP status, and attendance.')}</p>
             {hasPermission(permissions, 'create-meeting-attendees') && (
                 <Button size="sm" onClick={() => { setCurrentAttendee(null); setAttendeeFormMode('create'); setIsAttendeeFormOpen(true); }}>
                     <Plus className="h-4 w-4 mr-1" />{t('Add First Attendee')}
@@ -473,7 +472,7 @@ export default function MeetingShow() {
     const attendeesTab = (
         <>
             {(!meetingAttendees?.data?.length) ? attendeesPlaceholder : (<>
-            <div className="bg-card dark:bg-card shadow mb-0 border-b border-border dark:border-border">
+            <div className="bg-white dark:bg-gray-900 shadow mb-0 border-b border-gray-200 dark:border-gray-700">
                 <SearchAndFilterBar
                     searchTerm={attendeeSearch}
                     onSearchChange={setAttendeeSearch}
@@ -540,7 +539,7 @@ export default function MeetingShow() {
                 <div className="flex items-center gap-3">
                     <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-white overflow-hidden shrink-0">
                         {row.recorder?.avatar
-                            ? <AvatarImg src={row.recorder.avatar} alt={row.recorder?.name} className="h-full w-full object-cover" />
+                            ? <img src={row.recorder.avatar} alt={row.recorder?.name} className="h-full w-full object-cover" onError={(e) => { (e.target as HTMLImageElement).src = getImagePath('avatars/avatar.png'); }} />
                             : <span className="text-sm font-semibold">{getInitials(row.recorder?.name || '')}</span>}
                     </div>
                     <div>
@@ -582,8 +581,8 @@ export default function MeetingShow() {
             <div className="p-4 bg-primary/10 rounded-full mb-4">
                 <FileText className="h-8 w-8 text-primary" />
             </div>
-            <h3 className="text-base font-semibold text-foreground dark:text-white mb-1">{t('No minutes recorded yet')}</h3>
-            <p className="text-sm text-muted-foreground dark:text-muted-foreground mb-5 max-w-xs">{t('Record meeting minutes to capture discussions, decisions, action items, and notes.')}</p>
+            <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-1">{t('No minutes recorded yet')}</h3>
+            <p className="text-sm text-gray-500 dark:text-gray-400 mb-5 max-w-xs">{t('Record meeting minutes to capture discussions, decisions, action items, and notes.')}</p>
             {hasPermission(permissions, 'create-meeting-minutes') && (
                 <Button size="sm" onClick={() => { setCurrentMinute(null); setMinuteFormMode('create'); setIsMinuteFormOpen(true); }}>
                     <Plus className="h-4 w-4 mr-1" />{t('Record First Minute')}
@@ -595,7 +594,7 @@ export default function MeetingShow() {
     const minutesTab = (
         <>
             {(!meetingMinutes?.data?.length) ? minutesPlaceholder : (<>
-            <div className="bg-card dark:bg-card rounded-lg shadow mb-0 border-b border-border dark:border-border">
+            <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-0 border-b border-gray-200 dark:border-gray-700">
                 <SearchAndFilterBar
                     searchTerm={minuteSearch}
                     onSearchChange={setMinuteSearch}
@@ -652,10 +651,10 @@ export default function MeetingShow() {
 
                 {/* ── Tabs card ── */}
                 {(canManageAttendees || canManageMinutes) &&
-                    <div className="bg-card dark:bg-card rounded-lg border border-border dark:border-border shadow-sm overflow-hidden">
+                    <div className="bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm overflow-hidden">
 
                         {/* Tab bar + add button */}
-                        <div className="flex flex-wrap items-center justify-between border-b border-border dark:border-border px-0">
+                        <div className="flex flex-wrap items-center justify-between border-b border-gray-200 dark:border-gray-700 px-0">
                             <div className="flex overflow-x-auto">
                                 {tabs.map((tab) => (
                                     <button
@@ -663,7 +662,7 @@ export default function MeetingShow() {
                                         onClick={() => setActiveTab(tab.key as any)}
                                         className={`px-5 py-3 text-sm font-medium border-b-2 transition-colors cursor-pointer whitespace-nowrap ${activeTab === tab.key
                                                 ? 'border-primary text-primary'
-                                                : 'border-transparent text-muted-foreground dark:text-muted-foreground hover:text-foreground dark:hover:text-foreground'
+                                                : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
                                             }`}
                                     >
                                         {tab.label}

@@ -154,7 +154,7 @@ export function ChatGptModal({
     >
       <div className="fixed inset-0 bg-black/30" />
       <div
-        className="bg-card dark:bg-muted rounded-lg shadow-xl max-w-2xl w-full mx-4 border relative"
+        className="bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-2xl w-full mx-4 border relative"
         style={{ zIndex: 100000 }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -165,7 +165,7 @@ export function ChatGptModal({
           </h2>
           <button
             onClick={handleClose}
-            className="p-1 hover:bg-muted dark:hover:bg-muted rounded-full transition-colors cursor-pointer"
+            className="p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-full transition-colors cursor-pointer"
           >
             <X className="h-5 w-5" />
           </button>

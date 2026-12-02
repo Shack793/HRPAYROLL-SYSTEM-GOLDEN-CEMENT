@@ -216,7 +216,7 @@ export function Repeater({
   return (
     <div className={cn('space-y-4', className)}>
       {items.length === 0 && (
-        <div className="text-center py-8 text-muted-foreground dark:text-muted-foreground border-2 border-dashed border-border dark:border-border rounded-lg">
+        <div className="text-center py-8 text-gray-500 dark:text-gray-400 border-2 border-dashed border-gray-200 dark:border-gray-700 rounded-lg">
           {emptyMessage}
         </div>
       )}
@@ -225,7 +225,7 @@ export function Repeater({
         <div
           key={index}
           className={cn(
-            'relative border rounded-lg p-4 space-y-4 bg-card dark:bg-muted dark:border-border',
+            'relative border rounded-lg p-4 space-y-4 bg-white dark:bg-gray-800 dark:border-gray-700',
             itemClassName
           )}
         >
@@ -233,12 +233,12 @@ export function Repeater({
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               {allowReorder && (
-                <div className="cursor-move text-muted-foreground">
+                <div className="cursor-move text-gray-400">
                   <GripVertical className="h-4 w-4" />
                 </div>
               )}
               {showItemNumbers && (
-                <span className="text-sm font-medium text-muted-foreground dark:text-foreground">
+                <span className="text-sm font-medium text-gray-600 dark:text-gray-300">
                   Item #{index + 1}
                 </span>
               )}
@@ -250,7 +250,7 @@ export function Repeater({
                 variant="outline"
                 size="sm"
                 onClick={() => removeItem(index)}
-                className="text-red-600 hover:text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:text-red-300 dark:hover:bg-red-900/20 dark:border-border"
+                className="text-red-600 hover:text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:text-red-300 dark:hover:bg-red-900/20 dark:border-gray-600"
               >
                 <Trash2 className="h-4 w-4 mr-1" />
                 {removeButtonText}
@@ -262,7 +262,7 @@ export function Repeater({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {fields.map((field) => (
               <div key={field.name} className="space-y-2">
-                <Label htmlFor={`${field.name}_${index}`} className="text-sm font-medium dark:text-foreground">
+                <Label htmlFor={`${field.name}_${index}`} className="text-sm font-medium dark:text-gray-200">
                   {field.label}
                   {field.required && <span className="text-red-500 dark:text-red-400 ml-1">*</span>}
                 </Label>
@@ -284,7 +284,7 @@ export function Repeater({
           type="button"
           variant="outline"
           onClick={addItem}
-          className="w-full border-dashed border-2 hover:border-primary hover:bg-primary/5 dark:border-border dark:hover:border-primary dark:text-foreground"
+          className="w-full border-dashed border-2 hover:border-primary hover:bg-primary/5 dark:border-gray-700 dark:hover:border-primary dark:text-gray-200"
         >
           <Plus className="h-4 w-4 mr-2" />
           {addButtonText}
@@ -293,8 +293,8 @@ export function Repeater({
 
       {/* Items Count */}
       {items.length > 0 && (
-        <div className="text-sm text-muted-foreground dark:text-muted-foreground text-center">
-          {items.length} of {maxItems === -1 ? <span className="text-lg font-medium dark:text-foreground">∞</span> : maxItems} items
+        <div className="text-sm text-gray-500 dark:text-gray-400 text-center">
+          {items.length} of {maxItems === -1 ? <span className="text-lg font-medium dark:text-gray-300">∞</span> : maxItems} items
           {minItems > 0 && ` (minimum ${minItems} required)`}
         </div>
       )}

@@ -85,10 +85,10 @@ export default function InterviewKanban() {
     {
       id: 'Cancelled',
       title: t('Cancelled'),
-      dotColor: 'bg-muted-foreground',
-      headerBg: 'bg-muted-foreground/10 text-foreground dark:text-muted-foreground dark:bg-card/40 border-border dark:border-border',
-      badgeBg: 'bg-surface-2 text-foreground dark:bg-card/50 dark:text-foreground border border-border/80 shadow-2xs',
-      colBg: 'bg-surface-2/50 dark:bg-card/20 border-border dark:border-border'
+      dotColor: 'bg-slate-500',
+      headerBg: 'bg-slate-500/10 text-slate-700 dark:text-slate-400 dark:bg-slate-900/40 border-slate-200 dark:border-slate-800',
+      badgeBg: 'bg-slate-50 text-slate-700 dark:bg-slate-900/50 dark:text-slate-300 border border-slate-200/80 shadow-2xs',
+      colBg: 'bg-slate-50/50 dark:bg-slate-950/20 border-slate-300 dark:border-slate-700'
     },
     {
       id: 'No-show',
@@ -459,7 +459,7 @@ export default function InterviewKanban() {
       breadcrumbs={breadcrumbs}
     >
       {/* Search and Filters Header */}
-      <div className="mb-6 bg-card dark:bg-muted rounded-xl shadow-sm border">
+      <div className="mb-6 bg-white dark:bg-gray-800 rounded-xl shadow-sm border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -506,19 +506,19 @@ export default function InterviewKanban() {
         emptyPlaceholderText={t('Drop tasks here')}
         renderCard={(interview, index, snapshotDrag) => (
           <div
-            className={`bg-card dark:bg-muted rounded-xl border border-border/80 dark:border-border/80 p-3 shadow-sm ${
+            className={`bg-white dark:bg-gray-800 rounded-xl border border-gray-200/80 dark:border-gray-700/80 p-3 shadow-sm ${
               snapshotDrag.isDragging ? 'shadow-2xl ring-2 ring-primary scale-[1.02] rotate-1 z-50' : ''
             }`}
           >
             {/* Candidate Header */}
-            <div className="flex items-start justify-between gap-2 mb-2 border-b border-border dark:border-border/60 pb-2">
+            <div className="flex items-start justify-between gap-2 mb-2 border-b border-gray-200 dark:border-gray-700/60 pb-2">
               <div className="flex items-center gap-2.5">
                 <UserInitials name={interview.candidate_name} />
                 <div>
-                  <h4 className="font-semibold text-foreground dark:text-foreground text-sm leading-tight">
+                  <h4 className="font-semibold text-gray-900 dark:text-gray-100 text-sm leading-tight">
                     {interview.candidate_name}
                   </h4>
-                  <p className="text-[11px] text-muted-foreground dark:text-muted-foreground mt-0.5">
+                  <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
                     {interview.job_title || t('Candidate')}
                   </p>
                 </div>
@@ -531,7 +531,7 @@ export default function InterviewKanban() {
                       <button
                         type="button"
                         onClick={() => handleEdit(interview)}
-                        className="p-1 rounded-md text-muted-foreground hover:text-foreground dark:text-muted-foreground dark:hover:text-foreground hover:bg-muted dark:hover:bg-muted transition-colors cursor-pointer"
+                        className="p-1 rounded-md text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors cursor-pointer"
                       >
                         <Edit className="h-4 w-4" />
                       </button>
@@ -545,7 +545,7 @@ export default function InterviewKanban() {
                       <button
                         type="button"
                         onClick={() => handleDelete(interview)}
-                        className="p-1 rounded-md text-muted-foreground hover:text-foreground dark:text-muted-foreground dark:hover:text-foreground hover:bg-muted dark:hover:bg-muted transition-colors cursor-pointer"
+                        className="p-1 rounded-md text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors cursor-pointer"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
@@ -557,17 +557,17 @@ export default function InterviewKanban() {
             </div>
 
             {/* Date & Time info with Mins on the right */}
-            <div className="flex items-center justify-between gap-2 mb-2 text-xs text-muted-foreground dark:text-foreground">
+            <div className="flex items-center justify-between gap-2 mb-2 text-xs text-gray-600 dark:text-gray-300">
               <div className="flex items-center gap-1.5 min-w-0">
-                <Calendar className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                <Calendar className="h-3.5 w-3.5 text-gray-400 shrink-0" />
                 <span className="truncate">
                   {interview.scheduled_date ? String(interview.scheduled_date).substring(0, 10) : '-'}
                   {interview.scheduled_time ? ` at ${interview.scheduled_time.substring(0, 5)}` : ''}
                 </span>
               </div>
               {interview.duration && (
-                <div className="flex items-center gap-1 shrink-0 text-muted-foreground dark:text-foreground rounded text-xs">
-                  <Clock className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                <div className="flex items-center gap-1 shrink-0 text-gray-600 dark:text-gray-300 rounded text-xs">
+                  <Clock className="h-3.5 w-3.5 text-gray-400 shrink-0" />
                   <span>{interview.duration} mins</span>
                 </div>
               )}
@@ -588,11 +588,11 @@ export default function InterviewKanban() {
             </div>
 
             {/* Location / Meeting link */}
-            <div className="text-xs text-muted-foreground dark:text-muted-foreground mb-2 flex items-center gap-1.5">
+            <div className="text-xs text-gray-500 dark:text-gray-400 mb-2 flex items-center gap-1.5">
               {interview.meeting_link ? (
-                <Video className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                <Video className="h-3.5 w-3.5 text-gray-400 shrink-0" />
               ) : (
-                <MapPin className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                <MapPin className="h-3.5 w-3.5 text-gray-400 shrink-0" />
               )}
               <span className="truncate">
                 {interview.location || (interview.meeting_link ? t('Online') : '-')}
@@ -600,15 +600,15 @@ export default function InterviewKanban() {
             </div>
 
             {/* Interviewers footer */}
-            <div className="pt-2 border-t border-border dark:border-border/60 flex items-center justify-between">
-              <span className="text-xs font-medium text-muted-foreground">{t('Interviewers')}</span>
+            <div className="pt-2 border-t border-gray-200 dark:border-gray-700/60 flex items-center justify-between">
+              <span className="text-xs font-medium text-gray-400">{t('Interviewers')}</span>
               <div className="flex items-center -space-x-1.5 overflow-visible">
                 {interview.interviewer_details && interview.interviewer_details.length > 0 ? (
                   <>
                     {interview.interviewer_details.slice(0, 3).map((user: any, iIdx: number) => (
                       <Tooltip key={user.id || iIdx}>
                         <TooltipTrigger asChild>
-                          <div className="ring-2 ring-white dark:ring-border rounded-full flex items-center justify-center cursor-pointer">
+                          <div className="ring-2 ring-white dark:ring-gray-800 rounded-full flex items-center justify-center cursor-pointer">
                             {user.avatar ? (
                               <img
                                 src={user.avatar}
@@ -635,7 +635,7 @@ export default function InterviewKanban() {
                     {interview.interviewer_details.length > 3 && (
                       <Tooltip>
                         <TooltipTrigger asChild>
-                          <span className="h-6 w-6 rounded-full bg-muted dark:bg-muted text-muted-foreground text-[10px] font-medium flex items-center justify-center ring-2 ring-white dark:ring-border cursor-pointer">
+                          <span className="h-6 w-6 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-500 text-[10px] font-medium flex items-center justify-center ring-2 ring-white dark:ring-gray-800 cursor-pointer">
                             +{interview.interviewer_details.length - 3}
                           </span>
                         </TooltipTrigger>
@@ -649,7 +649,7 @@ export default function InterviewKanban() {
                     )}
                   </>
                 ) : (
-                  <span className="text-[11px] text-muted-foreground">{t('None')}</span>
+                  <span className="text-[11px] text-gray-400">{t('None')}</span>
                 )}
               </div>
             </div>

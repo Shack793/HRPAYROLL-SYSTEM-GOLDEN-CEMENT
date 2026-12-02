@@ -2,17 +2,17 @@
 
 /* Base styles for dark mode */
 .dark body {
-  background-color: var(--background);
-  color: var(--foreground);
+  background-color: #111827;
+  color: #f3f4f6;
 }
 
 /* Card and container styles */
 .dark .bg-white {
-  background-color: var(--card);
+  background-color: #1f2937;
 }
 
 .dark .border-gray-200 {
-  border-color: var(--border);
+  border-color: #374151;
 }
 
 .dark .shadow-sm {
@@ -21,33 +21,33 @@
 
 /* Text styles */
 .dark .text-gray-900 {
-  color: var(--foreground);
+  color: #f3f4f6;
 }
 
 .dark .text-gray-700 {
-  color: var(--foreground);
+  color: #d1d5db;
 }
 
 .dark .text-gray-600 {
-  color: var(--muted-foreground);
+  color: #9ca3af;
 }
 
 .dark .text-gray-500 {
-  color: var(--muted-foreground);
+  color: #6b7280;
 }
 
 /* Form elements */
 .dark input,
 .dark textarea,
 .dark select {
-  background-color: var(--background);
-  border-color: var(--input);
-  color: var(--foreground);
+  background-color: #111827;
+  border-color: #4b5563;
+  color: #f3f4f6;
 }
 
 .dark input::placeholder,
 .dark textarea::placeholder {
-  color: var(--muted-foreground);
+  color: #6b7280;
 }
 
 .dark input:focus,
@@ -60,13 +60,13 @@
 /* Button styles */
 .dark .btn-outline,
 .dark button[variant="outline"] {
-  border-color: var(--input);
-  color: var(--foreground);
+  border-color: #4b5563;
+  color: #d1d5db;
 }
 
 .dark .btn-outline:hover,
 .dark button[variant="outline"]:hover {
-  background-color: var(--border);
+  background-color: #374151;
 }
 
 /* Icon backgrounds */
@@ -91,7 +91,7 @@
 }
 
 .dark .bg-gray-50 {
-  background-color: var(--card);
+  background-color: #1f2937;
 }
 
 /* Icon colors */
@@ -117,17 +117,17 @@
 
 /* Preview sections */
 .dark .preview-section {
-  background-color: var(--card);
-  border-color: var(--border);
+  background-color: #1f2937;
+  border-color: #374151;
 }
 
 .dark .preview-content {
-  background-color: var(--background);
+  background-color: #111827;
 }
 
 /* Switch component */
 .dark .switch {
-  background-color: var(--input);
+  background-color: #4b5563;
 }
 
 .dark .switch[aria-checked="true"] {
@@ -136,10 +136,10 @@
 
 /* Progress bar */
 .dark .progress-bg {
-  background-color: var(--border);
+  background-color: #374151;
 }
 
 /* Separator */
 .dark .separator {
-  background-color: var(--border);
+  background-color: #374151;
 }

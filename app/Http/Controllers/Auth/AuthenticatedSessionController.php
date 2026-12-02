@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
-use App\Http\Middleware\RequireSharedSignIn;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Models\LoginHistory;
 use Illuminate\Http\RedirectResponse;
@@ -14,7 +13,6 @@ use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use Inertia\Response;
 use Laravel\Socialite\Facades\Socialite;
-use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 class AuthenticatedSessionController extends Controller
 {
@@ -34,7 +32,6 @@ class AuthenticatedSessionController extends Controller
             'canResetPassword' => Route::has('password.request'),
             'status' => $request->session()->get('status'),
             'settings' => settings(),
-            'ssoOnly' => RequireSharedSignIn::enabled(),
         ]);
     }
 
@@ -152,7 +149,7 @@ class AuthenticatedSessionController extends Controller
     /**
      * Destroy an authenticated session.
      */
-    public function destroy(Request $request): SymfonyResponse
+    public function destroy(Request $request): RedirectResponse
     {
         $logoutUrl = null;
         $keycloakBaseUrl = config('services.keycloak.base_url');
@@ -160,23 +157,17 @@ class AuthenticatedSessionController extends Controller
 
         if (is_string($keycloakBaseUrl) && $keycloakBaseUrl !== '' && is_string($keycloakClientId) && $keycloakClientId !== '') {
             $chooserUrl = rtrim(route('home', absolute: true), '/') . '/';
-            $idToken = $request->session()->get('keycloak.id_token');
             $logoutUrl = Socialite::driver('keycloak')->getLogoutUrl(
                 $chooserUrl,
                 $keycloakClientId,
-                is_string($idToken) ? $idToken : null,
             );
         }
-
-        \App\Models\KeycloakSession::forget($request->session()->getId());
 
         Auth::guard('web')->logout();
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        // The menu signs out with an Inertia request, which cannot follow a redirect to Keycloak: Inertia::location
-        // makes the browser itself open Keycloak's sign-out (a plain form post still gets an ordinary redirect).
-        return $logoutUrl ? Inertia::location($logoutUrl) : redirect()->to(route('home', [], false));
+        return $logoutUrl ? redirect()->away($logoutUrl) : redirect()->to(route('home', [], false));
     }
 }

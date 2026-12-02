@@ -236,12 +236,12 @@ export default function EmployeeTrainingShow() {
             <CardHeader>
               <div className="flex justify-between items-start">
                 <div>
-                  <CardTitle className="text-lg font-semibold text-foreground dark:text-foreground">{employeeTraining.training_program?.name || t('Unknown Program')}</CardTitle>
+                  <CardTitle className="text-lg font-semibold text-gray-900 dark:text-gray-100">{employeeTraining.training_program?.name || t('Unknown Program')}</CardTitle>
                   <CardDescription className="mt-2">
                     {employeeTraining.training_program?.training_type?.name || '-'}
                   </CardDescription>
                 </div>
-                <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${statusClasses[employeeTraining.status] || 'bg-surface-2 text-foreground ring-gray-600/20'}`}>
+                <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${statusClasses[employeeTraining.status] || 'bg-gray-50 text-gray-700 ring-gray-600/20'}`}>
                   {statusLabels[employeeTraining.status] || employeeTraining.status}
                 </span>
               </div>
@@ -249,28 +249,28 @@ export default function EmployeeTrainingShow() {
             <CardContent>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                 <div>
-                  <h3 className="text-xs font-medium text-muted-foreground dark:text-muted-foreground tracking-wide">{t('Employee')}</h3>
-                  <p className="text-sm font-semibold text-foreground dark:text-foreground mt-1">{employeeTraining.employee?.name || '-'}</p>
-                  <p className="text-xs text-muted-foreground dark:text-muted-foreground">{employeeTraining.employee?.employee?.employee_id || '-'}</p>
+                  <h3 className="text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wide">{t('Employee')}</h3>
+                  <p className="text-sm font-semibold text-gray-900 dark:text-gray-100 mt-1">{employeeTraining.employee?.name || '-'}</p>
+                  <p className="text-xs text-gray-600 dark:text-gray-400">{employeeTraining.employee?.employee?.employee_id || '-'}</p>
                 </div>
                 <div>
-                  <h3 className="text-xs font-medium text-muted-foreground dark:text-muted-foreground tracking-wide">{t('Assigned By')}</h3>
-                  <p className="text-sm font-medium text-foreground dark:text-foreground mt-1">{employeeTraining.assigner?.name || '-'}</p>
+                  <h3 className="text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wide">{t('Assigned By')}</h3>
+                  <p className="text-sm font-medium text-gray-900 dark:text-gray-100 mt-1">{employeeTraining.assigner?.name || '-'}</p>
                 </div>
                 <div>
-                  <h3 className="text-xs font-medium text-muted-foreground dark:text-muted-foreground tracking-wide">{t('Assigned Date')}</h3>
-                  <p className="text-sm font-medium text-foreground dark:text-foreground mt-1">{employeeTraining.assigned_date ? (window.appSettings?.formatDateTimeSimple(employeeTraining.assigned_date, false) || format(new Date(employeeTraining.assigned_date), 'MMM dd, yyyy')) : '-'}</p>
+                  <h3 className="text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wide">{t('Assigned Date')}</h3>
+                  <p className="text-sm font-medium text-gray-900 dark:text-gray-100 mt-1">{employeeTraining.assigned_date ? (window.appSettings?.formatDateTimeSimple(employeeTraining.assigned_date, false) || format(new Date(employeeTraining.assigned_date), 'MMM dd, yyyy')) : '-'}</p>
                 </div>
                 <div>
-                  <h3 className="text-xs font-medium text-muted-foreground dark:text-muted-foreground tracking-wide">{t('Completion Date')}</h3>
-                  <p className="text-sm font-medium text-foreground dark:text-foreground mt-1">{employeeTraining.completion_date ? (window.appSettings?.formatDateTimeSimple(employeeTraining.completion_date, false) || format(new Date(employeeTraining.completion_date), 'MMM dd, yyyy')) : '-'}</p>
+                  <h3 className="text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wide">{t('Completion Date')}</h3>
+                  <p className="text-sm font-medium text-gray-900 dark:text-gray-100 mt-1">{employeeTraining.completion_date ? (window.appSettings?.formatDateTimeSimple(employeeTraining.completion_date, false) || format(new Date(employeeTraining.completion_date), 'MMM dd, yyyy')) : '-'}</p>
                 </div>
                 <div>
-                  <h3 className="text-xs font-medium text-muted-foreground dark:text-muted-foreground tracking-wide">{t('Score')}</h3>
-                  <p className="text-sm font-medium text-foreground dark:text-foreground mt-1">{employeeTraining.score !== null ? `${employeeTraining.score}%` : '-'}</p>
+                  <h3 className="text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wide">{t('Score')}</h3>
+                  <p className="text-sm font-medium text-gray-900 dark:text-gray-100 mt-1">{employeeTraining.score !== null ? `${employeeTraining.score}%` : '-'}</p>
                 </div>
                 <div>
-                  <h3 className="text-xs font-medium text-muted-foreground dark:text-muted-foreground tracking-wide">{t('Result')}</h3>
+                  <h3 className="text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wide">{t('Result')}</h3>
                   <p className="mt-1">
                     {employeeTraining.is_passed === null ? '-' : (
                       employeeTraining.is_passed ? (
@@ -289,15 +289,15 @@ export default function EmployeeTrainingShow() {
 
               {employeeTraining.feedback && (
                 <div className="mb-4">
-                  <h3 className="text-xs font-medium text-muted-foreground dark:text-muted-foreground tracking-wide">{t('Feedback')}</h3>
-                  <p className="text-sm text-foreground dark:text-foreground mt-1">{employeeTraining.feedback}</p>
+                  <h3 className="text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wide">{t('Feedback')}</h3>
+                  <p className="text-sm text-gray-700 dark:text-gray-300 mt-1">{employeeTraining.feedback}</p>
                 </div>
               )}
 
               {employeeTraining.notes && (
                 <div>
-                  <h3 className="text-xs font-medium text-muted-foreground dark:text-muted-foreground tracking-wide">{t('Notes')}</h3>
-                  <p className="text-sm text-foreground dark:text-foreground mt-1">{employeeTraining.notes}</p>
+                  <h3 className="text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wide">{t('Notes')}</h3>
+                  <p className="text-sm text-gray-700 dark:text-gray-300 mt-1">{employeeTraining.notes}</p>
                 </div>
               )}
 
@@ -327,20 +327,20 @@ export default function EmployeeTrainingShow() {
             <TabsContent value="program">
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-lg font-semibold text-foreground dark:text-foreground">{t('Program Details')}</CardTitle>
+                  <CardTitle className="text-lg font-semibold text-gray-900 dark:text-gray-100">{t('Program Details')}</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                     <div>
-                      <h3 className="text-xs font-medium text-muted-foreground dark:text-muted-foreground tracking-wide">{t('Duration')}</h3>
-                      <p className="text-sm font-medium text-foreground dark:text-foreground mt-1">{employeeTraining.training_program?.duration ? `${employeeTraining.training_program.duration} ${t('Hours')}` : '-'}</p>
+                      <h3 className="text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wide">{t('Duration')}</h3>
+                      <p className="text-sm font-medium text-gray-900 dark:text-gray-100 mt-1">{employeeTraining.training_program?.duration ? `${employeeTraining.training_program.duration} ${t('Hours')}` : '-'}</p>
                     </div>
                     <div>
-                      <h3 className="text-xs font-medium text-muted-foreground dark:text-muted-foreground tracking-wide">{t('Cost')}</h3>
-                      <p className="text-sm font-medium text-foreground dark:text-foreground mt-1 font-mono">{employeeTraining.training_program?.cost ? `$${parseFloat(employeeTraining.training_program.cost).toFixed(2)}` : '-'}</p>
+                      <h3 className="text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wide">{t('Cost')}</h3>
+                      <p className="text-sm font-medium text-gray-900 dark:text-gray-100 mt-1 font-mono">{employeeTraining.training_program?.cost ? `$${parseFloat(employeeTraining.training_program.cost).toFixed(2)}` : '-'}</p>
                     </div>
                     <div>
-                      <h3 className="text-xs font-medium text-muted-foreground dark:text-muted-foreground tracking-wide">{t('Status')}</h3>
+                      <h3 className="text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wide">{t('Status')}</h3>
                       <p className="mt-1">
                         <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${
                           employeeTraining.training_program?.status === 'active'
@@ -352,7 +352,7 @@ export default function EmployeeTrainingShow() {
                       </p>
                     </div>
                     <div>
-                      <h3 className="text-xs font-medium text-muted-foreground dark:text-muted-foreground tracking-wide">{t('Flags')}</h3>
+                      <h3 className="text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wide">{t('Flags')}</h3>
                       <div className="flex flex-wrap gap-1 mt-1">
                         {employeeTraining.training_program?.is_mandatory && (
                           <Badge variant="outline" className="bg-red-50 text-red-700">
@@ -370,15 +370,15 @@ export default function EmployeeTrainingShow() {
 
                   {employeeTraining.training_program?.description && (
                     <div className="mb-4">
-                      <h3 className="text-xs font-medium text-muted-foreground dark:text-muted-foreground tracking-wide">{t('Description')}</h3>
-                      <p className="text-sm text-foreground dark:text-foreground mt-1">{employeeTraining.training_program.description}</p>
+                      <h3 className="text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wide">{t('Description')}</h3>
+                      <p className="text-sm text-gray-700 dark:text-gray-300 mt-1">{employeeTraining.training_program.description}</p>
                     </div>
                   )}
 
                   {employeeTraining.training_program?.prerequisites && (
                     <div>
-                      <h3 className="text-xs font-medium text-muted-foreground dark:text-muted-foreground tracking-wide">{t('Prerequisites')}</h3>
-                      <p className="text-sm text-foreground dark:text-foreground mt-1">{employeeTraining.training_program.prerequisites}</p>
+                      <h3 className="text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wide">{t('Prerequisites')}</h3>
+                      <p className="text-sm text-gray-700 dark:text-gray-300 mt-1">{employeeTraining.training_program.prerequisites}</p>
                     </div>
                   )}
 
@@ -402,7 +402,7 @@ export default function EmployeeTrainingShow() {
             <TabsContent value="assessments">
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-lg font-semibold text-foreground dark:text-foreground">{t('Assessment Results')}</CardTitle>
+                  <CardTitle className="text-lg font-semibold text-gray-900 dark:text-gray-100">{t('Assessment Results')}</CardTitle>
                 </CardHeader>
                 <CardContent>
                   {employeeTraining.assessment_results && employeeTraining.assessment_results.length > 0 ? (
@@ -427,7 +427,7 @@ export default function EmployeeTrainingShow() {
                               {result.training_assessment?.type?.charAt(0).toUpperCase() + result.training_assessment?.type?.slice(1) || '-'}
                             </TableCell>
                             <TableCell>
-                                {result.assessment_date && <div className="flex items-left gap-2 whitespace-nowrap overflow-hidden text-ellipsis text-muted-foreground">
+                                {result.assessment_date && <div className="flex items-left gap-2 whitespace-nowrap overflow-hidden text-ellipsis text-gray-500">
                                     <Calendar className="h-4 w-4" />
                                     <span>{window.appSettings?.formatDateTimeSimple(result.assessment_date, false) || '-'}</span>
                                 </div>
@@ -455,7 +455,7 @@ export default function EmployeeTrainingShow() {
                       </TableBody>
                     </Table>
                   ) : (
-                    <div className="text-center py-12 text-sm text-muted-foreground dark:text-muted-foreground">
+                    <div className="text-center py-12 text-sm text-gray-500 dark:text-gray-400">
                       {t('No assessment results available')}
                     </div>
                   )}
@@ -481,33 +481,33 @@ export default function EmployeeTrainingShow() {
         <div>
           <Card>
             <CardHeader>
-              <CardTitle className="text-lg font-semibold text-foreground dark:text-foreground">{t('Employee Details')}</CardTitle>
+              <CardTitle className="text-lg font-semibold text-gray-900 dark:text-gray-100">{t('Employee Details')}</CardTitle>
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
                 <div>
-                  <h3 className="text-xs font-medium text-muted-foreground dark:text-muted-foreground tracking-wide">{t('Name')}</h3>
-                  <p className="text-sm font-semibold text-foreground dark:text-foreground mt-1">{employeeTraining.employee?.name || '-'}</p>
+                  <h3 className="text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wide">{t('Name')}</h3>
+                  <p className="text-sm font-semibold text-gray-900 dark:text-gray-100 mt-1">{employeeTraining.employee?.name || '-'}</p>
                 </div>
                 <div>
-                  <h3 className="text-xs font-medium text-muted-foreground dark:text-muted-foreground tracking-wide">{t('Employee ID')}</h3>
-                  <p className="text-sm font-medium text-foreground dark:text-foreground mt-1">{employeeTraining.employee?.employee?.employee_id || '-'}</p>
+                  <h3 className="text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wide">{t('Employee ID')}</h3>
+                  <p className="text-sm font-medium text-gray-900 dark:text-gray-100 mt-1">{employeeTraining.employee?.employee?.employee_id || '-'}</p>
                 </div>
                 <div>
-                  <h3 className="text-xs font-medium text-muted-foreground dark:text-muted-foreground tracking-wide">{t('Department')}</h3>
-                  <p className="text-sm font-medium text-foreground dark:text-foreground mt-1">{employeeTraining.employee?.employee?.department?.name || '-'}</p>
+                  <h3 className="text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wide">{t('Department')}</h3>
+                  <p className="text-sm font-medium text-gray-900 dark:text-gray-100 mt-1">{employeeTraining.employee?.employee?.department?.name || '-'}</p>
                 </div>
                 <div>
-                  <h3 className="text-xs font-medium text-muted-foreground dark:text-muted-foreground tracking-wide">{t('Designation')}</h3>
-                  <p className="text-sm font-medium text-foreground dark:text-foreground mt-1">{employeeTraining.employee?.employee?.designation?.name || '-'}</p>
+                  <h3 className="text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wide">{t('Designation')}</h3>
+                  <p className="text-sm font-medium text-gray-900 dark:text-gray-100 mt-1">{employeeTraining.employee?.employee?.designation?.name || '-'}</p>
                 </div>
                 <div>
-                  <h3 className="text-xs font-medium text-muted-foreground dark:text-muted-foreground tracking-wide">{t('Email')}</h3>
-                  <p className="text-sm font-medium text-foreground dark:text-foreground mt-1">{employeeTraining.employee?.email || '-'}</p>
+                  <h3 className="text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wide">{t('Email')}</h3>
+                  <p className="text-sm font-medium text-gray-900 dark:text-gray-100 mt-1">{employeeTraining.employee?.email || '-'}</p>
                 </div>
                 <div>
-                  <h3 className="text-xs font-medium text-muted-foreground dark:text-muted-foreground tracking-wide">{t('Phone')}</h3>
-                  <p className="text-sm font-medium text-foreground dark:text-foreground mt-1">{employeeTraining.employee?.employee?.phone || '-'}</p>
+                  <h3 className="text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wide">{t('Phone')}</h3>
+                  <p className="text-sm font-medium text-gray-900 dark:text-gray-100 mt-1">{employeeTraining.employee?.employee?.phone || '-'}</p>
                 </div>
               </div>
 

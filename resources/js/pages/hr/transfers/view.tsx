@@ -30,19 +30,19 @@ export default function View({ transfer }: ViewTransferProps) {
                     {/* Branch Transfer */}
                     {(transfer.from_branch_id || transfer.to_branch_id) && (
                         <div>
-                            <label className="text-xs font-medium text-muted-foreground flex items-center gap-2 mb-2">
+                            <label className="text-xs font-medium text-gray-500 flex items-center gap-2 mb-2">
                                 <GitBranch className="h-3.5 w-3.5" />
                                 {t('Branch Transfer')}
                             </label>
                             <div className="flex items-center gap-3">
                                 <div className="flex-1 p-3 rounded-lg border bg-red-50 border-red-100">
-                                    <p className="text-xs text-muted-foreground mb-1">{t('From')}</p>
-                                    <p className="text-sm font-semibold text-foreground">{transfer.from_branch?.name || '-'}</p>
+                                    <p className="text-xs text-gray-500 mb-1">{t('From')}</p>
+                                    <p className="text-sm font-semibold text-gray-900">{transfer.from_branch?.name || '-'}</p>
                                 </div>
                                 <ArrowRight className="h-4 w-4 text-primary shrink-0" />
                                 <div className="flex-1 p-3 rounded-lg border bg-green-50 border-green-100">
-                                    <p className="text-xs text-muted-foreground mb-1">{t('To')}</p>
-                                    <p className="text-sm font-semibold text-foreground">{transfer.to_branch?.name || '-'}</p>
+                                    <p className="text-xs text-gray-500 mb-1">{t('To')}</p>
+                                    <p className="text-sm font-semibold text-gray-900">{transfer.to_branch?.name || '-'}</p>
                                 </div>
                             </div>
                         </div>
@@ -50,19 +50,19 @@ export default function View({ transfer }: ViewTransferProps) {
                     {/* Department Transfer */}
                     {(transfer.from_department_id || transfer.to_department_id) && (
                         <div>
-                            <label className="text-xs font-medium text-muted-foreground flex items-center gap-2 mb-2">
+                            <label className="text-xs font-medium text-gray-500 flex items-center gap-2 mb-2">
                                 <Building2 className="h-3.5 w-3.5" />
                                 {t('Department Transfer')}
                             </label>
                             <div className="flex items-center gap-3">
                                 <div className="flex-1 p-3 rounded-lg border bg-red-50 border-red-100">
-                                    <p className="text-xs text-muted-foreground mb-1">{t('From')}</p>
-                                    <p className="text-sm font-semibold text-foreground">{transfer.from_department?.name || '-'}</p>
+                                    <p className="text-xs text-gray-500 mb-1">{t('From')}</p>
+                                    <p className="text-sm font-semibold text-gray-900">{transfer.from_department?.name || '-'}</p>
                                 </div>
                                 <ArrowRight className="h-4 w-4 text-primary shrink-0" />
                                 <div className="flex-1 p-3 rounded-lg border bg-green-50 border-green-100">
-                                    <p className="text-xs text-muted-foreground mb-1">{t('To')}</p>
-                                    <p className="text-sm font-semibold text-foreground">{transfer.to_department?.name || '-'}</p>
+                                    <p className="text-xs text-gray-500 mb-1">{t('To')}</p>
+                                    <p className="text-sm font-semibold text-gray-900">{transfer.to_department?.name || '-'}</p>
                                 </div>
                             </div>
                         </div>
@@ -70,19 +70,19 @@ export default function View({ transfer }: ViewTransferProps) {
                     {/* Designation Transfer */}
                     {(transfer.from_designation_id || transfer.to_designation_id) && (
                         <div>
-                            <label className="text-xs font-medium text-muted-foreground flex items-center gap-2 mb-2">
+                            <label className="text-xs font-medium text-gray-500 flex items-center gap-2 mb-2">
                                 <Briefcase className="h-3.5 w-3.5" />
                                 {t('Designation Transfer')}
                             </label>
                             <div className="flex items-center gap-3">
                                 <div className="flex-1 p-3 rounded-lg border bg-red-50 border-red-100">
-                                    <p className="text-xs text-muted-foreground mb-1">{t('From')}</p>
-                                    <p className="text-sm font-semibold text-foreground">{transfer.from_designation?.name || '-'}</p>
+                                    <p className="text-xs text-gray-500 mb-1">{t('From')}</p>
+                                    <p className="text-sm font-semibold text-gray-900">{transfer.from_designation?.name || '-'}</p>
                                 </div>
                                 <ArrowRight className="h-4 w-4 text-primary shrink-0" />
                                 <div className="flex-1 p-3 rounded-lg border bg-green-50 border-green-100">
-                                    <p className="text-xs text-muted-foreground mb-1">{t('To')}</p>
-                                    <p className="text-sm font-semibold text-foreground">{transfer.to_designation?.name || '-'}</p>
+                                    <p className="text-xs text-gray-500 mb-1">{t('To')}</p>
+                                    <p className="text-sm font-semibold text-gray-900">{transfer.to_designation?.name || '-'}</p>
                                 </div>
                             </div>
                         </div>
@@ -91,23 +91,23 @@ export default function View({ transfer }: ViewTransferProps) {
                 {/* Dates */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <Calendar className="h-4 w-4" />
                             {t('Transfer Date')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">{transfer.transfer_date ? (window.appSettings?.formatDateTimeSimple(transfer.transfer_date, false) || transfer.transfer_date) : '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900">{transfer.transfer_date ? (window.appSettings?.formatDateTimeSimple(transfer.transfer_date, false) || transfer.transfer_date) : '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <Calendar className="h-4 w-4" />
                             {t('Effective Date')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">{transfer.effective_date ? (window.appSettings?.formatDateTimeSimple(transfer.effective_date, false) || transfer.effective_date) : '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900">{transfer.effective_date ? (window.appSettings?.formatDateTimeSimple(transfer.effective_date, false) || transfer.effective_date) : '-'}</p>
                     </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <Lock className="h-4 w-4" />
                             {t('Status')}
                         </label>
@@ -122,11 +122,11 @@ export default function View({ transfer }: ViewTransferProps) {
                 {transfer.documents && (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div>
-                            <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                            <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                                 <FileText className="h-4 w-4" />
                                 {t('Documents')}
                             </label>
-                            <a href={getImagePath(transfer.documents)} target="_blank" rel="noreferrer" className="mt-2 group block relative overflow-hidden rounded-lg border bg-surface-2 hover:border-primary transition-colors">
+                            <a href={getImagePath(transfer.documents)} target="_blank" rel="noreferrer" className="mt-2 group block relative overflow-hidden rounded-lg border bg-gray-50 hover:border-primary transition-colors">
                                 <img
                                     src={getImagePath(transfer.documents)}
                                     alt={t('Document')}
@@ -142,20 +142,20 @@ export default function View({ transfer }: ViewTransferProps) {
                 )}
                 {transfer.reason && (
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Reason')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">{transfer.reason}</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900">{transfer.reason}</p>
                     </div>
                 )}
                 {transfer.notes && (
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Notes')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">{transfer.notes}</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900">{transfer.notes}</p>
                     </div>
                 )}
             </div>

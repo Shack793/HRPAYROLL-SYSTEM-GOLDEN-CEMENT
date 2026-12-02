@@ -14,7 +14,7 @@ export default function View({ holiday }: ViewHolidayProps) {
             case 'religious': return 'bg-purple-50 text-purple-700 ring-1 ring-inset ring-purple-600/20';
             case 'company-specific': return 'bg-green-50 text-green-700 ring-1 ring-inset ring-green-600/20';
             case 'regional': return 'bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-600/20';
-            default: return 'bg-surface-2 text-foreground ring-1 ring-inset ring-gray-600/20';
+            default: return 'bg-gray-50 text-gray-700 ring-1 ring-inset ring-gray-600/20';
         }
     };
     const isMultiDay = holiday.end_date && holiday.start_date !== holiday.end_date;
@@ -32,14 +32,14 @@ export default function View({ holiday }: ViewHolidayProps) {
             <div className="px-6 py-4 pb-6 space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <CalendarDays className="h-4 w-4" />
                             {t('Holiday Name')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">{holiday.name || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900">{holiday.name || '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <Tag className="h-4 w-4" />
                             {t('Category')}
                         </label>
@@ -52,26 +52,26 @@ export default function View({ holiday }: ViewHolidayProps) {
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <Calendar className="h-4 w-4" />
                             {t('Start Date')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">{holiday.start_date ? (window.appSettings?.formatDateTimeSimple(holiday.start_date, false) || holiday.start_date) : '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900">{holiday.start_date ? (window.appSettings?.formatDateTimeSimple(holiday.start_date, false) || holiday.start_date) : '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <Calendar className="h-4 w-4" />
                             {t('End Date')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">
+                        <p className="mt-1 text-sm font-medium text-gray-900">
                             {isMultiDay ? (window.appSettings?.formatDateTimeSimple(holiday.end_date, false) || holiday.end_date) : '-'}
-                            {isMultiDay && <span className="ml-2 text-xs text-muted-foreground">({dayCount} {t('days')})</span>}
+                            {isMultiDay && <span className="ml-2 text-xs text-gray-500">({dayCount} {t('days')})</span>}
                         </p>
                     </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Type')}
                         </label>
@@ -88,24 +88,24 @@ export default function View({ holiday }: ViewHolidayProps) {
                         </div>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <GitBranch className="h-4 w-4" />
                             {t('Branches')}
                         </label>
                         <div className="mt-1 flex flex-wrap gap-1">
                             {holiday.branches?.length > 0 ? holiday.branches.map((branch: any) => (
                                 <Badge key={branch.id} variant="outline">{branch.name}</Badge>
-                            )) : <p className="text-sm font-medium text-foreground">-</p>}
+                            )) : <p className="text-sm font-medium text-gray-900">-</p>}
                         </div>
                     </div>
                 </div>
                 {holiday.description && (
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Description')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">{holiday.description}</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900">{holiday.description}</p>
                     </div>
                 )}
             </div>

@@ -146,7 +146,7 @@ export default function Footer({ settings, sectionData = {}, brandColor = '#3b82
   ];
 
   return (
-    <footer className="bg-ink text-white">
+    <footer className="bg-gray-900 text-white">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Main Footer Content */}
         <div className="py-12 sm:py-16">
@@ -167,23 +167,23 @@ export default function Footer({ settings, sectionData = {}, brandColor = '#3b82
                   {settings.company_name}
                 </span>
               </Link>
-              <p className="text-muted-foreground mb-8 leading-relaxed">
+              <p className="text-gray-400 mb-8 leading-relaxed">
                 {sectionData.description || t('A connected digital workplace for Golden Cement teams and operations.')}
               </p>
 
               {/* Contact Info */}
               <div className="space-y-3">
                 <div className="flex items-center gap-3">
-                  <Mail className="w-4 h-4 text-muted-foreground" />
-                  <span className="text-muted-foreground text-sm">{settings.contact_email}</span>
+                  <Mail className="w-4 h-4 text-gray-400" />
+                  <span className="text-gray-400 text-sm">{settings.contact_email}</span>
                 </div>
                 <div className="flex items-center gap-3">
-                  <Phone className="w-4 h-4 text-muted-foreground" />
-                  <span className="text-muted-foreground text-sm">{settings.contact_phone}</span>
+                  <Phone className="w-4 h-4 text-gray-400" />
+                  <span className="text-gray-400 text-sm">{settings.contact_phone}</span>
                 </div>
                 <div className="flex items-center gap-3">
-                  <MapPin className="w-4 h-4 text-muted-foreground" />
-                  <span className="text-muted-foreground text-sm">{settings.contact_address}</span>
+                  <MapPin className="w-4 h-4 text-gray-400" />
+                  <span className="text-gray-400 text-sm">{settings.contact_address}</span>
                 </div>
               </div>
             </div>
@@ -196,7 +196,7 @@ export default function Footer({ settings, sectionData = {}, brandColor = '#3b82
                     <li key={link.name}>
                       <a
                         href={link.href}
-                        className="text-muted-foreground hover:text-white transition-colors text-sm"
+                        className="text-gray-400 hover:text-white transition-colors text-sm"
                       >
                         {link.name}
                       </a>
@@ -215,7 +215,7 @@ export default function Footer({ settings, sectionData = {}, brandColor = '#3b82
               <h3 className="text-xl font-bold text-white mb-4">
                 {sectionData.newsletter_title || t('Stay Updated with Our Latest Features')}
               </h3>
-              <p className="text-muted-foreground mb-6">
+              <p className="text-gray-400 mb-6">
                 {sectionData.newsletter_subtitle || t('Receive company and platform updates from Golden Cement')}
               </p>
               <form onSubmit={handleNewsletterSubmit} className="flex flex-col sm:flex-row gap-4 max-w-md mx-auto">
@@ -225,7 +225,7 @@ export default function Footer({ settings, sectionData = {}, brandColor = '#3b82
                     value={data.email}
                     onChange={(e) => setData('email', e.target.value)}
                     placeholder={t('Enter your email')}
-                    className="w-full px-4 py-3 bg-ink border border-gray-700 rounded-lg text-white placeholder-muted-foreground focus:ring-2 focus:ring-gray-600 focus:border-gray-600 disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="w-full px-4 py-3 bg-gray-800 border border-gray-700 rounded-lg text-white placeholder-gray-400 focus:ring-2 focus:ring-gray-600 focus:border-gray-600 disabled:opacity-50 disabled:cursor-not-allowed"
                     required
                     disabled={processing}
                   />
@@ -253,14 +253,14 @@ export default function Footer({ settings, sectionData = {}, brandColor = '#3b82
         <div className="border-t border-gray-800 py-4 sm:py-6">
           <div className="flex flex-col md:flex-row justify-between items-center gap-3 sm:gap-4">
             {/* Copyright */}
-            <div className="text-muted-foreground text-sm">
+            <div className="text-gray-400 text-sm">
               {footerText}
             </div>
 
             {/* Social Links */}
             {socialLinks.length > 0 && (
               <div className="flex items-center gap-4">
-                <span className="text-muted-foreground text-sm">{t('Follow us:')}</span>
+                <span className="text-gray-400 text-sm">{t('Follow us:')}</span>
                 <div className="flex gap-3">
                   {socialLinks.map((social) => {
                     const IconComponent = iconMap[social.icon] || Facebook;
@@ -268,10 +268,10 @@ export default function Footer({ settings, sectionData = {}, brandColor = '#3b82
                       <a
                         key={social.name}
                         href={social.href}
-                        className="w-8 h-8 bg-ink rounded-lg flex items-center justify-center hover:bg-ink transition-colors"
+                        className="w-8 h-8 bg-gray-800 rounded-lg flex items-center justify-center hover:bg-gray-700 transition-colors"
                         aria-label={social.name}
                       >
-                        <IconComponent className="w-4 h-4 text-muted-foreground" />
+                        <IconComponent className="w-4 h-4 text-gray-400" />
                       </a>
                     );
                   })}

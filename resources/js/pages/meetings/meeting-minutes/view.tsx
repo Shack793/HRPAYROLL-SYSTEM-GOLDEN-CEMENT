@@ -36,14 +36,14 @@ export default function View({ minute }: ViewMeetingMinuteProps) {
             <div className="px-6 py-4 pb-6 space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Topic')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">{minute.topic || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900">{minute.topic || '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Type')}
                         </label>
@@ -56,41 +56,41 @@ export default function View({ minute }: ViewMeetingMinuteProps) {
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <CalendarDays className="h-4 w-4" />
                             {t('Meeting')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">{minute.meeting?.title || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900">{minute.meeting?.title || '-'}</p>
                         {minute.meeting?.meeting_date && (
-                            <p className="text-xs text-muted-foreground">{window.appSettings?.formatDateTimeSimple(minute.meeting.meeting_date, false) || minute.meeting.meeting_date}</p>
+                            <p className="text-xs text-gray-500">{window.appSettings?.formatDateTimeSimple(minute.meeting.meeting_date, false) || minute.meeting.meeting_date}</p>
                         )}
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <User className="h-4 w-4" />
                             {t('Recorded By')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">{minute.recorder?.name || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900">{minute.recorder?.name || '-'}</p>
                     </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <Clock className="h-4 w-4" />
                             {t('Recorded At')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">
+                        <p className="mt-1 text-sm font-medium text-gray-900">
                             {minute.recorded_at ? (window.appSettings?.formatDateTimeSimple(minute.recorded_at, false) || minute.recorded_at) : '-'}
                         </p>
                     </div>
                 </div>
                 {minute.content && (
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Content')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">{minute.content}</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900">{minute.content}</p>
                     </div>
                 )}
             </div>

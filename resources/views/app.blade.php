@@ -24,11 +24,11 @@
     {{-- Inline style to set the HTML background color based on our theme in app.css --}}
     <style>
         html {
-            background-color: #fbf8f1;
+            background-color: oklch(1 0 0);
         }
 
         html.dark {
-            background-color: #12100c;
+            background-color: oklch(0.145 0 0);
         }
     </style>
 
@@ -60,7 +60,8 @@
 
     <title inertia>{{ config('app.name', 'Laravel') }}</title>
 
-    <link rel="icon" href="{{ asset('brand/golden-cement-eagle.webp') }}" type="image/webp">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="{{ asset('js/jquery.min.js') }}"></script>
     @routes
     @if (app()->environment('local'))

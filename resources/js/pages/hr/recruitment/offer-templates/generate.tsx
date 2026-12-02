@@ -47,7 +47,7 @@ export default function Generate({ record, onClose }: GenerateProps) {
                     </div>
                     <div>
                         <DialogTitle className="text-xl font-semibold">{t('Generate Offer')}</DialogTitle>
-                        <p className="text-sm text-muted-foreground mt-0.5">{record.name}</p>
+                        <p className="text-sm text-gray-500 mt-0.5">{record.name}</p>
                     </div>
                 </div>
             </DialogHeader>
@@ -64,13 +64,13 @@ export default function Generate({ record, onClose }: GenerateProps) {
 
                 {record.variables && record.variables.length > 0 ? (
                     <>
-                        <p className="text-sm text-muted-foreground dark:text-muted-foreground">
+                        <p className="text-sm text-gray-500 dark:text-gray-400">
                             {t('Fill in the values for the template variables below.')}
                         </p>
                         <div className="space-y-3">
                             {record.variables.map((variable: string) => (
                                 <div key={variable} className="space-y-1.5">
-                                    <Label htmlFor={variable} className="text-sm font-medium text-foreground dark:text-foreground">
+                                    <Label htmlFor={variable} className="text-sm font-medium text-gray-700 dark:text-gray-300">
                                         {variable.replace(/_/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase())}
                                     </Label>
                                     <Input
@@ -84,15 +84,15 @@ export default function Generate({ record, onClose }: GenerateProps) {
                         </div>
                     </>
                 ) : (
-                    <div className="flex items-center gap-3 p-4 bg-surface-2 dark:bg-muted rounded-lg">
-                        <FileText className="h-5 w-5 text-muted-foreground flex-shrink-0" />
-                        <p className="text-sm text-muted-foreground dark:text-muted-foreground">
+                    <div className="flex items-center gap-3 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg">
+                        <FileText className="h-5 w-5 text-gray-400 flex-shrink-0" />
+                        <p className="text-sm text-gray-600 dark:text-gray-400">
                             {t('This template has no variables. Click Generate to download the PDF.')}
                         </p>
                     </div>
                 )}
 
-                <div className="flex items-center justify-end gap-3 pt-2 border-t border-border dark:border-border">
+                <div className="flex items-center justify-end gap-3 pt-2 border-t border-gray-100 dark:border-gray-700">
                     <Button variant="outline" onClick={onClose}>
                         {t('Cancel')}
                     </Button>

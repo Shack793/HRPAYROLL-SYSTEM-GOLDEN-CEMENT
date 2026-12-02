@@ -22,7 +22,6 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import View from './view';
-import AvatarImg from '@/components/avatar-img';
 
 const MONTH_NAMES = [
   'January','February','March','April','May','June',
@@ -346,7 +345,7 @@ return (
       noPadding
     >
       {/* Search + Filters */}
-      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -387,11 +386,11 @@ return (
       </div>
 
       {/* Month Navigation */}
-      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border px-4 py-3 flex items-center justify-between">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border px-4 py-3 flex items-center justify-between">
         <Button variant="outline" size="icon" onClick={handlePrevMonth} className="h-8 w-8">
           <ChevronLeft className="h-4 w-4" />
         </Button>
-        <span className="text-sm font-semibold text-foreground dark:text-foreground">
+        <span className="text-sm font-semibold text-gray-800 dark:text-gray-200">
           {MONTH_NAMES[currentMonth.getMonth()]} {currentMonth.getFullYear()}
         </span>
         <Button variant="outline" size="icon" onClick={handleNextMonth} className="h-8 w-8">
@@ -400,22 +399,22 @@ return (
       </div>
 
       {/* Weekly Timesheet Grid */}
-      <div className="bg-card dark:bg-card rounded-lg shadow border mb-4" style={{ maxHeight: '520px', overflowX: 'auto', overflowY: 'auto' }}>
-          <table className="table-fixed w-full caption-bottom text-sm text-foreground dark:bg-card">
-            <TableHeader className="sticky top-0 z-30 after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[1px] after:bg-border dark:after:bg-input">
-              <TableRow className="bg-surface-2 dark:bg-muted">
-                <TableHead style={{ width: '160px', minWidth: '160px' }} className="lg:sticky lg:left-0 lg:z-30 bg-surface-2 dark:bg-muted border-r-1 border-border dark:border-border px-4 py-3 text-center font-semibold text-foreground dark:text-foreground">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow border mb-4" style={{ maxHeight: '520px', overflowX: 'auto', overflowY: 'auto' }}>
+          <table className="table-fixed w-full caption-bottom text-sm text-foreground dark:bg-gray-900">
+            <TableHeader className="sticky top-0 z-30 after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[1px] after:bg-gray-300 dark:after:bg-gray-600">
+              <TableRow className="bg-gray-50 dark:bg-gray-800">
+                <TableHead style={{ width: '160px', minWidth: '160px' }} className="lg:sticky lg:left-0 lg:z-30 bg-gray-50 dark:bg-gray-800 border-r-1 border-gray-300 dark:border-gray-600 px-4 py-3 text-center font-semibold text-gray-700 dark:text-gray-300">
                   {t('Employee')}
                 </TableHead>
                 {weekDays.map((day, i) => (
                   <TableHead
                     key={i}
-                    className={`text-center px-2 py-3 min-w-[80px] w-[80px] lg:min-w-[100px] lg:w-[100px] font-medium border-r border-border dark:border-border ${
+                    className={`text-center px-2 py-3 min-w-[80px] w-[80px] lg:min-w-[100px] lg:w-[100px] font-medium border-r border-gray-300 dark:border-gray-600 ${
                       isToday(day)
                         ? 'bg-primary/10 dark:bg-primary/20 text-primary'
                         : isNonWorkingDay(day)
-                        ? 'text-muted-foreground dark:text-muted-foreground bg-muted/60 dark:bg-muted/40'
-                        : 'text-muted-foreground dark:text-muted-foreground'
+                        ? 'text-gray-400 dark:text-gray-500 bg-gray-100/60 dark:bg-gray-700/40'
+                        : 'text-gray-600 dark:text-gray-400'
                     }`}
                   >
                     {i === 0 ? (
@@ -423,41 +422,41 @@ return (
                         <button
                           type="button"
                           onClick={handlePrevWeek}
-                          className="absolute left-0 p-1.5 rounded hover:bg-muted dark:hover:bg-muted transition-colors cursor-pointer"
+                          className="absolute left-0 p-1.5 rounded hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors cursor-pointer"
                         >
-                          <ChevronLeft className="h-5 w-5 text-foreground dark:text-gray-800" />
+                          <ChevronLeft className="h-5 w-5 text-gray-800 dark:text-gray-800" />
                         </button>
                         <div>
                           <div className="text-xs font-semibold tracking-wide">{DAY_NAMES[day.getDay()]}</div>
-                          <div className={`text-lg font-bold mt-0.5 ${isToday(day) ? 'text-primary' : 'text-foreground dark:text-foreground'}`}>{String(day.getDate()).padStart(2, '0')}</div>
-                          <div className="text-xs text-muted-foreground dark:text-muted-foreground">{day.toLocaleDateString(undefined, { month: 'short' })}</div>
+                          <div className={`text-lg font-bold mt-0.5 ${isToday(day) ? 'text-primary' : 'text-gray-800 dark:text-gray-200'}`}>{String(day.getDate()).padStart(2, '0')}</div>
+                          <div className="text-xs text-gray-400 dark:text-gray-500">{day.toLocaleDateString(undefined, { month: 'short' })}</div>
                         </div>
                       </div>
                     ) : i === 6 ? (
                       <div className="relative flex items-center justify-center">
                         <div>
                           <div className="text-xs font-semibold tracking-wide">{DAY_NAMES[day.getDay()]}</div>
-                          <div className={`text-lg font-bold mt-0.5 ${isToday(day) ? 'text-primary' : 'text-foreground dark:text-foreground'}`}>{String(day.getDate()).padStart(2, '0')}</div>
-                          <div className="text-xs text-muted-foreground dark:text-muted-foreground">{day.toLocaleDateString(undefined, { month: 'short' })}</div>
+                          <div className={`text-lg font-bold mt-0.5 ${isToday(day) ? 'text-primary' : 'text-gray-800 dark:text-gray-200'}`}>{String(day.getDate()).padStart(2, '0')}</div>
+                          <div className="text-xs text-gray-400 dark:text-gray-500">{day.toLocaleDateString(undefined, { month: 'short' })}</div>
                         </div>
                         <button
                           type="button"
                           onClick={handleNextWeek}
-                          className="absolute right-0 p-1.5 rounded hover:bg-muted dark:hover:bg-muted transition-colors cursor-pointer"
+                          className="absolute right-0 p-1.5 rounded hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors cursor-pointer"
                         >
-                          <ChevronRight className="h-5 w-5 text-foreground dark:text-gray-800" />
+                          <ChevronRight className="h-5 w-5 text-gray-800 dark:text-gray-800" />
                         </button>
                       </div>
                     ) : (
                       <>
                         <div className="text-xs font-semibold tracking-wide">{DAY_NAMES[day.getDay()]}</div>
-                        <div className={`text-lg font-bold mt-0.5 ${isToday(day) ? 'text-primary' : 'text-foreground dark:text-foreground'}`}>{String(day.getDate()).padStart(2, '0')}</div>
-                        <div className="text-xs text-muted-foreground dark:text-muted-foreground">{day.toLocaleDateString(undefined, { month: 'short' })}</div>
+                        <div className={`text-lg font-bold mt-0.5 ${isToday(day) ? 'text-primary' : 'text-gray-800 dark:text-gray-200'}`}>{String(day.getDate()).padStart(2, '0')}</div>
+                        <div className="text-xs text-gray-400 dark:text-gray-500">{day.toLocaleDateString(undefined, { month: 'short' })}</div>
                       </>
                     )}
                   </TableHead>
                 ))}
-                <TableHead className="lg:sticky lg:right-0 lg:z-30 bg-surface-2 dark:bg-muted min-w-[70px] w-[70px] border-l-1 border-border dark:border-border text-center px-2 py-3 font-semibold text-foreground dark:text-foreground">
+                <TableHead className="lg:sticky lg:right-0 lg:z-30 bg-gray-50 dark:bg-gray-800 min-w-[70px] w-[70px] border-l-1 border-gray-300 dark:border-gray-600 text-center px-2 py-3 font-semibold text-gray-700 dark:text-gray-300">
                   {t('Total')}
                 </TableHead>
               </TableRow>
@@ -466,7 +465,7 @@ return (
             <tbody className="[&_tr:last-child]:border-0">
               {allEmployees.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={9} className="text-center py-16 text-muted-foreground dark:text-muted-foreground">
+                  <TableCell colSpan={9} className="text-center py-16 text-gray-400 dark:text-gray-500">
                     {t('No employees found.')}
                   </TableCell>
                 </TableRow>
@@ -479,22 +478,22 @@ return (
                   return (
                     <TableRow
                       key={empId || idx}
-                      className={`border-b border-border dark:border-border hover:bg-surface-2 dark:hover:bg-muted/50 transition-colors ${
-                        idx % 2 !== 0 ? 'bg-surface-2 dark:bg-muted/20' : 'bg-card dark:bg-card'
+                      className={`border-b border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors ${
+                        idx % 2 !== 0 ? 'bg-gray-50 dark:bg-gray-800/20' : 'bg-white dark:bg-gray-900'
                       }`}
                     >
                       {/* Employee info — sticky left */}
-                      <TableCell style={{ width: '100px', minWidth: '100px' }} className="lg:sticky lg:left-0 lg:z-10 bg-card dark:bg-card px-4 py-3 border-r border-border dark:border-border">
+                      <TableCell style={{ width: '100px', minWidth: '100px' }} className="lg:sticky lg:left-0 lg:z-10 bg-white dark:bg-gray-900 px-4 py-3 border-r border-gray-300 dark:border-gray-600">
                         <div className="flex items-center gap-3">
                           <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-primary font-semibold text-sm overflow-hidden shrink-0">
                             {emp?.avatar
-                              ? <AvatarImg src={emp.avatar} alt={emp.name} className="h-full w-full object-cover rounded-full" />
+                              ? <img src={emp.avatar} alt={emp.name} className="h-full w-full object-cover rounded-full" />
                               : getInitials(emp?.name || '')
                             }
                           </div>
                           <div className="min-w-0">
-                            <div className="font-medium text-foreground dark:text-foreground text-sm truncate">{emp?.name || '-'}</div>
-                            <div className="text-xs text-muted-foreground dark:text-muted-foreground truncate">{emp?.designation || ''}</div>
+                            <div className="font-medium text-gray-900 dark:text-gray-100 text-sm truncate">{emp?.name || '-'}</div>
+                            <div className="text-xs text-gray-500 dark:text-gray-400 truncate">{emp?.designation || ''}</div>
                           </div>
                         </div>
                       </TableCell>
@@ -511,15 +510,15 @@ return (
                         return (
                           <TableCell
                             key={di}
-                            className={`group relative text-center px-1 py-2 min-w-[80px] w-[80px] lg:min-w-[100px] lg:w-[100px] border-r border-border dark:border-border ${
-                              isTodayCell ? 'bg-primary/5 dark:bg-primary/10' : isWeekend ? 'bg-surface-2 dark:bg-muted/30' : idx % 2 !== 0 ? 'bg-surface-2 dark:bg-muted/20' : 'bg-card dark:bg-card'
+                            className={`group relative text-center px-1 py-2 min-w-[80px] w-[80px] lg:min-w-[100px] lg:w-[100px] border-r border-gray-200 dark:border-gray-700 ${
+                              isTodayCell ? 'bg-primary/5 dark:bg-primary/10' : isWeekend ? 'bg-gray-50 dark:bg-gray-800/30' : idx % 2 !== 0 ? 'bg-gray-50 dark:bg-gray-800/20' : 'bg-white dark:bg-gray-900'
                             }`}
                           >
                             {dayHours > 0 ? (
                               <div className="flex flex-col items-center gap-1">
                                 <span className="text-sm font-semibold text-blue-600 dark:text-blue-400">{dayHours}h</span>
                                 {dayEntries.length > 1 && (
-                                  <span className="text-xs text-muted-foreground">{dayEntries.length} {t('entries')}</span>
+                                  <span className="text-xs text-gray-400">{dayEntries.length} {t('entries')}</span>
                                 )}
                                 {dayEntries[0]?.status && (
                                   <span
@@ -529,9 +528,9 @@ return (
                                   </span>
                                 )}
                                 {/* Action buttons — absolute overlay, no layout impact */}
-                                <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-150 bg-white/90 dark:bg-card/90 rounded">
+                                <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-150 bg-white/90 dark:bg-gray-900/90 rounded">
                                   {dayEntries.length > 1 ? (
-                                      <Button size="sm" variant="outline" className="h-7 text-xs bg-card dark:bg-muted" onClick={() => setDayEntriesModal({ isOpen: true, employeeId: empId, dateKey: dateKey, date: day, employeeName: emp?.name })}>
+                                      <Button size="sm" variant="outline" className="h-7 text-xs bg-white dark:bg-gray-800" onClick={() => setDayEntriesModal({ isOpen: true, employeeId: empId, dateKey: dateKey, date: day, employeeName: emp?.name })}>
                                         {t('View All')} ({dayEntries.length})
                                       </Button>
                                   ) : (
@@ -541,7 +540,7 @@ return (
                                         {hasPermission(permissions, 'view-time-entries') && (
                                           <Tooltip>
                                             <TooltipTrigger asChild>
-                                              <button type="button" onClick={() => handleAction('view', dayEntries[0])} className="p-1 rounded hover:bg-muted dark:hover:bg-muted/50 text-muted-foreground cursor-pointer">
+                                              <button type="button" onClick={() => handleAction('view', dayEntries[0])} className="p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-700/50 text-gray-500 cursor-pointer">
                                                 <Eye className="h-3.5 w-3.5" />
                                               </button>
                                             </TooltipTrigger>
@@ -551,7 +550,7 @@ return (
                                         {hasPermission(permissions, 'edit-time-entries') && dayEntries[0]?.status === 'pending' && (
                                           <Tooltip>
                                             <TooltipTrigger asChild>
-                                              <button type="button" onClick={() => handleAction('edit', dayEntries[0])} className="p-1 rounded hover:bg-muted dark:hover:bg-muted/50 text-muted-foreground cursor-pointer">
+                                              <button type="button" onClick={() => handleAction('edit', dayEntries[0])} className="p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-700/50 text-gray-500 cursor-pointer">
                                                 <Edit className="h-3.5 w-3.5" />
                                               </button>
                                             </TooltipTrigger>
@@ -561,7 +560,7 @@ return (
                                         {hasPermission(permissions, 'approve-time-entries') && dayEntries[0]?.status === 'pending' && (
                                           <Tooltip>
                                             <TooltipTrigger asChild>
-                                              <button type="button" onClick={() => handleAction('approve', dayEntries[0])} className="p-1 rounded hover:bg-muted dark:hover:bg-muted/50 text-muted-foreground cursor-pointer">
+                                              <button type="button" onClick={() => handleAction('approve', dayEntries[0])} className="p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-700/50 text-gray-500 cursor-pointer">
                                                 <CheckCircle className="h-3.5 w-3.5" />
                                               </button>
                                             </TooltipTrigger>
@@ -571,7 +570,7 @@ return (
                                         {hasPermission(permissions, 'reject-time-entries') && dayEntries[0]?.status === 'pending' && (
                                           <Tooltip>
                                             <TooltipTrigger asChild>
-                                              <button type="button" onClick={() => handleAction('reject', dayEntries[0])} className="p-1 rounded hover:bg-muted dark:hover:bg-muted/50 text-muted-foreground cursor-pointer">
+                                              <button type="button" onClick={() => handleAction('reject', dayEntries[0])} className="p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-700/50 text-gray-500 cursor-pointer">
                                                 <XCircle className="h-3.5 w-3.5" />
                                               </button>
                                             </TooltipTrigger>
@@ -581,7 +580,7 @@ return (
                                         {hasPermission(permissions, 'delete-time-entries') && dayEntries[0]?.status === 'pending' && (
                                           <Tooltip>
                                             <TooltipTrigger asChild>
-                                              <button type="button" onClick={() => handleAction('delete', dayEntries[0])} className="p-1 rounded hover:bg-muted dark:hover:bg-muted/50 text-muted-foreground cursor-pointer">
+                                              <button type="button" onClick={() => handleAction('delete', dayEntries[0])} className="p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-700/50 text-gray-500 cursor-pointer">
                                                 <Trash2 className="h-3.5 w-3.5" />
                                               </button>
                                             </TooltipTrigger>
@@ -592,27 +591,27 @@ return (
                                       {/* below lg: 2-column compact grid */}
                                       <div className="flex lg:hidden flex-wrap justify-center gap-0.5 p-0.5">
                                         {hasPermission(permissions, 'view-time-entries') && (
-                                          <button type="button" onClick={() => handleAction('view', dayEntries[0])} title={t('View')} className="p-1 rounded hover:bg-muted dark:hover:bg-muted/50 text-muted-foreground cursor-pointer">
+                                          <button type="button" onClick={() => handleAction('view', dayEntries[0])} title={t('View')} className="p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-700/50 text-gray-500 cursor-pointer">
                                             <Eye className="h-3 w-3" />
                                           </button>
                                         )}
                                         {hasPermission(permissions, 'edit-time-entries') && dayEntries[0]?.status === 'pending' && (
-                                          <button type="button" onClick={() => handleAction('edit', dayEntries[0])} title={t('Edit')} className="p-1 rounded hover:bg-muted dark:hover:bg-muted/50 text-muted-foreground cursor-pointer">
+                                          <button type="button" onClick={() => handleAction('edit', dayEntries[0])} title={t('Edit')} className="p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-700/50 text-gray-500 cursor-pointer">
                                             <Edit className="h-3 w-3" />
                                           </button>
                                         )}
                                         {hasPermission(permissions, 'approve-time-entries') && dayEntries[0]?.status === 'pending' && (
-                                          <button type="button" onClick={() => handleAction('approve', dayEntries[0])} title={t('Approve')} className="p-1 rounded hover:bg-muted dark:hover:bg-muted/50 text-muted-foreground cursor-pointer">
+                                          <button type="button" onClick={() => handleAction('approve', dayEntries[0])} title={t('Approve')} className="p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-700/50 text-gray-500 cursor-pointer">
                                             <CheckCircle className="h-3 w-3" />
                                           </button>
                                         )}
                                         {hasPermission(permissions, 'reject-time-entries') && dayEntries[0]?.status === 'pending' && (
-                                          <button type="button" onClick={() => handleAction('reject', dayEntries[0])} title={t('Reject')} className="p-1 rounded hover:bg-muted dark:hover:bg-muted/50 text-muted-foreground cursor-pointer">
+                                          <button type="button" onClick={() => handleAction('reject', dayEntries[0])} title={t('Reject')} className="p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-700/50 text-gray-500 cursor-pointer">
                                             <XCircle className="h-3 w-3" />
                                           </button>
                                         )}
                                         {hasPermission(permissions, 'delete-time-entries') && dayEntries[0]?.status === 'pending' && (
-                                          <button type="button" onClick={() => handleAction('delete', dayEntries[0])} title={t('Delete')} className="p-1 rounded hover:bg-muted dark:hover:bg-muted/50 text-muted-foreground cursor-pointer">
+                                          <button type="button" onClick={() => handleAction('delete', dayEntries[0])} title={t('Delete')} className="p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-700/50 text-gray-500 cursor-pointer">
                                             <Trash2 className="h-3 w-3" />
                                           </button>
                                         )}
@@ -629,8 +628,8 @@ return (
                       })}
 
                       {/* Weekly total — sticky right */}
-                      <TableCell className="lg:sticky lg:right-0 lg:z-10 bg-card dark:bg-card text-center px-2 py-3 border-l-1 border-border dark:border-border min-w-[70px] w-[70px]">
-                        <span className="text-sm font-semibold text-foreground dark:text-foreground">
+                      <TableCell className="lg:sticky lg:right-0 lg:z-10 bg-white dark:bg-gray-900 text-center px-2 py-3 border-l-1 border-gray-300 dark:border-gray-600 min-w-[70px] w-[70px]">
+                        <span className="text-sm font-semibold text-gray-700 dark:text-gray-300">
                           {weekTotal > 0 ? `${weekTotal}h` : <span className="text-gray-300 dark:text-gray-600">—</span>}
                         </span>
                       </TableCell>
@@ -652,7 +651,7 @@ return (
           </DialogHeader>
           <div className="max-h-[60vh] overflow-y-auto space-y-3 mt-4">
             {((dayEntriesModal.employeeId && dayEntriesModal.dateKey) ? (entriesByEmpDate[dayEntriesModal.employeeId]?.[dayEntriesModal.dateKey] || []) : []).map((entry, idx) => (
-               <div key={idx} className="border border-border dark:border-border rounded-lg p-3 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-surface-2/50 dark:bg-muted/30">
+               <div key={idx} className="border border-gray-200 dark:border-gray-700 rounded-lg p-3 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-gray-50/50 dark:bg-gray-800/30">
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                        <span className="font-semibold text-sm text-blue-600 dark:text-blue-400">{entry.hours}h</span>
@@ -662,15 +661,15 @@ return (
                          </span>
                        )}
                     </div>
-                    <div className="text-sm font-medium text-foreground dark:text-foreground mt-1 truncate">{entry.project || t('No Project')}</div>
-                    <div className="text-xs text-muted-foreground dark:text-muted-foreground mt-0.5 break-words line-clamp-2" title={entry.description}>{entry.description || '-'}</div>
+                    <div className="text-sm font-medium text-gray-800 dark:text-gray-200 mt-1 truncate">{entry.project || t('No Project')}</div>
+                    <div className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 break-words line-clamp-2" title={entry.description}>{entry.description || '-'}</div>
                   </div>
                   
-                  <div className="flex items-center gap-1 shrink-0 bg-card dark:bg-muted p-1 rounded-md border border-border dark:border-border shadow-sm">
+                  <div className="flex items-center gap-1 shrink-0 bg-white dark:bg-gray-800 p-1 rounded-md border border-gray-200 dark:border-gray-700 shadow-sm">
                      {hasPermission(permissions, 'view-time-entries') && (
                         <Tooltip>
                            <TooltipTrigger asChild>
-                              <Button type="button" variant="ghost" size="icon" onClick={() => handleAction('view', entry)} className="h-8 w-8 text-muted-foreground hover:text-foreground dark:text-muted-foreground dark:hover:text-foreground">
+                              <Button type="button" variant="ghost" size="icon" onClick={() => handleAction('view', entry)} className="h-8 w-8 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200">
                                 <Eye className="h-4 w-4" />
                               </Button>
                            </TooltipTrigger>
@@ -680,7 +679,7 @@ return (
                      {hasPermission(permissions, 'edit-time-entries') && entry.status === 'pending' && (
                         <Tooltip>
                            <TooltipTrigger asChild>
-                              <Button type="button" variant="ghost" size="icon" onClick={() => handleAction('edit', entry)} className="h-8 w-8 text-muted-foreground hover:text-foreground dark:text-muted-foreground dark:hover:text-foreground">
+                              <Button type="button" variant="ghost" size="icon" onClick={() => handleAction('edit', entry)} className="h-8 w-8 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200">
                                 <Edit className="h-4 w-4" />
                               </Button>
                            </TooltipTrigger>
@@ -690,7 +689,7 @@ return (
                      {hasPermission(permissions, 'approve-time-entries') && entry.status === 'pending' && (
                         <Tooltip>
                            <TooltipTrigger asChild>
-                              <Button type="button" variant="ghost" size="icon" onClick={() => handleAction('approve', entry)} className="h-8 w-8 text-muted-foreground hover:text-foreground dark:text-muted-foreground dark:hover:text-foreground">
+                              <Button type="button" variant="ghost" size="icon" onClick={() => handleAction('approve', entry)} className="h-8 w-8 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200">
                                 <CheckCircle className="h-4 w-4" />
                               </Button>
                            </TooltipTrigger>
@@ -700,7 +699,7 @@ return (
                      {hasPermission(permissions, 'reject-time-entries') && entry.status === 'pending' && (
                         <Tooltip>
                            <TooltipTrigger asChild>
-                              <Button type="button" variant="ghost" size="icon" onClick={() => handleAction('reject', entry)} className="h-8 w-8 text-muted-foreground hover:text-foreground dark:text-muted-foreground dark:hover:text-foreground">
+                              <Button type="button" variant="ghost" size="icon" onClick={() => handleAction('reject', entry)} className="h-8 w-8 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200">
                                 <XCircle className="h-4 w-4" />
                               </Button>
                            </TooltipTrigger>
@@ -710,7 +709,7 @@ return (
                      {hasPermission(permissions, 'delete-time-entries') && entry.status === 'pending' && (
                         <Tooltip>
                            <TooltipTrigger asChild>
-                              <Button type="button" variant="ghost" size="icon" onClick={() => handleAction('delete', entry)} className="h-8 w-8 text-muted-foreground hover:text-foreground dark:text-muted-foreground dark:hover:text-foreground">
+                              <Button type="button" variant="ghost" size="icon" onClick={() => handleAction('delete', entry)} className="h-8 w-8 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200">
                                 <Trash2 className="h-4 w-4" />
                               </Button>
                            </TooltipTrigger>

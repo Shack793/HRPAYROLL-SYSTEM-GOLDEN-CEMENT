@@ -54,7 +54,7 @@ export function Pagination({
             "p-4 border-t flex flex-wrap gap-3 items-center justify-center md:justify-center lg:justify-between",
             className
         )}>
-            <div className="text-sm text-muted-foreground dark:text-foreground">
+            <div className="text-sm text-muted-foreground dark:text-gray-300">
                 {t("Showing")} <span className="font-medium dark:text-white">{from}</span> {t("to")}{" "}
                 <span className="font-medium dark:text-white">{to}</span> {t("of")}{" "}
                 <span className="font-medium dark:text-white">{total}</span> {t('results')}

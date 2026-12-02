@@ -19,39 +19,39 @@ export default function View({ indicator }: ViewIndicatorProps) {
             <div className="px-6 py-4 pb-6 space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <BarChart2 className="h-4 w-4" />
                             {t('Indicator Name')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">{indicator.name || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900">{indicator.name || '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <LayoutGrid className="h-4 w-4" />
                             {t('Category')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">{indicator.category?.name || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900">{indicator.category?.name || '-'}</p>
                     </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <Ruler className="h-4 w-4" />
                             {t('Measurement Unit')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">{indicator.measurement_unit || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900">{indicator.measurement_unit || '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <Target className="h-4 w-4" />
                             {t('Target Value')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">{indicator.target_value || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900">{indicator.target_value || '-'}</p>
                     </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <Lock className="h-4 w-4" />
                             {t('Status')}
                         </label>
@@ -64,11 +64,11 @@ export default function View({ indicator }: ViewIndicatorProps) {
                 </div>
                 {indicator.description && (
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Description')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">{indicator.description}</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900">{indicator.description}</p>
                     </div>
                 )}
             </div>

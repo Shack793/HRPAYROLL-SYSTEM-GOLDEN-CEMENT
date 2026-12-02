@@ -242,8 +242,8 @@ export function NavMain({ items = [], position, searchQuery = '' }: { items: Nav
             {searchQuery && items.length === 0 && state !== 'collapsed' ? (
                 <div className="flex flex-col items-center justify-center px-4 py-10 text-center">
                     <Search className="h-8 w-8 text-gray-300 dark:text-gray-600 mb-3" />
-                    <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground">{t('No menu found')}</p>
-                    <p className="text-xs text-muted-foreground dark:text-muted-foreground mt-1">"{searchQuery}"</p>
+                    <p className="text-sm font-medium text-gray-500 dark:text-gray-400">{t('No menu found')}</p>
+                    <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">"{searchQuery}"</p>
                 </div>
             ) : (
             <>{(() => {
@@ -266,7 +266,7 @@ export function NavMain({ items = [], position, searchQuery = '' }: { items: Nav
                             <SidebarGroupLabel
                                 className={`flex w-full px-2 pt-2 pb-1.5 ${effectivePosition === 'right' ? 'justify-end' : 'justify-start'}`}
                             >
-                                <span className="text-[13px] font-bold capitalize tracking-wide text-muted-foreground dark:text-muted-foreground leading-none">
+                                <span className="text-[13px] font-bold capitalize tracking-wide text-gray-500 dark:text-gray-400 leading-none">
                                     {group.label}
                                 </span>
                             </SidebarGroupLabel>
@@ -344,10 +344,11 @@ export function NavMain({ items = [], position, searchQuery = '' }: { items: Nav
                                     ) : (
                                         <SidebarMenuItem>
                                             <SidebarMenuButton asChild isActive={isActive(item.href)} tooltip={{ children: item.title }}>
-                                                {item.target === '_blank' || item.external ? (
+                                                {item.target === '_blank' ? (
                                                     <a
                                                         href={item.href || '#'}
-                                                        {...(item.target === '_blank' ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
                                                         className={`flex items-center gap-2 ${effectivePosition === 'right' ? 'justify-end text-right' : 'justify-start text-left'}`}
                                                     >
                                                         {effectivePosition === 'right' ? (

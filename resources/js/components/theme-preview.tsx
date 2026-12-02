@@ -40,7 +40,7 @@ export function ThemePreview() {
   
   return (
     <div className="border rounded-lg overflow-hidden">
-      <div className="bg-muted dark:bg-muted p-2 text-xs font-medium flex justify-between items-center">
+      <div className="bg-neutral-100 dark:bg-neutral-800 p-2 text-xs font-medium flex justify-between items-center">
         <div>Theme Preview</div>
         <div className="flex gap-2">
           <span className="px-2 py-1 bg-primary/10 text-primary rounded">{appearance}</span>

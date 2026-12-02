@@ -11,8 +11,8 @@ export default function View({ acknowledgment }: ViewDocumentAcknowledgmentProps
             case 'Pending': return 'bg-yellow-50 text-yellow-800 ring-1 ring-inset ring-yellow-600/20';
             case 'Acknowledged': return 'bg-green-50 text-green-700 ring-1 ring-inset ring-green-600/20';
             case 'Overdue': return 'bg-red-50 text-red-700 ring-1 ring-inset ring-red-600/10';
-            case 'Exempted': return 'bg-surface-2 text-muted-foreground ring-1 ring-inset ring-gray-500/10';
-            default: return 'bg-surface-2 text-muted-foreground ring-1 ring-inset ring-gray-500/10';
+            case 'Exempted': return 'bg-gray-50 text-gray-600 ring-1 ring-inset ring-gray-500/10';
+            default: return 'bg-gray-50 text-gray-600 ring-1 ring-inset ring-gray-500/10';
         }
     };
     const getStatusIcon = (status: string) => {
@@ -35,7 +35,7 @@ export default function View({ acknowledgment }: ViewDocumentAcknowledgmentProps
                     <div>
                         <DialogTitle className="text-xl font-semibold">{t('Acknowledgment Details')}</DialogTitle>
                         {acknowledgment.document?.category?.name && (
-                            <p className="text-xs text-muted-foreground mt-0.5">{acknowledgment.document.category.name}</p>
+                            <p className="text-xs text-gray-500 mt-0.5">{acknowledgment.document.category.name}</p>
                         )}
                     </div>
                 </div>
@@ -43,23 +43,23 @@ export default function View({ acknowledgment }: ViewDocumentAcknowledgmentProps
             <div className="px-6 py-4 pb-6 space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Document')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">{acknowledgment.document?.title || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900">{acknowledgment.document?.title || '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <User className="h-4 w-4" />
                             {t('Employee')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">{acknowledgment.user?.name || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900">{acknowledgment.user?.name || '-'}</p>
                     </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Status')}
                         </label>
@@ -71,11 +71,11 @@ export default function View({ acknowledgment }: ViewDocumentAcknowledgmentProps
                         </p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <Calendar className="h-4 w-4" />
                             {t('Due Date')}
                         </label>
-                        <p className={`mt-1 text-sm font-medium ${isOverdue ? 'text-red-600' : 'text-foreground'}`}>
+                        <p className={`mt-1 text-sm font-medium ${isOverdue ? 'text-red-600' : 'text-gray-900'}`}>
                             {acknowledgment.due_date ? (window.appSettings?.formatDateTimeSimple(acknowledgment.due_date, false) || acknowledgment.due_date) : '-'}
                             {isOverdue && <span className="ml-2 text-xs text-red-500">({t('Overdue')})</span>}
                         </p>
@@ -83,40 +83,40 @@ export default function View({ acknowledgment }: ViewDocumentAcknowledgmentProps
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <CheckCircle className="h-4 w-4" />
                             {t('Acknowledged At')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">
+                        <p className="mt-1 text-sm font-medium text-gray-900">
                             {acknowledgment.acknowledged_at ? (window.appSettings?.formatDateTimeSimple(acknowledgment.acknowledged_at, false) || acknowledgment.acknowledged_at) : '-'}
                         </p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <Calendar className="h-4 w-4" />
                             {t('Assigned At')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">
+                        <p className="mt-1 text-sm font-medium text-gray-900">
                             {acknowledgment.assigned_at ? (window.appSettings?.formatDateTimeSimple(acknowledgment.assigned_at, false) || acknowledgment.assigned_at) : '-'}
                         </p>
                     </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <User className="h-4 w-4" />
                             {t('Assigned By')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">{acknowledgment.assigned_by?.name || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900">{acknowledgment.assigned_by?.name || '-'}</p>
                     </div>
                 </div>
                 {acknowledgment.acknowledgment_note && (
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Acknowledgment Note')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">{acknowledgment.acknowledgment_note}</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900">{acknowledgment.acknowledgment_note}</p>
                     </div>
                 )}
             </div>

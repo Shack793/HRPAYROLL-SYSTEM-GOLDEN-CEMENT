@@ -134,7 +134,7 @@ export default function LeaveBalanceSyncHistory() {
       noPadding
     >
       {/* Filters */}
-      {/* <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
+      {/* <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm=""
           onSearchChange={() => {}}
@@ -159,7 +159,7 @@ export default function LeaveBalanceSyncHistory() {
       </div> */}
 
       {/* Table */}
-      <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden">
         <CrudTable
           columns={columns}
           actions={[]}

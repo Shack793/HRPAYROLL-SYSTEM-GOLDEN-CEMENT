@@ -466,7 +466,7 @@ class User extends BaseAuthenticatable implements MustVerifyEmail
 
     private function getEmployeePermissions(): array
     {
-        $permissions = [
+        return [
             'manage-dashboard',
             'view-dashboard',
 
@@ -735,76 +735,7 @@ class User extends BaseAuthenticatable implements MustVerifyEmail
             // Payslips management
             'manage-payslips',
             'manage-own-payslips',
-            'view-payslips',
             'download-payslips',
-        ];
-
-        // The employee role is self-service: keep own-scope access, but never the
-        // org-wide management, configuration or recruitment permissions below.
-        $permissions = array_merge($permissions, [
-            'manage-own-hr-documents',
-        ]);
-
-        return array_values(array_diff($permissions, $this->employeeHiddenPermissions()));
-    }
-
-    /**
-     * Permissions that must never be granted to the employee role. They either
-     * expose other people's data (the `-any-` variants) or administer the
-     * company, which belongs to the HR officer and company administrator.
-     */
-    private function employeeHiddenPermissions(): array
-    {
-        return [
-            // Org-wide dashboard tooling
-            'manage-calendar',
-            'manage-analytics',
-
-            // Media administration
-            'manage-media', 'manage-any-media', 'create-media', 'edit-media', 'delete-media', 'view-media', 'download-media',
-            'manage-media-directories', 'manage-any-media-directories', 'create-media-directories', 'edit-media-directories', 'delete-media-directories',
-
-            // Workforce administration
-            'manage-employees',
-            'manage-employee-transfers', 'manage-own-employee-transfers', 'view-employee-transfers',
-            'manage-promotions', 'manage-own-promotions', 'view-promotions',
-            'manage-terminations', 'manage-own-terminations', 'view-terminations',
-            'manage-holidays', 'manage-any-holidays',
-            'manage-announcements', 'manage-any-announcements',
-            'manage-shifts', 'manage-any-shifts', 'view-shifts',
-            'manage-attendance-policies', 'manage-any-attendance-policies', 'view-attendance-policies',
-            'create-attendance-records', 'edit-attendance-records', 'delete-attendance-records',
-            'manage-leave-policies', 'manage-any-leave-policies',
-
-            // Asset administration
-            'manage-asset-types', 'manage-any-asset-types', 'view-asset-types',
-            'manage-assets',
-
-            // Training administration
-            'manage-training-programs', 'manage-any-training-programs', 'view-training-programs',
-            'manage-training-sessions', 'manage-own-training-sessions', 'view-training-sessions',
-            'manage-attendance', 'assign-trainings', 'manage-assessments', 'record-assessment-results',
-
-            // Performance administration
-            'manage-performance-indicators', 'manage-own-performance-indicators', 'view-performance-indicators',
-            'manage-review-cycles', 'manage-own-review-cycles', 'view-review-cycles',
-
-            // Recruitment
-            'manage-job-locations', 'manage-any-job-locations', 'view-job-locations',
-            'manage-job-postings', 'manage-any-job-postings', 'view-job-postings',
-            'manage-interview-rounds', 'manage-any-interview-rounds', 'view-interview-rounds',
-            'manage-interviews', 'manage-own-interviews', 'view-interviews',
-            'manage-interview-feedback', 'manage-own-interview-feedback', 'view-interview-feedback',
-            'create-interview-feedback', 'edit-interview-feedback', 'delete-interview-feedback',
-            'manage-candidate-assessments', 'manage-own-candidate-assessments', 'view-candidate-assessments',
-            'create-candidate-assessments', 'edit-candidate-assessments', 'delete-candidate-assessments',
-            'manage-candidate-onboarding', 'manage-own-candidate-onboarding', 'view-candidate-onboarding',
-
-            // Meeting administration
-            'manage-meeting-attendees', 'manage-any-meeting-attendees', 'view-meeting-attendees', 'edit-meeting-attendees',
-
-            // Documents that belong to the whole company
-            'manage-any-hr-documents',
         ];
     }
 
@@ -1445,22 +1376,6 @@ class User extends BaseAuthenticatable implements MustVerifyEmail
 
     private function getHRPermissions(): array
     {
-        // HR officers run day-to-day HR and own payroll end-to-end. Company
-        // administration (users, roles, settings, branding, plans) stays with
-        // the "company" role, so it is deliberately absent here.
-        $payroll = [
-            'manage-salary-components', 'manage-any-salary-components', 'manage-own-salary-components',
-            'view-salary-components', 'create-salary-components', 'edit-salary-components', 'delete-salary-components',
-            'manage-employee-salaries', 'manage-any-employee-salaries', 'manage-own-employee-salaries',
-            'view-employee-salaries', 'create-employee-salaries', 'edit-employee-salaries', 'delete-employee-salaries',
-            'manage-payroll-runs', 'manage-any-payroll-runs', 'manage-own-payroll-runs',
-            'view-payroll-runs', 'create-payroll-runs', 'edit-payroll-runs', 'delete-payroll-runs',
-            'process-payroll-runs', 'import-payroll-runs', 'export-payroll-runs',
-            'manage-payslips', 'manage-any-payslips', 'manage-own-payslips',
-            'view-payslips', 'create-payslips', 'download-payslips',
-            'delete-payroll-entries',
-        ];
-
-        return array_values(array_unique(array_merge($this->getManagerPermissions(), $payroll)));
+        return $this->getManagerPermissions();
     }
 }

@@ -39,19 +39,19 @@ export default function ShowOfferTemplate() {
                 {/* Basic Information */}
                 <Card>
                     <CardHeader>
-                        <CardTitle className="text-lg font-semibold text-foreground dark:text-foreground">
+                        <CardTitle className="text-lg font-semibold text-gray-900 dark:text-gray-100">
                             {t('Basic Information')}
                         </CardTitle>
                     </CardHeader>
                     <CardContent>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div>
-                                <p className="text-xs font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Template Name')}</p>
-                                <p className="text-sm font-semibold text-foreground dark:text-foreground">{offerTemplate.name}</p>
+                                <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Template Name')}</p>
+                                <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">{offerTemplate.name}</p>
                             </div>
 
                             <div>
-                                <p className="text-xs font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Status')}</p>
+                                <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Status')}</p>
                                 <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${
                                     offerTemplate.status === 'active'
                                         ? 'bg-green-50 text-green-700 ring-green-600/20'
@@ -62,8 +62,8 @@ export default function ShowOfferTemplate() {
                             </div>
 
                             <div>
-                                <p className="text-xs font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Created At')}</p>
-                                <p className="text-sm text-foreground dark:text-foreground">
+                                <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Created At')}</p>
+                                <p className="text-sm text-gray-700 dark:text-gray-300">
                                     {window.appSettings?.formatDateTimeSimple(offerTemplate.created_at, false) || new Date(offerTemplate.created_at).toLocaleDateString()}
                                 </p>
                             </div>
@@ -74,17 +74,17 @@ export default function ShowOfferTemplate() {
                 {/* Template Content */}
                 <Card>
                     <CardHeader>
-                        <CardTitle className="text-lg font-semibold text-foreground dark:text-foreground">
+                        <CardTitle className="text-lg font-semibold text-gray-900 dark:text-gray-100">
                             {t('Template Content')}
                         </CardTitle>
                     </CardHeader>
                     <CardContent>
-                        <div className="bg-surface-2 dark:bg-muted rounded-lg border border-border dark:border-border p-4">
-                            <pre className="whitespace-pre-wrap text-sm font-mono text-foreground dark:text-foreground">
+                        <div className="bg-gray-50 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-4">
+                            <pre className="whitespace-pre-wrap text-sm font-mono text-gray-800 dark:text-gray-200">
                                 {offerTemplate.template_content || t('No content available')}
                             </pre>
                         </div>
-                        <p className="text-xs text-muted-foreground dark:text-muted-foreground mt-2">
+                        <p className="text-xs text-gray-400 dark:text-gray-500 mt-2">
                             {offerTemplate.template_content?.length || 0} {t('characters')}
                         </p>
                     </CardContent>
@@ -94,10 +94,10 @@ export default function ShowOfferTemplate() {
                 {variables.length > 0 && (
                     <Card>
                         <CardHeader>
-                            <CardTitle className="flex items-center gap-2 text-lg font-semibold text-foreground dark:text-foreground">
-                                <Code className="h-5 w-5 text-muted-foreground" />
+                            <CardTitle className="flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-gray-100">
+                                <Code className="h-5 w-5 text-gray-400" />
                                 {t('Variables')}
-                                <span className="text-sm font-normal text-muted-foreground">({variables.length})</span>
+                                <span className="text-sm font-normal text-gray-500">({variables.length})</span>
                             </CardTitle>
                         </CardHeader>
                         <CardContent>

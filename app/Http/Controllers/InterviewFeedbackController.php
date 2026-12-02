@@ -6,7 +6,6 @@ use App\Models\InterviewFeedback;
 use App\Models\Interview;
 use App\Models\User;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
 use Inertia\Inertia;
@@ -38,12 +37,7 @@ class InterviewFeedbackController extends Controller
             }
 
             if ($request->has('interviewer_id') && !empty($request->interviewer_id) && $request->interviewer_id !== 'all') {
-                if (in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'])) {
-                    $query->whereRaw("FIND_IN_SET(?, interviewer_id)", [$request->interviewer_id]);
-                } else {
-                    // interviewer_id holds a comma-separated list; match one whole entry
-                    $query->whereRaw("(',' || CAST(interviewer_id AS VARCHAR(255)) || ',') LIKE ?", ['%,' . $request->interviewer_id . ',%']);
-                }
+                $query->whereRaw("FIND_IN_SET(?, interviewer_id)", [$request->interviewer_id]);
                 // $query->where('interviewer_id', $request->interviewer_id);
             }
 

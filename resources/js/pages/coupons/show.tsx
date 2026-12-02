@@ -63,14 +63,14 @@ export default function CouponDetailsPage() {
             <img
               src={row.user_avatars}
               alt={row.user_name}
-              className="h-9 w-9 rounded-full object-cover border border-border dark:border-border"
+              className="h-9 w-9 rounded-full object-cover border border-gray-200 dark:border-gray-700"
             />
           ) : (
             <UserInitials name={row.user_name} />
           )}
           <div className="flex flex-col">
-            <span className="font-semibold text-foreground dark:text-foreground">{row.user_name}</span>
-            <span className="text-xs text-muted-foreground dark:text-muted-foreground">{row.user_email}</span>
+            <span className="font-semibold text-gray-900 dark:text-gray-100">{row.user_name}</span>
+            <span className="text-xs text-gray-500 dark:text-gray-400">{row.user_email}</span>
           </div>
         </div>
       )
@@ -91,7 +91,7 @@ export default function CouponDetailsPage() {
       label: t('Used At'),
       sortable: true,
       render: (value: string) => (
-        <div className="flex items-center gap-2 whitespace-nowrap overflow-hidden text-ellipsis text-muted-foreground">
+        <div className="flex items-center gap-2 whitespace-nowrap overflow-hidden text-ellipsis text-gray-500">
           {value && <Calendar className="h-4 w-4" />}
           <span>{window.appSettings?.formatDateTimeSimple(value, false) || '-'}</span>
         </div>
@@ -138,7 +138,7 @@ export default function CouponDetailsPage() {
       <div className="space-y-6">
         {/* Status Badge */}
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-foreground">{t('Coupon Details & Usage History')}</h2>
+          <h2 className="text-lg font-semibold text-gray-900">{t('Coupon Details & Usage History')}</h2>
           {getStatusBadge(coupon.status)}
         </div>
 
@@ -148,8 +148,8 @@ export default function CouponDetailsPage() {
             <CardContent className="p-6">
               <div className="flex items-center justify-between">
                 <div className="flex-1">
-                  <p className="text-sm font-medium text-muted-foreground mb-2">{t('Discount Value')}</p>
-                  <h3 className="text-2xl font-bold text-foreground">{formatDiscount(coupon.type, coupon.discount_amount)}</h3>
+                  <p className="text-sm font-medium text-gray-500 mb-2">{t('Discount Value')}</p>
+                  <h3 className="text-2xl font-bold text-gray-900">{formatDiscount(coupon.type, coupon.discount_amount)}</h3>
                 </div>
                 <div className="rounded-full bg-blue-50 p-3">
                   <DollarSign className="h-5 w-5 text-blue-600" />
@@ -162,8 +162,8 @@ export default function CouponDetailsPage() {
             <CardContent className="p-6">
               <div className="flex items-center justify-between">
                 <div className="flex-1">
-                  <p className="text-sm font-medium text-muted-foreground mb-2">{t('Times Used')}</p>
-                  <h3 className="text-2xl font-bold text-foreground">
+                  <p className="text-sm font-medium text-gray-500 mb-2">{t('Times Used')}</p>
+                  <h3 className="text-2xl font-bold text-gray-900">
                     {coupon.used_count}{coupon.use_limit_per_coupon && ` / ${coupon.use_limit_per_coupon}`}
                   </h3>
                 </div>
@@ -178,8 +178,8 @@ export default function CouponDetailsPage() {
             <CardContent className="p-6">
               <div className="flex items-center justify-between">
                 <div className="flex-1">
-                  <p className="text-sm font-medium text-muted-foreground mb-2">{t('User Limit')}</p>
-                  <h3 className="text-2xl font-bold text-foreground">{coupon.use_limit_per_user || t('Unlimited')}</h3>
+                  <p className="text-sm font-medium text-gray-500 mb-2">{t('User Limit')}</p>
+                  <h3 className="text-2xl font-bold text-gray-900">{coupon.use_limit_per_user || t('Unlimited')}</h3>
                 </div>
                 <div className="rounded-full bg-purple-50 p-3">
                   <Users className="h-5 w-5 text-purple-600" />
@@ -192,8 +192,8 @@ export default function CouponDetailsPage() {
             <CardContent className="p-6">
               <div className="flex items-center justify-between">
                 <div className="flex-1">
-                  <p className="text-sm font-medium text-muted-foreground mb-2">{t('Expires')}</p>
-                  <h3 className="text-2xl font-bold text-foreground">
+                  <p className="text-sm font-medium text-gray-500 mb-2">{t('Expires')}</p>
+                  <h3 className="text-2xl font-bold text-gray-900">
                     {coupon.expiry_date
                       ? window.appSettings?.formatDateTimeSimple(coupon.expiry_date, false) || coupon.expiry_date
                       : t('Never')}
@@ -210,26 +210,26 @@ export default function CouponDetailsPage() {
         {/* Coupon Details */}
         <Card>
           <CardContent className="p-6">
-            <h2 className="text-lg  text-foreground mb-6">{t('Coupon Information')}</h2>
+            <h2 className="text-lg  text-gray-900 mb-6">{t('Coupon Information')}</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
-                <label className="text-sm font-medium text-muted-foreground">{t('Coupon Code')}</label>
-                <p className="mt-1 text-base  font-mono bg-muted dark:bg-muted px-3 py-2 rounded">{coupon.code}</p>
+                <label className="text-sm font-medium text-gray-600">{t('Coupon Code')}</label>
+                <p className="mt-1 text-base  font-mono bg-gray-100 dark:bg-gray-800 px-3 py-2 rounded">{coupon.code}</p>
               </div>
               {coupon.minimum_spend && (
                 <div>
-                  <label className="text-sm font-medium text-muted-foreground">{t('Minimum Spend')}</label>
-                  <p className="mt-1 text-base  text-foreground font-mono">{window.appSettings?.formatCurrency(coupon.minimum_spend) || `$${coupon.minimum_spend.toFixed(2)}`}</p>
+                  <label className="text-sm font-medium text-gray-600">{t('Minimum Spend')}</label>
+                  <p className="mt-1 text-base  text-gray-900 font-mono">{window.appSettings?.formatCurrency(coupon.minimum_spend) || `$${coupon.minimum_spend.toFixed(2)}`}</p>
                 </div>
               )}
               <div>
-                <label className="text-sm font-medium text-muted-foreground">{t('Type')}</label>
+                <label className="text-sm font-medium text-gray-600">{t('Type')}</label>
                 <div className="mt-1">{getTypeBadge(coupon.type)}</div>
               </div>
               {coupon.maximum_spend && (
                 <div>
-                  <label className="text-sm font-medium text-muted-foreground">{t('Maximum Spend')}</label>
-                  <p className="mt-1 text-base  text-foreground font-mono">{window.appSettings?.formatCurrency(coupon.maximum_spend) || `$${coupon.maximum_spend.toFixed(2)}`}</p>
+                  <label className="text-sm font-medium text-gray-600">{t('Maximum Spend')}</label>
+                  <p className="mt-1 text-base  text-gray-900 font-mono">{window.appSettings?.formatCurrency(coupon.maximum_spend) || `$${coupon.maximum_spend.toFixed(2)}`}</p>
                 </div>
               )}
             </div>
@@ -239,13 +239,13 @@ export default function CouponDetailsPage() {
         {/* Usage History */}
         <Card>
           <CardContent className="p-6">
-            <h2 className="text-lg font-semibold text-foreground mb-4">{t('Usage History')}</h2>
+            <h2 className="text-lg font-semibold text-gray-900 mb-4">{t('Usage History')}</h2>
             <div className="border rounded-lg overflow-hidden">
               <Table>
                 <TableHeader>
                   <TableRow>
                     {usageColumns.map((column) => (
-                      <TableHead key={column.key} className="text-sm font-semibold text-muted-foreground">{column.label}</TableHead>
+                      <TableHead key={column.key} className="text-sm font-semibold text-gray-600">{column.label}</TableHead>
                     ))}
                   </TableRow>
                 </TableHeader>
@@ -254,7 +254,7 @@ export default function CouponDetailsPage() {
                     usage_history.data.map((item: any, index: number) => (
                       <TableRow key={index}>
                         {usageColumns.map((column) => (
-                          <TableCell key={column.key} className="text-sm font-medium text-foreground">
+                          <TableCell key={column.key} className="text-sm font-medium text-gray-900">
                             {column.render ? column.render(item[column.key], item) : item[column.key]}
                           </TableCell>
                         ))}
@@ -262,7 +262,7 @@ export default function CouponDetailsPage() {
                     ))
                   ) : (
                     <TableRow>
-                      <TableCell colSpan={usageColumns.length} className="text-center py-8 text-base text-muted-foreground">
+                      <TableCell colSpan={usageColumns.length} className="text-center py-8 text-base text-gray-500">
                         {t('No usage history found')}
                       </TableCell>
                     </TableRow>

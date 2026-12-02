@@ -264,12 +264,12 @@ export default function SalaryComponents() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left Side - Form */}
         <div className="lg:col-span-1">
-          <div className="bg-card dark:bg-muted rounded-lg shadow-sm border border-border dark:border-border sticky top-4">
-            <div className="p-6 border-b border-border dark:border-border">
-              <h2 className="text-lg font-semibold text-foreground dark:text-white">
+          <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 sticky top-4">
+            <div className="p-6 border-b border-gray-200 dark:border-gray-700">
+              <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
                 {formMode === 'create' ? t('Add New Component') : t('Edit Component')}
               </h2>
-              <p className="text-sm text-muted-foreground dark:text-muted-foreground mt-1">
+              <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
                 {formMode === 'create'
                   ? t('Fill in the details to create a new salary component')
                   : t('Update the component details below')}
@@ -414,7 +414,7 @@ export default function SalaryComponents() {
               </div>
 
               {/* Form Actions */}
-              <div className="flex items-center gap-3 pt-4 border-t border-border dark:border-border">
+              <div className="flex items-center gap-3 pt-4 border-t border-gray-200 dark:border-gray-700">
                 {(canCreate || canEdit) && (
                   <Button type="submit" className="flex-1">
                     {formMode === 'create' ? t('Add Component') : t('Update Component')}
@@ -433,12 +433,12 @@ export default function SalaryComponents() {
         {/* Right Side - List */}
         <div className="lg:col-span-2 space-y-4">
           {/* Search and Filters */}
-          <div className="bg-card dark:bg-muted rounded-lg shadow-sm border border-border dark:border-border p-4">
+          <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4">
             <div className="space-y-4">
               {/* Search Bar */}
               <div className="flex gap-2">
                 <div className="relative flex-1">
-                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
                   <Input
                     type="text"
                     placeholder={t('Search components...')}
@@ -498,15 +498,15 @@ export default function SalaryComponents() {
           </div>
 
           {/* Components Table */}
-          <div className="bg-card dark:bg-muted rounded-lg shadow-sm border border-border dark:border-border overflow-hidden">
+          <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
             {(salaryComponents?.data || []).length > 0 ? (
               <>
                 {/* Table Header */}
-                {/* <div className="px-6 py-4 border-b border-border dark:border-border">
-                  <h3 className="text-lg font-semibold text-foreground dark:text-white">
+                {/* <div className="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+                  <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
                     {t('Salary Components')}
                   </h3>
-                  <p className="text-sm text-muted-foreground dark:text-muted-foreground mt-1">
+                  <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
                     {t('Manage your payroll components and their calculation methods')}
                   </p>
                 </div> */}
@@ -514,29 +514,29 @@ export default function SalaryComponents() {
                 {/* Desktop Table View */}
                 <div className="hidden lg:block">
                   <div className="overflow-x-auto">
-                    <table className="min-w-full divide-y divide-border dark:divide-border">
-                      <thead className="bg-surface-2 dark:bg-muted">
-                        <tr className="bg-[#F0F0F1] hover:bg-[#F0F0F1] dark:border-gray-900 dark:bg-card border-t">
-                          <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground dark:text-foreground  tracking-wider dark:bg-card">
+                    <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                      <thead className="bg-gray-50 dark:bg-gray-700">
+                        <tr className="bg-[#F0F0F1] hover:bg-[#F0F0F1] dark:border-gray-900 dark:bg-gray-900 border-t">
+                          <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300  tracking-wider dark:bg-gray-900">
                             {t('Component')}
                           </th>
-                          <th className="px-3 py-3 text-left text-xs font-medium text-muted-foreground dark:text-foreground  tracking-wider dark:bg-card">
+                          <th className="px-3 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300  tracking-wider dark:bg-gray-900">
                             {t('Type')}
                           </th>
-                          <th className="px-3 py-3 text-left text-xs font-medium text-muted-foreground dark:text-foreground  tracking-wider dark:bg-card">
+                          <th className="px-3 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300  tracking-wider dark:bg-gray-900">
                             {t('Amount')}
                           </th>
-                          <th className="px-3 py-3 text-left text-xs font-medium text-muted-foreground dark:text-foreground  tracking-wider dark:bg-card">
+                          <th className="px-3 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300  tracking-wider dark:bg-gray-900">
                             {t('Status')}
                           </th>
-                          <th className="px-4 py-3 text-right text-xs font-medium text-muted-foreground dark:text-foreground  tracking-wider dark:bg-card pr-[50px]">
+                          <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-300  tracking-wider dark:bg-gray-900 pr-[50px]">
                             {t('Actions')}
                           </th>
                         </tr>
                       </thead>
-                      <tbody className="bg-card dark:bg-muted divide-y divide-border dark:divide-border">
+                      <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
                         {(salaryComponents?.data || []).map((component: any) => (
-                          <tr key={component.id} className="hover:bg-surface-2 dark:hover:bg-muted/50 transition-colors">
+                          <tr key={component.id} className="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
                             {/* Component Name & Description */}
                             <td className="px-4 py-4">
                               <div className="flex items-center">
@@ -551,11 +551,11 @@ export default function SalaryComponents() {
                                   )}
                                 </div>
                                 <div className="ml-3">
-                                  <div className="text-sm font-medium text-foreground dark:text-white">
+                                  <div className="text-sm font-medium text-gray-900 dark:text-white">
                                     {component.name}
                                   </div>
                                   {component.description && (
-                                    <div className="text-sm text-muted-foreground dark:text-muted-foreground max-w-xs">
+                                    <div className="text-sm text-gray-500 dark:text-gray-400 max-w-xs">
                                       <div className={expandedDescriptions.has(component.id) ? '' : 'line-clamp-2'}>
                                         {component.description}
                                       </div>
@@ -595,12 +595,12 @@ export default function SalaryComponents() {
 
                             {/* Amount/Rate */}
                             <td className="px-3 py-4">
-                              <div className="text-sm font-semibold text-foreground dark:text-white font-mono">
+                              <div className="text-sm font-semibold text-gray-900 dark:text-white font-mono">
                                 {component.calculation_type === 'fixed'
                                   ? window.appSettings?.formatCurrency(component.default_amount)
                                   : `${component.percentage_of_basic}%`}
                               </div>
-                              <div className="text-xs text-muted-foreground dark:text-muted-foreground">
+                              <div className="text-xs text-gray-500 dark:text-gray-400">
                                 {component.calculation_type === 'fixed' ? t('Fixed amount') : t('Of basic salary')}
                               </div>
                             </td>
@@ -623,7 +623,7 @@ export default function SalaryComponents() {
                                     variant="ghost"
                                     size="sm"
                                     onClick={() => handleAction('edit', component)}
-                                    className="h-8 w-8 p-0 text-muted-foreground"
+                                    className="h-8 w-8 p-0 text-gray-500"
                                     title={t('Edit Component')}
                                   >
                                     <Edit className="h-4 w-4" />
@@ -634,7 +634,7 @@ export default function SalaryComponents() {
                                     variant="ghost"
                                     size="sm"
                                     onClick={() => handleAction('toggle-status', component)}
-                                    className="h-8 w-8 p-0 text-muted-foreground"
+                                    className="h-8 w-8 p-0 text-gray-500"
                                     title={component.status === 'active' ? t('Deactivate') : t('Activate')}
                                   >
                                     <Lock className="h-4 w-4" />
@@ -645,7 +645,7 @@ export default function SalaryComponents() {
                                     variant="ghost"
                                     size="sm"
                                     onClick={() => handleAction('delete', component)}
-                                    className="h-8 w-8 p-0 text-muted-foreground"
+                                    className="h-8 w-8 p-0 text-gray-500"
                                     title={t('Delete Component')}
                                   >
                                     <Trash2 className="h-4 w-4" />
@@ -665,7 +665,7 @@ export default function SalaryComponents() {
                   {(salaryComponents?.data || []).map((component: any) => (
                     <div
                       key={component.id}
-                      className="bg-card dark:bg-muted rounded-lg border border-border dark:border-border p-4"
+                      className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-4"
                     >
                       <div className="flex items-start justify-between mb-3">
                         <div className="flex items-start space-x-3">
@@ -680,11 +680,11 @@ export default function SalaryComponents() {
                             )}
                           </div>
                           <div className="flex-1">
-                            <h3 className="text-sm font-medium text-foreground dark:text-white">
+                            <h3 className="text-sm font-medium text-gray-900 dark:text-white">
                               {component.name}
                             </h3>
                             {component.description && (
-                              <p className="text-sm text-muted-foreground dark:text-muted-foreground mt-1 line-clamp-2" title={component.description}>
+                              <p className="text-sm text-gray-500 dark:text-gray-400 mt-1 line-clamp-2" title={component.description}>
                                 {component.description}
                               </p>
                             )}
@@ -696,7 +696,7 @@ export default function SalaryComponents() {
                               variant="ghost"
                               size="sm"
                               onClick={() => handleAction('edit', component)}
-                              className="h-8 w-8 p-0 text-muted-foreground"
+                              className="h-8 w-8 p-0 text-gray-500"
                             >
                               <Edit className="h-4 w-4" />
                             </Button>
@@ -706,7 +706,7 @@ export default function SalaryComponents() {
                               variant="ghost"
                               size="sm"
                               onClick={() => handleAction('toggle-status', component)}
-                              className="h-8 w-8 p-0 text-muted-foreground"
+                              className="h-8 w-8 p-0 text-gray-500"
                             >
                               <Lock className="h-4 w-4" />
                             </Button>
@@ -716,7 +716,7 @@ export default function SalaryComponents() {
                               variant="ghost"
                               size="sm"
                               onClick={() => handleAction('delete', component)}
-                              className="h-8 w-8 p-0 text-muted-foreground"
+                              className="h-8 w-8 p-0 text-gray-500"
                             >
                               <Trash2 className="h-4 w-4" />
                             </Button>
@@ -726,7 +726,7 @@ export default function SalaryComponents() {
 
                       <div className="grid grid-cols-2 gap-4">
                         <div>
-                          <p className="text-xs text-muted-foreground dark:text-muted-foreground mb-1">{t('Type & Calculation')}</p>
+                          <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">{t('Type & Calculation')}</p>
                           <div className="flex items-center space-x-2">
                             <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${component.type === 'earning'
                                 ? 'bg-green-50 text-green-700 ring-green-600/20'
@@ -748,8 +748,8 @@ export default function SalaryComponents() {
                         </div>
 
                         <div>
-                          <p className="text-xs text-muted-foreground dark:text-muted-foreground mb-1">{t('Amount')}</p>
-                          <p className="text-sm font-semibold text-foreground dark:text-white font-mono">
+                          <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">{t('Amount')}</p>
+                          <p className="text-sm font-semibold text-gray-900 dark:text-white font-mono">
                             {component.calculation_type === 'fixed'
                               ? window.appSettings?.formatCurrency(component.default_amount)
                               : `${component.percentage_of_basic}%`}
@@ -757,7 +757,7 @@ export default function SalaryComponents() {
                         </div>
 
                         <div>
-                          <p className="text-xs text-muted-foreground dark:text-muted-foreground mb-1">{t('Properties')}</p>
+                          <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">{t('Properties')}</p>
                           <div className="flex flex-wrap gap-1">
                             {component.is_taxable && (
                               <span className="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-yellow-50 text-yellow-700 ring-yellow-600/20">
@@ -770,7 +770,7 @@ export default function SalaryComponents() {
                               </span>
                             )}
                             {!component.is_taxable && !component.is_mandatory && (
-                              <span className="text-xs text-muted-foreground dark:text-muted-foreground">
+                              <span className="text-xs text-gray-400 dark:text-gray-500">
                                 {t('Optional')}
                               </span>
                             )}
@@ -778,7 +778,7 @@ export default function SalaryComponents() {
                         </div>
 
                         <div>
-                          <p className="text-xs text-muted-foreground dark:text-muted-foreground mb-1">{t('Status')}</p>
+                          <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">{t('Status')}</p>
                           <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${component.status === 'active'
                               ? 'bg-green-50 text-green-700 ring-green-600/20'
                               : 'bg-red-50 text-red-700 ring-red-600/20'
@@ -793,7 +793,7 @@ export default function SalaryComponents() {
 
                 {/* Pagination */}
                 {salaryComponents?.total > (salaryComponents?.per_page || 10) && (
-                  <div className="border-t border-border dark:border-border">
+                  <div className="border-t border-gray-200 dark:border-gray-700">
                     <Pagination
                       from={salaryComponents?.from || 0}
                       to={salaryComponents?.to || 0}
@@ -820,19 +820,19 @@ export default function SalaryComponents() {
               </>
             ) : (
               <div className="p-12 text-center">
-                <div className="mx-auto w-16 h-16 bg-muted dark:bg-muted rounded-full flex items-center justify-center mb-4">
-                  <DollarSign className="h-8 w-8 text-muted-foreground" />
+                <div className="mx-auto w-16 h-16 bg-gray-100 dark:bg-gray-700 rounded-full flex items-center justify-center mb-4">
+                  <DollarSign className="h-8 w-8 text-gray-400" />
                 </div>
-                <h3 className="text-lg font-medium text-foreground dark:text-white mb-2">
+                <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">
                   {t('No salary components found')}
                 </h3>
-                <p className="text-muted-foreground dark:text-muted-foreground mb-6 max-w-sm mx-auto">
+                <p className="text-gray-500 dark:text-gray-400 mb-6 max-w-sm mx-auto">
                   {searchTerm || selectedType !== 'all' || selectedCalculationType !== 'all' || selectedStatus !== 'all'
                     ? t('No components match your search criteria. Try adjusting your filters.')
                     : t('Create salary components to define earnings and deductions for your payroll system.')}
                 </p>
                 {!searchTerm && selectedType === 'all' && selectedCalculationType === 'all' && selectedStatus === 'all' && canCreate && (
-                  <p className="text-sm text-muted-foreground dark:text-muted-foreground">
+                  <p className="text-sm text-gray-500 dark:text-gray-400">
                     {t('Use the form on the left to add your first component.')}
                   </p>
                 )}

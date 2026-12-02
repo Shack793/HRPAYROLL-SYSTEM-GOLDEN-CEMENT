@@ -202,7 +202,7 @@ export default function DocumentTemplates() {
                 <Star className="h-4 w-4 text-yellow-500 fill-current" />
               )}
             </div>
-            <div className="text-xs text-muted-foreground">{row.description}</div>
+            <div className="text-xs text-gray-500">{row.description}</div>
           </div>
         </div>
       )
@@ -219,7 +219,7 @@ export default function DocumentTemplates() {
         if (!value || !Array.isArray(value) || value.length === 0) return '-';
         return (
           <div className="flex items-center gap-1">
-            <Code className="h-4 w-4 text-muted-foreground" />
+            <Code className="h-4 w-4 text-gray-500" />
             <span>{value.length} {t('placeholders')}</span>
           </div>
         );
@@ -229,7 +229,7 @@ export default function DocumentTemplates() {
       key: 'file_format',
       label: t('Format'),
       render: (value) => (
-        <span className="inline-flex items-center rounded-md bg-surface-2 px-2 py-1 text-xs font-medium text-muted-foreground ring-1 ring-inset ring-gray-500/10">
+        <span className="inline-flex items-center rounded-md bg-gray-50 px-2 py-1 text-xs font-medium text-gray-600 ring-1 ring-inset ring-gray-500/10">
           {value.toUpperCase()}
         </span>
       )
@@ -238,7 +238,7 @@ export default function DocumentTemplates() {
       key: 'template_content',
       label: t('Content Length'),
       render: (value) => (
-        <span className="text-sm text-muted-foreground">
+        <span className="text-sm text-gray-600">
           {value ? `${value.length} ${t('characters')}` : '-'}
         </span>
       )
@@ -355,7 +355,7 @@ export default function DocumentTemplates() {
       breadcrumbs={breadcrumbs}
       noPadding
     >
-      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -390,7 +390,7 @@ export default function DocumentTemplates() {
         />
       </div>
 
-      <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden">
         <CrudTable
           columns={columns}
           actions={actions}
@@ -448,7 +448,7 @@ export default function DocumentTemplates() {
             </DialogTitle>
           </DialogHeader>
           <div className="mt-4 overflow-y-auto max-h-[60vh] pr-1">
-            <div className="bg-surface-2 dark:bg-muted p-4 rounded-lg border">
+            <div className="bg-gray-50 dark:bg-gray-800 p-4 rounded-lg border">
               <pre className="whitespace-pre-wrap text-sm font-mono">
                 {currentItem?.template_content || t('No content available')}
               </pre>

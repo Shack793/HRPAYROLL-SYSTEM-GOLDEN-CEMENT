@@ -233,9 +233,8 @@ class DashboardController extends Controller
     {
         $user = auth()->user();
 
-        // Self-service dashboard only for people who are employees in every sense:
-        // shared sign-in staff can keep type "employee" while holding an HR role.
-        if ($user->type === 'employee' && ! $user->hasAnyRole(['company', 'hr', 'manager'])) {
+        // If user is employee, show limited dashboard
+        if ($user->type === 'employee') {
             return $this->renderEmployeeDashboard();
         }
 

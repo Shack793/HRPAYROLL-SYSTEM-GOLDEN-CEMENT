@@ -18,7 +18,7 @@ export const LayoutRtlSettings = () => {
 
             <HeadingSmall title="Layouts settings" description="Choose your preferred layout direction. This will apply to the entire application." />
 
-            <div className="inline-flex gap-1 rounded-lg bg-muted p-1 dark:bg-muted">
+            <div className="inline-flex gap-1 rounded-lg bg-neutral-100 p-1 dark:bg-neutral-800">
                 {tabs.map(({ value, icon: Icon, label }) => (
                     <button
                         key={value}
@@ -26,8 +26,8 @@ export const LayoutRtlSettings = () => {
                         className={cn(
                             'flex items-center rounded-md px-3.5 py-1.5 transition-colors',
                             layoutPosition === value
-                                ? 'bg-card shadow-xs dark:bg-muted dark:text-foreground'
-                                : 'text-muted-foreground hover:bg-muted/60 hover:text-black dark:text-muted-foreground dark:hover:bg-muted/60',
+                                ? 'bg-white shadow-xs dark:bg-neutral-700 dark:text-neutral-100'
+                                : 'text-neutral-500 hover:bg-neutral-200/60 hover:text-black dark:text-neutral-400 dark:hover:bg-neutral-700/60',
                         )}
                     >
                         <Icon className="-ml-1 h-4 w-4" />

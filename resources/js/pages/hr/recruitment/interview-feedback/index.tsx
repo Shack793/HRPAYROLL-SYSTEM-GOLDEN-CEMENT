@@ -70,7 +70,7 @@ function StarRating({ value, onChange, disabled }: { value: number; onChange: (v
       })}
 
       {value > 0 && (
-        <span className="ml-2 text-sm text-muted-foreground">{value}/5</span>
+        <span className="ml-2 text-sm text-gray-500">{value}/5</span>
       )}
     </div>
   );
@@ -322,7 +322,7 @@ export default function InterviewFeedback() {
       case 'Maybe': return 'bg-yellow-50 text-yellow-800 ring-yellow-600/20';
       case 'Reject': return 'bg-red-50 text-red-700 ring-red-600/10';
       case 'Strong Reject': return 'bg-red-50 text-red-700 ring-red-600/10';
-      default: return 'bg-surface-2 text-muted-foreground ring-gray-500/10';
+      default: return 'bg-gray-50 text-gray-600 ring-gray-500/10';
     }
   };
 
@@ -362,7 +362,7 @@ export default function InterviewFeedback() {
                 <Tooltip key={interviewer.id}>
                   <TooltipTrigger asChild>
                     <div
-                      className="relative w-8 h-8 rounded-full overflow-hidden border-2 border-white dark:border-border flex-shrink-0 cursor-pointer"
+                      className="relative w-8 h-8 rounded-full overflow-hidden border-2 border-white dark:border-gray-800 flex-shrink-0 cursor-pointer"
                       style={{ marginLeft: index === 0 ? 0 : '-8px', zIndex: interviewers.length - index }}
                     >
                       {interviewer.avatar ? (
@@ -389,7 +389,7 @@ export default function InterviewFeedback() {
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <div
-                      className="relative w-8 h-8 rounded-full overflow-hidden border-2 border-white dark:border-border bg-muted dark:bg-muted flex items-center justify-center text-[10px] font-semibold text-muted-foreground dark:text-foreground flex-shrink-0 cursor-pointer"
+                      className="relative w-8 h-8 rounded-full overflow-hidden border-2 border-white dark:border-gray-800 bg-gray-100 dark:bg-gray-700 flex items-center justify-center text-[10px] font-semibold text-gray-600 dark:text-gray-300 flex-shrink-0 cursor-pointer"
                       style={{ marginLeft: '-8px', zIndex: 0 }}
                     >
                       +{remaining.length}
@@ -433,7 +433,7 @@ export default function InterviewFeedback() {
                 </div>
               );
             })}
-            <span className="ml-1 text-xs text-muted-foreground">{value}/5</span>
+            <span className="ml-1 text-xs text-gray-500">{value}/5</span>
           </div>
         );
       }
@@ -530,7 +530,7 @@ export default function InterviewFeedback() {
       breadcrumbs={breadcrumbs}
       noPadding
     >
-      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -562,7 +562,7 @@ export default function InterviewFeedback() {
         />
       </div>
 
-      <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden">
         <CrudTable
           columns={columns}
           actions={actions}

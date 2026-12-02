@@ -130,7 +130,7 @@ export function CrudTable({
                       <Button
                         variant="ghost"
                         size="icon"
-                        className={cn("h-8 w-8 text-muted-foreground")}
+                        className={cn("h-8 w-8 text-gray-500")}
                       >
                         <IconComponent size={16} />
                       </Button>
@@ -152,7 +152,7 @@ export function CrudTable({
                   <Button
                     variant="ghost"
                     size="icon"
-                    className={cn("h-8 w-8 text-muted-foreground")}
+                    className={cn("h-8 w-8 text-gray-500")}
                     onClick={() => onAction(action.action, row)}
                   >
                     <IconComponent size={16} />
@@ -199,7 +199,7 @@ export function CrudTable({
 
       case 'image':
         if (!value) {
-          return <div className="text-center text-muted-foreground">{t("No image")}</div>;
+          return <div className="text-center text-gray-400">{t("No image")}</div>;
         }
         return (
           <div className="flex justify-center">
@@ -217,7 +217,7 @@ export function CrudTable({
         );
 
       case 'date':
-        return <div className="flex items-left gap-2 whitespace-nowrap overflow-hidden text-ellipsis text-muted-foreground">
+        return <div className="flex items-left gap-2 whitespace-nowrap overflow-hidden text-ellipsis text-gray-500">
                     {value && <LucidIcons.Calendar className="h-4 w-4" />}
                     <span>{window.appSettings?.formatDateTimeSimple(value, false) || '-'}</span>
                 </div>;
@@ -253,10 +253,10 @@ export function CrudTable({
   };
 
   return (
-    <div className="border-collapse dark:bg-card">
+    <div className="border-collapse dark:bg-gray-900">
       <Table>
         <TableHeader>
-          <TableRow className="bg-[#F0F0F1] dark:bg-muted border-b hover:!bg-[#F0F0F1] dark:hover:!bg-ink">
+          <TableRow className="bg-[#F0F0F1] dark:bg-gray-800 border-b hover:!bg-[#F0F0F1] dark:hover:!bg-gray-800">
             <TableHead className="w-12 py-2.5 font-semibold">#</TableHead>
             {columns.map((column) => (
               <TableHead
@@ -281,7 +281,7 @@ export function CrudTable({
         <TableBody>
           {data.length > 0 ? (
             data.map((row, index) => (
-              <TableRow key={row.id || index} className="hover:bg-surface-2 dark:hover:bg-muted dark:bg-card border-b">
+              <TableRow key={row.id || index} className="hover:bg-gray-50 dark:hover:bg-gray-700 dark:bg-gray-900 border-b">
                 <TableCell className="font-medium py-2.5">{from + index}</TableCell>
                 {columns.map((col) => (
                   <TableCell
@@ -304,13 +304,13 @@ export function CrudTable({
             <TableRow>
               {/* <TableCell
                 colSpan={columns.length + 2}
-                className="h-24 text-center text-muted-foreground dark:text-muted-foreground"
+                className="h-24 text-center text-muted-foreground dark:text-gray-400"
               >
                 {t("No results found.")}
               </TableCell> */}
               <TableCell
                 colSpan={columns.length + (showActions && hasAnyActionPermission ? 2 : 1)}
-                className="text-muted-foreground h-24 text-center dark:text-muted-foreground"
+                className="text-muted-foreground h-24 text-center dark:text-gray-400"
               >
                 {t('No results found.')}
               </TableCell>

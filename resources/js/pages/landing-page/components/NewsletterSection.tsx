@@ -64,17 +64,17 @@ export default function NewsletterSection({ flash, settings, sectionData, global
   };
 
   return (
-    <section className="py-12 sm:py-16 lg:py-20 bg-surface-2">
+    <section className="py-12 sm:py-16 lg:py-20 bg-gray-50">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-        <div className="bg-card rounded-xl p-8 md:p-12 border border-border">
+        <div className="bg-white rounded-xl p-8 md:p-12 border border-gray-200">
           <div className="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-6" style={{ backgroundColor: `${brandColor}15` }}>
             <Mail className="w-8 h-8" style={{ color: brandColor }} />
           </div>
           
-          <h2 className="text-3xl md:text-4xl font-bold text-foreground mb-4">
+          <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-4">
             {sectionData?.title || t('Golden Cement updates')}
           </h2>
-          <p className="text-lg text-muted-foreground mb-8 max-w-2xl mx-auto leading-relaxed font-medium" id="newsletter-description">
+          <p className="text-lg text-gray-600 mb-8 max-w-2xl mx-auto leading-relaxed font-medium" id="newsletter-description">
             {sectionData?.subtitle || t('Receive company and workplace updates from Golden Cement.')}
           </p>
 
@@ -103,7 +103,7 @@ export default function NewsletterSection({ flash, settings, sectionData, global
                   value={data.email}
                   onChange={(e) => setData('email', e.target.value)}
                   placeholder={t('Enter your email address')}
-                  className="w-full px-4 py-3 rounded-lg border border-border focus:ring-2 focus:border-gray-500 disabled:bg-muted disabled:cursor-not-allowed"
+                  className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:border-gray-500 disabled:bg-gray-100 disabled:cursor-not-allowed"
                   style={{ '--tw-ring-color': brandColor } as React.CSSProperties}
                   required
                   disabled={processing}
@@ -134,7 +134,7 @@ export default function NewsletterSection({ flash, settings, sectionData, global
             </div>
           </form>
 
-          <p className="text-muted-foreground text-sm mt-4">
+          <p className="text-gray-500 text-sm mt-4">
             {sectionData?.privacy_text || t('No spam, unsubscribe at any time. We respect your privacy.')}
           </p>
 
@@ -143,11 +143,11 @@ export default function NewsletterSection({ flash, settings, sectionData, global
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6 mt-8 sm:mt-12">
               {sectionData.benefits.map((benefit, index) => (
                 <div key={index} className="text-center">
-                  <div className="w-12 h-12 bg-muted rounded-full flex items-center justify-center mx-auto mb-3">
-                    <span className="text-foreground text-xl">{benefit.icon}</span>
+                  <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-3">
+                    <span className="text-gray-700 text-xl">{benefit.icon}</span>
                   </div>
-                  <h3 className="text-foreground font-semibold mb-2">{benefit.title}</h3>
-                  <p className="text-muted-foreground text-sm">{benefit.description}</p>
+                  <h3 className="text-gray-900 font-semibold mb-2">{benefit.title}</h3>
+                  <p className="text-gray-600 text-sm">{benefit.description}</p>
                 </div>
               ))}
             </div>

@@ -50,7 +50,7 @@ export default function View({ meetingRoom }: ViewMeetingRoomProps) {
                         )}
                     </div>
                     <div>
-                        <DialogTitle className="text-xl font-bold text-foreground dark:text-white">
+                        <DialogTitle className="text-xl font-bold text-gray-900 dark:text-white">
                             {meetingRoom.name}
                         </DialogTitle>
                         <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset mt-1 ${
@@ -67,10 +67,10 @@ export default function View({ meetingRoom }: ViewMeetingRoomProps) {
             <div className="px-6 py-6 space-y-6">
                 {/* Basic Info Section */}
                 <div>
-                    <h3 className="text-sm font-semibold text-foreground dark:text-white mb-3">{t('Basic Info')}</h3>
+                    <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-3">{t('Basic Info')}</h3>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
-                            <label className="text-xs font-medium text-muted-foreground dark:text-muted-foreground flex items-center gap-2">
+                            <label className="text-xs font-medium text-gray-500 dark:text-gray-400 flex items-center gap-2">
                                 <Lock className="h-4 w-4" />
                                 {t('Status')}
                             </label>
@@ -85,31 +85,31 @@ export default function View({ meetingRoom }: ViewMeetingRoomProps) {
                             </p>
                         </div>
                         <div>
-                            <label className="text-xs font-medium text-muted-foreground dark:text-muted-foreground flex items-center gap-2">
+                            <label className="text-xs font-medium text-gray-500 dark:text-gray-400 flex items-center gap-2">
                                 <Users className="h-4 w-4" />
                                 {t('Capacity')}
                             </label>
-                            <p className="mt-1 text-sm font-medium text-foreground dark:text-white">{meetingRoom.capacity || '-'}</p>
+                            <p className="mt-1 text-sm font-medium text-gray-900 dark:text-white">{meetingRoom.capacity || '-'}</p>
                         </div>
                     </div>
                 </div>
 
                 {/* Room Details Section */}
                 <div>
-                    <h3 className="text-sm font-semibold text-foreground dark:text-white mb-3">{t('Room Details')}</h3>
+                    <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-3">{t('Room Details')}</h3>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         {meetingRoom.type === 'Physical' && (
                             <div>
-                                <label className="text-xs font-medium text-muted-foreground dark:text-muted-foreground flex items-center gap-2">
+                                <label className="text-xs font-medium text-gray-500 dark:text-gray-400 flex items-center gap-2">
                                     <MapPin className="h-4 w-4" />
                                     {t('Location')}
                                 </label>
-                                <p className="mt-1 text-sm font-medium text-foreground dark:text-white">{meetingRoom.location || '-'}</p>
+                                <p className="mt-1 text-sm font-medium text-gray-900 dark:text-white">{meetingRoom.location || '-'}</p>
                             </div>
                         )}
                         {meetingRoom.type === 'Virtual' && (
                             <div>
-                                <label className="text-xs font-medium text-muted-foreground dark:text-muted-foreground flex items-center gap-2">
+                                <label className="text-xs font-medium text-gray-500 dark:text-gray-400 flex items-center gap-2">
                                     <Link className="h-4 w-4" />
                                     {t('Booking URL')}
                                 </label>
@@ -119,25 +119,25 @@ export default function View({ meetingRoom }: ViewMeetingRoomProps) {
                                     </a>
                                     <button
                                         onClick={handleCopyLink}
-                                        className="p-1 hover:bg-muted dark:hover:bg-muted rounded transition-colors"
+                                        className="p-1 hover:bg-gray-100 dark:hover:bg-gray-800 rounded transition-colors"
                                         title={t('Copy link')}
                                     >
                                         {copiedLink ? (
                                             <Check className="h-4 w-4 text-green-600" />
                                         ) : (
-                                            <Copy className="h-4 w-4 text-muted-foreground dark:text-muted-foreground" />
+                                            <Copy className="h-4 w-4 text-gray-600 dark:text-gray-400" />
                                         )}
                                     </button>
                                 </div>
                             </div>
                         )}
                         <div>
-                            <label className="text-xs font-medium text-muted-foreground dark:text-muted-foreground flex items-center gap-2">
+                            <label className="text-xs font-medium text-gray-500 dark:text-gray-400 flex items-center gap-2">
                                 <Hash className="h-4 w-4" />
                                 {t('Meetings')}
                             </label>
                             <p className="mt-1">
-                                <span className="inline-flex items-center rounded-full bg-surface-2 px-2 py-1 text-xs font-medium text-muted-foreground ring-1 ring-inset ring-gray-500/10 dark:bg-card dark:text-foreground">
+                                <span className="inline-flex items-center rounded-full bg-gray-50 px-2 py-1 text-xs font-medium text-gray-600 ring-1 ring-inset ring-gray-500/10 dark:bg-gray-900 dark:text-gray-300">
                                     {meetingRoom.meetings_count || 0}
                                 </span>
                             </p>
@@ -148,7 +148,7 @@ export default function View({ meetingRoom }: ViewMeetingRoomProps) {
                 {/* Equipment Section */}
                 {meetingRoom.equipment && Array.isArray(meetingRoom.equipment) && meetingRoom.equipment.length > 0 && (
                     <div>
-                        <h3 className="text-sm font-semibold text-foreground dark:text-white mb-3">{t('Equipment')}</h3>
+                        <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-3">{t('Equipment')}</h3>
                         <div className="flex flex-wrap gap-2">
                             {meetingRoom.equipment.map((item: string, index: number) => (
                                 <span key={index} className="inline-flex items-center rounded-md bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700 ring-1 ring-inset ring-blue-600/20 dark:bg-blue-900/30 dark:text-blue-300">
@@ -162,8 +162,8 @@ export default function View({ meetingRoom }: ViewMeetingRoomProps) {
                 {/* Description Section */}
                 {meetingRoom.description && (
                     <div>
-                        <h3 className="text-sm font-semibold text-foreground dark:text-white mb-3">{t('Description')}</h3>
-                        <p className="text-sm text-foreground dark:text-foreground leading-relaxed">{meetingRoom.description}</p>
+                        <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-3">{t('Description')}</h3>
+                        <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">{meetingRoom.description}</p>
                     </div>
                 )}
             </div>

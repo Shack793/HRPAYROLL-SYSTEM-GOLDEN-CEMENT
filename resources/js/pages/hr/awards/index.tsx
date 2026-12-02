@@ -16,7 +16,6 @@ import { useInitials } from '@/hooks/use-initials';
 import { Plus, Gift } from 'lucide-react';
 import { format } from 'date-fns';
 import MediaPicker from '@/components/MediaPicker';
-import AvatarImg from '@/components/avatar-img';
 
 export default function Awards() {
   const { t } = useTranslation();
@@ -260,7 +259,7 @@ export default function Awards() {
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-white overflow-hidden shrink-0">
             {row.employee?.avatar ? (
-              <AvatarImg src={row.employee.avatar} alt={row.employee?.name} className="h-full w-full object-cover" />
+              <img src={row.employee.avatar} alt={row.employee?.name} className="h-full w-full object-cover" />
             ) : (
               getInitials(row.employee?.name || '')
             )}
@@ -296,7 +295,7 @@ export default function Awards() {
           <Gift className="h-3 w-3 shrink-0" />
           {value}
         </span>
-      ) : <span className="text-muted-foreground">—</span>
+      ) : <span className="text-gray-400">—</span>
     },
     // {
     //   key: 'files',
@@ -373,7 +372,7 @@ export default function Awards() {
       noPadding
     >
       {/* Search and filters section */}
-      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -421,7 +420,7 @@ export default function Awards() {
       </div>
 
       {/* Content section */}
-      <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden">
         <CrudTable
           columns={columns}
           actions={actions}

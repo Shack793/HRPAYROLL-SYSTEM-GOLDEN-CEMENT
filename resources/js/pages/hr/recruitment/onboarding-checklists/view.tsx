@@ -19,12 +19,12 @@ export default function View({ checklist }: ViewOnboardingChecklistProps) {
             <div className="px-6 py-4 pb-6 space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <CheckSquare className="h-4 w-4" />
                             {t('Checklist Name')}
                         </label>
                         <div className="mt-1 flex items-center gap-2">
-                            <p className="text-sm font-medium text-foreground">{checklist.name || '-'}</p>
+                            <p className="text-sm font-medium text-gray-900">{checklist.name || '-'}</p>
                             {checklist.is_default && (
                                 <span className="inline-flex items-center rounded-md bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700 ring-1 ring-inset ring-blue-600/20">
                                     {t('Default')}
@@ -33,12 +33,12 @@ export default function View({ checklist }: ViewOnboardingChecklistProps) {
                         </div>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <Hash className="h-4 w-4" />
                             {t('Items')}
                         </label>
                         <p className="mt-1">
-                            <span className="inline-flex items-center rounded-full bg-surface-2 px-2 py-1 text-xs font-medium text-muted-foreground ring-1 ring-inset ring-gray-500/10">
+                            <span className="inline-flex items-center rounded-full bg-gray-50 px-2 py-1 text-xs font-medium text-gray-600 ring-1 ring-inset ring-gray-500/10">
                                 {checklist.checklist_items_count || 0}
                             </span>
                         </p>
@@ -46,7 +46,7 @@ export default function View({ checklist }: ViewOnboardingChecklistProps) {
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <Lock className="h-4 w-4" />
                             {t('Status')}
                         </label>
@@ -59,11 +59,11 @@ export default function View({ checklist }: ViewOnboardingChecklistProps) {
                 </div>
                 {checklist.description && (
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Description')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">{checklist.description}</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900">{checklist.description}</p>
                     </div>
                 )}
             </div>

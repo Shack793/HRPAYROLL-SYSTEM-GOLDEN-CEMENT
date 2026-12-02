@@ -40,9 +40,9 @@ export function showToast(
         <Icon className={`h-5 w-5 ${iconColor}`} />
       </div>
       <div>
-        <h3 className="font-medium text-foreground dark:text-foreground">{message}</h3>
+        <h3 className="font-medium text-gray-900 dark:text-gray-100">{message}</h3>
         {description && (
-          <p className="text-sm text-muted-foreground dark:text-muted-foreground">{description}</p>
+          <p className="text-sm text-gray-500 dark:text-gray-400">{description}</p>
         )}
       </div>
     </div>,

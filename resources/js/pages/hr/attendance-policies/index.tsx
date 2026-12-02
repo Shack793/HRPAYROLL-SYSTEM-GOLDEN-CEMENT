@@ -319,7 +319,7 @@ export default function AttendancePolicies() {
   // Render policy card
   const renderPolicyCard = (policy: any) => {
     return (
-      <Card key={policy.id} className="group hover:shadow-md transition-all duration-200 border border-border dark:border-border bg-card dark:bg-muted">
+      <Card key={policy.id} className="group hover:shadow-md transition-all duration-200 border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800">
         <CardHeader className="pb-4">
           <div className="flex items-start justify-between">
             <div className="flex items-center space-x-3">
@@ -327,7 +327,7 @@ export default function AttendancePolicies() {
                 <Shield className="h-5 w-5" />
               </div>
               <div>
-                <CardTitle className="text-lg font-semibold text-foreground dark:text-white mb-2">
+                <CardTitle className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
                   {policy.name}
                 </CardTitle>
                 <div className="flex items-center space-x-2">
@@ -344,7 +344,7 @@ export default function AttendancePolicies() {
                   variant="ghost"
                   size="sm"
                   onClick={() => handleAction('view', policy)}
-                  className="h-8 w-8 p-0 text-muted-foreground"
+                  className="h-8 w-8 p-0 text-gray-500"
                   title={t('View Policy')}
                 >
                   <Eye className="h-4 w-4" />
@@ -355,7 +355,7 @@ export default function AttendancePolicies() {
                   variant="ghost"
                   size="sm"
                   onClick={() => handleAction('edit', policy)}
-                  className="h-8 w-8 p-0 text-muted-foreground"
+                  className="h-8 w-8 p-0 text-gray-500"
                   title={t('Edit Policy')}
                 >
                   <Edit className="h-4 w-4" />
@@ -366,7 +366,7 @@ export default function AttendancePolicies() {
                   variant="ghost"
                   size="sm"
                   onClick={() => handleAction('toggle-status', policy)}
-                  className="h-8 w-8 p-0 text-muted-foreground"
+                  className="h-8 w-8 p-0 text-gray-500"
                   title={policy.status === 'active' ? t('Deactivate Policy') : t('Activate Policy')}
                 >
                   <Lock className="h-4 w-4" />
@@ -377,7 +377,7 @@ export default function AttendancePolicies() {
                   variant="ghost"
                   size="sm"
                   onClick={() => handleAction('delete', policy)}
-                  className="h-8 w-8 p-0 text-muted-foreground"
+                  className="h-8 w-8 p-0 text-gray-500"
                   title={t('Delete Policy')}
                 >
                   <Trash2 className="h-4 w-4" />
@@ -392,19 +392,19 @@ export default function AttendancePolicies() {
               <div className="flex items-start space-x-3">
                 <Clock className="h-4 w-4 text-orange-500 mt-0.5" />
                 <div>
-                  <p className="text-sm font-semibold text-foreground dark:text-white">
+                  <p className="text-sm font-semibold text-gray-900 dark:text-white">
                     {policy.late_arrival_grace} {t('minutes')}
                   </p>
-                  <p className="text-xs text-muted-foreground dark:text-muted-foreground">{t('Late Arrival Grace')}</p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">{t('Late Arrival Grace')}</p>
                 </div>
               </div>
               <div className="flex items-start space-x-3">
                 <Clock className="h-4 w-4 text-blue-500 mt-0.5" />
                 <div>
-                  <p className="text-sm font-semibold text-foreground dark:text-white">
+                  <p className="text-sm font-semibold text-gray-900 dark:text-white">
                     {policy.early_departure_grace} {t('minutes')}
                   </p>
-                  <p className="text-xs text-muted-foreground dark:text-muted-foreground">{t('Early Departure Grace')}</p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">{t('Early Departure Grace')}</p>
                 </div>
               </div>
             </div>
@@ -412,17 +412,17 @@ export default function AttendancePolicies() {
               <div className="flex items-start space-x-3">
                 <DollarSign className="h-4 w-4 text-green-500 mt-0.5" />
                 <div>
-                  <p className="text-sm font-semibold text-foreground dark:text-white font-mono">
+                  <p className="text-sm font-semibold text-gray-900 dark:text-white font-mono">
                     {window.appSettings?.formatCurrency(policy.overtime_rate_per_hour)}/hr
                   </p>
-                  <p className="text-xs text-muted-foreground dark:text-muted-foreground">{t('Overtime Rate')}</p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">{t('Overtime Rate')}</p>
                 </div>
               </div>
             </div>
           </div>
           {policy.description && (
-            <div className="mt-4 pt-4 border-t border-border dark:border-border">
-              <p className="text-sm text-muted-foreground dark:text-muted-foreground truncate">{policy.description}</p>
+            <div className="mt-4 pt-4 border-t border-gray-100 dark:border-gray-700">
+              <p className="text-sm text-gray-600 dark:text-gray-400 truncate">{policy.description}</p>
             </div>
           )}
         </CardContent>
@@ -442,27 +442,27 @@ export default function AttendancePolicies() {
 
     {/* Summary Cards */}
     <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
-      <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
-        <div className="absolute top-0 right-0 w-24 h-24 bg-muted dark:bg-muted/40 rounded-bl-full" />
+      <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+        <div className="absolute top-0 right-0 w-24 h-24 bg-gray-100 dark:bg-gray-700/40 rounded-bl-full" />
         <div className="relative flex items-start justify-between">
           <div>
-            <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Total Policies')}</p>
-            <p className="text-2xl font-bold text-foreground dark:text-white">{stats?.total || 0}</p>
+            <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Total Policies')}</p>
+            <p className="text-2xl font-bold text-gray-900 dark:text-white">{stats?.total || 0}</p>
             <div className="flex items-center gap-1.5 mt-2">
-              <span className="text-xs text-muted-foreground dark:text-muted-foreground font-medium">{t('All policies')}</span>
+              <span className="text-xs text-gray-500 dark:text-gray-400 font-medium">{t('All policies')}</span>
             </div>
           </div>
-          <div className="relative z-10 p-3 bg-muted dark:bg-muted rounded-xl">
-            <Shield className="h-7 w-7 text-muted-foreground dark:text-muted-foreground" />
+          <div className="relative z-10 p-3 bg-gray-100 dark:bg-gray-700 rounded-xl">
+            <Shield className="h-7 w-7 text-gray-600 dark:text-gray-400" />
           </div>
         </div>
       </div>
-      <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+      <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
         <div className="absolute top-0 right-0 w-24 h-24 bg-green-50 dark:bg-green-900/20 rounded-bl-full" />
         <div className="relative flex items-start justify-between">
           <div>
-            <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Active Policies')}</p>
-            <p className="text-2xl font-bold text-foreground dark:text-white">{stats?.active || 0}</p>
+            <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Active Policies')}</p>
+            <p className="text-2xl font-bold text-gray-900 dark:text-white">{stats?.active || 0}</p>
             <div className="flex items-center gap-1.5 mt-2">
               <span className="text-xs text-green-600 dark:text-green-400 font-medium">{t('Currently active')}</span>
             </div>
@@ -472,12 +472,12 @@ export default function AttendancePolicies() {
           </div>
         </div>
       </div>
-      <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+      <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
         <div className="absolute top-0 right-0 w-24 h-24 bg-orange-50 dark:bg-orange-900/20 rounded-bl-full" />
         <div className="relative flex items-start justify-between">
           <div>
-            <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Avg Late Grace')}</p>
-            <p className="text-2xl font-bold text-foreground dark:text-white">{stats?.avg_late_grace || 0} <span className="text-sm font-medium text-muted-foreground">{t('min')}</span></p>
+            <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Avg Late Grace')}</p>
+            <p className="text-2xl font-bold text-gray-900 dark:text-white">{stats?.avg_late_grace || 0} <span className="text-sm font-medium text-gray-500">{t('min')}</span></p>
             <div className="flex items-center gap-1.5 mt-2">
               <span className="text-xs text-orange-600 dark:text-orange-400 font-medium">{t('Late arrival grace')}</span>
             </div>
@@ -487,12 +487,12 @@ export default function AttendancePolicies() {
           </div>
         </div>
       </div>
-      <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+      <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
         <div className="absolute top-0 right-0 w-24 h-24 bg-green-50 dark:bg-green-900/20 rounded-bl-full" />
         <div className="relative flex items-start justify-between">
           <div>
-            <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Avg Overtime Rate')}</p>
-            <p className="text-2xl font-bold text-foreground dark:text-white font-mono">{window.appSettings?.formatCurrency(stats?.avg_overtime_rate || 0)}</p>
+            <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Avg Overtime Rate')}</p>
+            <p className="text-2xl font-bold text-gray-900 dark:text-white font-mono">{window.appSettings?.formatCurrency(stats?.avg_overtime_rate || 0)}</p>
             <div className="flex items-center gap-1.5 mt-2">
               <span className="text-xs text-green-600 dark:text-green-400 font-medium">{t('Per hour')}</span>
             </div>
@@ -504,7 +504,7 @@ export default function AttendancePolicies() {
       </div>
     </div>
       {/* Search and filters section */}
-      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -526,17 +526,17 @@ export default function AttendancePolicies() {
           {attendancePolicies?.data?.map((policy: any) => renderPolicyCard(policy))}
         </div>
         {attendancePolicies?.data?.length === 0 && (
-          <div className="flex flex-col items-center justify-center py-16 bg-card dark:bg-card rounded-xl border border-dashed border-border dark:border-border">
-            <div className="p-4 rounded-full bg-muted dark:bg-muted mb-4">
-              <ShieldX className="h-8 w-8 text-muted-foreground dark:text-muted-foreground" />
+          <div className="flex flex-col items-center justify-center py-16 bg-white dark:bg-gray-900 rounded-xl border border-dashed border-gray-200 dark:border-gray-700">
+            <div className="p-4 rounded-full bg-gray-100 dark:bg-gray-800 mb-4">
+              <ShieldX className="h-8 w-8 text-gray-400 dark:text-gray-500" />
             </div>
-            <p className="text-sm font-semibold text-foreground dark:text-white">{t('No attendance policies found')}</p>
-            <p className="text-xs text-muted-foreground dark:text-muted-foreground mt-1">{t('Try adjusting your filters or search term')}</p>
+            <p className="text-sm font-semibold text-gray-900 dark:text-white">{t('No attendance policies found')}</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{t('Try adjusting your filters or search term')}</p>
           </div>
         )}
 
         {/* Pagination */}
-        <div className="bg-card dark:bg-card rounded-lg shadow border border-border dark:border-border  overflow-hidden">
+        <div className="bg-white dark:bg-gray-900 rounded-lg shadow border border-gray-200 dark:border-gray-700  overflow-hidden">
           <Pagination
             from={attendancePolicies?.from || 0}
             to={attendancePolicies?.to || 0}

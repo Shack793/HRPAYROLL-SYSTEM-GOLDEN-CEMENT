@@ -41,14 +41,14 @@ export default function ShowDocumentTemplate() {
                 {/* Basic Information */}
                 <Card>
                     <CardHeader>
-                        <CardTitle className="text-lg font-semibold text-foreground dark:text-foreground">
+                        <CardTitle className="text-lg font-semibold text-gray-900 dark:text-gray-100">
                             {t('Basic Information')}
                         </CardTitle>
                     </CardHeader>
                     <CardContent>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div>
-                                <p className="text-xs font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Template Name')}</p>
+                                <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Template Name')}</p>
                                 <div className="flex items-center gap-2">
                                     <div
                                         className="w-8 h-8 rounded-lg flex items-center justify-center text-white shrink-0"
@@ -57,7 +57,7 @@ export default function ShowDocumentTemplate() {
                                         <FileText className="h-4 w-4" />
                                     </div>
                                     <div className="flex items-center gap-1.5">
-                                        <p className="text-sm font-semibold text-foreground dark:text-foreground">{documentTemplate.name}</p>
+                                        <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">{documentTemplate.name}</p>
                                         {documentTemplate.is_default && (
                                             <Star className="h-4 w-4 text-yellow-500 fill-current" />
                                         )}
@@ -66,22 +66,22 @@ export default function ShowDocumentTemplate() {
                             </div>
 
                             <div>
-                                <p className="text-xs font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Category')}</p>
+                                <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Category')}</p>
                                 <div className="flex items-center gap-1.5">
-                                    <Tag className="h-4 w-4 text-muted-foreground" />
-                                    <p className="text-sm text-foreground dark:text-foreground">{documentTemplate.category?.name || '-'}</p>
+                                    <Tag className="h-4 w-4 text-gray-400" />
+                                    <p className="text-sm text-gray-900 dark:text-gray-100">{documentTemplate.category?.name || '-'}</p>
                                 </div>
                             </div>
 
                             <div>
-                                <p className="text-xs font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('File Format')}</p>
-                                <span className="inline-flex items-center rounded-md bg-surface-2 dark:bg-muted px-2 py-1 text-xs font-medium text-muted-foreground dark:text-foreground ring-1 ring-inset ring-gray-500/10">
+                                <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">{t('File Format')}</p>
+                                <span className="inline-flex items-center rounded-md bg-gray-50 dark:bg-gray-800 px-2 py-1 text-xs font-medium text-gray-600 dark:text-gray-300 ring-1 ring-inset ring-gray-500/10">
                                     {documentTemplate.file_format?.toUpperCase() || '-'}
                                 </span>
                             </div>
 
                             <div>
-                                <p className="text-xs font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Status')}</p>
+                                <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Status')}</p>
                                 <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${
                                     documentTemplate.status === 'active'
                                         ? 'bg-green-50 text-green-700 ring-green-600/20'
@@ -93,14 +93,14 @@ export default function ShowDocumentTemplate() {
 
                             {documentTemplate.description && (
                                 <div className="md:col-span-2">
-                                    <p className="text-xs font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Description')}</p>
-                                    <p className="text-sm text-foreground dark:text-foreground">{documentTemplate.description}</p>
+                                    <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Description')}</p>
+                                    <p className="text-sm text-gray-700 dark:text-gray-300">{documentTemplate.description}</p>
                                 </div>
                             )}
 
                             <div>
-                                <p className="text-xs font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Created At')}</p>
-                                <p className="text-sm text-foreground dark:text-foreground">
+                                <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Created At')}</p>
+                                <p className="text-sm text-gray-700 dark:text-gray-300">
                                     {window.appSettings?.formatDateTimeSimple(documentTemplate.created_at, false) || new Date(documentTemplate.created_at).toLocaleDateString()}
                                 </p>
                             </div>
@@ -111,17 +111,17 @@ export default function ShowDocumentTemplate() {
                 {/* Template Content */}
                 <Card>
                     <CardHeader>
-                        <CardTitle className="text-lg font-semibold text-foreground dark:text-foreground">
+                        <CardTitle className="text-lg font-semibold text-gray-900 dark:text-gray-100">
                             {t('Template Content')}
                         </CardTitle>
                     </CardHeader>
                     <CardContent>
-                        <div className="bg-surface-2 dark:bg-muted rounded-lg border border-border dark:border-border p-4">
-                            <pre className="whitespace-pre-wrap text-sm font-mono text-foreground dark:text-foreground">
+                        <div className="bg-gray-50 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-4">
+                            <pre className="whitespace-pre-wrap text-sm font-mono text-gray-800 dark:text-gray-200">
                                 {documentTemplate.template_content || t('No content available')}
                             </pre>
                         </div>
-                        <p className="text-xs text-muted-foreground dark:text-muted-foreground mt-2">
+                        <p className="text-xs text-gray-400 dark:text-gray-500 mt-2">
                             {documentTemplate.template_content?.length || 0} {t('characters')}
                         </p>
                     </CardContent>
@@ -131,10 +131,10 @@ export default function ShowDocumentTemplate() {
                 {placeholders.length > 0 && (
                     <Card>
                         <CardHeader>
-                            <CardTitle className="flex items-center gap-2 text-lg font-semibold text-foreground dark:text-foreground">
-                                <Code className="h-5 w-5 text-muted-foreground" />
+                            <CardTitle className="flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-gray-100">
+                                <Code className="h-5 w-5 text-gray-400" />
                                 {t('Placeholders')}
-                                <span className="text-sm font-normal text-muted-foreground">({placeholders.length})</span>
+                                <span className="text-sm font-normal text-gray-500">({placeholders.length})</span>
                             </CardTitle>
                         </CardHeader>
                         <CardContent>
@@ -152,9 +152,9 @@ export default function ShowDocumentTemplate() {
                             {/* Default values */}
                             {documentTemplate.default_values && Object.keys(documentTemplate.default_values).length > 0 && (
                                 <div className="mt-4">
-                                    <p className="text-xs font-medium text-muted-foreground dark:text-muted-foreground mb-2">{t('Default Values')}</p>
-                                    <div className="bg-surface-2 dark:bg-muted rounded-lg border border-border dark:border-border p-3">
-                                        <pre className="text-xs font-mono text-foreground dark:text-foreground">
+                                    <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-2">{t('Default Values')}</p>
+                                    <div className="bg-gray-50 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-3">
+                                        <pre className="text-xs font-mono text-gray-700 dark:text-gray-300">
                                             {JSON.stringify(documentTemplate.default_values, null, 2)}
                                         </pre>
                                     </div>

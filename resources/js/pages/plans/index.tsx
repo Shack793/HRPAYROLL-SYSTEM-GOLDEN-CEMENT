@@ -522,7 +522,7 @@ export default function Plans({ plans: initialPlans, billingCycle: initialBillin
           onClick={() => handlePlanRequest(plan.id)}
           disabled={processing}
           variant="outline"
-          className="w-full h-12 border-border text-foreground hover:bg-surface-2 font-medium"
+          className="w-full h-12 border-gray-300 text-gray-700 hover:bg-gray-50 font-medium"
         >
           <Clock className="h-4 w-4 mr-2" />
           {t('Request Plan')}
@@ -644,10 +644,10 @@ export default function Plans({ plans: initialPlans, billingCycle: initialBillin
         {/* Header with controls */}
         <div className="flex flex-col items-center text-center mb-12">
           <div className="max-w-3xl mx-auto mb-8">
-            <h1 className="text-3xl font-bold text-foreground mb-4">
+            <h1 className="text-3xl font-bold text-gray-900 mb-4">
               {isAdmin ? t("Subscription Plans") : t("Choose Your Plan")}
             </h1>
-            <p className="text-lg text-muted-foreground">
+            <p className="text-lg text-gray-600">
               {isAdmin
                 ? t("Create and manage subscription plans to offer different service tiers to your customers.")
                 : t("Select the perfect plan for your business needs and start growing today.")
@@ -657,7 +657,7 @@ export default function Plans({ plans: initialPlans, billingCycle: initialBillin
 
           <div className="flex flex-col sm:flex-row items-center gap-4">
             {/* Billing Cycle Toggle */}
-            <div className="bg-muted rounded-lg p-1">
+            <div className="bg-gray-100 rounded-lg p-1">
               <Tabs
                 value={billingCycle}
                 onValueChange={(v) => handleBillingCycleChange(v as 'monthly' | 'yearly')}
@@ -666,13 +666,13 @@ export default function Plans({ plans: initialPlans, billingCycle: initialBillin
                 <TabsList className="grid w-full grid-cols-2 bg-transparent p-0 h-auto">
                   <TabsTrigger
                     value="monthly"
-                    className="px-6 py-2 text-sm font-medium data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-sm rounded-md"
+                    className="px-6 py-2 text-sm font-medium data-[state=active]:bg-white data-[state=active]:text-gray-900 data-[state=active]:shadow-sm rounded-md"
                   >
                     {t("Monthly")}
                   </TabsTrigger>
                   <TabsTrigger
                     value="yearly"
-                    className="px-6 py-2 text-sm font-medium data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-sm rounded-md relative"
+                    className="px-6 py-2 text-sm font-medium data-[state=active]:bg-white data-[state=active]:text-gray-900 data-[state=active]:shadow-sm rounded-md relative"
                   >
                     {t("Yearly")}
                     <Badge className="ml-2 bg-green-500 text-white text-xs px-2 py-0.5">
@@ -708,8 +708,8 @@ export default function Plans({ plans: initialPlans, billingCycle: initialBillin
               <div className={`
                 relative h-full flex flex-col rounded-lg border-2 transition-all duration-200
                 ${plan.recommended
-                  ? 'border-primary shadow-xl bg-card'
-                  : 'border-border bg-card hover:border-border hover:shadow-lg'
+                  ? 'border-primary shadow-xl bg-white'
+                  : 'border-gray-200 bg-white hover:border-gray-300 hover:shadow-lg'
                 }
                 ${isAdmin && !plan.status && !globalSettings?.is_demo ? 'grayscale opacity-60' : ''}
               `}>
@@ -749,25 +749,25 @@ export default function Plans({ plans: initialPlans, billingCycle: initialBillin
                 </div>
 
                 {/* Card Header */}
-                <div className="p-6 text-center border-b border-border">
-                  <h3 className="text-xl font-bold text-foreground mb-2">
+                <div className="p-6 text-center border-b border-gray-100">
+                  <h3 className="text-xl font-bold text-gray-900 mb-2">
                     {plan.name}
                   </h3>
 
                   {/* Pricing */}
                   <div className="mb-4">
                     <div className="flex items-center justify-center">
-                      <span className="text-4xl font-bold text-foreground font-mono">
+                      <span className="text-4xl font-bold text-gray-900 font-mono">
                         {currencySymbol}{plan.price}
                       </span>
-                      <span className="text-muted-foreground ml-1">
+                      <span className="text-gray-500 ml-1">
                         /{t(plan.duration.toLowerCase())}
                       </span>
                     </div>
                   </div>
 
                   {/* Description */}
-                  <p className="text-muted-foreground text-sm mb-4">
+                  <p className="text-gray-600 text-sm mb-4">
                     {plan.description}
                   </p>
 
@@ -784,39 +784,39 @@ export default function Plans({ plans: initialPlans, billingCycle: initialBillin
                 <div className="flex flex-col flex-1 p-6">
                   {/* Usage Stats */}
                   <div className="mb-6">
-                    <h4 className="text-sm font-semibold text-foreground mb-3 tracking-wide">
+                    <h4 className="text-sm font-semibold text-gray-900 mb-3 tracking-wide">
                       {t("What's Included")}
                     </h4>
                     <div className="space-y-3">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
                           <Users className="h-4 w-4 text-blue-500" />
-                          <span className="text-sm text-foreground">{t("Users")}</span>
+                          <span className="text-sm text-gray-700">{t("Users")}</span>
                         </div>
-                        <span className="text-sm font-semibold text-foreground">{plan.stats.users}</span>
+                        <span className="text-sm font-semibold text-gray-900">{plan.stats.users}</span>
                       </div>
 
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
                           <Users className="h-4 w-4 text-green-500" />
-                          <span className="text-sm text-foreground">{t("Employees")}</span>
+                          <span className="text-sm text-gray-700">{t("Employees")}</span>
                         </div>
-                        <span className="text-sm font-semibold text-foreground">{plan.stats.employees}</span>
+                        <span className="text-sm font-semibold text-gray-900">{plan.stats.employees}</span>
                       </div>
 
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
                           <HardDrive className="h-4 w-4 text-purple-500" />
-                          <span className="text-sm text-foreground">{t("Storage")}</span>
+                          <span className="text-sm text-gray-700">{t("Storage")}</span>
                         </div>
-                        <span className="text-sm font-semibold text-foreground">{plan.stats.storage}</span>
+                        <span className="text-sm font-semibold text-gray-900">{plan.stats.storage}</span>
                       </div>
                     </div>
                   </div>
 
                   {/* Features */}
                   <div className="mb-6 flex-1">
-                    <h4 className="text-sm font-semibold text-foreground mb-3 tracking-wide">
+                    <h4 className="text-sm font-semibold text-gray-900 mb-3 tracking-wide">
                       {t("Features")}
                     </h4>
                     <ul className="space-y-2">
@@ -826,7 +826,7 @@ export default function Plans({ plans: initialPlans, billingCycle: initialBillin
                           <li key={index} className="flex items-center gap-2">
                             <div className={`flex-shrink-0 w-5 h-5 rounded-full flex items-center justify-center ${included
                                 ? 'bg-green-100 text-green-600'
-                                : 'bg-muted text-muted-foreground'
+                                : 'bg-gray-100 text-gray-400'
                               }`}>
                               {included ? (
                                 <CheckCircle2 className="h-3 w-3" />
@@ -834,7 +834,7 @@ export default function Plans({ plans: initialPlans, billingCycle: initialBillin
                                 <X className="h-3 w-3" />
                               )}
                             </div>
-                            <span className={`text-sm ${included ? 'text-foreground' : 'text-muted-foreground'
+                            <span className={`text-sm ${included ? 'text-gray-700' : 'text-gray-400'
                               }`}>
                               {t(feature)}
                             </span>
@@ -847,14 +847,14 @@ export default function Plans({ plans: initialPlans, billingCycle: initialBillin
                   {/* Actions */}
                   <div className="mt-auto">
                     {isAdmin ? (
-                      <div className="flex items-center justify-between p-3 bg-surface-2 rounded-lg">
+                      <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
                         <div className="flex items-center gap-2">
                           <Switch
                             checked={plan.status}
                             onCheckedChange={() => togglePlanStatus(plan.id)}
                             className={plan.status ? "data-[state=checked]:bg-primary" : ""}
                           />
-                          <span className="text-sm text-foreground">
+                          <span className="text-sm text-gray-700">
                             {plan.status ? t("Active") : t("Inactive")}
                           </span>
                         </div>
@@ -864,7 +864,7 @@ export default function Plans({ plans: initialPlans, billingCycle: initialBillin
                               <Button
                                 variant="ghost"
                                 size="icon"
-                                className="text-muted-foreground"
+                                className="text-gray-500"
                                 onClick={() => router.get(route('plans.edit', plan.id))}
                               >
                                 <Edit className="h-4 w-4" />
@@ -879,7 +879,7 @@ export default function Plans({ plans: initialPlans, billingCycle: initialBillin
                                 <Button
                                   variant="ghost"
                                   size="icon"
-                                  className="text-muted-foreground"
+                                  className="text-gray-500"
                                   onClick={() => handleDelete(plan)}
                                 >
                                   <Trash2 className="h-4 w-4" />

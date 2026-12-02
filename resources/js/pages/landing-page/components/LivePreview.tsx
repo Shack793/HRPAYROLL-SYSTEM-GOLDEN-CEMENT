@@ -38,12 +38,12 @@ export default function LivePreview({ data, activeSection }: LivePreviewProps) {
         const heroData = getSectionData('hero');
         return (
           <div className="space-y-3">
-            <div className="text-sm font-medium text-foreground dark:text-foreground">{t("Hero Section")}</div>
-            <div className="p-3 bg-surface-2 dark:bg-muted rounded-lg border dark:border-border">
-              <div className="text-xs font-semibold text-foreground dark:text-foreground mb-1">
+            <div className="text-sm font-medium text-gray-700 dark:text-gray-300">{t("Hero Section")}</div>
+            <div className="p-3 bg-gray-50 dark:bg-gray-700 rounded-lg border dark:border-gray-600">
+              <div className="text-xs font-semibold text-gray-900 dark:text-gray-100 mb-1">
                 {heroData.title || 'Your Hero Title'}
               </div>
-              <div className="text-xs text-muted-foreground dark:text-foreground mb-2">
+              <div className="text-xs text-gray-600 dark:text-gray-300 mb-2">
                 {heroData.subtitle || 'Your hero subtitle will appear here...'}
               </div>
               <div className="flex gap-1">
@@ -62,17 +62,17 @@ export default function LivePreview({ data, activeSection }: LivePreviewProps) {
         const featuresData = getSectionData('features');
         return (
           <div className="space-y-3">
-            <div className="text-sm font-medium text-foreground dark:text-foreground">{t("Features Section")}</div>
-            <div className="p-3 bg-surface-2 dark:bg-muted rounded-lg border dark:border-border">
-              <div className="text-xs font-semibold text-foreground dark:text-foreground mb-1">
+            <div className="text-sm font-medium text-gray-700 dark:text-gray-300">{t("Features Section")}</div>
+            <div className="p-3 bg-gray-50 dark:bg-gray-700 rounded-lg border dark:border-gray-600">
+              <div className="text-xs font-semibold text-gray-900 dark:text-gray-100 mb-1">
                 {featuresData.title || 'Features Title'}
               </div>
-              <div className="text-xs text-muted-foreground dark:text-foreground mb-2">
+              <div className="text-xs text-gray-600 dark:text-gray-300 mb-2">
                 {featuresData.description || 'Features description...'}
               </div>
               <div className="grid grid-cols-2 gap-1">
                 {(featuresData.features_list || []).slice(0, 4).map((feature: any, index: number) => (
-                  <div key={index} className="p-1 bg-card dark:bg-muted rounded text-xs dark:text-foreground">
+                  <div key={index} className="p-1 bg-white dark:bg-gray-800 rounded text-xs dark:text-gray-300">
                     {feature.title || `Feature ${index + 1}`}
                   </div>
                 ))}
@@ -85,12 +85,12 @@ export default function LivePreview({ data, activeSection }: LivePreviewProps) {
         const aboutData = getSectionData('about');
         return (
           <div className="space-y-3">
-            <div className="text-sm font-medium text-foreground dark:text-foreground">{t("About Section")}</div>
-            <div className="p-3 bg-surface-2 dark:bg-muted rounded-lg border dark:border-border">
-              <div className="text-xs font-semibold text-foreground dark:text-foreground mb-1">
+            <div className="text-sm font-medium text-gray-700 dark:text-gray-300">{t("About Section")}</div>
+            <div className="p-3 bg-gray-50 dark:bg-gray-700 rounded-lg border dark:border-gray-600">
+              <div className="text-xs font-semibold text-gray-900 dark:text-gray-100 mb-1">
                 {aboutData.title || 'About Title'}
               </div>
-              <div className="text-xs text-muted-foreground dark:text-foreground">
+              <div className="text-xs text-gray-600 dark:text-gray-300">
                 {aboutData.description || 'About description...'}
               </div>
             </div>
@@ -100,9 +100,9 @@ export default function LivePreview({ data, activeSection }: LivePreviewProps) {
       default:
         return (
           <div className="space-y-3">
-            <div className="text-sm font-medium text-foreground">{t("Section Preview")}</div>
-            <div className="p-3 bg-surface-2 dark:bg-muted rounded-lg border dark:border-border text-center">
-              <div className="text-xs text-muted-foreground dark:text-muted-foreground">
+            <div className="text-sm font-medium text-gray-700">{t("Section Preview")}</div>
+            <div className="p-3 bg-gray-50 dark:bg-gray-700 rounded-lg border dark:border-gray-600 text-center">
+              <div className="text-xs text-gray-500 dark:text-gray-400">
                 {t("Select a section to see live preview")}
               </div>
             </div>
@@ -119,15 +119,15 @@ export default function LivePreview({ data, activeSection }: LivePreviewProps) {
           <div className="p-2 rounded-lg" style={{ backgroundColor: brandColor + '20' }}>
             <Eye className="h-5 w-5" style={{ color: brandColor }} />
           </div>
-          <h3 className="font-semibold text-foreground dark:text-foreground">{t("Setup Progress")}</h3>
+          <h3 className="font-semibold text-gray-900 dark:text-gray-100">{t("Setup Progress")}</h3>
         </div>
         
         <div className="mb-4">
           <div className="flex justify-between items-center mb-2">
-            <span className="text-sm text-muted-foreground dark:text-muted-foreground">{t("Completion")}</span>
-            <span className="text-sm font-medium text-foreground dark:text-foreground">{completionPercentage}%</span>
+            <span className="text-sm text-gray-600 dark:text-gray-400">{t("Completion")}</span>
+            <span className="text-sm font-medium text-gray-900 dark:text-gray-100">{completionPercentage}%</span>
           </div>
-          <div className="w-full bg-muted rounded-full h-2">
+          <div className="w-full bg-gray-200 rounded-full h-2">
             <div 
               className="h-2 rounded-full transition-all duration-300" 
               style={{ width: `${completionPercentage}%`, backgroundColor: brandColor }}
@@ -152,24 +152,24 @@ export default function LivePreview({ data, activeSection }: LivePreviewProps) {
       </div>
 
       {/* Live Section Preview */}
-      <div className="bg-card dark:bg-muted border border-border dark:border-border rounded-xl p-6 shadow-sm">
+      <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl p-6 shadow-sm">
         <div className="flex items-center gap-3 mb-4">
           <div className="p-2 bg-purple-100 rounded-lg">
             <Layout className="h-5 w-5 text-purple-600" />
           </div>
-          <h3 className="font-semibold text-foreground dark:text-foreground">{t("Live Preview")}</h3>
+          <h3 className="font-semibold text-gray-900 dark:text-gray-100">{t("Live Preview")}</h3>
         </div>
         
         {renderSectionPreview()}
       </div>
 
       {/* Theme Colors */}
-      <div className="bg-card dark:bg-muted border border-border dark:border-border rounded-xl p-6 shadow-sm">
+      <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl p-6 shadow-sm">
         <div className="flex items-center gap-3 mb-4">
           <div className="p-2 bg-pink-100 rounded-lg">
             <Palette className="h-5 w-5 text-pink-600" />
           </div>
-          <h3 className="font-semibold text-foreground dark:text-foreground">{t("Color Scheme")}</h3>
+          <h3 className="font-semibold text-gray-900 dark:text-gray-100">{t("Color Scheme")}</h3>
         </div>
         
         <div className="flex gap-3">
@@ -178,50 +178,50 @@ export default function LivePreview({ data, activeSection }: LivePreviewProps) {
               className="w-8 h-8 rounded-lg shadow-sm border-2 border-white" 
               style={{ backgroundColor: data.config_sections?.theme?.primary_color || '#3b82f6' }}
             ></div>
-            <span className="text-xs text-muted-foreground dark:text-muted-foreground">{t("Primary")}</span>
+            <span className="text-xs text-gray-500 dark:text-gray-400">{t("Primary")}</span>
           </div>
           <div className="flex flex-col items-center gap-1">
             <div 
               className="w-8 h-8 rounded-lg shadow-sm border-2 border-white" 
               style={{ backgroundColor: data.config_sections?.theme?.secondary_color || '#8b5cf6' }}
             ></div>
-            <span className="text-xs text-muted-foreground dark:text-muted-foreground">{t("Secondary")}</span>
+            <span className="text-xs text-gray-500 dark:text-gray-400">{t("Secondary")}</span>
           </div>
           <div className="flex flex-col items-center gap-1">
             <div 
               className="w-8 h-8 rounded-lg shadow-sm border-2 border-white" 
               style={{ backgroundColor: data.config_sections?.theme?.accent_color || '#10b77f' }}
             ></div>
-            <span className="text-xs text-muted-foreground dark:text-muted-foreground">{t("Accent")}</span>
+            <span className="text-xs text-gray-500 dark:text-gray-400">{t("Accent")}</span>
           </div>
         </div>
       </div>
 
       {/* Contact Info */}
-      <div className="bg-card dark:bg-muted border border-border dark:border-border rounded-xl p-6 shadow-sm">
+      <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl p-6 shadow-sm">
         <div className="flex items-center gap-3 mb-4">
           <div className="p-2 bg-green-100 rounded-lg">
             <Phone className="h-5 w-5 text-green-600" />
           </div>
-          <h3 className="font-semibold text-foreground dark:text-foreground">{t("Contact Info")}</h3>
+          <h3 className="font-semibold text-gray-900 dark:text-gray-100">{t("Contact Info")}</h3>
         </div>
         
         <div className="space-y-2">
           <div className="flex items-center gap-2 text-xs">
-            <Mail className="h-3 w-3 text-muted-foreground" />
-            <span className={data.contact_email ? 'text-foreground dark:text-foreground' : 'text-red-500'}>
+            <Mail className="h-3 w-3 text-gray-400" />
+            <span className={data.contact_email ? 'text-gray-700 dark:text-gray-300' : 'text-red-500'}>
               {data.contact_email || 'Email not set'}
             </span>
           </div>
           <div className="flex items-center gap-2 text-xs">
-            <Phone className="h-3 w-3 text-muted-foreground" />
-            <span className={data.contact_phone ? 'text-foreground dark:text-foreground' : 'text-red-500'}>
+            <Phone className="h-3 w-3 text-gray-400" />
+            <span className={data.contact_phone ? 'text-gray-700 dark:text-gray-300' : 'text-red-500'}>
               {data.contact_phone || 'Phone not set'}
             </span>
           </div>
           <div className="flex items-center gap-2 text-xs">
-            <Globe className="h-3 w-3 text-muted-foreground" />
-            <span className={data.contact_address ? 'text-foreground dark:text-foreground' : 'text-red-500'}>
+            <Globe className="h-3 w-3 text-gray-400" />
+            <span className={data.contact_address ? 'text-gray-700 dark:text-gray-300' : 'text-red-500'}>
               {data.contact_address || 'Address not set'}
             </span>
           </div>

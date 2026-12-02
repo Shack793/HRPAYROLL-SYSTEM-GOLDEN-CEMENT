@@ -284,7 +284,7 @@ export default function TrainingTypes() {
       label: t('Departments'),
       render: (value) => {
         if (!value || value.length === 0) {
-          return <span className="text-muted-foreground">{t('Departments Not Assigned')}</span>;
+          return <span className="text-gray-500">{t('Departments Not Assigned')}</span>;
         }
 
         return (
@@ -292,7 +292,7 @@ export default function TrainingTypes() {
             {value.map((dept: any) => (
               <Badge key={dept.id} variant="outline" className="flex flex-col items-start">
                 <div className="font-medium">{dept.name}</div>
-                <div className="text-xs text-muted-foreground">{dept.branch?.name || '-'}</div>
+                <div className="text-xs text-gray-500">{dept.branch?.name || '-'}</div>
               </Badge>
             ))}
           </div>
@@ -366,7 +366,7 @@ export default function TrainingTypes() {
       noPadding
     >
       {/* Search and filters section */}
-      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -400,7 +400,7 @@ export default function TrainingTypes() {
       </div>
 
       {/* Content section */}
-      <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden">
         <CrudTable
           columns={columns}
           actions={actions}

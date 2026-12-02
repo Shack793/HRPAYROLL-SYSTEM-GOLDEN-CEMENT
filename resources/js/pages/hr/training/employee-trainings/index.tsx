@@ -17,7 +17,6 @@ import { Badge } from '@/components/ui/badge';
 import MediaPicker from '@/components/MediaPicker';
 import { useInitials } from '@/hooks/use-initials';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import AvatarImg from '@/components/avatar-img';
 
 export default function EmployeeTrainings() {
   const { t } = useTranslation();
@@ -317,7 +316,7 @@ export default function EmployeeTrainings() {
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-white overflow-hidden shrink-0">
             {row.employee?.avatar ? (
-              <AvatarImg src={row.employee.avatar} alt={row.employee?.name} className="h-full w-full object-cover" />
+              <img src={row.employee.avatar} alt={row.employee?.name} className="h-full w-full object-cover" />
             ) : (
               getInitials(row.employee?.name || '')
             )}
@@ -337,7 +336,7 @@ export default function EmployeeTrainings() {
       render: (_, row) => (
         <div>
           <div className="font-medium">{row.training_program?.name || '-'}</div>
-          <div className="text-xs text-muted-foreground">{row.training_program?.training_type?.name || '-'}</div>
+          <div className="text-xs text-gray-500">{row.training_program?.training_type?.name || '-'}</div>
         </div>
       )
     },
@@ -361,7 +360,7 @@ export default function EmployeeTrainings() {
         };
 
         return (
-          <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${statusClasses[value] || 'bg-surface-2 text-foreground ring-gray-600/20'}`}>
+          <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${statusClasses[value] || 'bg-gray-50 text-gray-700 ring-gray-600/20'}`}>
             {statusLabels[value] || value}
           </span>
         );
@@ -498,7 +497,7 @@ export default function EmployeeTrainings() {
       noPadding
     >
       {/* Search and filters section */}
-      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -549,7 +548,7 @@ export default function EmployeeTrainings() {
       </div>
 
       {/* Content section */}
-      <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden">
         <CrudTable
           columns={columns}
           actions={actions}

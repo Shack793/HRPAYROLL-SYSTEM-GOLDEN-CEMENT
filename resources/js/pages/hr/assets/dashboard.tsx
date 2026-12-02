@@ -8,7 +8,6 @@ import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip as RechartsTo
 import { useState, useEffect } from 'react';
 import { getImagePath } from '@/utils/helpers';
 import { CrudTable } from '@/components/CrudTable';
-import AvatarImg from '@/components/avatar-img';
 
 export default function AssetDashboard() {
     const { t } = useTranslation();
@@ -69,7 +68,7 @@ export default function AssetDashboard() {
         'disposed': t('Disposed')
     };
     const getStatusBadge = (status: string) => (
-        <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${statusClasses[status] || 'bg-surface-2 text-foreground ring-gray-600/20'}`}>
+        <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${statusClasses[status] || 'bg-gray-50 text-gray-700 ring-gray-600/20'}`}>
             {statusLabels[status] || status}
         </span>
     );
@@ -89,12 +88,12 @@ export default function AssetDashboard() {
                     <img
                         src={row.image_url || (row.images ? (row.images.startsWith('http') ? row.images : `/storage/${row.images}`) : getImagePath('default/image-not-found.jpg'))}
                         alt={row.name}
-                        className="h-9 w-9 cursor-pointer rounded-full object-cover ring-2 ring-border dark:ring-border"
+                        className="h-9 w-9 cursor-pointer rounded-full object-cover ring-2 ring-gray-100 dark:ring-gray-800"
                         onClick={() => window.open(row.image_url, '_blank')}
                     />
                     <div>
-                        <div className="font-medium text-foreground dark:text-foreground">{value}</div>
-                        <div className="text-xs text-muted-foreground">{row.asset_type?.name || '-'}</div>
+                        <div className="font-medium text-gray-900 dark:text-gray-100">{value}</div>
+                        <div className="text-xs text-gray-500">{row.asset_type?.name || '-'}</div>
                     </div>
                 </div>
             )
@@ -104,8 +103,8 @@ export default function AssetDashboard() {
             label: t('Asset Code / Serial'),
             render: (value: string, row: any) => (
                 <div>
-                    <div className="text-foreground dark:text-foreground">{value || '-'}</div>
-                    <div className="text-xs text-muted-foreground">{row.serial_number || '-'}</div>
+                    <div className="text-gray-900 dark:text-gray-100">{value || '-'}</div>
+                    <div className="text-xs text-gray-500">{row.serial_number || '-'}</div>
                 </div>
             )
         },
@@ -119,22 +118,22 @@ export default function AssetDashboard() {
             label: t('Assigned To'),
             render: (_: any, row: any) => {
                 if (row.status !== 'assigned' || !row.current_assignment?.employee) {
-                    return <span className="text-muted-foreground">—</span>;
+                    return <span className="text-gray-400">—</span>;
                 }
                 return (
                     <div className="flex items-center gap-3">
                         <img
                             src={row.current_assignment?.employee?.avatar}
                             alt={row.current_assignment?.employee?.name}
-                            className="h-9 w-9 rounded-full object-cover ring-2 ring-border dark:ring-border"
+                            className="h-9 w-9 rounded-full object-cover ring-2 ring-gray-100 dark:ring-gray-800"
                             onError={(e) => {
                                 const target = e.target as HTMLImageElement;
                                 target.src = getImagePath('avatars/avatar.png');
                             }}
                         />
                         <div>
-                            <div className="font-medium text-sm text-foreground dark:text-foreground">{row.current_assignment?.employee?.name}</div>
-                            <div className="text-xs text-muted-foreground">{row.current_assignment?.employee?.email || '-'}</div>
+                            <div className="font-medium text-sm text-gray-900 dark:text-gray-100">{row.current_assignment?.employee?.name}</div>
+                            <div className="text-xs text-gray-500">{row.current_assignment?.employee?.email || '-'}</div>
                         </div>
                     </div>
                 );
@@ -143,7 +142,7 @@ export default function AssetDashboard() {
         {
             key: 'location',
             label: t('Location'),
-            render: (value: string) => <span className="text-muted-foreground dark:text-muted-foreground">{value || '-'}</span>
+            render: (value: string) => <span className="text-gray-600 dark:text-gray-400">{value || '-'}</span>
         },
         {
             key: 'purchase_date',
@@ -153,7 +152,7 @@ export default function AssetDashboard() {
         {
             key: 'purchase_cost',
             label: t('Value'),
-            render: (value: any) => value ? <span className="font-mono font-semibold text-foreground dark:text-foreground">{window.appSettings?.formatCurrency(value)}</span> : <span className="text-muted-foreground">—</span>
+            render: (value: any) => value ? <span className="font-mono font-semibold text-gray-900 dark:text-gray-100">{window.appSettings?.formatCurrency(value)}</span> : <span className="text-gray-400">—</span>
         }
     ];
 
@@ -181,31 +180,31 @@ export default function AssetDashboard() {
 
     return (
         <PageTemplate title={t('Asset Dashboard')} description={t('Overview of all company assets and their status.')} url="/hr/assets/dashboard" actions={pageActions} breadcrumbs={breadcrumbs}>
-        <div className="space-y-6 bg-surface-2/30 dark:bg-card/30 min-h-screen overflow-x-hidden">
+        <div className="space-y-6 bg-gray-50/30 dark:bg-gray-900/30 min-h-screen overflow-x-hidden">
             <div className="mb-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4">
                 {/* Top Stat Cards */}
-                <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
-                    <div className="absolute top-0 right-0 w-24 h-24 bg-muted dark:bg-muted/40 rounded-bl-full" />
+                <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+                    <div className="absolute top-0 right-0 w-24 h-24 bg-gray-100 dark:bg-gray-700/40 rounded-bl-full" />
                     <div className="relative flex items-start justify-between">
                         <div>
-                            <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Total Assets')}</p>
-                            <p className="text-2xl font-bold text-foreground dark:text-white">{assetCounts.total}</p>
+                            <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Total Assets')}</p>
+                            <p className="text-2xl font-bold text-gray-900 dark:text-white">{assetCounts.total}</p>
                             <div className="flex items-center gap-1.5 mt-2">
-                                <span className="text-xs text-muted-foreground dark:text-muted-foreground font-medium">{t('All registered assets')}</span>
+                                <span className="text-xs text-gray-500 dark:text-gray-400 font-medium">{t('All registered assets')}</span>
                             </div>
                         </div>
-                        <div className="relative z-10 p-3 bg-muted dark:bg-muted rounded-xl">
-                            <Package className="h-7 w-7 text-muted-foreground dark:text-muted-foreground" />
+                        <div className="relative z-10 p-3 bg-gray-100 dark:bg-gray-700 rounded-xl">
+                            <Package className="h-7 w-7 text-gray-600 dark:text-gray-400" />
                         </div>
                     </div>
                 </div>
 
-                <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+                <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
                     <div className="absolute top-0 right-0 w-24 h-24 bg-green-50 dark:bg-green-900/20 rounded-bl-full" />
                     <div className="relative flex items-start justify-between">
                         <div>
-                            <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Available')}</p>
-                            <p className="text-2xl font-bold text-foreground dark:text-white">{assetCounts.available}</p>
+                            <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Available')}</p>
+                            <p className="text-2xl font-bold text-gray-900 dark:text-white">{assetCounts.available}</p>
                             <div className="flex items-center gap-1.5 mt-2">
                                 <span className="text-xs text-green-600 dark:text-green-400 font-medium">{assetCounts.total > 0 ? Math.round((assetCounts.available / assetCounts.total) * 100) : 0}% {t('of total')}</span>
                             </div>
@@ -216,12 +215,12 @@ export default function AssetDashboard() {
                     </div>
                 </div>
 
-                <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+                <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
                     <div className="absolute top-0 right-0 w-24 h-24 bg-blue-50 dark:bg-blue-900/20 rounded-bl-full" />
                     <div className="relative flex items-start justify-between">
                         <div>
-                            <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Assigned')}</p>
-                            <p className="text-2xl font-bold text-foreground dark:text-white">{assetCounts.assigned}</p>
+                            <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Assigned')}</p>
+                            <p className="text-2xl font-bold text-gray-900 dark:text-white">{assetCounts.assigned}</p>
                             <div className="flex items-center gap-1.5 mt-2">
                                 <span className="text-xs text-blue-600 dark:text-blue-400 font-medium">{assetCounts.total > 0 ? Math.round((assetCounts.assigned / assetCounts.total) * 100) : 0}% {t('of total')}</span>
                             </div>
@@ -232,12 +231,12 @@ export default function AssetDashboard() {
                     </div>
                 </div>
 
-                <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+                <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
                     <div className="absolute top-0 right-0 w-24 h-24 bg-amber-50 dark:bg-amber-900/20 rounded-bl-full" />
                     <div className="relative flex items-start justify-between">
                         <div>
-                            <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Under Maintenance')}</p>
-                            <p className="text-2xl font-bold text-foreground dark:text-white">{assetCounts.under_maintenance}</p>
+                            <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Under Maintenance')}</p>
+                            <p className="text-2xl font-bold text-gray-900 dark:text-white">{assetCounts.under_maintenance}</p>
                             <div className="flex items-center gap-1.5 mt-2">
                                 <span className="text-xs text-amber-600 dark:text-amber-400 font-medium">{assetCounts.total > 0 ? Math.round((assetCounts.under_maintenance / assetCounts.total) * 100) : 0}% {t('of total')}</span>
                             </div>
@@ -248,12 +247,12 @@ export default function AssetDashboard() {
                     </div>
                 </div>
 
-                <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+                <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
                     <div className="absolute top-0 right-0 w-24 h-24 bg-red-50 dark:bg-red-900/20 rounded-bl-full" />
                     <div className="relative flex items-start justify-between">
                         <div>
-                            <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Disposed')}</p>
-                            <p className="text-2xl font-bold text-foreground dark:text-white">{assetCounts.disposed}</p>
+                            <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Disposed')}</p>
+                            <p className="text-2xl font-bold text-gray-900 dark:text-white">{assetCounts.disposed}</p>
                             <div className="flex items-center gap-1.5 mt-2">
                                 <span className="text-xs text-red-600 dark:text-red-400 font-medium">{assetCounts.total > 0 ? Math.round((assetCounts.disposed / assetCounts.total) * 100) : 0}% {t('of total')}</span>
                             </div>
@@ -269,7 +268,7 @@ export default function AssetDashboard() {
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {/* Donut Chart */}
                 <div className={fadeUp(300)}>
-                    <Card className="h-full border-border dark:border-border shadow-sm">
+                    <Card className="h-full border-gray-200 dark:border-gray-800 shadow-sm">
                         <CardHeader className="pb-3 pt-5 px-5 border-b">
                             <div className="flex items-center">
                                 <PieChartIcon className="h-6 w-6 text-primary" />
@@ -289,8 +288,8 @@ export default function AssetDashboard() {
                                     </PieChart>
                                 </ResponsiveContainer>
                                 <div className="absolute inset-0 flex flex-col items-center justify-center">
-                                    <span className="text-2xl font-bold text-foreground dark:text-white">{assetCounts.total}</span>
-                                    <span className="text-xs text-muted-foreground">{t('Total Assets')}</span>
+                                    <span className="text-2xl font-bold text-gray-900 dark:text-white">{assetCounts.total}</span>
+                                    <span className="text-xs text-gray-500">{t('Total Assets')}</span>
                                 </div>
                             </div>
                             <div className="space-y-4 w-full mt-6 sm:mt-0 sm:pl-4">
@@ -298,11 +297,11 @@ export default function AssetDashboard() {
                                     <div key={index} className="flex items-center justify-between gap-2">
                                         <div className="flex items-center gap-2">
                                             <div className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
-                                            <span className="text-sm font-medium text-muted-foreground dark:text-foreground">{item.name}</span>
+                                            <span className="text-sm font-medium text-gray-600 dark:text-gray-300">{item.name}</span>
                                         </div>
                                         <div className="flex items-center gap-2">
                                             <span className="text-sm font-semibold">{item.value}</span>
-                                            <span className="text-xs text-muted-foreground w-12 text-right">({getPercentage(item.value)})</span>
+                                            <span className="text-xs text-gray-400 w-12 text-right">({getPercentage(item.value)})</span>
                                         </div>
                                     </div>
                                 ))}
@@ -313,7 +312,7 @@ export default function AssetDashboard() {
 
                 {/* Bar Chart - Assets by Type */}
                 <div className={fadeUp(500)}>
-                    <Card className="h-full border-border dark:border-border shadow-sm">
+                    <Card className="h-full border-gray-200 dark:border-gray-800 shadow-sm">
                         <CardHeader className="pb-3 pt-5 px-5 border-b">
                             <div className="flex items-center">
                                 <LayoutGrid className="h-6 w-6 text-primary" />
@@ -331,7 +330,7 @@ export default function AssetDashboard() {
                                         axisLine={{ stroke: '#9ca3af', strokeOpacity: 0.4, strokeWidth: 1.5 }}
                                         tickLine={{ stroke: '#9ca3af', strokeOpacity: 0.3 }}
                                         tick={{ fontSize: 11, fill: 'currentColor' }}
-                                        className="text-foreground dark:text-foreground font-medium"
+                                        className="text-gray-700 dark:text-gray-300 font-medium"
                                         interval={0}
                                         dy={10}
                                     />
@@ -354,7 +353,7 @@ export default function AssetDashboard() {
 
                 {/* Row 2: Recent Assignments & Maintenance Schedule */}
                 <div className={fadeUp(600)}>
-                    <Card className="h-full border-border dark:border-border shadow-sm flex flex-col">
+                    <Card className="h-full border-gray-200 dark:border-gray-800 shadow-sm flex flex-col">
                         <CardHeader className="flex flex-row items-center justify-between pb-3 pt-5 px-5 border-b">
                             <CardTitle className="text-base font-semibold flex items-center gap-2"><UserCheck className="h-5 w-5 text-primary" />{t('Recent Assignments')}</CardTitle>
                             <span className="text-xs text-primary font-medium cursor-pointer hover:underline" onClick={() => router.get(route('hr.assets.index', { page: 1, per_page: '', status: 'assigned' }))}>{t('View All')}</span>
@@ -365,20 +364,20 @@ export default function AssetDashboard() {
                                     <div key={assignment.id} className="flex items-center justify-between group">
                                         <div className="flex items-center gap-3">
                                             <div className="h-9 w-9 rounded-full bg-primary/10 text-primary flex items-center justify-center font-semibold text-sm shrink-0">
-                                                <AvatarImg src={assignment.employee.avatar} alt={assignment.employee.name} className="h-9 w-9 rounded-full" />
+                                                <img src={assignment.employee.avatar} alt={assignment.employee.name} className="h-9 w-9 rounded-full" />
                                             </div>
                                             <div>
-                                                <p className="text-sm font-medium text-foreground dark:text-foreground">{assignment.employee?.name}</p>
-                                                <p className="text-xs text-muted-foreground dark:text-muted-foreground">{assignment.asset?.name}</p>
+                                                <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{assignment.employee?.name}</p>
+                                                <p className="text-xs text-gray-500 dark:text-gray-400">{assignment.asset?.name}</p>
                                             </div>
                                         </div>
                                         <div className="text-right">
                                             {getStatusBadge('assigned')}
-                                            <p className="text-xs text-muted-foreground mt-1">{window.appSettings?.formatDateTimeSimple(assignment.checkout_date, false) || '-'}</p>
+                                            <p className="text-xs text-gray-400 mt-1">{window.appSettings?.formatDateTimeSimple(assignment.checkout_date, false) || '-'}</p>
                                         </div>
                                     </div>
                                 )) : (
-                                    <div className="flex items-center justify-center h-full text-sm text-muted-foreground">{t('No recent assignments')}</div>
+                                    <div className="flex items-center justify-center h-full text-sm text-gray-400">{t('No recent assignments')}</div>
                                 )}
                             </div>
                         </CardContent>
@@ -386,7 +385,7 @@ export default function AssetDashboard() {
                 </div>
 
                 <div className={fadeUp(700)}>
-                    <Card className="h-full border-border dark:border-border shadow-sm flex flex-col">
+                    <Card className="h-full border-gray-200 dark:border-gray-800 shadow-sm flex flex-col">
                         <CardHeader className="flex flex-row items-center justify-between pb-3 pt-5 px-5 border-b">
                             <CardTitle className="text-base font-semibold flex items-center gap-2"><Wrench className="h-5 w-5 text-primary" />{t('Maintenance Schedule')}</CardTitle>
                             <span className="text-xs text-primary font-medium cursor-pointer hover:underline" onClick={() => router.get(route('hr.assets.index', { page: 1, per_page: '', status: 'under_maintenance' }))}>{t('View All')}</span>
@@ -398,17 +397,17 @@ export default function AssetDashboard() {
                                         <div className="flex items-center gap-3">
                                             <div className="h-9 w-9 rounded-lg bg-primary/5 dark:bg-primary/20 text-primary flex items-center justify-center shrink-0 border border-primary"><Wrench className="h-5 w-5" /></div>
                                             <div>
-                                                <p className="text-sm font-medium text-foreground dark:text-foreground">{maintenance.asset?.name}</p>
-                                                <p className="text-xs text-muted-foreground dark:text-muted-foreground">{maintenance.maintenance_type}</p>
+                                                <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{maintenance.asset?.name}</p>
+                                                <p className="text-xs text-gray-500 dark:text-gray-400">{maintenance.maintenance_type}</p>
                                             </div>
                                         </div>
                                         <div className="text-right">
                                             <span className="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-blue-50 text-blue-700 ring-blue-600/20">{t('Upcoming')}</span>
-                                            <p className="text-xs text-muted-foreground mt-1">{window.appSettings?.formatDateTimeSimple(maintenance.start_date, false) || '-'}</p>
+                                            <p className="text-xs text-gray-400 mt-1">{window.appSettings?.formatDateTimeSimple(maintenance.start_date, false) || '-'}</p>
                                         </div>
                                     </div>
                                 )) : (
-                                    <div className="flex items-center justify-center h-full text-sm text-muted-foreground">{t('No upcoming maintenance')}</div>
+                                    <div className="flex items-center justify-center h-full text-sm text-gray-400">{t('No upcoming maintenance')}</div>
                                 )}
                             </div>
                         </CardContent>
@@ -417,7 +416,7 @@ export default function AssetDashboard() {
 
                 {/* Row 3: Asset Value Overview - Full Width */}
                 <div className={`col-span-1 lg:col-span-2 ${fadeUp(800)}`}>
-                    <Card className="h-full border-border dark:border-border shadow-sm">
+                    <Card className="h-full border-gray-200 dark:border-gray-800 shadow-sm">
                         <CardHeader className="pb-3 pt-5 px-5 border-b">
                             <CardTitle className="text-base font-semibold flex items-center gap-2"><TrendingUp className="h-5 w-5 text-primary" />{t('Asset Value Overview (12 Months)')}</CardTitle>
                         </CardHeader>
@@ -436,7 +435,7 @@ export default function AssetDashboard() {
                                         axisLine={{ stroke: primaryColor, strokeOpacity: 0.4, strokeWidth: 1.5 }}
                                         tickLine={{ stroke: primaryColor, strokeOpacity: 0.3 }}
                                         tick={{ fontSize: 12, fill: 'currentColor' }}
-                                        className="text-foreground dark:text-foreground font-medium"
+                                        className="text-gray-700 dark:text-gray-300 font-medium"
                                         dy={8}
                                     />
                                     <YAxis
@@ -459,7 +458,7 @@ export default function AssetDashboard() {
 
                 {/* Row 4: Depreciation Summary - Full Width */}
                 <div className={`col-span-1 lg:col-span-2 ${fadeUp(900)}`}>
-                    <Card className="h-full border-border dark:border-border shadow-sm flex flex-col">
+                    <Card className="h-full border-gray-200 dark:border-gray-800 shadow-sm flex flex-col">
                         <CardHeader className="pb-3 pt-5 px-5 border-b">
                             <CardTitle className="text-base font-semibold flex items-center gap-2"><TrendingDown className="h-5 w-5 text-primary" />{t('Depreciation Summary')}</CardTitle>
                         </CardHeader>
@@ -508,12 +507,12 @@ export default function AssetDashboard() {
             </div>
             {/* Table */}
             <div className={fadeUp(1000)}>
-                <Card className="border-border dark:border-border shadow-sm overflow-hidden bg-card dark:bg-muted">
+                <Card className="border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden bg-white dark:bg-gray-800">
                     <CardHeader className="flex flex-row items-center justify-between pb-4 pt-5 px-5 border-b">
                         <CardTitle className="text-base font-semibold flex items-center gap-2"><Package className="h-5 w-5 text-primary" />{t('Recent Assets')}</CardTitle>
                         <span className="text-xs text-primary font-medium cursor-pointer hover:underline" onClick={() => router.get(route('hr.assets.index'))}>{t('View All')}</span>
                     </CardHeader>
-                    <div className="overflow-x-auto border-t border-border dark:border-border">
+                    <div className="overflow-x-auto border-t border-gray-100 dark:border-gray-800">
                         <CrudTable
                             columns={tableColumns}
                             actions={[]}

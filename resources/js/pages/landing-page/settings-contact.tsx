@@ -23,7 +23,7 @@ export default function ContactSection({ data, setData, errors, handleInputChang
               name="contact_layout"
               value={data.contact_layout || 'split'}
               onChange={handleInputChange}
-              className="w-full p-2 border border-border rounded-md cursor-pointer"
+              className="w-full p-2 border border-gray-300 rounded-md cursor-pointer"
             >
               <option value="split" className='cursor-pointer'>Split (Form + Info)</option>
               <option value="full-width" className='cursor-pointer'>Full Width Form</option>

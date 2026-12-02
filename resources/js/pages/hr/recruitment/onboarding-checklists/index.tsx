@@ -244,7 +244,7 @@ export default function OnboardingChecklists() {
       key: 'checklist_items_count',
       label: t('Items'),
       render: (value) => (
-        <span className="inline-flex items-center rounded-full bg-surface-2 px-2 py-1 text-xs font-medium text-muted-foreground ring-1 ring-inset ring-gray-500/10">
+        <span className="inline-flex items-center rounded-full bg-gray-50 px-2 py-1 text-xs font-medium text-gray-600 ring-1 ring-inset ring-gray-500/10">
           {value || 0}
         </span>
       )
@@ -332,7 +332,7 @@ export default function OnboardingChecklists() {
       breadcrumbs={breadcrumbs}
       noPadding
     >
-      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -358,7 +358,7 @@ export default function OnboardingChecklists() {
         />
       </div>
 
-      <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden">
         <CrudTable
           columns={columns}
           actions={actions}

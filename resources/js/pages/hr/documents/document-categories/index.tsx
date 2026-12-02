@@ -343,12 +343,12 @@ export default function DocumentCategories() {
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
                 {/* Left Side - Form */}
                 <div className="lg:col-span-1">
-                    <div className="sticky top-4 rounded-lg border border-border bg-card shadow-sm dark:border-border dark:bg-muted">
-                        <div className="border-b border-border p-6 dark:border-border">
-                            <h2 className="text-lg font-semibold text-foreground dark:text-white">
+                    <div className="sticky top-4 rounded-lg border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
+                        <div className="border-b border-gray-200 p-6 dark:border-gray-700">
+                            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
                                 {formMode === 'create' ? t('Add New Category') : t('Edit Category')}
                             </h2>
-                            <p className="mt-1 text-sm text-muted-foreground dark:text-muted-foreground">
+                            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
                                 {formMode === 'create'
                                     ? t('Fill in the details to create a new document category')
                                     : t('Update the category details below')}
@@ -462,7 +462,7 @@ export default function DocumentCategories() {
                                         <SelectItem value="no">{t('No, Optional')}</SelectItem>
                                     </SelectContent>
                                 </Select>
-                                <p className="text-xs text-muted-foreground dark:text-muted-foreground">
+                                <p className="text-xs text-gray-500 dark:text-gray-400">
                                     {t('Documents in mandatory categories require acknowledgment')}
                                 </p>
                             </div>
@@ -488,7 +488,7 @@ export default function DocumentCategories() {
                                 {formErrors.status && <p className="text-sm text-red-500">{formErrors.status}</p>}
                             </div>
 
-                            <div className="flex items-center gap-3 border-t border-border pt-4 dark:border-border">
+                            <div className="flex items-center gap-3 border-t border-gray-200 pt-4 dark:border-gray-700">
                                 {(canCreate || canEdit) && (
                                     <Button type="submit" className="flex-1">
                                         {formMode === 'create' ? t('Add Category') : t('Update Category')}
@@ -506,11 +506,11 @@ export default function DocumentCategories() {
 
                 {/* Right Side - List */}
                 <div className="space-y-4 lg:col-span-2">
-                    <div className="rounded-lg border border-border bg-card p-4 shadow-sm dark:border-border dark:bg-muted">
+                    <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800">
                         <div className="space-y-4">
                             <div className="flex gap-2">
                                 <div className="relative flex-1">
-                                    <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 transform text-muted-foreground" />
+                                    <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 transform text-gray-400" />
                                     <Input
                                         type="text"
                                         placeholder={t('Search categories...')}
@@ -557,23 +557,23 @@ export default function DocumentCategories() {
                         </div>
                     </div>
 
-                    <div className="overflow-hidden rounded-lg border border-border bg-card shadow-sm dark:border-border dark:bg-muted">
+                    <div className="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
                         {(documentCategories?.data || []).length > 0 ? (
                             <>
-                                {/* <div className="border-b border-border px-6 py-4 dark:border-border">
-                                    <h3 className="text-lg font-semibold text-foreground dark:text-white">{t('Document Categories')}</h3>
-                                    <p className="mt-1 text-sm text-muted-foreground dark:text-muted-foreground">
+                                {/* <div className="border-b border-gray-200 px-6 py-4 dark:border-gray-700">
+                                    <h3 className="text-lg font-semibold text-gray-900 dark:text-white">{t('Document Categories')}</h3>
+                                    <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
                                         {t('Manage how documents are organized and categorized.')}
                                     </p>
                                 </div> */}
 
                                 <div className="hidden lg:block">
                                     <div className="overflow-x-auto">
-                                        <table className="min-w-full divide-y divide-border dark:divide-border">
-                                            <thead className="bg-surface-2 dark:bg-muted">
-                                                <tr className="bg-[#F0F0F1] hover:bg-[#F0F0F1] dark:border-gray-900 dark:bg-card border-t">
+                                        <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                                            <thead className="bg-gray-50 dark:bg-gray-700">
+                                                <tr className="bg-[#F0F0F1] hover:bg-[#F0F0F1] dark:border-gray-900 dark:bg-gray-900 border-t">
                                                     <th
-                                                        className="cursor-pointer px-4 py-3 text-left text-xs font-medium tracking-wider text-muted-foreground select-none dark:text-foreground dark:bg-card"
+                                                        className="cursor-pointer px-4 py-3 text-left text-xs font-medium tracking-wider text-gray-500 select-none dark:text-gray-300 dark:bg-gray-900"
                                                         onClick={() => handleSort('name')}
                                                     >
                                                         <div className="flex items-center gap-1">
@@ -589,25 +589,25 @@ export default function DocumentCategories() {
                                                             )}
                                                         </div>
                                                     </th>
-                                                    <th className="px-3 py-3 text-left text-xs font-medium tracking-wider text-muted-foreground dark:text-foreground dark:bg-card">
+                                                    <th className="px-3 py-3 text-left text-xs font-medium tracking-wider text-gray-500 dark:text-gray-300 dark:bg-gray-900">
                                                         {t('Documents')}
                                                     </th>
-                                                    <th className="px-3 py-3 text-left text-xs font-medium tracking-wider text-muted-foreground dark:text-foreground dark:bg-card">
+                                                    <th className="px-3 py-3 text-left text-xs font-medium tracking-wider text-gray-500 dark:text-gray-300 dark:bg-gray-900">
                                                         {t('Type')}
                                                     </th>
-                                                    <th className="px-3 py-3 text-left text-xs font-medium tracking-wider text-muted-foreground dark:text-foreground dark:bg-card">
+                                                    <th className="px-3 py-3 text-left text-xs font-medium tracking-wider text-gray-500 dark:text-gray-300 dark:bg-gray-900">
                                                         {t('Status')}
                                                     </th>
-                                                    <th className="px-4 py-3 text-right text-xs font-medium tracking-wider text-muted-foreground dark:text-foreground dark:bg-card pr-[50px]">
+                                                    <th className="px-4 py-3 text-right text-xs font-medium tracking-wider text-gray-500 dark:text-gray-300 dark:bg-gray-900 pr-[50px]">
                                                         {t('Actions')}
                                                     </th>
                                                 </tr>
                                             </thead>
-                                            <tbody className="divide-y divide-border bg-card dark:divide-border dark:bg-muted">
+                                            <tbody className="divide-y divide-gray-200 bg-white dark:divide-gray-700 dark:bg-gray-800">
                                                 {documentCategories.data.map((item: any) => {
                                                     const IconComponent = IconMap[item.icon] || Folder;
                                                     return (
-                                                        <tr key={item.id} className="transition-colors hover:bg-surface-2 dark:hover:bg-muted/50">
+                                                        <tr key={item.id} className="transition-colors hover:bg-gray-50 dark:hover:bg-gray-700/50">
                                                             <td className="px-4 py-4">
                                                                 <div className="flex items-center">
                                                                     <div
@@ -617,7 +617,7 @@ export default function DocumentCategories() {
                                                                         <IconComponent className="h-5 w-5" />
                                                                     </div>
                                                                     <div className="ml-3">
-                                                                        <div className="flex flex-row items-center gap-1.5 text-sm font-medium text-foreground dark:text-white">
+                                                                        <div className="flex flex-row items-center gap-1.5 text-sm font-medium text-gray-900 dark:text-white">
                                                                             {item.name}
                                                                             {item.is_mandatory && (
                                                                                 <span title={t('Mandatory')}>
@@ -626,7 +626,7 @@ export default function DocumentCategories() {
                                                                             )}
                                                                         </div>
                                                                         {item.description && (
-                                                                            <div className="mt-0.5 max-w-xs text-sm text-muted-foreground dark:text-muted-foreground">
+                                                                            <div className="mt-0.5 max-w-xs text-sm text-gray-500 dark:text-gray-400">
                                                                                 <div
                                                                                     className={
                                                                                         expandedDescriptions.has(item.id) ? '' : 'line-clamp-2'
@@ -658,8 +658,8 @@ export default function DocumentCategories() {
                                                                 </div>
                                                             </td>
                                                             <td className="px-3 py-4">
-                                                                <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-2 px-2.5 py-1 text-xs font-medium text-muted-foreground ring-1 ring-gray-500/10 ring-inset dark:bg-muted dark:text-foreground">
-                                                                    <FileText className="h-3.5 w-3.5 text-muted-foreground" />
+                                                                <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-50 px-2.5 py-1 text-xs font-medium text-gray-600 ring-1 ring-gray-500/10 ring-inset dark:bg-gray-700 dark:text-gray-300">
+                                                                    <FileText className="h-3.5 w-3.5 text-gray-400" />
                                                                     {item.documents_count || 0}
                                                                 </span>
                                                             </td>
@@ -699,7 +699,7 @@ export default function DocumentCategories() {
                                                                             variant="ghost"
                                                                             size="sm"
                                                                             onClick={() => handleAction('edit', item)}
-                                                                            className="h-8 w-8 p-0 text-muted-foreground"
+                                                                            className="h-8 w-8 p-0 text-gray-500"
                                                                             title={t('Edit Category')}
                                                                         >
                                                                             <Edit className="h-4 w-4" />
@@ -710,7 +710,7 @@ export default function DocumentCategories() {
                                                                             variant="ghost"
                                                                             size="sm"
                                                                             onClick={() => handleAction('toggle-status', item)}
-                                                                            className="h-8 w-8 p-0 text-muted-foreground"
+                                                                            className="h-8 w-8 p-0 text-gray-500"
                                                                             title={item.status === 'active' ? t('Deactivate') : t('Activate')}
                                                                         >
                                                                             <Lock className="h-4 w-4" />
@@ -721,7 +721,7 @@ export default function DocumentCategories() {
                                                                             variant="ghost"
                                                                             size="sm"
                                                                             onClick={() => handleAction('delete', item)}
-                                                                            className="h-8 w-8 p-0 text-muted-foreground"
+                                                                            className="h-8 w-8 p-0 text-gray-500"
                                                                             title={t('Delete Category')}
                                                                         >
                                                                             <Trash2 className="h-4 w-4" />
@@ -743,7 +743,7 @@ export default function DocumentCategories() {
                                         return (
                                             <div
                                                 key={item.id}
-                                                className="rounded-lg border border-border bg-card p-4 shadow-sm dark:border-border dark:bg-muted"
+                                                className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800"
                                             >
                                                 <div className="mb-3 flex items-start justify-between">
                                                     <div className="flex gap-3">
@@ -754,12 +754,12 @@ export default function DocumentCategories() {
                                                             <IconComponent className="h-5 w-5" />
                                                         </div>
                                                         <div>
-                                                            <h4 className="flex items-center gap-1.5 text-sm font-semibold text-foreground dark:text-white">
+                                                            <h4 className="flex items-center gap-1.5 text-sm font-semibold text-gray-900 dark:text-white">
                                                                 {item.name}
                                                                 {item.is_mandatory && <AlertTriangle className="h-3.5 w-3.5 text-red-500" />}
                                                             </h4>
                                                             {item.description && (
-                                                                <p className="mt-1 line-clamp-2 text-sm text-muted-foreground dark:text-muted-foreground">
+                                                                <p className="mt-1 line-clamp-2 text-sm text-gray-500 dark:text-gray-400">
                                                                     {item.description}
                                                                 </p>
                                                             )}
@@ -771,7 +771,7 @@ export default function DocumentCategories() {
                                                                 variant="ghost"
                                                                 size="sm"
                                                                 onClick={() => handleAction('edit', item)}
-                                                                className="h-8 w-8 p-0 text-muted-foreground"
+                                                                className="h-8 w-8 p-0 text-gray-500"
                                                             >
                                                                 <Edit className="h-4 w-4" />
                                                             </Button>
@@ -781,7 +781,7 @@ export default function DocumentCategories() {
                                                                 variant="ghost"
                                                                 size="sm"
                                                                 onClick={() => handleAction('toggle-status', item)}
-                                                                className="h-8 w-8 p-0 text-muted-foreground"
+                                                                className="h-8 w-8 p-0 text-gray-500"
                                                             >
                                                                 <Lock className="h-4 w-4" />
                                                             </Button>
@@ -791,7 +791,7 @@ export default function DocumentCategories() {
                                                                 variant="ghost"
                                                                 size="sm"
                                                                 onClick={() => handleAction('delete', item)}
-                                                                className="h-8 w-8 p-0 text-muted-foreground"
+                                                                className="h-8 w-8 p-0 text-gray-500"
                                                             >
                                                                 <Trash2 className="h-4 w-4" />
                                                             </Button>
@@ -799,9 +799,9 @@ export default function DocumentCategories() {
                                                     </div>
                                                 </div>
 
-                                                <div className="mt-3 grid grid-cols-2 gap-4 border-t border-border pt-3 dark:border-border">
+                                                <div className="mt-3 grid grid-cols-2 gap-4 border-t border-gray-100 pt-3 dark:border-gray-700">
                                                     <div>
-                                                        <p className="mb-1 text-xs text-muted-foreground dark:text-muted-foreground">{t('Type')}</p>
+                                                        <p className="mb-1 text-xs text-gray-500 dark:text-gray-400">{t('Type')}</p>
                                                         <span
                                                             className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${
                                                                 item.is_mandatory
@@ -820,14 +820,14 @@ export default function DocumentCategories() {
                                                         </span>
                                                     </div>
                                                     <div>
-                                                        <p className="mb-1 text-xs text-muted-foreground dark:text-muted-foreground">{t('Documents')}</p>
-                                                        <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-2 px-2.5 py-0.5 text-xs font-medium text-muted-foreground ring-1 ring-gray-500/10 ring-inset dark:bg-muted dark:text-foreground">
-                                                            <FileText className="h-3 w-3 text-muted-foreground" />
+                                                        <p className="mb-1 text-xs text-gray-500 dark:text-gray-400">{t('Documents')}</p>
+                                                        <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-50 px-2.5 py-0.5 text-xs font-medium text-gray-600 ring-1 ring-gray-500/10 ring-inset dark:bg-gray-700 dark:text-gray-300">
+                                                            <FileText className="h-3 w-3 text-gray-400" />
                                                             {item.documents_count || 0}
                                                         </span>
                                                     </div>
                                                     <div className="col-span-2">
-                                                        <p className="mb-1 text-xs text-muted-foreground dark:text-muted-foreground">{t('Status')}</p>
+                                                        <p className="mb-1 text-xs text-gray-500 dark:text-gray-400">{t('Status')}</p>
                                                         <span
                                                             className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${
                                                                 item.status === 'active'
@@ -845,7 +845,7 @@ export default function DocumentCategories() {
                                 </div>
 
                                 {documentCategories?.total > (documentCategories?.per_page || 10) && (
-                                    <div className="border-t border-border dark:border-border">
+                                    <div className="border-t border-gray-200 dark:border-gray-700">
                                         <Pagination
                                             from={documentCategories?.from || 0}
                                             to={documentCategories?.to || 0}
@@ -875,17 +875,17 @@ export default function DocumentCategories() {
                             </>
                         ) : (
                             <div className="p-12 text-center">
-                                <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-muted dark:bg-muted">
-                                    <Folder className="h-8 w-8 text-muted-foreground" />
+                                <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-gray-100 dark:bg-gray-700">
+                                    <Folder className="h-8 w-8 text-gray-400" />
                                 </div>
-                                <h3 className="mb-2 text-lg font-medium text-foreground dark:text-white">{t('No document categories found')}</h3>
-                                <p className="mx-auto mb-6 max-w-sm text-muted-foreground dark:text-muted-foreground">
+                                <h3 className="mb-2 text-lg font-medium text-gray-900 dark:text-white">{t('No document categories found')}</h3>
+                                <p className="mx-auto mb-6 max-w-sm text-gray-500 dark:text-gray-400">
                                     {hasActiveFilters()
                                         ? t('No categories match your search criteria. Try adjusting your filters.')
                                         : t('Create document categories to organize your team documents.')}
                                 </p>
                                 {!hasActiveFilters() && canCreate && (
-                                    <p className="text-sm text-muted-foreground dark:text-muted-foreground">
+                                    <p className="text-sm text-gray-500 dark:text-gray-400">
                                         {t('Use the form on the left to add your first category.')}
                                     </p>
                                 )}

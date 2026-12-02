@@ -218,7 +218,7 @@ class AttendanceWebAuthnController extends Controller
     private function requireWorkAreaNetwork(Request $request): ?JsonResponse
     {
         if (! WorkAreaNetwork::isEnabled()) {
-            return null;
+            return response()->json(['message' => __('An administrator must enable IP Restriction and configure the work-area network first.')], 403);
         }
 
         if (! WorkAreaNetwork::allows($request->ip())) {

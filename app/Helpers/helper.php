@@ -77,7 +77,7 @@ if (!function_exists('settings')) {
         }
 
         if (!$user_id) {
-            return [];
+            return collect();
         }
         $userSettings = Setting::where('user_id', $user_id)->pluck('value', 'key')->toArray();
 
@@ -934,8 +934,8 @@ if (!function_exists('defaultSettings')) {
             'favicon' => 'logo/golden-cement-favicon.png',
             'titleText' => $productName,
             'footerText' => '© 2026 ' . $productName . '. All rights reserved.',
-            'themeColor' => 'gold',
-            'customColor' => '#8f611a',
+            'themeColor' => 'green',
+            'customColor' => '#10b77f',
             'sidebarVariant' => 'inset',
             'sidebarStyle' => 'plain',
             'layoutDirection' => 'left',
@@ -1259,24 +1259,6 @@ if (!function_exists('getStorageFilePath')) {
     }
 }
 
-if (!function_exists('getImagePath')) {
-    /**
-     * Build the public URL for a stored media file (relative to media/).
-     */
-    function getImagePath($path)
-    {
-        if (empty($path)) {
-            return null;
-        }
-
-        if (preg_match('#^https?://#i', $path)) {
-            return $path;
-        }
-
-        return asset('storage/media/' . ltrim($path, '/'));
-    }
-}
-
 if (!function_exists('randomImage')) {
     function randomImage()
     {
@@ -1461,21 +1443,15 @@ if (!function_exists('getCompanyId')) {
         if (!$user) {
             return null;
         }
-        if ($user->type === 'company') {
+        if ($user->type === 'company' || $user->hasRole('company')) {
             return $user->id;
         }
 
-        // A login with the company role that a company created (a shared-sign-in HR administrator)
-        // works inside that company, not as a company of its own.
         if ($user->created_by) {
-            $companyId = getCompanyId($user->created_by);
-
-            if ($companyId) {
-                return $companyId;
-            }
+            return getCompanyId($user->created_by);
         }
 
-        return $user->hasRole('company') ? $user->id : null;
+        return null;
     }
 }
 

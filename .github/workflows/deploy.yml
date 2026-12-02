@@ -61,6 +61,7 @@ jobs:
           tar \
             --exclude=.git \
             --exclude=.github \
+            --exclude=keycloak-theme \
             --exclude=.env \
             --exclude='.env.*' \
             --exclude=SERVER.MD \
@@ -142,8 +143,6 @@ jobs:
             --exclude='public/storage' \
             --exclude='public/build' \
             --exclude='public/uploads' \
-            --exclude='config/app.php' \
-            --exclude='config/verification.php' \
             release/ "$SERVER_USER@$SERVER_HOST:$SERVER_DEPLOY_PATH/"
 
           $SSH "$SERVER_USER@$SERVER_HOST" \

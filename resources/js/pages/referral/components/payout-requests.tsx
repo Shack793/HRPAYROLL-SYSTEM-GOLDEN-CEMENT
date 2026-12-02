@@ -121,8 +121,8 @@ export default function PayoutRequests({ userType, payoutRequests, settings, sta
                 </div>
             </div>
             <div className="flex-1 min-w-0">
-                <h3 className="text-sm font-semibold text-foreground dark:text-white truncate">{row?.company?.name}</h3>
-                <p className="text-xs text-muted-foreground dark:text-muted-foreground truncate">{row?.company?.email}</p>
+                <h3 className="text-sm font-semibold text-gray-900 dark:text-white truncate">{row?.company?.name}</h3>
+                <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{row?.company?.email}</p>
             </div>
         </div>
       )
@@ -142,7 +142,7 @@ export default function PayoutRequests({ userType, payoutRequests, settings, sta
           rejected: 'bg-red-50 text-red-700 ring-red-600/20'
         };
         return (
-          <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset capitalize ${statusColors[value] || 'bg-surface-2 text-foreground ring-gray-600/20'}`}>
+          <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset capitalize ${statusColors[value] || 'bg-gray-50 text-gray-700 ring-gray-600/20'}`}>
             {t(value)}
           </span>
         );
@@ -238,7 +238,7 @@ export default function PayoutRequests({ userType, payoutRequests, settings, sta
           </CardTitle>
         </CardHeader>
         <CardContent>
-            <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden">
+            <div className="bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden">
                 <CrudTable
                     columns={columns}
                     actions={actions}

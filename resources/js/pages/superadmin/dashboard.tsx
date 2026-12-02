@@ -142,7 +142,7 @@ export default function SuperAdminDashboard({ dashboardData }: { dashboardData: 
           .animate-hand-wave { animation: handWave 2.2s ease-in-out infinite; transform-origin: 70% 70%; display: inline-block; }
         `}</style>
         {/* ── Greeting Banner ── */}
-        <div className={`group relative overflow-hidden rounded-2xl bg-ink dark:bg-card px-6 py-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between ${fadeUp(0)}`}>
+        <div className={`group relative overflow-hidden rounded-2xl bg-slate-800 dark:bg-slate-900 px-6 py-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between ${fadeUp(0)}`}>
           {/* flowing gradient orbs */}
           <span className="pointer-events-none absolute -top-10 -left-10 w-48 h-48 rounded-full bg-emerald-500/10 blur-2xl animate-pulse" style={{ animationDuration: '4s' }} />
           <span className="pointer-events-none absolute -bottom-10 right-0 w-56 h-56 rounded-full bg-blue-500/10 blur-2xl animate-pulse" style={{ animationDuration: '5s', animationDelay: '1.5s' }} />
@@ -165,14 +165,14 @@ export default function SuperAdminDashboard({ dashboardData }: { dashboardData: 
             </div>
           </div>
           <div className="group-hover:translate-x-2 transition-transform duration-300 min-w-0">
-            <p className="text-muted-foreground text-sm mb-0.5 transition-colors duration-300">{greeting()},</p>
+            <p className="text-slate-400 text-sm mb-0.5 transition-colors duration-300">{greeting()},</p>
             <div className="flex items-center gap-2">
               <h2 className="text-white text-xl sm:text-2xl font-bold truncate group-hover:text-primary transition-colors duration-300">
                 {auth?.user?.name ?? 'Super Admin'}
               </h2>
               <span className="animate-hand-wave text-2xl sm:text-3xl select-none">👋</span>
             </div>
-            <p className="text-muted-foreground text-xs mt-1 hidden sm:block group-hover:text-slate-300 transition-colors duration-300">
+            <p className="text-slate-400 text-xs mt-1 hidden sm:block group-hover:text-slate-300 transition-colors duration-300">
               {t("Here's what's happening across your platform today.")}
             </p>
             <div className="flex items-center gap-3 mt-3">
@@ -189,11 +189,11 @@ export default function SuperAdminDashboard({ dashboardData }: { dashboardData: 
           <div className="flex items-center gap-2 flex-wrap shrink-0">
             <div className="rounded-xl bg-white/10 px-4 py-2.5 text-center min-w-[80px] hover:bg-white/15 hover:scale-105 transition-all duration-300">
               <p className="text-white text-lg font-bold leading-tight">{stats.totalCompanies}</p>
-              <p className="text-muted-foreground text-[11px]">{t('Companies')}</p>
+              <p className="text-slate-400 text-[11px]">{t('Companies')}</p>
             </div>
             <div className="rounded-xl bg-white/10 px-4 py-2.5 text-center min-w-[80px] hover:bg-white/15 hover:scale-105 transition-all duration-300">
               <p className="text-emerald-400 text-lg font-bold leading-tight">{stats.monthlyGrowth}%</p>
-              <p className="text-muted-foreground text-[11px]">{t('Growth')}</p>
+              <p className="text-slate-400 text-[11px]">{t('Growth')}</p>
             </div>
             <div className="w-px h-10 bg-white/10 hidden sm:block" />
             {[
@@ -203,7 +203,7 @@ export default function SuperAdminDashboard({ dashboardData }: { dashboardData: 
             ].map(({ icon: Icon, label, href, color, bg }) => (
               <Link key={label} href={href} className={`flex flex-col items-center gap-1 rounded-xl px-3 py-2 transition-all duration-200 ${bg} group/qa`}>
                 <Icon className={`h-5 w-5 transition-all duration-200 ${color} group-hover/qa:-translate-y-0.5`} />
-                <span className="text-muted-foreground text-[10px] group-hover/qa:text-slate-300 transition-colors duration-200">{label}</span>
+                <span className="text-slate-400 text-[10px] group-hover/qa:text-slate-300 transition-colors duration-200">{label}</span>
               </Link>
             ))}
           </div>
@@ -234,7 +234,7 @@ export default function SuperAdminDashboard({ dashboardData }: { dashboardData: 
 
           {/* Total Companies */}
           <Link href={route('companies.index')} className={`group ${fadeUp(150)}`}>
-            <Card className="h-full border border-blue-200 dark:border-blue-900/50 shadow-sm bg-blue-50 dark:bg-blue-950/30 hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-pointer dark:bg-card">
+            <Card className="h-full border border-blue-200 dark:border-blue-900/50 shadow-sm bg-blue-50 dark:bg-blue-950/30 hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-pointer dark:bg-slate-900">
               <CardContent className="relative overflow-hidden p-5">
                 <span className="pointer-events-none absolute -top-3 right-4 w-10 h-10 rounded-full bg-blue-300/40 dark:bg-blue-500/10 animate-ping" style={{ animationDuration: '7s' }} />
                 <span className="pointer-events-none absolute top-1 right-1 w-14 h-14 rounded-full bg-blue-200/30 dark:bg-blue-600/10 animate-pulse" style={{ animationDuration: '8s' }} />
@@ -298,7 +298,7 @@ export default function SuperAdminDashboard({ dashboardData }: { dashboardData: 
             <Card className={`h-full border shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-pointer ${
               stats.pendingRequests > 0
                 ? 'border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30'
-                : 'border-border dark:border-border bg-surface-2 dark:bg-card'
+                : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900'
             }`}>
               <CardContent className="relative overflow-hidden p-5">
                 <span className="pointer-events-none absolute -top-3 right-4 w-10 h-10 rounded-full bg-amber-300/40 dark:bg-amber-500/10 animate-ping" style={{ animationDuration: '7s' }} />
@@ -315,7 +315,7 @@ export default function SuperAdminDashboard({ dashboardData }: { dashboardData: 
                   )}
                 </div>
                 <p className="text-amber-700 dark:text-amber-400 text-xs mb-1">{t('Pending Requests')}</p>
-                <p className={`text-2xl font-bold tracking-tight ${stats.pendingRequests > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-foreground dark:text-foreground'}`}>
+                <p className={`text-2xl font-bold tracking-tight ${stats.pendingRequests > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-slate-700 dark:text-slate-300'}`}>
                   {stats.pendingRequests.toLocaleString()}
                 </p>
                 <p className="text-amber-500 dark:text-amber-500 text-[11px] mt-1.5">{t('awaiting approval')}</p>
@@ -329,7 +329,7 @@ export default function SuperAdminDashboard({ dashboardData }: { dashboardData: 
         <div className={`grid gap-4 lg:grid-cols-5 ${fadeUp(300)}`}>
 
           {/* Recently Registered Companies */}
-          <Card className="lg:col-span-3 border border-blue-100 dark:border-blue-900/40 shadow-sm dark:bg-card overflow-hidden">
+          <Card className="lg:col-span-3 border border-blue-100 dark:border-blue-900/40 shadow-sm dark:bg-slate-900 overflow-hidden">
             <CardHeader className="pb-3 pt-5 px-5 border-b">
               <div className="flex items-center justify-between">
                 <div>
@@ -347,7 +347,7 @@ export default function SuperAdminDashboard({ dashboardData }: { dashboardData: 
                   {recentActivity.map((company, i) => (
                     <div
                       key={company.id}
-                      className="flex items-center gap-3 px-5 py-3.5 hover:bg-muted/50 dark:hover:bg-muted/60 transition-colors duration-150 group/row"
+                      className="flex items-center gap-3 px-5 py-3.5 hover:bg-muted/50 dark:hover:bg-slate-800/60 transition-colors duration-150 group/row"
                       style={{ animationDelay: `${i * 60}ms` }}
                     >
                       <div className="relative w-9 h-9 shrink-0">
@@ -385,7 +385,7 @@ export default function SuperAdminDashboard({ dashboardData }: { dashboardData: 
           </Card>
 
           {/* Top Plans */}
-          <Card className="lg:col-span-2 border border-violet-100 dark:border-violet-900/40 shadow-sm dark:bg-card overflow-hidden">
+          <Card className="lg:col-span-2 border border-violet-100 dark:border-violet-900/40 shadow-sm dark:bg-slate-900 overflow-hidden">
             <CardHeader className="pb-3 pt-5 px-5 border-b">
               <div className="flex items-center justify-between">
                 <div>
@@ -403,13 +403,13 @@ export default function SuperAdminDashboard({ dashboardData }: { dashboardData: 
                   {topPlans.map((plan, index) => {
                     const barPct = maxRevenue > 0 ? Math.round((plan.revenue / maxRevenue) * 100) : 0;
                     return (
-                      <div key={plan.name} className="flex items-center gap-3 px-5 py-4 hover:bg-muted/50 dark:hover:bg-muted/60 transition-colors duration-150 group/plan">
+                      <div key={plan.name} className="flex items-center gap-3 px-5 py-4 hover:bg-muted/50 dark:hover:bg-slate-800/60 transition-colors duration-150 group/plan">
                         <UserInitials name={`${index+1}`}/>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 mb-1.5">
                             <p className="text-sm font-semibold truncate">{plan.name}</p>
                           </div>
-                          <div className="h-1.5 w-full rounded-full bg-muted dark:bg-muted overflow-hidden">
+                          <div className="h-1.5 w-full rounded-full bg-muted dark:bg-slate-700 overflow-hidden">
                             <div
                               className={`h-1.5 rounded-full bg-primary transition-all duration-1000 ease-out`}
                               style={{ width: mounted ? `${barPct}%` : '0%' }}
@@ -442,7 +442,7 @@ export default function SuperAdminDashboard({ dashboardData }: { dashboardData: 
 
         {/* ── Monthly Companies Chart ── */}
         <div className={fadeUp(375)}>
-          <Card className="border border-border shadow-sm dark:bg-card overflow-hidden">
+          <Card className="border border-border shadow-sm dark:bg-slate-900 overflow-hidden">
             <CardHeader className="pb-3 pt-5 px-5 border-b">
               <div className="flex items-center justify-between gap-3 flex-wrap">
                 <div>
@@ -519,7 +519,7 @@ export default function SuperAdminDashboard({ dashboardData }: { dashboardData: 
 
         {/* ── Monthly Revenue Chart ── */}
         <div className={fadeUp(350)}>
-          <Card className="border border-border shadow-sm dark:bg-card overflow-hidden">
+          <Card className="border border-border shadow-sm dark:bg-slate-900 overflow-hidden">
             <CardHeader className="pb-3 pt-5 px-5 border-b">
               <div className="flex items-center justify-between gap-3 flex-wrap">
                 <div>

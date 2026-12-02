@@ -132,11 +132,12 @@ use App\Http\Controllers\ShiftController;
 use App\Http\Controllers\TimeEntryController;
 use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\LoginHistoryController;
+use App\Http\Controllers\ModuleChooserController;
 use App\Http\Controllers\ChatGptController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
-Route::get('/', \App\Http\Controllers\HomeController::class)->name('home');
+Route::get('/', [ModuleChooserController::class, 'index'])->name('home');
 Route::get('/hr', fn () => redirect()->route(auth()->check() ? 'dashboard' : 'login'))->name('hr.entry');
 Route::get('/hr/landing', [LandingPageController::class, 'show'])->name('hr.landing');
 
@@ -196,7 +197,9 @@ Route::post('/landing-page/subscribe', [LandingPageController::class, 'subscribe
 Route::get('/page/{slug}', [CustomPageController::class, 'show'])->name('custom-page.show')->middleware('guest');
 
 Route::get('/translations/{locale}', [TranslationController::class, 'getTranslations'])->name('translations');
+Route::get('/refresh-language/{locale}', [TranslationController::class, 'refreshLanguage'])->name('refresh-language');
 Route::get('/initial-locale', [TranslationController::class, 'getInitialLocale'])->name('initial-locale');
+Route::post('/change-language', [TranslationController::class, 'changeLanguage'])->name('change-language');
 
 // Career Pages (Public Routes
 // Career Pages (Public Routes with Multi-tenant support)
@@ -247,6 +250,7 @@ Route::middleware(['auth', 'verified', 'setting'])->group(function () {
         Route::post('payments/cinetpay', [CinetPayPaymentController::class, 'processPayment'])->name('cinetpay.payment');
         Route::post('payments/paiement', [PaiementPaymentController::class, 'processPayment'])->name('paiement.payment');
         Route::post('payments/nepalste', [NepalstePaymentController::class, 'processPayment'])->name('nepalste.payment');
+        Route::post('payments/yookassa', [YooKassaPaymentController::class, 'processPayment'])->name('yookassa.payment');
         Route::post('payments/aamarpay', [AamarpayPaymentController::class, 'processPayment'])->name('aamarpay.payment');
         Route::post('payments/midtrans', [MidtransPaymentController::class, 'processPayment'])->name('midtrans.payment');
 
@@ -344,8 +348,11 @@ Route::middleware(['auth', 'verified', 'setting'])->group(function () {
 
         // Users routes with granular permissions
         Route::middleware('permission:manage-users')->group(function () {
-            Route::get('users', [UserController::class, 'index'])->middleware(['sso.staff', 'permission:manage-users'])->name('users.index');
+            Route::get('users', [UserController::class, 'index'])->middleware('permission:manage-users')->name('users.index');
+            Route::get('users/create', [UserController::class, 'create'])->middleware('permission:create-users')->name('users.create');
             Route::post('users', [UserController::class, 'store'])->middleware('permission:create-users')->name('users.store');
+            Route::get('users/{user}', [UserController::class, 'show'])->middleware('permission:view-users')->name('users.show');
+            Route::get('users/{user}/edit', [UserController::class, 'edit'])->middleware('permission:edit-users')->name('users.edit');
             Route::put('users/{user}', [UserController::class, 'update'])->middleware('permission:edit-users')->name('users.update');
             Route::patch('users/{user}', [UserController::class, 'update'])->middleware('permission:edit-users');
             Route::delete('users/{user}', [UserController::class, 'destroy'])->middleware('permission:delete-users')->name('users.destroy');
@@ -434,7 +441,10 @@ Route::middleware(['auth', 'verified', 'setting'])->group(function () {
         // Award Routes
         Route::middleware('permission:manage-awards')->group(function () {
             Route::get('awards', [AwardController::class, 'index'])->name('hr.awards.index');
+            Route::get('awards/create', [AwardController::class, 'create'])->middleware('permission:create-awards')->name('hr.awards.create');
             Route::post('awards', [AwardController::class, 'store'])->middleware('permission:create-awards')->name('hr.awards.store');
+            Route::get('awards/{award}', [AwardController::class, 'show'])->middleware('permission:view-awards')->name('hr.awards.show');
+            Route::get('awards/{award}/edit', [AwardController::class, 'edit'])->middleware('permission:edit-awards')->name('hr.awards.edit');
             Route::put('awards/{award}', [AwardController::class, 'update'])->middleware('permission:edit-awards')->name('hr.awards.update');
             Route::delete('awards/{award}', [AwardController::class, 'destroy'])->middleware('permission:delete-awards')->name('hr.awards.destroy');
             Route::get('awards/{award}/download-certificate', [AwardController::class, 'downloadCertificate'])->middleware('permission:view-awards')->name('hr.awards.download-certificate');
@@ -1055,6 +1065,8 @@ Route::middleware(['auth', 'verified', 'setting'])->group(function () {
             Route::get('leave-balances', [LeaveBalanceController::class, 'index'])->name('hr.leave-balances.index');
             Route::get('leave-balances/sync-history', [LeaveBalanceController::class, 'syncHistory'])->name('hr.leave-balances.sync-history');
             Route::post('leave-balances/sync', [LeaveBalanceController::class, 'sync'])->name('hr.leave-balances.sync');
+            Route::post('leave-balances', [LeaveBalanceController::class, 'store'])->middleware('permission:create-leave-balances')->name('hr.leave-balances.store');
+            Route::put('leave-balances/{leaveBalance}', [LeaveBalanceController::class, 'update'])->middleware('permission:edit-leave-balances')->name('hr.leave-balances.update');
             Route::delete('leave-balances/{leaveBalance}', [LeaveBalanceController::class, 'destroy'])->middleware('permission:delete-leave-balances')->name('hr.leave-balances.destroy');
             Route::put('leave-balances/{leaveBalance}/adjust', [LeaveBalanceController::class, 'adjust'])->middleware('permission:adjust-leave-balances')->name('hr.leave-balances.adjust');
         });

@@ -39,12 +39,12 @@ export default function ReferralDashboard({ userType, stats, referralLink, recen
       <div className="space-y-4">
         {/* Stats Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+          <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
             <div className="absolute top-0 right-0 w-24 h-24 bg-blue-500 rounded-bl-full opacity-10" />
             <div className="relative flex items-start justify-between">
               <div>
-                <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Total Referral Users')}</p>
-                <h3 className="text-2xl font-bold text-foreground dark:text-white">{stats.totalReferralUsers}</h3>
+                <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Total Referral Users')}</p>
+                <h3 className="text-2xl font-bold text-gray-900 dark:text-white">{stats.totalReferralUsers}</h3>
                 <div className="flex items-center gap-1.5 mt-2">
                   <span className="text-xs text-blue-600 dark:text-blue-400 font-medium">{t('Registered users')}</span>
                 </div>
@@ -55,12 +55,12 @@ export default function ReferralDashboard({ userType, stats, referralLink, recen
             </div>
           </div>
 
-          <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+          <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
             <div className="absolute top-0 right-0 w-24 h-24 bg-amber-500 rounded-bl-full opacity-10" />
             <div className="relative flex items-start justify-between">
               <div>
-                <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Pending Payouts')}</p>
-                <h3 className="text-2xl font-bold text-foreground dark:text-white">{stats.pendingPayouts}</h3>
+                <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Pending Payouts')}</p>
+                <h3 className="text-2xl font-bold text-gray-900 dark:text-white">{stats.pendingPayouts}</h3>
                 <div className="flex items-center gap-1.5 mt-2">
                   <span className="text-xs text-amber-600 dark:text-amber-400 font-medium">{t('Awaiting approval')}</span>
                 </div>
@@ -71,12 +71,12 @@ export default function ReferralDashboard({ userType, stats, referralLink, recen
             </div>
           </div>
 
-          <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+          <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
             <div className="absolute top-0 right-0 w-24 h-24 bg-green-500 rounded-bl-full opacity-10" />
             <div className="relative flex items-start justify-between">
               <div>
-                <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Total Commission Paid')}</p>
-                <h3 className="text-2xl font-bold font-mono text-foreground dark:text-white">{currencySymbol}{stats.totalCommissionPaid}</h3>
+                <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Total Commission Paid')}</p>
+                <h3 className="text-2xl font-bold font-mono text-gray-900 dark:text-white">{currencySymbol}{stats.totalCommissionPaid}</h3>
                 <div className="flex items-center gap-1.5 mt-2">
                   <span className="text-xs text-green-600 dark:text-green-400 font-medium">{t('Total payouts')}</span>
                 </div>
@@ -87,12 +87,12 @@ export default function ReferralDashboard({ userType, stats, referralLink, recen
             </div>
           </div>
 
-          <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+          <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
             <div className="absolute top-0 right-0 w-24 h-24 bg-purple-500 rounded-bl-full opacity-10" />
             <div className="relative flex items-start justify-between">
               <div>
-                <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Active Companies')}</p>
-                <h3 className="text-2xl font-bold text-foreground dark:text-white">{stats.topCompanies?.length || 0}</h3>
+                <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Active Companies')}</p>
+                <h3 className="text-2xl font-bold text-gray-900 dark:text-white">{stats.topCompanies?.length || 0}</h3>
                 <div className="flex items-center gap-1.5 mt-2">
                   <span className="text-xs text-purple-600 dark:text-purple-400 font-medium">{t('Referring companies')}</span>
                 </div>
@@ -218,12 +218,12 @@ export default function ReferralDashboard({ userType, stats, referralLink, recen
     <div className="space-y-4">
       {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+        <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
           <div className="absolute top-0 right-0 w-24 h-24 bg-green-500 rounded-bl-full opacity-10" />
           <div className="relative flex items-start justify-between">
             <div>
-              <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Total Referrals')}</p>
-              <h3 className="text-2xl font-bold text-foreground dark:text-white">{stats.totalReferrals}</h3>
+              <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Total Referrals')}</p>
+              <h3 className="text-2xl font-bold text-gray-900 dark:text-white">{stats.totalReferrals}</h3>
               <div className="flex items-center gap-1.5 mt-2">
                 <span className="text-xs text-green-600 dark:text-green-400 font-medium">{t('All referrals')}</span>
               </div>
@@ -234,12 +234,12 @@ export default function ReferralDashboard({ userType, stats, referralLink, recen
           </div>
         </div>
 
-        <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+        <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
           <div className="absolute top-0 right-0 w-24 h-24 bg-blue-500 rounded-bl-full opacity-10" />
           <div className="relative flex items-start justify-between">
             <div>
-              <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Referred Users')}</p>
-              <h3 className="text-2xl font-bold text-foreground dark:text-white">{stats.referredUsersCount || 0}</h3>
+              <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Referred Users')}</p>
+              <h3 className="text-2xl font-bold text-gray-900 dark:text-white">{stats.referredUsersCount || 0}</h3>
               <div className="flex items-center gap-1.5 mt-2">
                 <span className="text-xs text-blue-600 dark:text-blue-400 font-medium">{t('Active users')}</span>
               </div>
@@ -250,12 +250,12 @@ export default function ReferralDashboard({ userType, stats, referralLink, recen
           </div>
         </div>
 
-        <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+        <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
           <div className="absolute top-0 right-0 w-24 h-24 bg-amber-500 rounded-bl-full opacity-10" />
           <div className="relative flex items-start justify-between">
             <div>
-              <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Total Earned')}</p>
-              <h3 className="text-2xl font-bold font-mono text-foreground dark:text-white">{currencySymbol}{stats.totalEarned}</h3>
+              <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Total Earned')}</p>
+              <h3 className="text-2xl font-bold font-mono text-gray-900 dark:text-white">{currencySymbol}{stats.totalEarned}</h3>
               <div className="flex items-center gap-1.5 mt-2">
                 <span className="text-xs text-amber-600 dark:text-amber-400 font-medium">{t('Commission earned')}</span>
               </div>
@@ -266,12 +266,12 @@ export default function ReferralDashboard({ userType, stats, referralLink, recen
           </div>
         </div>
 
-        <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+        <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
           <div className="absolute top-0 right-0 w-24 h-24 bg-purple-500 rounded-bl-full opacity-10" />
           <div className="relative flex items-start justify-between">
             <div>
-              <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Available Balance')}</p>
-              <h3 className="text-2xl font-bold font-mono text-foreground dark:text-white">{currencySymbol}{stats.availableBalance.toFixed(2)}</h3>
+              <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Available Balance')}</p>
+              <h3 className="text-2xl font-bold font-mono text-gray-900 dark:text-white">{currencySymbol}{stats.availableBalance.toFixed(2)}</h3>
               <div className="flex items-center gap-1.5 mt-2">
                 <span className="text-xs text-purple-600 dark:text-purple-400 font-medium">{t('Ready to withdraw')}</span>
               </div>

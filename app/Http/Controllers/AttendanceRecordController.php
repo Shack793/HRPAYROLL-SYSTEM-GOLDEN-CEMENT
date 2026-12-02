@@ -681,9 +681,7 @@ class AttendanceRecordController extends Controller
                     $record->save();
                 }
 
-                if ($verificationId > 0) {
-                    AttendanceFaceVerification::whereKey($verificationId)->update(['attendance_record_id' => $record->id]);
-                }
+                AttendanceFaceVerification::whereKey($verificationId)->update(['attendance_record_id' => $record->id]);
 
                 return redirect()->back()->with('success', __('Clocked in successfully.'));
             } catch (\Exception $e) {
@@ -698,27 +696,23 @@ class AttendanceRecordController extends Controller
 
 
 
-    private function consumeFaceAttendanceVerification(Request $request, string $action, int $employeeId): ?int
+    private function consumeWebAuthnAttendanceVerification(Request $request, string $action, int $employeeId): bool
     {
         if ($employeeId !== (int) Auth::id()) {
-            return null;
+            return false;
         }
 
         $faceVerification = session()->pull('attendance_face_verified');
         if ($this->isValidAttendanceVerification($faceVerification, $action)) {
-            return (int) ($faceVerification['verification_id'] ?? 0);
+            return true;
         }
 
         $verification = session()->pull('attendance_webauthn_verified');
         if (! $this->isValidAttendanceVerification($verification, $action)) {
-            return null;
+            return false;
         }
 
-        if (WorkAreaNetwork::isEnabled() && ! WorkAreaNetwork::allows($request->ip())) {
-            return null;
-        }
-
-        return 0;
+        return WorkAreaNetwork::allows($request->ip());
     }
 
     private function isValidAttendanceVerification(mixed $verification, string $action): bool

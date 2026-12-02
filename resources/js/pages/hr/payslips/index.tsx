@@ -10,7 +10,6 @@ import { useTranslation } from 'react-i18next';
 import { useInitials } from '@/hooks/use-initials';
 import { Pagination } from '@/components/ui/pagination';
 import { SearchAndFilterBar } from '@/components/ui/search-and-filter-bar';
-import AvatarImg from '@/components/avatar-img';
 
 export default function Payslips() {
   const { t } = useTranslation();
@@ -160,7 +159,7 @@ export default function Payslips() {
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-white overflow-hidden shrink-0">
             {row.employee?.avatar
-              ? <AvatarImg src={row.employee.avatar} alt={row.employee?.name} className="h-full w-full object-cover" />
+              ? <img src={row.employee.avatar} alt={row.employee?.name} className="h-full w-full object-cover" />
               : getInitials(row.employee?.name || '')}
           </div>
           <div>
@@ -179,10 +178,10 @@ export default function Payslips() {
     //     const start = window.appSettings?.formatDateTimeSimple(row.pay_period_start, false) || row.pay_period_start;
     //     const end   = window.appSettings?.formatDateTimeSimple(row.pay_period_end, false)   || row.pay_period_end;
     //     return (
-    //       <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface-2 dark:bg-muted border border-border dark:border-border text-xs whitespace-nowrap">
-    //         <span className="font-medium text-foreground dark:text-foreground">{start}</span>
-    //         <span className="text-muted-foreground dark:text-muted-foreground">→</span>
-    //         <span className="font-medium text-foreground dark:text-foreground">{end}</span>
+    //       <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-xs whitespace-nowrap">
+    //         <span className="font-medium text-gray-700 dark:text-gray-300">{start}</span>
+    //         <span className="text-gray-400 dark:text-gray-500">→</span>
+    //         <span className="font-medium text-gray-700 dark:text-gray-300">{end}</span>
     //       </div>
     //     );
     //   }
@@ -197,7 +196,7 @@ export default function Payslips() {
       key: 'net_pay',
       label: t('Net Pay'),
       render: (_: any, row: any) => (
-        <span className="font-medium text-foreground dark:text-foreground font-mono">{window.appSettings?.formatCurrency(row.payroll_entry?.net_pay || 0)}</span>
+        <span className="font-medium text-gray-800 dark:text-gray-200 font-mono">{window.appSettings?.formatCurrency(row.payroll_entry?.net_pay || 0)}</span>
       )
     },
     {
@@ -275,7 +274,7 @@ export default function Payslips() {
       noPadding
     >
       {/* Month Navigation */}
-      <div className="bg-card dark:bg-card rounded-lg border border-border dark:border-border shadow-sm mb-4 overflow-hidden">
+      <div className="bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm mb-4 overflow-hidden">
         <div className="grid grid-cols-6 sm:grid-cols-12">
           {Array.from({ length: 12 }, (_, i) => {
             const month      = String(i + 1).padStart(2, '0');
@@ -286,10 +285,10 @@ export default function Payslips() {
               <button
                 key={value}
                 onClick={() => handleMonthClick(i)}
-                className={`flex flex-col items-center justify-center py-3 text-sm font-semibold border-r last:border-r-0 border-border dark:border-border transition-colors cursor-pointer ${
+                className={`flex flex-col items-center justify-center py-3 text-sm font-semibold border-r last:border-r-0 border-gray-300 dark:border-gray-600 transition-colors cursor-pointer ${
                   isSelected
                     ? 'bg-primary text-white'
-                    : 'hover:bg-surface-2 dark:hover:bg-muted text-foreground dark:text-foreground'
+                    : 'hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300'
                 }`}
               >
                 <span>{shortLabel}</span>
@@ -303,7 +302,7 @@ export default function Payslips() {
       </div>
 
       {/* Search and filters section */}
-      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -344,7 +343,7 @@ export default function Payslips() {
       <div className="flex gap-4 items-start">
 
         {/* Table */}
-        <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden flex-1 min-w-0">
+        <div className="bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden flex-1 min-w-0">
           <CrudTable
             columns={columns}
             actions={actions}
@@ -379,7 +378,7 @@ export default function Payslips() {
         {/* Pay Stub Panel */}
         {viewingPayslip && (
           <div
-            className="w-80 xl:w-96 shrink-0 bg-card dark:bg-card rounded-lg shadow border border-border dark:border-border flex flex-col sticky top-4"
+            className="w-80 xl:w-96 shrink-0 bg-white dark:bg-gray-900 rounded-lg shadow border border-gray-200 dark:border-gray-700 flex flex-col sticky top-4"
             style={{
               maxHeight: 'calc(100vh - 120px)',
               animation: 'slideInFromRight 0.3s ease-out forwards'
@@ -393,10 +392,10 @@ export default function Payslips() {
             `}</style>
 
             {/* Header */}
-            <div className="flex items-center justify-between px-4 py-3 border-b border-border dark:border-border">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200 dark:border-gray-700">
               <div>
-                <h3 className="text-sm font-semibold text-foreground dark:text-foreground">{t('Pay Stub')}</h3>
-                <p className="text-xs text-muted-foreground dark:text-muted-foreground mt-0.5">
+                <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">{t('Pay Stub')}</h3>
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
                   {window.appSettings?.formatDateTimeSimple(viewingPayslip.pay_period_start, false) || viewingPayslip.pay_period_start}
                   {' → '}
                   {window.appSettings?.formatDateTimeSimple(viewingPayslip.pay_period_end, false) || viewingPayslip.pay_period_end}
@@ -407,23 +406,23 @@ export default function Payslips() {
                   <div className="relative group">
                     <button
                       onClick={() => handleDownload(viewingPayslip)}
-                      className="p-1 rounded-md hover:bg-muted dark:hover:bg-muted transition-colors cursor-pointer"
+                      className="p-1 rounded-md hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
                     >
-                      <Download className="h-4 w-4 text-muted-foreground dark:text-muted-foreground" />
+                      <Download className="h-4 w-4 text-gray-500 dark:text-gray-400" />
                     </button>
                     <div className="absolute bottom-full right-0 mb-2 hidden group-hover:flex flex-col items-end z-50">
-                      <div className="bg-card dark:bg-muted border border-border dark:border-border text-foreground dark:text-foreground text-xs rounded px-2 py-1 whitespace-nowrap shadow-lg">
+                      <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-200 text-xs rounded px-2 py-1 whitespace-nowrap shadow-lg">
                         {t('Download Payslip')}
                       </div>
-                      <div className="w-2 h-2 bg-card dark:bg-muted border-r border-b border-border dark:border-border rotate-45 -mt-1 mr-1.5" />
+                      <div className="w-2 h-2 bg-white dark:bg-gray-800 border-r border-b border-gray-200 dark:border-gray-600 rotate-45 -mt-1 mr-1.5" />
                     </div>
                   </div>
                 )}
                 <button
                   onClick={() => setViewingPayslip(null)}
-                  className="p-1 rounded-md hover:bg-muted dark:hover:bg-muted transition-colors cursor-pointer"
+                  className="p-1 rounded-md hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
                 >
-                  <X className="h-4 w-4 text-muted-foreground dark:text-muted-foreground" />
+                  <X className="h-4 w-4 text-gray-500 dark:text-gray-400" />
                 </button>
               </div>
             </div>
@@ -432,21 +431,21 @@ export default function Payslips() {
             <div className="flex-1 overflow-y-auto px-4 py-3 space-y-4">
 
               {/* Employee info */}
-              <div className="flex items-center gap-3 p-3 rounded-lg bg-surface-2 dark:bg-muted">
+              <div className="flex items-center gap-3 p-3 rounded-lg bg-gray-50 dark:bg-gray-800">
                 <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-white overflow-hidden shrink-0">
                   {viewingPayslip.employee?.avatar
-                    ? <AvatarImg src={viewingPayslip.employee.avatar} alt={viewingPayslip.employee?.name} className="h-full w-full object-cover" />
+                    ? <img src={viewingPayslip.employee.avatar} alt={viewingPayslip.employee?.name} className="h-full w-full object-cover" />
                     : getInitials(viewingPayslip.employee?.name || '')}
                 </div>
                 <div className="min-w-0">
-                  <div className="font-semibold text-sm text-foreground dark:text-foreground truncate">{viewingPayslip.employee?.name || '-'}</div>
+                  <div className="font-semibold text-sm text-gray-900 dark:text-gray-100 truncate">{viewingPayslip.employee?.name || '-'}</div>
                   {viewingPayslip.employee?.emp_id && (
-                    <div className="text-xs text-muted-foreground dark:text-muted-foreground">{viewingPayslip.employee.emp_id}</div>
+                    <div className="text-xs text-gray-500 dark:text-gray-400">{viewingPayslip.employee.emp_id}</div>
                   )}
                 </div>
                 <div className="ml-auto text-right shrink-0">
-                  <div className="text-[11px] text-muted-foreground dark:text-muted-foreground">{t('Pay Date')}</div>
-                  <div className="flex text-xs items-center font-medium text-foreground dark:text-foreground">
+                  <div className="text-[11px] text-gray-400 dark:text-gray-500">{t('Pay Date')}</div>
+                  <div className="flex text-xs items-center font-medium text-gray-700 dark:text-gray-300">
                     {viewingPayslip.pay_date && <Calendar className='h-3 w-3 mr-1'/>}
                     {window.appSettings?.formatDateTimeSimple(viewingPayslip.pay_date, false) || viewingPayslip.pay_date}
                   </div>
@@ -471,12 +470,12 @@ export default function Payslips() {
                 ];
                 return (
                   <div>
-                    <div className="text-[11px] font-semibold text-muted-foreground dark:text-muted-foreground  tracking-wide mb-2">{t('Attendance')}</div>
-                    <div className="rounded-lg border border-border dark:border-border overflow-hidden">
+                    <div className="text-[11px] font-semibold text-gray-500 dark:text-gray-400  tracking-wide mb-2">{t('Attendance')}</div>
+                    <div className="rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
                       {rows.map((row, i) => (
-                        <div key={i} className={`flex items-center justify-between px-3 py-1.5 ${ i % 2 === 0 ? 'bg-card dark:bg-card' : 'bg-surface-2 dark:bg-muted' }`}>
-                          <span className="text-xs text-muted-foreground dark:text-muted-foreground">{row.label}</span>
-                          <span className={`text-xs font-medium ${row.color || 'text-foreground dark:text-foreground'}`}>{row.value}</span>
+                        <div key={i} className={`flex items-center justify-between px-3 py-1.5 ${ i % 2 === 0 ? 'bg-white dark:bg-gray-900' : 'bg-gray-50 dark:bg-gray-800' }`}>
+                          <span className="text-xs text-gray-500 dark:text-gray-400">{row.label}</span>
+                          <span className={`text-xs font-medium ${row.color || 'text-gray-800 dark:text-gray-200'}`}>{row.value}</span>
                         </div>
                       ))}
                     </div>
@@ -490,47 +489,47 @@ export default function Payslips() {
                 if (!pe) return null;
                 return (
                   <div>
-                    <div className="text-[11px] font-semibold text-muted-foreground dark:text-muted-foreground  tracking-wide mb-2">{t('Gross Pay Calculation')}</div>
-                    <div className="rounded-lg border border-border dark:border-border overflow-hidden">
+                    <div className="text-[11px] font-semibold text-gray-500 dark:text-gray-400  tracking-wide mb-2">{t('Gross Pay Calculation')}</div>
+                    <div className="rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
 
                       {/* Basic Salary */}
-                      <div className="flex items-center justify-between px-3 py-1.5 bg-card dark:bg-card">
-                        <span className="text-xs text-muted-foreground dark:text-muted-foreground">{t('Basic Salary')}</span>
-                        <span className="text-xs font-medium text-foreground dark:text-foreground font-mono">{window.appSettings?.formatCurrency(pe.basic_salary || 0)}</span>
+                      <div className="flex items-center justify-between px-3 py-1.5 bg-white dark:bg-gray-900">
+                        <span className="text-xs text-gray-500 dark:text-gray-400">{t('Basic Salary')}</span>
+                        <span className="text-xs font-medium text-gray-800 dark:text-gray-200 font-mono">{window.appSettings?.formatCurrency(pe.basic_salary || 0)}</span>
                       </div>
 
                       {/* Component Earnings */}
-                      <div className="flex items-center justify-between px-3 py-1.5 bg-surface-2 dark:bg-muted">
-                        <span className="text-xs text-muted-foreground dark:text-muted-foreground">{t('Component Earnings')}</span>
+                      <div className="flex items-center justify-between px-3 py-1.5 bg-gray-50 dark:bg-gray-800">
+                        <span className="text-xs text-gray-500 dark:text-gray-400">{t('Component Earnings')}</span>
                         <span className="text-xs font-medium text-green-600 dark:text-green-400 font-mono">+{window.appSettings?.formatCurrency(pe.component_earnings || 0)}</span>
                       </div>
 
                       {/* Total Earnings subtotal */}
-                      <div className="flex items-center justify-between px-3 py-1.5 bg-green-50 dark:bg-green-900/20 border-t border-border dark:border-border">
-                        <span className="text-xs font-semibold text-foreground dark:text-foreground">{t('Total Earnings')} <span className="font-normal text-muted-foreground">(Basic + Components)</span></span>
+                      <div className="flex items-center justify-between px-3 py-1.5 bg-green-50 dark:bg-green-900/20 border-t border-gray-200 dark:border-gray-700">
+                        <span className="text-xs font-semibold text-gray-700 dark:text-gray-300">{t('Total Earnings')} <span className="font-normal text-gray-400">(Basic + Components)</span></span>
                         <span className="text-xs font-bold text-green-600 dark:text-green-400 font-mono">{window.appSettings?.formatCurrency(pe.total_earnings || 0)}</span>
                       </div>
 
                       {/* LOP Deduction */}
                       {(pe.lop_deduction > 0) && (
-                        <div className="flex items-center justify-between px-3 py-1.5 bg-card dark:bg-card border-t border-border dark:border-border">
-                          <span className="text-xs text-muted-foreground dark:text-muted-foreground">{t('LOP Deduction')}</span>
+                        <div className="flex items-center justify-between px-3 py-1.5 bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-700">
+                          <span className="text-xs text-gray-500 dark:text-gray-400">{t('LOP Deduction')}</span>
                           <span className="text-xs font-medium text-red-600 dark:text-red-400 font-mono">-{window.appSettings?.formatCurrency(pe.lop_deduction || 0)}</span>
                         </div>
                       )}
 
                       {/* Unpaid Leave Deduction */}
                       {(pe.unpaid_leave_deduction > 0) && (
-                        <div className="flex items-center justify-between px-3 py-1.5 bg-surface-2 dark:bg-muted border-t border-border dark:border-border">
-                          <span className="text-xs text-muted-foreground dark:text-muted-foreground">{t('Unpaid Leave Deduction')}</span>
+                        <div className="flex items-center justify-between px-3 py-1.5 bg-gray-50 dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700">
+                          <span className="text-xs text-gray-500 dark:text-gray-400">{t('Unpaid Leave Deduction')}</span>
                           <span className="text-xs font-medium text-red-600 dark:text-red-400 font-mono">-{window.appSettings?.formatCurrency(pe.unpaid_leave_deduction || 0)}</span>
                         </div>
                       )}
 
                       {/* Overtime */}
                       {(pe.overtime_amount > 0) && (
-                        <div className="flex items-center justify-between px-3 py-1.5 bg-card dark:bg-card border-t border-border dark:border-border">
-                          <span className="text-xs text-muted-foreground dark:text-muted-foreground">{t('Overtime Earnings')}</span>
+                        <div className="flex items-center justify-between px-3 py-1.5 bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-700">
+                          <span className="text-xs text-gray-500 dark:text-gray-400">{t('Overtime Earnings')}</span>
                           <span className="text-xs font-medium text-green-600 dark:text-green-400 font-mono">+{window.appSettings?.formatCurrency(pe.overtime_amount || 0)}</span>
                         </div>
                       )}
@@ -538,8 +537,8 @@ export default function Payslips() {
                       {/* Gross Pay result */}
                       <div className="flex items-center justify-between px-3 py-2 bg-primary/5 dark:bg-primary/10 border-t-2 border-primary/20">
                         <div>
-                          <div className="text-xs font-bold text-foreground dark:text-foreground">{t('Gross Pay')}</div>
-                          <div className="text-[10px] text-muted-foreground dark:text-muted-foreground mt-0.5">{t('Total Earnings − LOP − Unpaid Leave + Overtime')}</div>
+                          <div className="text-xs font-bold text-gray-800 dark:text-gray-100">{t('Gross Pay')}</div>
+                          <div className="text-[10px] text-gray-400 dark:text-gray-500 mt-0.5">{t('Total Earnings − LOP − Unpaid Leave + Overtime')}</div>
                         </div>
                         <span className="text-sm font-bold text-primary font-mono">{window.appSettings?.formatCurrency(pe.gross_pay || 0)}</span>
                       </div>
@@ -553,7 +552,7 @@ export default function Payslips() {
               <div>
                 <div className="flex items-center gap-1.5 mb-2">
                   <TrendingUp className="h-3.5 w-3.5 text-green-500" />
-                  <span className="text-[11px] font-semibold text-muted-foreground dark:text-muted-foreground tracking-wide">{t('Earnings / Allowances')}</span>
+                  <span className="text-[11px] font-semibold text-gray-500 dark:text-gray-400 tracking-wide">{t('Earnings / Allowances')}</span>
                 </div>
                 {(() => {
                   const raw = viewingPayslip.payroll_entry?.earnings_breakdown;
@@ -563,17 +562,17 @@ export default function Payslips() {
                     const name = (item.name || item.component_name || '').toLowerCase();
                     return name !== 'basic salary' && name !== 'basic';
                   });
-                  if (items.length === 0) return <p className="text-xs text-muted-foreground dark:text-muted-foreground">{t('No additional allowances')}</p>;
+                  if (items.length === 0) return <p className="text-xs text-gray-400 dark:text-gray-500">{t('No additional allowances')}</p>;
                   return (
-                    <div className="rounded-lg border border-border dark:border-border overflow-hidden">
+                    <div className="rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
                       {items.map((item: any, idx: number) => (
-                        <div key={idx} className={`flex items-center justify-between px-3 py-1.5 ${ idx % 2 === 0 ? 'bg-card dark:bg-card' : 'bg-surface-2 dark:bg-muted' }`}>
-                          <span className="text-xs text-muted-foreground dark:text-muted-foreground">{item.name || item.component_name}</span>
+                        <div key={idx} className={`flex items-center justify-between px-3 py-1.5 ${ idx % 2 === 0 ? 'bg-white dark:bg-gray-900' : 'bg-gray-50 dark:bg-gray-800' }`}>
+                          <span className="text-xs text-gray-600 dark:text-gray-400">{item.name || item.component_name}</span>
                           <span className="text-xs font-medium text-green-600 dark:text-green-400 font-mono">+{window.appSettings?.formatCurrency(item.amount || 0)}</span>
                         </div>
                       ))}
-                      <div className="flex items-center justify-between px-3 py-1.5 bg-green-50 dark:bg-green-900/20 border-t border-border dark:border-border">
-                        <span className="text-xs font-semibold text-foreground dark:text-foreground">{t('Total Allowances')}</span>
+                      <div className="flex items-center justify-between px-3 py-1.5 bg-green-50 dark:bg-green-900/20 border-t border-gray-200 dark:border-gray-700">
+                        <span className="text-xs font-semibold text-gray-700 dark:text-gray-300">{t('Total Allowances')}</span>
                         <span className="text-xs font-bold text-green-600 dark:text-green-400 font-mono">
                           +{window.appSettings?.formatCurrency(items.reduce((sum: number, item: any) => sum + parseFloat(item.amount || 0), 0))}
                         </span>
@@ -587,22 +586,22 @@ export default function Payslips() {
               <div>
                 <div className="flex items-center gap-1.5 mb-2">
                   <TrendingDown className="h-3.5 w-3.5 text-red-500" />
-                  <span className="text-[11px] font-semibold text-muted-foreground dark:text-muted-foreground tracking-wide">{t('Deductions')}</span>
+                  <span className="text-[11px] font-semibold text-gray-500 dark:text-gray-400 tracking-wide">{t('Deductions')}</span>
                 </div>
                 {(() => {
                   const raw = viewingPayslip.payroll_entry?.deductions_breakdown;
                   const items = Array.isArray(raw) ? raw : (raw && typeof raw === 'object' ? Object.entries(raw).map(([name, amount]) => ({ name, amount })) : []);
-                  if (items.length === 0) return <p className="text-xs text-muted-foreground dark:text-muted-foreground">{t('No deductions')}</p>;
+                  if (items.length === 0) return <p className="text-xs text-gray-400 dark:text-gray-500">{t('No deductions')}</p>;
                   return (
-                    <div className="rounded-lg border border-border dark:border-border overflow-hidden">
+                    <div className="rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
                       {items.map((item: any, idx: number) => (
-                        <div key={idx} className={`flex items-center justify-between px-3 py-1.5 ${ idx % 2 === 0 ? 'bg-card dark:bg-card' : 'bg-surface-2 dark:bg-muted' }`}>
-                          <span className="text-xs text-muted-foreground dark:text-muted-foreground">{item.name || item.component_name}</span>
+                        <div key={idx} className={`flex items-center justify-between px-3 py-1.5 ${ idx % 2 === 0 ? 'bg-white dark:bg-gray-900' : 'bg-gray-50 dark:bg-gray-800' }`}>
+                          <span className="text-xs text-gray-600 dark:text-gray-400">{item.name || item.component_name}</span>
                           <span className="text-xs font-medium text-red-600 dark:text-red-400 font-mono">-{window.appSettings?.formatCurrency(item.amount || 0)}</span>
                         </div>
                       ))}
-                      <div className="flex items-center justify-between px-3 py-1.5 bg-red-50 dark:bg-red-900/20 border-t border-border dark:border-border">
-                        <span className="text-xs font-semibold text-foreground dark:text-foreground">{t('Total Deductions')}</span>
+                      <div className="flex items-center justify-between px-3 py-1.5 bg-red-50 dark:bg-red-900/20 border-t border-gray-200 dark:border-gray-700">
+                        <span className="text-xs font-semibold text-gray-700 dark:text-gray-300">{t('Total Deductions')}</span>
                         <span className="text-xs font-bold text-red-600 dark:text-red-400 font-mono">-{window.appSettings?.formatCurrency(viewingPayslip.payroll_entry?.total_deductions || 0)}</span>
                       </div>
                     </div>
@@ -613,30 +612,30 @@ export default function Payslips() {
               {/* ── Final Summary ── */}
               <div className="rounded-lg border-2 border-primary/20 dark:border-primary/30 overflow-hidden">
                 <div className="bg-primary/5 dark:bg-primary/10 px-3 py-2 border-b border-primary/20">
-                  <span className="text-xs font-semibold text-foreground dark:text-foreground tracking-wide">{t('Net Pay Summary')}</span>
+                  <span className="text-xs font-semibold text-gray-700 dark:text-gray-300 tracking-wide">{t('Net Pay Summary')}</span>
                 </div>
-                <div className="px-3 py-2 space-y-1.5 bg-card dark:bg-card">
+                <div className="px-3 py-2 space-y-1.5 bg-white dark:bg-gray-900">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs text-muted-foreground dark:text-muted-foreground">{t('Basic Salary')}</span>
-                    <span className="text-xs font-medium text-foreground dark:text-foreground font-mono">{window.appSettings?.formatCurrency(viewingPayslip.payroll_entry?.basic_salary || 0)}</span>
+                    <span className="text-xs text-gray-500 dark:text-gray-400">{t('Basic Salary')}</span>
+                    <span className="text-xs font-medium text-gray-700 dark:text-gray-300 font-mono">{window.appSettings?.formatCurrency(viewingPayslip.payroll_entry?.basic_salary || 0)}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-xs text-muted-foreground dark:text-muted-foreground">{t('Total Earnings')}</span>
+                    <span className="text-xs text-gray-500 dark:text-gray-400">{t('Total Earnings')}</span>
                     <span className="text-xs font-medium text-green-600 dark:text-green-400 font-mono">+{window.appSettings?.formatCurrency(viewingPayslip.payroll_entry?.total_earnings || 0)}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-xs text-muted-foreground dark:text-muted-foreground">{t('Gross Pay')}</span>
-                    <span className="text-xs font-medium text-foreground dark:text-foreground font-mono">{window.appSettings?.formatCurrency(viewingPayslip.payroll_entry?.gross_pay || 0)}</span>
+                    <span className="text-xs text-gray-500 dark:text-gray-400">{t('Gross Pay')}</span>
+                    <span className="text-xs font-medium text-gray-700 dark:text-gray-300 font-mono">{window.appSettings?.formatCurrency(viewingPayslip.payroll_entry?.gross_pay || 0)}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-xs text-muted-foreground dark:text-muted-foreground">{t('Total Deductions')}</span>
+                    <span className="text-xs text-gray-500 dark:text-gray-400">{t('Total Deductions')}</span>
                     <span className="text-xs font-medium text-red-600 dark:text-red-400 font-mono">-{window.appSettings?.formatCurrency(viewingPayslip.payroll_entry?.total_deductions || 0)}</span>
                   </div>
                   <div className="flex items-center justify-between pt-2 border-t-2 border-primary/20 mt-1">
-                    <span className="text-sm font-bold text-foreground dark:text-foreground">{t('Net Pay')}</span>
+                    <span className="text-sm font-bold text-gray-900 dark:text-gray-100">{t('Net Pay')}</span>
                     <span className="text-base font-bold text-primary font-mono">{window.appSettings?.formatCurrency(viewingPayslip.payroll_entry?.net_pay || 0)}</span>
                   </div>
-                  <p className="text-[10px] text-muted-foreground dark:text-muted-foreground pt-1">{t('Net Pay = Gross Pay − Total Deductions')}</p>
+                  <p className="text-[10px] text-gray-400 dark:text-gray-500 pt-1">{t('Net Pay = Gross Pay − Total Deductions')}</p>
                 </div>
               </div>
 

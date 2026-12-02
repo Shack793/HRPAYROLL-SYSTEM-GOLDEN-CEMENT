@@ -310,7 +310,7 @@ export default function Interviews() {
       case 'Completed': return 'bg-green-50 text-green-700 ring-green-600/20';
       case 'Cancelled': return 'bg-red-50 text-red-700 ring-red-600/10';
       case 'No-show': return 'bg-orange-50 text-orange-700 ring-orange-600/20';
-      default: return 'bg-surface-2 text-muted-foreground ring-gray-500/10';
+      default: return 'bg-gray-50 text-gray-600 ring-gray-500/10';
     }
   };
 
@@ -385,30 +385,30 @@ export default function Interviews() {
       {/* KPI Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
         {/* Total Interviews */}
-        <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
-          <div className="absolute top-0 right-0 w-24 h-24 bg-muted dark:bg-muted/40 rounded-bl-full" />
+        <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+          <div className="absolute top-0 right-0 w-24 h-24 bg-gray-100 dark:bg-gray-700/40 rounded-bl-full" />
           <div className="relative flex items-start justify-between">
             <div>
-              <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Total Interviews')}</p>
-              <p className="text-2xl font-bold text-foreground dark:text-white">{kpiStats?.total ?? 0}</p>
+              <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Total Interviews')}</p>
+              <p className="text-2xl font-bold text-gray-900 dark:text-white">{kpiStats?.total ?? 0}</p>
               <div className="flex items-center gap-1.5 mt-2">
-                <span className="inline-block w-2 h-2 rounded-full bg-muted-foreground/40"></span>
-                <span className="text-xs text-muted-foreground dark:text-muted-foreground font-medium">{t('All time')}</span>
+                <span className="inline-block w-2 h-2 rounded-full bg-gray-400"></span>
+                <span className="text-xs text-gray-500 dark:text-gray-400 font-medium">{t('All time')}</span>
               </div>
             </div>
-            <div className="relative z-10 p-3 bg-muted dark:bg-muted rounded-xl">
-              <Users className="h-7 w-7 text-muted-foreground dark:text-muted-foreground" />
+            <div className="relative z-10 p-3 bg-gray-100 dark:bg-gray-700 rounded-xl">
+              <Users className="h-7 w-7 text-gray-600 dark:text-gray-400" />
             </div>
           </div>
         </div>
 
         {/* Scheduled */}
-        <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+        <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
           <div className="absolute top-0 right-0 w-24 h-24 bg-blue-50 dark:bg-blue-900/20 rounded-bl-full" />
           <div className="relative flex items-start justify-between">
             <div>
-              <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Scheduled')}</p>
-              <p className="text-2xl font-bold text-foreground dark:text-white">{kpiStats?.scheduled ?? 0}</p>
+              <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Scheduled')}</p>
+              <p className="text-2xl font-bold text-gray-900 dark:text-white">{kpiStats?.scheduled ?? 0}</p>
               <div className="flex items-center gap-1.5 mt-2">
                 <span className="text-xs text-blue-600 dark:text-blue-400 font-medium">{t('Upcoming interviews')}</span>
               </div>
@@ -420,12 +420,12 @@ export default function Interviews() {
         </div>
 
         {/* Completed */}
-        <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+        <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
           <div className="absolute top-0 right-0 w-24 h-24 bg-green-50 dark:bg-green-900/20 rounded-bl-full" />
           <div className="relative flex items-start justify-between">
             <div>
-              <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Completed')}</p>
-              <p className="text-2xl font-bold text-foreground dark:text-white">{kpiStats?.completed ?? 0}</p>
+              <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Completed')}</p>
+              <p className="text-2xl font-bold text-gray-900 dark:text-white">{kpiStats?.completed ?? 0}</p>
               <div className="flex items-center gap-1.5 mt-2">
                 <span className="text-xs text-green-600 dark:text-green-400 font-medium">{t('Successfully completed')}</span>
               </div>
@@ -437,12 +437,12 @@ export default function Interviews() {
         </div>
 
         {/* Pending Feedback */}
-        <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+        <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
           <div className="absolute top-0 right-0 w-24 h-24 bg-orange-50 dark:bg-orange-900/20 rounded-bl-full" />
           <div className="relative flex items-start justify-between">
             <div>
-              <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Pending Feedback')}</p>
-              <p className="text-2xl font-bold text-foreground dark:text-white">{kpiStats?.pending_feedback ?? 0}</p>
+              <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Pending Feedback')}</p>
+              <p className="text-2xl font-bold text-gray-900 dark:text-white">{kpiStats?.pending_feedback ?? 0}</p>
               <div className="flex items-center gap-1.5 mt-2">
                 <span className="text-xs text-orange-600 dark:text-orange-400 font-medium">{t('Awaiting feedback')}</span>
               </div>
@@ -454,7 +454,7 @@ export default function Interviews() {
         </div>
       </div>
 
-      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -486,20 +486,20 @@ export default function Interviews() {
         <div className="flex-1 min-w-0">
 
           {/* Month Navigator */}
-          <div className="bg-card dark:bg-muted rounded-xl border border-border dark:border-border shadow-sm mb-2">
+          <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm mb-2">
             <div className="flex items-center justify-between px-5 py-3">
               <button
                 onClick={() => handleMonthNav('prev')}
-                className="inline-flex items-center cursor-pointer justify-center w-8 h-8 rounded-lg border border-border dark:border-border bg-card dark:bg-muted hover:bg-surface-2 dark:hover:bg-muted text-muted-foreground dark:text-muted-foreground transition-colors shadow-sm"
+                className="inline-flex items-center cursor-pointer justify-center w-8 h-8 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-500 dark:text-gray-400 transition-colors shadow-sm"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
-              <span className="text-sm font-semibold text-foreground dark:text-foreground">
+              <span className="text-sm font-semibold text-gray-800 dark:text-gray-100">
                 {weekRange?.month_label || ''}
               </span>
               <button
                 onClick={() => handleMonthNav('next')}
-                className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-border dark:border-border bg-card dark:bg-muted hover:bg-surface-2 dark:hover:bg-muted text-muted-foreground dark:text-muted-foreground transition-colors shadow-sm cursor-pointer"
+                className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-500 dark:text-gray-400 transition-colors shadow-sm cursor-pointer"
               >
                 <ChevronRight className="h-4 w-4" />
               </button>
@@ -507,24 +507,24 @@ export default function Interviews() {
           </div>
 
           {/* Weekly Calendar Strip */}
-          <div className="bg-card dark:bg-muted rounded-xl border border-border dark:border-border shadow-sm mb-4">
+          <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm mb-4">
             <div className="flex items-center min-h-[88px]">
 
               {/* Prev week arrow */}
               <button
                 onClick={() => handleWeekNav('prev')}
-                className="cursor-pointer inline-flex items-center justify-center w-8 h-8 rounded-lg border border-border dark:border-border bg-card dark:bg-muted hover:bg-surface-2 dark:hover:bg-muted text-muted-foreground dark:text-muted-foreground transition-colors shadow-sm ml-2"
-              // className="flex-shrink-0 inline-flex items-center justify-center w-10 border-border dark:border-border hover:bg-surface-2 dark:hover:bg-muted/50 text-muted-foreground dark:text-muted-foreground transition-colors rounded-l-xl"
+                className="cursor-pointer inline-flex items-center justify-center w-8 h-8 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-500 dark:text-gray-400 transition-colors shadow-sm ml-2"
+              // className="flex-shrink-0 inline-flex items-center justify-center w-10 border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700/50 text-gray-400 dark:text-gray-500 transition-colors rounded-l-xl"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
 
               {/* Week label */}
-              <div className="flex-shrink-0 flex flex-col items-center justify-center px-4 border-border dark:border-border min-w-[152px]">
-                <span className="text-sm font-bold text-foreground dark:text-foreground whitespace-nowrap">
+              <div className="flex-shrink-0 flex flex-col items-center justify-center px-4 border-gray-100 dark:border-gray-700 min-w-[152px]">
+                <span className="text-sm font-bold text-gray-800 dark:text-gray-100 whitespace-nowrap">
                   {weekRange?.label || ''}
                 </span>
-                <span className="text-xs text-muted-foreground dark:text-muted-foreground mt-1">
+                <span className="text-xs text-gray-400 dark:text-gray-500 mt-1">
                   {weekRange?.week_start
                     ? new Date(weekRange.week_start + 'T00:00:00').toLocaleString('default', { month: 'long', year: 'numeric' })
                     : ''}
@@ -534,14 +534,14 @@ export default function Interviews() {
               {/* Next week arrow */}
               <button
                 onClick={() => handleWeekNav('next')}
-                className="cursor-pointer inline-flex items-center justify-center w-8 h-8 rounded-lg border border-border dark:border-border bg-card dark:bg-muted hover:bg-surface-2 dark:hover:bg-muted text-muted-foreground dark:text-muted-foreground transition-colors shadow-sm mr-2"
-              // className="flex-shrink-0 inline-flex items-center justify-center border-r border-border w-10 border-border dark:border-border hover:bg-surface-2 dark:hover:bg-muted/50 text-muted-foreground dark:text-muted-foreground transition-colors"
+                className="cursor-pointer inline-flex items-center justify-center w-8 h-8 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-500 dark:text-gray-400 transition-colors shadow-sm mr-2"
+              // className="flex-shrink-0 inline-flex items-center justify-center border-r border-gray-200 w-10 border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700/50 text-gray-400 dark:text-gray-500 transition-colors"
               >
                 <ChevronRight className="h-4 w-4" />
               </button>
 
               {/* 7 day columns */}
-              <div className="border-l flex flex-1 divide-x divide-border dark:divide-border">
+              <div className="border-l flex flex-1 divide-x divide-gray-200 dark:divide-gray-700">
                 {(weeklyCalendar as any[]).map((day) => {
                   const isSelected = selectedDay === day.date;
                   const isToday = day.date === new Date().toISOString().split('T')[0];
@@ -553,7 +553,7 @@ export default function Interviews() {
                           ? 'bg-primary text-white'
                           : isToday
                             ? 'bg-primary/10 dark:bg-primary/20 text-primary'
-                            : 'hover:bg-surface-2 dark:hover:bg-muted/40 text-muted-foreground dark:text-muted-foreground'
+                            : 'hover:bg-gray-50 dark:hover:bg-gray-700/40 text-gray-600 dark:text-gray-400'
                         }`}
                     >
                       <span className="text-[10px] sm:text-[11px] font-medium uppercase tracking-wide">
@@ -564,13 +564,13 @@ export default function Interviews() {
                             ? 'bg-white/20 text-white'
                             : isToday
                               ? 'bg-primary text-white'
-                              : 'text-foreground dark:text-foreground'
+                              : 'text-gray-700 dark:text-gray-200'
                           }`}
                       >
                         {day.day_number}
                       </span>
                       {isSelected && (
-                        <span className="absolute bottom-0.5 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-card" />
+                        <span className="absolute bottom-0.5 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-white" />
                       )}
                     </button>
                   );
@@ -579,7 +579,7 @@ export default function Interviews() {
             </div>
           </div>
 
-          <div className="bg-card dark:bg-card rounded-lg border shadow overflow-hidden">
+          <div className="bg-white dark:bg-gray-900 rounded-lg border shadow overflow-hidden">
             {(() => {
               const data: any[] = interviews?.data || [];
               if (data.length === 0) {
@@ -608,7 +608,7 @@ export default function Interviews() {
 
                         {/* Time */}
                         <TableCell className="whitespace-nowrap">
-                          <div className="text-xs font-semibold text-foreground dark:text-foreground">
+                          <div className="text-xs font-semibold text-gray-700 dark:text-gray-200">
                             {row.scheduled_time ? window.appSettings?.formatTime(row.scheduled_time) || row.scheduled_time : '-'}
                           </div>
                           <div className="text-xs text-muted-foreground">
@@ -621,7 +621,7 @@ export default function Interviews() {
                           <div className="flex items-center gap-2 min-w-0">
                             <UserInitials name={`${row.candidate?.first_name} ${row.candidate?.last_name}`} />
                             <div className="min-w-0">
-                              <div className="text-sm font-medium text-foreground dark:text-foreground truncate">{row.candidate?.first_name} {row.candidate?.last_name}</div>
+                              <div className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">{row.candidate?.first_name} {row.candidate?.last_name}</div>
                               <div className="text-xs text-muted-foreground truncate">{row.job?.title}</div>
                             </div>
                           </div>
@@ -637,7 +637,7 @@ export default function Interviews() {
                         {/* Type / Location */}
                         <TableCell>
                           <div className="space-y-0.5 min-w-0">
-                            <div className="text-sm text-muted-foreground dark:text-foreground truncate">
+                            <div className="text-sm text-gray-600 dark:text-gray-300 truncate">
                               {row.interview_type?.name || '-'}
                             </div>
                             <div className="flex items-center gap-1 text-xs text-muted-foreground truncate">
@@ -671,7 +671,7 @@ export default function Interviews() {
                             {hasPermission(permissions, 'view-interviews') && (
                               <Tooltip>
                                 <TooltipTrigger asChild>
-                                  <Button variant="ghost" size="icon" onClick={() => handleAction('view', row)} className="h-8 w-8 text-muted-foreground">
+                                  <Button variant="ghost" size="icon" onClick={() => handleAction('view', row)} className="h-8 w-8 text-gray-500">
                                     <Eye className="h-4 w-4" />
                                   </Button>
                                 </TooltipTrigger>
@@ -681,7 +681,7 @@ export default function Interviews() {
                             {hasPermission(permissions, 'edit-interviews') && (
                               <Tooltip>
                                 <TooltipTrigger asChild>
-                                  <Button variant="ghost" size="icon" onClick={() => handleAction('edit', row)} className="h-8 w-8 text-muted-foreground">
+                                  <Button variant="ghost" size="icon" onClick={() => handleAction('edit', row)} className="h-8 w-8 text-gray-500">
                                     <Edit className="h-4 w-4" />
                                   </Button>
                                 </TooltipTrigger>
@@ -691,7 +691,7 @@ export default function Interviews() {
                             {hasPermission(permissions, 'edit-interviews') && (
                               <Tooltip>
                                 <TooltipTrigger asChild>
-                                  <Button variant="ghost" size="icon" onClick={() => handleAction('update-status', row)} className="h-8 w-8 text-muted-foreground">
+                                  <Button variant="ghost" size="icon" onClick={() => handleAction('update-status', row)} className="h-8 w-8 text-gray-500">
                                     <RefreshCw className="h-4 w-4" />
                                   </Button>
                                 </TooltipTrigger>
@@ -701,7 +701,7 @@ export default function Interviews() {
                             {hasPermission(permissions, 'delete-interviews') && (
                               <Tooltip>
                                 <TooltipTrigger asChild>
-                                  <Button variant="ghost" size="icon" onClick={() => handleAction('delete', row)} className="h-8 w-8 text-muted-foreground">
+                                  <Button variant="ghost" size="icon" onClick={() => handleAction('delete', row)} className="h-8 w-8 text-gray-500">
                                     <Trash2 className="h-4 w-4" />
                                   </Button>
                                 </TooltipTrigger>
@@ -737,21 +737,21 @@ export default function Interviews() {
         <div className="w-full lg:w-72 flex-shrink-0 space-y-4 sticky top-20 z-10 self-start">
 
           {/* Upcoming Next Day */}
-          <div className="bg-card dark:bg-muted rounded-xl border border-border dark:border-border shadow-sm overflow-hidden">
-            <div className="flex items-center justify-between px-4 py-3 border-b border-border dark:border-border">
+          <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm overflow-hidden">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200 dark:border-gray-700">
               <div className="flex items-center gap-2">
                 <Calendar className="h-4 w-4 text-primary" />
-                <span className="text-sm font-semibold text-foreground dark:text-foreground">{t('Tomorrow')} – {monthlySummary?.next_date_label || ''}</span>
+                <span className="text-sm font-semibold text-gray-800 dark:text-gray-100">{t('Tomorrow')} – {monthlySummary?.next_date_label || ''}</span>
               </div>
             </div>
-            <div className="divide-y divide-border dark:divide-border min-h-[140px] max-h-[320px] overflow-y-auto">
+            <div className="divide-y divide-gray-200 dark:divide-gray-700 min-h-[140px] max-h-[320px] overflow-y-auto">
               {(upcomingNext as any[]).length === 0 ? (
                 <div className="flex items-center justify-center min-h-[140px] px-4 py-6 text-center text-xs text-muted-foreground">{t('No interviews scheduled.')}</div>
               ) : (
                 (upcomingNext as any[]).map((item: any) => (
                   <div key={item.id} className="px-4 py-3 space-y-1.5">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-foreground dark:text-foreground">
+                      <span className="text-xs font-bold text-gray-800 dark:text-gray-100">
                         {window.appSettings?.formatTime(item.scheduled_time) || item.scheduled_time}
                       </span>
                       {item.duration && (
@@ -761,7 +761,7 @@ export default function Interviews() {
                     <div className="flex items-center gap-2">
                       <UserInitials name={item.candidate_name} />
                       <div className="min-w-0">
-                        <div className="text-sm font-medium text-foreground dark:text-foreground truncate">{item.candidate_name}</div>
+                        <div className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">{item.candidate_name}</div>
                         <div className="text-xs text-muted-foreground truncate">{item.job_title}</div>
                       </div>
                     </div>
@@ -770,7 +770,7 @@ export default function Interviews() {
                         {item.round_name}
                       </span>
                     )}
-                    <div className="space-y-1 text-xs text-muted-foreground dark:text-muted-foreground">
+                    <div className="space-y-1 text-xs text-gray-500 dark:text-gray-400">
                       {item.type_name && (
                         <div className="flex items-center gap-1.5">
                           <Clock className="h-3 w-3 flex-shrink-0" />
@@ -798,25 +798,25 @@ export default function Interviews() {
           </div>
 
           {/* Monthly Summary */}
-          <div className="bg-card dark:bg-muted rounded-xl border border-border dark:border-border shadow-sm overflow-hidden">
-            <div className="px-4 py-3 border-b border-border dark:border-border">
-              <span className="text-sm font-semibold text-foreground dark:text-foreground">{monthlySummary?.month_label || ''} {t('Summary')}</span>
+          <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm overflow-hidden">
+            <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-700">
+              <span className="text-sm font-semibold text-gray-800 dark:text-gray-100">{monthlySummary?.month_label || ''} {t('Summary')}</span>
             </div>
             <div className="px-4 py-3 space-y-2.5">
               {[
-                { label: t('Total Interviews'), value: monthlySummary?.total ?? 0, icon: <Users className="h-3.5 w-3.5 text-muted-foreground" /> },
-                { label: t('Scheduled'), value: monthlySummary?.scheduled ?? 0, icon: <CalendarClock className="h-3.5 w-3.5 text-muted-foreground" /> },
-                { label: t('Completed'), value: monthlySummary?.completed ?? 0, icon: <CheckCircle2 className="h-3.5 w-3.5 text-muted-foreground" /> },
-                { label: t('Pending Feedback'), value: monthlySummary?.pending_feedback ?? 0, icon: <MessageSquare className="h-3.5 w-3.5 text-muted-foreground" /> },
-                { label: t('Cancelled'), value: monthlySummary?.cancelled ?? 0, icon: <XCircle className="h-3.5 w-3.5 text-muted-foreground" /> },
-                { label: t('No-show'), value: monthlySummary?.no_show ?? 0, icon: <UserMinus className="h-3.5 w-3.5 text-muted-foreground" /> },
+                { label: t('Total Interviews'), value: monthlySummary?.total ?? 0, icon: <Users className="h-3.5 w-3.5 text-gray-400" /> },
+                { label: t('Scheduled'), value: monthlySummary?.scheduled ?? 0, icon: <CalendarClock className="h-3.5 w-3.5 text-gray-400" /> },
+                { label: t('Completed'), value: monthlySummary?.completed ?? 0, icon: <CheckCircle2 className="h-3.5 w-3.5 text-gray-400" /> },
+                { label: t('Pending Feedback'), value: monthlySummary?.pending_feedback ?? 0, icon: <MessageSquare className="h-3.5 w-3.5 text-gray-400" /> },
+                { label: t('Cancelled'), value: monthlySummary?.cancelled ?? 0, icon: <XCircle className="h-3.5 w-3.5 text-gray-400" /> },
+                { label: t('No-show'), value: monthlySummary?.no_show ?? 0, icon: <UserMinus className="h-3.5 w-3.5 text-gray-400" /> },
               ].map(({ label, value, icon }) => (
                 <div key={label} className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     {icon}
-                    <span className="text-xs text-muted-foreground dark:text-foreground">{label}</span>
+                    <span className="text-xs text-gray-600 dark:text-gray-300">{label}</span>
                   </div>
-                  <span className="text-xs font-semibold text-foreground dark:text-foreground">{value}</span>
+                  <span className="text-xs font-semibold text-gray-800 dark:text-gray-100">{value}</span>
                 </div>
               ))}
             </div>

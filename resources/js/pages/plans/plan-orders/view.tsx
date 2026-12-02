@@ -30,7 +30,7 @@ export default function View({ planOrder }: ViewPlanOrderProps) {
     pending:   'bg-yellow-50 text-yellow-700 ring-yellow-600/20',
     approved:  'bg-green-50 text-green-700 ring-green-600/20',
     rejected:  'bg-red-50 text-red-700 ring-red-600/20',
-    cancelled: 'bg-surface-2 text-foreground ring-gray-600/20',
+    cancelled: 'bg-gray-50 text-gray-700 ring-gray-600/20',
   };
 
   const statusIcons: Record<string, React.ReactNode> = {
@@ -47,14 +47,14 @@ export default function View({ planOrder }: ViewPlanOrderProps) {
 
   const DetailRow = ({ icon, label, value, children }: { icon: React.ReactNode; label: string; value?: string | React.ReactNode; children?: React.ReactNode }) => (
     <div>
-      <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+      <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
         {icon}
         {label}
       </label>
       {children ? (
         <div className="mt-1">{children}</div>
       ) : (
-        <p className="mt-1 text-sm font-medium text-foreground">{value || '-'}</p>
+        <p className="mt-1 text-sm font-medium text-gray-900">{value || '-'}</p>
       )}
     </div>
   );
@@ -79,12 +79,12 @@ export default function View({ planOrder }: ViewPlanOrderProps) {
             value={planOrder.order_number}
           />
           <div>
-            <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+            <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
               {statusIcons[planOrder.status] || <Clock className="h-4 w-4" />}
               {t('Status')}
             </label>
             <div className="mt-1">
-              <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset capitalize ${statusColors[planOrder.status] || 'bg-surface-2 text-foreground ring-gray-600/20'}`}>
+              <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset capitalize ${statusColors[planOrder.status] || 'bg-gray-50 text-gray-700 ring-gray-600/20'}`}>
                 {t(planOrder.status)}
               </span>
             </div>
@@ -125,19 +125,19 @@ export default function View({ planOrder }: ViewPlanOrderProps) {
             icon={<Tag className="h-4 w-4" />}
             label={t('Original Price')}
           >
-            <p className="mt-1 text-sm font-medium font-mono text-foreground">{`${planOrder.currencySymbol || ''}${planOrder.original_price || 0}`}</p>
+            <p className="mt-1 text-sm font-medium font-mono text-gray-900">{`${planOrder.currencySymbol || ''}${planOrder.original_price || 0}`}</p>
           </DetailRow>
           <DetailRow
             icon={<Tag className="h-4 w-4" />}
             label={t('Discount')}
           >
-            <p className="mt-1 text-sm font-medium font-mono text-foreground">{planOrder.discount_amount > 0 ? `-${planOrder.currencySymbol || ''}${planOrder.discount_amount}` : '-'}</p>
+            <p className="mt-1 text-sm font-medium font-mono text-gray-900">{planOrder.discount_amount > 0 ? `-${planOrder.currencySymbol || ''}${planOrder.discount_amount}` : '-'}</p>
           </DetailRow>
           <DetailRow
             icon={<Banknote className="h-4 w-4" />}
             label={t('Final Price')}
           >
-            <p className="mt-1 text-sm font-medium font-mono text-foreground">{`${planOrder.currencySymbol || ''}${planOrder.final_price || 0}`}</p>
+            <p className="mt-1 text-sm font-medium font-mono text-gray-900">{`${planOrder.currencySymbol || ''}${planOrder.final_price || 0}`}</p>
           </DetailRow>
         </div>
 
@@ -196,7 +196,7 @@ export default function View({ planOrder }: ViewPlanOrderProps) {
         {/* Receipt */}
         {planOrder.receipt && (
           <div>
-            <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+            <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
               <FileText className="h-4 w-4" />
               {t('Receipt')}
             </label>

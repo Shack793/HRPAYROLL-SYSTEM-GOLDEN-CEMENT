@@ -235,18 +235,17 @@ class PayslipController extends Controller
                 'companySettings' => $companySettings,
                 'themeColor' => (function ($settings) {
                     $themeColorMap = [
-                        'gold' => '#8f611a',
                         'blue' => '#3b82f6',
                         'green' => '#10b77f',
                         'purple' => '#8b5cf6',
                         'orange' => '#f97316',
                         'red' => '#ef4444',
                     ];
-                    $themeColor = $settings['themeColor'] ?? 'gold';
+                    $themeColor = $settings['themeColor'] ?? 'green';
                     if ($themeColor === 'custom') {
-                        return $settings['customColor'] ?? '#8f611a';
+                        return $settings['customColor'] ?? '#10b77f';
                     }
-                    return $themeColorMap[$themeColor] ?? '#8f611a';
+                    return $themeColorMap[$themeColor] ?? '#10b77f';
                 })($companySettings),
             ];
 

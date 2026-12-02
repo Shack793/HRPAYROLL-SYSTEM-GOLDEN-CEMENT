@@ -19,14 +19,14 @@ export default function View({ contractType }: ViewContractTypeProps) {
             <div className="px-6 py-4 pb-6 space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Contract Type Name')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">{contractType.name || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900">{contractType.name || '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <Lock className="h-4 w-4" />
                             {t('Status')}
                         </label>
@@ -39,13 +39,13 @@ export default function View({ contractType }: ViewContractTypeProps) {
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <Calendar className="h-4 w-4" />
                             {t('Duration')}
                         </label>
                         <p className="mt-1">
                             {contractType.default_duration_months ? (
-                                <span className="text-sm font-medium text-foreground">{contractType.default_duration_months} {t('months')}</span>
+                                <span className="text-sm font-medium text-gray-900">{contractType.default_duration_months} {t('months')}</span>
                             ) : (
                                 <span className="inline-flex items-center rounded-md bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700 ring-1 ring-inset ring-blue-600/20">
                                     {t('Permanent')}
@@ -54,28 +54,28 @@ export default function View({ contractType }: ViewContractTypeProps) {
                         </p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <Clock className="h-4 w-4" />
                             {t('Probation Period')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">{contractType.probation_period_months ?? '-'} {contractType.probation_period_months !== undefined ? t('months') : ''}</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900">{contractType.probation_period_months ?? '-'} {contractType.probation_period_months !== undefined ? t('months') : ''}</p>
                     </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <Clock className="h-4 w-4" />
                             {t('Notice Period')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">{contractType.notice_period_days ?? '-'} {contractType.notice_period_days !== undefined ? t('days') : ''}</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900">{contractType.notice_period_days ?? '-'} {contractType.notice_period_days !== undefined ? t('days') : ''}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <RefreshCw className="h-4 w-4" />
                             {t('Renewable')}
                         </label>
                         <p className="mt-1">
-                            <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${contractType.is_renewable ? 'bg-green-50 text-green-700 ring-green-600/20' : 'bg-surface-2 text-muted-foreground ring-gray-500/10'}`}>
+                            <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${contractType.is_renewable ? 'bg-green-50 text-green-700 ring-green-600/20' : 'bg-gray-50 text-gray-600 ring-gray-500/10'}`}>
                                 {contractType.is_renewable ? t('Yes') : t('No')}
                             </span>
                         </p>
@@ -83,12 +83,12 @@ export default function View({ contractType }: ViewContractTypeProps) {
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <Hash className="h-4 w-4" />
                             {t('Contracts')}
                         </label>
                         <p className="mt-1">
-                            <span className="inline-flex items-center rounded-full bg-surface-2 px-2 py-1 text-xs font-medium text-muted-foreground ring-1 ring-inset ring-gray-500/10">
+                            <span className="inline-flex items-center rounded-full bg-gray-50 px-2 py-1 text-xs font-medium text-gray-600 ring-1 ring-inset ring-gray-500/10">
                                 {contractType.contracts_count || 0} {t('contracts')}
                             </span>
                         </p>
@@ -96,11 +96,11 @@ export default function View({ contractType }: ViewContractTypeProps) {
                 </div>
                 {contractType.description && (
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Description')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">{contractType.description}</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900">{contractType.description}</p>
                     </div>
                 )}
             </div>

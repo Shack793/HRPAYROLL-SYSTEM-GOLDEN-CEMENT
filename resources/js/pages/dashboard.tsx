@@ -20,7 +20,6 @@ import {
 import { hasPermission } from '@/utils/authorization';
 import UserInitials from '@/components/user-initials';
 import { getImagePath } from '@/utils/helpers';
-import AvatarImg from '@/components/avatar-img';
 
 interface CompanyDashboardData {
   stats: {
@@ -187,7 +186,7 @@ console.log(navigator.clipboard);
       'Completed': 'bg-green-50 text-green-700 ring-green-600/20',
       'Cancelled': 'bg-red-50 text-red-700 ring-red-600/10',
     };
-    return colors[status] || 'bg-surface-2 text-foreground ring-gray-600/20';
+    return colors[status] || 'bg-gray-50 text-gray-700 ring-gray-600/20';
   };
 
   const formatCurrency = (val: number) =>
@@ -223,7 +222,7 @@ console.log(navigator.clipboard);
           .animate-hand-wave { animation: handWave 2.2s ease-in-out infinite; transform-origin: 70% 70%; display: inline-block; }
         `}</style>
         {/* ── Greeting Banner ── */}
-        <div className={`group relative overflow-hidden rounded-2xl bg-ink dark:bg-surface-3 px-6 py-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between ${fadeUp(0)}`}>
+        <div className={`group relative overflow-hidden rounded-2xl bg-slate-800 dark:bg-slate-900 px-6 py-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between ${fadeUp(0)}`}>
           {/* flowing gradient orbs */}
           <span className="pointer-events-none absolute -top-10 -left-10 w-48 h-48 rounded-full bg-emerald-500/10 blur-2xl animate-pulse" style={{ animationDuration: '4s' }} />
           <span className="pointer-events-none absolute -bottom-10 right-0 w-56 h-56 rounded-full bg-blue-500/10 blur-2xl animate-pulse" style={{ animationDuration: '5s', animationDelay: '1.5s' }} />
@@ -246,14 +245,14 @@ console.log(navigator.clipboard);
             </div>
           </div>
           <div className="group-hover:translate-x-2 transition-transform duration-300 min-w-0">
-            <p className="text-muted-foreground text-sm mb-0.5 transition-colors duration-300">{greeting()},</p>
+            <p className="text-slate-400 text-sm mb-0.5 transition-colors duration-300">{greeting()},</p>
             <div className="flex items-center gap-2">
               <h2 className="text-white text-xl sm:text-2xl font-bold truncate group-hover:text-emerald-300 transition-colors duration-300">
                 {auth?.user?.name ?? 'Company Admin'}
               </h2>
               <span className="animate-hand-wave text-2xl sm:text-3xl select-none">👋</span>
             </div>
-            <p className="text-muted-foreground text-xs mt-1 hidden sm:block group-hover:text-slate-300 transition-colors duration-300">
+            <p className="text-slate-400 text-xs mt-1 hidden sm:block group-hover:text-slate-300 transition-colors duration-300">
               {t("Here's what's happening across your company today.")}
             </p>
             <div className="flex items-center gap-3 mt-3">
@@ -270,11 +269,11 @@ console.log(navigator.clipboard);
           <div className="flex items-center gap-2 flex-wrap shrink-0">
             {/* <div className="rounded-xl bg-white/10 px-4 py-2.5 text-center min-w-[80px] hover:bg-white/15 hover:scale-105 transition-all duration-300">
               <p className="text-white text-lg font-bold leading-tight">{stats.totalEmployees}</p>
-              <p className="text-muted-foreground text-[11px]">{t('Employees')}</p>
+              <p className="text-slate-400 text-[11px]">{t('Employees')}</p>
             </div>
             <div className="rounded-xl bg-white/10 px-4 py-2.5 text-center min-w-[80px] hover:bg-white/15 hover:scale-105 transition-all duration-300">
               <p className="text-emerald-400 text-lg font-bold leading-tight">{stats.attendanceRate}%</p>
-              <p className="text-muted-foreground text-[11px]">{t('Attendance')}</p>
+              <p className="text-slate-400 text-[11px]">{t('Attendance')}</p>
             </div> */}
             {isCompanyUser && (
               <>
@@ -287,7 +286,7 @@ console.log(navigator.clipboard);
                           <Briefcase className="h-3.5 w-3.5 text-primary-foreground" />
                         </div>
                         <div className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 bg-primary rounded-full flex items-center justify-center">
-                          <div className="w-1 h-1 bg-card rounded-full animate-ping" style={{ animationDuration: '2s' }} />
+                          <div className="w-1 h-1 bg-white rounded-full animate-ping" style={{ animationDuration: '2s' }} />
                         </div>
                       </div>
                       <div className="min-w-0">
@@ -313,7 +312,7 @@ console.log(navigator.clipboard);
                 ].map(({ icon: Icon, label, href, color, bg }) => (
                   <Link key={label} href={href} className={`flex flex-col items-center gap-1 rounded-xl px-3 py-2 transition-all duration-200 ${bg} group/qa`}>
                     <Icon className={`h-5 w-5 transition-all duration-200 ${color} group-hover/qa:-translate-y-0.5`} />
-                    <span className="text-muted-foreground text-[10px] group-hover/qa:text-slate-300 transition-colors duration-200">{label}</span>
+                    <span className="text-slate-400 text-[10px] group-hover/qa:text-slate-300 transition-colors duration-200">{label}</span>
                   </Link>
                 ))}
               </>
@@ -406,7 +405,7 @@ console.log(navigator.clipboard);
             <Card className={`h-full border shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-pointer ${
               stats.pendingLeaves > 0
                 ? 'border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30'
-                : 'border-border dark:border-border bg-surface-2 dark:bg-card'
+                : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900'
             }`}>
               <CardContent className="relative overflow-hidden p-5">
                 {/* <span className="pointer-events-none absolute top-3 right-3 w-3 h-3 rounded-full bg-amber-400 shadow-[0_0_12px_4px_rgba(251,191,36,0.8)] animate-ping" style={{ animationDuration: '2.4s', animationDelay: '0.6s' }} /> */}
@@ -417,7 +416,7 @@ console.log(navigator.clipboard);
                   <ArrowUpRight className="h-4 w-4 text-amber-200 group-hover:text-amber-500 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 transition-all duration-200" />
                 </div>
                 <p className="text-amber-700 dark:text-amber-400 text-xs mb-1">{t('Pending Leaves')}</p>
-                <p className={`text-2xl font-bold tracking-tight ${stats.pendingLeaves > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-foreground dark:text-foreground'}`}>
+                <p className={`text-2xl font-bold tracking-tight ${stats.pendingLeaves > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-slate-700 dark:text-slate-300'}`}>
                   {stats.pendingLeaves.toLocaleString()}
                 </p>
                 <p className="text-amber-500 text-[11px] mt-1.5">{stats.onLeaveToday} {t('on leave today')}</p>
@@ -451,7 +450,7 @@ console.log(navigator.clipboard);
         <div className={`grid gap-4 lg:grid-cols-2 ${fadeUp(285)}`}>
 
             {/* Today's Birthdays */}
-            <Card className="border border-pink-200 dark:border-pink-900/40 shadow-sm dark:bg-card overflow-hidden relative">
+            <Card className="border border-pink-200 dark:border-pink-900/40 shadow-sm dark:bg-slate-900 overflow-hidden relative">
                 {/* Sparkles */}
                 <span className="pointer-events-none absolute top-3 left-8 w-1.5 h-1.5 rounded-sm rotate-45 bg-pink-400/60 animate-ping" style={{ animationDuration: '2.4s' }} />
                 <span className="pointer-events-none absolute top-6 left-1/4 w-1 h-1 rounded-sm rotate-45 bg-fuchsia-400/50 animate-ping" style={{ animationDuration: '3.1s', animationDelay: '0.6s' }} />
@@ -488,10 +487,10 @@ console.log(navigator.clipboard);
                   {dashboardData.todayBirthdays?.length > 0 ? (
                     <div>
                       {dashboardData.todayBirthdays.map((emp) => (
-                        <div key={emp.id} className="flex items-center gap-3 px-5 py-3.5 hover:bg-muted/50 dark:hover:bg-muted/60 transition-colors duration-150">
+                        <div key={emp.id} className="flex items-center gap-3 px-5 py-3.5 hover:bg-muted/50 dark:hover:bg-slate-800/60 transition-colors duration-150">
                           <div className="shrink-0">
                             {emp.avatar ?
-                              <AvatarImg src={emp.avatar} alt={emp.name} className="h-10 w-10 rounded-full object-cover" />
+                              <img src={emp.avatar} alt={emp.name} className="h-10 w-10 rounded-full object-cover" onError={(e) => { (e.target as HTMLImageElement).src = getImagePath('avatars/avatar.png'); }} />
                               : <UserInitials name={emp?.name || 'E'} />
                             }
                           </div>
@@ -514,7 +513,7 @@ console.log(navigator.clipboard);
             </Card>
 
             {/* Today's On Leave */}
-            <Card className="border border-amber-200 dark:border-amber-900/40 shadow-sm dark:bg-card overflow-hidden relative">
+            <Card className="border border-amber-200 dark:border-amber-900/40 shadow-sm dark:bg-slate-900 overflow-hidden relative">
                 {/* Leaf animations */}
                 {/* <span className="pointer-events-none absolute top-2 left-6 w-3 h-5 rounded-full rotate-45 bg-amber-300/40 animate-pulse" style={{ animationDuration: '3s' }} />
                 <span className="pointer-events-none absolute top-4 left-1/3 w-2 h-4 rounded-full -rotate-12 bg-green-300/30 animate-pulse" style={{ animationDuration: '4s', animationDelay: '0.8s' }} />
@@ -547,10 +546,10 @@ console.log(navigator.clipboard);
                   {dashboardData.todayOnLeave?.length > 0 ? (
                     <div>
                       {dashboardData.todayOnLeave.map((emp) => (
-                        <div key={emp.id} className="flex items-center gap-3 px-5 py-3.5 hover:bg-muted/50 dark:hover:bg-muted/60 transition-colors duration-150">
+                        <div key={emp.id} className="flex items-center gap-3 px-5 py-3.5 hover:bg-muted/50 dark:hover:bg-slate-800/60 transition-colors duration-150">
                           <div className="shrink-0">
                             {emp.avatar ?
-                              <AvatarImg src={emp.avatar} alt={emp.name} className="h-10 w-10 rounded-full object-cover" />
+                              <img src={emp.avatar} alt={emp.name} className="h-10 w-10 rounded-full object-cover" onError={(e) => { (e.target as HTMLImageElement).src = getImagePath('avatars/avatar.png'); }} />
                               : <UserInitials name={emp.name} />
                             }
                           </div>
@@ -579,7 +578,7 @@ console.log(navigator.clipboard);
         <div className={`grid gap-4 lg:grid-cols-2 ${fadeUp(450)}`}>
 
           {/* Attendance Weekly */}
-          {hasPermission(perms, 'manage-attendance-records') && <Card className="border border-border shadow-sm dark:bg-card overflow-hidden">
+          {hasPermission(perms, 'manage-attendance-records') && <Card className="border border-border shadow-sm dark:bg-slate-900 overflow-hidden">
             <CardHeader className="pb-3 pt-5 px-5 border-b">
               <div>
                 <CardTitle className="text-base font-semibold">{t('Attendance - Last 7 Days')}</CardTitle>
@@ -617,7 +616,7 @@ console.log(navigator.clipboard);
           </Card>}
 
           {/* Leave Overview by Type */}
-          {hasPermission(perms, 'manage-leave-applications') && <Card className="border border-border shadow-sm dark:bg-card overflow-hidden">
+          {hasPermission(perms, 'manage-leave-applications') && <Card className="border border-border shadow-sm dark:bg-slate-900 overflow-hidden">
             <CardHeader className="pb-3 pt-5 px-5 border-b">
               <div className="flex items-center justify-between">
                 <div>
@@ -676,7 +675,7 @@ console.log(navigator.clipboard);
         <div className={`grid gap-4 lg:grid-cols-2 ${fadeUp(300)}`}>
 
           {/* Recent Leave Applications */}
-          {hasPermission(perms, 'manage-leave-applications') && <Card className="border border-amber-100 dark:border-amber-900/40 shadow-sm dark:bg-card overflow-hidden">
+          {hasPermission(perms, 'manage-leave-applications') && <Card className="border border-amber-100 dark:border-amber-900/40 shadow-sm dark:bg-slate-900 overflow-hidden">
             <CardHeader className="pb-3 pt-5 px-5 border-b">
               <div className="flex items-center justify-between">
                 <div>
@@ -692,7 +691,7 @@ console.log(navigator.clipboard);
               {recentActivities.leaves.length > 0 ? (
                 <div>
                   {recentActivities.leaves.map((leave: any, i: number) => (
-                    <div key={i} className="flex items-center gap-3 px-5 py-3.5 hover:bg-muted/50 dark:hover:bg-muted/60 transition-colors duration-150">
+                    <div key={i} className="flex items-center gap-3 px-5 py-3.5 hover:bg-muted/50 dark:hover:bg-slate-800/60 transition-colors duration-150">
                       <div className="shrink-0">
                         {leave.employee?.avatar ?
                             <img
@@ -731,7 +730,7 @@ console.log(navigator.clipboard);
           </Card>}
 
           {/* Recent Candidates */}
-          {hasPermission(perms, 'manage-candidates') && <Card className="border border-indigo-100 dark:border-indigo-900/40 shadow-sm dark:bg-card overflow-hidden">
+          {hasPermission(perms, 'manage-candidates') && <Card className="border border-indigo-100 dark:border-indigo-900/40 shadow-sm dark:bg-slate-900 overflow-hidden">
             <CardHeader className="pb-3 pt-5 px-5 border-b">
               <div className="flex items-center justify-between">
                 <div>
@@ -747,7 +746,7 @@ console.log(navigator.clipboard);
               {recentActivities.candidates.length > 0 ? (
                 <div>
                   {recentActivities.candidates.map((candidate: any, i: number) => (
-                    <div key={i} className="flex items-center gap-3 px-5 py-3.5 hover:bg-muted/50 dark:hover:bg-muted/60 transition-colors duration-150">
+                    <div key={i} className="flex items-center gap-3 px-5 py-3.5 hover:bg-muted/50 dark:hover:bg-slate-800/60 transition-colors duration-150">
                       <div className="shrink-0">
                         <UserInitials name={`${candidate.first_name} ${candidate.last_name}`} />
                       </div>
@@ -779,7 +778,7 @@ console.log(navigator.clipboard);
           </Card>}
 
           {/* Recent Announcements */}
-          {hasPermission(perms, 'manage-announcements') && <Card className="border border-blue-100 dark:border-blue-900/40 shadow-sm dark:bg-card overflow-hidden">
+          {hasPermission(perms, 'manage-announcements') && <Card className="border border-blue-100 dark:border-blue-900/40 shadow-sm dark:bg-slate-900 overflow-hidden">
             <CardHeader className="pb-3 pt-5 px-5 border-b">
               <div className="flex items-center justify-between">
                 <div>
@@ -795,7 +794,7 @@ console.log(navigator.clipboard);
               {recentActivities.announcements.length > 0 ? (
                 <div>
                   {recentActivities.announcements.map((announcement: any, i: number) => (
-                    <div key={i} className="flex items-start gap-3 px-5 py-3.5 hover:bg-muted/50 dark:hover:bg-muted/60 transition-colors duration-150">
+                    <div key={i} className="flex items-start gap-3 px-5 py-3.5 hover:bg-muted/50 dark:hover:bg-slate-800/60 transition-colors duration-150">
                       <div className="rounded-xl bg-blue-100 dark:bg-blue-900/50 p-2 shrink-0 mt-0.5">
                         <Bell className="h-4 w-4 text-blue-600 dark:text-blue-400" />
                       </div>
@@ -825,7 +824,7 @@ console.log(navigator.clipboard);
           </Card>}
 
           {/* Upcoming Meetings */}
-          {hasPermission(perms, 'manage-meetings') && <Card className="border border-violet-100 dark:border-violet-900/40 shadow-sm dark:bg-card overflow-hidden">
+          {hasPermission(perms, 'manage-meetings') && <Card className="border border-violet-100 dark:border-violet-900/40 shadow-sm dark:bg-slate-900 overflow-hidden">
             <CardHeader className="pb-3 pt-5 px-5 border-b">
               <div className="flex items-center justify-between">
                 <div>
@@ -841,7 +840,7 @@ console.log(navigator.clipboard);
               {recentActivities.meetings.length > 0 ? (
                 <div>
                   {recentActivities.meetings.map((meeting: any, i: number) => (
-                    <div key={i} className="flex items-center gap-3 px-5 py-3.5 hover:bg-muted/50 dark:hover:bg-muted/60 transition-colors duration-150">
+                    <div key={i} className="flex items-center gap-3 px-5 py-3.5 hover:bg-muted/50 dark:hover:bg-slate-800/60 transition-colors duration-150">
                       <div className="rounded-xl bg-violet-100 dark:bg-violet-900/50 p-2 shrink-0">
                         <Users className="h-4 w-4 text-violet-600 dark:text-violet-400" />
                       </div>
@@ -879,7 +878,7 @@ console.log(navigator.clipboard);
         <div className={`grid gap-4 lg:grid-cols-1 ${fadeUp(350)}`}>
 
           {/* Hiring Trend */}
-          {hasPermission(perms, 'manage-employees') && <Card className="border border-border shadow-sm dark:bg-card overflow-hidden">
+          {hasPermission(perms, 'manage-employees') && <Card className="border border-border shadow-sm dark:bg-slate-900 overflow-hidden">
             <CardHeader className="pb-3 pt-5 px-5 border-b">
               <div className="flex items-center justify-between gap-3 flex-wrap">
                 <div>
@@ -937,7 +936,7 @@ console.log(navigator.clipboard);
         {/* ── Charts : Department Distribution + Candidate Pipeline ── */}
         <div className={`grid gap-4 lg:grid-cols-1 ${fadeUp(400)}`}>
           {/* Payroll Trend */}
-          {hasPermission(perms, 'manage-payroll-runs') && <Card className="border border-border shadow-sm dark:bg-card overflow-hidden">
+          {hasPermission(perms, 'manage-payroll-runs') && <Card className="border border-border shadow-sm dark:bg-slate-900 overflow-hidden">
             <CardHeader className="pb-3 pt-5 px-5 border-b">
               <div className="flex items-center justify-between">
                 <div>
@@ -996,7 +995,7 @@ console.log(navigator.clipboard);
         <div className={`grid gap-4 lg:grid-cols-2 ${fadeUp(500)}`}>
 
           {/* Asset Status */}
-          {hasPermission(perms, 'manage-assets') && <Card className="border border-border shadow-sm dark:bg-card overflow-hidden">
+          {hasPermission(perms, 'manage-assets') && <Card className="border border-border shadow-sm dark:bg-slate-900 overflow-hidden">
             <CardHeader className="pb-3 pt-5 px-5 border-b">
               <div className="flex items-center justify-between">
                 <div>
@@ -1044,7 +1043,7 @@ console.log(navigator.clipboard);
 
 
           {/* Candidate Pipeline */}
-          {hasPermission(perms, 'manage-candidates') && <Card className="border border-border shadow-sm dark:bg-card overflow-hidden">
+          {hasPermission(perms, 'manage-candidates') && <Card className="border border-border shadow-sm dark:bg-slate-900 overflow-hidden">
             <CardHeader className="pb-3 pt-5 px-5 border-b">
               <div className="flex items-center justify-between">
                 <div>

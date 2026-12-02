@@ -11,7 +11,7 @@ interface StatusBadgeProps {
 export const StatusBadge: React.FC<StatusBadgeProps> = ({ 
   value, 
   colorMap = {}, 
-  defaultColor = 'bg-muted text-foreground' 
+  defaultColor = 'bg-gray-100 text-gray-800' 
 }) => {
   if (!value) return <span>-</span>;
   
@@ -38,7 +38,7 @@ export const ImageColumn: React.FC<ImageColumnProps> = ({
   fallbackSrc = 'https://placehold.co/200x150?text=Image+Not+Found'
 }) => {
   if (!src) {
-    return <div className="text-center text-muted-foreground">No image</div>;
+    return <div className="text-center text-gray-400">No image</div>;
   }
   
   const imageSrc = src.startsWith && src.startsWith('http') ? src : `/storage/${src}`;

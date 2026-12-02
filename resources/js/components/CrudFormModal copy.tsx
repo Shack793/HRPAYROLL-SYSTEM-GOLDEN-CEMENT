@@ -197,7 +197,7 @@ export function CrudFormModal({
           .join(', ');
         
         return (
-          <div className="p-2 border rounded-md bg-surface-2">
+          <div className="p-2 border rounded-md bg-gray-50">
             {selectedLabels || '-'}
           </div>
         );
@@ -205,7 +205,7 @@ export function CrudFormModal({
       
       // For other field types
       return (
-        <div className="p-2 border rounded-md bg-surface-2">
+        <div className="p-2 border rounded-md bg-gray-50">
           {field.type === 'select' && field.options ? 
             field.options.find(opt => opt.value === String(formData[field.name]))?.label || formData[field.name] || '-' :
             formData[field.name] || '-'}
@@ -366,12 +366,12 @@ export function CrudFormModal({
               disabled={mode === 'view'}
             />
             {mode === 'edit' && initialData[field.name] && (
-              <div className="text-xs text-muted-foreground mt-1">
+              <div className="text-xs text-gray-500 mt-1">
                 {t("Current file:")} {initialData.featured_image_original_name || initialData[field.name]}
               </div>
             )}
             {field.fileValidation && (
-              <div className="text-xs text-muted-foreground mt-1">
+              <div className="text-xs text-gray-500 mt-1">
                 {field.fileValidation.extensions && (
                   <span>{t("Allowed extensions:")} {field.fileValidation.extensions.join(', ')} </span>
                 )}
@@ -387,7 +387,7 @@ export function CrudFormModal({
                 {formData[field.name] && formData[field.name] instanceof File ? (
                   // Preview for newly selected file
                   <div className="mt-2">
-                    <p className="text-xs text-muted-foreground mb-1">Preview:</p>
+                    <p className="text-xs text-gray-500 mb-1">Preview:</p>
                     <img 
                       src={URL.createObjectURL(formData[field.name])} 
                       alt="Preview" 
@@ -397,7 +397,7 @@ export function CrudFormModal({
                 ) : mode === 'edit' && initialData[field.name] && (
                   // Show existing image in edit mode
                   <div className="mt-2">
-                    <p className="text-xs text-muted-foreground mb-1">{t("Current image:")}</p>
+                    <p className="text-xs text-gray-500 mb-1">{t("Current image:")}</p>
                     <img 
                       src={typeof initialData[field.name] === 'string' && initialData[field.name].startsWith && initialData[field.name].startsWith('http') 
                         ? initialData[field.name] 

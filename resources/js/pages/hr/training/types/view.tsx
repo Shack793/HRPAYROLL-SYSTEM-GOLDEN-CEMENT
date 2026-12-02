@@ -20,31 +20,31 @@ export default function View({ trainingType }: ViewTrainingTypeProps) {
             <div className="px-6 py-4 pb-6 space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <BookOpen className="h-4 w-4" />
                             {t('Name')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">{trainingType.name || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900">{trainingType.name || '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <BarChart2 className="h-4 w-4" />
                             {t('Programs')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">{trainingType.training_programs_count || '0'}</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900">{trainingType.training_programs_count || '0'}</p>
                     </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <GitBranch className="h-4 w-4" />
                             {t('Branch')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">{trainingType.branch?.name || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900">{trainingType.branch?.name || '-'}</p>
                     </div>
                 </div>
                 <div>
-                    <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                    <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                         <Building2 className="h-4 w-4" />
                         {t('Departments')}
                     </label>
@@ -52,18 +52,18 @@ export default function View({ trainingType }: ViewTrainingTypeProps) {
                         {trainingType.departments?.length > 0 ? trainingType.departments.map((dept: any) => (
                             <Badge key={dept.id} variant="outline" className="flex flex-col items-start">
                                 <div className="font-medium">{dept.name}</div>
-                                <div className="text-xs text-muted-foreground">{dept.branch?.name || '-'}</div>
+                                <div className="text-xs text-gray-500">{dept.branch?.name || '-'}</div>
                             </Badge>
-                        )) : <p className="text-sm font-medium text-muted-foreground">{t('Departments Not Assigned')}</p>}
+                        )) : <p className="text-sm font-medium text-gray-500">{t('Departments Not Assigned')}</p>}
                     </div>
                 </div>
                 {trainingType.description && (
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Description')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">{trainingType.description}</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900">{trainingType.description}</p>
                     </div>
                 )}
             </div>

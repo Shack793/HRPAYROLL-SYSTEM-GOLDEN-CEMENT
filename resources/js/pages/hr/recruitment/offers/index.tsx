@@ -242,13 +242,13 @@ export default function Offers() {
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'Draft': return 'bg-surface-2 text-muted-foreground ring-gray-500/10';
+      case 'Draft': return 'bg-gray-50 text-gray-600 ring-gray-500/10';
       case 'Sent': return 'bg-blue-50 text-blue-700 ring-blue-600/20';
       case 'Accepted': return 'bg-green-50 text-green-700 ring-green-600/20';
       case 'Negotiating': return 'bg-yellow-50 text-yellow-800 ring-yellow-600/20';
       case 'Declined': return 'bg-red-50 text-red-700 ring-red-600/10';
       case 'Expired': return 'bg-orange-50 text-orange-700 ring-orange-600/20';
-      default: return 'bg-surface-2 text-muted-foreground ring-gray-500/10';
+      default: return 'bg-gray-50 text-gray-600 ring-gray-500/10';
     }
   };
 
@@ -261,7 +261,7 @@ export default function Offers() {
           <UserInitials name={`${row.candidate?.first_name} ${row.candidate?.last_name}`} />
           <div>
             <div className="font-medium">{row.candidate?.first_name} {row.candidate?.last_name}</div>
-            <div className="text-xs text-muted-foreground">{row.job?.title}</div>
+            <div className="text-xs text-gray-500">{row.job?.title}</div>
           </div>
         </div>
       )
@@ -290,7 +290,7 @@ export default function Offers() {
         const date = new Date(value);
         const isExpired = date < new Date();
         return (
-          <div className={isExpired ? 'text-red-600' : 'text-muted-foreground'}>
+          <div className={isExpired ? 'text-red-600' : 'text-gray-500'}>
             <div className="flex items-left gap-2 whitespace-nowrap overflow-hidden text-ellipsis">
               {value && <Calendar className="h-4 w-4" />}
               <span>{window.appSettings?.formatDateTimeSimple(value, false) || '-'}</span>
@@ -416,7 +416,7 @@ export default function Offers() {
       breadcrumbs={breadcrumbs}
       noPadding
     >
-      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -443,7 +443,7 @@ export default function Offers() {
         />
       </div>
 
-      <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden">
         <CrudTable
           columns={columns}
           actions={actions}

@@ -24,10 +24,17 @@ class PortalAuthController extends Controller
     }
 
     /**
-     * Send a signed-in person to their main workspace.
+     * Send a signed-in person to their only workspace, or to the chooser when there are several.
      */
     public function route(Request $request): RedirectResponse
     {
-        return PortalRouter::redirectFor($request);
+        $roles = (array) $request->session()->get('keycloak.roles', []);
+        $matches = PortalRouter::matches($roles, $request->user());
+
+        if (count($matches) === 1) {
+            return redirect()->away($matches[0]['url']);
+        }
+
+        return redirect()->route('home');
     }
 }

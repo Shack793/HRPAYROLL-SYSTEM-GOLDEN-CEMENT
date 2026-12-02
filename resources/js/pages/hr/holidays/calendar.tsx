@@ -153,7 +153,7 @@ export default function HolidayCalendar() {
       </div>
 
       {/* Calendar */}
-      <div className="bg-card rounded-lg shadow p-6">
+      <div className="bg-white rounded-lg shadow p-6">
         <div style={{ height: '600px' }}>
           <FullCalendar
             plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}

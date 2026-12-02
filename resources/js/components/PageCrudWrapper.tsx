@@ -495,7 +495,7 @@ export function PageCrudWrapper({
       noPadding
     >
       {/* Search and filters section */}
-      <div className="bg-card dark:bg-card rounded-lg shadow mb-4">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4">
         <div className="p-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -569,7 +569,7 @@ export function PageCrudWrapper({
           </div>
           
           {showFilters && filters.length > 0 && (
-            <div className="w-full mt-3 p-4 bg-surface-2 dark:bg-muted border dark:border-border rounded-md">
+            <div className="w-full mt-3 p-4 bg-gray-50 dark:bg-gray-800 border dark:border-gray-700 rounded-md">
               <div className="flex flex-wrap gap-4 items-end">
                 {filters.map((filter) => {
                   const filterKey = filter.name || filter.key;
@@ -613,7 +613,7 @@ export function PageCrudWrapper({
       </div>
 
       {/* Table section */}
-      <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden">
         <CrudTable
           columns={table.columns}
           actions={table.actions}

@@ -283,7 +283,7 @@ export default function Shifts() {
             <span className="font-mono text-green-600">{workingHours.toFixed(1)}h</span>
           );
         }
-        return <span className="text-muted-foreground">-</span>;
+        return <span className="text-gray-400">-</span>;
       }
     },
     {
@@ -298,7 +298,7 @@ export default function Shifts() {
       label: t('Type'),
       render: (value: boolean) => (
         <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ${value
-          ? 'bg-muted text-foreground ring-1 ring-inset ring-slate-600/20'
+          ? 'bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-600/20'
           : 'bg-yellow-50 text-yellow-700 ring-1 ring-inset ring-yellow-600/20'
           }`}>
           {value ? t('Night') : t('Day')}
@@ -397,19 +397,19 @@ export default function Shifts() {
     const isNightShift = shift.is_night_shift;
 
     return (
-      <Card key={shift.id} className="group hover:shadow-md transition-all duration-200 border border-border dark:border-border bg-card dark:bg-muted">
+      <Card key={shift.id} className="group hover:shadow-md transition-all duration-200 border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800">
         <CardHeader className="pb-4">
           <div className="flex items-start justify-between">
             <div className="flex items-center space-x-3">
-              <div className={`p-2.5 rounded-lg ${isNightShift ? 'bg-muted text-muted-foreground dark:bg-muted dark:text-muted-foreground' : 'bg-muted text-muted-foreground dark:bg-muted dark:text-muted-foreground'}`}>
+              <div className={`p-2.5 rounded-lg ${isNightShift ? 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400' : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400'}`}>
                 {isNightShift ? <Moon className="h-5 w-5" /> : <Sun className="h-5 w-5" />}
               </div>
               <div>
-                <CardTitle className="text-lg font-semibold text-foreground dark:text-white mb-2">
+                <CardTitle className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
                   {shift.name}
                 </CardTitle>
                 <div className="flex items-center space-x-2">
-                  <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${isNightShift ? 'bg-muted text-foreground ring-slate-600/20' : 'bg-yellow-50 text-yellow-700 ring-yellow-600/20'}`}>
+                  <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${isNightShift ? 'bg-slate-100 text-slate-700 ring-slate-600/20' : 'bg-yellow-50 text-yellow-700 ring-yellow-600/20'}`}>
                     {isNightShift ? t('Night Shift') : t('Day Shift')}
                   </span>
                   <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${shift.status === 'active' ? 'bg-green-50 text-green-700 ring-green-600/20' : 'bg-red-50 text-red-700 ring-red-600/20'}`}>
@@ -425,7 +425,7 @@ export default function Shifts() {
                   variant="ghost"
                   size="sm"
                   onClick={() => handleAction('view', shift)}
-                  className="h-8 w-8 p-0 text-muted-foreground"
+                  className="h-8 w-8 p-0 text-gray-500"
                   title={t('View Shift')}
                 >
                   <Eye className="h-4 w-4" />
@@ -436,7 +436,7 @@ export default function Shifts() {
                   variant="ghost"
                   size="sm"
                   onClick={() => handleAction('edit', shift)}
-                  className="h-8 w-8 p-0 text-muted-foreground"
+                  className="h-8 w-8 p-0 text-gray-500"
                   title={t('Edit Shift')}
                 >
                   <Edit className="h-4 w-4" />
@@ -447,7 +447,7 @@ export default function Shifts() {
                   variant="ghost"
                   size="sm"
                   onClick={() => handleAction('toggle-status', shift)}
-                  className="h-8 w-8 p-0 text-muted-foreground"
+                  className="h-8 w-8 p-0 text-gray-500"
                   title={shift.status === 'active' ? t('Deactivate Shift') : t('Activate Shift')}
                 >
                   <Lock className="h-4 w-4" />
@@ -458,7 +458,7 @@ export default function Shifts() {
                   variant="ghost"
                   size="sm"
                   onClick={() => handleAction('delete', shift)}
-                  className="h-8 w-8 p-0 text-muted-foreground"
+                  className="h-8 w-8 p-0 text-gray-500"
                   title={t('Delete Shift')}
                 >
                   <Trash2 className="h-4 w-4" />
@@ -471,42 +471,42 @@ export default function Shifts() {
           <div className="grid grid-cols-2 gap-6">
             <div className="space-y-4">
               <div className="flex items-start space-x-3">
-                <Clock className="h-4 w-4 text-muted-foreground mt-0.5" />
+                <Clock className="h-4 w-4 text-gray-500 mt-0.5" />
                 <div>
-                  <p className="text-sm font-semibold text-foreground dark:text-white">
+                  <p className="text-sm font-semibold text-gray-900 dark:text-white">
                     {window.appSettings.formatTime(shift.start_time)} - {window.appSettings.formatTime(shift.end_time)}
                   </p>
-                  <p className="text-xs text-muted-foreground dark:text-muted-foreground">{t('Shift Hours')}</p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">{t('Shift Hours')}</p>
                 </div>
               </div>
               <div className="flex items-start space-x-3">
-                <Calendar className="h-4 w-4 text-muted-foreground mt-0.5" />
+                <Calendar className="h-4 w-4 text-gray-500 mt-0.5" />
                 <div>
-                  <p className="text-sm font-semibold text-foreground dark:text-white">
+                  <p className="text-sm font-semibold text-gray-900 dark:text-white">
                     {workingHours.toFixed(1)} {t('hours')}
                   </p>
-                  <p className="text-xs text-muted-foreground dark:text-muted-foreground">{t('Working Time')}</p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">{t('Working Time')}</p>
                 </div>
               </div>
             </div>
             <div className="space-y-4">
               <div>
-                <p className="text-sm font-semibold text-foreground dark:text-white">
+                <p className="text-sm font-semibold text-gray-900 dark:text-white">
                   {shift.break_duration} {t('minutes')}
                 </p>
-                <p className="text-xs text-muted-foreground dark:text-muted-foreground">{t('Break Duration')}</p>
+                <p className="text-xs text-gray-500 dark:text-gray-400">{t('Break Duration')}</p>
               </div>
               <div>
-                <p className="text-sm font-semibold text-foreground dark:text-white">
+                <p className="text-sm font-semibold text-gray-900 dark:text-white">
                   {shift.grace_period} {t('minutes')}
                 </p>
-                <p className="text-xs text-muted-foreground dark:text-muted-foreground">{t('Grace Period')}</p>
+                <p className="text-xs text-gray-500 dark:text-gray-400">{t('Grace Period')}</p>
               </div>
             </div>
           </div>
           {shift.description && (
-            <div className="mt-4 pt-4 border-t border-border dark:border-border">
-              <p className="text-sm text-muted-foreground dark:text-muted-foreground leading-relaxed">{shift.description}</p>
+            <div className="mt-4 pt-4 border-t border-gray-100 dark:border-gray-700">
+              <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">{shift.description}</p>
             </div>
           )}
         </CardContent>
@@ -525,27 +525,27 @@ export default function Shifts() {
     >
         {/* Summary Cards */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
-          <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
-            <div className="absolute top-0 right-0 w-24 h-24 bg-muted dark:bg-muted/40 rounded-bl-full" />
+          <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+            <div className="absolute top-0 right-0 w-24 h-24 bg-gray-100 dark:bg-gray-700/40 rounded-bl-full" />
             <div className="relative flex items-start justify-between">
               <div>
-                <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Total Shifts')}</p>
-                <p className="text-2xl font-bold text-foreground dark:text-white">{stats?.total || 0}</p>
+                <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Total Shifts')}</p>
+                <p className="text-2xl font-bold text-gray-900 dark:text-white">{stats?.total || 0}</p>
                 <div className="flex items-center gap-1.5 mt-2">
-                  <span className="text-xs text-muted-foreground dark:text-muted-foreground font-medium">{t('All shifts')}</span>
+                  <span className="text-xs text-gray-500 dark:text-gray-400 font-medium">{t('All shifts')}</span>
                 </div>
               </div>
-              <div className="relative z-10 p-3 bg-muted dark:bg-muted rounded-xl">
-                <Users className="h-7 w-7 text-muted-foreground dark:text-muted-foreground" />
+              <div className="relative z-10 p-3 bg-gray-100 dark:bg-gray-700 rounded-xl">
+                <Users className="h-7 w-7 text-gray-600 dark:text-gray-400" />
               </div>
             </div>
           </div>
-          <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+          <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
             <div className="absolute top-0 right-0 w-24 h-24 bg-green-50 dark:bg-green-900/20 rounded-bl-full" />
             <div className="relative flex items-start justify-between">
               <div>
-                <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Active Shifts')}</p>
-                <p className="text-2xl font-bold text-foreground dark:text-white">{stats?.active || 0}</p>
+                <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Active Shifts')}</p>
+                <p className="text-2xl font-bold text-gray-900 dark:text-white">{stats?.active || 0}</p>
                 <div className="flex items-center gap-1.5 mt-2">
                   <span className="text-xs text-green-600 dark:text-green-400 font-medium">{t('Currently active')}</span>
                 </div>
@@ -555,27 +555,27 @@ export default function Shifts() {
               </div>
             </div>
           </div>
-          <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
-            <div className="absolute top-0 right-0 w-24 h-24 bg-muted dark:bg-muted/40 rounded-bl-full" />
+          <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+            <div className="absolute top-0 right-0 w-24 h-24 bg-slate-100 dark:bg-slate-700/40 rounded-bl-full" />
             <div className="relative flex items-start justify-between">
               <div>
-                <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Night Shifts')}</p>
-                <p className="text-2xl font-bold text-foreground dark:text-white">{stats?.night || 0}</p>
+                <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Night Shifts')}</p>
+                <p className="text-2xl font-bold text-gray-900 dark:text-white">{stats?.night || 0}</p>
                 <div className="flex items-center gap-1.5 mt-2">
-                  <span className="text-xs text-muted-foreground dark:text-muted-foreground font-medium">{t('Night schedule')}</span>
+                  <span className="text-xs text-slate-600 dark:text-slate-400 font-medium">{t('Night schedule')}</span>
                 </div>
               </div>
-              <div className="relative z-10 p-3 bg-muted dark:bg-muted rounded-xl">
-                <Moon className="h-7 w-7 text-muted-foreground dark:text-muted-foreground" />
+              <div className="relative z-10 p-3 bg-slate-100 dark:bg-slate-800 rounded-xl">
+                <Moon className="h-7 w-7 text-slate-600 dark:text-slate-400" />
               </div>
             </div>
           </div>
-          <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+          <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
             <div className="absolute top-0 right-0 w-24 h-24 bg-blue-50 dark:bg-blue-900/20 rounded-bl-full" />
             <div className="relative flex items-start justify-between">
               <div>
-                <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Day Shifts')}</p>
-                <p className="text-2xl font-bold text-foreground dark:text-white">{stats?.day || 0}</p>
+                <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Day Shifts')}</p>
+                <p className="text-2xl font-bold text-gray-900 dark:text-white">{stats?.day || 0}</p>
                 <div className="flex items-center gap-1.5 mt-2">
                   <span className="text-xs text-blue-600 dark:text-blue-400 font-medium">{t('Day schedule')}</span>
                 </div>
@@ -587,7 +587,7 @@ export default function Shifts() {
           </div>
         </div>
       {/* Search and filters section */}
-      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -621,17 +621,17 @@ export default function Shifts() {
           {shifts?.data?.map((shift: any) => renderShiftCard(shift))}
         </div>
         {shifts?.data?.length === 0 && (
-          <div className="flex flex-col items-center justify-center py-16 bg-card dark:bg-card rounded-xl border border-dashed border-border dark:border-border">
-            <div className="p-4 rounded-full bg-muted dark:bg-muted mb-4">
-              <CalendarX className="h-8 w-8 text-muted-foreground dark:text-muted-foreground" />
+          <div className="flex flex-col items-center justify-center py-16 bg-white dark:bg-gray-900 rounded-xl border border-dashed border-gray-200 dark:border-gray-700">
+            <div className="p-4 rounded-full bg-gray-100 dark:bg-gray-800 mb-4">
+              <CalendarX className="h-8 w-8 text-gray-400 dark:text-gray-500" />
             </div>
-            <p className="text-sm font-semibold text-foreground dark:text-white">{t('No shifts found')}</p>
-            <p className="text-xs text-muted-foreground dark:text-muted-foreground mt-1">{t('Try adjusting your filters or search term')}</p>
+            <p className="text-sm font-semibold text-gray-900 dark:text-white">{t('No shifts found')}</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{t('Try adjusting your filters or search term')}</p>
           </div>
         )}
 
         {/* Pagination */}
-        <div className="bg-card dark:bg-card rounded-lg shadow border border-border dark:border-border overflow-hidden">
+        <div className="bg-white dark:bg-gray-900 rounded-lg shadow border border-gray-200 dark:border-gray-700 overflow-hidden">
           <Pagination
             from={shifts?.from || 0}
             to={shifts?.to || 0}

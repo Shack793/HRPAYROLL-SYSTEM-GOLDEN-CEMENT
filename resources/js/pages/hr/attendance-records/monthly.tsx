@@ -12,7 +12,6 @@ import { ImportModal } from '@/components/ImportModal';
 import { toast } from '@/components/custom-toast';
 import { SearchAndFilterBar } from '@/components/ui/search-and-filter-bar';
 import { Pagination } from '@/components/ui/pagination';
-import AvatarImg from '@/components/avatar-img';
 import {
     Table,
     TableBody,
@@ -209,7 +208,7 @@ export default function MonthlyAttendance() {
         if (day.status === 'day_off') {
             return (
                 <div className="flex flex-col items-center justify-center h-8">
-                    <span className="text-muted-foreground dark:text-muted-foreground text-base leading-none">⊘</span>
+                    <span className="text-gray-400 dark:text-gray-500 text-base leading-none">⊘</span>
                 </div>
             );
         }
@@ -220,32 +219,32 @@ export default function MonthlyAttendance() {
             half_day: { icon: '½', className: 'text-yellow-500 dark:text-yellow-400 font-bold text-base', title: t('Half Day') },
             on_leave: { icon: '🚩', className: 'text-blue-500 dark:text-blue-400 text-base', title: day.leave_type_name ? `${day.is_paid_leave ? t('Paid Leave') : t('Unpaid Leave')} - ${day.leave_type_name}` : t('On Leave') },
             holiday: { icon: '⭐', className: 'text-purple-500 dark:text-purple-400 text-base', title: t('Holiday') },
-            not_added: { icon: <CircleDashed className="w-3.5 h-3.5 text-muted-foreground dark:text-muted-foreground" />, className: '', title: t('Attendance Not Added') },
+            not_added: { icon: <CircleDashed className="w-3.5 h-3.5 text-gray-400 dark:text-gray-500" />, className: '', title: t('Attendance Not Added') },
         };
 
-        const cfg = statusMap[day.status] ?? { icon: '-', className: 'text-muted-foreground text-base', title: day.status };
+        const cfg = statusMap[day.status] ?? { icon: '-', className: 'text-gray-400 text-base', title: day.status };
         const canEdit = hasPermission(permissions, 'edit-attendance-records') && day.id;
 
         const tooltipContent = (
             <div className="space-y-1 text-xs min-w-[140px]">
-                <div><span className="text-muted-foreground">{t('Date')}:</span> <span className="font-medium text-foreground dark:text-foreground">{day.date}</span></div>
+                <div><span className="text-gray-400">{t('Date')}:</span> <span className="font-medium text-gray-900 dark:text-gray-100">{day.date}</span></div>
                 <div>
-                    <span className="text-muted-foreground">{t('Status')}:</span>{' '}
+                    <span className="text-gray-400">{t('Status')}:</span>{' '}
                     <span className={`font-semibold ${
                         day.status === 'present' ? 'text-green-600' :
                         day.status === 'absent' ? 'text-red-600' :
                         day.status === 'half_day' ? 'text-yellow-600' :
                         day.status === 'on_leave' ? 'text-blue-600' :
-                        day.status === 'holiday' ? 'text-purple-600' : 'text-muted-foreground'
+                        day.status === 'holiday' ? 'text-purple-600' : 'text-gray-600'
                     }`}>{cfg.title}</span>
                     {day.is_late && <span className="text-orange-500 font-medium"> - {t('Late')}</span>}
                     {day.is_early_departure && <span className="text-red-500 font-medium"> - {t('Early Departure')}</span>}
                 </div>
-                {day.clock_in && <div><span className="text-muted-foreground">{t('Clock In')}:</span> <span className="font-medium text-foreground dark:text-foreground">{day.clock_in}</span></div>}
-                {day.clock_out && <div><span className="text-muted-foreground">{t('Clock Out')}:</span> <span className="font-medium text-foreground dark:text-foreground">{day.clock_out}</span></div>}
-                {day.total_hours > 0 && <div><span className="text-muted-foreground">{t('Total Hours')}:</span> <span className="font-medium text-foreground dark:text-foreground">{Number(day.total_hours).toFixed(2)}h</span></div>}
-                {day.overtime_hours > 0 && <div><span className="text-muted-foreground">{t('Overtime')}:</span> <span className="font-medium text-blue-600">{Number(day.overtime_hours).toFixed(2)}h</span></div>}
-                {canEdit && <div className="pt-1 border-t border-border dark:border-border text-center text-muted-foreground cursor-pointer">{t('Click to edit')}</div>}
+                {day.clock_in && <div><span className="text-gray-400">{t('Clock In')}:</span> <span className="font-medium text-gray-900 dark:text-gray-100">{day.clock_in}</span></div>}
+                {day.clock_out && <div><span className="text-gray-400">{t('Clock Out')}:</span> <span className="font-medium text-gray-900 dark:text-gray-100">{day.clock_out}</span></div>}
+                {day.total_hours > 0 && <div><span className="text-gray-400">{t('Total Hours')}:</span> <span className="font-medium text-gray-900 dark:text-gray-100">{Number(day.total_hours).toFixed(2)}h</span></div>}
+                {day.overtime_hours > 0 && <div><span className="text-gray-400">{t('Overtime')}:</span> <span className="font-medium text-blue-600">{Number(day.overtime_hours).toFixed(2)}h</span></div>}
+                {canEdit && <div className="pt-1 border-t border-gray-200 dark:border-gray-600 text-center text-gray-400 cursor-pointer">{t('Click to edit')}</div>}
             </div>
         );
 
@@ -263,7 +262,7 @@ export default function MonthlyAttendance() {
                         )}
                     </div>
                 </TooltipTrigger>
-                <TooltipContent side="top" className="bg-card dark:bg-muted text-foreground dark:text-foreground border border-border dark:border-border shadow-lg" arrowClassName="bg-card dark:bg-muted fill-white dark:fill-gray-800 border-border">{tooltipContent}</TooltipContent>
+                <TooltipContent side="top" className="bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 border border-gray-200 dark:border-gray-700 shadow-lg" arrowClassName="bg-white dark:bg-gray-800 fill-white dark:fill-gray-800 border-gray-200">{tooltipContent}</TooltipContent>
             </Tooltip>
         );
     };
@@ -287,7 +286,7 @@ export default function MonthlyAttendance() {
             noPadding
         >
             {/* Filters */}
-            <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
+            <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
                 <SearchAndFilterBar
                     searchTerm=""
                     onSearchChange={() => { }}
@@ -335,16 +334,16 @@ export default function MonthlyAttendance() {
             </div>
 
             {/* Legend */}
-            <div className="bg-card dark:bg-card rounded-lg shadow mb-4 px-4 py-3 border border-border dark:border-border">
-                <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground dark:text-muted-foreground">
+            <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 px-4 py-3 border border-gray-100 dark:border-gray-800">
+                <div className="flex flex-wrap items-center gap-4 text-xs text-gray-600 dark:text-gray-400">
                     <span className="flex items-center gap-1.5"><span className="text-green-600 font-bold text-sm">✓</span> {t('Present')}</span>
                     <span className="flex items-center gap-1.5"><span className="text-red-500 font-bold text-sm">✕</span> {t('Absent')}</span>
                     <span className="flex items-center gap-1.5"><span className="text-yellow-500 font-bold text-sm">½</span> {t('Half Day')}</span>
                     <span className="flex items-center gap-1.5"><span className="text-blue-500 text-sm">🚩</span> {t('On Leave')}</span>
                     <span className="flex items-center gap-1.5"><span className="text-purple-500 text-sm">⭐</span> {t('Holiday')}</span>
-                    <span className="flex items-center gap-1.5"><span className="text-muted-foreground text-base">⊘</span> {t('Day Off')}</span>
+                    <span className="flex items-center gap-1.5"><span className="text-gray-400 text-base">⊘</span> {t('Day Off')}</span>
                     <span className="flex items-center gap-1.5"><span className="text-gray-300 text-sm">-</span> {t('Future')}</span>
-                    <span className="flex items-center gap-1.5"><CircleDashed className="w-3 h-3 text-muted-foreground" /> {t('Attendance Not Added')}</span>
+                    <span className="flex items-center gap-1.5"><CircleDashed className="w-3 h-3 text-gray-400" /> {t('Attendance Not Added')}</span>
                     <span className="flex items-center gap-1.5"><AlarmClock className="w-3 h-3 text-orange-500" /> {t('Late')}</span>
                     <span className="flex items-center gap-1.5"><ArrowLeftFromLine className="w-3 h-3 text-red-400" /> {t('Early Departure')}</span>
                     <span className="flex items-center gap-1.5"><Timer className="w-3 h-3 text-blue-500" /> {t('Overtime')}</span>
@@ -352,37 +351,37 @@ export default function MonthlyAttendance() {
             </div>
 
             {/* Monthly Grid Table */}
-            <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden">
+            <div className="bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden">
                 <Table>
                     <TableHeader>
                         {/* Month name row */}
-                        <TableRow className="bg-surface-2 dark:bg-muted">
-                            <TableHead className="sticky left-0 z-10 bg-surface-2 dark:bg-muted min-w-[170px] w-[170px] border-r border-border dark:border-border" />
-                            <TableHead colSpan={(dayHeaders || []).length} className="text-center py-2 text-sm font-semibold text-foreground dark:text-foreground">
+                        <TableRow className="bg-gray-50 dark:bg-gray-800">
+                            <TableHead className="sticky left-0 z-10 bg-gray-50 dark:bg-gray-800 min-w-[170px] w-[170px] border-r border-gray-200 dark:border-gray-700" />
+                            <TableHead colSpan={(dayHeaders || []).length} className="text-center py-2 text-sm font-semibold text-gray-700 dark:text-gray-300">
                                 {monthName} {selectedYear}
                             </TableHead>
-                            <TableHead className="w-6 min-w-[24px] bg-surface-2 dark:bg-muted p-0" />
-                            <TableHead className="sticky right-0 z-10 bg-surface-2 dark:bg-muted min-w-[60px] w-[60px] border-l border-border dark:border-border" />
+                            <TableHead className="w-6 min-w-[24px] bg-gray-50 dark:bg-gray-800 p-0" />
+                            <TableHead className="sticky right-0 z-10 bg-gray-50 dark:bg-gray-800 min-w-[60px] w-[60px] border-l border-gray-200 dark:border-gray-700" />
                         </TableRow>
                         {/* Day numbers row */}
-                        <TableRow className="bg-surface-2 dark:bg-muted border-b border-border dark:border-border">
-                            <TableHead className="sticky left-0 z-10 bg-surface-2 dark:bg-muted text-left px-3 py-3 font-semibold text-foreground dark:text-foreground min-w-[170px] w-[170px] border-r border-border dark:border-border">
+                        <TableRow className="bg-gray-50 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
+                            <TableHead className="sticky left-0 z-10 bg-gray-50 dark:bg-gray-800 text-left px-3 py-3 font-semibold text-gray-700 dark:text-gray-300 min-w-[170px] w-[170px] border-r border-gray-200 dark:border-gray-700">
                                 {t('Employee')}
                             </TableHead>
                             {(dayHeaders || []).map((header: any) => (
                                 <TableHead
                                     key={header.day}
                                     className={`text-center px-1 py-2 font-medium min-w-[38px] w-[38px] ${header.is_weekend
-                                        ? 'text-muted-foreground dark:text-muted-foreground bg-muted dark:bg-muted/50'
-                                        : 'text-muted-foreground dark:text-muted-foreground'
+                                        ? 'text-gray-400 dark:text-gray-500 bg-gray-100 dark:bg-gray-700/50'
+                                        : 'text-gray-600 dark:text-gray-400'
                                         }`}
                                 >
                                     <div className="text-sm font-semibold">{header.day}</div>
-                                    <div className="text-xs text-muted-foreground">{header.day_name}</div>
+                                    <div className="text-xs text-gray-400">{header.day_name}</div>
                                 </TableHead>
                             ))}
-                            <TableHead className="w-6 min-w-[24px] bg-surface-2 dark:bg-muted p-0" />
-                            <TableHead className="sticky right-0 z-10 bg-surface-2 dark:bg-muted text-center px-2 py-3 font-semibold text-foreground dark:text-foreground min-w-[60px] w-[60px] border-l border-border dark:border-border">
+                            <TableHead className="w-6 min-w-[24px] bg-gray-50 dark:bg-gray-800 p-0" />
+                            <TableHead className="sticky right-0 z-10 bg-gray-50 dark:bg-gray-800 text-center px-2 py-3 font-semibold text-gray-700 dark:text-gray-300 min-w-[60px] w-[60px] border-l border-gray-200 dark:border-gray-700">
                                 {t('Total')}
                             </TableHead>
                         </TableRow>
@@ -391,7 +390,7 @@ export default function MonthlyAttendance() {
                     <TableBody>
                         {(employeeRows?.data || []).length === 0 ? (
                             <TableRow>
-                                <TableCell colSpan={(dayHeaders?.length || 0) + 3} className="text-center py-16 text-muted-foreground dark:text-muted-foreground">
+                                <TableCell colSpan={(dayHeaders?.length || 0) + 3} className="text-center py-16 text-gray-400 dark:text-gray-500">
                                     {t('No employees found.')}
                                 </TableCell>
                             </TableRow>
@@ -399,22 +398,22 @@ export default function MonthlyAttendance() {
                             (employeeRows?.data || []).map((emp: any, idx: number) => (
                                 <TableRow
                                     key={emp.id}
-                                    className={`border-b border-border dark:border-border hover:bg-surface-2 dark:hover:bg-muted/50 transition-colors ${idx % 2 !== 0 ? 'bg-surface-2/30 dark:bg-muted/20' : ''
+                                    className={`border-b border-gray-100 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors ${idx % 2 !== 0 ? 'bg-gray-50/30 dark:bg-gray-800/20' : ''
                                         }`}
                                 >
                                     {/* Employee info */}
-                                    <TableCell className="sticky left-0 z-10 bg-card dark:bg-card px-3 py-2 border-r border-border dark:border-border min-w-[170px] w-[170px]">
+                                    <TableCell className="sticky left-0 z-10 bg-white dark:bg-gray-900 px-3 py-2 border-r border-gray-100 dark:border-gray-800 min-w-[170px] w-[170px]">
                                         <div className="flex items-center gap-3">
                                             <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-primary font-semibold text-sm overflow-hidden shrink-0">
                                                 {emp.avatar
-                                                    ? <AvatarImg src={emp.avatar} alt={emp.name} className="h-full w-full object-cover rounded-full" />
+                                                    ? <img src={emp.avatar} alt={emp.name} className="h-full w-full object-cover rounded-full" />
                                                     : getInitials(emp.name || '')
                                                 }
                                             </div>
                                             <div className="min-w-0">
-                                                <div className="font-medium text-foreground dark:text-foreground text-sm truncate">{emp.name}</div>
+                                                <div className="font-medium text-gray-900 dark:text-gray-100 text-sm truncate">{emp.name}</div>
                                                 {emp.designation && (
-                                                    <div className="text-xs text-muted-foreground dark:text-muted-foreground truncate">{emp.designation}</div>
+                                                    <div className="text-xs text-gray-500 dark:text-gray-400 truncate">{emp.designation}</div>
                                                 )}
                                             </div>
                                         </div>
@@ -424,7 +423,7 @@ export default function MonthlyAttendance() {
                                     {(emp.days || []).map((day: any, dIdx: number) => (
                                         <TableCell
                                             key={dIdx}
-                                            className={`text-center px-0 py-1 cursor-pointer ${day.is_weekend ? 'bg-surface-2 dark:bg-muted/30' : ''
+                                            className={`text-center px-0 py-1 cursor-pointer ${day.is_weekend ? 'bg-gray-50 dark:bg-gray-800/30' : ''
                                                 }`}
                                             onClick={() => hasPermission(permissions, 'edit-attendance-records') && day.id && handleEditCell(day, emp)}
                                         >
@@ -433,11 +432,11 @@ export default function MonthlyAttendance() {
                                     ))}
 
                                     {/* Total */}
-                                    <TableCell className="w-6 min-w-[24px] p-0 bg-card dark:bg-card" />
-                                    <TableCell className="sticky right-0 z-10 bg-card dark:bg-card text-center px-2 py-2 border-l border-border dark:border-border min-w-[60px] w-[60px]">
-                                        <span className="text-sm font-semibold text-foreground dark:text-foreground">
+                                    <TableCell className="w-6 min-w-[24px] p-0 bg-white dark:bg-gray-900" />
+                                    <TableCell className="sticky right-0 z-10 bg-white dark:bg-gray-900 text-center px-2 py-2 border-l border-gray-100 dark:border-gray-800 min-w-[60px] w-[60px]">
+                                        <span className="text-sm font-semibold text-gray-700 dark:text-gray-300">
                                             {emp.present_days}
-                                            <span className="text-muted-foreground dark:text-muted-foreground font-normal">/{emp.total_working_days}</span>
+                                            <span className="text-gray-400 dark:text-gray-500 font-normal">/{emp.total_working_days}</span>
                                         </span>
                                     </TableCell>
                                 </TableRow>
@@ -446,7 +445,7 @@ export default function MonthlyAttendance() {
                     </TableBody>
                 </Table>
                 {/* Pagination */}
-                <div className="bg-card dark:bg-card rounded-lg shadow mt-4 overflow-hidden">
+                <div className="bg-white dark:bg-gray-900 rounded-lg shadow mt-4 overflow-hidden">
                     <Pagination
                         from={employeeRows?.from || 0}
                         to={employeeRows?.to || 0}

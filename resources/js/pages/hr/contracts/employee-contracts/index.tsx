@@ -42,7 +42,6 @@ import {
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { useInitials } from '@/hooks/use-initials';
-import AvatarImg from '@/components/avatar-img';
 
 export default function EmployeeContracts() {
   const { t } = useTranslation();
@@ -268,14 +267,14 @@ export default function EmployeeContracts() {
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'Draft': return 'bg-surface-2 text-muted-foreground ring-gray-500/10';
+      case 'Draft': return 'bg-gray-50 text-gray-600 ring-gray-500/10';
       case 'Pending Approval': return 'bg-yellow-50 text-yellow-800 ring-yellow-600/20';
       case 'Active': return 'bg-green-50 text-green-700 ring-green-600/20';
       case 'Expired': return 'bg-red-50 text-red-700 ring-red-600/10';
       case 'Terminated': return 'bg-red-50 text-red-700 ring-red-600/10';
       case 'Renewed': return 'bg-blue-50 text-blue-700 ring-blue-600/20';
       case 'Near Expire': return 'bg-orange-50 text-orange-700 ring-orange-600/20';
-      default: return 'bg-surface-2 text-muted-foreground ring-gray-500/10';
+      default: return 'bg-gray-50 text-gray-600 ring-gray-500/10';
     }
   };
 
@@ -289,7 +288,7 @@ export default function EmployeeContracts() {
   };
 
   const getContractProgress = (startDate: string, endDate: string | null) => {
-    if (!startDate || !endDate) return { percentage: 0, color: 'bg-border' };
+    if (!startDate || !endDate) return { percentage: 0, color: 'bg-gray-300' };
 
     const start = new Date(startDate).getTime();
     const end = new Date(endDate).getTime();
@@ -297,7 +296,7 @@ export default function EmployeeContracts() {
     const total = end - start;
     const elapsed = now - start;
 
-    if (total <= 0) return { percentage: 100, color: 'bg-muted-foreground/40' };
+    if (total <= 0) return { percentage: 100, color: 'bg-gray-400' };
 
     let percentage = (elapsed / total) * 100;
     percentage = Math.max(0, Math.min(100, percentage));
@@ -335,7 +334,7 @@ export default function EmployeeContracts() {
       label: t('Contract Number'),
       sortable: true,
       render: (value: string) => (
-        <span className="font-mono text-sm font-semibold text-foreground">{value}</span>
+        <span className="font-mono text-sm font-semibold text-gray-900">{value}</span>
       )
     },
     {
@@ -343,8 +342,8 @@ export default function EmployeeContracts() {
       label: t('Contract Name'),
       render: (_: any, row: any) => (
         <div>
-          <div className="font-medium text-sm text-foreground">{row.contract_type?.name || '-'}</div>
-          {/* <div className="text-xs text-muted-foreground">{row.contract_number}</div> */}
+          <div className="font-medium text-sm text-gray-900">{row.contract_type?.name || '-'}</div>
+          {/* <div className="text-xs text-gray-500">{row.contract_number}</div> */}
         </div>
       )
     },
@@ -355,7 +354,7 @@ export default function EmployeeContracts() {
         <div className="flex items-center gap-2">
           <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-white overflow-hidden shrink-0 text-xs font-bold">
             {row.employee?.avatar ? (
-              <AvatarImg src={row.employee.avatar} alt={row.employee?.name} className="h-full w-full object-cover" />
+              <img src={row.employee.avatar} alt={row.employee?.name} className="h-full w-full object-cover" />
             ) : (
               getInitials(row.employee?.name || '')
             )}
@@ -390,12 +389,12 @@ export default function EmployeeContracts() {
         const progress = getContractProgress(row.start_date, row.end_date);
         return (
           <div className="min-w-[180px]">
-            <div className="text-xs text-foreground font-semibold mb-0.5">{getDurationLabel(row.start_date, row.end_date)}</div>
-            <div className="text-[11px] text-muted-foreground mb-1.5">
+            <div className="text-xs text-gray-900 font-semibold mb-0.5">{getDurationLabel(row.start_date, row.end_date)}</div>
+            <div className="text-[11px] text-gray-500 mb-1.5">
               {formatDateShort(row.start_date)} — {row.end_date ? formatDateShort(row.end_date) : t('Permanent')}
             </div>
             {row.end_date && (
-              <div className="h-1.5 w-full bg-muted rounded-full overflow-hidden">
+              <div className="h-1.5 w-full bg-gray-100 rounded-full overflow-hidden">
                 <div
                   className={`h-full rounded-full transition-all ${progress.color}`}
                   style={{ width: `${progress.percentage}%` }}
@@ -410,7 +409,7 @@ export default function EmployeeContracts() {
       key: 'basic_salary',
       label: t('Contract Amount'),
       render: (value: number) => (
-        <span className="text-sm font-semibold text-foreground font-mono">
+        <span className="text-sm font-semibold text-gray-900 font-mono">
           {window.appSettings?.formatCurrency(value) || '-'}
         </span>
       )
@@ -431,32 +430,32 @@ export default function EmployeeContracts() {
           <div className="flex justify-end">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-muted-foreground hover:text-muted-foreground">
+                <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-gray-400 hover:text-gray-600">
                   <MoreHorizontal className="h-4 w-4" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-48">
                 {canView && (
                   <DropdownMenuItem onClick={() => handleAction('view', row)}>
-                    <Eye className="h-4 w-4 mr-2 text-muted-foreground" />
+                    <Eye className="h-4 w-4 mr-2 text-gray-500" />
                     <span>{t('View')}</span>
                   </DropdownMenuItem>
                 )}
                 {canEdit && (
                   <DropdownMenuItem onClick={() => handleAction('edit', row)}>
-                    <Edit className="h-4 w-4 mr-2 text-muted-foreground" />
+                    <Edit className="h-4 w-4 mr-2 text-gray-500" />
                     <span>{t('Edit')}</span>
                   </DropdownMenuItem>
                 )}
                 {canUpdateStatus && (
                   <DropdownMenuItem onClick={() => handleAction('update-status', row)}>
-                    <RefreshCw className="h-4 w-4 mr-2 text-muted-foreground" />
+                    <RefreshCw className="h-4 w-4 mr-2 text-gray-500" />
                     <span>{t('Update Status')}</span>
                   </DropdownMenuItem>
                 )}
                 {canDelete && (
                   <DropdownMenuItem onClick={() => handleAction('delete', row)} className="text-red-600">
-                    <Trash2 className="h-4 w-4 mr-2 text-muted-foreground" />
+                    <Trash2 className="h-4 w-4 mr-2 text-gray-500" />
                     <span>{t('Delete')}</span>
                   </DropdownMenuItem>
                 )}
@@ -522,12 +521,12 @@ export default function EmployeeContracts() {
       {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
         {/* Active Contracts */}
-        <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+        <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
           <div className="absolute top-0 right-0 w-24 h-24 bg-green-50 dark:bg-green-900/20 rounded-bl-full" />
           <div className="relative flex items-start justify-between">
             <div>
-              <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Active Contract')}</p>
-              <p className="text-2xl font-bold text-foreground dark:text-white">{stats?.active ?? 0}</p>
+              <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Active Contract')}</p>
+              <p className="text-2xl font-bold text-gray-900 dark:text-white">{stats?.active ?? 0}</p>
               <div className="flex items-center gap-1.5 mt-2">
                 <span className="inline-block w-2 h-2 rounded-full bg-green-500"></span>
                 <span className="text-xs text-green-600 dark:text-green-400 font-medium">{t('Currently running')}</span>
@@ -540,12 +539,12 @@ export default function EmployeeContracts() {
         </div>
 
         {/* Near Expiry */}
-        <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+        <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
           <div className="absolute top-0 right-0 w-24 h-24 bg-orange-50 dark:bg-orange-900/20 rounded-bl-full" />
           <div className="relative flex items-start justify-between">
             <div>
-              <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Contract Near Expire')}</p>
-              <p className="text-2xl font-bold text-foreground dark:text-white">{stats?.near_expiry ?? 0}</p>
+              <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Contract Near Expire')}</p>
+              <p className="text-2xl font-bold text-gray-900 dark:text-white">{stats?.near_expiry ?? 0}</p>
               <div className="flex items-center gap-1.5 mt-2">
                 <span className="inline-block w-2 h-2 rounded-full bg-orange-500"></span>
                 <span className="text-xs text-orange-600 dark:text-orange-400 font-medium">{t('Expiring within 30 days')}</span>
@@ -558,26 +557,26 @@ export default function EmployeeContracts() {
         </div>
 
         {/* Draft Contracts */}
-        <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
-          <div className="absolute top-0 right-0 w-24 h-24 bg-muted dark:bg-muted/40 rounded-bl-full" />
+        <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+          <div className="absolute top-0 right-0 w-24 h-24 bg-gray-100 dark:bg-gray-700/40 rounded-bl-full" />
           <div className="relative flex items-start justify-between">
             <div>
-              <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Draft Contract')}</p>
-              <p className="text-2xl font-bold text-foreground dark:text-white">{stats?.draft ?? 0}</p>
+              <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Draft Contract')}</p>
+              <p className="text-2xl font-bold text-gray-900 dark:text-white">{stats?.draft ?? 0}</p>
               <div className="flex items-center gap-1.5 mt-2">
-                <span className="inline-block w-2 h-2 rounded-full bg-muted-foreground/40"></span>
-                <span className="text-xs text-muted-foreground dark:text-muted-foreground font-medium">{t('Pending approval')}</span>
+                <span className="inline-block w-2 h-2 rounded-full bg-gray-400"></span>
+                <span className="text-xs text-gray-500 dark:text-gray-400 font-medium">{t('Pending approval')}</span>
               </div>
             </div>
-            <div className="relative z-10 p-3 bg-muted dark:bg-muted rounded-xl">
-              <FileText className="h-7 w-7 text-muted-foreground dark:text-muted-foreground" />
+            <div className="relative z-10 p-3 bg-gray-100 dark:bg-gray-700 rounded-xl">
+              <FileText className="h-7 w-7 text-gray-600 dark:text-gray-400" />
             </div>
           </div>
         </div>
       </div>
 
       {/* Search and Filters */}
-      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -614,7 +613,7 @@ export default function EmployeeContracts() {
       </div>
 
       {/* Table */}
-      <div className="bg-card dark:bg-card rounded-lg border border-border dark:border-border overflow-hidden">
+      <div className="bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
         <CrudTable
           columns={columns}
           actions={[]}

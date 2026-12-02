@@ -218,7 +218,7 @@ export default function JobPostings() {
     const days = Math.ceil((new Date(deadline).getTime() - Date.now()) / 86400000);
     if (days < 0)  return 'text-red-500';
     if (days <= 7) return 'text-orange-500';
-    return 'text-muted-foreground';
+    return 'text-gray-500';
   };
 
   const columns = [
@@ -287,7 +287,7 @@ export default function JobPostings() {
         <span className="inline-flex items-center rounded-md bg-purple-50 dark:bg-purple-900/20 px-2 py-0.5 text-xs font-medium text-purple-700 dark:text-purple-400 ring-1 ring-inset ring-purple-700/10 dark:ring-purple-400/20">
           {row.job_type.name}
         </span>
-      ) : <span className="text-muted-foreground">—</span>
+      ) : <span className="text-gray-400">—</span>
     },
     // {
     //   key: 'is_published',
@@ -390,7 +390,7 @@ export default function JobPostings() {
       breadcrumbs={breadcrumbs}
       noPadding
     >
-      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -424,7 +424,7 @@ export default function JobPostings() {
         />
       </div>
 
-      <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden">
         <CrudTable
           columns={columns}
           actions={actions}

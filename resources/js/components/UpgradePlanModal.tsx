@@ -86,16 +86,16 @@ export function UpgradePlanModal({
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-hidden flex flex-col">
         <DialogHeader>
-          <DialogTitle className="text-lg font-semibold text-foreground">{t("Upgrade Plan for Company")}</DialogTitle>
-          <DialogDescription className="text-sm text-muted-foreground">
+          <DialogTitle className="text-lg font-semibold text-gray-900">{t("Upgrade Plan for Company")}</DialogTitle>
+          <DialogDescription className="text-sm text-gray-600">
             {t("Select a new plan for this company")}
           </DialogDescription>
         </DialogHeader>
 
         {/* Billing Period Toggle */}
-        <div className="flex items-center justify-center gap-3 py-2 px-4 bg-surface-2 rounded-lg">
+        <div className="flex items-center justify-center gap-3 py-2 px-4 bg-gray-50 rounded-lg">
           <span className={`text-sm font-medium transition-colors ${
-            !isYearly ? 'text-primary' : 'text-muted-foreground'
+            !isYearly ? 'text-primary' : 'text-gray-600'
           }`}>
             {t('Monthly')}
           </span>
@@ -105,7 +105,7 @@ export function UpgradePlanModal({
             className="data-[state=checked]:bg-primary"
           />
           <span className={`text-sm font-medium transition-colors ${
-            isYearly ? 'text-primary' : 'text-muted-foreground'
+            isYearly ? 'text-primary' : 'text-gray-600'
           }`}>
             {t('Yearly')}
           </span>
@@ -128,7 +128,7 @@ export function UpgradePlanModal({
                 className={`relative rounded-lg border-2 p-3 cursor-pointer transition-all ${
                   selectedPlanId === plan.id
                     ? 'border-primary bg-primary/5'
-                    : 'border-border hover:border-border bg-card'
+                    : 'border-gray-200 hover:border-gray-300 bg-white'
                 }`}
                 onClick={() => setSelectedPlanId(plan.id)}
               >
@@ -147,7 +147,7 @@ export function UpgradePlanModal({
                     {/* Plan Header */}
                     <div className="flex items-center justify-between mb-1">
                       <div className="flex items-center gap-2">
-                        <h3 className="text-base font-semibold text-foreground leading-tight">{plan.name}</h3>
+                        <h3 className="text-base font-semibold text-gray-900 leading-tight">{plan.name}</h3>
                         {plan.is_current && (
                           <Badge variant="secondary" className="text-xs font-medium bg-blue-100 text-blue-700 border-0 py-0 px-2 leading-tight">
                             {t("Current")}
@@ -158,16 +158,16 @@ export function UpgradePlanModal({
 
                     {/* Price */}
                     <div className="flex items-baseline gap-1 mb-1">
-                      <CreditCard className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
-                      <span className="text-base font-bold text-foreground leading-tight font-mono">
+                      <CreditCard className="h-3.5 w-3.5 text-gray-400 flex-shrink-0" />
+                      <span className="text-base font-bold text-gray-900 leading-tight font-mono">
                         {window.appSettings?.formatCurrency(plan.price) || `$${plan.price}`}
                       </span>
-                      <span className="text-sm text-muted-foreground leading-tight">/ {plan.duration.toLowerCase()}</span>
+                      <span className="text-sm text-gray-600 leading-tight">/ {plan.duration.toLowerCase()}</span>
                     </div>
 
                     {/* Description */}
                     {plan.description && (
-                      <p className="text-sm text-muted-foreground mb-1.5 leading-snug">{plan.description}</p>
+                      <p className="text-sm text-gray-600 mb-1.5 leading-snug">{plan.description}</p>
                     )}
 
                     {/* Feature Tags */}
@@ -177,7 +177,7 @@ export function UpgradePlanModal({
                           <Badge
                             key={`${plan.id}-${index}`}
                             variant="outline"
-                            className="text-xs font-normal bg-surface-2 text-foreground border-border py-0.5 px-2 leading-tight"
+                            className="text-xs font-normal bg-gray-50 text-gray-700 border-gray-200 py-0.5 px-2 leading-tight"
                           >
                             <CheckCircle2 className="mr-1 h-3 w-3 text-green-500 flex-shrink-0" />
                             <span className="truncate">{feature}</span>
@@ -186,7 +186,7 @@ export function UpgradePlanModal({
                         {plan.features.length > 3 && (
                           <Badge
                             variant="outline"
-                            className="text-xs font-normal bg-surface-2 text-muted-foreground border-border py-0.5 px-2 leading-tight"
+                            className="text-xs font-normal bg-gray-50 text-gray-600 border-gray-200 py-0.5 px-2 leading-tight"
                           >
                             +{plan.features.length - 3} more
                           </Badge>
@@ -197,7 +197,7 @@ export function UpgradePlanModal({
                 </div>
               </div>
             )) : (
-              <div className="text-center py-8 text-muted-foreground">
+              <div className="text-center py-8 text-gray-500">
                 <p className="text-sm">{t('No plans available for')} {isYearly ? t('yearly') : t('monthly')} {t('billing')}</p>
               </div>
             )}

@@ -55,7 +55,7 @@ export default function ScreenshotsSection({ brandColor = '#3b82f6', sectionData
   const slide = factorySlides[activeSlide];
 
   return (
-    <section id="factory" className="overflow-hidden bg-ink py-16 text-white sm:py-20" ref={ref}>
+    <section id="factory" className="overflow-hidden bg-slate-950 py-16 text-white sm:py-20" ref={ref}>
       <div className={`mx-auto max-w-7xl px-4 transition-all duration-700 sm:px-6 lg:px-8 ${isVisible ? 'translate-y-0 opacity-100' : 'translate-y-8 opacity-0'}`}>
         <div className="mb-8 max-w-3xl">
           <p className="mb-3 text-sm font-bold uppercase tracking-[0.3em]" style={{ color: brandColor }}>
@@ -71,7 +71,7 @@ export default function ScreenshotsSection({ brandColor = '#3b82f6', sectionData
           </p>
         </div>
 
-        <div className="relative isolate min-h-[420px] overflow-hidden rounded-[2rem] border border-white/10 bg-ink shadow-2xl sm:min-h-[560px]">
+        <div className="relative isolate min-h-[420px] overflow-hidden rounded-[2rem] border border-white/10 bg-slate-800 shadow-2xl sm:min-h-[560px]">
           <img
             key={slide.image}
             src={slide.image}
@@ -150,7 +150,7 @@ export default function ScreenshotsSection({ brandColor = '#3b82f6', sectionData
                 aria-label={t('Show slide {{number}}', { number: index + 1 })}
                 aria-selected={activeSlide === index}
                 onClick={() => setActiveSlide(index)}
-                className={`h-2.5 rounded-full transition-all ${activeSlide === index ? 'w-9 bg-card' : 'w-2.5 bg-white/50 hover:bg-white/80'}`}
+                className={`h-2.5 rounded-full transition-all ${activeSlide === index ? 'w-9 bg-white' : 'w-2.5 bg-white/50 hover:bg-white/80'}`}
               />
             ))}
           </div>

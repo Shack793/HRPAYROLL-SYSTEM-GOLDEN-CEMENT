@@ -234,7 +234,7 @@ export default function CandidateOnboarding() {
       case 'Pending': return 'bg-yellow-50 text-yellow-800 ring-yellow-600/20';
       case 'In Progress': return 'bg-blue-50 text-blue-700 ring-blue-600/20';
       case 'Completed': return 'bg-green-50 text-green-700 ring-green-600/20';
-      default: return 'bg-surface-2 text-muted-foreground ring-gray-500/10';
+      default: return 'bg-gray-50 text-gray-600 ring-gray-500/10';
     }
   };
 
@@ -248,7 +248,7 @@ export default function CandidateOnboarding() {
             <UserInitials name={row.employee?.name} />
             <div>
               <div className="font-medium">{row.employee?.name}</div>
-              <div className="text-xs text-muted-foreground">{row.employee?.email || '-'}</div>
+              <div className="text-xs text-gray-500">{row.employee?.email || '-'}</div>
             </div>
           </div>
         ) : '-'
@@ -390,7 +390,7 @@ export default function CandidateOnboarding() {
       breadcrumbs={breadcrumbs}
       noPadding
     >
-      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -417,7 +417,7 @@ export default function CandidateOnboarding() {
         />
       </div>
 
-      <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden">
         <CrudTable
           columns={columns}
           actions={actions}

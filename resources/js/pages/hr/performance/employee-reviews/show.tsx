@@ -90,22 +90,22 @@ export default function ShowEmployeeReview() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
               <div className="space-y-6">
                 <div>
-                  <p className="text-xs font-medium text-muted-foreground dark:text-muted-foreground tracking-wide mb-2">{t('Employee')}</p>
-                  <p className="text-sm font-medium text-foreground dark:text-foreground">
+                  <p className="text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wide mb-2">{t('Employee')}</p>
+                  <p className="text-sm font-medium text-gray-900 dark:text-gray-100">
                     {review.employee?.name}
                   </p>
                 </div>
 
                 <div>
-                  <p className="text-xs font-medium text-muted-foreground dark:text-muted-foreground  tracking-wide mb-2">{t('Reviewer')}</p>
-                  <p className="text-sm font-medium text-foreground dark:text-foreground">
+                  <p className="text-xs font-medium text-gray-500 dark:text-gray-400  tracking-wide mb-2">{t('Reviewer')}</p>
+                  <p className="text-sm font-medium text-gray-900 dark:text-gray-100">
                     {review.reviewer?.name}
                   </p>
                 </div>
 
                 <div>
-                  <p className="text-xs font-medium text-muted-foreground dark:text-muted-foreground  tracking-wide mb-2">{t('Review Cycle')}</p>
-                  <p className="text-sm font-medium text-foreground dark:text-foreground">
+                  <p className="text-xs font-medium text-gray-500 dark:text-gray-400  tracking-wide mb-2">{t('Review Cycle')}</p>
+                  <p className="text-sm font-medium text-gray-900 dark:text-gray-100">
                     {review.review_cycle?.name}
                   </p>
                 </div>
@@ -114,14 +114,14 @@ export default function ShowEmployeeReview() {
               <div className="space-y-6">
 
                 <div>
-                  <p className="text-xs font-medium text-muted-foreground dark:text-muted-foreground  tracking-wide mb-2">{t('Review Date')}</p>
-                  <p className="text-sm font-medium text-foreground dark:text-foreground">
+                  <p className="text-xs font-medium text-gray-500 dark:text-gray-400  tracking-wide mb-2">{t('Review Date')}</p>
+                  <p className="text-sm font-medium text-gray-900 dark:text-gray-100">
                     {review.review_date ? (window.appSettings?.formatDateTimeSimple(review.review_date, false) || new Date(review.review_date).toLocaleString()) : '-'}
                   </p>
                 </div>
 
                 <div>
-                  <p className="text-xs font-medium text-muted-foreground dark:text-muted-foreground  tracking-wide mb-2">{t('Status')}</p>
+                  <p className="text-xs font-medium text-gray-500 dark:text-gray-400  tracking-wide mb-2">{t('Status')}</p>
                   <div className="mt-1">
                     {getStatusBadge(review.status)}
                   </div>
@@ -132,17 +132,17 @@ export default function ShowEmployeeReview() {
             {review.status === 'completed' && (
               <div className="mt-6 pt-6 border-t">
                 <div className="flex items-center justify-between">
-                  <p className="text-base font-semibold text-foreground dark:text-foreground">{t('Overall Rating')}</p>
+                  <p className="text-base font-semibold text-gray-900 dark:text-gray-100">{t('Overall Rating')}</p>
                   <div className="flex items-center">
-                    <span className="text-2xl font-bold text-foreground dark:text-foreground mr-2">{review.overall_rating?.toFixed(1)}</span>
+                    <span className="text-2xl font-bold text-gray-900 dark:text-gray-100 mr-2">{review.overall_rating?.toFixed(1)}</span>
                     <Star className="h-5 w-5 fill-yellow-400 text-yellow-400" />
                   </div>
                 </div>
 
                 {review.comments && (
                   <div className="mt-4">
-                    <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground">{t('Comments')}</p>
-                    <p className="mt-1 text-sm text-foreground dark:text-foreground">{review.comments}</p>
+                    <p className="text-sm font-medium text-gray-500 dark:text-gray-400">{t('Comments')}</p>
+                    <p className="mt-1 text-sm text-gray-700 dark:text-gray-300">{review.comments}</p>
                   </div>
                 )}
               </div>
@@ -161,14 +161,14 @@ export default function ShowEmployeeReview() {
               <div className="space-y-6">
                 {Object.values(ratingsByCategory || {}).map((category: any) => (
                   <div key={category.name} className="space-y-4">
-                    <h3 className="text-base font-semibold text-foreground dark:text-foreground">{category.name}</h3>
+                    <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100">{category.name}</h3>
                     <div className="space-y-4">
                       {category.ratings.map((rating: any) => (
-                        <div key={rating.id} className="border rounded-lg p-4 bg-surface-2 dark:bg-muted">
+                        <div key={rating.id} className="border rounded-lg p-4 bg-gray-50 dark:bg-gray-800">
                           <div className="flex items-start justify-between">
                             <div className="flex-1">
-                              <h4 className="text-sm font-semibold text-foreground dark:text-foreground">{rating.indicator?.name}</h4>
-                              <p className="text-sm text-muted-foreground dark:text-muted-foreground mt-1">
+                              <h4 className="text-sm font-semibold text-gray-900 dark:text-gray-100">{rating.indicator?.name}</h4>
+                              <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
                                 {rating.indicator?.description || t('No description')}
                               </p>
                               {rating.indicator?.measurement_unit && (
@@ -178,15 +178,15 @@ export default function ShowEmployeeReview() {
                               )}
                             </div>
                             <div className="flex items-center ml-4">
-                              <span className="text-xl font-bold text-foreground dark:text-foreground mr-2">{rating.rating.toFixed(1)}</span>
+                              <span className="text-xl font-bold text-gray-900 dark:text-gray-100 mr-2">{rating.rating.toFixed(1)}</span>
                               <Star className="h-5 w-5 fill-yellow-400 text-yellow-400" />
                             </div>
                           </div>
 
                           {rating.comments && (
-                            <div className="mt-3 pt-3 border-t border-border dark:border-border">
-                              <p className="text-xs font-medium text-muted-foreground dark:text-muted-foreground uppercase tracking-wide">{t('Comments')}</p>
-                              <p className="mt-1 text-sm text-foreground dark:text-foreground">{rating.comments}</p>
+                            <div className="mt-3 pt-3 border-t border-gray-200 dark:border-gray-700">
+                              <p className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide">{t('Comments')}</p>
+                              <p className="mt-1 text-sm text-gray-700 dark:text-gray-300">{rating.comments}</p>
                             </div>
                           )}
                         </div>

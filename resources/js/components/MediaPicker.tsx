@@ -78,7 +78,7 @@ export default function MediaPicker({
     if (['xls', 'xlsx', 'csv'].includes(extension || '')) return <div className="h-16 w-16 bg-green-500 rounded text-white text-xs flex items-center justify-center font-bold">XLS</div>;
     if (['ppt', 'pptx'].includes(extension || '')) return <div className="h-16 w-16 bg-orange-500 rounded text-white text-xs flex items-center justify-center font-bold">PPT</div>;
 
-    return <div className="h-16 w-16 bg-muted-foreground rounded text-white text-xs flex items-center justify-center font-bold">FILE</div>;
+    return <div className="h-16 w-16 bg-gray-500 rounded text-white text-xs flex items-center justify-center font-bold">FILE</div>;
   };
 
   return (
@@ -135,7 +135,7 @@ export default function MediaPicker({
                       const target = e.target as HTMLImageElement;
                       const container = target.parentElement;
                       if (container) {
-                        container.innerHTML = '<div class="w-full h-20 flex items-center justify-center rounded border bg-muted"><div class="h-16 w-16 bg-muted-foreground rounded text-white text-xs flex items-center justify-center font-bold">FILE</div></div>';
+                        container.innerHTML = '<div class="w-full h-20 flex items-center justify-center rounded border bg-muted"><div class="h-16 w-16 bg-gray-500 rounded text-white text-xs flex items-center justify-center font-bold">FILE</div></div>';
                       }
                     }}
                   />

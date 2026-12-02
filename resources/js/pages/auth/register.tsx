@@ -57,7 +57,7 @@ export default function Register({ referralCode, planId }: { referralCode?: stri
         >
             <form className="space-y-5" onSubmit={submit}>
                 <div className="mb-4">
-                    <Label htmlFor="name" required className="block text-sm font-medium text-foreground">{t("Full name")}</Label>
+                    <Label htmlFor="name" required className="block text-sm font-medium text-gray-900">{t("Full name")}</Label>
                     <Input
                         id="name"
                         type="text"
@@ -68,7 +68,7 @@ export default function Register({ referralCode, planId }: { referralCode?: stri
                         value={data.name}
                         onChange={(e) => setData('name', e.target.value)}
                         placeholder={t("Enter your full name")}
-                        className="w-full px-3 py-2 border border-border rounded-md text-sm focus:outline-none transition-colors placeholder-muted-foreground mt-2"
+                        className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none transition-colors placeholder-gray-400 mt-2"
                         onFocus={(e) => e.target.style.borderColor = primaryColor}
                         onBlur={(e) => e.target.style.borderColor = 'rgb(209 213 219)'}
                     />
@@ -76,7 +76,7 @@ export default function Register({ referralCode, planId }: { referralCode?: stri
                 </div>
 
                 <div className="mb-4">
-                    <Label htmlFor="email" required className="block text-sm font-medium text-foreground">{t("Email address")}</Label>
+                    <Label htmlFor="email" required className="block text-sm font-medium text-gray-900">{t("Email address")}</Label>
                     <Input
                         id="email"
                         type="email"
@@ -86,7 +86,7 @@ export default function Register({ referralCode, planId }: { referralCode?: stri
                         value={data.email}
                         onChange={(e) => setData('email', e.target.value)}
                         placeholder="Enter your email"
-                        className="w-full px-3 py-2 border border-border rounded-md text-sm focus:outline-none transition-colors placeholder-muted-foreground mt-2"
+                        className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none transition-colors placeholder-gray-400 mt-2"
                         onFocus={(e) => e.target.style.borderColor = primaryColor}
                         onBlur={(e) => e.target.style.borderColor = 'rgb(209 213 219)'}
                     />
@@ -94,7 +94,7 @@ export default function Register({ referralCode, planId }: { referralCode?: stri
                 </div>
 
                 <div className="mb-4">
-                    <Label htmlFor="password" required className="block text-sm font-medium text-foreground">{t("Password")}</Label>
+                    <Label htmlFor="password" required className="block text-sm font-medium text-gray-900">{t("Password")}</Label>
                     <Input
                         id="password"
                         type="password"
@@ -104,7 +104,7 @@ export default function Register({ referralCode, planId }: { referralCode?: stri
                         value={data.password}
                         onChange={(e) => setData('password', e.target.value)}
                         placeholder="Enter your password"
-                        className="w-full px-3 py-2 border border-border rounded-md text-sm focus:outline-none transition-colors placeholder-muted-foreground mt-2"
+                        className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none transition-colors placeholder-gray-400 mt-2"
                         onFocus={(e) => e.target.style.borderColor = primaryColor}
                         onBlur={(e) => e.target.style.borderColor = 'rgb(209 213 219)'}
                     />
@@ -112,7 +112,7 @@ export default function Register({ referralCode, planId }: { referralCode?: stri
                 </div>
 
                 <div className="mb-4">
-                    <Label htmlFor="password_confirmation" required className="block text-sm font-medium text-foreground">{t("Confirm password")}</Label>
+                    <Label htmlFor="password_confirmation" required className="block text-sm font-medium text-gray-900">{t("Confirm password")}</Label>
                     <Input
                         id="password_confirmation"
                         type="password"
@@ -122,7 +122,7 @@ export default function Register({ referralCode, planId }: { referralCode?: stri
                         value={data.password_confirmation}
                         onChange={(e) => setData('password_confirmation', e.target.value)}
                         placeholder="Confirm your password"
-                        className="w-full px-3 py-2 border border-border rounded-md text-sm focus:outline-none transition-colors placeholder-muted-foreground mt-2"
+                        className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none transition-colors placeholder-gray-400 mt-2"
                         onFocus={(e) => e.target.style.borderColor = primaryColor}
                         onBlur={(e) => e.target.style.borderColor = 'rgb(209 213 219)'}
                     />
@@ -136,9 +136,9 @@ export default function Register({ referralCode, planId }: { referralCode?: stri
                         checked={data.terms}
                         onClick={() => setData('terms', !data.terms)}
                         tabIndex={5}
-                        className="border border-border rounded"
+                        className="border border-gray-300 rounded"
                     />
-                    <Label htmlFor="terms" className="ml-2 text-sm text-muted-foreground">
+                    <Label htmlFor="terms" className="ml-2 text-sm text-gray-600">
                         {t("I agree to the")}{' '}
                         <a 
                             href={termsConditionsUrl || route('home')} 
@@ -170,7 +170,7 @@ export default function Register({ referralCode, planId }: { referralCode?: stri
                 </button>
 
                 <div className="text-center">
-                    <p className="text-sm text-muted-foreground">
+                    <p className="text-sm text-gray-500">
                         {t("Already have an account?")}{' '}
                         <TextLink 
                             href={route('login')} 

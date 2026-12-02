@@ -19,19 +19,19 @@ export default function View({ jobLocation }: ViewJobLocationProps) {
             <div className="px-6 py-4 pb-6 space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <Building2 className="h-4 w-4" />
                             {t('Name')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">{jobLocation.name || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900">{jobLocation.name || '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <MapPin className="h-4 w-4" />
                             {t('Type')}
                         </label>
                         <p className="mt-1">
-                            <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${jobLocation.is_remote ? 'bg-blue-50 text-blue-700 ring-blue-600/20' : 'bg-surface-2 text-muted-foreground ring-gray-500/10'}`}>
+                            <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${jobLocation.is_remote ? 'bg-blue-50 text-blue-700 ring-blue-600/20' : 'bg-gray-50 text-gray-600 ring-gray-500/10'}`}>
                                 {jobLocation.is_remote ? t('Remote') : t('On-site')}
                             </span>
                         </p>
@@ -39,7 +39,7 @@ export default function View({ jobLocation }: ViewJobLocationProps) {
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <Lock className="h-4 w-4" />
                             {t('Status')}
                         </label>
@@ -50,45 +50,45 @@ export default function View({ jobLocation }: ViewJobLocationProps) {
                         </p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <Building2 className="h-4 w-4" />
                             {t('City')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">{jobLocation.city || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900">{jobLocation.city || '-'}</p>
                     </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <MapPin className="h-4 w-4" />
                             {t('State')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">{jobLocation.state || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900">{jobLocation.state || '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <Globe className="h-4 w-4" />
                             {t('Country')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">{jobLocation.country || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900">{jobLocation.country || '-'}</p>
                     </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <Hash className="h-4 w-4" />
                             {t('Postal Code')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">{jobLocation.postal_code || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900">{jobLocation.postal_code || '-'}</p>
                     </div>
                 </div>
                 {jobLocation.address && (
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <MapPin className="h-4 w-4" />
                             {t('Address')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">{jobLocation.address}</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900">{jobLocation.address}</p>
                     </div>
                 )}
             </div>

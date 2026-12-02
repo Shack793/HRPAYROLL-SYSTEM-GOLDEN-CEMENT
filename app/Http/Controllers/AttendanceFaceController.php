@@ -180,7 +180,9 @@ class AttendanceFaceController extends Controller
     private function requireWorkAreaNetwork(Request $request): ?JsonResponse
     {
         if (! WorkAreaNetwork::isEnabled()) {
-            return null;
+            return response()->json([
+                'message' => __('Face verification requires IP Restriction to be enabled and a configured work-area network. Contact your administrator.'),
+            ], 403);
         }
 
         if (! WorkAreaNetwork::allows($request->ip())) {

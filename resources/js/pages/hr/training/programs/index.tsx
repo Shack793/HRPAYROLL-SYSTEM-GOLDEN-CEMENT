@@ -238,7 +238,7 @@ export default function TrainingPrograms() {
       render: (value, row) => (
         <div>
           <div className="font-medium">{value}</div>
-          <div className="text-xs text-muted-foreground">{row.training_type?.name || '-'}</div>
+          <div className="text-xs text-gray-500">{row.training_type?.name || '-'}</div>
         </div>
       )
     },
@@ -248,7 +248,7 @@ export default function TrainingPrograms() {
       sortable: true,
       render: (value) => {
         const statusClasses = {
-          'draft': 'bg-surface-2 text-foreground ring-gray-600/20',
+          'draft': 'bg-gray-50 text-gray-700 ring-gray-600/20',
           'active': 'bg-green-50 text-green-700 ring-green-600/20',
           'completed': 'bg-blue-50 text-blue-700 ring-blue-600/20',
           'cancelled': 'bg-red-50 text-red-700 ring-red-600/20'
@@ -363,7 +363,7 @@ export default function TrainingPrograms() {
       noPadding
     >
       {/* Search and filters section */}
-      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -391,7 +391,7 @@ export default function TrainingPrograms() {
       </div>
 
       {/* Content section */}
-      <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden">
         <CrudTable
           columns={columns}
           actions={actions}

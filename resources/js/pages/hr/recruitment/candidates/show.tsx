@@ -27,23 +27,23 @@ export default function CandidateShow() {
       case 'Offer': return 'bg-orange-50 text-orange-700 ring-orange-600/20';
       case 'Hired': return 'bg-green-50 text-green-700 ring-green-600/20';
       case 'Rejected': return 'bg-red-50 text-red-700 ring-red-600/10';
-      default: return 'bg-surface-2 text-muted-foreground ring-gray-500/10';
+      default: return 'bg-gray-50 text-gray-600 ring-gray-500/10';
     }
   };
 
   const SectionHeading = ({ icon, title }: { icon: React.ReactNode; title: string }) => (
     <div className="flex items-center gap-2 mb-3">
-      <span className="text-muted-foreground">{icon}</span>
-      <h3 className="text-sm font-semibold text-muted-foreground dark:text-muted-foreground">{title}</h3>
-      <div className="flex-1 h-px bg-muted dark:bg-muted" />
+      <span className="text-slate-400">{icon}</span>
+      <h3 className="text-sm font-semibold text-slate-500 dark:text-slate-400">{title}</h3>
+      <div className="flex-1 h-px bg-gray-200 dark:bg-gray-700" />
     </div>
   );
 
   const Field = ({ label, value, mono }: { label: string; value?: string | null; mono?: boolean }) =>
     value ? (
       <div>
-        <p className="text-xs font-medium text-muted-foreground dark:text-muted-foreground">{label}</p>
-        <p className={`text-sm font-medium text-foreground dark:text-foreground mt-0.5 break-words${mono ? ' font-mono' : ''}`}>{value}</p>
+        <p className="text-xs font-medium text-gray-400 dark:text-gray-500">{label}</p>
+        <p className={`text-sm font-medium text-gray-800 dark:text-gray-200 mt-0.5 break-words${mono ? ' font-mono' : ''}`}>{value}</p>
       </div>
     ) : null;
 
@@ -61,7 +61,7 @@ export default function CandidateShow() {
         onClick: () => router.get(route('hr.recruitment.candidates.index'))
       }]}
     >
-      <div className="max-w-5xl mx-auto bg-card dark:bg-card rounded-2xl shadow-lg overflow-hidden border border-border dark:border-border">
+      <div className="max-w-5xl mx-auto bg-white dark:bg-gray-900 rounded-2xl shadow-lg overflow-hidden border border-gray-200 dark:border-gray-700">
 
         {/* ── HEADER ── */}
         <div className="relative px-5 py-6 sm:px-8 sm:py-8 border-b">
@@ -91,7 +91,7 @@ export default function CandidateShow() {
 
           {/* Row 1: avatar + name + status */}
           <div className="flex items-start gap-4">
-            <div className="shrink-0 h-16 w-16 sm:h-20 sm:w-20 rounded-xl overflow-hidden ring-2 ring-white/20 bg-muted text-black dark:bg-muted dark:text-white font-medium">
+            <div className="shrink-0 h-16 w-16 sm:h-20 sm:w-20 rounded-xl overflow-hidden ring-2 ring-white/20 bg-neutral-200 text-black dark:bg-neutral-700 dark:text-white font-medium">
               <div className="h-full w-full flex items-center justify-center text-3xl">
                 {getInitials(`${candidate.first_name} ${candidate.last_name}`)}
               </div>
@@ -99,7 +99,7 @@ export default function CandidateShow() {
 
             <div className="flex-1 min-w-0">
               <div className="flex flex-wrap items-start justify-between gap-2">
-                <h1 className="text-xl sm:text-2xl font-bold text-foreground dark:text-foreground leading-tight">
+                <h1 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100 leading-tight">
                   {candidate.first_name} {candidate.last_name}
                 </h1>
                 {candidate.status !== 'Hired' && candidate.status !== 'Rejected' && (
@@ -110,7 +110,7 @@ export default function CandidateShow() {
               </div>
 
               {(candidate.current_position || candidate.current_company) && (
-                <p className="text-sm mt-1 truncate text-muted-foreground dark:text-muted-foreground">
+                <p className="text-sm mt-1 truncate text-gray-600 dark:text-gray-400">
                   {[candidate.current_position, candidate.current_company].filter(Boolean).join(' · ')}
                 </p>
               )}
@@ -125,7 +125,7 @@ export default function CandidateShow() {
 
               <div className="flex gap-1.5 flex-wrap mt-2">
                 {candidate.is_archive && (
-                  <span className="inline-flex items-center rounded-md bg-surface-2 px-2 py-1 text-xs font-medium text-muted-foreground ring-1 ring-inset ring-gray-500/10">{t('Archived')}</span>
+                  <span className="inline-flex items-center rounded-md bg-gray-50 px-2 py-1 text-xs font-medium text-gray-600 ring-1 ring-inset ring-gray-500/10">{t('Archived')}</span>
                 )}
                 {candidate.is_employee && (
                   <span className="inline-flex items-center rounded-md bg-green-50 px-2 py-1 text-xs font-medium text-green-700 ring-1 ring-inset ring-green-600/20">{t('Employee')}</span>
@@ -136,17 +136,17 @@ export default function CandidateShow() {
 
           {/* Row 2: contact chips */}
           <div className="flex flex-wrap gap-x-4 gap-y-1.5 mt-4">
-            <span className="flex items-center gap-1.5 text-muted-foreground dark:text-muted-foreground text-xs min-w-0">
+            <span className="flex items-center gap-1.5 text-gray-600 dark:text-gray-400 text-xs min-w-0">
               <Mail className="h-3.5 w-3.5 shrink-0" />
               <span className="truncate max-w-[180px] sm:max-w-none">{candidate.email}</span>
             </span>
             {candidate.phone && (
-              <span className="flex items-center gap-1.5 text-muted-foreground dark:text-muted-foreground text-xs">
+              <span className="flex items-center gap-1.5 text-gray-600 dark:text-gray-400 text-xs">
                 <Phone className="h-3.5 w-3.5 shrink-0" />{candidate.phone}
               </span>
             )}
             {(candidate.city || candidate.country) && (
-              <span className="flex items-center gap-1.5 text-muted-foreground dark:text-muted-foreground text-xs">
+              <span className="flex items-center gap-1.5 text-gray-600 dark:text-gray-400 text-xs">
                 <MapPin className="h-3.5 w-3.5 shrink-0" />{[candidate.city, candidate.country].filter(Boolean).join(', ')}
               </span>
             )}
@@ -167,37 +167,37 @@ export default function CandidateShow() {
         <div className="flex flex-col lg:flex-row">
 
           {/* ── SIDEBAR ── */}
-          <aside className="w-full lg:w-60 xl:w-68 shrink-0 bg-surface-2 dark:bg-muted/50 border-b lg:border-b-0 lg:border-r border-border dark:border-border p-5 space-y-5">
+          <aside className="w-full lg:w-60 xl:w-68 shrink-0 bg-gray-50 dark:bg-gray-800/50 border-b lg:border-b-0 lg:border-r border-gray-200 dark:border-gray-700 p-5 space-y-5">
 
             {/* Applied for */}
             <div>
               <SectionHeading icon={<Briefcase className="h-4 w-4" />} title={t('Applied For')} />
-              <div className="bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-3">
-                <p className="text-sm font-bold text-foreground dark:text-foreground break-words">{candidate.job?.title || '-'}</p>
-                {candidate.job?.job_code && <p className="text-xs text-muted-foreground mt-0.5">{candidate.job.job_code}</p>}
+              <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-3">
+                <p className="text-sm font-bold text-gray-900 dark:text-gray-100 break-words">{candidate.job?.title || '-'}</p>
+                {candidate.job?.job_code && <p className="text-xs text-gray-400 mt-0.5">{candidate.job.job_code}</p>}
                 <div className="mt-2 space-y-1.5">
                   {candidate.job?.job_type?.name && (
                     <div className="flex items-center gap-1.5">
-                      <Clock className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                      <span className="text-xs text-muted-foreground dark:text-muted-foreground">{candidate.job.job_type.name}</span>
+                      <Clock className="h-3.5 w-3.5 text-gray-400 shrink-0" />
+                      <span className="text-xs text-gray-600 dark:text-gray-400">{candidate.job.job_type.name}</span>
                     </div>
                   )}
                   {candidate.job?.location?.name && (
                     <div className="flex items-center gap-1.5">
-                      <MapPin className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                      <span className="text-xs text-muted-foreground dark:text-muted-foreground">{candidate.job.location.name}</span>
+                      <MapPin className="h-3.5 w-3.5 text-gray-400 shrink-0" />
+                      <span className="text-xs text-gray-600 dark:text-gray-400">{candidate.job.location.name}</span>
                     </div>
                   )}
                   {candidate.department?.name && (
                     <div className="flex items-center gap-1.5">
-                      <Building className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                      <span className="text-xs text-muted-foreground dark:text-muted-foreground">{candidate.department.name}</span>
+                      <Building className="h-3.5 w-3.5 text-gray-400 shrink-0" />
+                      <span className="text-xs text-gray-600 dark:text-gray-400">{candidate.department.name}</span>
                     </div>
                   )}
                   {candidate.branch?.name && (
                     <div className="flex items-center gap-1.5">
-                      <Building className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                      <span className="text-xs text-muted-foreground dark:text-muted-foreground">{candidate.branch.name}</span>
+                      <Building className="h-3.5 w-3.5 text-gray-400 shrink-0" />
+                      <span className="text-xs text-gray-600 dark:text-gray-400">{candidate.branch.name}</span>
                     </div>
                   )}
                 </div>
@@ -224,7 +224,7 @@ export default function CandidateShow() {
                 {candidate.source?.name && <Field label={t('Source')} value={candidate.source.name} />}
                 {candidate.referral_employee?.name && <Field label={t('Referred by')} value={candidate.referral_employee.name} />}
                 <div>
-                  <p className="text-xs font-medium text-muted-foreground dark:text-muted-foreground">{t('Terms & Conditions')}</p>
+                  <p className="text-xs font-medium text-gray-400 dark:text-gray-500">{t('Terms & Conditions')}</p>
                   <div className="flex items-center gap-1.5 mt-0.5">
                     {candidate.terms_condition_check === 'on'
                       ? <span className="inline-flex items-center rounded-md bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700 ring-1 ring-inset ring-emerald-700/10 mr-1">{t('Accepted')}</span>
@@ -270,8 +270,8 @@ export default function CandidateShow() {
             {candidate.coverletter_message && (
               <section>
                 <SectionHeading icon={<Mail className="h-4 w-4" />} title={t('Cover Letter')} />
-                <div className="bg-surface-2 dark:bg-muted/60 rounded-xl border border-border dark:border-border p-4">
-                  <p className="text-sm text-foreground dark:text-foreground whitespace-pre-wrap leading-relaxed">{candidate.coverletter_message}</p>
+                <div className="bg-gray-50 dark:bg-gray-800/60 rounded-xl border border-gray-200 dark:border-gray-700 p-4">
+                  <p className="text-sm text-gray-700 dark:text-gray-300 whitespace-pre-wrap leading-relaxed">{candidate.coverletter_message}</p>
                 </div>
               </section>
             )}
@@ -282,9 +282,9 @@ export default function CandidateShow() {
                 <SectionHeading icon={<Award className="h-4 w-4" />} title={t('Screening Questions')} />
                 <div className="space-y-4">
                   {Object.entries(candidate.custom_question).map(([question, answer], index) => (
-                    <div key={index} className="pl-3 border-l-2 border-border dark:border-border">
-                      <p className="text-sm font-semibold text-foreground dark:text-foreground">{question}</p>
-                      <p className="text-sm text-muted-foreground dark:text-muted-foreground mt-1">{answer as string}</p>
+                    <div key={index} className="pl-3 border-l-2 border-slate-200 dark:border-slate-700">
+                      <p className="text-sm font-semibold text-gray-800 dark:text-gray-200">{question}</p>
+                      <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">{answer as string}</p>
                     </div>
                   ))}
                 </div>
@@ -298,28 +298,28 @@ export default function CandidateShow() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {candidate.resume_path && (
                     <a href={getImagePath(candidate.resume_path)} target="_blank" rel="noopener noreferrer" download
-                      className="flex items-center gap-3 p-4 rounded-xl border border-border dark:border-border bg-surface-2 dark:bg-muted/40 hover:border-blue-300 dark:hover:border-blue-600 hover:shadow-sm transition-all group">
+                      className="flex items-center gap-3 p-4 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/40 hover:border-blue-300 dark:hover:border-blue-600 hover:shadow-sm transition-all group">
                       <div className="p-2.5 bg-blue-100 dark:bg-blue-900/40 rounded-xl shrink-0">
                         <FileText className="h-5 w-5 text-blue-600 dark:text-blue-400" />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold text-foreground dark:text-foreground">{t('Resume')}</p>
-                        <p className="text-xs text-muted-foreground mt-0.5">{t('Click to download')}</p>
+                        <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">{t('Resume')}</p>
+                        <p className="text-xs text-gray-400 mt-0.5">{t('Click to download')}</p>
                       </div>
-                      <Download className="h-4 w-4 text-muted-foreground group-hover:text-blue-600 transition-colors shrink-0" />
+                      <Download className="h-4 w-4 text-gray-400 group-hover:text-blue-600 transition-colors shrink-0" />
                     </a>
                   )}
                   {candidate.cover_letter_path && (
                     <a href={getImagePath(candidate.cover_letter_path)} target="_blank" rel="noopener noreferrer" download
-                      className="flex items-center gap-3 p-4 rounded-xl border border-border dark:border-border bg-surface-2 dark:bg-muted/40 hover:border-green-300 dark:hover:border-green-600 hover:shadow-sm transition-all group">
+                      className="flex items-center gap-3 p-4 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/40 hover:border-green-300 dark:hover:border-green-600 hover:shadow-sm transition-all group">
                       <div className="p-2.5 bg-green-100 dark:bg-green-900/40 rounded-xl shrink-0">
                         <FileText className="h-5 w-5 text-green-600 dark:text-green-400" />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold text-foreground dark:text-foreground">{t('Cover Letter')}</p>
-                        <p className="text-xs text-muted-foreground mt-0.5">{t('Click to download')}</p>
+                        <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">{t('Cover Letter')}</p>
+                        <p className="text-xs text-gray-400 mt-0.5">{t('Click to download')}</p>
                       </div>
-                      <Download className="h-4 w-4 text-muted-foreground group-hover:text-green-600 transition-colors shrink-0" />
+                      <Download className="h-4 w-4 text-gray-400 group-hover:text-green-600 transition-colors shrink-0" />
                     </a>
                   )}
                 </div>

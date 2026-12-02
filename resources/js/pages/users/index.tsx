@@ -381,7 +381,7 @@ export default function Users() {
       noPadding
     >
       {/* Search and filters section */}
-      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -426,7 +426,7 @@ export default function Users() {
 
       {/* Content section */}
       {activeView === 'list' ? (
-        <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden">
+        <div className="bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden">
           <CrudTable
             columns={columns}
             actions={actions}
@@ -472,7 +472,7 @@ export default function Users() {
           {/* Grid View */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
             {users?.data?.map((user: any) => (
-              <Card key={user.id} className="bg-card dark:bg-card border border-border dark:border-border rounded-xl shadow-sm hover:shadow-md transition-all duration-200">
+              <Card key={user.id} className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl shadow-sm hover:shadow-md transition-all duration-200">
                 <div className="p-4">
                   {/* Top: Avatar + Name + Email */}
                   <div className="flex items-center gap-3">
@@ -496,13 +496,13 @@ export default function Users() {
                       </div>
                     </div>
                     <div className="flex-1 min-w-0">
-                      <h3 className="text-sm font-semibold text-foreground dark:text-white truncate">{user.name}</h3>
-                      <p className="text-xs text-muted-foreground dark:text-muted-foreground truncate">{user.email}</p>
+                      <h3 className="text-sm font-semibold text-gray-900 dark:text-white truncate">{user.name}</h3>
+                      <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{user.email}</p>
                     </div>
                   </div>
 
                   {/* Divider */}
-                  <div className="border-t border-border dark:border-border my-3" />
+                  <div className="border-t border-gray-100 dark:border-gray-700 my-3" />
 
                   {/* Bottom: Actions + Role badge */}
                   <div className="flex items-center justify-between">
@@ -511,7 +511,7 @@ export default function Users() {
                         <Tooltip>
                           <TooltipTrigger asChild>
                             <Button variant="ghost" size="sm" onClick={() => handleAction('view', user)}
-                              className="h-8 w-8 p-0 text-muted-foreground">
+                              className="h-8 w-8 p-0 text-gray-500">
                               <Eye className="h-4 w-4" />
                             </Button>
                           </TooltipTrigger>
@@ -522,7 +522,7 @@ export default function Users() {
                         <Tooltip>
                           <TooltipTrigger asChild>
                             <Button variant="ghost" size="sm" onClick={() => handleAction('edit', user)}
-                              className="h-8 w-8 p-0 text-muted-foreground">
+                              className="h-8 w-8 p-0 text-gray-500">
                               <Edit className="h-4 w-4" />
                             </Button>
                           </TooltipTrigger>
@@ -533,7 +533,7 @@ export default function Users() {
                         <Tooltip>
                           <TooltipTrigger asChild>
                             <Button variant="ghost" size="sm" onClick={() => handleAction('reset-password', user)}
-                              className="h-8 w-8 p-0 text-muted-foreground">
+                              className="h-8 w-8 p-0 text-gray-500">
                               <KeyRound className="h-4 w-4" />
                             </Button>
                           </TooltipTrigger>
@@ -544,7 +544,7 @@ export default function Users() {
                         <Tooltip>
                           <TooltipTrigger asChild>
                             <Button variant="ghost" size="sm" onClick={() => handleAction('toggle-status', user)}
-                              className="h-8 w-8 p-0 text-muted-foreground">
+                              className="h-8 w-8 p-0 text-gray-500">
                               {user.status === 'active' ? <Lock className="h-4 w-4" /> : <Unlock className="h-4 w-4" />}
                             </Button>
                           </TooltipTrigger>
@@ -555,7 +555,7 @@ export default function Users() {
                         <Tooltip>
                           <TooltipTrigger asChild>
                             <Button variant="ghost" size="sm" onClick={() => handleAction('delete', user)}
-                              className="h-8 w-8 p-0 text-muted-foreground">
+                              className="h-8 w-8 p-0 text-gray-500">
                               <Trash2 className="h-4 w-4" />
                             </Button>
                           </TooltipTrigger>
@@ -571,7 +571,7 @@ export default function Users() {
                           {user.roles[0].label || user.roles[0].name}
                         </span>
                       ) : (
-                        <span className="inline-flex items-center rounded-md bg-muted dark:bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground dark:text-muted-foreground">
+                        <span className="inline-flex items-center rounded-md bg-gray-100 dark:bg-gray-700 px-2.5 py-1 text-xs font-medium text-gray-500 dark:text-gray-400">
                           {t('No role')}
                         </span>
                       )}
@@ -588,8 +588,8 @@ export default function Users() {
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
                   </svg>
                 </div>
-                <h3 className="text-lg font-medium text-foreground dark:text-white mb-2">{t('No users found')}</h3>
-                <p className="text-muted-foreground dark:text-muted-foreground mb-6">{t('Get started by creating your first user')}</p>
+                <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">{t('No users found')}</h3>
+                <p className="text-gray-500 dark:text-gray-400 mb-6">{t('Get started by creating your first user')}</p>
                 {hasPermission(permissions, 'create-users') && (
                   <Button onClick={handleAddNew}><Plus className="h-4 w-4 mr-2" />{t('Add User')}</Button>
                 )}
@@ -599,7 +599,7 @@ export default function Users() {
 
           {/* Pagination */}
           <div className="mt-6">
-            <div className="bg-card dark:bg-card rounded-lg shadow-sm border border-border dark:border-border overflow-hidden">
+            <div className="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
               <Pagination
                 from={users?.from || 0}
                 to={users?.to || 0}

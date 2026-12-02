@@ -304,11 +304,11 @@ export default function EmployeeGoals() {
       sortable: true,
       render: (_: any, row: any) => (
         <div className='flex flex-col gap-2'>
-            <div className="flex items-left gap-2 whitespace-nowrap overflow-hidden text-ellipsis text-muted-foreground">
+            <div className="flex items-left gap-2 whitespace-nowrap overflow-hidden text-ellipsis text-gray-500">
                 {row.start_date && <Calendar className="h-4 w-4" />}
                 <span>{window.appSettings?.formatDateTimeSimple(row.start_date, false) || '-'}</span>
             </div>
-            <div className="flex items-left gap-2 whitespace-nowrap overflow-hidden text-ellipsis text-muted-foreground">
+            <div className="flex items-left gap-2 whitespace-nowrap overflow-hidden text-ellipsis text-gray-500">
                 {row.end_date && <Calendar className="h-4 w-4" />}
                 <span>{window.appSettings?.formatDateTimeSimple(row.end_date, false) || '-'}</span>
             </div>
@@ -329,7 +329,7 @@ export default function EmployeeGoals() {
             diffInDays = '-';
         }
 
-        if (diffInDays === '-') return <span className="text-muted-foreground">-</span>;
+        if (diffInDays === '-') return <span className="text-gray-400">-</span>;
         return (
           <span className="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium bg-violet-50 text-violet-700 ring-1 ring-inset ring-violet-600/20">
             {diffInDays}d
@@ -343,7 +343,7 @@ export default function EmployeeGoals() {
       render: (value: number) => (
         <div className="flex items-center gap-2 w-full min-w-[120px]">
           <Progress value={value} className="h-2 flex-1" />
-          <span className="text-xs font-medium text-muted-foreground dark:text-muted-foreground shrink-0">{value}%</span>
+          <span className="text-xs font-medium text-gray-600 dark:text-gray-400 shrink-0">{value}%</span>
         </div>
       )
     },
@@ -356,7 +356,7 @@ export default function EmployeeGoals() {
 
         switch (value) {
           case 'not_started':
-            statusClass = 'bg-surface-2 text-foreground ring-1 ring-inset ring-gray-600/20';
+            statusClass = 'bg-gray-50 text-gray-700 ring-1 ring-inset ring-gray-600/20';
             statusText = t('Not Started');
             break;
           case 'in_progress':
@@ -368,7 +368,7 @@ export default function EmployeeGoals() {
             statusText = t('Completed');
             break;
           default:
-            statusClass = 'bg-surface-2 text-foreground ring-1 ring-inset ring-gray-600/20';
+            statusClass = 'bg-gray-50 text-gray-700 ring-1 ring-inset ring-gray-600/20';
             statusText = value;
         }
 
@@ -448,7 +448,7 @@ export default function EmployeeGoals() {
       noPadding
     >
       {/* Search and filters section */}
-      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -486,7 +486,7 @@ export default function EmployeeGoals() {
       </div>
 
       {/* Content section */}
-      <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden">
         <CrudTable
           columns={columns}
           actions={actions}

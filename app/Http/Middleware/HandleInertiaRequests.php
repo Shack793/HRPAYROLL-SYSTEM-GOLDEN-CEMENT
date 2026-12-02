@@ -8,7 +8,6 @@ use Illuminate\Foundation\Inspiring;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cookie;
-use App\Services\PortalRouter;
 use Inertia\Middleware;
 use Tighten\Ziggy\Ziggy;
 
@@ -193,13 +192,6 @@ class HandleInertiaRequests extends Middleware
             'globalSettings' => $globalSettings,
             'is_demo' => config('app.is_demo'),
             'companySlug' => $companySlug,
-            // The shared Golden Cement system: other modules this person may open, and the shared account links.
-            'modules' => fn () => PortalRouter::otherModules((array) $request->session()->get('keycloak.roles', [])),
-            'sso' => fn () => [
-                'enabled' => RequireSharedSignIn::enabled(),
-                'accountUrl' => RequireSharedSignIn::accountUrl(),
-                'staffUrl' => RequireSharedSignIn::enabled() ? PortalRouter::financeUrl().'/staff' : null,
-            ],
         ];
     }
 }

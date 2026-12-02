@@ -220,7 +220,7 @@ export default function AssetShow() {
   };
 
   const warrantyInfo = getWarrantyInfo();
-  const currentStatus = statusConfig[asset.status] || { label: asset.status, class: 'bg-surface-2 text-foreground border-border', icon: Info };
+  const currentStatus = statusConfig[asset.status] || { label: asset.status, class: 'bg-gray-50 text-gray-700 border-gray-200', icon: Info };
   const StatusIcon = currentStatus.icon;
 
   return (
@@ -243,16 +243,16 @@ export default function AssetShow() {
       <div className="space-y-6 pb-8">
 
         {/* 1. Header Banner & Quick Specs Card */}
-        <Card className={`overflow-hidden border-border dark:border-border shadow-md bg-card dark:bg-card ${fadeUp(0)}`}>
+        <Card className={`overflow-hidden border-gray-300 dark:border-gray-700 shadow-md bg-white dark:bg-gray-900 ${fadeUp(0)}`}>
           <CardContent className="p-0">
             <div className="flex flex-col lg:flex-row">
               {/* Asset Media Preview */}
-              <div className="lg:w-[320px] shrink-0 border-b lg:border-b-0 lg:border-r border-border dark:border-border p-6 flex flex-col items-center justify-center bg-surface-2/70 dark:bg-card/40 relative">
+              <div className="lg:w-[320px] shrink-0 border-b lg:border-b-0 lg:border-r border-gray-300 dark:border-gray-700 p-6 flex flex-col items-center justify-center bg-gray-50/70 dark:bg-gray-950/40 relative">
                 <a
                   href={asset.image_url}
                   target="_blank"
                   rel="noreferrer"
-                  className="relative group w-full h-[220px] flex items-center justify-center rounded-xl bg-card dark:bg-card p-4 shadow-sm overflow-hidden"
+                  className="relative group w-full h-[220px] flex items-center justify-center rounded-xl bg-white dark:bg-gray-900 p-4 shadow-sm overflow-hidden"
                 >
                   <img
                     src={asset.image_url}
@@ -280,22 +280,22 @@ export default function AssetShow() {
               {/* Main Information Header */}
               <div className="flex-1 p-6 flex flex-col justify-between">
                 <div>
-                  <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border dark:border-border pb-4 mb-5">
+                  <div className="flex flex-wrap items-center justify-between gap-4 border-b border-gray-300 dark:border-gray-700 pb-4 mb-5">
                     <div>
                       <div className="flex items-center gap-3">
-                        <h1 className="text-2xl font-bold text-foreground dark:text-foreground tracking-tight">{asset.name}</h1>
-                        <Badge variant="outline" className="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-surface-2 text-foreground ring-gray-600/20 dark:bg-muted/60 dark:text-foreground">
+                        <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100 tracking-tight">{asset.name}</h1>
+                        <Badge variant="outline" className="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-gray-50 text-gray-700 ring-gray-600/20 dark:bg-gray-800/60 dark:text-gray-300">
                           {asset.asset_code || 'N/A'}
                         </Badge>
                       </div>
                       {asset.asset_type?.name && (
-                        <p className="text-sm text-muted-foreground dark:text-muted-foreground mt-1 flex items-center gap-2">
-                          <Package className="h-3.5 w-3.5 text-muted-foreground" />
+                        <p className="text-sm text-gray-500 dark:text-gray-400 mt-1 flex items-center gap-2">
+                          <Package className="h-3.5 w-3.5 text-gray-400" />
                           <span>{asset.asset_type.name}</span>
                           {asset.location && (
                             <>
                               <span className="text-gray-300 dark:text-gray-700">•</span>
-                              <MapPin className="h-3.5 w-3.5 text-muted-foreground" />
+                              <MapPin className="h-3.5 w-3.5 text-gray-400" />
                               <span>{asset.location}</span>
                             </>
                           )}
@@ -305,8 +305,8 @@ export default function AssetShow() {
 
                     {asset.purchase_cost && (
                       <div className="text-left sm:text-right px-4 py-2.5 rounded-xl">
-                        <div className="text-xs font-medium text-muted-foreground dark:text-muted-foreground">{t('Original Cost')}</div>
-                        <div className="text-xl font-bold text-foreground dark:text-foreground">
+                        <div className="text-xs font-medium text-gray-500 dark:text-gray-400">{t('Original Cost')}</div>
+                        <div className="text-xl font-bold text-gray-900 dark:text-gray-100">
                           {window.appSettings?.formatCurrency(asset.purchase_cost)}
                         </div>
                       </div>
@@ -315,33 +315,33 @@ export default function AssetShow() {
 
                   {/* Specifications Grid */}
                   <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
-                    <div className="p-3.5 rounded-xl bg-card dark:bg-muted/60 border border-border dark:border-border shadow-xs">
-                      <div className="text-xs text-muted-foreground dark:text-muted-foreground flex items-center gap-1.5 mb-1">
-                        <Hash className="h-3.5 w-3.5 text-muted-foreground" />
+                    <div className="p-3.5 rounded-xl bg-white dark:bg-gray-800/60 border border-gray-300 dark:border-gray-700 shadow-xs">
+                      <div className="text-xs text-gray-500 dark:text-gray-400 flex items-center gap-1.5 mb-1">
+                        <Hash className="h-3.5 w-3.5 text-gray-400" />
                         <span>{t('Serial Number')}</span>
                       </div>
-                      <div className="text-sm font-medium text-foreground dark:text-foreground truncate" title={asset.serial_number || '-'}>
+                      <div className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate" title={asset.serial_number || '-'}>
                         {asset.serial_number || '-'}
                       </div>
                     </div>
 
-                    <div className="p-3.5 rounded-xl bg-card dark:bg-muted/60 border border-border dark:border-border shadow-xs">
-                      <div className="text-xs text-muted-foreground dark:text-muted-foreground flex items-center gap-1.5 mb-1">
-                        <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
+                    <div className="p-3.5 rounded-xl bg-white dark:bg-gray-800/60 border border-gray-300 dark:border-gray-700 shadow-xs">
+                      <div className="text-xs text-gray-500 dark:text-gray-400 flex items-center gap-1.5 mb-1">
+                        <Calendar className="h-3.5 w-3.5 text-gray-400" />
                         <span>{t('Purchase Date')}</span>
                       </div>
-                      <div className="text-sm font-medium text-foreground dark:text-foreground flex items-center gap-1.5">
-                        <Calendar className="h-4 w-4 text-muted-foreground" />
+                      <div className="text-sm font-medium text-gray-900 dark:text-gray-100 flex items-center gap-1.5">
+                        <Calendar className="h-4 w-4 text-gray-500" />
                         <span>{asset.purchase_date ? (window.appSettings?.formatDateTimeSimple(asset.purchase_date, false) || format(new Date(asset.purchase_date), 'MMM dd, yyyy')) : '-'}</span>
                       </div>
                     </div>
 
-                    <div className="p-3.5 rounded-xl bg-card dark:bg-muted/60 border border-border dark:border-border shadow-xs">
-                      <div className="text-xs text-muted-foreground dark:text-muted-foreground flex items-center gap-1.5 mb-1">
-                        <ShieldCheck className="h-3.5 w-3.5 text-muted-foreground" />
+                    <div className="p-3.5 rounded-xl bg-white dark:bg-gray-800/60 border border-gray-300 dark:border-gray-700 shadow-xs">
+                      <div className="text-xs text-gray-500 dark:text-gray-400 flex items-center gap-1.5 mb-1">
+                        <ShieldCheck className="h-3.5 w-3.5 text-gray-400" />
                         <span>{t('Warranty')}</span>
                       </div>
-                      <div className="text-sm font-medium text-foreground dark:text-foreground truncate">
+                      <div className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">
                         {warrantyInfo ? (
                           <span className={warrantyInfo.isExpired ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}>
                             {warrantyInfo.isExpired ? t('Expired') : warrantyInfo.dateFormatted}
@@ -350,32 +350,32 @@ export default function AssetShow() {
                       </div>
                     </div>
 
-                    <div className="p-3.5 rounded-xl bg-card dark:bg-muted/60 border border-border dark:border-border shadow-xs">
-                      <div className="text-xs text-muted-foreground dark:text-muted-foreground flex items-center gap-1.5 mb-1">
-                        <Clock className="h-3.5 w-3.5 text-muted-foreground" />
+                    <div className="p-3.5 rounded-xl bg-white dark:bg-gray-800/60 border border-gray-300 dark:border-gray-700 shadow-xs">
+                      <div className="text-xs text-gray-500 dark:text-gray-400 flex items-center gap-1.5 mb-1">
+                        <Clock className="h-3.5 w-3.5 text-gray-400" />
                         <span>{t('Useful Life')}</span>
                       </div>
-                      <div className="text-sm font-medium text-foreground dark:text-foreground">
+                      <div className="text-sm font-medium text-gray-900 dark:text-gray-100">
                         {(asset.useful_life || asset.depreciation?.useful_life_years) ? `${asset.useful_life || (asset.depreciation?.useful_life_years * 12)} ${t('Months')}` : '-'}
                       </div>
                     </div>
 
-                    <div className="p-3.5 rounded-xl bg-card dark:bg-muted/60 border border-border dark:border-border shadow-xs">
-                      <div className="text-xs text-muted-foreground dark:text-muted-foreground flex items-center gap-1.5 mb-1">
-                        <DollarSign className="h-3.5 w-3.5 text-muted-foreground" />
+                    <div className="p-3.5 rounded-xl bg-white dark:bg-gray-800/60 border border-gray-300 dark:border-gray-700 shadow-xs">
+                      <div className="text-xs text-gray-500 dark:text-gray-400 flex items-center gap-1.5 mb-1">
+                        <DollarSign className="h-3.5 w-3.5 text-gray-400" />
                         <span>{t('Salvage Value')}</span>
                       </div>
-                      <div className="text-sm font-medium text-foreground dark:text-foreground">
+                      <div className="text-sm font-medium text-gray-900 dark:text-gray-100">
                         {(asset.salvage_value || asset.depreciation?.salvage_value) ? window.appSettings?.formatCurrency(asset.salvage_value || asset.depreciation?.salvage_value) : '-'}
                       </div>
                     </div>
 
-                    <div className="p-3.5 rounded-xl bg-card dark:bg-muted/60 border border-border dark:border-border shadow-xs">
-                      <div className="text-xs text-muted-foreground dark:text-muted-foreground flex items-center gap-1.5 mb-1">
-                        <TrendingDown className="h-3.5 w-3.5 text-muted-foreground" />
+                    <div className="p-3.5 rounded-xl bg-white dark:bg-gray-800/60 border border-gray-300 dark:border-gray-700 shadow-xs">
+                      <div className="text-xs text-gray-500 dark:text-gray-400 flex items-center gap-1.5 mb-1">
+                        <TrendingDown className="h-3.5 w-3.5 text-gray-400" />
                         <span>{t('Depreciation Method')}</span>
                       </div>
-                      <div className="text-sm font-medium text-foreground dark:text-foreground capitalize truncate">
+                      <div className="text-sm font-medium text-gray-900 dark:text-gray-100 capitalize truncate">
                         {asset.depreciation?.method ? asset.depreciation.method.replace('_', ' ') : '-'}
                       </div>
                     </div>
@@ -383,8 +383,8 @@ export default function AssetShow() {
                 </div>
 
                 {asset.description && (
-                  <div className="mt-4 pt-3 border-t border-border dark:border-border text-xs text-muted-foreground dark:text-muted-foreground">
-                    <span className="font-semibold text-foreground dark:text-foreground mr-1.5">{t('Notes')}:</span>
+                  <div className="mt-4 pt-3 border-t border-gray-300 dark:border-gray-700 text-xs text-gray-600 dark:text-gray-400">
+                    <span className="font-semibold text-gray-700 dark:text-gray-300 mr-1.5">{t('Notes')}:</span>
                     <div className="mt-1 max-h-[100px] overflow-y-auto pr-1">
                       {asset.description}
                     </div>
@@ -401,7 +401,7 @@ export default function AssetShow() {
           {/* Left Column (Tabs & Detailed Views) */}
           <div className="lg:col-span-2 space-y-6">
             <Tabs defaultValue="assignments" className="w-full">
-              <TabsList className="w-full justify-start bg-card dark:bg-card p-1.5 border border-border dark:border-border rounded-xl shadow-sm gap-1">
+              <TabsList className="w-full justify-start bg-white dark:bg-gray-900 p-1.5 border border-gray-300 dark:border-gray-700 rounded-xl shadow-sm gap-1">
                 <TabsTrigger
                   value="assignments"
                   className="flex-1 rounded-lg py-2 text-xs font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm transition-all"
@@ -432,17 +432,17 @@ export default function AssetShow() {
                 </TabsTrigger>
               </TabsList>              {/* Assignment History Tab */}
               <TabsContent value="assignments" className="mt-4">
-                <Card className="shadow-sm border-border dark:border-border rounded-xl overflow-hidden bg-card dark:bg-card">
-                  <CardHeader className="py-4 px-6 border-b border-border dark:border-border">
-                    <CardTitle className="text-base font-semibold text-foreground dark:text-foreground">{t('Assignment History')}</CardTitle>
+                <Card className="shadow-sm border-gray-300 dark:border-gray-700 rounded-xl overflow-hidden bg-white dark:bg-gray-900">
+                  <CardHeader className="py-4 px-6 border-b border-gray-300 dark:border-gray-700">
+                    <CardTitle className="text-base font-semibold text-gray-900 dark:text-gray-100">{t('Assignment History')}</CardTitle>
                     <CardDescription className="text-xs">{t('Complete history of users who have been assigned this asset.')}</CardDescription>
                   </CardHeader>
                   <CardContent className="p-0">
                     {asset.assignments && asset.assignments.length > 0 ? (
                       <div className="max-h-[700px] overflow-y-auto">
                         <Table>
-                          <TableHeader className="sticky top-0 z-10 bg-[#F0F0F1] dark:bg-muted shadow-xs">
-                            <TableRow className="bg-[#F0F0F1] dark:bg-muted border-b hover:!bg-[#F0F0F1] dark:hover:!bg-ink">
+                          <TableHeader className="sticky top-0 z-10 bg-[#F0F0F1] dark:bg-gray-800 shadow-xs">
+                            <TableRow className="bg-[#F0F0F1] dark:bg-gray-800 border-b hover:!bg-[#F0F0F1] dark:hover:!bg-gray-800">
                               <TableHead>{t('Employee')}</TableHead>
                               <TableHead>{t('Check-Out')}</TableHead>
                               <TableHead>{t('Return Date')}</TableHead>
@@ -451,38 +451,38 @@ export default function AssetShow() {
                           </TableHeader>
                           <TableBody>
                             {asset.assignments.map((assignment: any) => (
-                              <TableRow key={assignment.id} className="hover:bg-surface-2/50 dark:hover:bg-muted/30">
+                              <TableRow key={assignment.id} className="hover:bg-gray-50/50 dark:hover:bg-gray-800/30">
                                 <TableCell>
                                   {assignment.employee ? (
                                     <div className="flex items-center gap-3">
                                       <img
                                         src={assignment.employee?.avatar || getImagePath('avatars/avatar.png')}
                                         alt={assignment.employee?.name}
-                                        className="h-8 w-8 rounded-full object-cover border border-border"
+                                        className="h-8 w-8 rounded-full object-cover border border-gray-300"
                                         onError={(e) => {
                                           const target = e.target as HTMLImageElement;
                                           target.src = getImagePath('avatars/avatar.png');
                                         }}
                                       />
                                       <div>
-                                        <div className="text-xs font-medium text-foreground dark:text-foreground">{assignment.employee?.name}</div>
-                                        <div className="text-[11px] text-muted-foreground">{assignment.employee?.email}</div>
+                                        <div className="text-xs font-medium text-gray-900 dark:text-gray-100">{assignment.employee?.name}</div>
+                                        <div className="text-[11px] text-gray-500">{assignment.employee?.email}</div>
                                       </div>
                                     </div>
-                                  ) : <span className="text-xs text-muted-foreground">-</span>}
+                                  ) : <span className="text-xs text-gray-400">-</span>}
                                 </TableCell>
-                                <TableCell className="text-xs font-medium text-muted-foreground dark:text-foreground whitespace-nowrap">
+                                <TableCell className="text-xs font-medium text-gray-600 dark:text-gray-300 whitespace-nowrap">
                                   {assignment.checkout_date ? (
                                     <div className="flex items-center gap-1.5">
-                                      <Calendar className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                                      <Calendar className="h-3.5 w-3.5 text-gray-400 shrink-0" />
                                       <span>{window.appSettings?.formatDateTimeSimple(assignment.checkout_date, false) || assignment.checkout_date}</span>
                                     </div>
                                   ) : '-'}
                                 </TableCell>
-                                <TableCell className="text-xs font-medium text-muted-foreground dark:text-foreground whitespace-nowrap">
+                                <TableCell className="text-xs font-medium text-gray-600 dark:text-gray-300 whitespace-nowrap">
                                   {assignment.checkin_date ? (
                                     <div className="flex items-center gap-1.5">
-                                      <Calendar className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                                      <Calendar className="h-3.5 w-3.5 text-gray-400 shrink-0" />
                                       <span>{window.appSettings?.formatDateTimeSimple(assignment.checkin_date, false) || assignment.checkin_date}</span>
                                     </div>
                                   ) : assignment.expected_return_date ? (
@@ -509,7 +509,7 @@ export default function AssetShow() {
                         </Table>
                       </div>
                     ) : (
-                      <div className="text-center py-12 text-xs text-muted-foreground">
+                      <div className="text-center py-12 text-xs text-gray-500">
                         <User className="h-8 w-8 mx-auto text-gray-300 mb-2" />
                         {t('No assignment history recorded')}
                       </div>
@@ -520,17 +520,17 @@ export default function AssetShow() {
 
               {/* Maintenance History Tab */}
               <TabsContent value="maintenance" className="mt-4">
-                <Card className="shadow-sm border-border dark:border-border rounded-xl overflow-hidden bg-card dark:bg-card">
-                  <CardHeader className="py-4 px-6 border-b border-border dark:border-border">
-                    <CardTitle className="text-base font-semibold text-foreground dark:text-foreground">{t('Maintenance History')}</CardTitle>
+                <Card className="shadow-sm border-gray-300 dark:border-gray-700 rounded-xl overflow-hidden bg-white dark:bg-gray-900">
+                  <CardHeader className="py-4 px-6 border-b border-gray-300 dark:border-gray-700">
+                    <CardTitle className="text-base font-semibold text-gray-900 dark:text-gray-100">{t('Maintenance History')}</CardTitle>
                     <CardDescription className="text-xs">{t('Scheduled and past repairs or servicing for this asset.')}</CardDescription>
                   </CardHeader>
                   <CardContent className="p-0">
                     {asset.maintenances && asset.maintenances.length > 0 ? (
                       <div className="max-h-[700px] overflow-y-auto">
                         <Table>
-                          <TableHeader className="sticky top-0 z-10 bg-[#F0F0F1] dark:bg-muted shadow-xs">
-                            <TableRow className="bg-[#F0F0F1] dark:bg-muted border-b hover:!bg-[#F0F0F1] dark:hover:!bg-ink">
+                          <TableHeader className="sticky top-0 z-10 bg-[#F0F0F1] dark:bg-gray-800 shadow-xs">
+                            <TableRow className="bg-[#F0F0F1] dark:bg-gray-800 border-b hover:!bg-[#F0F0F1] dark:hover:!bg-gray-800">
                               <TableHead>{t('Type')}</TableHead>
                               <TableHead>{t('Dates')}</TableHead>
                               <TableHead>{t('Status')}</TableHead>
@@ -540,22 +540,22 @@ export default function AssetShow() {
                           </TableHeader>
                           <TableBody>
                             {asset.maintenances.map((m: any) => (
-                              <TableRow key={m.id} className="hover:bg-surface-2/50 dark:hover:bg-muted/30">
+                              <TableRow key={m.id} className="hover:bg-gray-50/50 dark:hover:bg-gray-800/30">
                                 <TableCell>
                                   <Badge variant="outline" className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset capitalize ${getTypeBadgeStyle(m.maintenance_type || '')}`}>
                                     {m.maintenance_type ? t(m.maintenance_type.replace('_', ' ')) : '-'}
                                   </Badge>
                                 </TableCell>
-                                <TableCell className="text-xs text-muted-foreground dark:text-foreground whitespace-nowrap">
+                                <TableCell className="text-xs text-gray-600 dark:text-gray-300 whitespace-nowrap">
                                   {m.start_date ? (
                                     <div className="flex items-center gap-1.5">
-                                      <Calendar className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                                      <Calendar className="h-3.5 w-3.5 text-gray-400 shrink-0" />
                                       <span>{window.appSettings?.formatDateTimeSimple(m.start_date, false)}</span>
                                     </div>
                                   ) : <div>-</div>}
                                   {m.end_date && (
-                                    <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground mt-0.5">
-                                      <Calendar className="h-3 w-3 text-muted-foreground shrink-0" />
+                                    <div className="flex items-center gap-1.5 text-[10px] text-gray-400 mt-0.5">
+                                      <Calendar className="h-3 w-3 text-gray-400 shrink-0" />
                                       <span>{t('To')}: {window.appSettings?.formatDateTimeSimple(m.end_date, false)}</span>
                                     </div>
                                   )}
@@ -565,7 +565,7 @@ export default function AssetShow() {
                                     {m.status ? t(m.status.replace('_', ' ')) : '-'}
                                   </Badge>
                                 </TableCell>
-                                <TableCell className="text-xs font-medium text-foreground dark:text-foreground">
+                                <TableCell className="text-xs font-medium text-gray-900 dark:text-gray-100">
                                   {m.cost ? window.appSettings?.formatCurrency(m.cost) : '-'}
                                 </TableCell>
                                 <TableCell className="text-right">
@@ -577,7 +577,7 @@ export default function AssetShow() {
                                             variant="ghost"
                                             size="icon"
                                             onClick={() => handleUpdateMaintenance(m)}
-                                            className="h-8 w-8 text-muted-foreground hover:text-foreground dark:text-muted-foreground dark:hover:text-foreground"
+                                            className="h-8 w-8 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
                                           >
                                             <Edit className="h-4 w-4" />
                                           </Button>
@@ -595,7 +595,7 @@ export default function AssetShow() {
                         </Table>
                       </div>
                     ) : (
-                      <div className="text-center py-12 text-xs text-muted-foreground">
+                      <div className="text-center py-12 text-xs text-gray-500">
                         <Wrench className="h-8 w-8 mx-auto text-gray-300 mb-2" />
                         {t('No maintenance records available')}
                       </div>
@@ -606,35 +606,35 @@ export default function AssetShow() {
 
               {/* Depreciation Tab */}
               <TabsContent value="depreciation" className="mt-4">
-                <Card className="shadow-sm border-border dark:border-border rounded-xl overflow-hidden bg-card dark:bg-card">
-                  <CardHeader className="py-4 px-6 border-b border-border dark:border-border">
-                    <CardTitle className="text-base font-semibold text-foreground dark:text-foreground">{t('Depreciation Analytics')}</CardTitle>
+                <Card className="shadow-sm border-gray-300 dark:border-gray-700 rounded-xl overflow-hidden bg-white dark:bg-gray-900">
+                  <CardHeader className="py-4 px-6 border-b border-gray-300 dark:border-gray-700">
+                    <CardTitle className="text-base font-semibold text-gray-900 dark:text-gray-100">{t('Depreciation Analytics')}</CardTitle>
                     <CardDescription className="text-xs">{t('Estimated asset valuation over time.')}</CardDescription>
                   </CardHeader>
                   <CardContent className="p-6 space-y-6">
                     {asset.depreciation ? (
                       <>
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 p-4 rounded-xl bg-surface-2/70 dark:bg-muted/40 border border-border dark:border-border">
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 p-4 rounded-xl bg-gray-50/70 dark:bg-gray-800/40 border border-gray-300 dark:border-gray-700">
                           <div>
-                            <div className="text-[11px] font-medium text-muted-foreground">{t('Depreciation Method')}</div>
-                            <div className="text-sm font-medium text-foreground dark:text-foreground capitalize mt-0.5">
+                            <div className="text-[11px] font-medium text-gray-500">{t('Depreciation Method')}</div>
+                            <div className="text-sm font-medium text-gray-900 dark:text-gray-100 capitalize mt-0.5">
                               {asset.depreciation.method?.replace('_', ' ') || '-'}
                             </div>
                           </div>
                           <div>
-                            <div className="text-[11px] font-medium text-muted-foreground">{t('Current Value')}</div>
+                            <div className="text-[11px] font-medium text-gray-500">{t('Current Value')}</div>
                             <div className="text-sm font-semibold text-emerald-600 dark:text-emerald-400 mt-0.5">
                               {window.appSettings?.formatCurrency(asset.depreciation.current_value || 0)}
                             </div>
                           </div>
                           <div>
-                            <div className="text-[11px] font-medium text-muted-foreground">{t('Salvage Value')}</div>
-                            <div className="text-sm font-medium text-foreground dark:text-foreground mt-0.5">
+                            <div className="text-[11px] font-medium text-gray-500">{t('Salvage Value')}</div>
+                            <div className="text-sm font-medium text-gray-900 dark:text-gray-100 mt-0.5">
                               {window.appSettings?.formatCurrency(asset.depreciation.salvage_value || 0)}
                             </div>
                           </div>
                           <div>
-                            <div className="text-[11px] font-medium text-muted-foreground">{t('Total Depreciated')}</div>
+                            <div className="text-[11px] font-medium text-gray-500">{t('Total Depreciated')}</div>
                             <div className="text-sm font-semibold text-rose-600 dark:text-rose-400 mt-0.5">
                               {depPercentage.toFixed(1)}%
                             </div>
@@ -644,75 +644,75 @@ export default function AssetShow() {
                         {/* Progress Bar */}
                         <div className="space-y-1.5">
                           <div className="flex justify-between text-xs font-medium">
-                            <span className="text-muted-foreground">{t('Asset Life Consumed')}</span>
-                            <span className="text-foreground dark:text-foreground">{depPercentage.toFixed(1)}%</span>
+                            <span className="text-gray-500">{t('Asset Life Consumed')}</span>
+                            <span className="text-gray-900 dark:text-gray-100">{depPercentage.toFixed(1)}%</span>
                           </div>
                           <Progress value={depPercentage} className="h-2" />
                         </div>
 
                         {/* Detailed Depreciation Metrics Breakdown Grid */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-2">
-                          <div className="p-4 rounded-xl bg-card dark:bg-muted/60 border border-border dark:border-border shadow-xs">
-                            <div className="text-xs font-medium text-muted-foreground dark:text-muted-foreground flex items-center justify-between">
+                          <div className="p-4 rounded-xl bg-white dark:bg-gray-800/60 border border-gray-300 dark:border-gray-700 shadow-xs">
+                            <div className="text-xs font-medium text-gray-500 dark:text-gray-400 flex items-center justify-between">
                               <span>{t('Original Purchase Cost')}</span>
-                              <DollarSign className="h-4 w-4 text-muted-foreground dark:text-muted-foreground" />
+                              <DollarSign className="h-4 w-4 text-gray-500 dark:text-gray-400" />
                             </div>
-                            <div className="text-base font-semibold text-foreground dark:text-foreground mt-2">
+                            <div className="text-base font-semibold text-gray-900 dark:text-gray-100 mt-2">
                               {window.appSettings?.formatCurrency(asset.purchase_cost || 0)}
                             </div>
                           </div>
 
-                          <div className="p-4 rounded-xl bg-card dark:bg-muted/60 border border-border dark:border-border shadow-xs">
-                            <div className="text-xs font-medium text-muted-foreground dark:text-muted-foreground flex items-center justify-between">
+                          <div className="p-4 rounded-xl bg-white dark:bg-gray-800/60 border border-gray-300 dark:border-gray-700 shadow-xs">
+                            <div className="text-xs font-medium text-gray-500 dark:text-gray-400 flex items-center justify-between">
                               <span>{t('Total Depreciable Amount')}</span>
-                              <TrendingDown className="h-4 w-4 text-muted-foreground dark:text-muted-foreground" />
+                              <TrendingDown className="h-4 w-4 text-gray-500 dark:text-gray-400" />
                             </div>
-                            <div className="text-base font-semibold text-foreground dark:text-foreground mt-2">
+                            <div className="text-base font-semibold text-gray-900 dark:text-gray-100 mt-2">
                               {window.appSettings?.formatCurrency(Math.max((asset.purchase_cost || 0) - (asset.depreciation.salvage_value || 0), 0))}
                             </div>
                           </div>
 
-                          <div className="p-4 rounded-xl bg-card dark:bg-muted/60 border border-border dark:border-border shadow-xs">
-                            <div className="text-xs font-medium text-muted-foreground dark:text-muted-foreground flex items-center justify-between">
+                          <div className="p-4 rounded-xl bg-white dark:bg-gray-800/60 border border-gray-300 dark:border-gray-700 shadow-xs">
+                            <div className="text-xs font-medium text-gray-500 dark:text-gray-400 flex items-center justify-between">
                               <span>{t('Useful Life Expectancy')}</span>
-                              <Clock className="h-4 w-4 text-muted-foreground dark:text-muted-foreground" />
+                              <Clock className="h-4 w-4 text-gray-500 dark:text-gray-400" />
                             </div>
-                            <div className="text-base font-semibold text-foreground dark:text-foreground mt-2">
+                            <div className="text-base font-semibold text-gray-900 dark:text-gray-100 mt-2">
                               {asset.useful_life || (asset.depreciation.useful_life_years ? asset.depreciation.useful_life_years * 12 : 0)} {t('Months')}
-                              <span className="text-xs font-normal text-muted-foreground ml-1">
+                              <span className="text-xs font-normal text-gray-500 ml-1">
                                 ({asset.depreciation.useful_life_years || Math.round((asset.useful_life || 0) / 12)} {t('Years')})
                               </span>
                             </div>
                           </div>
 
-                          <div className="p-4 rounded-xl bg-card dark:bg-muted/60 border border-border dark:border-border shadow-xs">
-                            <div className="text-xs font-medium text-muted-foreground dark:text-muted-foreground flex items-center justify-between">
+                          <div className="p-4 rounded-xl bg-white dark:bg-gray-800/60 border border-gray-300 dark:border-gray-700 shadow-xs">
+                            <div className="text-xs font-medium text-gray-500 dark:text-gray-400 flex items-center justify-between">
                               <span>{t('Annual Depreciation')}</span>
-                              <Calendar className="h-4 w-4 text-muted-foreground dark:text-muted-foreground" />
+                              <Calendar className="h-4 w-4 text-gray-500 dark:text-gray-400" />
                             </div>
-                            <div className="text-base font-semibold text-foreground dark:text-foreground mt-2">
+                            <div className="text-base font-semibold text-gray-900 dark:text-gray-100 mt-2">
                               {asset.depreciation.useful_life_years
                                 ? window.appSettings?.formatCurrency(((asset.purchase_cost || 0) - (asset.depreciation.salvage_value || 0)) / asset.depreciation.useful_life_years)
                                 : '-'}
                             </div>
                           </div>
 
-                          <div className="p-4 rounded-xl bg-card dark:bg-muted/60 border border-border dark:border-border shadow-xs">
-                            <div className="text-xs font-medium text-muted-foreground dark:text-muted-foreground flex items-center justify-between">
+                          <div className="p-4 rounded-xl bg-white dark:bg-gray-800/60 border border-gray-300 dark:border-gray-700 shadow-xs">
+                            <div className="text-xs font-medium text-gray-500 dark:text-gray-400 flex items-center justify-between">
                               <span>{t('Monthly Depreciation')}</span>
-                              <TrendingDown className="h-4 w-4 text-muted-foreground dark:text-muted-foreground" />
+                              <TrendingDown className="h-4 w-4 text-gray-500 dark:text-gray-400" />
                             </div>
-                            <div className="text-base font-semibold text-foreground dark:text-foreground mt-2">
+                            <div className="text-base font-semibold text-gray-900 dark:text-gray-100 mt-2">
                               {(asset.useful_life || (asset.depreciation.useful_life_years * 12))
                                 ? window.appSettings?.formatCurrency(((asset.purchase_cost || 0) - (asset.depreciation.salvage_value || 0)) / (asset.useful_life || (asset.depreciation.useful_life_years * 12)))
                                 : '-'}
                             </div>
                           </div>
 
-                          <div className="p-4 rounded-xl bg-card dark:bg-muted/60 border border-border dark:border-border shadow-xs">
-                            <div className="text-xs font-medium text-muted-foreground dark:text-muted-foreground flex items-center justify-between">
+                          <div className="p-4 rounded-xl bg-white dark:bg-gray-800/60 border border-gray-300 dark:border-gray-700 shadow-xs">
+                            <div className="text-xs font-medium text-gray-500 dark:text-gray-400 flex items-center justify-between">
                               <span>{t('Accumulated Depreciation')}</span>
-                              <ShieldCheck className="h-4 w-4 text-muted-foreground dark:text-muted-foreground" />
+                              <ShieldCheck className="h-4 w-4 text-gray-500 dark:text-gray-400" />
                             </div>
                             <div className="text-base font-semibold text-rose-600 dark:text-rose-400 mt-2">
                               {window.appSettings?.formatCurrency((asset.purchase_cost || 0) - (asset.depreciation.current_value || 0))}
@@ -721,7 +721,7 @@ export default function AssetShow() {
                         </div>
                       </>
                     ) : (
-                      <div className="text-center py-12 text-xs text-muted-foreground">
+                      <div className="text-center py-12 text-xs text-gray-500">
                         <TrendingDown className="h-8 w-8 mx-auto text-gray-300 mb-2" />
                         {t('No depreciation model configured for this asset')}
                       </div>
@@ -732,16 +732,16 @@ export default function AssetShow() {
 
               {/* Documents Tab */}
               <TabsContent value="documents" className="mt-4">
-                <Card className="shadow-sm border-border dark:border-border rounded-xl overflow-hidden bg-card dark:bg-card">
-                  <CardHeader className="py-4 px-6 border-b border-border dark:border-border">
-                    <CardTitle className="text-base font-semibold text-foreground dark:text-foreground">{t('Attached Documents')}</CardTitle>
+                <Card className="shadow-sm border-gray-300 dark:border-gray-700 rounded-xl overflow-hidden bg-white dark:bg-gray-900">
+                  <CardHeader className="py-4 px-6 border-b border-gray-300 dark:border-gray-700">
+                    <CardTitle className="text-base font-semibold text-gray-900 dark:text-gray-100">{t('Attached Documents')}</CardTitle>
                     <CardDescription className="text-xs">{t('Invoices, manuals, or warranty documentation.')}</CardDescription>
                   </CardHeader>
                   <CardContent className="p-0">
                     {asset.document_url || asset.documents ? (
                       <Table>
                         <TableHeader>
-                          <TableRow className="bg-[#F0F0F1] dark:bg-muted border-b hover:!bg-[#F0F0F1] dark:hover:!bg-ink">
+                          <TableRow className="bg-[#F0F0F1] dark:bg-gray-800 border-b hover:!bg-[#F0F0F1] dark:hover:!bg-gray-800">
                             <TableHead>{t('File Name')}</TableHead>
                             <TableHead className="text-right">{t('Download')}</TableHead>
                           </TableRow>
@@ -754,10 +754,10 @@ export default function AssetShow() {
 
                             return (
                               <TableRow>
-                                <TableCell className="text-xs font-medium text-foreground dark:text-foreground">
+                                <TableCell className="text-xs font-medium text-gray-900 dark:text-gray-100">
                                   <div className="flex items-center gap-3">
                                     {isImageDoc ? (
-                                      <div className="h-10 w-10 rounded-lg overflow-hidden border border-border dark:border-border bg-surface-2 dark:bg-muted shrink-0 flex items-center justify-center">
+                                      <div className="h-10 w-10 rounded-lg overflow-hidden border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 shrink-0 flex items-center justify-center">
                                         <img
                                           src={docPath}
                                           alt={t('Document')}
@@ -771,10 +771,10 @@ export default function AssetShow() {
                                       </div>
                                     )}
                                     <div className="overflow-hidden">
-                                      <div className="truncate font-medium text-foreground dark:text-foreground">
+                                      <div className="truncate font-medium text-gray-900 dark:text-gray-100">
                                         {asset.documents ? asset.documents.split('/').pop() : t('Asset Document')}
                                       </div>
-                                      <div className="text-[11px] text-muted-foreground uppercase">
+                                      <div className="text-[11px] text-gray-400 uppercase">
                                         {ext ? ext : t('File')}
                                       </div>
                                     </div>
@@ -802,7 +802,7 @@ export default function AssetShow() {
                                                 window.open(route('hr.assets.download-document', asset.id), '_blank');
                                               }
                                             }}
-                                            className="h-8 w-8 text-muted-foreground hover:text-foreground dark:text-muted-foreground dark:hover:text-foreground"
+                                            className="h-8 w-8 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
                                           >
                                             <Download className="h-4 w-4" />
                                           </Button>
@@ -820,7 +820,7 @@ export default function AssetShow() {
                         </TableBody>
                       </Table>
                     ) : (
-                      <div className="text-center py-12 text-xs text-muted-foreground">
+                      <div className="text-center py-12 text-xs text-gray-500">
                         <FileText className="h-8 w-8 mx-auto text-gray-300 mb-2" />
                         {t('No documents attached')}
                       </div>
@@ -847,7 +847,7 @@ export default function AssetShow() {
                     </div>
                   </CardHeader>
                   <CardContent className="p-5 text-center space-y-3">
-                    <p className="text-xs text-muted-foreground dark:text-muted-foreground">
+                    <p className="text-xs text-gray-600 dark:text-gray-400">
                       {t('This asset is currently available for checkout. Click below to quickly assign it to an employee.')}
                     </p>
                     <Button
@@ -860,20 +860,20 @@ export default function AssetShow() {
                   </CardContent>
                 </Card>
               ) : (
-                <Card className="shadow-sm border-border dark:border-border bg-surface-2/50 dark:bg-card rounded-xl overflow-hidden">
-                  <CardHeader className="py-3.5 px-5 border-b border-border dark:border-border">
+                <Card className="shadow-sm border-gray-300 dark:border-gray-700 bg-gray-50/50 dark:bg-gray-900 rounded-xl overflow-hidden">
+                  <CardHeader className="py-3.5 px-5 border-b border-gray-300 dark:border-gray-700">
                     <div className="flex items-center justify-between">
-                      <CardTitle className="text-xs font-semibold text-foreground dark:text-foreground flex items-center gap-1.5">
+                      <CardTitle className="text-xs font-semibold text-gray-700 dark:text-gray-300 flex items-center gap-1.5">
                         <UserCheck className="h-4 w-4" />
                         {t('Assignment Status')}
                       </CardTitle>
                     </div>
                   </CardHeader>
                   <CardContent className="p-5 text-center space-y-2">
-                    <div className="text-sm font-medium text-foreground dark:text-foreground">
+                    <div className="text-sm font-medium text-gray-700 dark:text-gray-300">
                       {t('Not Currently Assigned')}
                     </div>
-                    <p className="text-xs text-muted-foreground dark:text-muted-foreground">
+                    <p className="text-xs text-gray-500 dark:text-gray-400">
                       {t('This asset is currently not assigned to any user.')}
                     </p>
                   </CardContent>
@@ -897,17 +897,17 @@ export default function AssetShow() {
                     <img
                       src={asset.current_assignment.employee?.avatar || getImagePath('avatars/avatar.png')}
                       alt={asset.current_assignment.employee?.name}
-                      className="h-12 w-12 rounded-full object-cover border-2 border-white dark:border-border shadow-sm"
+                      className="h-12 w-12 rounded-full object-cover border-2 border-white dark:border-gray-800 shadow-sm"
                       onError={(e) => {
                         const target = e.target as HTMLImageElement;
                         target.src = getImagePath('avatars/avatar.png');
                       }}
                     />
                     <div className="overflow-hidden">
-                      <div className="text-sm font-semibold text-foreground dark:text-foreground truncate">
+                      <div className="text-sm font-semibold text-gray-900 dark:text-gray-100 truncate">
                         {asset.current_assignment.employee?.name || '-'}
                       </div>
-                      <div className="text-xs text-muted-foreground dark:text-muted-foreground truncate">
+                      <div className="text-xs text-gray-500 dark:text-gray-400 truncate">
                         {asset.current_assignment.employee?.email || '-'}
                       </div>
                     </div>
@@ -915,16 +915,16 @@ export default function AssetShow() {
 
                   <div className="space-y-2 pt-2 border-t border-blue-200 dark:border-blue-900/40 text-xs">
                     <div className="flex justify-between items-center">
-                      <span className="text-muted-foreground">{t('Checkout Date')}:</span>
-                      <span className="font-semibold text-foreground dark:text-foreground flex items-center gap-1">
-                        <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
+                      <span className="text-gray-500">{t('Checkout Date')}:</span>
+                      <span className="font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-1">
+                        <Calendar className="h-3.5 w-3.5 text-gray-400" />
                         {asset.current_assignment.checkout_date ? (window.appSettings?.formatDateTimeSimple(asset.current_assignment.checkout_date, false) || asset.current_assignment.checkout_date) : '-'}
                       </span>
                     </div>
 
                     {asset.current_assignment.expected_return_date && (
                       <div className="flex justify-between items-center">
-                        <span className="text-muted-foreground">{t('Expected Return')}:</span>
+                        <span className="text-gray-500">{t('Expected Return')}:</span>
                         <span className="font-semibold text-amber-600 dark:text-amber-400 flex items-center gap-1">
                           <Calendar className="h-3.5 w-3.5 text-amber-500" />
                           {window.appSettings?.formatDateTimeSimple(asset.current_assignment.expected_return_date, false) || asset.current_assignment.expected_return_date}
@@ -933,7 +933,7 @@ export default function AssetShow() {
                     )}
 
                     {asset.current_assignment.notes && (
-                      <div className="pt-2 text-muted-foreground dark:text-muted-foreground text-[11px] italic">
+                      <div className="pt-2 text-gray-600 dark:text-gray-400 text-[11px] italic">
                         "{asset.current_assignment.notes}"
                       </div>
                     )}
@@ -944,15 +944,15 @@ export default function AssetShow() {
 
             {/* Asset QR Code Widget */}
             {asset.qr_code && (
-              <Card className="shadow-sm border-border dark:border-border rounded-xl overflow-hidden bg-card dark:bg-card">
-                <CardHeader className="py-3.5 px-5 border-b border-border dark:border-border">
-                  <CardTitle className="text-xs font-semibold text-foreground dark:text-foreground flex items-center gap-1.5">
+              <Card className="shadow-sm border-gray-300 dark:border-gray-700 rounded-xl overflow-hidden bg-white dark:bg-gray-900">
+                <CardHeader className="py-3.5 px-5 border-b border-gray-300 dark:border-gray-700">
+                  <CardTitle className="text-xs font-semibold text-gray-700 dark:text-gray-300 flex items-center gap-1.5">
                     <QrCode className="h-4 w-4" />
                     {t('Asset QR Tag')}
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="p-5 flex flex-col items-center justify-center space-y-3">
-                  <div className="p-3 rounded-xl bg-card border border-border dark:border-border shadow-sm">
+                  <div className="p-3 rounded-xl bg-white border border-gray-300 dark:border-gray-700 shadow-sm">
                     <img
                       src={`/storage/${asset.qr_code}`}
                       alt="Asset QR Code"
@@ -963,7 +963,7 @@ export default function AssetShow() {
                     variant="outline"
                     size="sm"
                     onClick={handleDownloadQrCode}
-                    className="w-full text-xs border-border dark:border-border"
+                    className="w-full text-xs border-gray-300 dark:border-gray-700"
                   >
                     <Download className="h-3.5 w-3.5 mr-1.5" />
                     {t('Download QR Tag')}

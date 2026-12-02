@@ -93,11 +93,11 @@ export function SimpleMultiSelect({
 
       {/* Inline options list — expands modal height, no overflow clipping */}
       {isOpen && filteredOptions.length > 0 && (
-        <div className="mt-1 w-full border border-border dark:border-border rounded-md bg-card dark:bg-muted shadow-sm">
+        <div className="mt-1 w-full border border-gray-200 dark:border-gray-700 rounded-md bg-white dark:bg-gray-800 shadow-sm">
           {filteredOptions.map(option => (
             <div
               key={option.value}
-              className="px-3 py-2 cursor-pointer text-sm text-foreground dark:text-foreground hover:bg-muted dark:hover:bg-muted"
+              className="px-3 py-2 cursor-pointer text-sm text-gray-900 dark:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700"
               onMouseDown={(e) => {
                 e.preventDefault();
                 handleSelect(option.value);

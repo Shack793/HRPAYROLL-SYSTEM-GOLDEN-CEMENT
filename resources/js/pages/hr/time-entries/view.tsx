@@ -31,18 +31,18 @@ export default function View({ record }: ViewProps) {
                 {/* Employee & Date */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <User className="h-4 w-4" />
                             {t('Employee')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">{record.employee?.name || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900">{record.employee?.name || '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <Calendar className="h-4 w-4" />
                             {t('Date')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">
+                        <p className="mt-1 text-sm font-medium text-gray-900">
                             {record.date ? (window.appSettings?.formatDateTimeSimple(record.date, false) || record.date) : '-'}
                         </p>
                     </div>
@@ -51,19 +51,19 @@ export default function View({ record }: ViewProps) {
                 {/* Hours & Project */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <Clock className="h-4 w-4" />
                             {t('Hours')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground font-mono text-blue-600">{record.hours}h</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900 font-mono text-blue-600">{record.hours}h</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <Briefcase className="h-4 w-4" />
                             {t('Project')}
                         </label>
                         <div className="mt-1">
-                            <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ${record.project ? 'bg-purple-50 text-purple-700 ring-1 ring-inset ring-purple-600/20' : 'bg-surface-2 text-foreground ring-1 ring-inset ring-gray-600/20'}`}>
+                            <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ${record.project ? 'bg-purple-50 text-purple-700 ring-1 ring-inset ring-purple-600/20' : 'bg-gray-50 text-gray-700 ring-1 ring-inset ring-gray-600/20'}`}>
                                 {record.project || t('No Project')}
                             </span>
                         </div>
@@ -73,7 +73,7 @@ export default function View({ record }: ViewProps) {
                 {/* Status & Submitted On */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <StatusIcon className="h-4 w-4" />
                             {t('Status')}
                         </label>
@@ -84,11 +84,11 @@ export default function View({ record }: ViewProps) {
                         </div>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <Calendar className="h-4 w-4" />
                             {t('Submitted On')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground">
+                        <p className="mt-1 text-sm font-medium text-gray-900">
                             {record.created_at ? (window.appSettings?.formatDateTimeSimple(record.created_at, false) || record.created_at) : '-'}
                         </p>
                     </div>
@@ -100,20 +100,20 @@ export default function View({ record }: ViewProps) {
                 {record.status !== 'pending' && (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div>
-                            <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                            <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                                 <User className="h-4 w-4" />
                                 {t('Approved By')}
                             </label>
-                            <p className="mt-1 text-sm font-medium text-foreground">
+                            <p className="mt-1 text-sm font-medium text-gray-900">
                                 {record.approver?.name || '-'}
                             </p>
                         </div>
                         <div>
-                            <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                            <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                                 <Calendar className="h-4 w-4" />
                                 {t('Approved At')}
                             </label>
-                            <p className="mt-1 text-sm font-medium text-foreground">
+                            <p className="mt-1 text-sm font-medium text-gray-900">
                                 {record.approved_at ? (window.appSettings?.formatDateTimeSimple(record.approved_at, false) || record.approved_at) : '-'}
                             </p>
                         </div>
@@ -122,21 +122,21 @@ export default function View({ record }: ViewProps) {
 
                 {/* Description */}
                 <div>
-                    <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                    <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                         <FileText className="h-4 w-4" />
                         {t('Description')}
                     </label>
-                    <p className="mt-1 text-sm font-medium text-foreground">{record.description || '-'}</p>
+                    <p className="mt-1 text-sm font-medium text-gray-900">{record.description || '-'}</p>
                 </div>
 
                 {/* Manager Comments */}
                 {record.manager_comments && record.status !== 'pending' && (
                     <div>
-                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Manager Comments')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-foreground italic">"{record.manager_comments}"</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900 italic">"{record.manager_comments}"</p>
                     </div>
                 )}
             </div>

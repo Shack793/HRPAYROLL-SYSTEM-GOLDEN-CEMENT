@@ -168,8 +168,8 @@ export default function HeroSection({ settings, sectionData, brandColor = '#3b82
         alt="Golden Cement industrial facility"
         className="w-full h-[320px] rounded-2xl object-cover shadow-2xl sm:h-[440px]"
       />
-      <div className="absolute -top-4 -right-4 w-16 h-16 bg-muted rounded-full opacity-50"></div>
-      <div className="absolute -bottom-4 -left-4 w-12 h-12 bg-border rounded-full opacity-40"></div>
+      <div className="absolute -top-4 -right-4 w-16 h-16 bg-gray-200 rounded-full opacity-50"></div>
+      <div className="absolute -bottom-4 -left-4 w-12 h-12 bg-gray-300 rounded-full opacity-40"></div>
     </div>
   );
 
