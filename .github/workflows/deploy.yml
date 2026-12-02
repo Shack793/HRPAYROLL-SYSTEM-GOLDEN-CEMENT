@@ -147,6 +147,6 @@ jobs:
             "cd '$SERVER_COMPOSE_PATH' && docker compose up -d --build --no-deps hr; rc=\$?; docker compose logs --tail=80 hr; exit \$rc"
 
           $SSH "$SERVER_USER@$SERVER_HOST" \
-            "curl -fsS -o /dev/null -w 'server HR HTTP %{http_code}\n' http://127.0.0.1:3320/"
+            "curl -fsS --retry 15 --retry-delay 2 --retry-all-errors -o /dev/null -w 'server HR HTTP %{http_code}\n' http://127.0.0.1:3320/"
 
-          curl -fsS --max-time 30 -o /dev/null -w 'public HR HTTP %{http_code}\n' https://gc3.169-58-166-26.sslip.io/
+          curl -fsS --retry 15 --retry-delay 2 --retry-all-errors --max-time 60 -o /dev/null -w 'public HR HTTP %{http_code}\n' https://gc3.169-58-166-26.sslip.io/
