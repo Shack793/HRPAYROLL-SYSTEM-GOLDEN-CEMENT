@@ -3,6 +3,9 @@ name: Test and deploy
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'keycloak-theme/**'
+      - '.github/workflows/deploy-keycloak-theme.yml'
   workflow_dispatch:
 
 permissions:

@@ -1,0 +1,61 @@
+name: Deploy Keycloak theme
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'keycloak-theme/**'
+      - '.github/workflows/deploy-keycloak-theme.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gc3-keycloak-theme
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Configure SSH
+        env:
+          SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
+          SERVER_KNOWN_HOSTS: ${{ secrets.SERVER_KNOWN_HOSTS }}
+        run: |
+          test -n "$SERVER_SSH_KEY"
+          test -n "$SERVER_KNOWN_HOSTS"
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s\n' "$SERVER_SSH_KEY" > "$HOME/.ssh/deploy_key"
+          printf '%s\n' "$SERVER_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/deploy_key" "$HOME/.ssh/known_hosts"
+
+      - name: Deploy Keycloak theme
+        env:
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+          SERVER_PORT: ${{ secrets.SERVER_PORT }}
+          SERVER_USER: ${{ secrets.SERVER_USER }}
+          SERVER_COMPOSE_PATH: ${{ secrets.SERVER_COMPOSE_PATH }}
+        run: |
+          set -euo pipefail
+          test -n "$SERVER_HOST"
+          test -n "$SERVER_PORT"
+          test -n "$SERVER_USER"
+          test -n "$SERVER_COMPOSE_PATH"
+          [[ "$SERVER_COMPOSE_PATH" == /opt/golden-cement-3in1/*/src/infra/3in1 ]]
+
+          SSH="ssh -p $SERVER_PORT -i $HOME/.ssh/deploy_key -o UserKnownHostsFile=$HOME/.ssh/known_hosts -o StrictHostKeyChecking=yes"
+          SCP="scp -P $SERVER_PORT -i $HOME/.ssh/deploy_key -o UserKnownHostsFile=$HOME/.ssh/known_hosts -o StrictHostKeyChecking=yes"
+
+          $SSH "$SERVER_USER@$SERVER_HOST" \
+            "test -f '$SERVER_COMPOSE_PATH/docker-compose.yml' && docker inspect golden-cement-3in1-keycloak-1 >/dev/null"
+
+          tar -czf /tmp/keycloak-theme.tar.gz -C keycloak-theme .
+          $SCP /tmp/keycloak-theme.tar.gz "$SERVER_USER@$SERVER_HOST:/tmp/keycloak-theme.tar.gz"
+
+          $SSH "$SERVER_USER@$SERVER_HOST" \
+            "set -e; rm -rf /tmp/gc3-keycloak-theme; mkdir -p /tmp/gc3-keycloak-theme; tar -xzf /tmp/keycloak-theme.tar.gz -C /tmp/gc3-keycloak-theme; bash /tmp/gc3-keycloak-theme/deploy.sh '$SERVER_COMPOSE_PATH'"
