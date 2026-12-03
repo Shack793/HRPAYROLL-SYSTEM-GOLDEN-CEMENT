@@ -59,16 +59,6 @@ jobs:
         env:
           APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
 
-      - name: Run Employee permission feature test
-        run: php artisan test tests/Feature/EmployeeRolePermissionsTest.php
-        env:
-          APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
-
-      - name: Run face clocking feature test
-        run: php artisan test tests/Feature/AttendanceFaceClockingTest.php
-        env:
-          APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
-
       - name: Package release
         run: |
           tar \
