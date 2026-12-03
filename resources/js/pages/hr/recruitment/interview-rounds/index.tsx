@@ -231,7 +231,7 @@ export default function InterviewRounds() {
       render: (_, row) => (
         <div>
           <div className="font-medium">{row.job?.title || '-'}</div>
-          <div className="text-xs text-gray-500">{row.job?.job_code || ''}</div>
+          <div className="text-xs text-muted-foreground">{row.job?.job_code || ''}</div>
         </div>
       )
     },
@@ -351,7 +351,7 @@ export default function InterviewRounds() {
       breadcrumbs={breadcrumbs}
       noPadding
     >
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
+      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -378,7 +378,7 @@ export default function InterviewRounds() {
         />
       </div>
 
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden">
+      <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden">
         <CrudTable
           columns={columns}
           actions={actions}

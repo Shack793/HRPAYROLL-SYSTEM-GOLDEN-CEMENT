@@ -24,25 +24,25 @@ export default function View({ department }: ViewDepartmentProps) {
                 {/* Name & Branch */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Building2 className="h-4 w-4" />
                             {t('Department Name')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900 dark:text-white">{department.name || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground dark:text-white">{department.name || '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <GitBranch className="h-4 w-4" />
                             {t('Branch')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900 dark:text-white">{department.branch?.name || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground dark:text-white">{department.branch?.name || '-'}</p>
                     </div>
                 </div>
 
                 {/* Status */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Lock className="h-4 w-4" />
                             {t('Status')}
                         </label>
@@ -61,11 +61,11 @@ export default function View({ department }: ViewDepartmentProps) {
                 {/* Description */}
                 {department.description && (
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Description')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900 dark:text-white">{department.description}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground dark:text-white">{department.description}</p>
                     </div>
                 )}
             </div>

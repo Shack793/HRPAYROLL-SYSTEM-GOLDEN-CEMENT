@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { LogOut, User, Calendar, Clock, FileText, Eye } from 'lucide-react';
 import { useInitials } from '@/hooks/use-initials';
 import { getImagePath } from '@/utils/helpers';
+import AvatarImg from '@/components/avatar-img';
 interface ViewResignationProps {
     resignation: any;
 }
@@ -29,18 +30,18 @@ export default function View({ resignation }: ViewResignationProps) {
             </DialogHeader>
             <div className="px-6 py-4 pb-6 space-y-4">
                 {/* Employee Info */}
-                <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                <div className="flex items-center justify-between p-3 bg-surface-2 rounded-lg">
                     <div className="flex items-center gap-3">
                         <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-white overflow-hidden shrink-0">
                             {resignation.employee?.avatar ? (
-                                <img src={resignation.employee.avatar} alt={resignation.employee?.name} className="h-full w-full object-cover" />
+                                <AvatarImg src={resignation.employee.avatar} alt={resignation.employee?.name} className="h-full w-full object-cover" />
                             ) : (
                                 getInitials(resignation.employee?.name || '')
                             )}
                         </div>
                         <div>
-                            <p className="text-xs text-gray-500">{t('Employee')}</p>
-                            <p className="text-sm font-semibold text-gray-900">{resignation.employee?.name || '-'}</p>
+                            <p className="text-xs text-muted-foreground">{t('Employee')}</p>
+                            <p className="text-sm font-semibold text-foreground">{resignation.employee?.name || '-'}</p>
                         </div>
                     </div>
                     <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium capitalize ${getStatusClass(resignation.status)}`}>
@@ -49,44 +50,44 @@ export default function View({ resignation }: ViewResignationProps) {
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Calendar className="h-4 w-4" />
                             {t('Resignation Date')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{resignation.resignation_date ? (window.appSettings?.formatDateTimeSimple(resignation.resignation_date, false) || resignation.resignation_date) : '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{resignation.resignation_date ? (window.appSettings?.formatDateTimeSimple(resignation.resignation_date, false) || resignation.resignation_date) : '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Calendar className="h-4 w-4" />
                             {t('Last Working Day')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{resignation.last_working_day ? (window.appSettings?.formatDateTimeSimple(resignation.last_working_day, false) || resignation.last_working_day) : '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{resignation.last_working_day ? (window.appSettings?.formatDateTimeSimple(resignation.last_working_day, false) || resignation.last_working_day) : '-'}</p>
                     </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Clock className="h-4 w-4" />
                             {t('Notice Period')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{resignation.notice_period || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{resignation.notice_period || '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Reason')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{resignation.reason || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{resignation.reason || '-'}</p>
                     </div>
                 </div>
                 {resignation.documents && (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div>
-                            <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                            <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                                 <FileText className="h-4 w-4" />
                                 {t('Documents')}
                             </label>
-                            <a href={getImagePath(resignation.documents)} target="_blank" rel="noreferrer" className="mt-2 group block relative overflow-hidden rounded-lg border bg-gray-50 hover:border-primary transition-colors">
+                            <a href={getImagePath(resignation.documents)} target="_blank" rel="noreferrer" className="mt-2 group block relative overflow-hidden rounded-lg border bg-surface-2 hover:border-primary transition-colors">
                                 <img
                                     src={getImagePath(resignation.documents)}
                                     alt={t('Document')}
@@ -102,20 +103,20 @@ export default function View({ resignation }: ViewResignationProps) {
                 )}
                 {resignation.description && (
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Description')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{resignation.description}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{resignation.description}</p>
                     </div>
                 )}
                 {resignation.exit_feedback && (
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Exit Feedback')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{resignation.exit_feedback}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{resignation.exit_feedback}</p>
                     </div>
                 )}
             </div>

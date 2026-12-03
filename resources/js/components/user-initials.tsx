@@ -30,7 +30,7 @@ const UserInitials = ({ name }: { name?: string }) => {
     const getInitials = useInitials();
     return (
         <Avatar className="size-9 rounded-full">
-            <AvatarFallback className={`rounded-full font-semibold text-sm border ${name ? pickColor(name) : 'bg-gray-50 text-gray-700 border-gray-300'}`}>
+            <AvatarFallback className={`rounded-full font-semibold text-sm border ${name ? pickColor(name) : 'bg-surface-2 text-foreground border-border'}`}>
                 {getInitials(name || 'A N')}
             </AvatarFallback>
         </Avatar>

@@ -269,7 +269,7 @@ export default function ContractRenewals() {
       case 'Approved': return 'bg-green-50 text-green-700 ring-green-600/20';
       case 'Rejected': return 'bg-red-50 text-red-700 ring-red-600/10';
       case 'Processed': return 'bg-blue-50 text-blue-700 ring-blue-600/20';
-      default: return 'bg-gray-50 text-gray-600 ring-gray-500/10';
+      default: return 'bg-surface-2 text-muted-foreground ring-gray-500/10';
     }
   };
 
@@ -300,10 +300,10 @@ export default function ContractRenewals() {
       sortable: true,
       render: (value, row) => (
         <div className="flex items-center gap-2">
-          <RefreshCw className="h-4 w-4 text-gray-500" />
+          <RefreshCw className="h-4 w-4 text-muted-foreground" />
           <div>
             <div className="font-medium">{value}</div>
-            <div className="text-xs text-gray-500">{row.contract?.contract_number}</div>
+            <div className="text-xs text-muted-foreground">{row.contract?.contract_number}</div>
           </div>
         </div>
       )
@@ -313,7 +313,7 @@ export default function ContractRenewals() {
       label: t('Employee'),
       render: (_, row) => (
         <div className="flex items-center gap-2">
-          <User className="h-4 w-4 text-gray-500" />
+          <User className="h-4 w-4 text-muted-foreground" />
           {row.contract?.employee?.name || '-'}
         </div>
       )
@@ -325,10 +325,10 @@ export default function ContractRenewals() {
       render: (value, row) => (
         <div>
           <div className="flex items-center gap-1">
-            <Calendar className="h-4 w-4 text-gray-500" />
+            <Calendar className="h-4 w-4 text-muted-foreground" />
             <span className="text-sm">Current ends: {window.appSettings?.formatDateTimeSimple(value, false) || new Date(value).toLocaleDateString()}</span>
           </div>
-          <div className="text-xs text-gray-500">
+          <div className="text-xs text-muted-foreground">
             New: {window.appSettings?.formatDateTimeSimple(row.new_start_date, false) || new Date(row.new_start_date).toLocaleDateString()} - {window.appSettings?.formatDateTimeSimple(row.new_end_date, false) || new Date(row.new_end_date).toLocaleDateString()}
           </div>
         </div>
@@ -341,10 +341,10 @@ export default function ContractRenewals() {
         const total = getTotalCompensation(value, row.new_allowances);
         return (
           <div className="flex items-center gap-1">
-            <DollarSign className="h-4 w-4 text-gray-500" />
+            <DollarSign className="h-4 w-4 text-muted-foreground" />
             <div>
               <div className="font-medium">{window.appSettings?.formatCurrency(total)}</div>
-              <div className="text-xs text-gray-500">
+              <div className="text-xs text-muted-foreground">
                 Base: {window.appSettings?.formatCurrency(value)}
                 {row.new_allowances && Array.isArray(row.new_allowances) && row.new_allowances.length > 0 && (
                   <span> + {row.new_allowances.length} allowances</span>
@@ -378,7 +378,7 @@ export default function ContractRenewals() {
         return (
           <div>
             <div className="text-sm">{window.appSettings?.formatDateTimeSimple(value, false) || new Date(value).toLocaleDateString()}</div>
-            <div className="text-xs text-gray-500">{row.approver?.name}</div>
+            <div className="text-xs text-muted-foreground">{row.approver?.name}</div>
           </div>
         );
       }
@@ -475,7 +475,7 @@ export default function ContractRenewals() {
       breadcrumbs={breadcrumbs}
       noPadding
     >
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
+      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -518,7 +518,7 @@ export default function ContractRenewals() {
         />
       </div>
 
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden">
+      <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden">
         <CrudTable
           columns={columns}
           actions={actions}

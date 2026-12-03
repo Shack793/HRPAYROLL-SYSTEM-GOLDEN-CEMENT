@@ -31,15 +31,15 @@ export default function AboutSection({ data, setData, errors, handleInputChange,
   };
   return (
     <div className="space-y-6">
-      <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+      <div className="bg-card rounded-xl border border-border p-6 shadow-sm">
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-3">
             <div className="p-2 bg-blue-100 rounded-lg">
               <Layout className="h-5 w-5 text-blue-600" />
             </div>
             <div>
-              <h3 className="text-lg font-semibold text-gray-900">{t("About Layout")}</h3>
-              <p className="text-sm text-gray-500">{t("Configure about section layout and positioning")}</p>
+              <h3 className="text-lg font-semibold text-foreground">{t("About Layout")}</h3>
+              <p className="text-sm text-muted-foreground">{t("Configure about section layout and positioning")}</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -59,7 +59,7 @@ export default function AboutSection({ data, setData, errors, handleInputChange,
               name="about_layout"
               value={getSectionData('about').layout || 'image-right'}
               onChange={(e) => updateSectionData('about', { layout: e.target.value })}
-              className="w-full p-2 border border-gray-300 rounded-md cursor-pointer"
+              className="w-full p-2 border border-border rounded-md cursor-pointer"
             >
               <option value="image-right" className='cursor-pointer'>{t("Content Left, Image Right")}</option>
               <option value="image-left" className='cursor-pointer'>{t("Image Left, Content Right")}</option>
@@ -74,7 +74,7 @@ export default function AboutSection({ data, setData, errors, handleInputChange,
               name="about_image_position"
               value={getSectionData('about').image_position || 'right'}
               onChange={(e) => updateSectionData('about', { image_position: e.target.value })}
-              className="w-full p-2 border border-gray-300 rounded-md cursor-pointer"
+              className="w-full p-2 border border-border rounded-md cursor-pointer"
             >
               <option value="right" className='cursor-pointer'>{t("Right Side")}</option>
               <option value="left" className='cursor-pointer'>{t("Left Side")}</option>
@@ -84,14 +84,14 @@ export default function AboutSection({ data, setData, errors, handleInputChange,
         </div>
       </div>
 
-      <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+      <div className="bg-card rounded-xl border border-border p-6 shadow-sm">
         <div className="flex items-center gap-3 mb-6">
           <div className="p-2 bg-green-100 rounded-lg">
             <Type className="h-5 w-5 text-green-600" />
           </div>
           <div>
-            <h3 className="text-lg font-semibold text-gray-900">{t("About Content")}</h3>
-            <p className="text-sm text-gray-500">{t("About section title, description and story")}</p>
+            <h3 className="text-lg font-semibold text-foreground">{t("About Content")}</h3>
+            <p className="text-sm text-muted-foreground">{t("About section title, description and story")}</p>
           </div>
         </div>
 
@@ -151,14 +151,14 @@ export default function AboutSection({ data, setData, errors, handleInputChange,
         </div>
       </div>
 
-      <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+      <div className="bg-card rounded-xl border border-border p-6 shadow-sm">
         <div className="flex items-center gap-3 mb-6">
           <div className="p-2 bg-purple-100 rounded-lg">
             <Image className="h-5 w-5 text-purple-600" />
           </div>
           <div>
-            <h3 className="text-lg font-semibold text-gray-900">{t("About Image & Style")}</h3>
-            <p className="text-sm text-gray-500">{t("Images, colors and visual effects")}</p>
+            <h3 className="text-lg font-semibold text-foreground">{t("About Image & Style")}</h3>
+            <p className="text-sm text-muted-foreground">{t("Images, colors and visual effects")}</p>
           </div>
         </div>
 
@@ -210,22 +210,22 @@ export default function AboutSection({ data, setData, errors, handleInputChange,
         </div>
       </div>
 
-      <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+      <div className="bg-card rounded-xl border border-border p-6 shadow-sm">
         <div className="flex items-center gap-3 mb-6">
           <div className="p-2 bg-orange-100 rounded-lg">
             <BarChart3 className="h-5 w-5 text-orange-600" />
           </div>
           <div>
-            <h3 className="text-lg font-semibold text-gray-900">{t("About Statistics")}</h3>
-            <p className="text-sm text-gray-500">{t("Key metrics and achievements")}</p>
+            <h3 className="text-lg font-semibold text-foreground">{t("About Statistics")}</h3>
+            <p className="text-sm text-muted-foreground">{t("Key metrics and achievements")}</p>
           </div>
         </div>
 
         <div className="space-y-4">
           {(getSectionData('about').stats || []).map((stat, index) => (
-            <div key={index} className="bg-gray-50 border border-gray-200 rounded-xl p-5">
+            <div key={index} className="bg-surface-2 border border-border rounded-xl p-5">
               <div className="flex items-center justify-between mb-4">
-                <h4 className="font-semibold text-gray-900 flex items-center gap-2">
+                <h4 className="font-semibold text-foreground flex items-center gap-2">
                   <span className="w-6 h-6 bg-orange-100 text-orange-600 rounded-full flex items-center justify-center text-xs font-bold">{index + 1}</span>
                   {t("Statistic")} {index + 1}
                 </h4>
@@ -233,7 +233,7 @@ export default function AboutSection({ data, setData, errors, handleInputChange,
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="text-gray-500"
+                  className="text-muted-foreground"
                   onClick={() => {
                     const newStats = (getSectionData('about').stats || []).filter((_, i) => i !== index);
                     updateSectionData('about', { stats: newStats });
@@ -280,7 +280,7 @@ export default function AboutSection({ data, setData, errors, handleInputChange,
                         newStats[index] = { ...newStats[index], color: e.target.value };
                         updateSectionData('about', { stats: newStats });
                       }}
-                      className="w-full p-2 border border-gray-300 rounded-md cursor-pointer"
+                      className="w-full p-2 border border-border rounded-md cursor-pointer"
                     >
                       <option value="blue" className='cursor-pointer'>Blue</option>
                       <option value="green" className='cursor-pointer'>Green</option>
@@ -311,22 +311,22 @@ export default function AboutSection({ data, setData, errors, handleInputChange,
         </div>
       </div>
 
-      <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+      <div className="bg-card rounded-xl border border-border p-6 shadow-sm">
         <div className="flex items-center gap-3 mb-6">
           <div className="p-2 bg-teal-100 rounded-lg">
             <Users className="h-5 w-5 text-teal-600" />
           </div>
           <div>
-            <h3 className="text-lg font-semibold text-gray-900">{t("About Values")}</h3>
-            <p className="text-sm text-gray-500">{t("Company values and mission statements")}</p>
+            <h3 className="text-lg font-semibold text-foreground">{t("About Values")}</h3>
+            <p className="text-sm text-muted-foreground">{t("Company values and mission statements")}</p>
           </div>
         </div>
 
         <div className="space-y-4">
           {(getSectionData('about').values || []).map((value, index) => (
-            <div key={index} className="bg-gray-50 border border-gray-200 rounded-xl p-5">
+            <div key={index} className="bg-surface-2 border border-border rounded-xl p-5">
               <div className="flex items-center justify-between mb-4">
-                <h4 className="font-semibold text-gray-900 flex items-center gap-2">
+                <h4 className="font-semibold text-foreground flex items-center gap-2">
                   <span className="w-6 h-6 bg-teal-100 text-teal-600 rounded-full flex items-center justify-center text-xs font-bold">{index + 1}</span>
                   {t("Value")} {index + 1}
                 </h4>
@@ -369,7 +369,7 @@ export default function AboutSection({ data, setData, errors, handleInputChange,
                       newValues[index] = { ...newValues[index], icon: e.target.value };
                       updateSectionData('about', { values: newValues });
                     }}
-                    className="w-full p-2 border border-gray-300 rounded-md cursor-pointer"
+                    className="w-full p-2 border border-border rounded-md cursor-pointer"
                   >
                     <option value="target" className='cursor-pointer'>Target</option>
                     <option value="heart" className='cursor-pointer'>Heart</option>
@@ -416,14 +416,14 @@ export default function AboutSection({ data, setData, errors, handleInputChange,
         </div>
       </div>
 
-      <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+      <div className="bg-card rounded-xl border border-border p-6 shadow-sm">
         <div className="flex items-center gap-3 mb-6">
           <div className="p-2 bg-pink-100 rounded-lg">
             <Image className="h-5 w-5 text-pink-600" />
           </div>
           <div>
-            <h3 className="text-lg font-semibold text-gray-900">{t("Image Section")}</h3>
-            <p className="text-sm text-gray-500">{t("Image overlay content and icons")}</p>
+            <h3 className="text-lg font-semibold text-foreground">{t("Image Section")}</h3>
+            <p className="text-sm text-muted-foreground">{t("Image overlay content and icons")}</p>
           </div>
         </div>
 

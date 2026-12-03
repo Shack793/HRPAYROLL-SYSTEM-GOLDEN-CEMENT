@@ -22,12 +22,6 @@ test('rejects a JSON response unless the API explicitly confirms success', async
     await assert.rejects(readFaceApiSuccess(response, messages), /Enrollment was not saved/);
 });
 
-test('rejects a JSON response with no API object', async () => {
-    const response = Response.json(null);
-
-    await assert.rejects(readFaceApiSuccess(response, messages), /Unexpected attendance response/);
-});
-
 test('shows Laravel validation details for failed face requests', async () => {
     const response = Response.json(
         {

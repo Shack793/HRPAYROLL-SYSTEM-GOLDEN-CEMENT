@@ -43,27 +43,27 @@ export default function EmployeeTrainingDashboard() {
     >
       {/* Training Status Overview */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
-        <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
-          <div className="absolute top-0 right-0 w-24 h-24 bg-gray-100 dark:bg-gray-700/40 rounded-bl-full" />
+        <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+          <div className="absolute top-0 right-0 w-24 h-24 bg-muted dark:bg-muted/40 rounded-bl-full" />
           <div className="relative flex items-start justify-between">
             <div>
-              <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Total Trainings')}</p>
-              <p className="text-2xl font-bold text-gray-900 dark:text-white">{statistics.totalTrainings}</p>
+              <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Total Trainings')}</p>
+              <p className="text-2xl font-bold text-foreground dark:text-white">{statistics.totalTrainings}</p>
               <div className="flex items-center gap-1.5 mt-2">
-                <span className="text-xs text-gray-500 dark:text-gray-400 font-medium">{t('All time')}</span>
+                <span className="text-xs text-muted-foreground dark:text-muted-foreground font-medium">{t('All time')}</span>
               </div>
             </div>
-            <div className="relative z-10 p-3 bg-gray-100 dark:bg-gray-700 rounded-xl">
-              <BarChart3 className="h-7 w-7 text-gray-600 dark:text-gray-400" />
+            <div className="relative z-10 p-3 bg-muted dark:bg-muted rounded-xl">
+              <BarChart3 className="h-7 w-7 text-muted-foreground dark:text-muted-foreground" />
             </div>
           </div>
         </div>
-        <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+        <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
           <div className="absolute top-0 right-0 w-24 h-24 bg-green-50 dark:bg-green-900/20 rounded-bl-full" />
           <div className="relative flex items-start justify-between">
             <div>
-              <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Completed')}</p>
-              <p className="text-2xl font-bold text-gray-900 dark:text-white">{statistics.completedTrainings}</p>
+              <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Completed')}</p>
+              <p className="text-2xl font-bold text-foreground dark:text-white">{statistics.completedTrainings}</p>
               <div className="flex items-center gap-1.5 mt-2">
                 <span className="text-xs text-green-600 dark:text-green-400 font-medium">{statistics.completionRate}% {t('rate')}</span>
               </div>
@@ -73,12 +73,12 @@ export default function EmployeeTrainingDashboard() {
             </div>
           </div>
         </div>
-        <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+        <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
           <div className="absolute top-0 right-0 w-24 h-24 bg-blue-50 dark:bg-blue-900/20 rounded-bl-full" />
           <div className="relative flex items-start justify-between">
             <div>
-              <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('In Progress')}</p>
-              <p className="text-2xl font-bold text-gray-900 dark:text-white">{statistics.inProgressTrainings}</p>
+              <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('In Progress')}</p>
+              <p className="text-2xl font-bold text-foreground dark:text-white">{statistics.inProgressTrainings}</p>
               <div className="flex items-center gap-1.5 mt-2">
                 <span className="text-xs text-blue-600 dark:text-blue-400 font-medium">{t('Ongoing')}</span>
               </div>
@@ -88,12 +88,12 @@ export default function EmployeeTrainingDashboard() {
             </div>
           </div>
         </div>
-        <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+        <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
           <div className="absolute top-0 right-0 w-24 h-24 bg-amber-50 dark:bg-amber-900/20 rounded-bl-full" />
           <div className="relative flex items-start justify-between">
             <div>
-              <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Assigned')}</p>
-              <p className="text-2xl font-bold text-gray-900 dark:text-white">{statistics.assignedTrainings}</p>
+              <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Assigned')}</p>
+              <p className="text-2xl font-bold text-foreground dark:text-white">{statistics.assignedTrainings}</p>
               <div className="flex items-center gap-1.5 mt-2">
                 <span className="text-xs text-amber-600 dark:text-amber-400 font-medium">{t('Pending start')}</span>
               </div>
@@ -103,12 +103,12 @@ export default function EmployeeTrainingDashboard() {
             </div>
           </div>
         </div>
-        <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+        <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
           <div className="absolute top-0 right-0 w-24 h-24 bg-red-50 dark:bg-red-900/20 rounded-bl-full" />
           <div className="relative flex items-start justify-between">
             <div>
-              <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Failed')}</p>
-              <p className="text-2xl font-bold text-gray-900 dark:text-white">{statistics.failedTrainings}</p>
+              <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Failed')}</p>
+              <p className="text-2xl font-bold text-foreground dark:text-white">{statistics.failedTrainings}</p>
               <div className="flex items-center gap-1.5 mt-2">
                 <span className="text-xs text-red-600 dark:text-red-400 font-medium">{t('Did not pass')}</span>
               </div>
@@ -124,7 +124,7 @@ export default function EmployeeTrainingDashboard() {
         {/* Program Completion Rates */}
         <Card>
           <CardHeader>
-            <CardTitle className="text-lg font-semibold text-gray-900 dark:text-gray-100">{t('Program Completion Rates')}</CardTitle>
+            <CardTitle className="text-lg font-semibold text-foreground dark:text-foreground">{t('Program Completion Rates')}</CardTitle>
           </CardHeader>
           <CardContent>
             {programStats && programStats.length > 0 ? (
@@ -132,15 +132,15 @@ export default function EmployeeTrainingDashboard() {
                 {programStats.map((program: any, index: number) => (
                   <div key={index}>
                     <div className="flex justify-between mb-2">
-                      <p className="text-sm font-medium text-gray-700 dark:text-gray-300">{program.name}</p>
-                      <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">{program.completion_rate}%</p>
+                      <p className="text-sm font-medium text-foreground dark:text-foreground">{program.name}</p>
+                      <p className="text-sm font-semibold text-foreground dark:text-foreground">{program.completion_rate}%</p>
                     </div>
                     <div className="flex items-center gap-2">
                       <Progress
                         value={program.completion_rate}
                         className="h-2 flex-1"
                       />
-                      <p className="text-xs text-gray-600 dark:text-gray-400">
+                      <p className="text-xs text-muted-foreground dark:text-muted-foreground">
                         {program.completed}/{program.total}
                       </p>
                     </div>
@@ -148,7 +148,7 @@ export default function EmployeeTrainingDashboard() {
                 ))}
               </div>
             ) : (
-              <div className="text-center py-12 text-sm text-gray-500 dark:text-gray-400">{t('No program data available')}</div>
+              <div className="text-center py-12 text-sm text-muted-foreground dark:text-muted-foreground">{t('No program data available')}</div>
             )}
           </CardContent>
         </Card>
@@ -156,7 +156,7 @@ export default function EmployeeTrainingDashboard() {
         {/* Recent Completions */}
         <Card>
           <CardHeader>
-            <CardTitle className="text-lg font-semibold text-gray-900 dark:text-gray-100">{t('Recent Completions')}</CardTitle>
+            <CardTitle className="text-lg font-semibold text-foreground dark:text-foreground">{t('Recent Completions')}</CardTitle>
           </CardHeader>
           <CardContent>
             {recentCompletions && recentCompletions.length > 0 ? (
@@ -164,14 +164,14 @@ export default function EmployeeTrainingDashboard() {
                 {recentCompletions.map((training: any) => (
                   <div key={training.id} className="flex items-start justify-between pb-3 border-b last:border-0">
                     <div className="flex-1">
-                      <p className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-1">{training.employee?.name}</p>
-                      <p className="text-xs text-gray-600 dark:text-gray-400">{training.training_program?.name}</p>
-                      <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5">
+                      <p className="text-sm font-semibold text-foreground dark:text-foreground mb-1">{training.employee?.name}</p>
+                      <p className="text-xs text-muted-foreground dark:text-muted-foreground">{training.training_program?.name}</p>
+                      <p className="text-xs text-muted-foreground dark:text-muted-foreground mt-0.5">
                         {t('Completed')} {window.appSettings?.formatDateTimeSimple(training.completion_date, false) || format(new Date(training.completion_date), 'MMM dd, yyyy')}
                       </p>
                     </div>
                     <div className="text-right">
-                      <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">{training.score ? `${training.score}%` : '-'}</p>
+                      <p className="text-sm font-semibold text-foreground dark:text-foreground">{training.score ? `${training.score}%` : '-'}</p>
                       <p className="text-xs">
                         {training.is_passed ? (
                           <span className="text-green-600 dark:text-green-400">{t('Passed')}</span>
@@ -184,7 +184,7 @@ export default function EmployeeTrainingDashboard() {
                 ))}
               </div>
             ) : (
-              <div className="text-center py-12 text-sm text-gray-500 dark:text-gray-400">{t('No recent completions')}</div>
+              <div className="text-center py-12 text-sm text-muted-foreground dark:text-muted-foreground">{t('No recent completions')}</div>
             )}
           </CardContent>
         </Card>
@@ -193,7 +193,7 @@ export default function EmployeeTrainingDashboard() {
       {/* Upcoming Trainings */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-lg font-semibold text-gray-900 dark:text-gray-100">{t('Upcoming Trainings')}</CardTitle>
+          <CardTitle className="text-lg font-semibold text-foreground dark:text-foreground">{t('Upcoming Trainings')}</CardTitle>
         </CardHeader>
         <CardContent>
           {upcomingTrainings && upcomingTrainings.length > 0 ? (
@@ -201,11 +201,11 @@ export default function EmployeeTrainingDashboard() {
               {upcomingTrainings.map((training: any) => (
                 <Card key={training.id} className="border">
                   <CardHeader className="pb-2">
-                    <CardTitle className="text-sm font-semibold text-gray-900 dark:text-gray-100">{training.training_program?.name}</CardTitle>
+                    <CardTitle className="text-sm font-semibold text-foreground dark:text-foreground">{training.training_program?.name}</CardTitle>
                     <CardDescription className="text-xs">{training.employee?.name}</CardDescription>
                   </CardHeader>
                   <CardContent className="pb-2">
-                    <p className="text-xs text-gray-600 dark:text-gray-400">
+                    <p className="text-xs text-muted-foreground dark:text-muted-foreground">
                       <span className="font-medium">{t('Assigned')}</span> {window.appSettings?.formatDateTimeSimple(training.assigned_date, false) || format(new Date(training.assigned_date), 'MMM dd, yyyy')}
                     </p>
                   </CardContent>
@@ -223,7 +223,7 @@ export default function EmployeeTrainingDashboard() {
               ))}
             </div>
           ) : (
-            <div className="text-center py-12 text-sm text-gray-500 dark:text-gray-400">{t('No upcoming trainings')}</div>
+            <div className="text-center py-12 text-sm text-muted-foreground dark:text-muted-foreground">{t('No upcoming trainings')}</div>
           )}
         </CardContent>
       </Card>

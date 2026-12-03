@@ -286,7 +286,7 @@ export function CrudFormModal({
           .join(', ');
 
         return (
-          <div className="p-2 border rounded-md bg-gray-50">
+          <div className="p-2 border rounded-md bg-surface-2">
             {selectedLabels || '-'}
           </div>
         );
@@ -294,7 +294,7 @@ export function CrudFormModal({
 
       // For other field types
       return (
-        <div className="p-2 border rounded-md bg-gray-50">
+        <div className="p-2 border rounded-md bg-surface-2">
           {field.type === 'select' && field.options ?
             field.options.find(opt => opt.value === String(formData[field.name]))?.label || formData[field.name] || '-' :
             field.type === 'checkbox' ?
@@ -530,12 +530,12 @@ export function CrudFormModal({
               disabled={mode === 'view'}
             />
             {mode === 'edit' && initialData[field.name] && (
-              <div className="text-xs text-gray-500 mt-1">
+              <div className="text-xs text-muted-foreground mt-1">
                 Current file: {initialData.featured_image_original_name || initialData[field.name]}
               </div>
             )}
             {field.fileValidation && (
-              <div className="text-xs text-gray-500 mt-1">
+              <div className="text-xs text-muted-foreground mt-1">
                 {field.fileValidation.extensions && (
                   <span>{t("Allowed extensions")}: {field.fileValidation.extensions.join(', ')} </span>
                 )}
@@ -551,7 +551,7 @@ export function CrudFormModal({
                 {formData[field.name] && formData[field.name] instanceof File ? (
                   // Preview for newly selected file
                   <div className="mt-2">
-                    <p className="text-xs text-gray-500 mb-1">{t("Preview")}:</p>
+                    <p className="text-xs text-muted-foreground mb-1">{t("Preview")}:</p>
                     <img
                       src={URL.createObjectURL(formData[field.name])}
                       alt="Preview"
@@ -561,7 +561,7 @@ export function CrudFormModal({
                 ) : mode === 'edit' && initialData[field.name] && (
                   // Show existing image in edit mode
                   <div className="mt-2">
-                    <p className="text-xs text-gray-500 mb-1">{t("Current image")}:</p>
+                    <p className="text-xs text-muted-foreground mb-1">{t("Current image")}:</p>
                     <img
                       src={typeof initialData[field.name] === 'string' && initialData[field.name].startsWith && initialData[field.name].startsWith('http')
                         ? initialData[field.name]
@@ -680,13 +680,13 @@ export function CrudFormModal({
           <form onSubmit={handleSubmit} className="space-y-4">
             {/* Price Summary Section */}
             {formConfig.priceSummary && (
-              <div className="bg-gray-50 p-4 rounded-lg mb-4">
+              <div className="bg-surface-2 p-4 rounded-lg mb-4">
                 <div className="flex justify-between items-center mb-2">
-                  <span className="text-sm text-gray-600">{t("Unit Price")}:</span>
+                  <span className="text-sm text-muted-foreground">{t("Unit Price")}:</span>
                   <span className="font-medium">${formConfig.priceSummary.unitPrice.toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between items-center mb-2">
-                  <span className="text-sm text-gray-600">{t("Quantity")}:</span>
+                  <span className="text-sm text-muted-foreground">{t("Quantity")}:</span>
                   <span className="font-medium">{formData[formConfig.priceSummary.quantityFieldName || 'quantity'] || formConfig.priceSummary.quantity || 1}</span>
                 </div>
                 <div className="border-t pt-2">

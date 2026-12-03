@@ -77,13 +77,13 @@ export default function ContactSection({ flash, settings, sectionData, brandColo
   ].filter(info => info.content); // Only show items that have content
 
   return (
-    <section id="contact" className="py-12 sm:py-16 lg:py-20 bg-gray-50">
+    <section id="contact" className="py-12 sm:py-16 lg:py-20 bg-surface-2">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center mb-8 sm:mb-12 lg:mb-16">
-          <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-4">
+          <h2 className="text-3xl md:text-4xl font-bold text-foreground mb-4">
             {sectionData?.title || t('Get in Touch')}
           </h2>
-          <p className="text-lg text-gray-600 max-w-3xl mx-auto leading-relaxed font-medium">
+          <p className="text-lg text-muted-foreground max-w-3xl mx-auto leading-relaxed font-medium">
             {sectionData?.subtitle || t('Have a question for Golden Cement? Send us a message and our team will get back to you.')}
           </p>
         </div>
@@ -91,8 +91,8 @@ export default function ContactSection({ flash, settings, sectionData, brandColo
         <div className="grid lg:grid-cols-2 gap-8 sm:gap-12 lg:gap-16">
           {/* Contact Form */}
           <div>
-            <div className="bg-white border border-gray-200 rounded-xl p-8">
-              <h3 className="text-2xl font-bold text-gray-900 mb-6">
+            <div className="bg-card border border-border rounded-xl p-8">
+              <h3 className="text-2xl font-bold text-foreground mb-6">
                 {sectionData?.form_title || t('Send us a Message')}
               </h3>
 
@@ -108,7 +108,7 @@ export default function ContactSection({ flash, settings, sectionData, brandColo
               <form onSubmit={handleSubmit} className="space-y-6" role="form" aria-label="Contact form">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
                   <div>
-                    <label htmlFor="name" className="block text-sm font-medium text-gray-700 mb-2">
+                    <label htmlFor="name" className="block text-sm font-medium text-foreground mb-2">
                       {t('Full Name')} <span className="text-red-500" aria-label="required">*</span>
                     </label>
                     <input
@@ -116,7 +116,7 @@ export default function ContactSection({ flash, settings, sectionData, brandColo
                       id="name"
                       value={data.name}
                       onChange={(e) => setData('name', e.target.value)}
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 disabled:bg-gray-100 disabled:cursor-not-allowed"
+                      className="w-full px-4 py-3 border border-border rounded-lg focus:ring-2 disabled:bg-muted disabled:cursor-not-allowed"
                       style={{ '--tw-ring-color': brandColor } as React.CSSProperties}
                       placeholder={t('Your full name')}
                       required
@@ -127,7 +127,7 @@ export default function ContactSection({ flash, settings, sectionData, brandColo
                     )}
                   </div>
                   <div>
-                    <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-2">
+                    <label htmlFor="email" className="block text-sm font-medium text-foreground mb-2">
                       {t('Email Address')} <span className="text-red-500" aria-label="required">*</span>
                     </label>
                     <input
@@ -135,7 +135,7 @@ export default function ContactSection({ flash, settings, sectionData, brandColo
                       id="email"
                       value={data.email}
                       onChange={(e) => setData('email', e.target.value)}
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 disabled:bg-gray-100 disabled:cursor-not-allowed"
+                      className="w-full px-4 py-3 border border-border rounded-lg focus:ring-2 disabled:bg-muted disabled:cursor-not-allowed"
                       style={{ '--tw-ring-color': brandColor } as React.CSSProperties}
                       placeholder={t('your@email.com')}
                       required
@@ -148,7 +148,7 @@ export default function ContactSection({ flash, settings, sectionData, brandColo
                 </div>
 
                 <div>
-                  <label htmlFor="subject" className="block text-sm font-medium text-gray-700 mb-2">
+                  <label htmlFor="subject" className="block text-sm font-medium text-foreground mb-2">
                     {t('Subject')} <span className="text-red-500" aria-label="required">*</span>
                   </label>
                   <input
@@ -156,7 +156,7 @@ export default function ContactSection({ flash, settings, sectionData, brandColo
                     id="subject"
                     value={data.subject}
                     onChange={(e) => setData('subject', e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 disabled:bg-gray-100 disabled:cursor-not-allowed"
+                    className="w-full px-4 py-3 border border-border rounded-lg focus:ring-2 disabled:bg-muted disabled:cursor-not-allowed"
                     style={{ '--tw-ring-color': brandColor } as React.CSSProperties}
                     placeholder={t('What\'s this about?')}
                     required
@@ -168,7 +168,7 @@ export default function ContactSection({ flash, settings, sectionData, brandColo
                 </div>
 
                 <div>
-                  <label htmlFor="message" className="block text-sm font-medium text-gray-700 mb-2">
+                  <label htmlFor="message" className="block text-sm font-medium text-foreground mb-2">
                     {t('Message')} <span className="text-red-500" aria-label="required">*</span>
                   </label>
                   <textarea
@@ -176,7 +176,7 @@ export default function ContactSection({ flash, settings, sectionData, brandColo
                     rows={6}
                     value={data.message}
                     onChange={(e) => setData('message', e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 resize-none disabled:bg-gray-100 disabled:cursor-not-allowed"
+                    className="w-full px-4 py-3 border border-border rounded-lg focus:ring-2 resize-none disabled:bg-muted disabled:cursor-not-allowed"
                     style={{ '--tw-ring-color': brandColor } as React.CSSProperties}
                     placeholder={t('Tell us more about your inquiry...')}
                     required
@@ -214,10 +214,10 @@ export default function ContactSection({ flash, settings, sectionData, brandColo
           <div>
             <div className="space-y-8">
               <div>
-                <h3 className="text-2xl font-bold text-gray-900 mb-6">
+                <h3 className="text-2xl font-bold text-foreground mb-6">
                   {sectionData?.info_title || t('Contact Information')}
                 </h3>
-                <p className="text-gray-600 mb-8">
+                <p className="text-muted-foreground mb-8">
                   {sectionData?.info_description || t('Contact the Golden Cement team for help with company information, workplace access, or general enquiries.')}
                 </p>
               </div>
@@ -231,13 +231,13 @@ export default function ContactSection({ flash, settings, sectionData, brandColo
                         <IconComponent className="w-6 h-6" style={{ color: brandColor }} />
                       </div>
                       <div>
-                        <h4 className="text-lg font-semibold text-gray-900 mb-1">
+                        <h4 className="text-lg font-semibold text-foreground mb-1">
                           {info.title}
                         </h4>
-                        <p className="text-gray-900 font-medium mb-1">
+                        <p className="text-foreground font-medium mb-1">
                           {info.content}
                         </p>
-                        <p className="text-gray-600 text-sm">
+                        <p className="text-muted-foreground text-sm">
                           {info.description}
                         </p>
                       </div>
@@ -248,17 +248,17 @@ export default function ContactSection({ flash, settings, sectionData, brandColo
 
               {/* FAQ Section */}
               {sectionData?.faqs && sectionData.faqs.length > 0 && (
-                <div className="bg-white rounded-xl p-6 border border-gray-200">
-                  <h4 className="text-lg font-semibold text-gray-900 mb-4">
+                <div className="bg-card rounded-xl p-6 border border-border">
+                  <h4 className="text-lg font-semibold text-foreground mb-4">
                     {t('Frequently Asked Questions')}
                   </h4>
                   <div className="space-y-4">
                     {sectionData.faqs.map((faq, index) => (
                       <div key={index}>
-                        <h5 className="font-medium text-gray-900 mb-1">
+                        <h5 className="font-medium text-foreground mb-1">
                           {faq.question}
                         </h5>
-                        <p className="text-gray-600 text-sm">
+                        <p className="text-muted-foreground text-sm">
                           {faq.answer}
                         </p>
                       </div>

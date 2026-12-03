@@ -493,7 +493,7 @@ export function PaymentProcessor({
                 className={`cursor-pointer transition-colors ${
                   selectedPaymentMethod === method.id 
                     ? 'border-primary bg-primary/5' 
-                    : 'hover:border-gray-300'
+                    : 'hover:border-border'
                 }`}
                 onClick={() => setSelectedPaymentMethod(method.id)}
               >

@@ -222,10 +222,10 @@ export default function Contacts() {
           'Contacted': 'bg-yellow-50 text-yellow-700 ring-yellow-600/20',
           'Qualified': 'bg-green-50 text-green-700 ring-green-600/20',
           'Converted': 'bg-purple-50 text-purple-700 ring-purple-700/10',
-          'Closed':    'bg-gray-50 text-gray-700 ring-gray-600/20'
+          'Closed':    'bg-surface-2 text-foreground ring-gray-600/20'
         };
         return (
-          <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${statusColors[value] || 'bg-gray-50 text-gray-700 ring-gray-600/20'}`}>
+          <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${statusColors[value] || 'bg-surface-2 text-foreground ring-gray-600/20'}`}>
             {value || 'New'}
           </span>
         );
@@ -280,7 +280,7 @@ export default function Contacts() {
       noPadding
     >
       {/* Search and filters section */}
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
+      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -292,7 +292,7 @@ export default function Contacts() {
       </div>
 
       {/* Content section */}
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden">
+      <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden">
         <CrudTable
           columns={columns}
           actions={actions}

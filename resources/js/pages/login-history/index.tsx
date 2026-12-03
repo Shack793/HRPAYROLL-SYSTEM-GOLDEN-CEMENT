@@ -11,6 +11,7 @@ import { SearchAndFilterBar } from '@/components/ui/search-and-filter-bar';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ArrowLeft, User, Mail, Building, Globe, Clock, Monitor, Settings, Smartphone, Wifi, MapPin } from 'lucide-react';
 import UserInitials from '@/components/user-initials';
+import AvatarImg from '@/components/avatar-img';
 
 export default function LoginHistory() {
   const { t } = useTranslation();
@@ -129,12 +130,12 @@ export default function LoginHistory() {
       render: (_, row) => (
         <div className="flex items-center gap-3">
           {row.avatar ?
-            <img src={row.avatar} alt={row.name} className="w-10 h-10 rounded-full object-cover" /> :
+            <AvatarImg src={row.avatar} alt={row.name} className="w-10 h-10 rounded-full object-cover" /> :
             <UserInitials name={`${row.name}`} />
           }
           <div>
             <div className="font-medium">{row.user?.name || '-'}</div>
-            <div className="text-xs text-gray-500">{row.user?.email || ''}</div>
+            <div className="text-xs text-muted-foreground">{row.user?.email || ''}</div>
           </div>
         </div>
       )
@@ -168,7 +169,7 @@ export default function LoginHistory() {
           return (
             <div className="text-xs">
               <div>{details.browser_name || '-'}</div>
-              <div className="text-gray-500">{details.os_name || '-'}</div>
+              <div className="text-muted-foreground">{details.os_name || '-'}</div>
             </div>
           );
         } catch {
@@ -213,7 +214,7 @@ export default function LoginHistory() {
       ]}
     >
       {/* Search and filters section */}
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
+      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -237,7 +238,7 @@ export default function LoginHistory() {
       </div>
 
       {/* Content section */}
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden">
+      <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden">
         <CrudTable
           columns={columns}
           actions={actions}
@@ -289,28 +290,28 @@ export default function LoginHistory() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-y-5 gap-x-6">
               {/* User Name */}
               <div className="flex items-start gap-3">
-                <User className="h-4 w-4 text-gray-400 mt-1 shrink-0" />
+                <User className="h-4 w-4 text-muted-foreground mt-1 shrink-0" />
                 <div>
-                  <div className="text-xs text-gray-500 font-medium">{t('User Name')}</div>
-                  <div className="text-sm font-medium text-gray-900 dark:text-white">{currentItem?.user?.name || '-'}</div>
+                  <div className="text-xs text-muted-foreground font-medium">{t('User Name')}</div>
+                  <div className="text-sm font-medium text-foreground dark:text-white">{currentItem?.user?.name || '-'}</div>
                 </div>
               </div>
 
               {/* Email */}
               <div className="flex items-start gap-3">
-                <Mail className="h-4 w-4 text-gray-400 mt-1 shrink-0" />
+                <Mail className="h-4 w-4 text-muted-foreground mt-1 shrink-0" />
                 <div>
-                  <div className="text-xs text-gray-500 font-medium">{t('Email')}</div>
-                  <div className="text-sm font-medium text-gray-900 dark:text-white">{currentItem?.user?.email || '-'}</div>
+                  <div className="text-xs text-muted-foreground font-medium">{t('Email')}</div>
+                  <div className="text-sm font-medium text-foreground dark:text-white">{currentItem?.user?.email || '-'}</div>
                 </div>
               </div>
 
               {/* User Type */}
               <div className="flex items-start gap-3">
-                <Building className="h-4 w-4 text-gray-400 mt-1 shrink-0" />
+                <Building className="h-4 w-4 text-muted-foreground mt-1 shrink-0" />
                 <div>
-                  <div className="text-xs text-gray-500 font-medium">{t('User Type')}</div>
-                  <div className="text-sm font-medium text-gray-900 dark:text-white">
+                  <div className="text-xs text-muted-foreground font-medium">{t('User Type')}</div>
+                  <div className="text-sm font-medium text-foreground dark:text-white">
                     {currentItem?.user?.type ? currentItem.user.type.charAt(0).toUpperCase() + currentItem.user.type.slice(1) : '-'}
                   </div>
                 </div>
@@ -318,19 +319,19 @@ export default function LoginHistory() {
 
               {/* IP Address */}
               <div className="flex items-start gap-3">
-                <Globe className="h-4 w-4 text-gray-400 mt-1 shrink-0" />
+                <Globe className="h-4 w-4 text-muted-foreground mt-1 shrink-0" />
                 <div>
-                  <div className="text-xs text-gray-500 font-medium">{t('IP Address')}</div>
-                  <div className="text-sm font-medium text-gray-900 dark:text-white">{currentItem?.ip || '-'}</div>
+                  <div className="text-xs text-muted-foreground font-medium">{t('IP Address')}</div>
+                  <div className="text-sm font-medium text-foreground dark:text-white">{currentItem?.ip || '-'}</div>
                 </div>
               </div>
 
               {/* Login Time / Date */}
               <div className="flex items-start gap-3">
-                <Clock className="h-4 w-4 text-gray-400 mt-1 shrink-0" />
+                <Clock className="h-4 w-4 text-muted-foreground mt-1 shrink-0" />
                 <div>
-                  <div className="text-xs text-gray-500 font-medium">{t('Login Time')}</div>
-                  <div className="text-sm font-medium text-gray-900 dark:text-white">
+                  <div className="text-xs text-muted-foreground font-medium">{t('Login Time')}</div>
+                  <div className="text-sm font-medium text-foreground dark:text-white">
                     {currentItem?.date ? (window.appSettings?.formatDateTimeSimple(currentItem.date, true) || new Date(currentItem.date).toLocaleString()) : '-'}
                   </div>
                 </div>
@@ -357,10 +358,10 @@ export default function LoginHistory() {
 
                     return (
                       <div key={key} className="flex items-start gap-3">
-                        <IconComponent className="h-4 w-4 text-gray-400 mt-1 shrink-0" />
+                        <IconComponent className="h-4 w-4 text-muted-foreground mt-1 shrink-0" />
                         <div>
-                          <div className="text-xs text-gray-500 font-medium capitalize">{t(formattedKey)}</div>
-                          <div className="text-sm font-medium text-gray-900 dark:text-white">{String(value) || '-'}</div>
+                          <div className="text-xs text-muted-foreground font-medium capitalize">{t(formattedKey)}</div>
+                          <div className="text-sm font-medium text-foreground dark:text-white">{String(value) || '-'}</div>
                         </div>
                       </div>
                     );

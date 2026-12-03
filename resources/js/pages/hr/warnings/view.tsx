@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { AlertTriangle, Calendar, FileText, Tag, Eye, User } from 'lucide-react';
 import { useInitials } from '@/hooks/use-initials';
 import { getImagePath } from '@/utils/helpers';
+import AvatarImg from '@/components/avatar-img';
 interface ViewWarningProps {
     warning: any;
 }
@@ -14,7 +15,7 @@ export default function View({ warning }: ViewWarningProps) {
             case 'verbal': return 'bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-600/20';
             case 'written': return 'bg-yellow-50 text-yellow-700 ring-1 ring-inset ring-yellow-600/20';
             case 'final': return 'bg-red-50 text-red-700 ring-1 ring-inset ring-red-600/20';
-            default: return 'bg-gray-50 text-gray-700 ring-1 ring-inset ring-gray-600/20';
+            default: return 'bg-surface-2 text-foreground ring-1 ring-inset ring-gray-600/20';
         }
     };
     const getStatusClass = (status: string) => {
@@ -22,7 +23,7 @@ export default function View({ warning }: ViewWarningProps) {
             case 'issued': return 'bg-yellow-50 text-yellow-700 ring-1 ring-inset ring-yellow-600/20';
             case 'acknowledged': return 'bg-green-50 text-green-700 ring-1 ring-inset ring-green-600/20';
             case 'expired': return 'bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-600/20';
-            default: return 'bg-gray-50 text-gray-700 ring-1 ring-inset ring-gray-600/20';
+            default: return 'bg-surface-2 text-foreground ring-1 ring-inset ring-gray-600/20';
         }
     };
     return (
@@ -36,18 +37,18 @@ export default function View({ warning }: ViewWarningProps) {
                 </div>
             </DialogHeader>
             <div className="px-6 py-4 pb-6 space-y-4">
-                <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                <div className="flex items-center justify-between p-3 bg-surface-2 rounded-lg">
                     <div className="flex items-center gap-3">
                         <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-white overflow-hidden shrink-0">
                             {warning.employee?.avatar ? (
-                                <img src={warning.employee.avatar} alt={warning.employee?.name} className="h-full w-full object-cover" />
+                                <AvatarImg src={warning.employee.avatar} alt={warning.employee?.name} className="h-full w-full object-cover" />
                             ) : (
                                 getInitials(warning.employee?.name || '')
                             )}
                         </div>
                         <div>
-                            <p className="text-xs text-gray-500">{t('Employee')}</p>
-                            <p className="text-sm font-semibold text-gray-900">{warning.employee?.name || '-'}</p>
+                            <p className="text-xs text-muted-foreground">{t('Employee')}</p>
+                            <p className="text-sm font-semibold text-foreground">{warning.employee?.name || '-'}</p>
                         </div>
                     </div>
                     <div className="flex items-center gap-2">
@@ -61,51 +62,51 @@ export default function View({ warning }: ViewWarningProps) {
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Subject')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{warning.subject || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{warning.subject || '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Tag className="h-4 w-4" />
                             {t('Warning Type')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900 capitalize">{warning.warning_type || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground capitalize">{warning.warning_type || '-'}</p>
                     </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <User className="h-4 w-4" />
                             {t('Warning By')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{warning.warned_by?.name || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{warning.warned_by?.name || '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Calendar className="h-4 w-4" />
                             {t('Warning Date')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{warning.warning_date ? (window.appSettings?.formatDateTimeSimple(warning.warning_date, false) || warning.warning_date) : '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{warning.warning_date ? (window.appSettings?.formatDateTimeSimple(warning.warning_date, false) || warning.warning_date) : '-'}</p>
                     </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Calendar className="h-4 w-4" />
                             {t('Expiry Date')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{warning.expiry_date ? (window.appSettings?.formatDateTimeSimple(warning.expiry_date, false) || warning.expiry_date) : '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{warning.expiry_date ? (window.appSettings?.formatDateTimeSimple(warning.expiry_date, false) || warning.expiry_date) : '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Improvement Plan')}
                         </label>
                         <p className="mt-1">
-                            <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ${warning.has_improvement_plan ? 'bg-green-50 text-green-700 ring-1 ring-inset ring-green-600/20' : 'bg-gray-50 text-gray-700 ring-1 ring-inset ring-gray-600/20'}`}>
+                            <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ${warning.has_improvement_plan ? 'bg-green-50 text-green-700 ring-1 ring-inset ring-green-600/20' : 'bg-surface-2 text-foreground ring-1 ring-inset ring-gray-600/20'}`}>
                                 {warning.has_improvement_plan ? t('Yes') : t('No')}
                             </span>
                         </p>
@@ -114,11 +115,11 @@ export default function View({ warning }: ViewWarningProps) {
                 {warning.documents && (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div>
-                            <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                            <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                                 <FileText className="h-4 w-4" />
                                 {t('Documents')}
                             </label>
-                            <a href={getImagePath(warning.documents)} target="_blank" rel="noreferrer" className="mt-2 group block relative overflow-hidden rounded-lg border bg-gray-50 hover:border-primary transition-colors">
+                            <a href={getImagePath(warning.documents)} target="_blank" rel="noreferrer" className="mt-2 group block relative overflow-hidden rounded-lg border bg-surface-2 hover:border-primary transition-colors">
                                 <img
                                     src={getImagePath(warning.documents)}
                                     alt={t('Document')}
@@ -134,20 +135,20 @@ export default function View({ warning }: ViewWarningProps) {
                 )}
                 {warning.description && (
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Description')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{warning.description}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{warning.description}</p>
                     </div>
                 )}
                 {warning.employee_response && (
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Employee Response')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{warning.employee_response}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{warning.employee_response}</p>
                     </div>
                 )}
             </div>

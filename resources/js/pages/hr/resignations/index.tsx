@@ -17,6 +17,7 @@ import { useInitials } from '@/hooks/use-initials';
 import { getImagePath } from '@/utils/helpers';
 import { Plus, FileText, LayoutGrid, Clock, CheckCircle2, XCircle, BadgeCheck } from 'lucide-react';
 import MediaPicker from '@/components/MediaPicker';
+import AvatarImg from '@/components/avatar-img';
 
 export default function Resignations() {
   const { t } = useTranslation();
@@ -275,7 +276,7 @@ export default function Resignations() {
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-white overflow-hidden shrink-0">
             {row.employee?.avatar ? (
-              <img src={row.employee.avatar} alt={row.employee?.name} className="h-full w-full object-cover" />
+              <AvatarImg src={row.employee.avatar} alt={row.employee?.name} className="h-full w-full object-cover" />
             ) : (
               getInitials(row.employee?.name || '')
             )}
@@ -399,7 +400,7 @@ export default function Resignations() {
       noPadding
     >
       {/* Search and filters section */}
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
+      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -441,7 +442,7 @@ export default function Resignations() {
       </div>
 
       {/* Content section */}
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden">
+      <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden">
         <CrudTable
           columns={columns}
           actions={actions}

@@ -110,10 +110,10 @@ export default function FeaturesSection({ settings, sectionData, brandColor = '#
     <section id="features" className="py-12 sm:py-16 lg:py-20" style={{ backgroundColor }} ref={ref}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className={`text-center mb-8 sm:mb-12 lg:mb-16 transition-all duration-700 ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'}`}>
-          <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-4">
+          <h2 className="text-3xl md:text-4xl font-bold text-foreground mb-4">
             {sectionData.title || t('One connected workplace for Golden Cement')}
           </h2>
-          <p className="text-lg text-gray-600 max-w-3xl mx-auto leading-relaxed font-medium">
+          <p className="text-lg text-muted-foreground max-w-3xl mx-auto leading-relaxed font-medium">
             {sectionData.description || t('Connect workforce records, payroll, shifts, and attendance for Golden Cement teams across plant, office, and field operations.')}
           </p>
         </div>
@@ -130,14 +130,14 @@ export default function FeaturesSection({ settings, sectionData, brandColor = '#
             {features.map((feature, index) => {
               const IconComponent = iconMap[feature.icon] || QrCode;
               return (
-                <div key={index} className="bg-white p-8 rounded-xl border border-gray-200 hover:border-gray-300 hover:shadow-lg transition-all duration-200">
+                <div key={index} className="bg-card p-8 rounded-xl border border-border hover:border-border hover:shadow-lg transition-all duration-200">
                   {showIcons && (
                     <div className="w-12 h-12 rounded-lg flex items-center justify-center mb-6" style={{ backgroundColor: `${brandColor}15` }}>
                       <IconComponent className="w-6 h-6" style={{ color: brandColor }} />
                     </div>
                   )}
-                  <h3 className="text-xl font-bold text-gray-900 mb-4">{feature.title}</h3>
-                  <p className="text-gray-600 leading-relaxed">{feature.description}</p>
+                  <h3 className="text-xl font-bold text-foreground mb-4">{feature.title}</h3>
+                  <p className="text-muted-foreground leading-relaxed">{feature.description}</p>
                 </div>
               );
             })}
@@ -150,15 +150,15 @@ export default function FeaturesSection({ settings, sectionData, brandColor = '#
             {features.map((feature, index) => {
               const IconComponent = iconMap[feature.icon] || QrCode;
               return (
-                <div key={index} className="bg-white p-6 rounded-xl border border-gray-200 hover:border-gray-300 hover:shadow-md transition-all duration-200 flex items-start gap-5">
+                <div key={index} className="bg-card p-6 rounded-xl border border-border hover:border-border hover:shadow-md transition-all duration-200 flex items-start gap-5">
                   {showIcons && (
                     <div className="w-12 h-12 rounded-lg flex-shrink-0 flex items-center justify-center" style={{ backgroundColor: `${brandColor}15` }}>
                       <IconComponent className="w-6 h-6" style={{ color: brandColor }} />
                     </div>
                   )}
                   <div>
-                    <h3 className="text-lg font-bold text-gray-900 mb-1">{feature.title}</h3>
-                    <p className="text-gray-600 leading-relaxed">{feature.description}</p>
+                    <h3 className="text-lg font-bold text-foreground mb-1">{feature.title}</h3>
+                    <p className="text-muted-foreground leading-relaxed">{feature.description}</p>
                   </div>
                 </div>
               );
@@ -172,7 +172,7 @@ export default function FeaturesSection({ settings, sectionData, brandColor = '#
             {features.map((feature, index) => {
               const IconComponent = iconMap[feature.icon] || QrCode;
               return (
-                <div key={index} className="bg-white rounded-xl shadow-md hover:shadow-xl transition-all duration-200 overflow-hidden">
+                <div key={index} className="bg-card rounded-xl shadow-md hover:shadow-xl transition-all duration-200 overflow-hidden">
                   <div className="h-2 w-full" style={{ backgroundColor: brandColor }} />
                   <div className="p-6">
                     {showIcons && (
@@ -180,8 +180,8 @@ export default function FeaturesSection({ settings, sectionData, brandColor = '#
                         <IconComponent className="w-7 h-7" style={{ color: brandColor }} />
                       </div>
                     )}
-                    <h3 className="text-lg font-bold text-gray-900 mb-2">{feature.title}</h3>
-                    <p className="text-gray-600 text-sm leading-relaxed">{feature.description}</p>
+                    <h3 className="text-lg font-bold text-foreground mb-2">{feature.title}</h3>
+                    <p className="text-muted-foreground text-sm leading-relaxed">{feature.description}</p>
                   </div>
                 </div>
               );

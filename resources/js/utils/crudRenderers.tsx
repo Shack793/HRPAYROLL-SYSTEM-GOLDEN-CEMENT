@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils';
 // Simple renderers without importing components
 export const columnRenderers = {
   // Status badge renderer
-  status: (colorMap = {}, defaultColor = 'bg-gray-100 text-gray-800') => {
+  status: (colorMap = {}, defaultColor = 'bg-muted text-foreground') => {
     return (value) => {
       if (!value) return <span>-</span>;
       const color = colorMap[value] || defaultColor;
@@ -20,7 +20,7 @@ export const columnRenderers = {
   // Image renderer
   image: (className = 'h-16 w-20 rounded-md object-cover shadow-sm', fallbackSrc = 'https://placehold.co/200x150?text=Image+Not+Found') => {
     return (_, row, key) => {
-      if (!row[key]) return <div className="text-center text-gray-400">No image</div>;
+      if (!row[key]) return <div className="text-center text-muted-foreground">No image</div>;
       
       const imageSrc = typeof row[key] === 'string' && row[key].startsWith('http') 
         ? row[key] 

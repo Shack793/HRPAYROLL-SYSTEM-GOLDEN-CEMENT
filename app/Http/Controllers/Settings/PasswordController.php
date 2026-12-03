@@ -8,6 +8,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password;
+use App\Http\Middleware\RequireSharedSignIn;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -27,8 +28,13 @@ class PasswordController extends Controller
     /**
      * Update the user's password.
      */
-    public function update(Request $request): RedirectResponse
+    public function update(Request $request): mixed
     {
+        if ($accountUrl = RequireSharedSignIn::accountUrl()) {
+            // The password lives in the shared Keycloak account.
+            return Inertia::location($accountUrl);
+        }
+
         $validated = $request->validate([
             'current_password' => ['required', 'current_password'],
             'password' => ['required', Password::defaults(), 'confirmed'],

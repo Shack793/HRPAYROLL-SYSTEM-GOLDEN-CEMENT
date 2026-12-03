@@ -257,17 +257,16 @@ export default function EmployeeEdit() {
       submitData.append('profile_image', profileImage);
     }
 
-    // Add new documents
-    newDocuments.forEach((doc: any, index: number) => {
-      if (doc.document_type_id) {
-        submitData.append(`documents[${index}][document_type_id]`, doc.document_type_id);
-      }
-      if (doc.file) {
-        submitData.append(`documents[${index}][file]`, doc.file);
-      }
+    // Add new documents (only rows that actually have a file)
+    let docIndex = 0;
+    newDocuments.forEach((doc: any) => {
+      if (!doc.file) return;
+      submitData.append(`documents[${docIndex}][document_type_id]`, doc.document_type_id);
+      submitData.append(`documents[${docIndex}][file]`, doc.file);
       if (doc.expiry_date) {
-        submitData.append(`documents[${index}][expiry_date]`, doc.expiry_date);
+        submitData.append(`documents[${docIndex}][expiry_date]`, doc.expiry_date);
       }
+      docIndex++;
     });
 
     if (!isDemo) setIsSubmitting(true);
@@ -336,7 +335,7 @@ export default function EmployeeEdit() {
   };
   const stepHasError = (i: number) => {
     if (i === 4) {
-      return Object.keys(errors).some(key => key.startsWith('documents.'));
+      return Boolean(errors.documents) || Object.keys(errors).some(key => key.startsWith('documents.'));
     }
     return (STEP_FIELDS[i] || []).some(f => errors[f]);
   };
@@ -384,20 +383,20 @@ export default function EmployeeEdit() {
                   <div className={`h-8 w-8 rounded-full flex items-center justify-center text-sm font-semibold border-2 transition-colors ${
                     hasErr ? 'bg-red-50 border-red-500 text-red-600' :
                     done   ? 'bg-primary border-primary text-white' :
-                    active ? 'border-primary text-primary bg-white dark:bg-gray-900' :
-                             'border-gray-300 dark:border-gray-600 text-gray-400 bg-white dark:bg-gray-900'
+                    active ? 'border-primary text-primary bg-card dark:bg-card' :
+                             'border-border dark:border-border text-muted-foreground bg-card dark:bg-card'
                   }`}>
                     {done && !hasErr ? <Check className="h-4 w-4" /> : i + 1}
                   </div>
                   <span className={`text-sm font-medium hidden sm:block ${
                     hasErr ? 'text-red-600' :
                     active ? 'text-primary' :
-                    done   ? 'text-gray-700 dark:text-gray-300' :
-                             'text-gray-400 dark:text-gray-500'
+                    done   ? 'text-foreground dark:text-foreground' :
+                             'text-muted-foreground dark:text-muted-foreground'
                   }`}>{s.label}</span>
                 </div>
                 {i < STEPS.length - 1 && (
-                  <div className={`flex-1 h-px mx-3 transition-colors ${done && !hasErr ? 'bg-primary' : 'bg-gray-200 dark:bg-gray-700'}`} />
+                  <div className={`flex-1 h-px mx-3 transition-colors ${done && !hasErr ? 'bg-primary' : 'bg-muted dark:bg-muted'}`} />
                 )}
               </div>
             );
@@ -406,7 +405,7 @@ export default function EmployeeEdit() {
 
         {/* Step 0 — Personal */}
         {currentStep === 0 && <Card>
-          <CardHeader className='pb-2 border-b border-gray-300'>
+          <CardHeader className='pb-2 border-b border-border'>
             <CardTitle>{t('Basic Information')}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4 pt-2">
@@ -568,7 +567,7 @@ export default function EmployeeEdit() {
 
         {/* Step 1 — Employment */}
         {currentStep === 1 && <Card>
-          <CardHeader className='pb-2 border-b border-gray-300'>
+          <CardHeader className='pb-2 border-b border-border'>
             <CardTitle>{t('Employment Details')}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4 pt-2">
@@ -739,7 +738,7 @@ export default function EmployeeEdit() {
 
         {/* Step 2 — Contact */}
         {currentStep === 2 && <Card>
-          <CardHeader className='pb-2 border-b border-gray-300'>
+          <CardHeader className='pb-2 border-b border-border'>
             <CardTitle>{t('Contact Information')}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4 pt-2">
@@ -870,7 +869,7 @@ export default function EmployeeEdit() {
 
         {/* Step 3 — Banking */}
         {currentStep === 3 && <Card>
-          <CardHeader className='pb-2 border-b border-gray-300'>
+          <CardHeader className='pb-2 border-b border-border'>
             <CardTitle>{t('Banking Information')}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4 pt-2">
@@ -972,10 +971,15 @@ export default function EmployeeEdit() {
 
         {/* Step 4 — Documents */}
         {currentStep === 4 && <Card>
-          <CardHeader className='pb-2 border-b border-gray-300'>
+          <CardHeader className='pb-2 border-b border-border'>
             <CardTitle>{t('Documents')}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4 pt-2">
+            {errors.documents && (
+              <div className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                {errors.documents}
+              </div>
+            )}
             {/* Existing Documents */}
             {existingDocuments.length > 0 && (
               <div className="mb-6">
@@ -1012,7 +1016,7 @@ export default function EmployeeEdit() {
                               size="sm"
                               onClick={() => window.open(document.document_url || document.file_path, '_blank')}
                             >
-                              <Eye className="h-4 w-4 text-gray-500" />
+                              <Eye className="h-4 w-4 text-muted-foreground" />
                             </Button>
                             <Button
                               type="button"
@@ -1020,7 +1024,7 @@ export default function EmployeeEdit() {
                               size="sm"
                               onClick={() => removeExistingDocument(document.id)}
                             >
-                              <Trash2 className="h-4 w-4 text-gray-500" />
+                              <Trash2 className="h-4 w-4 text-muted-foreground" />
                             </Button>
                           </div>
                         </div>
@@ -1045,7 +1049,7 @@ export default function EmployeeEdit() {
                         size="sm"
                         onClick={() => removeNewDocument(index)}
                       >
-                        <Trash2 className="h-4 w-4 text-gray-500" />
+                        <Trash2 className="h-4 w-4 text-muted-foreground" />
                       </Button>
                     )}
                   </div>

@@ -5,10 +5,10 @@ const Table = React.forwardRef<
   HTMLTableElement,
   React.HTMLAttributes<HTMLTableElement>
 >(({ className, ...props }, ref) => (
-  <div className="relative w-full overflow-auto dark:bg-gray-900">
+  <div className="relative w-full overflow-auto dark:bg-card">
     <table
       ref={ref}
-      className={cn("w-full caption-bottom text-sm text-foreground dark:bg-gray-900", className)}
+      className={cn("w-full caption-bottom text-sm text-foreground dark:bg-card", className)}
       {...props}
     />
   </div>
@@ -57,7 +57,7 @@ const TableRow = React.forwardRef<
   <tr
     ref={ref}
     className={cn(
-      "border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted text-foreground dark:border-gray-700 dark:bg-gray-900",
+      "border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted text-foreground dark:border-border dark:bg-card",
       className
     )}
     {...props}
@@ -72,7 +72,7 @@ const TableHead = React.forwardRef<
   <th
     ref={ref}
     className={cn(
-      "h-12 px-4 text-left align-middle font-medium text-muted-foreground dark:text-gray-300 [&:has([role=checkbox])]:pr-0 dark:bg-gray-900",
+      "h-12 px-4 text-left align-middle font-medium text-muted-foreground dark:text-foreground [&:has([role=checkbox])]:pr-0 dark:bg-card",
       className
     )}
     {...props}

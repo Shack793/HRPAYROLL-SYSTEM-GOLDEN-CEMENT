@@ -233,12 +233,12 @@ export default function SeoSettings({ settings = {} }: SeoSettingsProps) {
                                 </div>
 
                                 {/* Image row: gray side bars + white image area in center */}
-                                <div className="flex items-stretch bg-gray-200 dark:bg-gray-700/50">
+                                <div className="flex items-stretch bg-muted dark:bg-muted/50">
                                     {/* Left gray bar */}
-                                    <div className="w-8 shrink-0 bg-gray-200 dark:bg-gray-600" />
+                                    <div className="w-8 shrink-0 bg-muted dark:bg-input" />
 
                                     {/* Image area */}
-                                    <div className="flex flex-1 aspect-[1200/630] items-center justify-center overflow-hidden bg-white dark:bg-gray-800 shadow-sm">
+                                    <div className="flex flex-1 aspect-[1200/630] items-center justify-center overflow-hidden bg-card dark:bg-muted shadow-sm">
                                         {previewImageSrc && !imageError ? (
                                             <img
                                                 src={previewImageSrc}
@@ -247,7 +247,7 @@ export default function SeoSettings({ settings = {} }: SeoSettingsProps) {
                                                 onError={() => setImageError(true)}
                                             />
                                         ) : (
-                                            <div className="text-muted-foreground flex h-full w-full flex-col items-center justify-center gap-2 border border-dashed bg-slate-50 dark:bg-slate-800">
+                                            <div className="text-muted-foreground flex h-full w-full flex-col items-center justify-center gap-2 border border-dashed bg-surface-2 dark:bg-muted">
                                                 <Upload className="h-8 w-8 opacity-25" />
                                                 <span className="text-xs">1200 × 630px</span>
                                             </div>
@@ -255,7 +255,7 @@ export default function SeoSettings({ settings = {} }: SeoSettingsProps) {
                                     </div>
 
                                     {/* Right gray bar */}
-                                    <div className="w-8 shrink-0 bg-gray-200 dark:bg-gray-600" />
+                                    <div className="w-8 shrink-0 bg-muted dark:bg-input" />
                                 </div>
 
                                 {/* Description text */}

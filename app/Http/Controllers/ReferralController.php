@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Currency;
+use App\Support\SqlDate;
 use App\Models\PayoutRequest;
 use App\Models\Referral;
 use App\Models\ReferralSetting;
@@ -45,7 +46,7 @@ class ReferralController extends Controller
         } else {
             // For normal mode, get monthly data and sum it
             $monthlyReferralsData = User::whereNotNull('used_referral_code')
-                ->selectRaw('MONTH(created_at) as month, COUNT(*) as count')
+                ->selectRaw(SqlDate::month('created_at') . ' as month, COUNT(*) as count')
                 ->whereYear('created_at', date('Y'))
                 ->groupBy('month')
                 ->pluck('count', 'month')
@@ -54,7 +55,7 @@ class ReferralController extends Controller
             $monthlyReferrals = array_sum($monthlyReferralsData);
 
             $monthlyPayoutsData = PayoutRequest::where('status', 'approved')
-                ->selectRaw('MONTH(created_at) as month, SUM(amount) as total')
+                ->selectRaw(SqlDate::month('created_at') . ' as month, SUM(amount) as total')
                 ->whereYear('created_at', date('Y'))
                 ->groupBy('month')
                 ->pluck('total', 'month')

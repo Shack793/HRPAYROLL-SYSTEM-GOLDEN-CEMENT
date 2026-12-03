@@ -42,7 +42,7 @@ export default function TrainingProgramShow() {
   ];
 
   const statusClasses = {
-    'draft': 'bg-gray-50 text-gray-700 ring-gray-600/20',
+    'draft': 'bg-surface-2 text-foreground ring-gray-600/20',
     'active': 'bg-green-50 text-green-700 ring-green-600/20',
     'completed': 'bg-blue-50 text-blue-700 ring-blue-600/20',
     'cancelled': 'bg-red-50 text-red-700 ring-red-600/20'
@@ -127,12 +127,12 @@ export default function TrainingProgramShow() {
 
       {/* Statistics */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+        <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
           <div className="absolute top-0 right-0 w-24 h-24 bg-blue-50 dark:bg-blue-900/20 rounded-bl-full" />
           <div className="relative flex items-start justify-between">
             <div>
-              <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Total Sessions')}</p>
-              <p className="text-2xl font-bold text-gray-900 dark:text-white">{statistics.totalSessions}</p>
+              <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Total Sessions')}</p>
+              <p className="text-2xl font-bold text-foreground dark:text-white">{statistics.totalSessions}</p>
               <div className="flex items-center gap-1.5 mt-2">
                 <span className="text-xs text-blue-600 dark:text-blue-400 font-medium">{t('All sessions')}</span>
               </div>
@@ -143,12 +143,12 @@ export default function TrainingProgramShow() {
           </div>
         </div>
 
-        <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+        <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
           <div className="absolute top-0 right-0 w-24 h-24 bg-green-50 dark:bg-green-900/20 rounded-bl-full" />
           <div className="relative flex items-start justify-between">
             <div>
-              <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Completed Sessions')}</p>
-              <p className="text-2xl font-bold text-gray-900 dark:text-white">{statistics.completedSessions}</p>
+              <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Completed Sessions')}</p>
+              <p className="text-2xl font-bold text-foreground dark:text-white">{statistics.completedSessions}</p>
               <div className="flex items-center gap-1.5 mt-2">
                 <span className="text-xs text-green-600 dark:text-green-400 font-medium">{statistics.totalSessions > 0 ? Math.round((statistics.completedSessions / statistics.totalSessions) * 100) : 0}% {t('completion rate')}</span>
               </div>
@@ -159,12 +159,12 @@ export default function TrainingProgramShow() {
           </div>
         </div>
 
-        <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+        <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
           <div className="absolute top-0 right-0 w-24 h-24 bg-purple-50 dark:bg-purple-900/20 rounded-bl-full" />
           <div className="relative flex items-start justify-between">
             <div>
-              <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Total Employees')}</p>
-              <p className="text-2xl font-bold text-gray-900 dark:text-white">{statistics.totalTrainings}</p>
+              <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Total Employees')}</p>
+              <p className="text-2xl font-bold text-foreground dark:text-white">{statistics.totalTrainings}</p>
               <div className="flex items-center gap-1.5 mt-2">
                 <span className="text-xs text-purple-600 dark:text-purple-400 font-medium">{t('Enrolled employees')}</span>
               </div>
@@ -175,12 +175,12 @@ export default function TrainingProgramShow() {
           </div>
         </div>
 
-        <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+        <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
           <div className="absolute top-0 right-0 w-24 h-24 bg-amber-50 dark:bg-amber-900/20 rounded-bl-full" />
           <div className="relative flex items-start justify-between">
             <div>
-              <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Completed Trainings')}</p>
-              <p className="text-2xl font-bold text-gray-900 dark:text-white">{statistics.completedTrainings}</p>
+              <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Completed Trainings')}</p>
+              <p className="text-2xl font-bold text-foreground dark:text-white">{statistics.completedTrainings}</p>
               <div className="flex items-center gap-1.5 mt-2">
                 <span className="text-xs text-amber-600 dark:text-amber-400 font-medium">{statistics.totalTrainings > 0 ? Math.round((statistics.completedTrainings / statistics.totalTrainings) * 100) : 0}% {t('completion rate')}</span>
               </div>

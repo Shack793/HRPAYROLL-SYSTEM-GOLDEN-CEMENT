@@ -17,6 +17,7 @@ import { format } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Badge } from '@/components/ui/badge';
+import AvatarImg from '@/components/avatar-img';
 
 export default function HrDocuments() {
   const { t } = useTranslation();
@@ -247,13 +248,13 @@ export default function HrDocuments() {
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'Draft':        return 'bg-gray-50 text-gray-600 ring-gray-500/10';
+      case 'Draft':        return 'bg-surface-2 text-muted-foreground ring-gray-500/10';
       case 'Under Review': return 'bg-yellow-50 text-yellow-700 ring-yellow-600/20';
       case 'Approved':     return 'bg-green-50 text-green-700 ring-green-600/20';
       case 'Published':    return 'bg-blue-50 text-blue-700 ring-blue-600/20';
       case 'Archived':     return 'bg-purple-50 text-purple-700 ring-purple-600/20';
       case 'Expired':      return 'bg-red-50 text-red-700 ring-red-600/10';
-      default:             return 'bg-gray-50 text-gray-600 ring-gray-500/10';
+      default:             return 'bg-surface-2 text-muted-foreground ring-gray-500/10';
     }
   };
 
@@ -284,9 +285,9 @@ export default function HrDocuments() {
       case 'pptx':
         return <Presentation className="h-8 w-8 text-orange-600" />;
       case 'txt':
-        return <FileText className="h-8 w-8 text-gray-600" />;
+        return <FileText className="h-8 w-8 text-muted-foreground" />;
       default:
-        return <FileText className="h-8 w-8 text-slate-600" />;
+        return <FileText className="h-8 w-8 text-muted-foreground" />;
     }
   };
 
@@ -356,27 +357,27 @@ export default function HrDocuments() {
     >
       {/* Stats Bar */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
-          <div className="absolute top-0 right-0 w-24 h-24 bg-gray-100 dark:bg-gray-700/40 rounded-bl-full" />
+        <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+          <div className="absolute top-0 right-0 w-24 h-24 bg-muted dark:bg-muted/40 rounded-bl-full" />
           <div className="relative flex items-start justify-between">
             <div>
-              <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Total Documents')}</p>
-              <p className="text-2xl font-bold text-gray-900 dark:text-white">{totalDocs}</p>
+              <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Total Documents')}</p>
+              <p className="text-2xl font-bold text-foreground dark:text-white">{totalDocs}</p>
               <div className="flex items-center gap-1.5 mt-2">
-                <span className="text-xs text-gray-500 dark:text-gray-400 font-medium">{t('All time')}</span>
+                <span className="text-xs text-muted-foreground dark:text-muted-foreground font-medium">{t('All time')}</span>
               </div>
             </div>
-            <div className="relative z-10 p-3 bg-gray-100 dark:bg-gray-700 rounded-xl">
-              <Package className="h-7 w-7 text-gray-600 dark:text-gray-400" />
+            <div className="relative z-10 p-3 bg-muted dark:bg-muted rounded-xl">
+              <Package className="h-7 w-7 text-muted-foreground dark:text-muted-foreground" />
             </div>
           </div>
         </div>
-        <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+        <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
           <div className="absolute top-0 right-0 w-24 h-24 bg-blue-50 dark:bg-blue-900/20 rounded-bl-full" />
           <div className="relative flex items-start justify-between">
             <div>
-              <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Published')}</p>
-              <p className="text-2xl font-bold text-gray-900 dark:text-white">{publishedDocs}</p>
+              <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Published')}</p>
+              <p className="text-2xl font-bold text-foreground dark:text-white">{publishedDocs}</p>
               <div className="flex items-center gap-1.5 mt-2">
                 <span className="text-xs text-blue-600 dark:text-blue-400 font-medium">{totalDocs > 0 ? `${Math.round((publishedDocs / totalDocs) * 100)}% ${t('of total')}` : t('No documents')}</span>
               </div>
@@ -386,12 +387,12 @@ export default function HrDocuments() {
             </div>
           </div>
         </div>
-        <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+        <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
           <div className="absolute top-0 right-0 w-24 h-24 bg-amber-50 dark:bg-amber-900/20 rounded-bl-full" />
           <div className="relative flex items-start justify-between">
             <div>
-              <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Expiring Soon')}</p>
-              <p className="text-2xl font-bold text-gray-900 dark:text-white">{expiringSoonDocs}</p>
+              <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Expiring Soon')}</p>
+              <p className="text-2xl font-bold text-foreground dark:text-white">{expiringSoonDocs}</p>
               <div className="flex items-center gap-1.5 mt-2">
                 <span className="text-xs text-amber-600 dark:text-amber-400 font-medium">{t('Within 30 days')}</span>
               </div>
@@ -401,12 +402,12 @@ export default function HrDocuments() {
             </div>
           </div>
         </div>
-        <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+        <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
           <div className="absolute top-0 right-0 w-24 h-24 bg-red-50 dark:bg-red-900/20 rounded-bl-full" />
           <div className="relative flex items-start justify-between">
             <div>
-              <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Needs Acknowledgment')}</p>
-              <p className="text-2xl font-bold text-gray-900 dark:text-white">{needsAckDocs}</p>
+              <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Needs Acknowledgment')}</p>
+              <p className="text-2xl font-bold text-foreground dark:text-white">{needsAckDocs}</p>
               <div className="flex items-center gap-1.5 mt-2">
                 <span className="text-xs text-red-600 dark:text-red-400 font-medium">{totalDocs > 0 ? `${Math.round((needsAckDocs / totalDocs) * 100)}% ${t('of total')}` : t('No documents')}</span>
               </div>
@@ -418,7 +419,7 @@ export default function HrDocuments() {
         </div>
       </div>
 
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
+      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -455,24 +456,24 @@ export default function HrDocuments() {
               {hrDocuments.data.map((document: any) => (
                 <div
                   key={document.id}
-                  className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-4 flex flex-col gap-3 hover:shadow-lg transition-all duration-200 hover:-translate-y-0.5"
+                  className="bg-card dark:bg-card border border-border dark:border-border rounded-xl p-4 flex flex-col gap-3 hover:shadow-lg transition-all duration-200 hover:-translate-y-0.5"
                 >
                   {/* Title row + arrow */}
                   <div className="flex items-start justify-between gap-2">
-                    <h3 className="font-semibold text-gray-900 dark:text-gray-100 text-base leading-snug line-clamp-2 flex-1">
+                    <h3 className="font-semibold text-foreground dark:text-foreground text-base leading-snug line-clamp-2 flex-1">
                       {document.title}
                     </h3>
                     <button
                       onClick={() => handleAction('view', document)}
-                      className="shrink-0 mt-0.5 text-gray-500 hover:opacity-70 transition-opacity cursor-pointer"
+                      className="shrink-0 mt-0.5 text-muted-foreground hover:opacity-70 transition-opacity cursor-pointer"
                     >
                       <Eye className="h-4 w-4" />
                     </button>
                   </div>
 
                   {/* Last Update */}
-                  <p className="text-xs text-gray-600 dark:text-gray-400">
-                    {t('Last Update')}: <div className='flex text-gray-500 items-center'> <Calendar className='h-3 w-3 mr-1'/>{window.appSettings?.formatDateTimeSimple(document.effective_date || document.created_at, false)
+                  <p className="text-xs text-muted-foreground dark:text-muted-foreground">
+                    {t('Last Update')}: <div className='flex text-muted-foreground items-center'> <Calendar className='h-3 w-3 mr-1'/>{window.appSettings?.formatDateTimeSimple(document.effective_date || document.created_at, false)
                       || document.effective_date || document.created_at}</div>
                   </p>
 
@@ -490,7 +491,7 @@ export default function HrDocuments() {
                     </span>
                     <div className="flex items-center gap-1.5 shrink-0">
                       {document.version && (
-                        <span className="text-xs font-medium text-gray-700 dark:text-gray-300">
+                        <span className="text-xs font-medium text-foreground dark:text-foreground">
                           v.{document.version}
                         </span>
                       )}
@@ -522,28 +523,28 @@ export default function HrDocuments() {
 
                   {/* Expiry date */}
                   {document.expiry_date && (
-                    <p className={`text-xs ${ isExpired(document.expiry_date) ? 'text-red-500' : isExpiringSoon(document.expiry_date) ? 'text-amber-500' : 'text-gray-400 dark:text-gray-500' }`}>
+                    <p className={`text-xs ${ isExpired(document.expiry_date) ? 'text-red-500' : isExpiringSoon(document.expiry_date) ? 'text-amber-500' : 'text-muted-foreground dark:text-muted-foreground' }`}>
                       <span className="font-medium">{t('Expires')}:</span>{' '}
                       {window.appSettings?.formatDateTimeSimple(document.expiry_date, false) || document.expiry_date}
                     </p>
                   )}
 
                   {/* Footer: uploader + download count + actions */}
-                  <div className="flex items-center justify-between pt-2 border-t border-gray-100 dark:border-gray-800 mt-auto">
+                  <div className="flex items-center justify-between pt-2 border-t border-border dark:border-border mt-auto">
                     <div className="flex items-center gap-1.5">
                       {document.uploader?.avatar ? (
-                        <img src={document.uploader.avatar} alt={document.uploader.name} className="h-7 w-7 rounded-full object-cover" />
+                        <AvatarImg src={document.uploader.avatar} alt={document.uploader.name} className="h-7 w-7 rounded-full object-cover" />
                       ) : (
                         <div className="h-7 w-7 rounded-full bg-primary flex items-center justify-center text-white text-xs font-bold">
                           {document.uploader?.name?.charAt(0)?.toUpperCase() || 'U'}
                         </div>
                       )}
                       <div className='flex flex-col'>
-                        <span className="text-sm text-gray-700 dark:text-gray-300 truncate max-w-[80px]">{document.uploader?.name || '-'}</span>
-                        <span className="text-sm text-gray-700 text-xs dark:text-gray-300 truncate max-w-[140px]">{document.uploader?.email || '-'}</span>
+                        <span className="text-sm text-foreground dark:text-foreground truncate max-w-[80px]">{document.uploader?.name || '-'}</span>
+                        <span className="text-sm text-foreground text-xs dark:text-foreground truncate max-w-[140px]">{document.uploader?.email || '-'}</span>
                       </div>
                       {document.download_count > 0 && (
-                        <span className="text-sm text-gray-600 dark:text-gray-400 flex items-center gap-0.5">
+                        <span className="text-sm text-muted-foreground dark:text-muted-foreground flex items-center gap-0.5">
                           <Download className="h-3 w-3" />{document.download_count}
                         </span>
                       )}
@@ -555,30 +556,30 @@ export default function HrDocuments() {
                           className="w-6 h-6 rounded flex items-center justify-center hover:bg-green-50 dark:hover:bg-green-900/20 transition-colors cursor-pointer"
                           title={t('Download')}
                         >
-                          <Download className="h-3.5 w-3.5 text-gray-500" />
+                          <Download className="h-3.5 w-3.5 text-muted-foreground" />
                         </button>
                       )}
                       {(hasPermission(permissions, 'edit-hr-documents') || hasPermission(permissions, 'delete-hr-documents')) && (
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
-                            <button className="w-6 h-6 rounded flex items-center justify-center hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer">
-                              <MoreVertical className="h-3.5 w-3.5 text-gray-500" />
+                            <button className="w-6 h-6 rounded flex items-center justify-center hover:bg-muted dark:hover:bg-muted transition-colors cursor-pointer">
+                              <MoreVertical className="h-3.5 w-3.5 text-muted-foreground" />
                             </button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
                             {hasPermission(permissions, 'edit-hr-documents') && (
                               <>
                                 <DropdownMenuItem onClick={() => handleAction('edit', document)}>
-                                  <Edit className="h-4 w-4 mr-2 text-gray-500" />{t('Edit')}
+                                  <Edit className="h-4 w-4 mr-2 text-muted-foreground" />{t('Edit')}
                                 </DropdownMenuItem>
                                 <DropdownMenuItem onClick={() => handleAction('update-status', document)}>
-                                  <RefreshCw className="h-4 w-4 mr-2 text-gray-500" />{t('Update Status')}
+                                  <RefreshCw className="h-4 w-4 mr-2 text-muted-foreground" />{t('Update Status')}
                                 </DropdownMenuItem>
                               </>
                             )}
                             {hasPermission(permissions, 'delete-hr-documents') && (
                               <DropdownMenuItem onClick={() => handleAction('delete', document)} className="text-red-600">
-                                <Trash2 className="h-4 w-4 mr-2 text-gray-500" />{t('Delete')}
+                                <Trash2 className="h-4 w-4 mr-2 text-muted-foreground" />{t('Delete')}
                               </DropdownMenuItem>
                             )}
                           </DropdownMenuContent>
@@ -589,7 +590,7 @@ export default function HrDocuments() {
                 </div>
               ))}
             </div>
-            <div className="bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
+            <div className="bg-card dark:bg-card rounded-lg border border-border dark:border-border overflow-hidden">
                 <Pagination
                     from={hrDocuments?.from || 0}
                     to={hrDocuments?.to || 0}
@@ -615,11 +616,11 @@ export default function HrDocuments() {
           </>
         ) : (
           <div className="flex flex-col items-center justify-center py-12 px-4">
-            <div className="w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mb-4">
-              <FolderOpen className="h-12 w-12 text-gray-400" />
+            <div className="w-24 h-24 bg-muted rounded-full flex items-center justify-center mb-4">
+              <FolderOpen className="h-12 w-12 text-muted-foreground" />
             </div>
-            <h3 className="text-lg font-semibold text-gray-900 mb-2">{t('No documents found')}</h3>
-            <p className="text-sm text-gray-500 mb-4">{t('Upload your first document to get started')}</p>
+            <h3 className="text-lg font-semibold text-foreground mb-2">{t('No documents found')}</h3>
+            <p className="text-sm text-muted-foreground mb-4">{t('Upload your first document to get started')}</p>
             {hasPermission(permissions, 'create-hr-documents') && (
               <Button onClick={handleAddNew}>
                 <Plus className="h-4 w-4 mr-2" />
@@ -748,25 +749,25 @@ export default function HrDocuments() {
               render: () => {
                 const getTimelineColor = (status: string) => {
                   switch (status) {
-                    case 'Draft': return 'bg-gray-600';
+                    case 'Draft': return 'bg-muted-foreground';
                     case 'Under Review': return 'bg-yellow-600';
                     case 'Approved': return 'bg-green-600';
                     case 'Published': return 'bg-blue-600';
                     case 'Archived': return 'bg-purple-600';
                     case 'Expired': return 'bg-red-600';
-                    default: return 'bg-gray-600';
+                    default: return 'bg-muted-foreground';
                   }
                 };
 
                 const getTimelineTextColor = (status: string) => {
                   switch (status) {
-                    case 'Draft': return 'text-gray-600';
+                    case 'Draft': return 'text-muted-foreground';
                     case 'Under Review': return 'text-yellow-600';
                     case 'Approved': return 'text-green-600';
                     case 'Published': return 'text-blue-600';
                     case 'Archived': return 'text-purple-600';
                     case 'Expired': return 'text-red-600';
-                    default: return 'text-gray-600';
+                    default: return 'text-muted-foreground';
                   }
                 };
 
@@ -779,7 +780,7 @@ export default function HrDocuments() {
                             <div className={`w-10 h-10 rounded-full flex items-center justify-center ${
                               currentItem?.status === status
                                 ? `${getTimelineColor(status)} text-white`
-                                : 'bg-gray-200 text-gray-600'
+                                : 'bg-muted text-muted-foreground'
                             }`}>
                               {status === 'Draft' && <FileText className="h-5 w-5" />}
                               {status === 'Under Review' && <Clock className="h-5 w-5" />}
@@ -789,13 +790,13 @@ export default function HrDocuments() {
                               {status === 'Expired' && <AlertTriangle className="h-5 w-5" />}
                             </div>
                             <span className={`text-xs mt-2 text-center ${
-                              currentItem?.status === status ? `font-semibold ${getTimelineTextColor(status)}` : 'text-gray-500'
+                              currentItem?.status === status ? `font-semibold ${getTimelineTextColor(status)}` : 'text-muted-foreground'
                             }`}>
                               {t(status)}
                             </span>
                           </div>
                           {index < array.length - 1 && (
-                            <div className="flex-1 h-0.5 bg-gray-200 mx-2"></div>
+                            <div className="flex-1 h-0.5 bg-muted mx-2"></div>
                           )}
                         </div>
                       ))}

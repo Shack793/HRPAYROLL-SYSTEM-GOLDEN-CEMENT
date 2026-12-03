@@ -11,13 +11,13 @@ export default function View({ document }: ViewHrDocumentProps) {
 
     const getStatusClass = (status: string) => {
         switch (status) {
-            case 'Draft':        return 'bg-gray-50 text-gray-600 ring-1 ring-inset ring-gray-500/10';
+            case 'Draft':        return 'bg-surface-2 text-muted-foreground ring-1 ring-inset ring-gray-500/10';
             case 'Under Review': return 'bg-yellow-50 text-yellow-700 ring-1 ring-inset ring-yellow-600/20';
             case 'Approved':     return 'bg-green-50 text-green-700 ring-1 ring-inset ring-green-600/20';
             case 'Published':    return 'bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-600/20';
             case 'Archived':     return 'bg-purple-50 text-purple-700 ring-1 ring-inset ring-purple-600/20';
             case 'Expired':      return 'bg-red-50 text-red-700 ring-1 ring-inset ring-red-600/10';
-            default:             return 'bg-gray-50 text-gray-600 ring-1 ring-inset ring-gray-500/10';
+            default:             return 'bg-surface-2 text-muted-foreground ring-1 ring-inset ring-gray-500/10';
         }
     };
 
@@ -46,7 +46,7 @@ export default function View({ document }: ViewHrDocumentProps) {
             case 'xlsx': return <FileSpreadsheet className="h-5 w-5 text-green-600" />;
             case 'ppt':
             case 'pptx': return <Presentation className="h-5 w-5 text-orange-600" />;
-            default:     return <FileText className="h-5 w-5 text-slate-600" />;
+            default:     return <FileText className="h-5 w-5 text-muted-foreground" />;
         }
     };
 
@@ -67,17 +67,17 @@ export default function View({ document }: ViewHrDocumentProps) {
 
                 {/* Title */}
                 <div>
-                    <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                    <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                         <FileText className="h-4 w-4" />
                         {t('Title')}
                     </label>
-                    <p className="mt-1 text-sm font-medium text-gray-900 dark:text-gray-100">{document.title || '-'}</p>
+                    <p className="mt-1 text-sm font-medium text-foreground dark:text-foreground">{document.title || '-'}</p>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     {/* Category */}
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Tag className="h-4 w-4" />
                             {t('Category')}
                         </label>
@@ -97,7 +97,7 @@ export default function View({ document }: ViewHrDocumentProps) {
 
                     {/* Status */}
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Shield className="h-4 w-4" />
                             {t('Status')}
                         </label>
@@ -112,11 +112,11 @@ export default function View({ document }: ViewHrDocumentProps) {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     {/* Effective Date */}
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Calendar className="h-4 w-4" />
                             {t('Effective Date')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900 dark:text-gray-100">
+                        <p className="mt-1 text-sm font-medium text-foreground dark:text-foreground">
                             {document.effective_date
                                 ? (window.appSettings?.formatDateTimeSimple(document.effective_date, false) || document.effective_date)
                                 : '-'}
@@ -125,11 +125,11 @@ export default function View({ document }: ViewHrDocumentProps) {
 
                     {/* Expiry Date */}
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Clock className="h-4 w-4" />
                             {t('Expiry Date')}
                         </label>
-                        <p className={`mt-1 text-sm font-medium ${isExpired ? 'text-red-600' : isExpiringSoon ? 'text-amber-600' : 'text-gray-900 dark:text-gray-100'}`}>
+                        <p className={`mt-1 text-sm font-medium ${isExpired ? 'text-red-600' : isExpiringSoon ? 'text-amber-600' : 'text-foreground dark:text-foreground'}`}>
                             {document.expiry_date
                                 ? (window.appSettings?.formatDateTimeSimple(document.expiry_date, false) || document.expiry_date)
                                 : '-'}
@@ -142,13 +142,13 @@ export default function View({ document }: ViewHrDocumentProps) {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     {/* Uploaded By */}
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <User className="h-4 w-4" />
                             {t('Uploaded By')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900 dark:text-gray-100">{document.uploader?.name || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground dark:text-foreground">{document.uploader?.name || '-'}</p>
                         {document.created_at && (
-                            <p className="text-xs text-gray-400 mt-0.5">
+                            <p className="text-xs text-muted-foreground mt-0.5">
                                 {window.appSettings?.formatDateTimeSimple(document.created_at, true) || document.created_at}
                             </p>
                         )}
@@ -157,13 +157,13 @@ export default function View({ document }: ViewHrDocumentProps) {
                     {/* Approved By */}
                     {document.approver && (
                         <div>
-                            <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                            <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                                 <CheckCircle className="h-4 w-4" />
                                 {t('Approved By')}
                             </label>
-                            <p className="mt-1 text-sm font-medium text-gray-900 dark:text-gray-100">{document.approver?.name || '-'}</p>
+                            <p className="mt-1 text-sm font-medium text-foreground dark:text-foreground">{document.approver?.name || '-'}</p>
                             {document.approved_at && (
-                                <p className="text-xs text-gray-400 mt-0.5">
+                                <p className="text-xs text-muted-foreground mt-0.5">
                                     {window.appSettings?.formatDateTimeSimple(document.approved_at, true) || document.approved_at}
                                 </p>
                             )}
@@ -174,27 +174,27 @@ export default function View({ document }: ViewHrDocumentProps) {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     {/* File Name */}
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             {getFileTypeIcon(document.file_name)}
                             {t('File Name')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900 dark:text-gray-100 break-all">{document.file_name || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground dark:text-foreground break-all">{document.file_name || '-'}</p>
                     </div>
 
                     {/* Downloads */}
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Download className="h-4 w-4" />
                             {t('Downloads')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900 dark:text-gray-100">{document.download_count || 0}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground dark:text-foreground">{document.download_count || 0}</p>
                     </div>
                 </div>
 
                 {/* Requires Acknowledgment */}
                 {document.requires_acknowledgment && (
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <AlertTriangle className="h-4 w-4" />
                             {t('Requires Acknowledgment')}
                         </label>
@@ -205,11 +205,11 @@ export default function View({ document }: ViewHrDocumentProps) {
                 {/* Description */}
                 {document.description && (
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Description')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900 dark:text-gray-100 leading-relaxed">{document.description}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground dark:text-foreground leading-relaxed">{document.description}</p>
                     </div>
                 )}
 

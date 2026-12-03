@@ -63,7 +63,7 @@ export default function SectionNavigation({ activeSection, onSectionChange, t }:
         <select
           value={activeSection}
           onChange={(e) => onSectionChange(e.target.value)}
-          className="w-full p-3 border border-gray-300 rounded-lg bg-white cursor-pointer"
+          className="w-full p-3 border border-border rounded-lg bg-card cursor-pointer"
         >
           {sectionGroups.map(group => (
             <optgroup key={group.title} label={group.title}>
@@ -81,7 +81,7 @@ export default function SectionNavigation({ activeSection, onSectionChange, t }:
       <div className="hidden lg:block space-y-4">
         {sectionGroups.map(group => (
           <div key={group.title}>
-            <div className="text-xs font-medium text-gray-500 mb-2 px-2">
+            <div className="text-xs font-medium text-muted-foreground mb-2 px-2">
               {group.title}
             </div>
             <div className="flex flex-wrap gap-2">
@@ -96,7 +96,7 @@ export default function SectionNavigation({ activeSection, onSectionChange, t }:
                     size="sm"
                     className={`transition-all duration-200 ${isActive
                       ? 'bg-blue-600 text-white shadow-sm hover:bg-blue-700'
-                      : 'text-gray-700 hover:bg-gray-100 hover:text-gray-900'
+                      : 'text-foreground hover:bg-muted hover:text-foreground'
                       }`}
                     onClick={() => onSectionChange(section.key)}
                   >

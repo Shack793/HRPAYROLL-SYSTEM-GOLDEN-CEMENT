@@ -47,21 +47,21 @@ export default function RolesShow() {
                     <CardContent>
                         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
                             <div>
-                                <p className="text-sm font-medium text-gray-500 dark:text-gray-400">{t('Role Name')}</p>
-                                <p className="mt-1 text-sm font-semibold text-gray-900 dark:text-white">{role.label || '-'}</p>
+                                <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground">{t('Role Name')}</p>
+                                <p className="mt-1 text-sm font-semibold text-foreground dark:text-white">{role.label || '-'}</p>
                             </div>
                             <div>
-                                <p className="text-sm font-medium text-gray-500 dark:text-gray-400">{t('Slug')}</p>
-                                <p className="mt-1 text-sm font-mono text-gray-600 dark:text-gray-400">{role.name || '-'}</p>
+                                <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground">{t('Slug')}</p>
+                                <p className="mt-1 text-sm font-mono text-muted-foreground dark:text-muted-foreground">{role.name || '-'}</p>
                             </div>
                             <div>
-                                <p className="text-sm font-medium text-gray-500 dark:text-gray-400">{t('Total Permissions')}</p>
-                                <p className="mt-1 text-sm font-semibold text-gray-900 dark:text-white">{assignedPermissionNames.length}</p>
+                                <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground">{t('Total Permissions')}</p>
+                                <p className="mt-1 text-sm font-semibold text-foreground dark:text-white">{assignedPermissionNames.length}</p>
                             </div>
                             {role.description && (
                                 <div className="sm:col-span-2 md:col-span-3">
-                                    <p className="text-sm font-medium text-gray-500 dark:text-gray-400">{t('Description')}</p>
-                                    <p className="mt-1 text-sm text-gray-700 dark:text-gray-300 leading-relaxed">{role.description}</p>
+                                    <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground">{t('Description')}</p>
+                                    <p className="mt-1 text-sm text-foreground dark:text-foreground leading-relaxed">{role.description}</p>
                                 </div>
                             )}
                         </div>
@@ -76,7 +76,7 @@ export default function RolesShow() {
                     </CardHeader>
                     <CardContent>
                         {assignedPermissionNames.length === 0 ? (
-                            <p className="text-sm text-gray-500 dark:text-gray-400 py-4 text-center">
+                            <p className="text-sm text-muted-foreground dark:text-muted-foreground py-4 text-center">
                                 {t('No permissions assigned to this role.')}
                             </p>
                         ) : (
@@ -89,12 +89,12 @@ export default function RolesShow() {
                                     if (assignedInModule.length === 0) return null;
 
                                     return (
-                                        <div key={module} className="border dark:border-gray-700 rounded-lg overflow-hidden">
-                                            <div className="flex items-center justify-between px-4 py-2.5 bg-gray-50 dark:bg-gray-800 border-b dark:border-gray-700">
-                                                <span className="text-xs font-semibold text-gray-700 dark:text-gray-300">
+                                        <div key={module} className="border dark:border-border rounded-lg overflow-hidden">
+                                            <div className="flex items-center justify-between px-4 py-2.5 bg-surface-2 dark:bg-muted border-b dark:border-border">
+                                                <span className="text-xs font-semibold text-foreground dark:text-foreground">
                                                     {module}
                                                 </span>
-                                                <span className="text-xs text-gray-500 dark:text-gray-400 bg-white dark:bg-gray-700 px-2 py-0.5 rounded-full border dark:border-gray-600">
+                                                <span className="text-xs text-muted-foreground dark:text-muted-foreground bg-card dark:bg-muted px-2 py-0.5 rounded-full border dark:border-border">
                                                     {assignedInModule.length} / {modulePermissions.length}
                                                 </span>
                                             </div>

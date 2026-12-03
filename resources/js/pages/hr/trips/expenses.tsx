@@ -256,34 +256,34 @@ export default function TripExpenses() {
       {/* Trip details card */}
       <Card className="mb-6">
         <CardHeader>
-          <CardTitle className="text-lg font-semibold text-gray-900 dark:text-gray-100">{t('Trip Details')}</CardTitle>
+          <CardTitle className="text-lg font-semibold text-foreground dark:text-foreground">{t('Trip Details')}</CardTitle>
           <CardDescription>{t('Information about the trip')}</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             <div>
-              <p className="text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wide mb-1">{t('Employee')}</p>
-              <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{trip.employee?.name || '-'}</p>
+              <p className="text-xs font-medium text-muted-foreground dark:text-muted-foreground tracking-wide mb-1">{t('Employee')}</p>
+              <p className="text-sm font-medium text-foreground dark:text-foreground">{trip.employee?.name || '-'}</p>
             </div>
             <div>
-              <p className="text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wide mb-1">{t('Destination')}</p>
-              <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{trip.destination || '-'}</p>
+              <p className="text-xs font-medium text-muted-foreground dark:text-muted-foreground tracking-wide mb-1">{t('Destination')}</p>
+              <p className="text-sm font-medium text-foreground dark:text-foreground">{trip.destination || '-'}</p>
             </div>
             <div>
-              <p className="text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wide mb-1">{t('Purpose')}</p>
-              <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{trip.purpose || '-'}</p>
+              <p className="text-xs font-medium text-muted-foreground dark:text-muted-foreground tracking-wide mb-1">{t('Purpose')}</p>
+              <p className="text-sm font-medium text-foreground dark:text-foreground">{trip.purpose || '-'}</p>
             </div>
             <div>
-              <p className="text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wide mb-1">{t('Start Date')}</p>
-              <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{trip.start_date ? (window.appSettings?.formatDateTimeSimple(trip.start_date,false) || new Date(trip.start_date).toLocaleString()) : '-'}</p>
+              <p className="text-xs font-medium text-muted-foreground dark:text-muted-foreground tracking-wide mb-1">{t('Start Date')}</p>
+              <p className="text-sm font-medium text-foreground dark:text-foreground">{trip.start_date ? (window.appSettings?.formatDateTimeSimple(trip.start_date,false) || new Date(trip.start_date).toLocaleString()) : '-'}</p>
             </div>
             <div>
-              <p className="text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wide mb-1">{t('End Date')}</p>
-              <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{trip.end_date ? (window.appSettings?.formatDateTimeSimple(trip.end_date,false) || new Date(trip.end_date).toLocaleString()) : '-'}</p>
+              <p className="text-xs font-medium text-muted-foreground dark:text-muted-foreground tracking-wide mb-1">{t('End Date')}</p>
+              <p className="text-sm font-medium text-foreground dark:text-foreground">{trip.end_date ? (window.appSettings?.formatDateTimeSimple(trip.end_date,false) || new Date(trip.end_date).toLocaleString()) : '-'}</p>
             </div>
             <div>
-              <p className="text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wide mb-1">{t('Status')}</p>
-              <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{trip.status ? trip.status.charAt(0).toUpperCase() + trip.status.slice(1) : '-'}</p>
+              <p className="text-xs font-medium text-muted-foreground dark:text-muted-foreground tracking-wide mb-1">{t('Status')}</p>
+              <p className="text-sm font-medium text-foreground dark:text-foreground">{trip.status ? trip.status.charAt(0).toUpperCase() + trip.status.slice(1) : '-'}</p>
             </div>
           </div>
         </CardContent>
@@ -292,7 +292,7 @@ export default function TripExpenses() {
       {/* Expense summary card */}
       <Card className="mb-6">
         <CardHeader>
-          <CardTitle className="text-lg font-semibold text-gray-900 dark:text-gray-100">{t('Expense Summary')}</CardTitle>
+          <CardTitle className="text-lg font-semibold text-foreground dark:text-foreground">{t('Expense Summary')}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -315,7 +315,7 @@ export default function TripExpenses() {
       {/* Expenses table */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-lg font-semibold text-gray-900 dark:text-gray-100">{t('Expense List')}</CardTitle>
+          <CardTitle className="text-lg font-semibold text-foreground dark:text-foreground">{t('Expense List')}</CardTitle>
         </CardHeader>
         <CardContent>
           <CrudTable

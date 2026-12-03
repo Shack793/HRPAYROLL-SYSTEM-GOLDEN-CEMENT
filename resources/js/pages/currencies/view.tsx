@@ -24,32 +24,32 @@ export default function View({ record }: ViewProps) {
                 {/* Name & Code */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Type className="h-4 w-4" />
                             {t('Currency Name')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900 dark:text-white">{record.name || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground dark:text-white">{record.name || '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Hash className="h-4 w-4" />
                             {t('Currency Code')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900 dark:text-white">{record.code || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground dark:text-white">{record.code || '-'}</p>
                     </div>
                 </div>
 
                 {/* Symbol & Default */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <DollarSign className="h-4 w-4" />
                             {t('Symbol')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900 dark:text-white">{record.symbol || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground dark:text-white">{record.symbol || '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Lock className="h-4 w-4" />
                             {t('Default')}
                         </label>
@@ -68,11 +68,11 @@ export default function View({ record }: ViewProps) {
                 {/* Description */}
                 {record.description && (
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Description')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900 dark:text-white">{record.description}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground dark:text-white">{record.description}</p>
                     </div>
                 )}
             </div>

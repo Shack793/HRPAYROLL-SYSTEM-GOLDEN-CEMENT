@@ -398,11 +398,11 @@ export default function PayrollRuns() {
       label: t('Pay Period'),
       render: (value: any, row: any) => (
         <div>
-          <div className="flex items-left gap-2 whitespace-nowrap overflow-hidden text-ellipsis text-gray-500 mb-1">
+          <div className="flex items-left gap-2 whitespace-nowrap overflow-hidden text-ellipsis text-muted-foreground mb-1">
             {row.pay_period_start && <Calendar className="h-4 w-4" />}
             <span>{window.appSettings?.formatDateTimeSimple(row.pay_period_start, false) || '-'}</span>
           </div>
-          <div className="flex items-left gap-2 whitespace-nowrap overflow-hidden text-ellipsis text-gray-500">
+          <div className="flex items-left gap-2 whitespace-nowrap overflow-hidden text-ellipsis text-muted-foreground">
             {row.pay_period_end && <Calendar className="h-4 w-4" />}
             <span>{window.appSettings?.formatDateTimeSimple(row.pay_period_end, false) || '-'}</span>
           </div>
@@ -441,7 +441,7 @@ export default function PayrollRuns() {
       label: t('Status'),
       render: (value: string) => {
         const statusColors = {
-          draft: 'bg-gray-50 text-gray-700 ring-gray-600/20',
+          draft: 'bg-surface-2 text-foreground ring-gray-600/20',
           processing: 'bg-yellow-50 text-yellow-700 ring-yellow-600/20',
           completed: 'bg-green-50 text-green-700 ring-green-600/20',
           cancelled: 'bg-red-50 text-red-700 ring-red-600/20'
@@ -517,29 +517,29 @@ export default function PayrollRuns() {
       noPadding
     >
       {/* ── Month + Year Switcher Card ── */}
-      <div className="bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm mb-4">
+      <div className="bg-card dark:bg-card rounded-lg border border-border dark:border-border shadow-sm mb-4">
 
         {/* Year navigation */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200 dark:border-gray-700">
-          <button onClick={() => navigateYear('prev')} className="p-1.5 rounded-md border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors cursor-pointer">
-            <ChevronLeft className="h-4 w-4 text-gray-500 dark:text-gray-400" />
+        <div className="flex items-center justify-between px-4 py-3 border-b border-border dark:border-border">
+          <button onClick={() => navigateYear('prev')} className="p-1.5 rounded-md border border-border dark:border-border hover:bg-surface-2 dark:hover:bg-muted transition-colors cursor-pointer">
+            <ChevronLeft className="h-4 w-4 text-muted-foreground dark:text-muted-foreground" />
           </button>
           <div className="flex flex-wrap items-center justify-center gap-2">
             {selectedDate && (
-              <span className="flex flex-wrap items-center gap-1 text-xs text-gray-400 dark:text-gray-500">
-                <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100">{monthLabel}</h2>
+              <span className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground dark:text-muted-foreground">
+                <h2 className="text-sm font-semibold text-foreground dark:text-foreground">{monthLabel}</h2>
               </span>
             )}
           </div>
-          <button onClick={() => navigateYear('next')} className="p-1.5 rounded-md border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors cursor-pointer">
-            <ChevronRight className="h-4 w-4 text-gray-500 dark:text-gray-400" />
+          <button onClick={() => navigateYear('next')} className="p-1.5 rounded-md border border-border dark:border-border hover:bg-surface-2 dark:hover:bg-muted transition-colors cursor-pointer">
+            <ChevronRight className="h-4 w-4 text-muted-foreground dark:text-muted-foreground" />
           </button>
         </div>
 
         {/* Month strip (12 months grid) */}
         <div className="flex items-stretch">
-          <button onClick={() => navigateYear('prev')} className="px-2 sm:px-3 flex items-center justify-center border-r border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors cursor-pointer shrink-0">
-            <ChevronLeft className="h-4 w-4 text-gray-500 dark:text-gray-400" />
+          <button onClick={() => navigateYear('prev')} className="px-2 sm:px-3 flex items-center justify-center border-r border-border dark:border-border hover:bg-surface-2 dark:hover:bg-muted transition-colors cursor-pointer shrink-0">
+            <ChevronLeft className="h-4 w-4 text-muted-foreground dark:text-muted-foreground" />
           </button>
           <div className="grid grid-cols-6 sm:grid-cols-12 flex-1 min-w-0">
             {(months || []).map((m: any) => {
@@ -548,25 +548,25 @@ export default function PayrollRuns() {
                 <button
                   key={m.month_code}
                   onClick={() => handleMonthClick(m.date)}
-                  className={`relative flex flex-col items-center justify-center py-2 sm:py-3 cursor-pointer transition-all border-r last:border-r-0 border-gray-100 dark:border-gray-800 ${isSelected ? 'bg-primary text-white'
+                  className={`relative flex flex-col items-center justify-center py-2 sm:py-3 cursor-pointer transition-all border-r last:border-r-0 border-border dark:border-border ${isSelected ? 'bg-primary text-white'
                     : m.is_current_month ? 'bg-primary/10 dark:bg-primary/20 text-primary'
-                      : 'hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-600 dark:text-gray-400'
+                      : 'hover:bg-surface-2 dark:hover:bg-muted text-muted-foreground dark:text-muted-foreground'
                     }`}
                 >
                   <span className="text-[10px] sm:text-[11px] font-medium tracking-wide">{m.month_name}</span>
-                  {isSelected && <span className="absolute bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-white" />}
+                  {isSelected && <span className="absolute bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-card" />}
                 </button>
               );
             })}
           </div>
-          <button onClick={() => navigateYear('next')} className="px-2 sm:px-3 flex items-center justify-center border-l border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors cursor-pointer shrink-0">
-            <ChevronRight className="h-4 w-4 text-gray-500 dark:text-gray-400" />
+          <button onClick={() => navigateYear('next')} className="px-2 sm:px-3 flex items-center justify-center border-l border-border dark:border-border hover:bg-surface-2 dark:hover:bg-muted transition-colors cursor-pointer shrink-0">
+            <ChevronRight className="h-4 w-4 text-muted-foreground dark:text-muted-foreground" />
           </button>
         </div>
       </div>
 
       {/* Search and filters section */}
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
+      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -597,7 +597,7 @@ export default function PayrollRuns() {
       </div>
 
       {/* Content section */}
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden">
+      <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden">
         <CrudTable
           columns={columns}
           actions={actions}

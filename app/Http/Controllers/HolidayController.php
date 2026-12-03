@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Branch;
 use App\Models\Holiday;
+use App\Support\SqlDate;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
@@ -126,7 +127,7 @@ class HolidayController extends Controller
 
             // Get available years for filter dropdown
             $years = Holiday::whereIn('created_by', getCompanyAndUsersId())
-                ->selectRaw('YEAR(start_date) as year')
+                ->selectRaw(SqlDate::year('start_date') . ' as year')
                 ->distinct()
                 ->pluck('year')
                 ->toArray();
@@ -221,7 +222,7 @@ class HolidayController extends Controller
 
         // Get available years for filter dropdown
         $years = Holiday::whereIn('created_by', getCompanyAndUsersId())
-            ->selectRaw('YEAR(start_date) as year')
+            ->selectRaw(SqlDate::year('start_date') . ' as year')
             ->distinct()
             ->pluck('year')
             ->toArray();

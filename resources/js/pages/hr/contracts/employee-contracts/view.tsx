@@ -8,13 +8,13 @@ export default function View({ contract }: ViewEmployeeContractProps) {
     const { t } = useTranslation();
     const getStatusClass = (status: string) => {
         switch (status) {
-            case 'Draft': return 'bg-gray-50 text-gray-600 ring-1 ring-inset ring-gray-500/10';
+            case 'Draft': return 'bg-surface-2 text-muted-foreground ring-1 ring-inset ring-gray-500/10';
             case 'Pending Approval': return 'bg-yellow-50 text-yellow-800 ring-1 ring-inset ring-yellow-600/20';
             case 'Active': return 'bg-green-50 text-green-700 ring-1 ring-inset ring-green-600/20';
             case 'Expired': return 'bg-red-50 text-red-700 ring-1 ring-inset ring-red-600/10';
             case 'Terminated': return 'bg-red-50 text-red-700 ring-1 ring-inset ring-red-600/10';
             case 'Renewed': return 'bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-600/20';
-            default: return 'bg-gray-50 text-gray-600 ring-1 ring-inset ring-gray-500/10';
+            default: return 'bg-surface-2 text-muted-foreground ring-1 ring-inset ring-gray-500/10';
         }
     };
     const getDaysUntilExpiry = () => {
@@ -38,39 +38,39 @@ export default function View({ contract }: ViewEmployeeContractProps) {
             <div className="px-6 py-4 pb-6 space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Contract #')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{contract.contract_number || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{contract.contract_number || '-'}</p>
                         {contract.contract_type?.name && (
-                            <p className="text-xs text-gray-500">{contract.contract_type.name}</p>
+                            <p className="text-xs text-muted-foreground">{contract.contract_type.name}</p>
                         )}
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <User className="h-4 w-4" />
                             {t('Employee')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{contract.employee?.name || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{contract.employee?.name || '-'}</p>
                     </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Calendar className="h-4 w-4" />
                             {t('Start Date')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">
+                        <p className="mt-1 text-sm font-medium text-foreground">
                             {contract.start_date ? (window.appSettings?.formatDateTimeSimple(contract.start_date, false) || contract.start_date) : '-'}
                         </p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Calendar className="h-4 w-4" />
                             {t('End Date')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">
+                        <p className="mt-1 text-sm font-medium text-foreground">
                             {contract.end_date ? (window.appSettings?.formatDateTimeSimple(contract.end_date, false) || contract.end_date) : t('Permanent')}
                         </p>
                         {daysUntilExpiry !== null && daysUntilExpiry <= 30 && daysUntilExpiry > 0 && (
@@ -83,16 +83,16 @@ export default function View({ contract }: ViewEmployeeContractProps) {
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <DollarSign className="h-4 w-4" />
                             {t('Basic Salary')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900 font-mono">
+                        <p className="mt-1 text-sm font-medium text-foreground font-mono">
                             {contract.basic_salary ? window.appSettings?.formatCurrency(contract.basic_salary) : '-'}
                         </p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Status')}
                         </label>
@@ -106,26 +106,26 @@ export default function View({ contract }: ViewEmployeeContractProps) {
                 {contract.approved_at && (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div>
-                            <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                            <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                                 <Calendar className="h-4 w-4" />
                                 {t('Approved At')}
                             </label>
-                            <p className="mt-1 text-sm font-medium text-gray-900">
+                            <p className="mt-1 text-sm font-medium text-foreground">
                                 {window.appSettings?.formatDateTimeSimple(contract.approved_at, false) || contract.approved_at}
                             </p>
                             {contract.approver?.name && (
-                                <p className="text-xs text-gray-500">{contract.approver.name}</p>
+                                <p className="text-xs text-muted-foreground">{contract.approver.name}</p>
                             )}
                         </div>
                     </div>
                 )}
                 {contract.terms_conditions && (
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Terms & Conditions')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{contract.terms_conditions}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{contract.terms_conditions}</p>
                     </div>
                 )}
             </div>

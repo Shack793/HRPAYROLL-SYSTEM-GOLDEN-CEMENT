@@ -13,6 +13,7 @@ import { SearchAndFilterBar } from '@/components/ui/search-and-filter-bar';
 import { useInitials } from '@/hooks/use-initials';
 import { Plus, ClipboardList, LayoutGrid, CalendarClock, Loader2, BadgeCheck } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import AvatarImg from '@/components/avatar-img';
 
 export default function EmployeeReviews() {
   const { t } = useTranslation();
@@ -229,7 +230,7 @@ export default function EmployeeReviews() {
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-white overflow-hidden shrink-0">
             {row.employee?.avatar ? (
-              <img src={row.employee.avatar} alt={row.employee?.name} className="h-full w-full object-cover" />
+              <AvatarImg src={row.employee.avatar} alt={row.employee?.name} className="h-full w-full object-cover" />
             ) : (
               getInitials(row.employee?.name || '')
             )}
@@ -248,7 +249,7 @@ export default function EmployeeReviews() {
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-white overflow-hidden shrink-0">
             {row.reviewer?.avatar ? (
-              <img src={row.reviewer.avatar} alt={row.reviewer?.name} className="h-full w-full object-cover" />
+              <AvatarImg src={row.reviewer.avatar} alt={row.reviewer?.name} className="h-full w-full object-cover" />
             ) : (
               getInitials(row.reviewer?.name || '')
             )}
@@ -297,7 +298,7 @@ export default function EmployeeReviews() {
             statusText = t('Completed');
             break;
           default:
-            statusClass = 'bg-gray-50 text-gray-700 ring-1 ring-inset ring-gray-600/20';
+            statusClass = 'bg-surface-2 text-foreground ring-1 ring-inset ring-gray-600/20';
             statusText = value;
         }
 
@@ -381,7 +382,7 @@ export default function EmployeeReviews() {
       noPadding
     >
       {/* Search and filters section */}
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
+      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -441,7 +442,7 @@ export default function EmployeeReviews() {
       </div>
 
       {/* Content section */}
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden">
+      <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden">
         <CrudTable
           columns={columns}
           actions={actions}

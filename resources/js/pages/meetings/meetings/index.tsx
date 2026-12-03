@@ -12,6 +12,7 @@ import { Plus, ChevronLeft, ChevronRight, MapPin, Users, Clock, CalendarDays, Ey
 import { format, addDays, subDays, startOfMonth, endOfMonth, eachDayOfInterval, getDay, addMonths, subMonths, isToday, parseISO } from 'date-fns';
 import { getImagePath } from '@/utils/helpers';
 import UserInitials from '@/components/user-initials';
+import AvatarImg from '@/components/avatar-img';
 
 export default function Meetings() {
     const { t } = useTranslation();
@@ -79,7 +80,7 @@ export default function Meetings() {
         Completed: { label: t('Held'), badge: 'bg-green-50 text-green-700 ring-green-700/10' },
         Cancelled: { label: t('Cancelled'), badge: 'bg-red-50 text-red-700 ring-red-700/10' },
     };
-    const badgeClass = (s: string) => statusConfig[s]?.badge ?? 'bg-gray-50 text-gray-600 ring-gray-500/10';
+    const badgeClass = (s: string) => statusConfig[s]?.badge ?? 'bg-surface-2 text-muted-foreground ring-gray-500/10';
     const badgeLabel = (s: string) => statusConfig[s]?.label ?? s;
 
     // ── Avatar helpers ────────────────────────────────────────────────────────
@@ -198,12 +199,12 @@ export default function Meetings() {
 
     // ── Left panel ────────────────────────────────────────────────────────────
     const leftPanel = (
-        <div className="w-full lg:flex-1 lg:min-w-0 bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
+        <div className="w-full lg:flex-1 lg:min-w-0 bg-card dark:bg-card rounded-xl border border-border dark:border-border overflow-hidden">
             {/* Header */}
-            <div className="flex items-center justify-between px-3 sm:px-5 py-3 border-b border-gray-200 dark:border-gray-700">
+            <div className="flex items-center justify-between px-3 sm:px-5 py-3 border-b border-border dark:border-border">
                 <div className="flex items-center gap-2 min-w-0">
-                    <CalendarDays className="h-4 w-4 text-gray-400 shrink-0" />
-                    <h2 className="text-sm sm:text-base font-semibold text-gray-900 dark:text-white truncate">{dateLabel}</h2>
+                    <CalendarDays className="h-4 w-4 text-muted-foreground shrink-0" />
+                    <h2 className="text-sm sm:text-base font-semibold text-foreground dark:text-white truncate">{dateLabel}</h2>
                     {!isToday(currentDate) && (
                         <Button size="sm" variant="outline" className="shrink-0 text-xs h-7 px-2" onClick={() => navigateToDate(new Date())}>
                             {t('Today')}
@@ -218,32 +219,32 @@ export default function Meetings() {
             </div>
 
             {/* Rows */}
-            <div className="divide-y divide-gray-200 dark:divide-gray-700 overflow-y-auto max-h-[60vh] lg:max-h-[calc(100vh-250px)]">
+            <div className="divide-y divide-border dark:divide-border overflow-y-auto max-h-[60vh] lg:max-h-[calc(100vh-250px)]">
                 {(dailyMeetings?.length ?? 0) === 0 ? (
                     <div className="flex flex-col items-center justify-center py-16 text-center px-6">
                         <CalendarDays className="h-10 w-10 text-gray-300 dark:text-gray-600 mb-3" />
-                        <p className="text-sm font-medium text-gray-500 dark:text-gray-400">{t("That's all for today!")}</p>
-                        <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
+                        <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground">{t("That's all for today!")}</p>
+                        <p className="text-xs text-muted-foreground dark:text-muted-foreground mt-1">
                             {t('You have no more meetings scheduled for')} {format(currentDate, 'd MMMM yyyy')}.
                         </p>
                     </div>
                 ) : (
                     (dailyMeetings || []).map((meeting: any) => (
-                        <div key={meeting.id} className="flex gap-1.5 sm:gap-4 px-3 sm:px-5 py-2.5 sm:py-4 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors">
+                        <div key={meeting.id} className="flex gap-1.5 sm:gap-4 px-3 sm:px-5 py-2.5 sm:py-4 hover:bg-surface-2 dark:hover:bg-muted/50 transition-colors">
                             {/* Time */}
                             <div className="w-[52px] sm:w-20 shrink-0 text-right">
-                                <div className="text-xs font-semibold text-gray-700 dark:text-gray-300">{window.appSettings?.formatTime(meeting.start_time)}</div>
-                                <div className="text-[10px] text-gray-400 dark:text-gray-500 mt-0.5">↓</div>
-                                <div className="text-xs font-semibold text-gray-700 dark:text-gray-300">{window.appSettings?.formatTime(meeting.end_time)}</div>
+                                <div className="text-xs font-semibold text-foreground dark:text-foreground">{window.appSettings?.formatTime(meeting.start_time)}</div>
+                                <div className="text-[10px] text-muted-foreground dark:text-muted-foreground mt-0.5">↓</div>
+                                <div className="text-xs font-semibold text-foreground dark:text-foreground">{window.appSettings?.formatTime(meeting.end_time)}</div>
                             </div>
                             {/* Divider line */}
                             <div className="flex flex-col items-center">
-                                <div className="w-px flex-1 bg-gray-200 dark:bg-gray-700" />
+                                <div className="w-px flex-1 bg-muted dark:bg-muted" />
                             </div>
                             {/* Organizer avatar — hidden on xs */}
                             <div className="hidden sm:block shrink-0 mt-0.5">
                                 {meeting.organizer?.avatar ? (
-                                    <img src={meeting.organizer.avatar} alt={meeting.organizer.name} className="h-9 w-9 rounded-full object-cover" onError={(e) => { (e.target as HTMLImageElement).src = getImagePath('avatars/avatar.png'); }} />
+                                    <AvatarImg src={meeting.organizer.avatar} alt={meeting.organizer.name} className="h-9 w-9 rounded-full object-cover" />
                                 ) : (
                                     <div className={`h-9 w-9 rounded-full flex items-center justify-center text-white text-xs font-bold ${avatarColor(meeting.organizer?.name ?? '')}`}>
                                         {initials(meeting.organizer?.name ?? '')}
@@ -255,51 +256,51 @@ export default function Meetings() {
                                 <div className="flex items-start justify-between gap-1">
                                     <div className="min-w-0 flex-1">
                                         <div className="flex items-center gap-1.5 flex-wrap">
-                                            <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">{meeting.title}</p>
+                                            <p className="text-sm font-semibold text-foreground dark:text-white truncate">{meeting.title}</p>
                                             <span className={`shrink-0 inline-flex items-center rounded-md px-1.5 py-0.5 text-xs font-medium ring-1 ring-inset ${badgeClass(meeting.status)}`}>{badgeLabel(meeting.status)}</span>
                                         </div>
-                                        <p className="text-xs text-gray-500 dark:text-gray-400 truncate mt-0.5">
+                                        <p className="text-xs text-muted-foreground dark:text-muted-foreground truncate mt-0.5">
                                             {meeting.organizer?.name}
-                                            <span className="hidden sm:inline text-gray-400">{meeting.organizer?.email && ` • ${meeting.organizer.email}`}</span>
+                                            <span className="hidden sm:inline text-muted-foreground">{meeting.organizer?.email && ` • ${meeting.organizer.email}`}</span>
                                         </p>
                                     </div>
                                     <div className="flex items-center shrink-0 -mr-1">
                                         {hasPermission(permissions, 'view-meetings') && (
                                             <TooltipProvider><Tooltip><TooltipTrigger asChild>
-                                                <Button variant="ghost" size="icon" className="h-7 w-7 sm:h-8 sm:w-8 text-gray-500" onClick={() => handleAction('view', meeting)}><Eye size={15} /></Button>
+                                                <Button variant="ghost" size="icon" className="h-7 w-7 sm:h-8 sm:w-8 text-muted-foreground" onClick={() => handleAction('view', meeting)}><Eye size={15} /></Button>
                                             </TooltipTrigger><TooltipContent><p>{t('View')}</p></TooltipContent></Tooltip></TooltipProvider>
                                         )}
                                         {hasPermission(permissions, 'edit-meetings') && (
                                             <TooltipProvider><Tooltip><TooltipTrigger asChild>
-                                                <Button variant="ghost" size="icon" className="h-7 w-7 sm:h-8 sm:w-8 text-gray-500" onClick={() => handleAction('edit', meeting)}><Edit size={15} /></Button>
+                                                <Button variant="ghost" size="icon" className="h-7 w-7 sm:h-8 sm:w-8 text-muted-foreground" onClick={() => handleAction('edit', meeting)}><Edit size={15} /></Button>
                                             </TooltipTrigger><TooltipContent><p>{t('Edit')}</p></TooltipContent></Tooltip></TooltipProvider>
                                         )}
                                         {hasPermission(permissions, 'manage-meeting-status') && (
                                             <TooltipProvider><Tooltip><TooltipTrigger asChild>
-                                                <Button variant="ghost" size="icon" className="hidden sm:flex h-8 w-8 text-gray-500" onClick={() => handleAction('update-status', meeting)}><RefreshCw size={15} /></Button>
+                                                <Button variant="ghost" size="icon" className="hidden sm:flex h-8 w-8 text-muted-foreground" onClick={() => handleAction('update-status', meeting)}><RefreshCw size={15} /></Button>
                                             </TooltipTrigger><TooltipContent><p>{t('Update Status')}</p></TooltipContent></Tooltip></TooltipProvider>
                                         )}
                                         {hasPermission(permissions, 'delete-meetings') && (
                                             <TooltipProvider><Tooltip><TooltipTrigger asChild>
-                                                <Button variant="ghost" size="icon" className="h-7 w-7 sm:h-8 sm:w-8 text-gray-500" onClick={() => handleAction('delete', meeting)}><Trash2 size={15} /></Button>
+                                                <Button variant="ghost" size="icon" className="h-7 w-7 sm:h-8 sm:w-8 text-muted-foreground" onClick={() => handleAction('delete', meeting)}><Trash2 size={15} /></Button>
                                             </TooltipTrigger><TooltipContent><p>{t('Delete')}</p></TooltipContent></Tooltip></TooltipProvider>
                                         )}
                                     </div>
                                 </div>
                                 <div className="flex items-center flex-wrap gap-x-2 sm:gap-x-3 gap-y-1 mt-1">
-                                    <span className="flex items-center gap-1 text-xs text-gray-400 dark:text-gray-500">
+                                    <span className="flex items-center gap-1 text-xs text-muted-foreground dark:text-muted-foreground">
                                         <MapPin className="h-3 w-3 shrink-0" />
                                         <span className="truncate max-w-[80px] sm:max-w-none">{meeting.room?.name || t('No location')}</span>
                                     </span>
                                     {meeting.type && (
-                                        <span className="hidden sm:inline-flex items-center rounded-md bg-gray-50 dark:bg-gray-800 px-2 py-0.5 text-xs font-medium text-gray-600 dark:text-gray-400 ring-1 ring-inset ring-gray-500/10 dark:ring-gray-600/20">{meeting.type.name}</span>
+                                        <span className="hidden sm:inline-flex items-center rounded-md bg-surface-2 dark:bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground dark:text-muted-foreground ring-1 ring-inset ring-gray-500/10 dark:ring-border/20">{meeting.type.name}</span>
                                     )}
                                     <div className="flex items-center ml-auto">
                                         {(meeting.attendees?.slice(0, 4) || []).map((a: any, i: number) => (
                                             <TooltipProvider key={a.id}><Tooltip><TooltipTrigger asChild>
                                                 <div className="-ml-1.5 first:ml-0 h-6 w-6 rounded-full ring-2 ring-white dark:ring-gray-900 overflow-hidden shrink-0 cursor-default" style={{ zIndex: 10 - i }}>
                                                     {a.user?.avatar ? (
-                                                        <img src={a.user.avatar} alt={a.user?.name} className="h-full w-full object-cover" onError={(e) => { (e.target as HTMLImageElement).src = getImagePath('avatars/avatar.png'); }} />
+                                                        <AvatarImg src={a.user.avatar} alt={a.user?.name} className="h-full w-full object-cover" />
                                                     ) : (
                                                         <UserInitials name={a.user?.name || ''}/>
                                                     )}
@@ -308,7 +309,7 @@ export default function Meetings() {
                                         ))}
                                         {(meeting.attendees?.length ?? 0) > 4 && (
                                             <TooltipProvider><Tooltip><TooltipTrigger asChild>
-                                                <div className="-ml-1.5 h-6 w-6 rounded-full ring-2 ring-white dark:ring-gray-900 bg-gray-100 dark:bg-gray-700 flex items-center justify-center text-[9px] font-semibold text-gray-600 dark:text-gray-300 cursor-default">
+                                                <div className="-ml-1.5 h-6 w-6 rounded-full ring-2 ring-white dark:ring-gray-900 bg-muted dark:bg-muted flex items-center justify-center text-[9px] font-semibold text-muted-foreground dark:text-foreground cursor-default">
                                                     +{(meeting.attendees?.length ?? 0) - 4}
                                                 </div>
                                             </TooltipTrigger><TooltipContent>
@@ -320,10 +321,10 @@ export default function Meetings() {
                                             </TooltipContent></Tooltip></TooltipProvider>
                                         )}
                                         {(meeting.attendees?.length ?? 0) === 0 && (
-                                            <span className="flex items-center gap-1 text-xs text-gray-400 dark:text-gray-500"><Users className="h-3 w-3" />0</span>
+                                            <span className="flex items-center gap-1 text-xs text-muted-foreground dark:text-muted-foreground"><Users className="h-3 w-3" />0</span>
                                         )}
                                     </div>
-                                    <span className="flex items-center gap-1 text-xs text-gray-400 dark:text-gray-500"><Clock className="h-3 w-3" />{meeting.duration}m</span>
+                                    <span className="flex items-center gap-1 text-xs text-muted-foreground dark:text-muted-foreground"><Clock className="h-3 w-3" />{meeting.duration}m</span>
                                 </div>
                             </div>
                         </div>
@@ -339,19 +340,19 @@ export default function Meetings() {
     const rightPanel = (
         <div className="w-full lg:w-72 lg:shrink-0 flex flex-col gap-4">
             {/* Mini Calendar */}
-            <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
-                <div className="flex items-center justify-between px-4 pt-4 pb-3 border-b border-gray-200 dark:border-gray-700">
-                    <button onClick={() => navigateCalendarMonth(-1)} className="cursor-pointer p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500 dark:text-gray-400">
+            <div className="bg-card dark:bg-card rounded-xl border border-border dark:border-border overflow-hidden">
+                <div className="flex items-center justify-between px-4 pt-4 pb-3 border-b border-border dark:border-border">
+                    <button onClick={() => navigateCalendarMonth(-1)} className="cursor-pointer p-1.5 rounded hover:bg-muted dark:hover:bg-muted text-muted-foreground dark:text-muted-foreground">
                         <ChevronLeft className="h-4 w-4" />
                     </button>
-                    <span className="text-sm font-semibold text-gray-700 dark:text-gray-300">{format(calendarMonthDate, 'MMMM yyyy')}</span>
-                    <button onClick={() => navigateCalendarMonth(1)} className="cursor-pointer p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500 dark:text-gray-400">
+                    <span className="text-sm font-semibold text-foreground dark:text-foreground">{format(calendarMonthDate, 'MMMM yyyy')}</span>
+                    <button onClick={() => navigateCalendarMonth(1)} className="cursor-pointer p-1.5 rounded hover:bg-muted dark:hover:bg-muted text-muted-foreground dark:text-muted-foreground">
                         <ChevronRight className="h-4 w-4" />
                     </button>
                 </div>
-                <div className="grid grid-cols-7 border-b border-gray-200 dark:border-gray-700 px-4 pt-2">
+                <div className="grid grid-cols-7 border-b border-border dark:border-border px-4 pt-2">
                     {DAY_NAMES.map(d => (
-                        <div key={d} className="text-center text-xs font-medium text-gray-400 dark:text-gray-500 pb-2">{d}</div>
+                        <div key={d} className="text-center text-xs font-medium text-muted-foreground dark:text-muted-foreground pb-2">{d}</div>
                     ))}
                 </div>
                 <div className="grid grid-cols-7 gap-y-0.5 px-4 py-3">
@@ -365,7 +366,7 @@ export default function Meetings() {
                                 key={day.toISOString()}
                                 onClick={() => navigateToDate(day)}
                                 className={`cursor-pointer relative flex flex-col items-center justify-center h-8 w-full rounded-lg text-xs font-medium transition-colors
-                                    ${isSelected ? 'bg-primary text-white' : todayDay ? 'text-primary font-bold' : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800'}`}
+                                    ${isSelected ? 'bg-primary text-white' : todayDay ? 'text-primary font-bold' : 'text-foreground dark:text-foreground hover:bg-muted dark:hover:bg-muted'}`}
                             >
                                 {format(day, 'd')}
                                 {dot && !isSelected && (
@@ -378,9 +379,9 @@ export default function Meetings() {
             </div>
 
             {/* Meeting Summary */}
-            <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
-                <p className="text-sm font-semibold text-gray-700 dark:text-gray-300 px-4 pt-4 pb-3 border-b border-gray-200 dark:border-gray-700">
-                    {t('Meeting Summary')} <span className="text-gray-400 dark:text-gray-500 font-normal text-xs">({window.appSettings.formatDateTimeSimple(currentDate, false)})</span>
+            <div className="bg-card dark:bg-card rounded-xl border border-border dark:border-border overflow-hidden">
+                <p className="text-sm font-semibold text-foreground dark:text-foreground px-4 pt-4 pb-3 border-b border-border dark:border-border">
+                    {t('Meeting Summary')} <span className="text-muted-foreground dark:text-muted-foreground font-normal text-xs">({window.appSettings.formatDateTimeSimple(currentDate, false)})</span>
                 </p>
                 <div className="py-2">
                     {[
@@ -392,21 +393,21 @@ export default function Meetings() {
                         <div key={label} className="flex items-center justify-between px-4 py-1.5">
                             <div className="flex items-center gap-2">
                                 <span className={`w-2 h-2 rounded-full shrink-0 ${dot}`} />
-                                <span className="text-sm text-gray-600 dark:text-gray-400">{label}</span>
+                                <span className="text-sm text-muted-foreground dark:text-muted-foreground">{label}</span>
                             </div>
-                            <span className="text-sm font-semibold text-gray-900 dark:text-white">{value}</span>
+                            <span className="text-sm font-semibold text-foreground dark:text-white">{value}</span>
                         </div>
                     ))}
-                    <div className="flex items-center justify-between px-4 pt-2 pb-1 border-t border-gray-200 dark:border-gray-700">
-                        <span className="text-sm font-medium text-gray-700 dark:text-gray-300">{t('Total Meetings')}</span>
-                        <span className="text-sm font-bold text-gray-900 dark:text-white">{dailyStats?.total ?? 0}</span>
+                    <div className="flex items-center justify-between px-4 pt-2 pb-1 border-t border-border dark:border-border">
+                        <span className="text-sm font-medium text-foreground dark:text-foreground">{t('Total Meetings')}</span>
+                        <span className="text-sm font-bold text-foreground dark:text-white">{dailyStats?.total ?? 0}</span>
                     </div>
                 </div>
             </div>
 
             {/* Quick Filters */}
-            <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
-                <p className="text-sm font-semibold text-gray-700 dark:text-gray-300 px-4 pt-4 pb-3 border-b border-gray-200 dark:border-gray-700">{t('Quick Filters')}</p>
+            <div className="bg-card dark:bg-card rounded-xl border border-border dark:border-border overflow-hidden">
+                <p className="text-sm font-semibold text-foreground dark:text-foreground px-4 pt-4 pb-3 border-b border-border dark:border-border">{t('Quick Filters')}</p>
                 <div className="space-y-1 p-3">
                     {[
                         { label: t('Yesterday'), fn: () => navigateToDate(subDays(new Date(), 1)) },
@@ -423,7 +424,7 @@ export default function Meetings() {
                                 key={label}
                                 onClick={fn}
                                 className={`cursor-pointer w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm transition-colors ${
-                                    isActive ? 'bg-primary/10 dark:bg-primary/20 text-primary font-medium' : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800'
+                                    isActive ? 'bg-primary/10 dark:bg-primary/20 text-primary font-medium' : 'text-muted-foreground dark:text-muted-foreground hover:bg-surface-2 dark:hover:bg-muted'
                                 }`}
                             >
                                 <span className="flex items-center gap-2"><CalendarDays className="h-3.5 w-3.5 opacity-60" />{label}</span>

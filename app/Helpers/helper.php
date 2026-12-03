@@ -77,7 +77,7 @@ if (!function_exists('settings')) {
         }
 
         if (!$user_id) {
-            return collect();
+            return [];
         }
         $userSettings = Setting::where('user_id', $user_id)->pluck('value', 'key')->toArray();
 
@@ -934,8 +934,8 @@ if (!function_exists('defaultSettings')) {
             'favicon' => 'logo/golden-cement-favicon.png',
             'titleText' => $productName,
             'footerText' => '© 2026 ' . $productName . '. All rights reserved.',
-            'themeColor' => 'green',
-            'customColor' => '#10b77f',
+            'themeColor' => 'gold',
+            'customColor' => '#8f611a',
             'sidebarVariant' => 'inset',
             'sidebarStyle' => 'plain',
             'layoutDirection' => 'left',
@@ -1461,10 +1461,12 @@ if (!function_exists('getCompanyId')) {
         if (!$user) {
             return null;
         }
-        if ($user->type === 'company' || $user->hasRole('company')) {
+        if ($user->type === 'company') {
             return $user->id;
         }
 
+        // A login with the company role that a company created (a shared-sign-in HR administrator)
+        // works inside that company, not as a company of its own.
         if ($user->created_by) {
             $companyId = getCompanyId($user->created_by);
 
@@ -1473,7 +1475,7 @@ if (!function_exists('getCompanyId')) {
             }
         }
 
-        return null;
+        return $user->hasRole('company') ? $user->id : null;
     }
 }
 

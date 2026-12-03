@@ -54,8 +54,8 @@ export function QRCodeModal({ isOpen, onClose, url, title }: QRCodeModalProps) {
           {qrUrl ? (
             <img src={qrUrl} alt="QR Code" className="border rounded-md w-[300px] h-[300px]" />
           ) : (
-            <div className="border rounded-md w-[300px] h-[300px] flex items-center justify-center bg-gray-100">
-              <p className="text-gray-500">Loading QR code...</p>
+            <div className="border rounded-md w-[300px] h-[300px] flex items-center justify-center bg-muted">
+              <p className="text-muted-foreground">Loading QR code...</p>
             </div>
           )}
           <p className="mt-4 text-sm text-center text-muted-foreground">

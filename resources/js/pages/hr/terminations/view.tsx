@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { UserX, Calendar, Clock, FileText, Tag, Eye } from 'lucide-react';
 import { useInitials } from '@/hooks/use-initials';
 import { getImagePath } from '@/utils/helpers';
+import AvatarImg from '@/components/avatar-img';
 interface ViewTerminationProps {
     termination: any;
 }
@@ -27,18 +28,18 @@ export default function View({ termination }: ViewTerminationProps) {
                 </div>
             </DialogHeader>
             <div className="px-6 py-4 pb-6 space-y-4">
-                <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                <div className="flex items-center justify-between p-3 bg-surface-2 rounded-lg">
                     <div className="flex items-center gap-3">
                         <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-white overflow-hidden shrink-0">
                             {termination.employee?.avatar ? (
-                                <img src={termination.employee.avatar} alt={termination.employee?.name} className="h-full w-full object-cover" />
+                                <AvatarImg src={termination.employee.avatar} alt={termination.employee?.name} className="h-full w-full object-cover" />
                             ) : (
                                 getInitials(termination.employee?.name || '')
                             )}
                         </div>
                         <div>
-                            <p className="text-xs text-gray-500">{t('Employee')}</p>
-                            <p className="text-sm font-semibold text-gray-900">{termination.employee?.name || '-'}</p>
+                            <p className="text-xs text-muted-foreground">{t('Employee')}</p>
+                            <p className="text-sm font-semibold text-foreground">{termination.employee?.name || '-'}</p>
                         </div>
                     </div>
                     <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium capitalize ${getStatusClass(termination.status)}`}>
@@ -47,44 +48,44 @@ export default function View({ termination }: ViewTerminationProps) {
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Tag className="h-4 w-4" />
                             {t('Termination Type')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{termination.termination_type || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{termination.termination_type || '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Clock className="h-4 w-4" />
                             {t('Notice Period')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{termination.notice_period || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{termination.notice_period || '-'}</p>
                     </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Calendar className="h-4 w-4" />
                             {t('Notice Date')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{termination.notice_date ? (window.appSettings?.formatDateTimeSimple(termination.notice_date, false) || termination.notice_date) : '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{termination.notice_date ? (window.appSettings?.formatDateTimeSimple(termination.notice_date, false) || termination.notice_date) : '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Calendar className="h-4 w-4" />
                             {t('Termination Date')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{termination.termination_date ? (window.appSettings?.formatDateTimeSimple(termination.termination_date, false) || termination.termination_date) : '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{termination.termination_date ? (window.appSettings?.formatDateTimeSimple(termination.termination_date, false) || termination.termination_date) : '-'}</p>
                     </div>
                 </div>
                 {termination.documents && (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div>
-                            <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                            <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                                 <FileText className="h-4 w-4" />
                                 {t('Documents')}
                             </label>
-                            <a href={getImagePath(termination.documents)} target="_blank" rel="noreferrer" className="mt-2 group block relative overflow-hidden rounded-lg border bg-gray-50 hover:border-primary transition-colors">
+                            <a href={getImagePath(termination.documents)} target="_blank" rel="noreferrer" className="mt-2 group block relative overflow-hidden rounded-lg border bg-surface-2 hover:border-primary transition-colors">
                                 <img
                                     src={getImagePath(termination.documents)}
                                     alt={t('Document')}
@@ -99,28 +100,28 @@ export default function View({ termination }: ViewTerminationProps) {
                     </div>
                 )}
                 <div>
-                    <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                    <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                         <FileText className="h-4 w-4" />
                         {t('Reason')}
                     </label>
-                    <p className="mt-1 text-sm font-medium text-gray-900">{termination.reason || '-'}</p>
+                    <p className="mt-1 text-sm font-medium text-foreground">{termination.reason || '-'}</p>
                 </div>
                 {termination.description && (
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Description')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{termination.description}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{termination.description}</p>
                     </div>
                 )}
                 {termination.exit_feedback && (
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Exit Feedback')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{termination.exit_feedback}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{termination.exit_feedback}</p>
                     </div>
                 )}
             </div>

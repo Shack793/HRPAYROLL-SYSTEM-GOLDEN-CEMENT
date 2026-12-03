@@ -4,6 +4,7 @@ import { usePage } from '@inertiajs/react';
 import { useTranslation } from 'react-i18next';
 import { Users, ChevronUp } from 'lucide-react';
 import { useInitials } from '@/hooks/use-initials';
+import AvatarImg from '@/components/avatar-img';
 
 interface Employee {
     id: number;
@@ -39,12 +40,12 @@ function NodeCard({ node, isRoot = false }: { node: Employee; isRoot?: boolean }
         ? 'border-primary'
         : hasChildren
             ? 'border-blue-300 dark:border-blue-600'
-            : 'border-gray-200 dark:border-gray-600';
+            : 'border-border dark:border-border';
 
     return (
         <div className="flex flex-col items-center">
             {/* Card */}
-            <div className={`relative bg-white dark:bg-gray-800 border-2 ${borderClass} rounded-xl shadow-sm hover:shadow-md transition-shadow duration-200`}
+            <div className={`relative bg-card dark:bg-muted border-2 ${borderClass} rounded-xl shadow-sm hover:shadow-md transition-shadow duration-200`}
                 style={{ width: '176px', padding: '12px', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}
             >
                 {/* Avatar */}
@@ -56,7 +57,7 @@ function NodeCard({ node, isRoot = false }: { node: Employee; isRoot?: boolean }
                         color: 'white', fontWeight: 700, fontSize: '16px',
                     }}>
                         {node.avatar
-                            ? <img src={node.avatar} alt={node.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                            ? <AvatarImg src={node.avatar} alt={node.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                             : getInitials(node.name)
                         }
                     </div>
@@ -64,16 +65,16 @@ function NodeCard({ node, isRoot = false }: { node: Employee; isRoot?: boolean }
                         position: 'absolute', bottom: 0, right: 0,
                         width: '12px', height: '12px', borderRadius: '50%',
                         background: statusColor,
-                    }} className="border-white dark:border-gray-800" />
+                    }} className="border-white dark:border-border" />
                 </div>
 
                 {/* Name */}
-                <p className="font-semibold text-gray-900 dark:text-white"
+                <p className="font-semibold text-foreground dark:text-white"
                     style={{ fontSize: '12px', lineHeight: 1.3, width: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {node.name}
                 </p>
                 {/* Email */}
-                <p className="font-normal text-gray-500 dark:text-white"
+                <p className="font-normal text-muted-foreground dark:text-white"
                     style={{ fontSize: '10px', lineHeight: 1.3, width: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {node.email}
                 </p>
@@ -111,7 +112,7 @@ function NodeCard({ node, isRoot = false }: { node: Employee; isRoot?: boolean }
             {hasChildren && expanded && (
                 <div className="flex flex-col items-center">
                     {/* Vertical line from card down */}
-                    <div className="bg-gray-300 dark:bg-gray-600"
+                    <div className="bg-border dark:bg-input"
                         style={{ width: '1px', height: `${V_LINE_HEIGHT + 14}px` }} />
 
                     {/* Row of children */}
@@ -119,16 +120,16 @@ function NodeCard({ node, isRoot = false }: { node: Employee; isRoot?: boolean }
                         {visibleChildren.map((child, index) => (
                             <div key={child.id} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '208px', flexShrink: 0, position: 'relative' }}>
                                 {/* Vertical line */}
-                                <div className="bg-gray-300 dark:bg-gray-600"
+                                <div className="bg-border dark:bg-input"
                                     style={{ width: '1px', height: `${V_LINE_HEIGHT}px` }} />
                                 {/* Left horizontal segment */}
                                 {index > 0 && (
-                                    <div className="bg-gray-300 dark:bg-gray-600"
+                                    <div className="bg-border dark:bg-input"
                                         style={{ position: 'absolute', top: 0, left: 0, width: '50%', height: '1px' }} />
                                 )}
                                 {/* Right horizontal segment */}
                                 {index < visibleChildren.length - 1 && (
-                                    <div className="bg-gray-300 dark:bg-gray-600"
+                                    <div className="bg-border dark:bg-input"
                                         style={{ position: 'absolute', top: 0, left: '50%', width: '50%', height: '1px' }} />
                                 )}
                                 <div className="flex flex-col items-center">
@@ -164,23 +165,23 @@ export default function OrganizationChart() {
             <div className="flex flex-col" style={{ overflow: 'hidden', maxWidth: '100%' }}>
                 {/* Stats bar */}
                 <div className="flex items-center gap-4 mb-5">
-                    <div className="flex items-center gap-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg px-4 py-2 shadow-sm">
+                    <div className="flex items-center gap-2 bg-card dark:bg-muted border border-border dark:border-border rounded-lg px-4 py-2 shadow-sm">
                         <Users size={16} color="var(--primary)" />
-                        <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                        <span className="text-sm font-medium text-foreground dark:text-foreground">
                             {totalCount} {t('Members')}
                         </span>
                     </div>
                     <div className="flex items-center gap-4 text-xs">
-                        <span className="flex items-center gap-1.5 text-gray-700 dark:text-gray-200">
+                        <span className="flex items-center gap-1.5 text-foreground dark:text-foreground">
                             <span className="w-2.5 h-2.5 rounded-full bg-green-500 inline-block" />
                             {t('Active')}
                         </span>
-                        <span className="flex items-center gap-1.5 text-gray-700 dark:text-gray-200">
+                        <span className="flex items-center gap-1.5 text-foreground dark:text-foreground">
                             <span className="w-2.5 h-2.5 rounded-full bg-red-500 inline-block" />
                             {t('Inactive')}
                         </span>
                         {/* <span className="flex items-center gap-1.5">
-                            <span className="w-2.5 h-2.5 rounded-full bg-gray-400 inline-block" />
+                            <span className="w-2.5 h-2.5 rounded-full bg-muted-foreground/40 inline-block" />
                             {t('Other')}
                         </span> */}
                     </div>
@@ -188,7 +189,7 @@ export default function OrganizationChart() {
 
                 {/* Chart box */}
                 <div
-                    className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700"
+                    className="bg-card dark:bg-card rounded-xl border border-border dark:border-border"
                     style={{ overflow: 'auto', height: 'calc(100vh - 230px)', minHeight: '400px', padding: '40px', width: '100%', boxSizing: 'border-box' }}
                 >
                     {chartData ? (
@@ -198,8 +199,8 @@ export default function OrganizationChart() {
                     ) : (
                         <div className="flex flex-col items-center justify-center h-64 text-center">
                             <Users size={48} className="text-gray-300 dark:text-gray-600 mb-3" />
-                            <p className="text-gray-500 dark:text-gray-400 font-medium">{t('No employees found')}</p>
-                            <p className="text-sm text-gray-400 dark:text-gray-500 mt-1">{t('Add employees to see the organization chart')}</p>
+                            <p className="text-muted-foreground dark:text-muted-foreground font-medium">{t('No employees found')}</p>
+                            <p className="text-sm text-muted-foreground dark:text-muted-foreground mt-1">{t('Add employees to see the organization chart')}</p>
                         </div>
                     )}
                 </div>

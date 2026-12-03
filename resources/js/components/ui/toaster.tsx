@@ -15,7 +15,7 @@ export function Toaster({ children }: ToasterProps) {
 
 export function Toast({ message }: { message: string }) {
   return (
-    <div className="bg-white border rounded-md shadow-lg p-4">
+    <div className="bg-card border rounded-md shadow-lg p-4">
       {message}
     </div>
   );

@@ -302,7 +302,7 @@ export default function AttendanceRecords() {
       label: t('Overtime'),
       render: (value: number, row: any) => (
         <div className="text-sm">
-          <span className={`font-mono ${value > 0 ? 'text-orange-600' : 'text-gray-500'}`}>
+          <span className={`font-mono ${value > 0 ? 'text-orange-600' : 'text-muted-foreground'}`}>
             {Number(value).toFixed(2)}h
           </span>
           {value > 0 && row.overtime_amount && (
@@ -342,7 +342,7 @@ export default function AttendanceRecords() {
 
         const config = statusConfig[value as keyof typeof statusConfig] || {
           label: value || '-',
-          className: 'bg-gray-50 text-gray-700 ring-gray-600/20'
+          className: 'bg-surface-2 text-foreground ring-gray-600/20'
         };
 
         return (
@@ -436,7 +436,7 @@ export default function AttendanceRecords() {
     const workingHours = Number(record.total_hours || 0);
     
     return (
-      <div key={record.id} className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-4 hover:shadow-md hover:border-gray-300 dark:hover:border-gray-600 transition-all duration-200">
+      <div key={record.id} className="bg-card dark:bg-muted rounded-lg border border-border dark:border-border p-4 hover:shadow-md hover:border-border dark:hover:border-border transition-all duration-200">
         {/* Compact Header */}
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center space-x-3">
@@ -454,11 +454,11 @@ export default function AttendanceRecords() {
                 />
               ) : null}
               <div
-                className={`avatar-fallback w-10 h-10 rounded-lg bg-gray-100 dark:bg-gray-700 flex items-center justify-center text-gray-700 dark:text-gray-300 font-semibold text-sm${record.employee?.avatar ? ' hidden' : ''}`}
+                className={`avatar-fallback w-10 h-10 rounded-lg bg-muted dark:bg-muted flex items-center justify-center text-foreground dark:text-foreground font-semibold text-sm${record.employee?.avatar ? ' hidden' : ''}`}
               >
                 {record.employee?.name?.charAt(0)?.toUpperCase() || 'U'}
               </div>
-              <div className={`absolute -top-1 -right-1 w-3 h-3 rounded-full border-2 border-white dark:border-gray-800 ${
+              <div className={`absolute -top-1 -right-1 w-3 h-3 rounded-full border-2 border-white dark:border-border ${
                 record.status === 'present' ? 'bg-green-500' :
                 record.status === 'absent' ? 'bg-red-500' :
                 record.status === 'half_day' ? 'bg-yellow-500' :
@@ -467,15 +467,15 @@ export default function AttendanceRecords() {
               }`}></div>
             </div>
             <div className="min-w-0 flex-1">
-              <h3 className="font-semibold text-gray-900 dark:text-white text-sm truncate">
+              <h3 className="font-semibold text-foreground dark:text-white text-sm truncate">
                 {record.employee?.name || t('Unknown Employee')}
               </h3>
               <div className="flex items-center space-x-2 mt-1">
-                <span className="text-xs text-gray-500 dark:text-gray-400">
+                <span className="text-xs text-muted-foreground dark:text-muted-foreground">
                   {window.appSettings?.formatDateTimeSimple(record.date, false) || new Date(record.date).toLocaleDateString()}
                 </span>
                 {record.shift?.name && (
-                  <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400 ring-1 ring-inset ring-gray-500/20">
+                  <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-muted text-muted-foreground dark:bg-muted dark:text-muted-foreground ring-1 ring-inset ring-gray-500/20">
                     {record.shift.name}
                   </span>
                 )}
@@ -541,18 +541,18 @@ export default function AttendanceRecords() {
             <div className="flex items-center justify-between text-sm">
               <div className="flex items-center space-x-2">
                 <LogIn className="h-4 w-4 text-green-600" />
-                <span className="font-mono font-semibold text-gray-900 dark:text-white">
+                <span className="font-mono font-semibold text-foreground dark:text-white">
                   {window.appSettings.formatTime(record.clock_in)}
                 </span>
               </div>
               
               <div className="text-center">
-                <span className="text-xs text-gray-500 dark:text-gray-400">{t('Duration')}</span>
-                <div className="font-semibold text-gray-900 dark:text-white">{workingHours.toFixed(1)}h</div>
+                <span className="text-xs text-muted-foreground dark:text-muted-foreground">{t('Duration')}</span>
+                <div className="font-semibold text-foreground dark:text-white">{workingHours.toFixed(1)}h</div>
               </div>
               
               <div className="flex items-center space-x-2">
-                <span className="font-mono font-semibold text-gray-900 dark:text-white">
+                <span className="font-mono font-semibold text-foreground dark:text-white">
                   {window.appSettings.formatTime(record.clock_out)}
                 </span>
                 <LogOut className="h-4 w-4 text-blue-600" />
@@ -561,23 +561,23 @@ export default function AttendanceRecords() {
             
             {/* Progress Bar */}
             <div className="relative">
-              <div className="h-2 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">
+              <div className="h-2 bg-muted dark:bg-muted rounded-full overflow-hidden">
                 <div 
                   className={`h-full rounded-full transition-all duration-500 ${
                     workingHours >= 8 ? 'bg-green-500' :
                     workingHours >= 6 ? 'bg-blue-500' :
                     workingHours >= 4 ? 'bg-yellow-500' :
                     workingHours > 0 ? 'bg-orange-500' :
-                    'bg-gray-400'
+                    'bg-muted-foreground/40'
                   }`}
                   style={{ width: `${Math.min((workingHours / 8) * 100, 100)}%` }}
                 ></div>
               </div>
               {/* Progress indicators */}
               <div className="absolute top-0 left-0 right-0 flex justify-between">
-                <div className="w-0.5 h-2 bg-white dark:bg-gray-800 opacity-50" style={{ marginLeft: '25%' }}></div>
-                <div className="w-0.5 h-2 bg-white dark:bg-gray-800 opacity-50" style={{ marginLeft: '25%' }}></div>
-                <div className="w-0.5 h-2 bg-white dark:bg-gray-800 opacity-50" style={{ marginLeft: '25%' }}></div>
+                <div className="w-0.5 h-2 bg-card dark:bg-muted opacity-50" style={{ marginLeft: '25%' }}></div>
+                <div className="w-0.5 h-2 bg-card dark:bg-muted opacity-50" style={{ marginLeft: '25%' }}></div>
+                <div className="w-0.5 h-2 bg-card dark:bg-muted opacity-50" style={{ marginLeft: '25%' }}></div>
               </div>
             </div>
             
@@ -613,7 +613,7 @@ export default function AttendanceRecords() {
             </div>
           </div>
         ) : (
-          <div className="text-center py-4 text-gray-400 dark:text-gray-500 bg-gray-50 dark:bg-gray-700/30 rounded">
+          <div className="text-center py-4 text-muted-foreground dark:text-muted-foreground bg-surface-2 dark:bg-muted/30 rounded">
             <Clock className="h-5 w-5 mx-auto mb-1" />
             <p className="text-xs">{t('No attendance recorded')}</p>
           </div>
@@ -621,8 +621,8 @@ export default function AttendanceRecords() {
 
         {/* Compact Notes */}
         {record.notes && (
-          <div className="mt-3 pt-3 border-t border-gray-200 dark:border-gray-700">
-            <p className="text-xs text-gray-600 dark:text-gray-400 line-clamp-1">
+          <div className="mt-3 pt-3 border-t border-border dark:border-border">
+            <p className="text-xs text-muted-foreground dark:text-muted-foreground line-clamp-1">
               {record.notes}
             </p>
           </div>
@@ -640,7 +640,7 @@ export default function AttendanceRecords() {
       noPadding
     >
       {/* Search and filters section */}
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-6 p-4">
+      <div className="bg-card dark:bg-card rounded-lg shadow mb-6 p-4">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -704,27 +704,27 @@ export default function AttendanceRecords() {
       <div className="space-y-6">
         {/* Summary Dashboard */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-          <Card className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
+          <Card className="bg-card dark:bg-muted border border-border dark:border-border">
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-gray-600 dark:text-gray-400 text-sm font-medium">{t('Total Records')}</p>
-                  <p className="text-2xl font-bold text-gray-900 dark:text-white">{totalRecords}</p>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">{t('All time')}</p>
+                  <p className="text-muted-foreground dark:text-muted-foreground text-sm font-medium">{t('Total Records')}</p>
+                  <p className="text-2xl font-bold text-foreground dark:text-white">{totalRecords}</p>
+                  <p className="text-xs text-muted-foreground dark:text-muted-foreground">{t('All time')}</p>
                 </div>
-                <div className="p-2 bg-gray-100 dark:bg-gray-700 rounded-lg">
-                  <Calendar className="h-5 w-5 text-gray-600 dark:text-gray-400" />
+                <div className="p-2 bg-muted dark:bg-muted rounded-lg">
+                  <Calendar className="h-5 w-5 text-muted-foreground dark:text-muted-foreground" />
                 </div>
               </div>
             </CardContent>
           </Card>
 
-          <Card className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
+          <Card className="bg-card dark:bg-muted border border-border dark:border-border">
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-gray-600 dark:text-gray-400 text-sm font-medium">{t('Present Today')}</p>
-                  <p className="text-2xl font-bold text-gray-900 dark:text-white">{todayStats?.present ?? 0}</p>
+                  <p className="text-muted-foreground dark:text-muted-foreground text-sm font-medium">{t('Present Today')}</p>
+                  <p className="text-2xl font-bold text-foreground dark:text-white">{todayStats?.present ?? 0}</p>
                   <p className="text-xs text-green-600 font-medium">{t('Today')}</p>
                 </div>
                 <div className="p-2 bg-green-100 dark:bg-green-900/30 rounded-lg">
@@ -734,12 +734,12 @@ export default function AttendanceRecords() {
             </CardContent>
           </Card>
 
-          <Card className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
+          <Card className="bg-card dark:bg-muted border border-border dark:border-border">
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-gray-600 dark:text-gray-400 text-sm font-medium">{t('On Leave Today')}</p>
-                  <p className="text-2xl font-bold text-gray-900 dark:text-white">{todayStats?.on_leave ?? 0}</p>
+                  <p className="text-muted-foreground dark:text-muted-foreground text-sm font-medium">{t('On Leave Today')}</p>
+                  <p className="text-2xl font-bold text-foreground dark:text-white">{todayStats?.on_leave ?? 0}</p>
                   <p className="text-xs text-blue-600 font-medium">{t('Today')}</p>
                 </div>
                 <div className="p-2 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
@@ -749,12 +749,12 @@ export default function AttendanceRecords() {
             </CardContent>
           </Card>
 
-          <Card className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
+          <Card className="bg-card dark:bg-muted border border-border dark:border-border">
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-gray-600 dark:text-gray-400 text-sm font-medium">{t('Late Arrivals Today')}</p>
-                  <p className="text-2xl font-bold text-gray-900 dark:text-white">{todayStats?.late_arrivals ?? 0}</p>
+                  <p className="text-muted-foreground dark:text-muted-foreground text-sm font-medium">{t('Late Arrivals Today')}</p>
+                  <p className="text-2xl font-bold text-foreground dark:text-white">{todayStats?.late_arrivals ?? 0}</p>
                   <p className="text-xs text-orange-600 font-medium">{t('Today')}</p>
                 </div>
                 <div className="p-2 bg-orange-100 dark:bg-orange-900/30 rounded-lg">
@@ -764,12 +764,12 @@ export default function AttendanceRecords() {
             </CardContent>
           </Card>
 
-          <Card className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
+          <Card className="bg-card dark:bg-muted border border-border dark:border-border">
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-gray-600 dark:text-gray-400 text-sm font-medium">{t('Overtime Today')}</p>
-                  <p className="text-2xl font-bold text-gray-900 dark:text-white">{todayStats?.overtime ?? 0}</p>
+                  <p className="text-muted-foreground dark:text-muted-foreground text-sm font-medium">{t('Overtime Today')}</p>
+                  <p className="text-2xl font-bold text-foreground dark:text-white">{todayStats?.overtime ?? 0}</p>
                   <p className="text-xs text-blue-600 font-medium">{t('Today')}</p>
                 </div>
                 <div className="p-2 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
@@ -786,7 +786,7 @@ export default function AttendanceRecords() {
         </div>
 
         {/* Pagination */}
-        <div className="bg-white dark:bg-gray-900 rounded-lg shadow border border-gray-200 dark:border-gray-700 overflow-hidden">
+        <div className="bg-card dark:bg-card rounded-lg shadow border border-border dark:border-border overflow-hidden">
           <Pagination
             from={attendanceRecords?.from || 0}
             to={attendanceRecords?.to || 0}

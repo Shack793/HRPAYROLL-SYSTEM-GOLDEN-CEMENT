@@ -15,6 +15,7 @@ import { Plus, LayoutGrid, CalendarClock, Loader2, BadgeCheck, XCircle, Briefcas
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import MediaPicker from '@/components/MediaPicker';
 import { useInitials } from '@/hooks/use-initials';
+import AvatarImg from '@/components/avatar-img';
 
 export default function Trips() {
   const { t } = useTranslation();
@@ -335,30 +336,30 @@ export default function Trips() {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 mb-4">
 
         {/* Total Trips */}
-        <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
-          <div className="absolute top-0 right-0 w-24 h-24 bg-gray-100 dark:bg-gray-700/40 rounded-bl-full" />
+        <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+          <div className="absolute top-0 right-0 w-24 h-24 bg-muted dark:bg-muted/40 rounded-bl-full" />
           <div className="relative flex items-start justify-between">
             <div>
-              <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Total Trips')}</p>
-              <p className="text-2xl font-bold text-gray-900 dark:text-white">{summaryStats.all ?? 0}</p>
+              <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Total Trips')}</p>
+              <p className="text-2xl font-bold text-foreground dark:text-white">{summaryStats.all ?? 0}</p>
               <div className="flex items-center gap-1.5 mt-2">
-                <span className="inline-block w-2 h-2 rounded-full bg-gray-400"></span>
-                <span className="text-xs text-gray-500 dark:text-gray-400 font-medium">{t('All business trips')}</span>
+                <span className="inline-block w-2 h-2 rounded-full bg-muted-foreground/40"></span>
+                <span className="text-xs text-muted-foreground dark:text-muted-foreground font-medium">{t('All business trips')}</span>
               </div>
             </div>
-            <div className="relative z-10 p-3 bg-gray-100 dark:bg-gray-700 rounded-xl">
-              <Briefcase className="h-7 w-7 text-gray-600 dark:text-gray-400" />
+            <div className="relative z-10 p-3 bg-muted dark:bg-muted rounded-xl">
+              <Briefcase className="h-7 w-7 text-muted-foreground dark:text-muted-foreground" />
             </div>
           </div>
         </div>
 
         {/* Planned */}
-        <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+        <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
           <div className="absolute top-0 right-0 w-24 h-24 bg-blue-50 dark:bg-blue-900/20 rounded-bl-full" />
           <div className="relative flex items-start justify-between">
             <div>
-              <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Planned')}</p>
-              <p className="text-2xl font-bold text-gray-900 dark:text-white">{summaryStats.planned ?? 0}</p>
+              <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Planned')}</p>
+              <p className="text-2xl font-bold text-foreground dark:text-white">{summaryStats.planned ?? 0}</p>
               <div className="flex items-center gap-1.5 mt-2">
                 <span className="text-xs text-blue-600 dark:text-blue-400 font-medium">{t('Upcoming trips')}</span>
               </div>
@@ -370,12 +371,12 @@ export default function Trips() {
         </div>
 
         {/* Ongoing */}
-        <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+        <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
           <div className="absolute top-0 right-0 w-24 h-24 bg-yellow-50 dark:bg-yellow-900/20 rounded-bl-full" />
           <div className="relative flex items-start justify-between">
             <div>
-              <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Ongoing')}</p>
-              <p className="text-2xl font-bold text-gray-900 dark:text-white">{summaryStats.ongoing ?? 0}</p>
+              <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Ongoing')}</p>
+              <p className="text-2xl font-bold text-foreground dark:text-white">{summaryStats.ongoing ?? 0}</p>
               <div className="flex items-center gap-1.5 mt-2">
                 <span className="text-xs text-yellow-600 dark:text-yellow-400 font-medium">{t('Currently in progress')}</span>
               </div>
@@ -387,12 +388,12 @@ export default function Trips() {
         </div>
 
         {/* Completed */}
-        <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+        <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
           <div className="absolute top-0 right-0 w-24 h-24 bg-green-50 dark:bg-green-900/20 rounded-bl-full" />
           <div className="relative flex items-start justify-between">
             <div>
-              <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Completed')}</p>
-              <p className="text-2xl font-bold text-gray-900 dark:text-white">{summaryStats.completed ?? 0}</p>
+              <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Completed')}</p>
+              <p className="text-2xl font-bold text-foreground dark:text-white">{summaryStats.completed ?? 0}</p>
               <div className="flex items-center gap-1.5 mt-2">
                 <span className="text-xs text-green-600 dark:text-green-400 font-medium">{t('Successfully completed')}</span>
               </div>
@@ -404,12 +405,12 @@ export default function Trips() {
         </div>
 
         {/* Cancelled */}
-        <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+        <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
           <div className="absolute top-0 right-0 w-24 h-24 bg-red-50 dark:bg-red-900/20 rounded-bl-full" />
           <div className="relative flex items-start justify-between">
             <div>
-              <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Cancelled')}</p>
-              <p className="text-2xl font-bold text-gray-900 dark:text-white">{summaryStats.cancelled ?? 0}</p>
+              <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Cancelled')}</p>
+              <p className="text-2xl font-bold text-foreground dark:text-white">{summaryStats.cancelled ?? 0}</p>
               <div className="flex items-center gap-1.5 mt-2">
                 <span className="text-xs text-red-500 dark:text-red-400 font-medium">{t('Trips not completed')}</span>
               </div>
@@ -423,7 +424,7 @@ export default function Trips() {
       </div>
 
       {/* Search and filters section */}
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
+      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -465,12 +466,12 @@ export default function Trips() {
       </div>
 
       {/* Content section */}
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden">
+      <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden">
         {/* Custom table with expandable rows */}
         <div className="overflow-x-auto">
           <table className="w-full text-sm border">
             <thead>
-              <tr className="border-b bg-gray-50 dark:bg-gray-800 text-muted-foreground">
+              <tr className="border-b bg-surface-2 dark:bg-muted text-muted-foreground">
                 <th className="px-4 py-3 text-left w-10">#</th>
                 <th className="px-4 py-3 text-left">{t('Employee')}</th>
                 <th className="px-4 py-3 text-left">{t('Destination')}</th>
@@ -548,14 +549,14 @@ export default function Trips() {
                     <>
                       <tr
                         key={trip.id}
-                        className={`border-b hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors ${isExpanded ? 'bg-gray-50 dark:bg-gray-800/30' : ''}`}
+                        className={`border-b hover:bg-surface-2 dark:hover:bg-muted/50 transition-colors ${isExpanded ? 'bg-surface-2 dark:bg-muted/30' : ''}`}
                       >
                         <td className="px-4 py-3 text-muted-foreground">{rowNum}</td>
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-3">
                             <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-white overflow-hidden shrink-0 text-xs font-semibold">
                               {trip.employee?.avatar
-                                ? <img src={trip.employee.avatar} alt={trip.employee?.name} className="h-full w-full object-cover" />
+                                ? <AvatarImg src={trip.employee.avatar} alt={trip.employee?.name} className="h-full w-full object-cover" />
                                 : getInitials(trip.employee?.name || '')}
                             </div>
                             <div>
@@ -572,9 +573,9 @@ export default function Trips() {
                         <td className="px-4 py-3">
                           {startDate && endDate ? (
                             <div className="flex items-start gap-1.5">
-                              <Calendar className="h-4 w-4 text-gray-500 shrink-0 mt-0.5" />
+                              <Calendar className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
                               <div>
-                                <div className="font-medium text-ellipsis text-gray-500">{window.appSettings?.formatDateTimeSimple(trip.start_date, false)} – {window.appSettings?.formatDateTimeSimple(trip.end_date, false)}</div>
+                                <div className="font-medium text-ellipsis text-muted-foreground">{window.appSettings?.formatDateTimeSimple(trip.start_date, false)} – {window.appSettings?.formatDateTimeSimple(trip.end_date, false)}</div>
                                 <div className="text-xs text-muted-foreground">{days} {t('Days')}</div>
                               </div>
                             </div>
@@ -617,7 +618,7 @@ export default function Trips() {
                             {hasPermission(permissions, 'view-trips') && (
                               <Tooltip>
                                 <TooltipTrigger asChild>
-                                  <button type="button" onClick={() => handleAction('view', trip)} className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-500 cursor-pointer"><Eye className="h-4 w-4" /></button>
+                                  <button type="button" onClick={() => handleAction('view', trip)} className="p-1.5 rounded hover:bg-muted dark:hover:bg-muted text-muted-foreground cursor-pointer"><Eye className="h-4 w-4" /></button>
                                 </TooltipTrigger>
                                 <TooltipContent>{t('View')}</TooltipContent>
                               </Tooltip>
@@ -625,7 +626,7 @@ export default function Trips() {
                             {hasPermission(permissions, 'edit-trips') && trip.status !== 'cancelled' && (
                               <Tooltip>
                                 <TooltipTrigger asChild>
-                                  <button type="button" onClick={() => handleAction('edit', trip)} className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-500 cursor-pointer"><Edit className="h-4 w-4" /></button>
+                                  <button type="button" onClick={() => handleAction('edit', trip)} className="p-1.5 rounded hover:bg-muted dark:hover:bg-muted text-muted-foreground cursor-pointer"><Edit className="h-4 w-4" /></button>
                                 </TooltipTrigger>
                                 <TooltipContent>{t('Edit')}</TooltipContent>
                               </Tooltip>
@@ -633,7 +634,7 @@ export default function Trips() {
                             {hasPermission(permissions, 'edit-trips') && (
                               <Tooltip>
                                 <TooltipTrigger asChild>
-                                  <button type="button" onClick={() => handleAction('change-status', trip)} className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-500 cursor-pointer"><RefreshCw className="h-4 w-4" /></button>
+                                  <button type="button" onClick={() => handleAction('change-status', trip)} className="p-1.5 rounded hover:bg-muted dark:hover:bg-muted text-muted-foreground cursor-pointer"><RefreshCw className="h-4 w-4" /></button>
                                 </TooltipTrigger>
                                 <TooltipContent>{t('Change Status')}</TooltipContent>
                               </Tooltip>
@@ -641,7 +642,7 @@ export default function Trips() {
                             {hasPermission(permissions, 'edit-trips') && trip.status !== 'cancelled' && (
                               <Tooltip>
                                 <TooltipTrigger asChild>
-                                  <button type="button" onClick={() => handleAction('advance-status', trip)} className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-500 cursor-pointer"><DollarSign className="h-4 w-4" /></button>
+                                  <button type="button" onClick={() => handleAction('advance-status', trip)} className="p-1.5 rounded hover:bg-muted dark:hover:bg-muted text-muted-foreground cursor-pointer"><DollarSign className="h-4 w-4" /></button>
                                 </TooltipTrigger>
                                 <TooltipContent>{t('Advance Status')}</TooltipContent>
                               </Tooltip>
@@ -649,7 +650,7 @@ export default function Trips() {
                             {trip.status !== 'cancelled' && (
                               <Tooltip>
                                 <TooltipTrigger asChild>
-                                  <button type="button" onClick={() => handleAction('view-expenses', trip)} className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-500 cursor-pointer"><FileText className="h-4 w-4" /></button>
+                                  <button type="button" onClick={() => handleAction('view-expenses', trip)} className="p-1.5 rounded hover:bg-muted dark:hover:bg-muted text-muted-foreground cursor-pointer"><FileText className="h-4 w-4" /></button>
                                 </TooltipTrigger>
                                 <TooltipContent>{t('Expenses')}</TooltipContent>
                               </Tooltip>
@@ -657,7 +658,7 @@ export default function Trips() {
                             {hasPermission(permissions, 'edit-trips') && trip.status !== 'cancelled' && (
                               <Tooltip>
                                 <TooltipTrigger asChild>
-                                  <button type="button" onClick={() => handleAction('reimbursement-status', trip)} className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-500 cursor-pointer"><CreditCard className="h-4 w-4" /></button>
+                                  <button type="button" onClick={() => handleAction('reimbursement-status', trip)} className="p-1.5 rounded hover:bg-muted dark:hover:bg-muted text-muted-foreground cursor-pointer"><CreditCard className="h-4 w-4" /></button>
                                 </TooltipTrigger>
                                 <TooltipContent>{t('Reimbursement Status')}</TooltipContent>
                               </Tooltip>
@@ -665,7 +666,7 @@ export default function Trips() {
                             {hasPermission(permissions, 'delete-trips') && (
                               <Tooltip>
                                 <TooltipTrigger asChild>
-                                  <button type="button" onClick={() => handleAction('delete', trip)} className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-500 cursor-pointer"><Trash2 className="h-4 w-4" /></button>
+                                  <button type="button" onClick={() => handleAction('delete', trip)} className="p-1.5 rounded hover:bg-muted dark:hover:bg-muted text-muted-foreground cursor-pointer"><Trash2 className="h-4 w-4" /></button>
                                 </TooltipTrigger>
                                 <TooltipContent>{t('Delete')}</TooltipContent>
                               </Tooltip>
@@ -675,7 +676,7 @@ export default function Trips() {
                                 <button
                                   type="button"
                                   onClick={() => setExpandedRow(isExpanded ? null : trip.id)}
-                                  className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-500 cursor-pointer border"
+                                  className="p-1.5 rounded hover:bg-muted dark:hover:bg-muted text-muted-foreground cursor-pointer border"
                                 >
                                   {isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
                                 </button>
@@ -688,9 +689,9 @@ export default function Trips() {
 
                       {/* Expandable detail row */}
                       {isExpanded && (
-                        <tr key={`${trip.id}-expanded`} className="bg-gray-50 dark:bg-gray-800/20">
+                        <tr key={`${trip.id}-expanded`} className="bg-surface-2 dark:bg-muted/20">
                           <td colSpan={8} className="px-4 py-4">
-                            <div className="border rounded-lg p-4 bg-white dark:bg-gray-900 grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-gray-200 dark:divide-gray-700">
+                            <div className="border rounded-lg p-4 bg-card dark:bg-card grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-border dark:divide-border">
 
                               {/* Trip Details */}
                               <div className="py-4 md:py-0 md:px-4 first:pt-0 first:pl-0">
@@ -738,14 +739,14 @@ export default function Trips() {
                                       <dt className="text-muted-foreground">{t('Advance')}</dt>
                                       <dd>
                                         <div className="font-mono text-right">{window.appSettings.formatCurrency(advance)}</div>
-                                        {trip.advance_status && <div className={`text-xs text-right ${advanceStatusClasses[trip.advance_status]?.includes('blue') ? 'text-blue-600' : advanceStatusClasses[trip.advance_status]?.includes('yellow') ? 'text-yellow-600' : advanceStatusClasses[trip.advance_status]?.includes('green') ? 'text-green-600' : advanceStatusClasses[trip.advance_status]?.includes('purple') ? 'text-purple-600' : 'text-gray-600'}`}>{trip.advance_status.charAt(0).toUpperCase() + trip.advance_status.slice(1)}</div>}
+                                        {trip.advance_status && <div className={`text-xs text-right ${advanceStatusClasses[trip.advance_status]?.includes('blue') ? 'text-blue-600' : advanceStatusClasses[trip.advance_status]?.includes('yellow') ? 'text-yellow-600' : advanceStatusClasses[trip.advance_status]?.includes('green') ? 'text-green-600' : advanceStatusClasses[trip.advance_status]?.includes('purple') ? 'text-purple-600' : 'text-muted-foreground'}`}>{trip.advance_status.charAt(0).toUpperCase() + trip.advance_status.slice(1)}</div>}
                                       </dd>
                                     </div>
                                     <div className="flex justify-between">
                                       <dt className="text-muted-foreground">{t('Expenses')}</dt>
                                       <dd>
                                         <div className="font-mono text-right">{window.appSettings.formatCurrency(expenses)}</div>
-                                        {trip.reimbursement_status && <div className={`text-xs text-right ${expenseStatusClasses[trip.reimbursement_status]?.includes('blue') ? 'text-blue-600' : expenseStatusClasses[trip.reimbursement_status]?.includes('yellow') ? 'text-yellow-600' : expenseStatusClasses[trip.reimbursement_status]?.includes('green') ? 'text-green-600' : 'text-gray-600'}`}>{trip.reimbursement_status.charAt(0).toUpperCase() + trip.reimbursement_status.slice(1)}</div>}
+                                        {trip.reimbursement_status && <div className={`text-xs text-right ${expenseStatusClasses[trip.reimbursement_status]?.includes('blue') ? 'text-blue-600' : expenseStatusClasses[trip.reimbursement_status]?.includes('yellow') ? 'text-yellow-600' : expenseStatusClasses[trip.reimbursement_status]?.includes('green') ? 'text-green-600' : 'text-muted-foreground'}`}>{trip.reimbursement_status.charAt(0).toUpperCase() + trip.reimbursement_status.slice(1)}</div>}
                                       </dd>
                                     </div>
                                     <div className="flex justify-between border-t pt-1">
@@ -765,7 +766,7 @@ export default function Trips() {
                                 <h4 className="font-semibold text-sm mb-3 flex items-center gap-2">
                                   <Clock className="h-4 w-4 text-emerald-600" />{t('Trip Timeline')}
                                 </h4>
-                                <ol className="relative border-l border-gray-200 dark:border-gray-700 ml-2 space-y-3">
+                                <ol className="relative border-l border-border dark:border-border ml-2 space-y-3">
                                   {timeline.map((event, i) => (
                                     <li key={i} className="ml-4">
                                       <span className={`absolute -left-1.5 mt-1 h-3 w-3 rounded-full border-2 border-white ${event.color}`} />

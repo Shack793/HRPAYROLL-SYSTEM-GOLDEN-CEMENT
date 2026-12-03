@@ -12,6 +12,7 @@ import { useInitials } from '@/hooks/use-initials';
 import { Info, RefreshCw, History, X } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import AvatarImg from '@/components/avatar-img';
 
 export default function LeaveBalances() {
   const { t } = useTranslation();
@@ -169,7 +170,7 @@ export default function LeaveBalances() {
       )}
 
       {/* Filters */}
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
+      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -202,8 +203,8 @@ export default function LeaveBalances() {
         />
         {lastSync && (
           <div className="flex items-center gap-2 mx-3 mb-3">
-            <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{t('Last synced')}:</span>
-            <span className="text-xs font-semibold text-gray-700 dark:text-gray-200">
+            <span className="text-xs font-medium text-muted-foreground dark:text-muted-foreground">{t('Last synced')}:</span>
+            <span className="text-xs font-semibold text-foreground dark:text-foreground">
               {window.appSettings?.formatDateTimeSimple ? window.appSettings.formatDateTimeSimple(lastSync.synced_at, true) : new Date(lastSync.synced_at).toLocaleString()}
             </span>
           </div>
@@ -214,31 +215,31 @@ export default function LeaveBalances() {
       {employeeBalances?.data && employeeBalances.data.length > 0 ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {employeeBalances.data.map((emp: any) => (
-            <Card key={emp.id} className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl shadow-sm hover:shadow-md transition-all duration-200">
+            <Card key={emp.id} className="bg-card dark:bg-card border border-border dark:border-border rounded-xl shadow-sm hover:shadow-md transition-all duration-200">
               <div className="p-4">
 
               {/* Employee Header */}
               <div className="flex items-center gap-3 mb-3">
                 <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-primary/10 text-primary font-bold overflow-hidden shrink-0">
                   {emp.avatar
-                    ? <img src={emp.avatar} alt={emp.name} className="h-full w-full object-cover rounded-lg" />
+                    ? <AvatarImg src={emp.avatar} alt={emp.name} className="h-full w-full object-cover rounded-lg" />
                     : getInitials(emp.name || '')}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <div className="font-semibold text-gray-900 dark:text-white truncate">{emp.name}</div>
+                  <div className="font-semibold text-foreground dark:text-white truncate">{emp.name}</div>
                   {emp.employee_id && (
-                    <div className="text-xs text-gray-500 dark:text-gray-400">{emp.employee_id}</div>
+                    <div className="text-xs text-muted-foreground dark:text-muted-foreground">{emp.employee_id}</div>
                   )}
                 </div>
               </div>
 
               {/* Divider */}
-              <div className="border-t border-gray-100 dark:border-gray-700 mb-3" />
+              <div className="border-t border-border dark:border-border mb-3" />
 
               {/* Leave Type Table */}
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="flex text-xs text-gray-600 dark:text-gray-300 border-b dark:border-gray-700 bg-gray-50 dark:bg-gray-800">
+                  <tr className="flex text-xs text-muted-foreground dark:text-foreground border-b dark:border-border bg-surface-2 dark:bg-muted">
                     <th className="text-left py-2 font-semibold w-[45%]">{t('Leave Type')}</th>
                     <th className="text-center py-2 font-semibold w-[15%]">{t('Total')}</th>
                     <th className="text-center py-2 font-semibold text-red-500 w-[15%]">{t('Used')}</th>
@@ -248,15 +249,15 @@ export default function LeaveBalances() {
                 </thead>
                 <tbody className="block max-h-[216px] overflow-y-auto">
                   {emp.balances.map((balance: any) => (
-                    <tr key={balance.leave_type_id} className="flex border-b dark:border-gray-800 last:border-0">
+                    <tr key={balance.leave_type_id} className="flex border-b dark:border-border last:border-0">
                       <td className="py-2 pr-2 w-[45%] shrink-0">
-                        <span className="text-gray-700 dark:text-gray-300 text-xs leading-tight">{balance.leave_type_name}</span>
+                        <span className="text-foreground dark:text-foreground text-xs leading-tight">{balance.leave_type_name}</span>
                       </td>
-                      <td className="py-2 text-center font-mono text-gray-700 dark:text-gray-300 w-[15%] shrink-0">{balance.total}</td>
+                      <td className="py-2 text-center font-mono text-foreground dark:text-foreground w-[15%] shrink-0">{balance.total}</td>
                       <td className="py-2 text-center font-mono text-red-500 w-[15%] shrink-0">{balance.used}</td>
                       <td className="py-2 text-center font-mono font-semibold text-green-600 w-[18%] shrink-0">{balance.available}</td>
                       <td className="py-2 text-center w-[7%] shrink-0">
-                        <button onClick={() => handleInfo(balance, emp)} className="text-gray-500 cursor-pointer" title={t('View Details')}>
+                        <button onClick={() => handleInfo(balance, emp)} className="text-muted-foreground cursor-pointer" title={t('View Details')}>
                           <Info className="h-3.5 w-3.5" />
                         </button>
                       </td>
@@ -269,15 +270,15 @@ export default function LeaveBalances() {
           ))}
         </div>
       ) : (
-        <div className="bg-white dark:bg-gray-900 rounded-lg shadow p-12 text-center">
-          <p className="text-sm font-medium text-gray-700 dark:text-gray-300">{t('No leave balance data found for')} {selectedYear}.</p>
-          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{t('Data will be available once the year begins.')}</p>
+        <div className="bg-card dark:bg-card rounded-lg shadow p-12 text-center">
+          <p className="text-sm font-medium text-foreground dark:text-foreground">{t('No leave balance data found for')} {selectedYear}.</p>
+          <p className="text-xs text-muted-foreground dark:text-muted-foreground mt-1">{t('Data will be available once the year begins.')}</p>
         </div>
       )}
 
       {/* Pagination */}
       {employeeBalances?.data && employeeBalances.data.length > 0 && (
-        <div className="bg-white dark:bg-gray-900 rounded-lg shadow mt-4 overflow-hidden">
+        <div className="bg-card dark:bg-card rounded-lg shadow mt-4 overflow-hidden">
           <Pagination
             from={employeeBalances?.from || 0}
             to={employeeBalances?.to || 0}
@@ -314,60 +315,60 @@ export default function LeaveBalances() {
           {currentBalance && (
             <div className="space-y-0">
               {/* Employee name */}
-              <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">{infoEmployee?.name} — {selectedYear}</p>
+              <p className="text-xs text-muted-foreground dark:text-muted-foreground mb-4">{infoEmployee?.name} — {selectedYear}</p>
 
               <div className="space-y-2 text-sm">
                 {/* Allocated */}
-                <div className="flex justify-between items-center py-2 border-b dark:border-gray-700">
-                  <span className="text-gray-600 dark:text-gray-400">{t('Allocated')} ({selectedYear})</span>
-                  <span className="font-mono font-medium text-gray-900 dark:text-gray-100">
+                <div className="flex justify-between items-center py-2 border-b dark:border-border">
+                  <span className="text-muted-foreground dark:text-muted-foreground">{t('Allocated')} ({selectedYear})</span>
+                  <span className="font-mono font-medium text-foreground dark:text-foreground">
                     {currentBalance.total - currentBalance.carried_forward - currentBalance.manual_adjustment} {t('days')}
                   </span>
                 </div>
 
                 {/* Carried Forward */}
-                <div className="flex justify-between items-center py-2 border-b dark:border-gray-700">
-                  <span className="text-gray-600 dark:text-gray-400">{t('Carried Forward')} ({Number(selectedYear) - 1})</span>
-                  <span className={`font-mono font-medium ${currentBalance.carried_forward > 0 ? 'text-purple-600' : 'text-gray-400'}`}>
+                <div className="flex justify-between items-center py-2 border-b dark:border-border">
+                  <span className="text-muted-foreground dark:text-muted-foreground">{t('Carried Forward')} ({Number(selectedYear) - 1})</span>
+                  <span className={`font-mono font-medium ${currentBalance.carried_forward > 0 ? 'text-purple-600' : 'text-muted-foreground'}`}>
                     {currentBalance.carried_forward > 0 ? '+' : ''}{currentBalance.carried_forward} {t('days')}
                   </span>
                 </div>
 
                 {/* Manual Adjustment */}
-                {/* <div className="flex justify-between items-center py-2 border-b dark:border-gray-700">
-                  <span className="text-gray-600 dark:text-gray-400">{t('Manual Adjustment')}</span>
+                {/* <div className="flex justify-between items-center py-2 border-b dark:border-border">
+                  <span className="text-muted-foreground dark:text-muted-foreground">{t('Manual Adjustment')}</span>
                   <span className={`font-mono font-medium ${
                     currentBalance.manual_adjustment > 0 ? 'text-blue-600'
                     : currentBalance.manual_adjustment < 0 ? 'text-red-500'
-                    : 'text-gray-400'
+                    : 'text-muted-foreground'
                   }`}>
                     {currentBalance.manual_adjustment > 0 ? '+' : ''}{currentBalance.manual_adjustment} {t('days')}
                   </span>
                 </div> */}
 
                 {/* Total */}
-                <div className="flex justify-between items-center py-2 border-b dark:border-gray-700 bg-gray-50 dark:bg-gray-800 px-2 rounded">
-                  <span className="font-semibold text-gray-700 dark:text-gray-300">{t('Total')}</span>
-                  <span className="font-mono font-semibold text-gray-900 dark:text-gray-100">{currentBalance.total} {t('days')}</span>
+                <div className="flex justify-between items-center py-2 border-b dark:border-border bg-surface-2 dark:bg-muted px-2 rounded">
+                  <span className="font-semibold text-foreground dark:text-foreground">{t('Total')}</span>
+                  <span className="font-mono font-semibold text-foreground dark:text-foreground">{currentBalance.total} {t('days')}</span>
                 </div>
 
                 {/* Used */}
-                <div className="flex justify-between items-center py-2 border-b dark:border-gray-700">
-                  <span className="text-gray-600 dark:text-gray-400">{t('Used')}</span>
+                <div className="flex justify-between items-center py-2 border-b dark:border-border">
+                  <span className="text-muted-foreground dark:text-muted-foreground">{t('Used')}</span>
                   <span className="font-mono font-medium text-red-500">-{currentBalance.used} {t('days')}</span>
                 </div>
 
                 {/* Available */}
                 <div className="flex justify-between items-center py-2 bg-green-50 dark:bg-green-900/20 px-2 rounded">
-                  <span className="font-semibold text-gray-700 dark:text-gray-300">{t('Available')}</span>
+                  <span className="font-semibold text-foreground dark:text-foreground">{t('Available')}</span>
                   <span className="font-mono font-bold text-green-600">{currentBalance.available} {t('days')}</span>
                 </div>
 
                 {/* Adjustment Reason */}
                 {currentBalance.adjustment_reason && (
                   <div className="pt-2">
-                    <p className="text-xs text-gray-500 dark:text-gray-400 font-medium mb-1">{t('Adjustment Reason')}</p>
-                    <p className="text-xs text-gray-600 dark:text-gray-300 bg-gray-50 dark:bg-gray-800 p-2 rounded">
+                    <p className="text-xs text-muted-foreground dark:text-muted-foreground font-medium mb-1">{t('Adjustment Reason')}</p>
+                    <p className="text-xs text-muted-foreground dark:text-foreground bg-surface-2 dark:bg-muted p-2 rounded">
                       {currentBalance.adjustment_reason}
                     </p>
                   </div>

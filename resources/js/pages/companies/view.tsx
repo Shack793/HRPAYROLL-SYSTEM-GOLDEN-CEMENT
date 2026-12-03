@@ -24,25 +24,25 @@ export default function View({ record }: ViewProps) {
                 {/* Name & Email */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Building2 className="h-4 w-4" />
                             {t('Company Name')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900 dark:text-white">{record.name || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground dark:text-white">{record.name || '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Mail className="h-4 w-4" />
                             {t('Email')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900 dark:text-white">{record.email || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground dark:text-white">{record.email || '-'}</p>
                     </div>
                 </div>
 
                 {/* Status & Created At */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Lock className="h-4 w-4" />
                             {t('Status')}
                         </label>
@@ -57,11 +57,11 @@ export default function View({ record }: ViewProps) {
                         </div>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Calendar className="h-4 w-4" />
                             {t('Created At')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900 dark:text-white">
+                        <p className="mt-1 text-sm font-medium text-foreground dark:text-white">
                             {record.created_at ? (window.appSettings?.formatDateTimeSimple(record.created_at, false) || record.created_at) : '-'}
                         </p>
                     </div>
@@ -70,7 +70,7 @@ export default function View({ record }: ViewProps) {
                 {/* Plan Info */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <CreditCard className="h-4 w-4" />
                             {t('Plan')}
                         </label>
@@ -82,11 +82,11 @@ export default function View({ record }: ViewProps) {
                     </div>
                     {record.plan_expiry_date && (
                         <div>
-                            <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                            <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                                 <Calendar className="h-4 w-4" />
                                 {t('Plan Expires')}
                             </label>
-                            <p className="mt-1 text-sm font-medium text-gray-900 dark:text-white">
+                            <p className="mt-1 text-sm font-medium text-foreground dark:text-white">
                                 {window.appSettings?.formatDateTimeSimple(record.plan_expiry_date, false) || record.plan_expiry_date}
                             </p>
                         </div>

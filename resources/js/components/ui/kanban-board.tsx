@@ -53,16 +53,16 @@ export function KanbanBoard<T>({
             return (
               <div
                 key={stage.id}
-                className={`flex flex-col rounded-2xl border ${stage.colBg || 'bg-slate-50/40 dark:bg-slate-950/10 border-gray-300 dark:border-gray-700'
+                className={`flex flex-col rounded-2xl border ${stage.colBg || 'bg-surface-2/40 dark:bg-card/10 border-border dark:border-border'
                   } pt-3.5 pb-2.5 h-[calc(100vh-230px)] max-h-[calc(100vh-230px)] min-h-[500px] ${
                     isGrid ? 'w-full' : 'w-[320px] min-w-[300px] shrink-0'
                   }`}
               >
-              <div className="flex items-center gap-2 px-4 pb-3 mb-3 font-semibold text-sm border-b border-gray-300 dark:border-gray-600 shrink-0">
+              <div className="flex items-center gap-2 px-4 pb-3 mb-3 font-semibold text-sm border-b border-border dark:border-border shrink-0">
                 {stage.dotColor && <span className={`h-2.5 w-2.5 rounded-full shrink-0 ${stage.dotColor}`} />}
-                <span className="text-gray-800 dark:text-gray-200 font-bold">{stage.title}</span>
+                <span className="text-foreground dark:text-foreground font-bold">{stage.title}</span>
                 <span
-                  className={`inline-flex items-center justify-center rounded-full h-5 min-w-5 px-1.5 text-xs font-semibold ${stage.badgeBg || 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                  className={`inline-flex items-center justify-center rounded-full h-5 min-w-5 px-1.5 text-xs font-semibold ${stage.badgeBg || 'bg-muted text-foreground dark:bg-muted dark:text-foreground'
                     }`}
                 >
                   {stageItems.length}
@@ -80,10 +80,10 @@ export function KanbanBoard<T>({
                   >
                     {stageItems.length === 0 ? (
                       <div className="flex-1 flex flex-col items-center justify-center min-h-[300px] text-gray-300 dark:text-gray-600 select-none">
-                        <div className="w-10 h-10 rounded-full border-2 border-dashed border-gray-300 dark:border-gray-600 flex items-center justify-center mb-2">
+                        <div className="w-10 h-10 rounded-full border-2 border-dashed border-border dark:border-border flex items-center justify-center mb-2">
                           <span className="text-sm font-bold opacity-60"><ArrowDown className='size-5' /></span>
                         </div>
-                        <span className="text-xs font-medium text-gray-400/80 dark:text-gray-500/80">
+                        <span className="text-xs font-medium text-muted-foreground/80 dark:text-muted-foreground/80">
                           {emptyPlaceholderText}
                         </span>
                       </div>

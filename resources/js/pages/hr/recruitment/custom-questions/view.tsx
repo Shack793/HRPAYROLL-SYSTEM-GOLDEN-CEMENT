@@ -19,23 +19,23 @@ export default function View({ customQuestion }: ViewCustomQuestionProps) {
             <div className="px-6 py-4 pb-6 space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <CheckCircle className="h-4 w-4" />
                             {t('Required')}
                         </label>
                         <p className="mt-1">
-                            <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ${customQuestion.required == 1 ? 'bg-green-50 text-green-700 ring-1 ring-inset ring-green-600/20' : 'bg-gray-50 text-gray-700 ring-1 ring-inset ring-gray-600/20'}`}>
+                            <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ${customQuestion.required == 1 ? 'bg-green-50 text-green-700 ring-1 ring-inset ring-green-600/20' : 'bg-surface-2 text-foreground ring-1 ring-inset ring-gray-600/20'}`}>
                                 {customQuestion.required == 1 ? t('Yes') : t('No')}
                             </span>
                         </p>
                     </div>
                 </div>
                 <div>
-                    <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                    <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                         <HelpCircle className="h-4 w-4" />
                         {t('Question')}
                     </label>
-                    <p className="mt-1 text-sm font-medium text-gray-900">{customQuestion.question || '-'}</p>
+                    <p className="mt-1 text-sm font-medium text-foreground">{customQuestion.question || '-'}</p>
                 </div>
             </div>
         </DialogContent>

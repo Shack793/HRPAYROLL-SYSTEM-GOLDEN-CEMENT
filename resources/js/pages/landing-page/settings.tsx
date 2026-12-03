@@ -66,9 +66,9 @@ export default function LandingPageSettings() {
   };
 
   // Helper function for consistent dark mode styling
-  const sectionClasses = "bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-6 shadow-sm";
-  const headingClasses = "text-lg font-semibold text-gray-900 dark:text-gray-100";
-  const subheadingClasses = "text-sm text-gray-500 dark:text-gray-400";
+  const sectionClasses = "bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-6 shadow-sm";
+  const headingClasses = "text-lg font-semibold text-foreground dark:text-foreground";
+  const subheadingClasses = "text-sm text-muted-foreground dark:text-muted-foreground";
 
   // Helper function to convert full URL to relative path for database storage
   const convertToRelativePath = (url: string): string => {
@@ -255,12 +255,12 @@ export default function LandingPageSettings() {
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
           {/* Sidebar Navigation */}
           <div className={`lg:col-span-1 ${sidebarOpen ? 'block' : 'hidden lg:block'}`}>
-            <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-4 shadow-sm sticky top-4">
+            <div className="bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-4 shadow-sm sticky top-4">
               <div className="flex items-center justify-between mb-4">
-                <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100 px-2">{t('Sections')}</h3>
+                <h3 className="text-sm font-semibold text-foreground dark:text-foreground px-2">{t('Sections')}</h3>
                 <button
                   onClick={() => setSidebarOpen(false)}
-                  className="lg:hidden p-1 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700"
+                  className="lg:hidden p-1 rounded-md hover:bg-muted dark:hover:bg-muted"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -269,13 +269,13 @@ export default function LandingPageSettings() {
               {/* Search */}
               <div className="mb-4 px-2">
                 <div className="relative">
-                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input
                     type="text"
                     placeholder={t('Search sections...')}
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    className="pl-10 h-8 text-sm border-gray-200 dark:border-gray-700 dark:bg-gray-900"
+                    className="pl-10 h-8 text-sm border-border dark:border-border dark:bg-card"
                   />
                 </div>
               </div>
@@ -323,7 +323,7 @@ export default function LandingPageSettings() {
                               }}
                               className={`w-full flex items-center gap-3 px-3 py-2 text-sm rounded-lg transition-colors text-left ${activeSection === section.key
                                 ? 'text-white dark:text-white shadow-sm'
-                                : 'text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
+                                : 'text-foreground dark:text-foreground hover:bg-surface-2 dark:hover:bg-muted'
                                 }`}
                               style={activeSection === section.key ? {
                                 backgroundColor: brandColor
@@ -343,7 +343,7 @@ export default function LandingPageSettings() {
 
                   if (searchTerm && filteredSections.length === 0) {
                     return (
-                      <div className="text-center py-8 text-gray-500 dark:text-gray-400">
+                      <div className="text-center py-8 text-muted-foreground dark:text-muted-foreground">
                         <Search className="h-8 w-8 mx-auto mb-2 opacity-50" />
                         <p className="text-sm">{t('No sections found')}</p>
                       </div>
@@ -355,7 +355,7 @@ export default function LandingPageSettings() {
                     <>
                       {/* Setup Group */}
                       <div className="mb-4">
-                        <div className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider px-2 mb-2">
+                        <div className="text-xs font-medium text-muted-foreground dark:text-muted-foreground uppercase tracking-wider px-2 mb-2">
                           {t('Setup')}
                         </div>
                         {[
@@ -371,7 +371,7 @@ export default function LandingPageSettings() {
                             }}
                             className={`w-full flex items-center gap-3 px-3 py-2 text-sm rounded-lg transition-colors text-left cursor-pointer ${activeSection === section.key
                               ? 'text-white dark:text-white shadow-sm'
-                              : 'text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
+                              : 'text-foreground dark:text-foreground hover:bg-surface-2 dark:hover:bg-muted'
                               }`}
                             style={activeSection === section.key ? {
                               backgroundColor: brandColor
@@ -385,7 +385,7 @@ export default function LandingPageSettings() {
 
                       {/* Layout Group */}
                       <div className="mb-4">
-                        <div className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider px-2 mb-2">
+                        <div className="text-xs font-medium text-muted-foreground dark:text-muted-foreground uppercase tracking-wider px-2 mb-2">
                           {t('Layout')}
                         </div>
                         {[
@@ -401,7 +401,7 @@ export default function LandingPageSettings() {
                             }}
                             className={`w-full flex items-center gap-3 px-3 py-2 text-sm rounded-lg transition-colors text-left cursor-pointer ${activeSection === section.key
                               ? 'text-white dark:text-white shadow-sm'
-                              : 'text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
+                              : 'text-foreground dark:text-foreground hover:bg-surface-2 dark:hover:bg-muted'
                               }`}
                             style={activeSection === section.key ? {
                               backgroundColor: brandColor
@@ -415,7 +415,7 @@ export default function LandingPageSettings() {
 
                       {/* Content Group */}
                       <div className="mb-4">
-                        <div className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider px-2 mb-2">
+                        <div className="text-xs font-medium text-muted-foreground dark:text-muted-foreground uppercase tracking-wider px-2 mb-2">
                           {t('Content')}
                         </div>
                         {[
@@ -432,7 +432,7 @@ export default function LandingPageSettings() {
                             }}
                             className={`w-full flex items-center gap-3 px-3 py-2 text-sm rounded-lg transition-colors text-left cursor-pointer ${activeSection === section.key
                               ? 'text-white dark:text-white shadow-sm'
-                              : 'text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
+                              : 'text-foreground dark:text-foreground hover:bg-surface-2 dark:hover:bg-muted'
                               }`}
                             style={activeSection === section.key ? {
                               backgroundColor: brandColor
@@ -446,7 +446,7 @@ export default function LandingPageSettings() {
 
                       {/* Social Group */}
                       <div className="mb-4">
-                        <div className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider px-2 mb-2">
+                        <div className="text-xs font-medium text-muted-foreground dark:text-muted-foreground uppercase tracking-wider px-2 mb-2">
                           {t('Social')}
                         </div>
                         {[
@@ -462,7 +462,7 @@ export default function LandingPageSettings() {
                             }}
                             className={`w-full flex items-center gap-3 px-3 py-2 text-sm rounded-lg transition-colors text-left cursor-pointer ${activeSection === section.key
                               ? 'text-white dark:text-white shadow-sm'
-                              : 'text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
+                              : 'text-foreground dark:text-foreground hover:bg-surface-2 dark:hover:bg-muted'
                               }`}
                             style={activeSection === section.key ? {
                               backgroundColor: brandColor
@@ -476,7 +476,7 @@ export default function LandingPageSettings() {
 
                       {/* Engagement Group */}
                       <div className="mb-4">
-                        <div className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider px-2 mb-2">
+                        <div className="text-xs font-medium text-muted-foreground dark:text-muted-foreground uppercase tracking-wider px-2 mb-2">
                           {t('Engagement')}
                         </div>
                         {[
@@ -492,7 +492,7 @@ export default function LandingPageSettings() {
                             }}
                             className={`w-full flex items-center gap-3 px-3 py-2 text-sm rounded-lg transition-colors text-left cursor-pointer ${activeSection === section.key
                               ? 'text-white dark:text-white shadow-sm'
-                              : 'text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
+                              : 'text-foreground dark:text-foreground hover:bg-surface-2 dark:hover:bg-muted'
                               }`}
                             style={activeSection === section.key ? {
                               backgroundColor: brandColor
@@ -513,7 +513,7 @@ export default function LandingPageSettings() {
           {/* Main Content */}
           <div className="lg:col-span-3 space-y-6">
             {/* Section Header */}
-            <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-4 shadow-sm">
+            <div className="bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-4 shadow-sm">
               <div className="flex items-center gap-3">
                 <div className="p-2 rounded-lg" style={{ backgroundColor: brandColor + '20' }}>
                   {(() => {
@@ -540,7 +540,7 @@ export default function LandingPageSettings() {
                   })()}
                 </div>
                 <div>
-                  <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100">
+                  <h2 className="text-xl font-semibold text-foreground dark:text-foreground">
                     {(() => {
                       const sectionTitles = {
                         general: t('General Settings'),
@@ -563,7 +563,7 @@ export default function LandingPageSettings() {
                       return sectionTitles[activeSection] || t('Settings');
                     })()}
                   </h2>
-                  <p className="text-sm text-gray-500 dark:text-gray-400">
+                  <p className="text-sm text-muted-foreground dark:text-muted-foreground">
                     {(() => {
                       const sectionDescriptions = {
                         general: t('Configure basic company information and theme colors'),
@@ -593,20 +593,20 @@ export default function LandingPageSettings() {
             {/* General Section */}
             {activeSection === 'general' && (
               <div className="space-y-6">
-                <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-6 shadow-sm">
+                <div className="bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-6 shadow-sm">
                   <div className="flex items-center gap-3 mb-6">
                     <div className="p-2 bg-blue-100 dark:bg-blue-900 rounded-lg">
                       <Type className="h-5 w-5 text-blue-600 dark:text-blue-400" />
                     </div>
                     <div>
-                      <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">{t('Company Information')}</h3>
-                      <p className="text-sm text-gray-500 dark:text-gray-400">{t('Basic company details for your landing page')}</p>
+                      <h3 className="text-lg font-semibold text-foreground dark:text-foreground">{t('Company Information')}</h3>
+                      <p className="text-sm text-muted-foreground dark:text-muted-foreground">{t('Basic company details for your landing page')}</p>
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-3">
-                      <Label htmlFor="company_name" className="text-sm font-medium text-gray-900 dark:text-gray-100 flex items-center gap-2">
+                      <Label htmlFor="company_name" className="text-sm font-medium text-foreground dark:text-foreground flex items-center gap-2">
                         <SettingsIcon className="h-4 w-4" style={{ color: brandColor }} />
                         {t('Company Name')}
                       </Label>
@@ -616,7 +616,7 @@ export default function LandingPageSettings() {
                         value={data.company_name}
                         onChange={handleInputChange}
                         placeholder={t('Your Company Name')}
-                        className="h-10 border-gray-200 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+                        className="h-10 border-border dark:border-border dark:bg-card dark:text-foreground"
                         style={{ '--tw-ring-color': brandColor + '33' } as React.CSSProperties}
                       />
                       {errors.company_name && (
@@ -727,15 +727,15 @@ export default function LandingPageSettings() {
             {/* Header Section */}
             {activeSection === 'header' && (
               <div className="space-y-6">
-                <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+                <div className="bg-card rounded-xl border border-border p-6 shadow-sm">
                   <div className="flex items-center justify-between mb-6">
                     <div className="flex items-center gap-3">
                       <div className="p-2 bg-green-100 rounded-lg">
                         <Layout className="h-5 w-5 text-green-600" />
                       </div>
                       <div>
-                        <h3 className="text-lg font-semibold text-gray-900">{t('Header Style')}</h3>
-                        <p className="text-sm text-gray-500">{t('Customize your header appearance and behavior')}</p>
+                        <h3 className="text-lg font-semibold text-foreground">{t('Header Style')}</h3>
+                        <p className="text-sm text-muted-foreground">{t('Customize your header appearance and behavior')}</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
@@ -806,7 +806,7 @@ export default function LandingPageSettings() {
                         id="header_button_style"
                         value={getSectionData('header').button_style || 'gradient'}
                         onChange={(e) => updateSectionData('header', { button_style: e.target.value })}
-                        className="w-full p-2 border border-gray-300 rounded-md cursor-pointer"
+                        className="w-full p-2 border border-border rounded-md cursor-pointer"
                       >
                         <option value="gradient" className='cursor-pointer'>Gradient</option>
                         <option value="solid" className='cursor-pointer'>Solid</option>
@@ -821,15 +821,15 @@ export default function LandingPageSettings() {
             {/* Hero Section */}
             {activeSection === 'hero' && (
               <div className="space-y-6">
-                <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+                <div className="bg-card rounded-xl border border-border p-6 shadow-sm">
                   <div className="flex items-center justify-between mb-6">
                     <div className="flex items-center gap-3">
                       <div className="p-2 bg-orange-100 rounded-lg">
                         <Layout className="h-5 w-5 text-orange-600" />
                       </div>
                       <div>
-                        <h3 className="text-lg font-semibold text-gray-900">{t('Hero Layout')}</h3>
-                        <p className="text-sm text-gray-500">{t('Configure hero section layout and dimensions')}</p>
+                        <h3 className="text-lg font-semibold text-foreground">{t('Hero Layout')}</h3>
+                        <p className="text-sm text-muted-foreground">{t('Configure hero section layout and dimensions')}</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
@@ -848,7 +848,7 @@ export default function LandingPageSettings() {
                         id="hero_layout"
                         value={getSectionData('hero').layout || 'image-right'}
                         onChange={(e) => updateSectionData('hero', { layout: e.target.value })}
-                        className="w-full p-2 border border-gray-300 rounded-md cursor-pointer"
+                        className="w-full p-2 border border-border rounded-md cursor-pointer"
                       >
                         <option value="image-right" className='cursor-pointer'>Content Left, Image Right</option>
                         <option value="image-left" className='cursor-pointer'>Image Left, Content Right</option>
@@ -874,20 +874,20 @@ export default function LandingPageSettings() {
                   </div>
                 </div>
 
-                <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+                <div className="bg-card rounded-xl border border-border p-6 shadow-sm">
                   <div className="flex items-center gap-3 mb-6">
                     <div className="p-2 bg-purple-100 rounded-lg">
                       <Type className="h-5 w-5 text-purple-600" />
                     </div>
                     <div>
-                      <h3 className="text-lg font-semibold text-gray-900">{t('Hero Content')}</h3>
-                      <p className="text-sm text-gray-500">{t('Main headline and supporting text')}</p>
+                      <h3 className="text-lg font-semibold text-foreground">{t('Hero Content')}</h3>
+                      <p className="text-sm text-muted-foreground">{t('Main headline and supporting text')}</p>
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 gap-4">
                     <div className="space-y-3">
-                      <Label htmlFor="hero_title" className="text-sm font-medium text-gray-900 flex items-center gap-2">
+                      <Label htmlFor="hero_title" className="text-sm font-medium text-foreground flex items-center gap-2">
                         <Type className="h-4 w-4" style={{ color: brandColor }} />
                         {t('Hero Title')}
                       </Label>
@@ -896,7 +896,7 @@ export default function LandingPageSettings() {
                         value={getSectionData('hero').title || ''}
                         onChange={(e) => updateSectionData('hero', { title: e.target.value })}
                         placeholder={t("Your main headline")}
-                        className="h-10 border-gray-200"
+                        className="h-10 border-border"
                         style={{ '--tw-ring-color': brandColor + '33' } as React.CSSProperties}
                       />
                       {errors.hero_title && (
@@ -908,7 +908,7 @@ export default function LandingPageSettings() {
                     </div>
 
                     <div className="space-y-3">
-                      <Label htmlFor="hero_subtitle" className="text-sm font-medium text-gray-900 flex items-center gap-2">
+                      <Label htmlFor="hero_subtitle" className="text-sm font-medium text-foreground flex items-center gap-2">
                         <FileText className="h-4 w-4" style={{ color: brandColor }} />
                         {t('Hero Subtitle')}
                       </Label>
@@ -918,7 +918,7 @@ export default function LandingPageSettings() {
                         onChange={(e) => updateSectionData('hero', { subtitle: e.target.value })}
                         placeholder={t("Supporting text for your headline")}
                         rows={3}
-                        className="border-gray-200 resize-none"
+                        className="border-border resize-none"
                         style={{ '--tw-ring-color': brandColor + '33' } as React.CSSProperties}
                       />
                       {errors.hero_subtitle && (
@@ -966,14 +966,14 @@ export default function LandingPageSettings() {
                   </div>
                 </div>
 
-                <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+                <div className="bg-card rounded-xl border border-border p-6 shadow-sm">
                   <div className="flex items-center gap-3 mb-6">
                     <div className="p-2 bg-indigo-100 rounded-lg">
                       <SettingsIcon className="h-5 w-5 text-indigo-600" />
                     </div>
                     <div>
-                      <h3 className="text-lg font-semibold text-gray-900">{t('Hero Statistics')}</h3>
-                      <p className="text-sm text-gray-500">{t('Add compelling statistics to your hero section')}</p>
+                      <h3 className="text-lg font-semibold text-foreground">{t('Hero Statistics')}</h3>
+                      <p className="text-sm text-muted-foreground">{t('Add compelling statistics to your hero section')}</p>
                     </div>
                   </div>
 
@@ -1010,7 +1010,7 @@ export default function LandingPageSettings() {
                               type="button"
                               variant="outline"
                               size="sm"
-                              className="text-gray-500"
+                              className="text-muted-foreground"
                               onClick={() => {
                                 const newStats = (getSectionData('hero').stats || []).filter((_, i) => i !== index);
                                 updateSectionData('hero', { stats: newStats });
@@ -1041,14 +1041,14 @@ export default function LandingPageSettings() {
 
 
 
-                <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+                <div className="bg-card rounded-xl border border-border p-6 shadow-sm">
                   <div className="flex items-center gap-3 mb-6">
                     <div className="p-2 bg-pink-100 rounded-lg">
                       <Image className="h-5 w-5 text-pink-600" />
                     </div>
                     <div>
-                      <h3 className="text-lg font-semibold text-gray-900">{t('Hero Image')}</h3>
-                      <p className="text-sm text-gray-500">{t('Configure hero section imagery')}</p>
+                      <h3 className="text-lg font-semibold text-foreground">{t('Hero Image')}</h3>
+                      <p className="text-sm text-muted-foreground">{t('Configure hero section imagery')}</p>
                     </div>
                   </div>
 
@@ -1070,7 +1070,7 @@ export default function LandingPageSettings() {
                         id="hero_image_position"
                         value={getSectionData('hero').image_position || 'right'}
                         onChange={(e) => updateSectionData('hero', { image_position: e.target.value })}
-                        className="w-full p-2 border border-gray-300 rounded-md cursor-pointer"
+                        className="w-full p-2 border border-border rounded-md cursor-pointer"
                       >
                         <option value="right" className='cursor-pointer'>{t('Right Side')}</option>
                         <option value="left" className='cursor-pointer'>{t('Left Side')}</option>
@@ -1081,14 +1081,14 @@ export default function LandingPageSettings() {
                   </div>
                 </div>
 
-                <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+                <div className="bg-card rounded-xl border border-border p-6 shadow-sm">
                   <div className="flex items-center gap-3 mb-6">
                     <div className="p-2 bg-violet-100 rounded-lg">
                       <Palette className="h-5 w-5 text-violet-600" />
                     </div>
                     <div>
-                      <h3 className="text-lg font-semibold text-gray-900">{t('Hero Colors')}</h3>
-                      <p className="text-sm text-gray-500">{t('Customize hero section colors and overlays')}</p>
+                      <h3 className="text-lg font-semibold text-foreground">{t('Hero Colors')}</h3>
+                      <p className="text-sm text-muted-foreground">{t('Customize hero section colors and overlays')}</p>
                     </div>
                   </div>
 
@@ -1175,15 +1175,15 @@ export default function LandingPageSettings() {
             {/* Screenshots Section */}
             {activeSection === 'screenshots' && (
               <div className="space-y-6">
-                <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+                <div className="bg-card rounded-xl border border-border p-6 shadow-sm">
                   <div className="flex items-center justify-between mb-6">
                     <div className="flex items-center gap-3">
                       <div className="p-2 bg-blue-100 rounded-lg">
                         <Type className="h-5 w-5 text-blue-600" />
                       </div>
                       <div>
-                        <h3 className="text-lg font-semibold text-gray-900">{t('Screenshots Content')}</h3>
-                        <p className="text-sm text-gray-500">{t('Section title and description')}</p>
+                        <h3 className="text-lg font-semibold text-foreground">{t('Screenshots Content')}</h3>
+                        <p className="text-sm text-muted-foreground">{t('Section title and description')}</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
@@ -1219,22 +1219,22 @@ export default function LandingPageSettings() {
                   </div>
                 </div>
 
-                <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+                <div className="bg-card rounded-xl border border-border p-6 shadow-sm">
                   <div className="flex items-center gap-3 mb-6">
                     <div className="p-2 bg-purple-100 rounded-lg">
                       <Monitor className="h-5 w-5 text-purple-600" />
                     </div>
                     <div>
-                      <h3 className="text-lg font-semibold text-gray-900">{t('Screenshots Gallery')}</h3>
-                      <p className="text-sm text-gray-500">{t('Manage application screenshots')}</p>
+                      <h3 className="text-lg font-semibold text-foreground">{t('Screenshots Gallery')}</h3>
+                      <p className="text-sm text-muted-foreground">{t('Manage application screenshots')}</p>
                     </div>
                   </div>
 
                   <div className="space-y-4">
                     {(getSectionData('screenshots').screenshots_list || []).map((screenshot, index) => (
-                      <div key={index} className="bg-gray-50 border border-gray-200 rounded-xl p-5">
+                      <div key={index} className="bg-surface-2 border border-border rounded-xl p-5">
                         <div className="flex items-center justify-between mb-4">
-                          <h4 className="font-semibold text-gray-900 flex items-center gap-2">
+                          <h4 className="font-semibold text-foreground flex items-center gap-2">
                             <span className="w-6 h-6 bg-purple-100 text-purple-600 rounded-full flex items-center justify-center text-xs font-bold">{index + 1}</span>
                             {t('Screenshot')} {index + 1}
                           </h4>
@@ -1242,7 +1242,7 @@ export default function LandingPageSettings() {
                             type="button"
                             variant="outline"
                             size="sm"
-                            className="text-gray-500"
+                            className="text-muted-foreground"
                             onClick={() => {
                               const newScreenshots = (getSectionData('screenshots').screenshots_list || []).filter((_, i) => i !== index);
                               updateSectionData('screenshots', { screenshots_list: newScreenshots });
@@ -1349,15 +1349,15 @@ export default function LandingPageSettings() {
             {/* WhyChooseUs Section */}
             {activeSection === 'whychooseus' && (
               <div className="space-y-6">
-                <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+                <div className="bg-card rounded-xl border border-border p-6 shadow-sm">
                   <div className="flex items-center justify-between mb-6">
                     <div className="flex items-center gap-3">
                       <div className="p-2 bg-emerald-100 rounded-lg">
                         <Type className="h-5 w-5 text-emerald-600" />
                       </div>
                       <div>
-                        <h3 className="text-lg font-semibold text-gray-900">{t('Why Choose Us Content')}</h3>
-                        <p className="text-sm text-gray-500">{t('Main section title and description')}</p>
+                        <h3 className="text-lg font-semibold text-foreground">{t('Why Choose Us Content')}</h3>
+                        <p className="text-sm text-muted-foreground">{t('Main section title and description')}</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
@@ -1371,7 +1371,7 @@ export default function LandingPageSettings() {
 
                   <div className="grid grid-cols-1 gap-4">
                     <div className="space-y-3">
-                      <Label htmlFor="why_choose_us_title" className="text-sm font-medium text-gray-900 flex items-center gap-2">
+                      <Label htmlFor="why_choose_us_title" className="text-sm font-medium text-foreground flex items-center gap-2">
                         <Type className="h-4 w-4 text-emerald-600" />
                         {t('Section Title')}
                       </Label>
@@ -1380,7 +1380,7 @@ export default function LandingPageSettings() {
                         value={getSectionData('why_choose_us').title || ''}
                         onChange={(e) => updateSectionData('why_choose_us', { title: e.target.value })}
                         placeholder={t("Why choose Golden Cement’s workplace?")}
-                        className="h-10 border-gray-200 focus:border-emerald-500 focus:ring-emerald-500/20"
+                        className="h-10 border-border focus:border-emerald-500 focus:ring-emerald-500/20"
                       />
                     </div>
 
@@ -1397,22 +1397,22 @@ export default function LandingPageSettings() {
                   </div>
                 </div>
 
-                <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+                <div className="bg-card rounded-xl border border-border p-6 shadow-sm">
                   <div className="flex items-center gap-3 mb-6">
                     <div className="p-2 bg-amber-100 rounded-lg">
                       <Award className="h-5 w-5 text-amber-600" />
                     </div>
                     <div>
-                      <h3 className="text-lg font-semibold text-gray-900">{t('Reasons to Choose Us')}</h3>
-                      <p className="text-sm text-gray-500">{t('Key benefits and advantages')}</p>
+                      <h3 className="text-lg font-semibold text-foreground">{t('Reasons to Choose Us')}</h3>
+                      <p className="text-sm text-muted-foreground">{t('Key benefits and advantages')}</p>
                     </div>
                   </div>
 
                   <div className="space-y-4">
                     {(getSectionData('why_choose_us').reasons || []).map((reason, index) => (
-                      <div key={index} className="bg-gray-50 border border-gray-200 rounded-xl p-5">
+                      <div key={index} className="bg-surface-2 border border-border rounded-xl p-5">
                         <div className="flex items-center justify-between mb-4">
-                          <h4 className="font-semibold text-gray-900 flex items-center gap-2">
+                          <h4 className="font-semibold text-foreground flex items-center gap-2">
                             <span className="w-6 h-6 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center text-xs font-bold">{index + 1}</span>
                             {t('Reason')} {index + 1}
                           </h4>
@@ -1420,7 +1420,7 @@ export default function LandingPageSettings() {
                             type="button"
                             variant="outline"
                             size="sm"
-                            className="text-gray-500"
+                            className="text-muted-foreground"
                             onClick={() => {
                               const newReasons = (getSectionData('why_choose_us').reasons || []).filter((_, i) => i !== index);
                               updateSectionData('why_choose_us', { reasons: newReasons });
@@ -1455,7 +1455,7 @@ export default function LandingPageSettings() {
                                 newReasons[index] = { ...newReasons[index], icon: e.target.value };
                                 updateSectionData('why_choose_us', { reasons: newReasons });
                               }}
-                              className="w-full p-2 border border-gray-300 rounded-md cursor-pointer"
+                              className="w-full p-2 border border-border rounded-md cursor-pointer"
                             >
                               <option value="clock" className='cursor-pointer'>Clock</option>
                               <option value="users" className='cursor-pointer'>Users</option>
@@ -1505,14 +1505,14 @@ export default function LandingPageSettings() {
                   </div>
                 </div>
 
-                <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+                <div className="bg-card rounded-xl border border-border p-6 shadow-sm">
                   <div className="flex items-center gap-3 mb-6">
                     <div className="p-2 bg-cyan-100 rounded-lg">
                       <SettingsIcon className="h-5 w-5 text-cyan-600" />
                     </div>
                     <div>
-                      <h3 className="text-lg font-semibold text-gray-900">{t('Statistics Section')}</h3>
-                      <p className="text-sm text-gray-500">{t('Trust indicators and key metrics')}</p>
+                      <h3 className="text-lg font-semibold text-foreground">{t('Statistics Section')}</h3>
+                      <p className="text-sm text-muted-foreground">{t('Trust indicators and key metrics')}</p>
                     </div>
                   </div>
 
@@ -1578,7 +1578,7 @@ export default function LandingPageSettings() {
                                 newStats[index] = { ...newStats[index], color: e.target.value };
                                 updateSectionData('why_choose_us', { stats: newStats });
                               }}
-                              className="w-full p-2 border border-gray-300 rounded-md cursor-pointer"
+                              className="w-full p-2 border border-border rounded-md cursor-pointer"
                             >
                               <option value="blue" className='cursor-pointer'>Blue</option>
                               <option value="green" className='cursor-pointer'>Green</option>
@@ -1591,7 +1591,7 @@ export default function LandingPageSettings() {
                               type="button"
                               variant="outline"
                               size="sm"
-                              className="text-gray-500"
+                              className="text-muted-foreground"
                               onClick={() => {
                                 const newStats = (getSectionData('why_choose_us').stats || []).filter((_, i) => i !== index);
                                 updateSectionData('why_choose_us', { stats: newStats });
@@ -1620,14 +1620,14 @@ export default function LandingPageSettings() {
                   </div>
                 </div>
 
-                <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+                <div className="bg-card rounded-xl border border-border p-6 shadow-sm">
                   <div className="flex items-center gap-3 mb-6">
                     <div className="p-2 bg-rose-100 rounded-lg">
                       <Type className="h-5 w-5 text-rose-600" />
                     </div>
                     <div>
-                      <h3 className="text-lg font-semibold text-gray-900">{t('Call to Action')}</h3>
-                      <p className="text-sm text-gray-500">{t('Encourage user engagement')}</p>
+                      <h3 className="text-lg font-semibold text-foreground">{t('Call to Action')}</h3>
+                      <p className="text-sm text-muted-foreground">{t('Encourage user engagement')}</p>
                     </div>
                   </div>
 
@@ -1673,15 +1673,15 @@ export default function LandingPageSettings() {
             {/* Team Section */}
             {activeSection === 'team' && (
               <div className="space-y-6">
-                <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+                <div className="bg-card rounded-xl border border-border p-6 shadow-sm">
                   <div className="flex items-center justify-between mb-6">
                     <div className="flex items-center gap-3">
                       <div className="p-2 bg-blue-100 rounded-lg">
                         <Type className="h-5 w-5 text-blue-600" />
                       </div>
                       <div>
-                        <h3 className="text-lg font-semibold text-gray-900">{t('Team Content')}</h3>
-                        <p className="text-sm text-gray-500">{t('Team section title and description')}</p>
+                        <h3 className="text-lg font-semibold text-foreground">{t('Team Content')}</h3>
+                        <p className="text-sm text-muted-foreground">{t('Team section title and description')}</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
@@ -1717,22 +1717,22 @@ export default function LandingPageSettings() {
                   </div>
                 </div>
 
-                <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+                <div className="bg-card rounded-xl border border-border p-6 shadow-sm">
                   <div className="flex items-center gap-3 mb-6">
                     <div className="p-2 bg-purple-100 rounded-lg">
                       <Users className="h-5 w-5 text-purple-600" />
                     </div>
                     <div>
-                      <h3 className="text-lg font-semibold text-gray-900">{t('Team Members')}</h3>
-                      <p className="text-sm text-gray-500">{t('Add and manage team member profiles')}</p>
+                      <h3 className="text-lg font-semibold text-foreground">{t('Team Members')}</h3>
+                      <p className="text-sm text-muted-foreground">{t('Add and manage team member profiles')}</p>
                     </div>
                   </div>
 
                   <div className="space-y-4">
                     {(getSectionData('team').members || []).map((member, index) => (
-                      <div key={index} className="bg-gray-50 border border-gray-200 rounded-xl p-5">
+                      <div key={index} className="bg-surface-2 border border-border rounded-xl p-5">
                         <div className="flex items-center justify-between mb-4">
-                          <h4 className="font-semibold text-gray-900 flex items-center gap-2">
+                          <h4 className="font-semibold text-foreground flex items-center gap-2">
                             <span className="w-6 h-6 bg-purple-100 text-purple-600 rounded-full flex items-center justify-center text-xs font-bold">{index + 1}</span>
                             {t('Member')} {index + 1}
                           </h4>
@@ -1740,7 +1740,7 @@ export default function LandingPageSettings() {
                             type="button"
                             variant="outline"
                             size="sm"
-                            className="text-gray-500"
+                            className="text-muted-foreground"
                             onClick={() => {
                               const newMembers = (getSectionData('team').members || []).filter((_, i) => i !== index);
                               updateSectionData('team', { members: newMembers });
@@ -1854,14 +1854,14 @@ export default function LandingPageSettings() {
                   </div>
                 </div>
 
-                <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+                <div className="bg-card rounded-xl border border-border p-6 shadow-sm">
                   <div className="flex items-center gap-3 mb-6">
                     <div className="p-2 bg-green-100 rounded-lg">
                       <Type className="h-5 w-5 text-green-600" />
                     </div>
                     <div>
-                      <h3 className="text-lg font-semibold text-gray-900">{t('Join Team CTA')}</h3>
-                      <p className="text-sm text-gray-500">{t('Call-to-action for team recruitment')}</p>
+                      <h3 className="text-lg font-semibold text-foreground">{t('Join Team CTA')}</h3>
+                      <p className="text-sm text-muted-foreground">{t('Call-to-action for team recruitment')}</p>
                     </div>
                   </div>
 
@@ -1904,15 +1904,15 @@ export default function LandingPageSettings() {
             {/* Testimonials Section */}
             {activeSection === 'testimonials' && (
               <div className="space-y-6">
-                <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+                <div className="bg-card rounded-xl border border-border p-6 shadow-sm">
                   <div className="flex items-center justify-between mb-6">
                     <div className="flex items-center gap-3">
                       <div className="p-2 bg-green-100 rounded-lg">
                         <Type className="h-5 w-5 text-green-600" />
                       </div>
                       <div>
-                        <h3 className="text-lg font-semibold text-gray-900">{t('Testimonials Content')}</h3>
-                        <p className="text-sm text-gray-500">{t('Section title and description')}</p>
+                        <h3 className="text-lg font-semibold text-foreground">{t('Testimonials Content')}</h3>
+                        <p className="text-sm text-muted-foreground">{t('Section title and description')}</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
@@ -1948,14 +1948,14 @@ export default function LandingPageSettings() {
                   </div>
                 </div>
 
-                <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+                <div className="bg-card rounded-xl border border-border p-6 shadow-sm">
                   <div className="flex items-center gap-3 mb-6">
                     <div className="p-2 bg-yellow-100 rounded-lg">
                       <SettingsIcon className="h-5 w-5 text-yellow-600" />
                     </div>
                     <div>
-                      <h3 className="text-lg font-semibold text-gray-900">{t('Trust Indicators')}</h3>
-                      <p className="text-sm text-gray-500">{t('Statistics that build credibility')}</p>
+                      <h3 className="text-lg font-semibold text-foreground">{t('Trust Indicators')}</h3>
+                      <p className="text-sm text-muted-foreground">{t('Statistics that build credibility')}</p>
                     </div>
                   </div>
 
@@ -2009,7 +2009,7 @@ export default function LandingPageSettings() {
                                 newStats[index] = { ...newStats[index], color: e.target.value };
                                 updateSectionData('testimonials', { trust_stats: newStats });
                               }}
-                              className="w-full p-2 border border-gray-300 rounded-md cursor-pointer"
+                              className="w-full p-2 border border-border rounded-md cursor-pointer"
                             >
                               <option value="blue" className='cursor-pointer'>Blue</option>
                               <option value="green" className='cursor-pointer'>Green</option>
@@ -2021,7 +2021,7 @@ export default function LandingPageSettings() {
                               type="button"
                               variant="outline"
                               size="sm"
-                              className="text-gray-500"
+                              className="text-muted-foreground"
                               onClick={() => {
                                 const newStats = (getSectionData('testimonials').trust_stats || []).filter((_, i) => i !== index);
                                 updateSectionData('testimonials', { trust_stats: newStats });
@@ -2050,22 +2050,22 @@ export default function LandingPageSettings() {
                   </div>
                 </div>
 
-                <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+                <div className="bg-card rounded-xl border border-border p-6 shadow-sm">
                   <div className="flex items-center gap-3 mb-6">
                     <div className="p-2 bg-lime-100 rounded-lg">
                       <Users className="h-5 w-5 text-lime-600" />
                     </div>
                     <div>
-                      <h3 className="text-lg font-semibold text-gray-900">{t('Default Testimonials')}</h3>
-                      <p className="text-sm text-gray-500">{t('Customer reviews and feedback')}</p>
+                      <h3 className="text-lg font-semibold text-foreground">{t('Default Testimonials')}</h3>
+                      <p className="text-sm text-muted-foreground">{t('Customer reviews and feedback')}</p>
                     </div>
                   </div>
 
                   <div className="space-y-4">
                     {(getSectionData('testimonials').testimonials || []).map((testimonial, index) => (
-                      <div key={index} className="bg-gray-50 border border-gray-200 rounded-xl p-5">
+                      <div key={index} className="bg-surface-2 border border-border rounded-xl p-5">
                         <div className="flex items-center justify-between mb-4">
-                          <h4 className="font-semibold text-gray-900 flex items-center gap-2">
+                          <h4 className="font-semibold text-foreground flex items-center gap-2">
                             <span className="w-6 h-6 bg-lime-100 text-lime-600 rounded-full flex items-center justify-center text-xs font-bold">{index + 1}</span>
                             {t('Testimonial')} {index + 1}
                           </h4>
@@ -2073,7 +2073,7 @@ export default function LandingPageSettings() {
                             type="button"
                             variant="outline"
                             size="sm"
-                            className="text-gray-500"
+                            className="text-muted-foreground"
                             onClick={() => {
                               const newTestimonials = (getSectionData('testimonials').testimonials || []).filter((_, i) => i !== index);
                               updateSectionData('testimonials', { testimonials: newTestimonials });
@@ -2136,7 +2136,7 @@ export default function LandingPageSettings() {
                                 newTestimonials[index] = { ...newTestimonials[index], rating: parseInt(e.target.value) };
                                 updateSectionData('testimonials', { testimonials: newTestimonials });
                               }}
-                              className="w-full p-2 border border-gray-300 rounded-md cursor-pointer"
+                              className="w-full p-2 border border-border rounded-md cursor-pointer"
                             >
                               <option value={1} className='cursor-pointer'>{t('1 Star')}</option>
                               <option value={2} className='cursor-pointer'>{t('2 Stars')}</option>
@@ -2185,15 +2185,15 @@ export default function LandingPageSettings() {
             {/* Plans Section */}
             {activeSection === 'plans' && isSaas && (
               <div className="space-y-6">
-                <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+                <div className="bg-card rounded-xl border border-border p-6 shadow-sm">
                   <div className="flex items-center justify-between mb-6">
                     <div className="flex items-center gap-3">
                       <div className="p-2 bg-violet-100 rounded-lg">
                         <Type className="h-5 w-5 text-violet-600" />
                       </div>
                       <div>
-                        <h3 className="text-lg font-semibold text-gray-900">{t('Plans Section Content')}</h3>
-                        <p className="text-sm text-gray-500">{t('Pricing section title and description')}</p>
+                        <h3 className="text-lg font-semibold text-foreground">{t('Plans Section Content')}</h3>
+                        <p className="text-sm text-muted-foreground">{t('Pricing section title and description')}</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
@@ -2256,15 +2256,15 @@ export default function LandingPageSettings() {
             {/* FAQ Section */}
             {activeSection === 'faq' && (
               <div className="space-y-6">
-                <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+                <div className="bg-card rounded-xl border border-border p-6 shadow-sm">
                   <div className="flex items-center justify-between mb-6">
                     <div className="flex items-center gap-3">
                       <div className="p-2 bg-sky-100 rounded-lg">
                         <HelpCircle className="h-5 w-5 text-sky-600" />
                       </div>
                       <div>
-                        <h3 className="text-lg font-semibold text-gray-900">{t('FAQ Section Content')}</h3>
-                        <p className="text-sm text-gray-500">{t('Section title, subtitle and CTA')}</p>
+                        <h3 className="text-lg font-semibold text-foreground">{t('FAQ Section Content')}</h3>
+                        <p className="text-sm text-muted-foreground">{t('Section title, subtitle and CTA')}</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
@@ -2320,30 +2320,30 @@ export default function LandingPageSettings() {
                   </div>
                 </div>
 
-                <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+                <div className="bg-card rounded-xl border border-border p-6 shadow-sm">
                   <div className="flex items-center gap-3 mb-6">
-                    <div className="p-2 bg-slate-100 rounded-lg">
-                      <HelpCircle className="h-5 w-5 text-slate-600" />
+                    <div className="p-2 bg-muted rounded-lg">
+                      <HelpCircle className="h-5 w-5 text-muted-foreground" />
                     </div>
                     <div>
-                      <h3 className="text-lg font-semibold text-gray-900">{t('Default FAQs')}</h3>
-                      <p className="text-sm text-gray-500">{t('Frequently asked questions and answers')}</p>
+                      <h3 className="text-lg font-semibold text-foreground">{t('Default FAQs')}</h3>
+                      <p className="text-sm text-muted-foreground">{t('Frequently asked questions and answers')}</p>
                     </div>
                   </div>
 
                   <div className="space-y-4">
                     {(getSectionData('faq').faqs || []).map((faq, index) => (
-                      <div key={index} className="bg-gray-50 border border-gray-200 rounded-xl p-5">
+                      <div key={index} className="bg-surface-2 border border-border rounded-xl p-5">
                         <div className="flex items-center justify-between mb-4">
-                          <h4 className="font-semibold text-gray-900 flex items-center gap-2">
-                            <span className="w-6 h-6 bg-slate-100 text-slate-600 rounded-full flex items-center justify-center text-xs font-bold">{index + 1}</span>
+                          <h4 className="font-semibold text-foreground flex items-center gap-2">
+                            <span className="w-6 h-6 bg-muted text-muted-foreground rounded-full flex items-center justify-center text-xs font-bold">{index + 1}</span>
                             {t('FAQ')} {index + 1}
                           </h4>
                           <Button
                             type="button"
                             variant="outline"
                             size="sm"
-                            className="text-gray-500"
+                            className="text-muted-foreground"
                             onClick={() => {
                               const newFaqs = (getSectionData('faq').faqs || []).filter((_, i) => i !== index);
                               updateSectionData('faq', { faqs: newFaqs });
@@ -2407,15 +2407,15 @@ export default function LandingPageSettings() {
             {/* Newsletter Section */}
             {activeSection === 'newsletter' && (
               <div className="space-y-6">
-                <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+                <div className="bg-card rounded-xl border border-border p-6 shadow-sm">
                   <div className="flex items-center justify-between mb-6">
                     <div className="flex items-center gap-3">
                       <div className="p-2 bg-orange-100 rounded-lg">
                         <Type className="h-5 w-5 text-orange-600" />
                       </div>
                       <div>
-                        <h3 className="text-lg font-semibold text-gray-900">{t('Newsletter Content')}</h3>
-                        <p className="text-sm text-gray-500">{t('Newsletter section title and description')}</p>
+                        <h3 className="text-lg font-semibold text-foreground">{t('Newsletter Content')}</h3>
+                        <p className="text-sm text-muted-foreground">{t('Newsletter section title and description')}</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
@@ -2461,22 +2461,22 @@ export default function LandingPageSettings() {
                   </div>
                 </div>
 
-                <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+                <div className="bg-card rounded-xl border border-border p-6 shadow-sm">
                   <div className="flex items-center gap-3 mb-6">
                     <div className="p-2 bg-red-100 rounded-lg">
                       <Award className="h-5 w-5 text-red-600" />
                     </div>
                     <div>
-                      <h3 className="text-lg font-semibold text-gray-900">{t('Newsletter Benefits')}</h3>
-                      <p className="text-sm text-gray-500">{t('Benefits of subscribing to newsletter')}</p>
+                      <h3 className="text-lg font-semibold text-foreground">{t('Newsletter Benefits')}</h3>
+                      <p className="text-sm text-muted-foreground">{t('Benefits of subscribing to newsletter')}</p>
                     </div>
                   </div>
 
                   <div className="space-y-4">
                     {(getSectionData('newsletter').benefits || []).map((benefit, index) => (
-                      <div key={index} className="bg-gray-50 border border-gray-200 rounded-xl p-5">
+                      <div key={index} className="bg-surface-2 border border-border rounded-xl p-5">
                         <div className="flex items-center justify-between mb-4">
-                          <h4 className="font-semibold text-gray-900 flex items-center gap-2">
+                          <h4 className="font-semibold text-foreground flex items-center gap-2">
                             <span className="w-6 h-6 bg-red-100 text-red-600 rounded-full flex items-center justify-center text-xs font-bold">{index + 1}</span>
                             {t('Benefit')} {index + 1}
                           </h4>
@@ -2484,7 +2484,7 @@ export default function LandingPageSettings() {
                             type="button"
                             variant="outline"
                             size="sm"
-                            className="text-gray-500"
+                            className="text-muted-foreground"
                             onClick={() => {
                               const newBenefits = (getSectionData('newsletter').benefits || []).filter((_, i) => i !== index);
                               updateSectionData('newsletter', { benefits: newBenefits });
@@ -2562,15 +2562,15 @@ export default function LandingPageSettings() {
             {/* Contact Section */}
             {activeSection === 'contact' && (
               <div className="space-y-6">
-                <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+                <div className="bg-card rounded-xl border border-border p-6 shadow-sm">
                   <div className="flex items-center justify-between mb-6">
                     <div className="flex items-center gap-3">
                       <div className="p-2 bg-teal-100 rounded-lg">
                         <Type className="h-5 w-5 text-teal-600" />
                       </div>
                       <div>
-                        <h3 className="text-lg font-semibold text-gray-900">{t('Contact Section Content')}</h3>
-                        <p className="text-sm text-gray-500">{t('Contact section titles and descriptions')}</p>
+                        <h3 className="text-lg font-semibold text-foreground">{t('Contact Section Content')}</h3>
+                        <p className="text-sm text-muted-foreground">{t('Contact section titles and descriptions')}</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
@@ -2637,14 +2637,14 @@ export default function LandingPageSettings() {
                   </div>
                 </div>
 
-                <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+                <div className="bg-card rounded-xl border border-border p-6 shadow-sm">
                   <div className="flex items-center gap-3 mb-6">
                     <div className="p-2 bg-emerald-100 rounded-lg">
                       <Phone className="h-5 w-5 text-emerald-600" />
                     </div>
                     <div>
-                      <h3 className="text-lg font-semibold text-gray-900">{t('Contact Information')}</h3>
-                      <p className="text-sm text-gray-500">{t('Company contact details')}</p>
+                      <h3 className="text-lg font-semibold text-foreground">{t('Contact Information')}</h3>
+                      <p className="text-sm text-muted-foreground">{t('Company contact details')}</p>
                     </div>
                   </div>
 
@@ -2686,14 +2686,14 @@ export default function LandingPageSettings() {
                   </div>
                 </div>
 
-                <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+                <div className="bg-card rounded-xl border border-border p-6 shadow-sm">
                   <div className="flex items-center gap-3 mb-6">
                     <div className="p-2 bg-indigo-100 rounded-lg">
                       <FileText className="h-5 w-5 text-indigo-600" />
                     </div>
                     <div>
-                      <h3 className="text-lg font-semibold text-gray-900">{t('Contact FAQs')}</h3>
-                      <p className="text-sm text-gray-500">{t('Contact-related frequently asked questions')}</p>
+                      <h3 className="text-lg font-semibold text-foreground">{t('Contact FAQs')}</h3>
+                      <p className="text-sm text-muted-foreground">{t('Contact-related frequently asked questions')}</p>
                     </div>
                   </div>
 
@@ -2706,7 +2706,7 @@ export default function LandingPageSettings() {
                             type="button"
                             variant="outline"
                             size="sm"
-                            className="text-gray-500"
+                            className="text-muted-foreground"
                             onClick={() => {
                               const newFaqs = (getSectionData('contact').faqs || []).filter((_, i) => i !== index);
                               updateSectionData('contact', { faqs: newFaqs });
@@ -2770,15 +2770,15 @@ export default function LandingPageSettings() {
             {/* Footer Section */}
             {activeSection === 'footer' && (
               <div className="space-y-6">
-                <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+                <div className="bg-card rounded-xl border border-border p-6 shadow-sm">
                   <div className="flex items-center justify-between mb-6">
                     <div className="flex items-center gap-3">
-                      <div className="p-2 bg-gray-100 rounded-lg">
-                        <Type className="h-5 w-5 text-gray-600" />
+                      <div className="p-2 bg-muted rounded-lg">
+                        <Type className="h-5 w-5 text-muted-foreground" />
                       </div>
                       <div>
-                        <h3 className="text-lg font-semibold text-gray-900">{t('Footer Content')}</h3>
-                        <p className="text-sm text-gray-500">{t('Footer description and newsletter content')}</p>
+                        <h3 className="text-lg font-semibold text-foreground">{t('Footer Content')}</h3>
+                        <p className="text-sm text-muted-foreground">{t('Footer description and newsletter content')}</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
@@ -2824,22 +2824,22 @@ export default function LandingPageSettings() {
                   </div>
                 </div>
 
-                <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+                <div className="bg-card rounded-xl border border-border p-6 shadow-sm">
                   <div className="flex items-center gap-3 mb-6">
                     <div className="p-2 bg-blue-100 rounded-lg">
                       <Globe className="h-5 w-5 text-blue-600" />
                     </div>
                     <div>
-                      <h3 className="text-lg font-semibold text-gray-900">{t('Social Links')}</h3>
-                      <p className="text-sm text-gray-500">{t('Social media links and profiles')}</p>
+                      <h3 className="text-lg font-semibold text-foreground">{t('Social Links')}</h3>
+                      <p className="text-sm text-muted-foreground">{t('Social media links and profiles')}</p>
                     </div>
                   </div>
 
                   <div className="space-y-4">
                     {(getSectionData('footer').social_links || []).map((social, index) => (
-                      <div key={index} className="bg-gray-50 border border-gray-200 rounded-xl p-5">
+                      <div key={index} className="bg-surface-2 border border-border rounded-xl p-5">
                         <div className="flex items-center justify-between mb-4">
-                          <h4 className="font-semibold text-gray-900 flex items-center gap-2">
+                          <h4 className="font-semibold text-foreground flex items-center gap-2">
                             <span className="w-6 h-6 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-xs font-bold">{index + 1}</span>
                             {t('Social Link')} {index + 1}
                           </h4>
@@ -2847,7 +2847,7 @@ export default function LandingPageSettings() {
                             type="button"
                             variant="outline"
                             size="sm"
-                            className="text-gray-500"
+                            className="text-muted-foreground"
                             onClick={() => {
                               const newSocials = (getSectionData('footer').social_links || []).filter((_, i) => i !== index);
                               updateSectionData('footer', { social_links: newSocials });
@@ -2882,7 +2882,7 @@ export default function LandingPageSettings() {
                                 newSocials[index] = { ...newSocials[index], icon: e.target.value };
                                 updateSectionData('footer', { social_links: newSocials });
                               }}
-                              className="w-full p-2 border border-gray-300 rounded-md cursor-pointer"
+                              className="w-full p-2 border border-border rounded-md cursor-pointer"
                             >
                               <option value="Facebook" className='cursor-pointer'>Facebook</option>
                               <option value="Twitter" className='cursor-pointer'>Twitter</option>
@@ -2924,14 +2924,14 @@ export default function LandingPageSettings() {
                   </div>
                 </div>
 
-                <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+                <div className="bg-card rounded-xl border border-border p-6 shadow-sm">
                   <div className="flex items-center gap-3 mb-6">
                     <div className="p-2 bg-purple-100 rounded-lg">
                       <FileText className="h-5 w-5 text-purple-600" />
                     </div>
                     <div>
-                      <h3 className="text-lg font-semibold text-gray-900">{t("Footer Links")}</h3>
-                      <p className="text-sm text-gray-500">{t("Footer navigation links by category")}</p>
+                      <h3 className="text-lg font-semibold text-foreground">{t("Footer Links")}</h3>
+                      <p className="text-sm text-muted-foreground">{t("Footer navigation links by category")}</p>
                     </div>
                   </div>
 
@@ -2986,7 +2986,7 @@ export default function LandingPageSettings() {
                                   type="button"
                                   variant="outline"
                                   size="sm"
-                                  className="text-gray-500"
+                                  className="text-muted-foreground"
                                   onClick={() => {
                                     const newLinks = { ...getSectionData('footer').links };
                                     if (newLinks[category]) {
@@ -3125,14 +3125,14 @@ export default function LandingPageSettings() {
             {/* Change Order Section */}
             {activeSection === 'order' && (
               <div className="space-y-6">
-                <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+                <div className="bg-card rounded-xl border border-border p-6 shadow-sm">
                   <div className="flex items-center gap-3 mb-6">
                     <div className="p-2 bg-indigo-100 rounded-lg">
                       <ArrowUpDown className="h-5 w-5 text-indigo-600" />
                     </div>
                     <div>
-                      <h3 className="text-lg font-semibold text-gray-900">{t('Section Order')}</h3>
-                      <p className="text-sm text-gray-500">{t('Drag and drop to reorder sections on your landing page')}</p>
+                      <h3 className="text-lg font-semibold text-foreground">{t('Section Order')}</h3>
+                      <p className="text-sm text-muted-foreground">{t('Drag and drop to reorder sections on your landing page')}</p>
                     </div>
                   </div>
 
@@ -3163,18 +3163,18 @@ export default function LandingPageSettings() {
                           onDragStart={(e) => handleDragStart(e, index)}
                           onDragOver={handleDragOver}
                           onDrop={(e) => handleDrop(e, index)}
-                          className={`flex items-center gap-3 p-4 border rounded-lg cursor-move transition-all hover:shadow-md ${isEnabled ? 'bg-white border-gray-200' : 'bg-gray-50 border-gray-300 opacity-60'
+                          className={`flex items-center gap-3 p-4 border rounded-lg cursor-move transition-all hover:shadow-md ${isEnabled ? 'bg-card border-border' : 'bg-surface-2 border-border opacity-60'
                             }`}
                         >
-                          <GripVertical className="h-5 w-5 text-gray-400" />
+                          <GripVertical className="h-5 w-5 text-muted-foreground" />
                           <div className="flex-1 flex items-center justify-between">
                             <div className="flex items-center gap-3">
                               <span className="w-8 h-8 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-sm font-bold">
                                 {index + 1}
                               </span>
                               <div>
-                                <h4 className="font-medium text-gray-900">{sectionNames[sectionKey] || sectionKey}</h4>
-                                <p className="text-sm text-gray-500">
+                                <h4 className="font-medium text-foreground">{sectionNames[sectionKey] || sectionKey}</h4>
+                                <p className="text-sm text-muted-foreground">
                                   {isEnabled ? t('Enabled') : t('Disabled')}
                                 </p>
                               </div>

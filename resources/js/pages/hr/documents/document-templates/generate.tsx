@@ -51,8 +51,8 @@ export default function Generate({ record, onClose }: GenerateProps) {
                     <div>
                         <DialogTitle className="text-xl font-semibold">{t('Generate Document')}</DialogTitle>
                         <div className="flex items-center gap-2 mt-0.5">
-                            <p className="text-sm text-gray-500">{record.name}</p>
-                            <span className="inline-flex items-center rounded-md bg-gray-50 px-2 py-0.5 text-xs font-medium text-gray-600 ring-1 ring-inset ring-gray-500/10">
+                            <p className="text-sm text-muted-foreground">{record.name}</p>
+                            <span className="inline-flex items-center rounded-md bg-surface-2 px-2 py-0.5 text-xs font-medium text-muted-foreground ring-1 ring-inset ring-gray-500/10">
                                 {fileFormat.toUpperCase()}
                             </span>
                         </div>
@@ -72,13 +72,13 @@ export default function Generate({ record, onClose }: GenerateProps) {
 
                 {record.placeholders && record.placeholders.length > 0 ? (
                     <>
-                        <p className="text-sm text-gray-500 dark:text-gray-400">
+                        <p className="text-sm text-muted-foreground dark:text-muted-foreground">
                             {t('Fill in the values for the template placeholders below.')}
                         </p>
                         <div className="space-y-3">
                             {record.placeholders.map((placeholder: string) => (
                                 <div key={placeholder} className="space-y-1.5">
-                                    <Label htmlFor={placeholder} className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                                    <Label htmlFor={placeholder} className="text-sm font-medium text-foreground dark:text-foreground">
                                         {placeholder.replace(/_/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase())}
                                     </Label>
                                     <Input
@@ -92,15 +92,15 @@ export default function Generate({ record, onClose }: GenerateProps) {
                         </div>
                     </>
                 ) : (
-                    <div className="flex items-center gap-3 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg">
-                        <FileText className="h-5 w-5 text-gray-400 flex-shrink-0" />
-                        <p className="text-sm text-gray-600 dark:text-gray-400">
+                    <div className="flex items-center gap-3 p-4 bg-surface-2 dark:bg-muted rounded-lg">
+                        <FileText className="h-5 w-5 text-muted-foreground flex-shrink-0" />
+                        <p className="text-sm text-muted-foreground dark:text-muted-foreground">
                             {t('This template has no placeholders. Click Generate to download the document.')}
                         </p>
                     </div>
                 )}
 
-                <div className="flex items-center justify-end gap-3 pt-2 border-t border-gray-100 dark:border-gray-700">
+                <div className="flex items-center justify-end gap-3 pt-2 border-t border-border dark:border-border">
                     <Button variant="outline" onClick={onClose}>
                         {t('Cancel')}
                     </Button>

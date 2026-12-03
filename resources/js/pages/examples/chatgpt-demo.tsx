@@ -45,7 +45,7 @@ export default function ChatGptDemo() {
         {/* Modal Stacking Demo */}
         <Card className="p-6">
           <h2 className="text-lg font-semibold mb-4">{t('Modal Stacking Demo')}</h2>
-          <p className="text-sm text-gray-600 mb-4">
+          <p className="text-sm text-muted-foreground mb-4">
             {t('Test independent modal stacking: Open the Coupon Dialog, then open ChatGPT Modal on top of it.')}
           </p>
           <div className="space-x-2">
@@ -107,7 +107,7 @@ export default function ChatGptDemo() {
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="font-medium">{t('Bulk Content Generation')}</h3>
-                  <p className="text-sm text-gray-600">{t('Generate all content at once')}</p>
+                  <p className="text-sm text-muted-foreground">{t('Generate all content at once')}</p>
                 </div>
                 <ChatGptButton
                   onClick={() => setShowModal(true)}
@@ -147,7 +147,7 @@ export default function ChatGptDemo() {
           </DialogHeader>
           <div className="space-y-4 py-4">
             <p>This is the Add Coupon Dialog content.</p>
-            <p className="text-sm text-gray-600">
+            <p className="text-sm text-muted-foreground">
               Click the button below to open ChatGPT Modal on top of this dialog.
             </p>
             

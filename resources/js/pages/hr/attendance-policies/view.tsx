@@ -19,14 +19,14 @@ export default function View({ policy }: ViewAttendancePolicyProps) {
             <div className="px-6 py-4 pb-6 space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Shield className="h-4 w-4" />
                             {t('Policy Name')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{policy.name || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{policy.name || '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Lock className="h-4 w-4" />
                             {t('Status')}
                         </label>
@@ -39,38 +39,38 @@ export default function View({ policy }: ViewAttendancePolicyProps) {
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Clock className="h-4 w-4" />
                             {t('Late Arrival Grace')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900 font-mono">{policy.late_arrival_grace} {t('minutes')}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground font-mono">{policy.late_arrival_grace} {t('minutes')}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Clock className="h-4 w-4" />
                             {t('Early Departure Grace')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900 font-mono">{policy.early_departure_grace} {t('minutes')}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground font-mono">{policy.early_departure_grace} {t('minutes')}</p>
                     </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <DollarSign className="h-4 w-4" />
                             {t('Overtime Rate Per Hour')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900 font-mono">
+                        <p className="mt-1 text-sm font-medium text-foreground font-mono">
                             {policy.overtime_rate_per_hour ? `${window.appSettings?.formatCurrency(policy.overtime_rate_per_hour)}/hr` : '-'}
                         </p>
                     </div>
                 </div>
                 {policy.description && (
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Description')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{policy.description}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{policy.description}</p>
                     </div>
                 )}
             </div>

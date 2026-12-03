@@ -25,6 +25,8 @@ const getFaceApi = (): Promise<FaceApi> => {
     if (!faceApiPromise) {
         faceApiPromise = (async () => {
             const faceapi = await import('@vladmandic/face-api');
+
+            // face-api exports these runtime methods but omits them from its declarations.
             const tf = faceapi.tf as typeof faceapi.tf & Partial<TensorFlowBackendRuntime>;
             if (typeof tf.setBackend !== 'function' || typeof tf.ready !== 'function') {
                 throw new Error('TensorFlow.js backend initialization is unavailable.');
@@ -121,10 +123,9 @@ export default function FaceVerificationDialog({
         const video = videoRef.current;
         if (!video || !video.videoWidth || !video.videoHeight) return null;
 
-        const scale = Math.min(1, 640 / video.videoWidth, 480 / video.videoHeight);
         const canvas = document.createElement('canvas');
-        canvas.width = Math.round(video.videoWidth * scale);
-        canvas.height = Math.round(video.videoHeight * scale);
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
         const ctx = canvas.getContext('2d');
         if (!ctx) return null;
 

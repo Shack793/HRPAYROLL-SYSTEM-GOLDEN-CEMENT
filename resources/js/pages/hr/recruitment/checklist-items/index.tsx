@@ -234,8 +234,8 @@ export default function ChecklistItems() {
       case 'Training': return 'bg-green-50 text-green-700 ring-green-600/20';
       case 'HR': return 'bg-orange-50 text-orange-700 ring-orange-600/20';
       case 'Facilities': return 'bg-yellow-50 text-yellow-800 ring-yellow-600/20';
-      case 'Other': return 'bg-gray-50 text-gray-600 ring-gray-500/10';
-      default: return 'bg-gray-50 text-gray-600 ring-gray-500/10';
+      case 'Other': return 'bg-surface-2 text-muted-foreground ring-gray-500/10';
+      default: return 'bg-surface-2 text-muted-foreground ring-gray-500/10';
     }
   };
 
@@ -376,7 +376,7 @@ export default function ChecklistItems() {
       breadcrumbs={breadcrumbs}
       noPadding
     >
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
+      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -416,7 +416,7 @@ export default function ChecklistItems() {
         />
       </div>
 
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden">
+      <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden">
         <CrudTable
           columns={columns}
           actions={actions}

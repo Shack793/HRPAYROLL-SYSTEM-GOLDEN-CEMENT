@@ -17,6 +17,7 @@ import { SearchAndFilterBar } from '@/components/ui/search-and-filter-bar';
 import { CrudFormModal } from '@/components/CrudFormModal';
 import { getImagePath } from '@/utils/helpers';
 import { ImportModal } from '@/components/ImportModal';
+import AvatarImg from '@/components/avatar-img';
 
 export default function Employees() {
   const { t } = useTranslation();
@@ -305,7 +306,7 @@ export default function Employees() {
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-white overflow-hidden">
               {row.avatar ? (
-                <img src={row.avatar} alt={row.name} className="h-full w-full object-cover" />
+                <AvatarImg src={row.avatar} alt={row.name} className="h-full w-full object-cover" />
               ) : (
                 getInitials(row.name)
               )}
@@ -360,7 +361,7 @@ export default function Employees() {
                 ? 'bg-yellow-50 text-yellow-700 ring-1 ring-inset ring-yellow-600/20'
                 : status === 'terminated'
                   ? 'bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-600/20'
-                  : 'bg-gray-50 text-gray-700 ring-1 ring-inset ring-gray-600/20'
+                  : 'bg-surface-2 text-foreground ring-1 ring-inset ring-gray-600/20'
             }`}>
             {status === 'active' && t('Active')}
             {status === 'inactive' && t('Inactive')}
@@ -483,7 +484,7 @@ export default function Employees() {
       noPadding
     >
       {/* Search and filters section */}
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
+      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -543,7 +544,7 @@ export default function Employees() {
 
       {/* Content section */}
       {activeView === 'list' ? (
-        <div className="bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden">
+        <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden">
           <CrudTable
             columns={columns}
             actions={actions}
@@ -598,10 +599,10 @@ export default function Employees() {
                   : empStatus === 'inactive' ? 'bg-red-50 text-red-700 ring-1 ring-inset ring-red-600/20'
                     : empStatus === 'probation' ? 'bg-yellow-50 text-yellow-700 ring-1 ring-inset ring-yellow-600/20'
                       : empStatus === 'terminated' ? 'bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-600/20'
-                        : 'bg-gray-50 text-gray-700 ring-1 ring-inset ring-gray-600/20';
+                        : 'bg-surface-2 text-foreground ring-1 ring-inset ring-gray-600/20';
               const statusLabel = empStatus.charAt(0).toUpperCase() + empStatus.slice(1);
               return (
-                <Card key={employee.id} className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl shadow-sm hover:shadow-md transition-all duration-200">
+                <Card key={employee.id} className="bg-card dark:bg-card border border-border dark:border-border rounded-xl shadow-sm hover:shadow-md transition-all duration-200">
                   <div className="py-4">
                     {/* Top: Avatar + Name + Email */}
                     <div className="px-4 flex items-center gap-3 justify-between">
@@ -623,8 +624,8 @@ export default function Employees() {
                         </div>
                       </div>
                       <div className="flex-1 min-w-0">
-                        <h3 className="text-sm font-semibold text-gray-900 dark:text-white truncate">{employee.name}</h3>
-                        <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{employee.email}</p>
+                        <h3 className="text-sm font-semibold text-foreground dark:text-white truncate">{employee.name}</h3>
+                        <p className="text-xs text-muted-foreground dark:text-muted-foreground truncate">{employee.email}</p>
                       </div>
                       <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium shrink-0 ${statusClass}`}>
                         {t(statusLabel)}
@@ -632,34 +633,34 @@ export default function Employees() {
                     </div>
 
                     {/* Divider */}
-                    <div className="border-t border-gray-200 dark:border-gray-700 my-3" />
+                    <div className="border-t border-border dark:border-border my-3" />
 
                     {/* Middle: Employee Id / Branch / Dept / Designation */}
                     <div className="space-y-1 mb-3 px-4">
-                      <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
-                        <span className="font-medium text-gray-600 dark:text-gray-300">{t('Employee Id')}: </span>
+                      <p className="text-xs text-muted-foreground dark:text-muted-foreground truncate">
+                        <span className="font-medium text-muted-foreground dark:text-foreground">{t('Employee Id')}: </span>
                         {employee.employee.employee_id}
                       </p>
-                      <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
-                        <span className="font-medium text-gray-600 dark:text-gray-300">{t('Branch')}: </span>
+                      <p className="text-xs text-muted-foreground dark:text-muted-foreground truncate">
+                        <span className="font-medium text-muted-foreground dark:text-foreground">{t('Branch')}: </span>
                         {employee.employee?.branch?.name || '-'}
                       </p>
-                      <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
-                        <span className="font-medium text-gray-600 dark:text-gray-300">{t('Department')}: </span>
+                      <p className="text-xs text-muted-foreground dark:text-muted-foreground truncate">
+                        <span className="font-medium text-muted-foreground dark:text-foreground">{t('Department')}: </span>
                         {employee.employee?.department?.name || '-'}
                       </p>
-                      <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
-                        <span className="font-medium text-gray-600 dark:text-gray-300">{t('Designation')}: </span>
+                      <p className="text-xs text-muted-foreground dark:text-muted-foreground truncate">
+                        <span className="font-medium text-muted-foreground dark:text-foreground">{t('Designation')}: </span>
                         {employee.employee?.designation?.name || '-'}
                       </p>
                     </div>
 
                     {/* Divider */}
-                    <div className="border-t border-gray-200 dark:border-gray-700 my-3" />
+                    <div className="border-t border-border dark:border-border my-3" />
 
                     {/* Bottom: Actions + Status badge */}
                     <div className="flex items-center justify-between px-4">
-                      <div className="flex items-center gap-2 whitespace-nowrap overflow-hidden text-ellipsis text-gray-500 text-sm">
+                      <div className="flex items-center gap-2 whitespace-nowrap overflow-hidden text-ellipsis text-muted-foreground text-sm">
                         {employee.created_at && <Calendar className="h-4 w-4" />}
                         <span>{window.appSettings?.formatDateTimeSimple(employee.created_at, false) || '-'}</span>
                       </div>
@@ -668,7 +669,7 @@ export default function Employees() {
                           <Tooltip>
                             <TooltipTrigger asChild>
                               <Button variant="ghost" size="sm" onClick={() => handleAction('view', employee)}
-                                className="h-8 w-8 p-0 text-gray-500">
+                                className="h-8 w-8 p-0 text-muted-foreground">
                                 <Eye className="h-4 w-4" />
                               </Button>
                             </TooltipTrigger>
@@ -679,7 +680,7 @@ export default function Employees() {
                           <Tooltip>
                             <TooltipTrigger asChild>
                               <Button variant="ghost" size="sm" onClick={() => handleAction('edit', employee)}
-                                className="h-8 w-8 p-0 text-gray-500">
+                                className="h-8 w-8 p-0 text-muted-foreground">
                                 <Edit className="h-4 w-4" />
                               </Button>
                             </TooltipTrigger>
@@ -690,7 +691,7 @@ export default function Employees() {
                           <Tooltip>
                             <TooltipTrigger asChild>
                               <Button variant="ghost" size="sm" onClick={() => handleAction('change-password', employee)}
-                                className="h-8 w-8 p-0 text-gray-500">
+                                className="h-8 w-8 p-0 text-muted-foreground">
                                 <Key className="h-4 w-4" />
                               </Button>
                             </TooltipTrigger>
@@ -701,7 +702,7 @@ export default function Employees() {
                           <Tooltip>
                             <TooltipTrigger asChild>
                               <Button variant="ghost" size="sm" onClick={() => handleAction('toggle-status', employee)}
-                                className="h-8 w-8 p-0 text-gray-500">
+                                className="h-8 w-8 p-0 text-muted-foreground">
                                 {employee.status === 'active' ? <Lock className="h-4 w-4" /> : <Unlock className="h-4 w-4" />}
                               </Button>
                             </TooltipTrigger>
@@ -712,7 +713,7 @@ export default function Employees() {
                           <Tooltip>
                             <TooltipTrigger asChild>
                               <Button variant="ghost" size="sm" onClick={() => handleAction('delete', employee)}
-                                className="h-8 w-8 p-0 text-gray-500">
+                                className="h-8 w-8 p-0 text-muted-foreground">
                                 <Trash2 className="h-4 w-4" />
                               </Button>
                             </TooltipTrigger>
@@ -728,7 +729,7 @@ export default function Employees() {
           </div>
 
           {/* Pagination for grid view */}
-          <div className="mt-6 bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden">
+          <div className="mt-6 bg-card dark:bg-card rounded-lg shadow overflow-hidden">
             <Pagination
               from={employees?.from || 0}
               to={employees?.to || 0}

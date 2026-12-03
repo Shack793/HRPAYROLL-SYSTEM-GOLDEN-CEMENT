@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Calendar, Clock, Users, TentTree, Cake } from 'lucide-react';
+import AvatarImg from '@/components/avatar-img';
 
 interface CalendarEvent {
   id: number;
@@ -97,23 +98,23 @@ export default function CalendarIndex({ events, canManage }: CalendarProps) {
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
         {/* Main Calendar */}
         <div className="lg:col-span-3">
-          <div className="bg-white dark:bg-gray-900 rounded-xl shadow border border-gray-200 dark:border-gray-700">
+          <div className="bg-card dark:bg-card rounded-xl shadow border border-border dark:border-border">
             {/* Legend */}
-            <div className="flex items-center gap-4 px-5 py-3 border-b border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-800/50">
-              <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{t('Legend')}:</span>
-              <div className="flex items-center gap-1.5 text-xs text-gray-600 dark:text-gray-300">
+            <div className="flex items-center gap-4 px-5 py-3 border-b border-border dark:border-border bg-surface-2 dark:bg-muted/50">
+              <span className="text-xs font-medium text-muted-foreground dark:text-muted-foreground">{t('Legend')}:</span>
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground dark:text-foreground">
                 <div className="w-2.5 h-2.5 rounded-full bg-blue-700" />
                 {t('Meetings')}
               </div>
-              <div className="flex items-center gap-1.5 text-xs text-gray-600 dark:text-gray-300">
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground dark:text-foreground">
                 <div className="w-2.5 h-2.5 rounded-full bg-green-700" />
                 {t('Holidays')}
               </div>
-              <div className="flex items-center gap-1.5 text-xs text-gray-600 dark:text-gray-300">
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground dark:text-foreground">
                 <div className="w-2.5 h-2.5 rounded-full bg-yellow-700" />
                 {t('Leaves')}
               </div>
-              <div className="flex items-center gap-1.5 text-xs text-gray-600 dark:text-gray-300">
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground dark:text-foreground">
                 <div className="w-2.5 h-2.5 rounded-full bg-pink-600" />
                 {t('Birthdays')}
               </div>
@@ -149,8 +150,8 @@ export default function CalendarIndex({ events, canManage }: CalendarProps) {
         {/* Sidebar */}
         <div className="space-y-4">
           {/* Upcoming Events */}
-          <Card className="border border-gray-200 dark:border-gray-700 shadow-sm">
-            <CardHeader className="pb-3 pt-4 px-4 border-b border-gray-100 dark:border-gray-800">
+          <Card className="border border-border dark:border-border shadow-sm">
+            <CardHeader className="pb-3 pt-4 px-4 border-b border-border dark:border-border">
               <CardTitle className="text-sm font-semibold flex items-center gap-2">
                 <Calendar className="h-4 w-4 text-primary" />
                 {t('Upcoming Events')}
@@ -158,26 +159,26 @@ export default function CalendarIndex({ events, canManage }: CalendarProps) {
             </CardHeader>
             <CardContent className="p-0 max-h-80 overflow-x-auto">
               {upcomingEvents.length === 0 ? (
-                <p className="text-sm text-gray-500 dark:text-gray-400 px-4 py-6 text-center">{t('No upcoming events')}</p>
+                <p className="text-sm text-muted-foreground dark:text-muted-foreground px-4 py-6 text-center">{t('No upcoming events')}</p>
               ) : (
-                <div className="divide-y divide-gray-100 dark:divide-gray-800">
+                <div className="divide-y divide-border dark:divide-border">
                   {upcomingEvents.map((event) => (
                     <div
                       key={event.id}
                       onClick={() => { setSelectedEvent(event); setIsDialogOpen(true); }}
-                      className="flex items-start gap-3 py-3 hover:bg-gray-50 dark:hover:bg-gray-800/60 cursor-pointer transition-colors"
+                      className="flex items-start gap-3 py-3 hover:bg-surface-2 dark:hover:bg-muted/60 cursor-pointer transition-colors"
                     >
                       <div className="w-2.5 h-2.5 rounded-full mt-1.5 flex-shrink-0"/>
                       {(event.type === 'leave' || event.type === 'birthday') && event.avatar ? (
-                        <img src={event.avatar} alt={event.title} className="h-10 w-10 flex-shrink-0 rounded-lg object-cover" />
+                        <AvatarImg src={event.avatar} alt={event.title} className="h-10 w-10 flex-shrink-0 rounded-lg object-cover" />
                       ) : (
                         <div className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg ${typeIconBoxClass(event.type)}`}>
                           {typeIcon(event.type)}
                         </div>
                       )}
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">{event.title}</p>
-                        <p className="flex gap-1 items-center text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                        <p className="text-sm font-medium text-foreground dark:text-foreground truncate">{event.title}</p>
+                        <p className="flex gap-1 items-center text-xs text-muted-foreground dark:text-muted-foreground mt-0.5">
                             <Calendar className='h-3 w-3' />
                             {window.appSettings?.formatDateTimeSimple(String(event.start), false)}
                         </p>
@@ -190,8 +191,8 @@ export default function CalendarIndex({ events, canManage }: CalendarProps) {
           </Card>
 
           {/* Summary */}
-          <Card className="border border-gray-200 dark:border-gray-700 shadow-sm">
-            <CardHeader className="pb-3 pt-4 px-4 border-b border-gray-100 dark:border-gray-800">
+          <Card className="border border-border dark:border-border shadow-sm">
+            <CardHeader className="pb-3 pt-4 px-4 border-b border-border dark:border-border">
               <CardTitle className="text-sm font-semibold">{t('This Month')}</CardTitle>
             </CardHeader>
             <CardContent className="px-4 py-3 space-y-2">
@@ -200,10 +201,10 @@ export default function CalendarIndex({ events, canManage }: CalendarProps) {
                   { label: t('Holidays'), count: monthEvents.filter(e => e.type === 'holiday').length, color: 'text-green-600 dark:text-green-400' },
                   { label: t('Leaves'), count: monthEvents.filter(e => e.type === 'leave').length, color: 'text-yellow-600 dark:text-yellow-400' },
                   { label: t('Birthdays'), count: monthEvents.filter(e => e.type === 'birthday').length, color: 'text-pink-600 dark:text-pink-400' },
-                  { label: t('Total Events'), count: monthEvents.length, color: 'text-gray-700 dark:text-gray-300' },
+                  { label: t('Total Events'), count: monthEvents.length, color: 'text-foreground dark:text-foreground' },
               ].map(({ label, count, color }) => (
                 <div key={label} className="flex items-center justify-between text-sm">
-                  <span className="text-gray-500 dark:text-gray-400">{label}</span>
+                  <span className="text-muted-foreground dark:text-muted-foreground">{label}</span>
                   <span className={`font-semibold ${color}`}>{count}</span>
                 </div>
               ))}
@@ -238,7 +239,7 @@ export default function CalendarIndex({ events, canManage }: CalendarProps) {
             <><div>
               <p className="text-sm text-muted-foreground">{t('Start Date')}</p>
               <p className="font-medium">
-                <div className="flex items-center gap-2 whitespace-nowrap overflow-hidden text-ellipsis text-gray-500">
+                <div className="flex items-center gap-2 whitespace-nowrap overflow-hidden text-ellipsis text-muted-foreground">
                     {selectedEvent?.start && <Calendar className="h-4 w-4" />}
                     <span>{selectedEvent?.start ? window.appSettings.formatDateTime(selectedEvent?.start) : ''}</span>
                 </div>
@@ -247,7 +248,7 @@ export default function CalendarIndex({ events, canManage }: CalendarProps) {
             <div>
               <p className="text-sm text-muted-foreground">{t('End Date')}</p>
               <p className="font-medium">
-                <div className="flex items-center gap-2 whitespace-nowrap overflow-hidden text-ellipsis text-gray-500">
+                <div className="flex items-center gap-2 whitespace-nowrap overflow-hidden text-ellipsis text-muted-foreground">
                     {selectedEvent?.end && <Calendar className="h-4 w-4" />}
                     <span>{selectedEvent?.end ? window.appSettings.formatDateTime(selectedEvent?.end) : ''}</span>
                 </div>

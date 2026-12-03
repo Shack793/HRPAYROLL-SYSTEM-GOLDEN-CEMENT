@@ -169,8 +169,8 @@ class EmployeeTrainingController extends Controller
                         });
                 },
             ])
-            ->having('total_count', '>', 0)
             ->get()
+            ->filter(fn ($program) => $program->total_count > 0)
             ->map(function ($program) {
                 return [
                     'name' => $program->name,

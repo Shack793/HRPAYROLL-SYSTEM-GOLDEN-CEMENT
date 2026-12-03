@@ -19,14 +19,14 @@ export default function View({ leaveBalance }: ViewLeaveBalanceProps) {
             <div className="px-6 py-4 pb-6 space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <User className="h-4 w-4" />
                             {t('Employee')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{leaveBalance.employee?.name || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{leaveBalance.employee?.name || '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Tag className="h-4 w-4" />
                             {t('Leave Type')}
                         </label>
@@ -34,20 +34,20 @@ export default function View({ leaveBalance }: ViewLeaveBalanceProps) {
                             {leaveBalance.leave_type?.color && (
                                 <div className="w-3 h-3 rounded-full shrink-0"/>
                             )}
-                            <p className="text-sm font-medium text-gray-900">{leaveBalance.leave_type?.name || '-'}</p>
+                            <p className="text-sm font-medium text-foreground">{leaveBalance.leave_type?.name || '-'}</p>
                         </div>
                     </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Hash className="h-4 w-4" />
                             {t('Year')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900 font-mono">{leaveBalance.year || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground font-mono">{leaveBalance.year || '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Hash className="h-4 w-4" />
                             {t('Allocated Days')}
                         </label>
@@ -56,47 +56,47 @@ export default function View({ leaveBalance }: ViewLeaveBalanceProps) {
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Hash className="h-4 w-4" />
                             {t('Used Days')}
                         </label>
                         <p className="mt-1 text-sm font-medium text-red-600 font-mono">{leaveBalance.used_days ?? '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Hash className="h-4 w-4" />
                             {t('Remaining Days')}
                         </label>
-                        <p className={`mt-1 text-sm font-medium font-mono ${leaveBalance.remaining_days > 0 ? 'text-green-600' : 'text-gray-500'}`}>
+                        <p className={`mt-1 text-sm font-medium font-mono ${leaveBalance.remaining_days > 0 ? 'text-green-600' : 'text-muted-foreground'}`}>
                             {leaveBalance.remaining_days ?? '-'}
                         </p>
                     </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Hash className="h-4 w-4" />
                             {t('Carried Forward')}
                         </label>
                         <p className="mt-1 text-sm font-medium text-purple-600 font-mono">{leaveBalance.carried_forward ?? '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Hash className="h-4 w-4" />
                             {t('Manual Adjustment')}
                         </label>
-                        <p className={`mt-1 text-sm font-medium font-mono ${leaveBalance.manual_adjustment > 0 ? 'text-green-600' : leaveBalance.manual_adjustment < 0 ? 'text-red-600' : 'text-gray-500'}`}>
+                        <p className={`mt-1 text-sm font-medium font-mono ${leaveBalance.manual_adjustment > 0 ? 'text-green-600' : leaveBalance.manual_adjustment < 0 ? 'text-red-600' : 'text-muted-foreground'}`}>
                             {leaveBalance.manual_adjustment > 0 ? '+' : ''}{leaveBalance.manual_adjustment ?? '-'}
                         </p>
                     </div>
                 </div>
                 {leaveBalance.adjustment_reason && (
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Adjustment Reason')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{leaveBalance.adjustment_reason}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{leaveBalance.adjustment_reason}</p>
                     </div>
                 )}
             </div>

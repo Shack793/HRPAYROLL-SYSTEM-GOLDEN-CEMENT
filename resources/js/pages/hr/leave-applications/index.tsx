@@ -17,6 +17,7 @@ import { SearchAndFilterBar } from '@/components/ui/search-and-filter-bar';
 import { Dialog } from '@/components/ui/dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import View from './view';
+import AvatarImg from '@/components/avatar-img';
 
 export default function LeaveApplications() {
   const { t } = useTranslation();
@@ -322,31 +323,31 @@ export default function LeaveApplications() {
       <div className="min-w-0 w-full space-y-4">
 
         {/* ── Header: Month + Navigation + Employee Filter ── */}
-        <div className="bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm p-4">
+        <div className="bg-card dark:bg-card rounded-lg border border-border dark:border-border shadow-sm p-4">
           <div className="flex flex-col sm:flex-row sm:flex-wrap items-start sm:items-center justify-between gap-3">
 
             {/* Month + Week Navigation */}
             <div className="flex items-center gap-3">
               <button
                 onClick={() => navigateMonth('prev')}
-                className="p-1.5 rounded-md border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors cursor-pointer"
+                className="p-1.5 rounded-md border border-border dark:border-border hover:bg-surface-2 dark:hover:bg-muted transition-colors cursor-pointer"
               >
-                <ChevronLeft className="h-4 w-4 text-gray-600 dark:text-gray-400" />
+                <ChevronLeft className="h-4 w-4 text-muted-foreground dark:text-muted-foreground" />
               </button>
-              <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100 min-w-[140px] text-center">
+              <h2 className="text-base font-semibold text-foreground dark:text-foreground min-w-[140px] text-center">
                 {monthLabel}
               </h2>
               <button
                 onClick={() => navigateMonth('next')}
-                className="p-1.5 rounded-md border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors cursor-pointer"
+                className="p-1.5 rounded-md border border-border dark:border-border hover:bg-surface-2 dark:hover:bg-muted transition-colors cursor-pointer"
               >
-                <ChevronRight className="h-4 w-4 text-gray-600 dark:text-gray-400" />
+                <ChevronRight className="h-4 w-4 text-muted-foreground dark:text-muted-foreground" />
               </button>
             </div>
 
             {/* Employee Filter */}
             <div className="flex items-center gap-2">
-              <label className="text-sm font-medium text-gray-600 dark:text-gray-400">{t('Employee')}</label>
+              <label className="text-sm font-medium text-muted-foreground dark:text-muted-foreground">{t('Employee')}</label>
               <Select value={selectedEmployee} onValueChange={handleEmployeeChange}>
                 <SelectTrigger className="w-full sm:w-[180px] text-sm">
                   <SelectValue placeholder={t('All Employees')} />
@@ -363,8 +364,8 @@ export default function LeaveApplications() {
         </div>
 
         {/* Legend — between week switcher and calendar */}
-        <div className="bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm px-4 py-3 flex flex-wrap items-center gap-4 text-xs text-gray-500 dark:text-gray-400">
-          <span className="font-medium text-gray-700 dark:text-gray-300">{t('Legend')}:</span>
+        <div className="bg-card dark:bg-card rounded-lg border border-border dark:border-border shadow-sm px-4 py-3 flex flex-wrap items-center gap-4 text-xs text-muted-foreground dark:text-muted-foreground">
+          <span className="font-medium text-foreground dark:text-foreground">{t('Legend')}:</span>
           <span className="flex items-center gap-1.5">
             <span className="w-3 h-3 rounded-full bg-primary/10 border border-primary/30 inline-block" />
             {t('Today')}
@@ -381,21 +382,21 @@ export default function LeaveApplications() {
         </div>
 
         {/* ── Calendar Table ── */}
-        <div className="bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm">
+        <div className="bg-card dark:bg-card rounded-lg border border-border dark:border-border shadow-sm">
           <div className="overflow-x-auto">
           <Table>
             <TableHeader>
-              <TableRow className="bg-gray-50 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
-                <TableHead className="sticky left-0 z-10 bg-gray-50 dark:bg-gray-800 text-left px-4 py-3 font-semibold text-gray-700 dark:text-gray-300 min-w-[140px] w-[140px] sm:min-w-[200px] sm:w-[200px] border-r border-gray-200 dark:border-gray-700">
+              <TableRow className="bg-surface-2 dark:bg-muted border-b border-border dark:border-border">
+                <TableHead className="sticky left-0 z-10 bg-surface-2 dark:bg-muted text-left px-4 py-3 font-semibold text-foreground dark:text-foreground min-w-[140px] w-[140px] sm:min-w-[200px] sm:w-[200px] border-r border-border dark:border-border">
                   {t('Employee')}
                 </TableHead>
                 {(weekDays || []).map((day: any, dIdx: number) => (
                   <TableHead
                     key={day.date}
-                    className={`text-center px-2 py-3 font-medium min-w-[130px] border-r border-gray-200 dark:border-gray-700 last:border-r-0 ${
+                    className={`text-center px-2 py-3 font-medium min-w-[130px] border-r border-border dark:border-border last:border-r-0 ${
                       day.is_today
                         ? 'bg-primary/10 dark:bg-primary/20 text-primary'
-                        : 'text-gray-600 dark:text-gray-400'
+                        : 'text-muted-foreground dark:text-muted-foreground'
                     }`}
                   >
                     {/* Prev week button on first day */}
@@ -403,32 +404,32 @@ export default function LeaveApplications() {
                       <div className="relative flex items-center justify-center">
                         <button
                           onClick={() => navigateWeek('prev')}
-                          className="absolute left-0 p-2 rounded hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors cursor-pointer"
+                          className="absolute left-0 p-2 rounded hover:bg-muted dark:hover:bg-muted transition-colors cursor-pointer"
                         >
-                          <ChevronLeft className="h-6 w-6 text-gray-800 dark:text-gray-800" />
+                          <ChevronLeft className="h-6 w-6 text-foreground dark:text-gray-800" />
                         </button>
                         <div>
                           <div className="text-sm font-semibold">{day.day}</div>
-                          <div className="text-xs text-gray-400 dark:text-gray-500">{day.day_name}</div>
+                          <div className="text-xs text-muted-foreground dark:text-muted-foreground">{day.day_name}</div>
                         </div>
                       </div>
                     ) : dIdx === (weekDays.length - 1) ? (
                       <div className="relative flex items-center justify-center">
                         <div>
                           <div className="text-sm font-semibold">{day.day}</div>
-                          <div className="text-xs text-gray-400 dark:text-gray-500">{day.day_name}</div>
+                          <div className="text-xs text-muted-foreground dark:text-muted-foreground">{day.day_name}</div>
                         </div>
                         <button
                           onClick={() => navigateWeek('next')}
-                          className="absolute right-0 p-2 rounded hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors cursor-pointer"
+                          className="absolute right-0 p-2 rounded hover:bg-muted dark:hover:bg-muted transition-colors cursor-pointer"
                         >
-                          <ChevronRight className="h-6 w-6 text-gray-800 dark:text-gray-800" />
+                          <ChevronRight className="h-6 w-6 text-foreground dark:text-gray-800" />
                         </button>
                       </div>
                     ) : (
                       <>
                         <div className="text-sm font-semibold">{day.day}</div>
-                        <div className="text-xs text-gray-400 dark:text-gray-500">{day.day_name}</div>
+                        <div className="text-xs text-muted-foreground dark:text-muted-foreground">{day.day_name}</div>
                       </>
                     )}
                   </TableHead>
@@ -439,7 +440,7 @@ export default function LeaveApplications() {
             <TableBody>
               {(employeeRows || []).length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={(weekDays?.length || 0) + 1} className="text-center py-16 text-gray-400 dark:text-gray-500">
+                  <TableCell colSpan={(weekDays?.length || 0) + 1} className="text-center py-16 text-muted-foreground dark:text-muted-foreground">
                     {t('No employees found.')}
                   </TableCell>
                 </TableRow>
@@ -447,23 +448,23 @@ export default function LeaveApplications() {
                 (employeeRows || []).map((emp: any, idx: number) => (
                   <TableRow
                     key={emp.id}
-                    className={`border-b border-gray-200 dark:border-gray-700 hover:bg-gray-50/50 dark:hover:bg-gray-800/30 transition-colors ${
-                      idx % 2 !== 0 ? 'bg-gray-50/20 dark:bg-gray-800/10' : ''
+                    className={`border-b border-border dark:border-border hover:bg-surface-2/50 dark:hover:bg-muted/30 transition-colors ${
+                      idx % 2 !== 0 ? 'bg-surface-2/20 dark:bg-muted/10' : ''
                     }`}
                   >
                     {/* Employee info */}
-                    <TableCell className="sticky left-0 z-10 bg-white dark:bg-gray-900 px-4 py-3 border-r border-gray-200 dark:border-gray-700 min-w-[140px] w-[140px] sm:min-w-[200px] sm:w-[200px] h-[72px]">
+                    <TableCell className="sticky left-0 z-10 bg-card dark:bg-card px-4 py-3 border-r border-border dark:border-border min-w-[140px] w-[140px] sm:min-w-[200px] sm:w-[200px] h-[72px]">
                       <div className="flex items-center gap-3">
                         <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-primary font-semibold text-sm overflow-hidden shrink-0">
                           {emp.avatar
-                            ? <img src={emp.avatar} alt={emp.name} className="h-full w-full object-cover rounded-full" />
+                            ? <AvatarImg src={emp.avatar} alt={emp.name} className="h-full w-full object-cover rounded-full" />
                             : getInitials(emp.name || '')
                           }
                         </div>
                         <div className="min-w-0">
-                          <div className="font-medium text-sm text-gray-900 dark:text-gray-100 truncate">{emp.name}</div>
+                          <div className="font-medium text-sm text-foreground dark:text-foreground truncate">{emp.name}</div>
                           {emp.designation && (
-                            <div className="text-xs text-gray-500 dark:text-gray-400 truncate">{emp.designation}</div>
+                            <div className="text-xs text-muted-foreground dark:text-muted-foreground truncate">{emp.designation}</div>
                           )}
                         </div>
                       </div>
@@ -490,7 +491,7 @@ export default function LeaveApplications() {
                             <TableCell
                               key={i}
                               colSpan={span}
-                              className={`px-1.5 py-1 align-middle h-[72px] border-r border-gray-200 dark:border-gray-700 ${
+                              className={`px-1.5 py-1 align-middle h-[72px] border-r border-border dark:border-border ${
                                 weekDays[i]?.is_today ? 'bg-primary/5 dark:bg-primary/10' : ''
                               }`}
                               style={{ minWidth: `${130 * span}px` }}
@@ -520,7 +521,7 @@ export default function LeaveApplications() {
                           cells.push(
                             <TableCell
                               key={i}
-                              className={`px-1.5 py-1 align-middle min-w-[130px] h-[72px] border-r border-gray-200 dark:border-gray-700 last:border-r-0 ${
+                              className={`px-1.5 py-1 align-middle min-w-[130px] h-[72px] border-r border-border dark:border-border last:border-r-0 ${
                                 weekDays[i]?.is_today ? 'bg-primary/5 dark:bg-primary/10' : ''
                               }`}
                             />
@@ -539,9 +540,9 @@ export default function LeaveApplications() {
         </div>
 
         {/* ── Leave Applications List ── */}
-        <div className="bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm overflow-hidden">
+        <div className="bg-card dark:bg-card rounded-lg border border-border dark:border-border shadow-sm overflow-hidden">
           {/* Tabs */}
-          <div className="flex overflow-x-auto border-b border-gray-200 dark:border-gray-700">
+          <div className="flex overflow-x-auto border-b border-border dark:border-border">
             {[
               { key: 'pending',  label: t('Pending Leaves') },
               { key: 'rejected', label: t('Rejected Leaves') },
@@ -564,7 +565,7 @@ export default function LeaveApplications() {
                 className={`px-5 py-3 text-sm font-medium border-b-2 transition-colors cursor-pointer ${
                   selectedStatus === tab.key
                     ? 'border-primary text-primary'
-                    : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
+                    : 'border-transparent text-muted-foreground dark:text-muted-foreground hover:text-foreground dark:hover:text-foreground'
                 }`}
               >
                 {tab.label}
@@ -618,7 +619,7 @@ export default function LeaveApplications() {
                   <div className="flex items-center gap-3">
                     <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-white overflow-hidden shrink-0">
                       {row.employee?.avatar
-                        ? <img src={row.employee.avatar} alt={row.employee?.name} className="h-full w-full object-cover" />
+                        ? <AvatarImg src={row.employee.avatar} alt={row.employee?.name} className="h-full w-full object-cover" />
                         : getInitials(row.employee?.name || '')}
                     </div>
                     <div>

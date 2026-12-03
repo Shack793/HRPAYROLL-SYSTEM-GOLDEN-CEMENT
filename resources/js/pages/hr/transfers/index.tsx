@@ -18,6 +18,7 @@ import { Plus, FileText, LayoutGrid, Clock, CheckCircle2, XCircle } from 'lucide
 import { format } from 'date-fns';
 import MediaPicker from '@/components/MediaPicker';
 import { useInitials } from '@/hooks/use-initials';
+import AvatarImg from '@/components/avatar-img';
 
 export default function Transfers() {
   const { t } = useTranslation();
@@ -346,7 +347,7 @@ export default function Transfers() {
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-white overflow-hidden shrink-0">
             {row.employee?.avatar ? (
-              <img src={row.employee.avatar} alt={row.employee?.name} className="h-full w-full object-cover" />
+              <AvatarImg src={row.employee.avatar} alt={row.employee?.name} className="h-full w-full object-cover" />
             ) : (
               getInitials(row.employee?.name || '')
             )}
@@ -374,16 +375,16 @@ export default function Transfers() {
           rows.push({ label: t('Role'), from: row.from_designation?.name || '—', to: row.to_designation?.name || '—' });
         }
 
-        if (rows.length === 0) return <span className="text-gray-400">—</span>;
+        if (rows.length === 0) return <span className="text-muted-foreground">—</span>;
 
         return (
           <div className="space-y-1.5">
             {rows.map((r, i) => (
               <div key={i} className="flex items-center gap-1 min-w-0">
                 <span className="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-blue-50 text-blue-700 ring-blue-600/20">{r.label}</span>
-                <span className="text-xs text-gray-500 dark:text-gray-400 truncate max-w-[150px]" title={r.from}>{r.from}</span>
-                <span className="text-gray-400 dark:text-gray-500 text-xs">→</span>
-                <span className="text-xs font-medium text-gray-900 dark:text-white truncate max-w-[150px]" title={r.to}>{r.to}</span>
+                <span className="text-xs text-muted-foreground dark:text-muted-foreground truncate max-w-[150px]" title={r.from}>{r.from}</span>
+                <span className="text-muted-foreground dark:text-muted-foreground text-xs">→</span>
+                <span className="text-xs font-medium text-foreground dark:text-white truncate max-w-[150px]" title={r.to}>{r.to}</span>
               </div>
             ))}
           </div>
@@ -523,7 +524,7 @@ export default function Transfers() {
       noPadding
     >
       {/* Search and filters section */}
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
+      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -583,7 +584,7 @@ export default function Transfers() {
       </div>
 
       {/* Content section */}
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden">
+      <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden">
         <CrudTable
           columns={columns}
           actions={actions}

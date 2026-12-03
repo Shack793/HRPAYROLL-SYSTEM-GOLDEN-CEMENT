@@ -112,11 +112,11 @@ export default function CareerPage() {
         )}
       </Head>
 
-      <div className="min-h-screen bg-gray-50">
+      <div className="min-h-screen bg-surface-2">
         <CareerHeader logoOnly={true} companySettings={companySettings} />
 
         {/* Hero Section */}
-        <section className="relative bg-primary/5 text-gray-800 py-16 overflow-hidden">
+        <section className="relative bg-primary/5 text-foreground py-16 overflow-hidden">
           {/* Background Pattern */}
           <div className="absolute inset-0 opacity-10">
             <div className="absolute top-10 left-10 w-20 h-20 bg-primary/20 rounded-full"></div>
@@ -132,11 +132,11 @@ export default function CareerPage() {
                 <span className="text-sm font-medium text-primary">{t("Join 500+ Amazing Professionals")}</span>
               </div>
 
-              <h1 className="text-4xl md:text-5xl font-light mb-6 text-gray-700">
+              <h1 className="text-4xl md:text-5xl font-light mb-6 text-foreground">
                 {t("Build Your Dream Career")}
               </h1>
 
-              <p className="text-xl md:text-2xl mb-8 text-gray-600 max-w-3xl mx-auto leading-relaxed">
+              <p className="text-xl md:text-2xl mb-8 text-muted-foreground max-w-3xl mx-auto leading-relaxed">
                 {t("Discover exciting opportunities, grow with innovative projects, and make a meaningful impact in a collaborative environment")}
               </p>
             </div>
@@ -152,12 +152,12 @@ export default function CareerPage() {
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             {/* Header with job count and search */}
             <div className="flex flex-col space-y-4 md:flex-row md:items-center md:justify-between md:space-y-0 mb-8">
-              <h2 className="text-xl md:text-2xl font-bold text-gray-900">
+              <h2 className="text-xl md:text-2xl font-bold text-foreground">
                 {jobPostings?.total || 0} {t("Available Jobs")}
               </h2>
               <div className="flex flex-col space-y-3 sm:flex-row sm:items-center sm:space-y-0 sm:space-x-4">
                 <div className="flex flex-col space-y-2 sm:flex-row sm:items-center sm:space-y-0 sm:space-x-2">
-                  <span className="text-sm text-gray-600 whitespace-nowrap">{t("Sort by")}:</span>
+                  <span className="text-sm text-muted-foreground whitespace-nowrap">{t("Sort by")}:</span>
                   <Select value={sortBy} onValueChange={(value) => {
                     setSortBy(value);
                     const params = {
@@ -188,7 +188,7 @@ export default function CareerPage() {
                 </div>
                 <div className="flex flex-col space-y-2 sm:flex-row sm:items-center sm:space-y-0 sm:space-x-2">
                   <div className="relative">
-                    <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+                    <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
                       placeholder={t("Search for jobs")}
                       value={searchTerm}
@@ -203,16 +203,16 @@ export default function CareerPage() {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8">
               {/* Filters Sidebar */}
               <div className="lg:col-span-3">
-                <div className="bg-white rounded-lg shadow-sm border p-4 lg:p-6">
+                <div className="bg-card rounded-lg shadow-sm border p-4 lg:p-6">
                   <div className="flex items-center gap-2 mb-4 lg:mb-6">
                     <Filter className="h-5 w-5 text-blue-500" />
-                    <h3 className="text-base lg:text-lg font-semibold text-gray-900">{t("Filter Jobs")}</h3>
+                    <h3 className="text-base lg:text-lg font-semibold text-foreground">{t("Filter Jobs")}</h3>
                   </div>
 
                   <div className="space-y-6">
                     {/* Location Filter */}
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-3">
+                      <label className="block text-sm font-medium text-foreground mb-3">
                         {t("Location")}
                       </label>
                       <Select value={locationFilter} onValueChange={setLocationFilter}>
@@ -230,7 +230,7 @@ export default function CareerPage() {
 
                     {/* Salary Range */}
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-3">
+                      <label className="block text-sm font-medium text-foreground mb-3">
                         {t("Salary Range")}
                       </label>
                       <Select value={salaryFilter} onValueChange={setSalaryFilter}>
@@ -249,7 +249,7 @@ export default function CareerPage() {
 
                     {/* Job Type */}
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-3">
+                      <label className="block text-sm font-medium text-foreground mb-3">
                         {t("Job Type")}
                       </label>
                       <div className="space-y-2">
@@ -257,11 +257,11 @@ export default function CareerPage() {
                           <label key={jobType.id} className="flex items-center">
                             <input
                               type="checkbox"
-                              className="rounded border-gray-300 text-blue-600 mr-2 cursor-pointer"
+                              className="rounded border-border text-blue-600 mr-2 cursor-pointer"
                               checked={typeFilter.includes(jobType.id.toString())}
                               onChange={(e) => handleJobTypeChange(jobType.id.toString(), e.target.checked)}
                             />
-                            <span className="text-sm text-gray-600">{jobType.name}</span>
+                            <span className="text-sm text-muted-foreground">{jobType.name}</span>
                           </label>
                         ))}
                       </div>
@@ -269,7 +269,7 @@ export default function CareerPage() {
 
                     {/* Vacancies */}
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-3">
+                      <label className="block text-sm font-medium text-foreground mb-3">
                         {t("Vacancies")}
                       </label>
                       <div className="space-y-2">
@@ -277,11 +277,11 @@ export default function CareerPage() {
                           <label key={range.value} className="flex items-center">
                             <input
                               type="checkbox"
-                              className="rounded border-gray-300 text-blue-600 mr-2 cursor-pointer"
+                              className="rounded border-border text-blue-600 mr-2 cursor-pointer"
                               checked={vacancyFilter.includes(range.value)}
                               onChange={(e) => handleVacancyChange(range.value, e.target.checked)}
                             />
-                            <span className="text-sm text-gray-600">{range.label}</span>
+                            <span className="text-sm text-muted-foreground">{range.label}</span>
                           </label>
                         ))}
                       </div>
@@ -308,7 +308,7 @@ export default function CareerPage() {
               <div className="lg:col-span-9">
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 lg:gap-6">
                   {paginatedJobs.map(job => (
-                    <Card key={job.id} className="hover:shadow-lg transition-shadow border border-gray-200 flex flex-col">
+                    <Card key={job.id} className="hover:shadow-lg transition-shadow border border-border flex flex-col">
                       <CardContent className="p-6 flex flex-col h-full">
                         {/* Vacancies Badge and Location */}
                         <div className="flex items-start justify-between mb-3">
@@ -325,7 +325,7 @@ export default function CareerPage() {
                           </div>
                         </div>
 
-                        <h3 className="text-lg font-bold text-gray-900 mb-3 line-clamp-2 leading-tight">
+                        <h3 className="text-lg font-bold text-foreground mb-3 line-clamp-2 leading-tight">
                           {job.title}
                         </h3>
 
@@ -340,19 +340,19 @@ export default function CareerPage() {
 
                         {/* Job Details */}
                         <div className="space-y-1 mb-4">
-                          <div className="flex items-center gap-2 text-xs text-gray-600">
+                          <div className="flex items-center gap-2 text-xs text-muted-foreground">
                             <Building className="h-3 w-3" />
                             <span>{job.branch?.name || 'General'}</span>
                           </div>
-                          <div className="flex items-center gap-2 text-xs text-gray-600">
+                          <div className="flex items-center gap-2 text-xs text-muted-foreground">
                             <MapPin className="h-3 w-3" />
                             <span>{job.location?.name || 'Remote'}</span>
                           </div>
-                          <div className="flex items-center gap-2 text-xs text-gray-600">
+                          <div className="flex items-center gap-2 text-xs text-muted-foreground">
                             <Clock className="h-3 w-3" />
                             <span>{job.job_type?.name || 'Full-time'}</span>
                           </div>
-                          <div className="flex items-center gap-2 text-sm text-gray-700 font-medium font-mono">
+                          <div className="flex items-center gap-2 text-sm text-foreground font-medium font-mono">
                             <span>💰</span>
                             <span>
                               {job.min_salary && job.max_salary
@@ -421,8 +421,8 @@ export default function CareerPage() {
                     <div className="text-gray-300 mb-6">
                       <Search className="h-20 w-20 mx-auto" />
                     </div>
-                    <h3 className="text-2xl font-bold text-gray-900 mb-3">{t("No jobs found")}</h3>
-                    <p className="text-gray-600 text-lg">
+                    <h3 className="text-2xl font-bold text-foreground mb-3">{t("No jobs found")}</h3>
+                    <p className="text-muted-foreground text-lg">
                       {t("Try adjusting your search criteria or check back later for new opportunities.")}
                     </p>
                   </div>

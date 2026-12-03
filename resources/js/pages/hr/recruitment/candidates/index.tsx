@@ -274,7 +274,7 @@ export default function Candidates() {
       case 'Offer': return 'bg-orange-50 text-orange-700 ring-orange-600/20';
       case 'Hired': return 'bg-green-50 text-green-700 ring-green-600/20';
       case 'Rejected': return 'bg-red-50 text-red-700 ring-red-600/10';
-      default: return 'bg-gray-50 text-gray-600 ring-gray-500/10';
+      default: return 'bg-surface-2 text-muted-foreground ring-gray-500/10';
     }
   };
 
@@ -302,7 +302,7 @@ export default function Candidates() {
       render: (_, row) => (
         <div>
           <div className="font-medium">{row.job?.title || '-'}</div>
-          <div className="text-xs text-gray-500">{row.job?.job_code || ''}</div>
+          <div className="text-xs text-muted-foreground">{row.job?.job_code || ''}</div>
         </div>
       )
     },
@@ -336,7 +336,7 @@ export default function Candidates() {
       render: (value) => (
         <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${value
           ? 'bg-green-50 text-green-700 ring-green-600/20'
-          : 'bg-gray-50 text-gray-600 ring-gray-500/10'
+          : 'bg-surface-2 text-muted-foreground ring-gray-500/10'
           }`}>
           {value ? t('Yes') : t('No')}
         </span>
@@ -465,7 +465,7 @@ export default function Candidates() {
       breadcrumbs={breadcrumbs}
       noPadding
     >
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
+      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -501,7 +501,7 @@ export default function Candidates() {
         />
       </div>
 
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden">
+      <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden">
         <CrudTable
           columns={columns}
           actions={actions}

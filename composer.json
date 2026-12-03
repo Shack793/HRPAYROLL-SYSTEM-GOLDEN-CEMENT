@@ -16,6 +16,7 @@
         "cashfree/cashfree-pg": "^5.0",
         "coingate/coingate-php": "^4.1",
         "fedapay/fedapay-php": "^0.4.7",
+        "firebase/php-jwt": "^7.2",
         "inertiajs/inertia-laravel": "^2.0",
         "iyzico/iyzipay-php": "^2.0",
         "lab404/laravel-impersonate": "^1.7",
@@ -104,6 +105,9 @@
         "allow-plugins": {
             "pestphp/pest-plugin": true,
             "php-http/discovery": true
+        },
+        "platform": {
+            "php": "8.3.0"
         }
     },
     "minimum-stability": "stable",

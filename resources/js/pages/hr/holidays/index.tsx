@@ -307,22 +307,22 @@ export default function Holidays() {
       render: (_, row) => {
         if (row.end_date && row.start_date !== row.end_date) {
           return (<>
-                <div className="flex items-left gap-2 whitespace-nowrap overflow-hidden text-ellipsis text-gray-500">
+                <div className="flex items-left gap-2 whitespace-nowrap overflow-hidden text-ellipsis text-muted-foreground">
                     {row.start_date && <Calendar className="h-4 w-4" />}
                     <span>{window.appSettings?.formatDateTimeSimple(row.start_date, false) || '-'}</span>
                 </div>
-                <div className="text-xs text-gray-500">to</div>
-                <div className="flex items-left gap-2 whitespace-nowrap overflow-hidden text-ellipsis text-gray-500">
+                <div className="text-xs text-muted-foreground">to</div>
+                <div className="flex items-left gap-2 whitespace-nowrap overflow-hidden text-ellipsis text-muted-foreground">
                     {row.end_date && <Calendar className="h-4 w-4" />}
                     <span>{window.appSettings?.formatDateTimeSimple(row.end_date, false) || '-'}</span>
                 </div>
-                <div className="text-xs text-gray-500">
+                <div className="text-xs text-muted-foreground">
                     ({differenceInDays(new Date(row.end_date), new Date(row.start_date)) + 1} days)
                 </div>
             </>
           );
         }
-        return <div className="flex items-left gap-2 whitespace-nowrap overflow-hidden text-ellipsis text-gray-500">
+        return <div className="flex items-left gap-2 whitespace-nowrap overflow-hidden text-ellipsis text-muted-foreground">
             {row.start_date && <Calendar className="h-4 w-4" />}
             <span>{window.appSettings?.formatDateTimeSimple(row.start_date, false) || '-'}</span>
         </div>;
@@ -339,7 +339,7 @@ export default function Holidays() {
           'regional': 'bg-amber-50 text-amber-700 ring-amber-600/20'
         };
 
-        const categoryClass = categoryClasses[value] || 'bg-gray-50 text-gray-700 ring-gray-600/20';
+        const categoryClass = categoryClasses[value] || 'bg-surface-2 text-foreground ring-gray-600/20';
 
         return (
           <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${categoryClass}`}>
@@ -443,7 +443,7 @@ export default function Holidays() {
       noPadding
     >
       {/* Search and filters section */}
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
+      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -498,7 +498,7 @@ export default function Holidays() {
       </div>
 
       {/* Content section */}
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden">
+      <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden">
         <CrudTable
           columns={columns}
           actions={actions}

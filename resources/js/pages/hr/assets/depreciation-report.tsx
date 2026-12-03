@@ -175,12 +175,12 @@ export default function DepreciationReport() {
           <img
             src={row.image_url}
             alt={row.name}
-            className="h-9 w-9 cursor-pointer rounded-full object-cover ring-2 ring-gray-100 dark:ring-gray-800"
+            className="h-9 w-9 cursor-pointer rounded-full object-cover ring-2 ring-border dark:ring-border"
             onClick={() => window.open(row.image_url, '_blank')}
           />
           <div>
-            <div className="font-medium text-gray-900 dark:text-gray-100">{row.name}</div>
-            <div className="text-xs text-gray-500">{row.asset_type?.name || '-'}</div>
+            <div className="font-medium text-foreground dark:text-foreground">{row.name}</div>
+            <div className="text-xs text-muted-foreground">{row.asset_type?.name || '-'}</div>
           </div>
         </div>
       ),
@@ -248,12 +248,12 @@ export default function DepreciationReport() {
     >
     {/* Summary Cards */}
     <div className="mb-4 grid grid-cols-1 gap-4 md:grid-cols-3">
-      <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+      <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
         <div className="absolute top-0 right-0 w-24 h-24 bg-blue-50 dark:bg-blue-900/20 rounded-bl-full" />
         <div className="relative flex items-start justify-between">
           <div>
-            <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Total Purchase Value')}</p>
-            <p className="text-2xl font-bold font-mono text-gray-900 dark:text-white">{window.appSettings?.formatCurrency(totalPurchaseValue || 0)}</p>
+            <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Total Purchase Value')}</p>
+            <p className="text-2xl font-bold font-mono text-foreground dark:text-white">{window.appSettings?.formatCurrency(totalPurchaseValue || 0)}</p>
             <div className="flex items-center gap-1.5 mt-2">
               <span className="text-xs text-blue-600 dark:text-blue-400 font-medium">{t('Original cost of all assets')}</span>
             </div>
@@ -263,12 +263,12 @@ export default function DepreciationReport() {
           </div>
         </div>
       </div>
-      <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+      <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
         <div className="absolute top-0 right-0 w-24 h-24 bg-green-50 dark:bg-green-900/20 rounded-bl-full" />
         <div className="relative flex items-start justify-between">
           <div>
-            <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Total Current Value')}</p>
-            <p className="text-2xl font-bold font-mono text-gray-900 dark:text-white">{window.appSettings?.formatCurrency(totalCurrentValue || 0)}</p>
+            <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Total Current Value')}</p>
+            <p className="text-2xl font-bold font-mono text-foreground dark:text-white">{window.appSettings?.formatCurrency(totalCurrentValue || 0)}</p>
             <div className="flex items-center gap-1.5 mt-2">
               <span className="text-xs text-green-600 dark:text-green-400 font-medium">{totalPurchaseValue > 0 ? Math.round((totalCurrentValue / totalPurchaseValue) * 100) : 0}% {t('of purchase value')}</span>
             </div>
@@ -278,11 +278,11 @@ export default function DepreciationReport() {
           </div>
         </div>
       </div>
-      <div className="relative bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+      <div className="relative bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-5 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
         <div className="absolute top-0 right-0 w-24 h-24 bg-red-50 dark:bg-red-900/20 rounded-bl-full" />
         <div className="relative flex items-start justify-between">
           <div>
-            <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{t('Total Depreciation')}</p>
+            <p className="text-sm font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('Total Depreciation')}</p>
             <p className="text-2xl font-bold font-mono text-red-600 dark:text-red-400">{window.appSettings?.formatCurrency(totalDepreciation || 0)}</p>
             <div className="flex items-center gap-1.5 mt-2">
               <span className="text-xs text-red-600 dark:text-red-400 font-medium">{totalPurchaseValue > 0 ? Math.round((totalDepreciation / totalPurchaseValue) * 100) : 0}% {t('of purchase value')}</span>
@@ -296,7 +296,7 @@ export default function DepreciationReport() {
     </div>
 
       {/* Filters section - hidden when printing */}
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border print:hidden">
+      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border print:hidden">
         <SearchAndFilterBar
           searchTerm=""
           onSearchChange={() => {}}
@@ -335,9 +335,9 @@ export default function DepreciationReport() {
       </div>
 
       {/* Report Table */}
-      <Card className="border-0 shadow-sm ring-1 ring-gray-200 dark:ring-gray-800 print:shadow-none print:ring-0">
-        <CardHeader className="bg-gray-50/50 pb-3 dark:bg-gray-800/50 print:bg-transparent print:p-2">
-          <CardTitle className="text-base font-semibold text-gray-900 dark:text-gray-100">{t('Asset Depreciation Details')}</CardTitle>
+      <Card className="border-0 shadow-sm ring-1 ring-border dark:ring-border print:shadow-none print:ring-0">
+        <CardHeader className="bg-surface-2/50 pb-3 dark:bg-muted/50 print:bg-transparent print:p-2">
+          <CardTitle className="text-base font-semibold text-foreground dark:text-foreground">{t('Asset Depreciation Details')}</CardTitle>
         </CardHeader>
         <CardContent className="p-0">
           <div className="overflow-visible">

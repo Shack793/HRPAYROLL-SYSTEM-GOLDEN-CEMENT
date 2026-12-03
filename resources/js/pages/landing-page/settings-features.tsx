@@ -30,15 +30,15 @@ export default function FeaturesSection({ data, setData, errors, handleInputChan
   };
   return (
     <div className="space-y-6">
-      <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-6 shadow-sm">
+      <div className="bg-card dark:bg-muted rounded-xl border border-border dark:border-border p-6 shadow-sm">
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-3">
             <div className="p-2 bg-blue-100 dark:bg-blue-900 rounded-lg">
               <Layout className="h-5 w-5 text-blue-600 dark:text-blue-400" />
             </div>
             <div>
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">{t("Features Layout")}</h3>
-              <p className="text-sm text-gray-500 dark:text-gray-400">{t("Configure features section layout and columns")}</p>
+              <h3 className="text-lg font-semibold text-foreground dark:text-foreground">{t("Features Layout")}</h3>
+              <p className="text-sm text-muted-foreground dark:text-muted-foreground">{t("Configure features section layout and columns")}</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -58,7 +58,7 @@ export default function FeaturesSection({ data, setData, errors, handleInputChan
               name="features_layout"
               value={getSectionData('features').layout || 'grid'}
               onChange={(e) => updateSectionData('features', { layout: e.target.value })}
-              className="w-full p-2 border border-gray-300 rounded-md cursor-pointer"
+              className="w-full p-2 border border-border rounded-md cursor-pointer"
             >
               <option value="grid" className='cursor-pointer'>Grid</option>
               <option value="list" className='cursor-pointer'>List</option>
@@ -74,7 +74,7 @@ export default function FeaturesSection({ data, setData, errors, handleInputChan
               name="features_columns"
               value={getSectionData('features').columns || 3}
               onChange={(e) => updateSectionData('features', { columns: parseInt(e.target.value) })}
-              className="w-full p-2 border border-gray-300 rounded-md cursor-pointer"
+              className="w-full p-2 border border-border rounded-md cursor-pointer"
             >
               <option value="1" className='cursor-pointer'>1 Column</option>
               <option value="2" className='cursor-pointer'>2 Columns</option>
@@ -85,14 +85,14 @@ export default function FeaturesSection({ data, setData, errors, handleInputChan
         </div>
       </div>
 
-      <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+      <div className="bg-card rounded-xl border border-border p-6 shadow-sm">
         <div className="flex items-center gap-3 mb-6">
           <div className="p-2 bg-green-100 rounded-lg">
             <Type className="h-5 w-5 text-green-600" />
           </div>
           <div>
-            <h3 className="text-lg font-semibold text-gray-900">{t("Features Content")}</h3>
-            <p className="text-sm text-gray-500">{t("Features section title and description")}</p>
+            <h3 className="text-lg font-semibold text-foreground">{t("Features Content")}</h3>
+            <p className="text-sm text-muted-foreground">{t("Features section title and description")}</p>
           </div>
         </div>
 
@@ -140,14 +140,14 @@ export default function FeaturesSection({ data, setData, errors, handleInputChan
         </div>
       </div>
 
-      <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+      <div className="bg-card rounded-xl border border-border p-6 shadow-sm">
         <div className="flex items-center gap-3 mb-6">
           <div className="p-2 bg-purple-100 rounded-lg">
             <Palette className="h-5 w-5 text-purple-600" />
           </div>
           <div>
-            <h3 className="text-lg font-semibold text-gray-900">{t("Features Style")}</h3>
-            <p className="text-sm text-gray-500">{t("Background colors and section image")}</p>
+            <h3 className="text-lg font-semibold text-foreground">{t("Features Style")}</h3>
+            <p className="text-sm text-muted-foreground">{t("Background colors and section image")}</p>
           </div>
         </div>
 
@@ -184,22 +184,22 @@ export default function FeaturesSection({ data, setData, errors, handleInputChan
         </div>
       </div>
 
-      <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+      <div className="bg-card rounded-xl border border-border p-6 shadow-sm">
         <div className="flex items-center gap-3 mb-6">
           <div className="p-2 bg-orange-100 rounded-lg">
             <Star className="h-5 w-5 text-orange-600" />
           </div>
           <div>
-            <h3 className="text-lg font-semibold text-gray-900">{t("Feature Boxes")}</h3>
-            <p className="text-sm text-gray-500">{t("Individual feature items with icons")}</p>
+            <h3 className="text-lg font-semibold text-foreground">{t("Feature Boxes")}</h3>
+            <p className="text-sm text-muted-foreground">{t("Individual feature items with icons")}</p>
           </div>
         </div>
 
         <div className="space-y-4">
           {(getSectionData('features').features_list || []).map((feature, index) => (
-            <div key={index} className="bg-gray-50 border border-gray-200 rounded-xl p-5">
+            <div key={index} className="bg-surface-2 border border-border rounded-xl p-5">
               <div className="flex items-center justify-between mb-4">
-                <h4 className="font-semibold text-gray-900 flex items-center gap-2">
+                <h4 className="font-semibold text-foreground flex items-center gap-2">
                   <span className="w-6 h-6 bg-orange-100 text-orange-600 rounded-full flex items-center justify-center text-xs font-bold">{index + 1}</span>
                   {t("Feature")} {index + 1}
                 </h4>
@@ -207,7 +207,7 @@ export default function FeaturesSection({ data, setData, errors, handleInputChan
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="text-gray-500"
+                  className="text-muted-foreground"
                   onClick={() => {
                     const newFeatures = (getSectionData('features').features_list || []).filter((_, i) => i !== index);
                     updateSectionData('features', { features_list: newFeatures });
@@ -242,7 +242,7 @@ export default function FeaturesSection({ data, setData, errors, handleInputChan
                       newFeatures[index] = { ...newFeatures[index], icon: e.target.value };
                       updateSectionData('features', { features_list: newFeatures });
                     }}
-                    className="w-full p-2 border border-gray-300 rounded-md cursor-pointer"
+                    className="w-full p-2 border border-border rounded-md cursor-pointer"
                   >
                     <option value="qr-code" className='cursor-pointer'>QR Code</option>
                     <option value="smartphone" className='cursor-pointer'>Smartphone</option>

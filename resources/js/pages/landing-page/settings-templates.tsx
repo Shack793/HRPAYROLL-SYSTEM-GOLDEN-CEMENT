@@ -94,15 +94,15 @@ export default function TemplatesSection({
 
   return (
     <div className="space-y-6">
-      <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+      <div className="bg-card rounded-xl border border-border p-6 shadow-sm">
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-3">
             <div className="p-2 bg-blue-100 rounded-lg">
               <Type className="h-5 w-5 text-blue-600" />
             </div>
             <div>
-              <h3 className="text-lg font-semibold text-gray-900">{t('Templates Section Content')}</h3>
-              <p className="text-sm text-gray-500">{t('Section title and description')}</p>
+              <h3 className="text-lg font-semibold text-foreground">{t('Templates Section Content')}</h3>
+              <p className="text-sm text-muted-foreground">{t('Section title and description')}</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -143,7 +143,7 @@ export default function TemplatesSection({
                 id="templates_layout"
                 value={getSectionData('templates').layout || 'grid'}
                 onChange={(e) => updateSectionData('templates', { layout: e.target.value })}
-                className="w-full p-2 border border-gray-300 rounded-md cursor-pointer"
+                className="w-full p-2 border border-border rounded-md cursor-pointer"
               >
                 <option value="grid" className='cursor-pointer'>Grid</option>
                 <option value="carousel" className='cursor-pointer'>Carousel</option>
@@ -157,7 +157,7 @@ export default function TemplatesSection({
                 id="templates_columns"
                 value={getSectionData('templates').columns || 3}
                 onChange={(e) => updateSectionData('templates', { columns: parseInt(e.target.value) })}
-                className="w-full p-2 border border-gray-300 rounded-md cursor-pointer"
+                className="w-full p-2 border border-border rounded-md cursor-pointer"
               >
                 <option value={1} className='cursor-pointer'>1 Column</option>
                 <option value={2} className='cursor-pointer'>2 Columns</option>
@@ -187,15 +187,15 @@ export default function TemplatesSection({
         </div>
       </div>
 
-      <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+      <div className="bg-card rounded-xl border border-border p-6 shadow-sm">
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-3">
             <div className="p-2 bg-purple-100 rounded-lg">
               <Image className="h-5 w-5 text-purple-600" />
             </div>
             <div>
-              <h3 className="text-lg font-semibold text-gray-900">{t('Template Selection')}</h3>
-              <p className="text-sm text-gray-500">{t('Select templates to display in this section')}</p>
+              <h3 className="text-lg font-semibold text-foreground">{t('Template Selection')}</h3>
+              <p className="text-sm text-muted-foreground">{t('Select templates to display in this section')}</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -222,7 +222,7 @@ export default function TemplatesSection({
           </div>
 
           <div className="relative mb-4">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
               placeholder={t("Search templates...")}
               value={searchQuery}
@@ -287,7 +287,7 @@ export default function TemplatesSection({
           <h4 className="font-medium mb-3">{t('Selected Templates')}</h4>
           <div className="space-y-2">
             {!Array.isArray(getSectionData('templates').templates_list) || getSectionData('templates').templates_list.length === 0 ? (
-              <p className="text-sm text-gray-500">{t('No templates selected. Click on templates above to select them.')}</p>
+              <p className="text-sm text-muted-foreground">{t('No templates selected. Click on templates above to select them.')}</p>
             ) : (
               <div className="grid grid-cols-1 gap-2">
                 {(Array.isArray(getSectionData('templates').templates_list) ? getSectionData('templates').templates_list : [])
@@ -308,14 +308,14 @@ export default function TemplatesSection({
         </div>
       </div>
 
-      <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+      <div className="bg-card rounded-xl border border-border p-6 shadow-sm">
         <div className="flex items-center gap-3 mb-6">
           <div className="p-2 bg-green-100 rounded-lg">
             <Type className="h-5 w-5 text-green-600" />
           </div>
           <div>
-            <h3 className="text-lg font-semibold text-gray-900">{t('Call to Action')}</h3>
-            <p className="text-sm text-gray-500">{t('Add a call-to-action button to view all templates')}</p>
+            <h3 className="text-lg font-semibold text-foreground">{t('Call to Action')}</h3>
+            <p className="text-sm text-muted-foreground">{t('Add a call-to-action button to view all templates')}</p>
           </div>
         </div>
 

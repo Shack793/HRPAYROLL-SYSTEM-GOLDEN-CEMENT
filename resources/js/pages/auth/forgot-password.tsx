@@ -38,7 +38,7 @@ export default function ForgotPassword({ status }: { status?: string }) {
         >
             <form className="space-y-5" onSubmit={submit}>
                 <div className="mb-4">
-                    <Label htmlFor="email" required className="block text-sm font-medium text-gray-900">{t("Email address")}</Label>
+                    <Label htmlFor="email" required className="block text-sm font-medium text-foreground">{t("Email address")}</Label>
                     <Input
                         id="email"
                         type="email"
@@ -49,7 +49,7 @@ export default function ForgotPassword({ status }: { status?: string }) {
                         value={data.email}
                         onChange={(e) => setData('email', e.target.value)}
                         placeholder="Enter your email"
-                        className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none transition-colors placeholder-gray-400 mt-2"
+                        className="w-full px-3 py-2 border border-border rounded-md text-sm focus:outline-none transition-colors placeholder-muted-foreground mt-2"
                         onFocus={(e) => e.target.style.borderColor = primaryColor}
                         onBlur={(e) => e.target.style.borderColor = 'rgb(209 213 219)'}
                     />
@@ -73,7 +73,7 @@ export default function ForgotPassword({ status }: { status?: string }) {
                 </button>
 
                 <div className="text-center">
-                    <p className="text-sm text-gray-500">
+                    <p className="text-sm text-muted-foreground">
                         {t("Remember your password?")}{' '}
                         <TextLink 
                             href={route('login')} 

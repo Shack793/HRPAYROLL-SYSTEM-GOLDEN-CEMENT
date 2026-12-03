@@ -19,14 +19,14 @@ export default function View({ category }: ViewIndicatorCategoryProps) {
             <div className="px-6 py-4 pb-6 space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <LayoutGrid className="h-4 w-4" />
                             {t('Category Name')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{category.name || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{category.name || '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Lock className="h-4 w-4" />
                             {t('Status')}
                         </label>
@@ -39,11 +39,11 @@ export default function View({ category }: ViewIndicatorCategoryProps) {
                 </div>
                 {category.description && (
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Description')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{category.description}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{category.description}</p>
                     </div>
                 )}
             </div>

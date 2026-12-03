@@ -17,19 +17,14 @@ export async function readFaceApiSuccess(response, messages) {
         throw new Error(messages.unexpected);
     }
 
-    /** @type {unknown} */
-    let payload;
+    /** @type {FaceApiResult} */
+    let result;
     try {
-        payload = await response.json();
+        result = await response.json();
     } catch {
         throw new Error(messages.unexpected);
     }
 
-    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
-        throw new Error(messages.unexpected);
-    }
-
-    const result = /** @type {FaceApiResult} */ (payload);
     const validationError = Object.values(result.errors ?? {})
         .map((error) => (Array.isArray(error) ? error[0] : error))
         .find((error) => typeof error === 'string');

@@ -258,7 +258,7 @@ export default function TrainingSessions() {
       render: (_, row) => (
         <div>
           <div className="font-medium">{row.name || row.training_program?.name || '-'}</div>
-          <div className="text-xs text-gray-500">{row.training_program?.name || '-'}</div>
+          <div className="text-xs text-muted-foreground">{row.training_program?.name || '-'}</div>
         </div>
       )
     },
@@ -320,7 +320,7 @@ export default function TrainingSessions() {
                 <Tooltip key={trainer.id}>
                   <TooltipTrigger asChild>
                     <div
-                      className="relative w-8 h-8 rounded-full overflow-hidden border-2 border-white dark:border-gray-800 flex-shrink-0 cursor-pointer"
+                      className="relative w-8 h-8 rounded-full overflow-hidden border-2 border-white dark:border-border flex-shrink-0 cursor-pointer"
                       style={{ marginLeft: index === 0 ? 0 : '-8px', zIndex: trainers.length - index }}
                     >
                       {trainer.avatar ? (
@@ -347,7 +347,7 @@ export default function TrainingSessions() {
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <div
-                      className="relative w-8 h-8 rounded-full border-2 border-white dark:border-gray-800 bg-gray-100 dark:bg-gray-700 flex items-center justify-center text-[10px] font-semibold text-gray-600 dark:text-gray-300 flex-shrink-0 cursor-pointer"
+                      className="relative w-8 h-8 rounded-full border-2 border-white dark:border-border bg-muted dark:bg-muted flex items-center justify-center text-[10px] font-semibold text-muted-foreground dark:text-foreground flex-shrink-0 cursor-pointer"
                       style={{ marginLeft: '-8px', zIndex: 0 }}
                     >
                       +{remaining.length}
@@ -431,7 +431,7 @@ export default function TrainingSessions() {
       noPadding
     >
       {/* Search and filters section */}
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
+      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -472,7 +472,7 @@ export default function TrainingSessions() {
       </div>
 
       {/* Content section */}
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden">
+      <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden">
         <CrudTable
           columns={columns}
           actions={actions}

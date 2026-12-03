@@ -136,7 +136,7 @@ export default function AnnouncementShow() {
         'IT updates': 'bg-indigo-50 text-indigo-700 ring-indigo-600/20',
     };
 
-    const categoryClass = categoryClasses[announcement.category] || 'bg-gray-50 text-gray-700 ring-gray-600/20';
+    const categoryClass = categoryClasses[announcement.category] || 'bg-surface-2 text-foreground ring-gray-600/20';
 
     return (
         <PageTemplate title={t('Announcement Details')} description={t('View the full details and recipients of this announcement.')} url={`/hr/announcements/${announcement.id}`} actions={pageActions} breadcrumbs={breadcrumbs}>
@@ -145,8 +145,8 @@ export default function AnnouncementShow() {
                 <CardHeader>
                     <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
-                            <CardTitle className="text-xl font-semibold text-gray-900 dark:text-gray-100">{announcement.title}</CardTitle>
-                            <CardDescription className="mt-2 text-sm text-gray-600 dark:text-gray-400">{announcement.description}</CardDescription>
+                            <CardTitle className="text-xl font-semibold text-foreground dark:text-foreground">{announcement.title}</CardTitle>
+                            <CardDescription className="mt-2 text-sm text-muted-foreground dark:text-muted-foreground">{announcement.description}</CardDescription>
                         </div>
                         <div className="flex flex-wrap gap-2">
                             <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${categoryClass}`}>
@@ -164,9 +164,9 @@ export default function AnnouncementShow() {
                             )}
                         </div>
                     </div>
-                    <div className="mt-4 flex flex-wrap gap-4 text-xs text-gray-600 dark:text-gray-400">
+                    <div className="mt-4 flex flex-wrap gap-4 text-xs text-muted-foreground dark:text-muted-foreground">
                         <div>
-                            <span className="font-semibold text-gray-700 dark:text-gray-300">{t('Start Date')}:</span>{' '}
+                            <span className="font-semibold text-foreground dark:text-foreground">{t('Start Date')}:</span>{' '}
                             <span className="ml-1">
                                 {announcement.start_date
                                     ? window.appSettings?.formatDateTimeSimple(announcement.start_date, false) ||
@@ -176,7 +176,7 @@ export default function AnnouncementShow() {
                         </div>
                         {announcement.end_date && (
                             <div>
-                                <span className="font-semibold text-gray-700 dark:text-gray-300">{t('End Date')}:</span>{' '}
+                                <span className="font-semibold text-foreground dark:text-foreground">{t('End Date')}:</span>{' '}
                                 <span className="ml-1">
                                     {announcement.end_date
                                         ? window.appSettings?.formatDateTimeSimple(announcement.end_date, false) ||
@@ -186,7 +186,7 @@ export default function AnnouncementShow() {
                             </div>
                         )}
                         <div>
-                            <span className="font-semibold text-gray-700 dark:text-gray-300">{t('Audience')}:</span>{' '}
+                            <span className="font-semibold text-foreground dark:text-foreground">{t('Audience')}:</span>{' '}
                             <span className="ml-1">{announcement.is_company_wide ? t('Company-wide') : t('Targeted')}</span>
                         </div>
                     </div>
@@ -212,13 +212,13 @@ export default function AnnouncementShow() {
             {!announcement.is_company_wide && (announcement.departments.length > 0 || announcement.branches.length > 0) && (
                 <Card className="mb-6">
                     <CardHeader>
-                        <CardTitle className="text-lg font-semibold text-gray-900 dark:text-gray-100">{t('Target Audience')}</CardTitle>
+                        <CardTitle className="text-lg font-semibold text-foreground dark:text-foreground">{t('Target Audience')}</CardTitle>
                     </CardHeader>
                     <CardContent>
                         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                             {announcement.departments.length > 0 && (
                                 <div>
-                                    <h3 className="mb-3 text-sm font-semibold text-gray-900 dark:text-gray-100">{t('Departments')}</h3>
+                                    <h3 className="mb-3 text-sm font-semibold text-foreground dark:text-foreground">{t('Departments')}</h3>
                                     <div className="flex flex-wrap gap-2">
                                         {announcement.departments.map((dept: any) => (
                                             <Badge key={dept.id} variant="outline" className="text-xs">
@@ -231,7 +231,7 @@ export default function AnnouncementShow() {
 
                             {announcement.branches.length > 0 && (
                                 <div>
-                                    <h3 className="mb-3 text-sm font-semibold text-gray-900 dark:text-gray-100">{t('Branches')}</h3>
+                                    <h3 className="mb-3 text-sm font-semibold text-foreground dark:text-foreground">{t('Branches')}</h3>
                                     <div className="flex flex-wrap gap-2">
                                         {announcement.branches.map((branch: any) => (
                                             <Badge key={branch.id} variant="outline" className="text-xs">
@@ -250,12 +250,12 @@ export default function AnnouncementShow() {
             {hasPermission(permissions, 'view-announcements') && (
                 <Card>
                     <CardHeader>
-                        <CardTitle className="text-lg font-semibold text-gray-900 dark:text-gray-100">{t('Engagement Statistics')}</CardTitle>
+                        <CardTitle className="text-lg font-semibold text-foreground dark:text-foreground">{t('Engagement Statistics')}</CardTitle>
                     </CardHeader>
                     <CardContent>
                         <div className="space-y-6">
                             <div>
-                                <div className="mb-2 flex justify-between text-sm text-gray-700 dark:text-gray-300">
+                                <div className="mb-2 flex justify-between text-sm text-foreground dark:text-foreground">
                                     <span className="font-medium">{t('Views')}</span>
                                     <span className="font-semibold">
                                         {viewCount} / {totalEmployees} ({viewPercentage}%)

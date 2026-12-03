@@ -114,10 +114,10 @@ export function ColumnMappingModal({
           <h3 className="text-base font-semibold mb-3">{t('Column Mapping & Preview')}</h3>
           <div className="border rounded-lg overflow-x-auto">
             <table className="w-full">
-              <thead className="bg-gray-50 border-b sticky top-0">
+              <thead className="bg-surface-2 border-b sticky top-0">
                 <tr>
                   {databaseFields.map((field) => (
-                    <th key={field.key} className="px-4 py-3 text-left font-medium text-gray-700 min-w-[180px]">
+                    <th key={field.key} className="px-4 py-3 text-left font-medium text-foreground min-w-[180px]">
                       <div className="space-y-2">
                         <div className="text-sm font-semibold">
                           {field.key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
@@ -140,7 +140,7 @@ export function ColumnMappingModal({
                             });
                           }}
                         >
-                          <SelectTrigger className="h-9 text-sm w-full bg-white">
+                          <SelectTrigger className="h-9 text-sm w-full bg-card">
                             <SelectValue placeholder={t('Select...')} />
                           </SelectTrigger>
                           <SelectContent position="popper" className="z-[9999]">
@@ -162,11 +162,11 @@ export function ColumnMappingModal({
               </thead>
               <tbody>
                 {previewData.map((row, idx) => (
-                  <tr key={idx} className="border-b hover:bg-gray-50">
+                  <tr key={idx} className="border-b hover:bg-surface-2">
                     {databaseFields.map(field => (
-                      <td key={field.key} className="px-4 py-3 text-gray-700 text-sm">
+                      <td key={field.key} className="px-4 py-3 text-foreground text-sm">
                         <div className="truncate max-w-[200px]" title={mapping[field.key] ? row[mapping[field.key]] : ''}>
-                          {mapping[field.key] ? (row[mapping[field.key]] || <span className="text-gray-400 italic text-xs">empty</span>) : <span className="text-gray-400">-</span>}
+                          {mapping[field.key] ? (row[mapping[field.key]] || <span className="text-muted-foreground italic text-xs">empty</span>) : <span className="text-muted-foreground">-</span>}
                         </div>
                       </td>
                     ))}
@@ -175,7 +175,7 @@ export function ColumnMappingModal({
               </tbody>
             </table>
           </div>
-          <p className="text-sm text-gray-500 mt-3">{t('Showing all {{count}} rows', { count: previewData.length })}</p>
+          <p className="text-sm text-muted-foreground mt-3">{t('Showing all {{count}} rows', { count: previewData.length })}</p>
         </div>
 
         <DialogFooter>

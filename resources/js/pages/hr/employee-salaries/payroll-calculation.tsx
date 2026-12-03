@@ -61,7 +61,7 @@ export default function PayrollCalculation() {
   }];
 
   const attendanceCards = [
-    { label: t('Working Days'), value: attendanceSummary.total_working_days || 0, bg: 'bg-gray-100 dark:bg-gray-800', text: 'text-gray-800 dark:text-gray-100' },
+    { label: t('Working Days'), value: attendanceSummary.total_working_days || 0, bg: 'bg-muted dark:bg-muted', text: 'text-foreground dark:text-foreground' },
     { label: t('Full Present'), value: attendanceSummary.full_present_days || 0, bg: 'bg-green-100 dark:bg-green-900/30', text: 'text-green-700 dark:text-green-400' },
     { label: t('Half Days'), value: attendanceSummary.half_days || 0, bg: 'bg-yellow-100 dark:bg-yellow-900/30', text: 'text-yellow-700 dark:text-yellow-400' },
     { label: t('Holidays'), value: attendanceSummary.holiday_days || 0, bg: 'bg-purple-100 dark:bg-purple-900/30', text: 'text-purple-700 dark:text-purple-400' },
@@ -85,7 +85,7 @@ export default function PayrollCalculation() {
     };
     return (
       <div className="flex flex-wrap items-center gap-1">
-        <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${map[record.status] || 'bg-gray-50 text-gray-700 ring-gray-600/20'}`}>
+        <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${map[record.status] || 'bg-surface-2 text-foreground ring-gray-600/20'}`}>
           {label[record.status] || record.status}
         </span>
         {record.status === 'on_leave' && record.leave_type_name && (
@@ -123,8 +123,8 @@ export default function PayrollCalculation() {
                   <Calculator className="h-6 w-6 text-primary" />
                 </div>
                 <div>
-                  <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100">{employeeSalary.employee.name}</h2>
-                  <p className="text-sm text-gray-500 dark:text-gray-400">
+                  <h2 className="text-lg font-bold text-foreground dark:text-foreground">{employeeSalary.employee.name}</h2>
+                  <p className="text-sm text-muted-foreground dark:text-muted-foreground">
                     {currentMonth ? new Date(currentMonth).toLocaleDateString('en-US', { year: 'numeric', month: 'long' }) : '-'}
                   </p>
                 </div>
@@ -153,11 +153,11 @@ export default function PayrollCalculation() {
             <CardContent className="p-5">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wide">{t('Basic Salary')}</p>
-                  <p className="text-2xl font-bold text-gray-900 dark:text-gray-100 mt-1">{window.appSettings?.formatCurrency(employeeSalary.basic_salary || 0)}</p>
+                  <p className="text-xs font-medium text-muted-foreground dark:text-muted-foreground tracking-wide">{t('Basic Salary')}</p>
+                  <p className="text-2xl font-bold text-foreground dark:text-foreground mt-1">{window.appSettings?.formatCurrency(employeeSalary.basic_salary || 0)}</p>
                 </div>
-                <div className="p-2 bg-gray-100 dark:bg-gray-800 rounded-lg">
-                  <DollarSign className="h-5 w-5 text-gray-500 dark:text-gray-400" />
+                <div className="p-2 bg-muted dark:bg-muted rounded-lg">
+                  <DollarSign className="h-5 w-5 text-muted-foreground dark:text-muted-foreground" />
                 </div>
               </div>
             </CardContent>
@@ -195,7 +195,7 @@ export default function PayrollCalculation() {
           <Card>
             <CardContent className="flex items-center justify-center py-12">
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mr-3" />
-              <span className="text-gray-500 dark:text-gray-400">{t('Loading payroll data...')}</span>
+              <span className="text-muted-foreground dark:text-muted-foreground">{t('Loading payroll data...')}</span>
             </CardContent>
           </Card>
         )}
@@ -206,7 +206,7 @@ export default function PayrollCalculation() {
             <Card>
               <CardHeader className="pb-3">
                 <CardTitle className="text-base flex items-center gap-2">
-                  <Clock className="h-4 w-4 text-gray-500 dark:text-gray-400" />
+                  <Clock className="h-4 w-4 text-muted-foreground dark:text-muted-foreground" />
                   {t('Attendance Summary')}
                 </CardTitle>
               </CardHeader>
@@ -215,24 +215,24 @@ export default function PayrollCalculation() {
                   {attendanceCards.map((item) => (
                     <div key={item.label} className={`${item.bg} rounded-lg p-3 text-center`}>
                       <p className={`text-2xl font-bold ${item.text}`}>{item.value}</p>
-                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{item.label}</p>
+                      <p className="text-xs text-muted-foreground dark:text-muted-foreground mt-1">{item.label}</p>
                     </div>
                   ))}
                 </div>
-                <div className="mt-3 px-3 py-2 bg-gray-50 dark:bg-gray-800 rounded-lg text-xs text-gray-500 dark:text-gray-400 flex flex-wrap gap-x-4 gap-y-1">
+                <div className="mt-3 px-3 py-2 bg-surface-2 dark:bg-muted rounded-lg text-xs text-muted-foreground dark:text-muted-foreground flex flex-wrap gap-x-4 gap-y-1">
                   <span>
-                    <span className="font-medium text-gray-700 dark:text-gray-300">{t('Present Days')}:</span>{' '}
+                    <span className="font-medium text-foreground dark:text-foreground">{t('Present Days')}:</span>{' '}
                     Full Present + Holidays + Paid Leave + (Half Days × 0.5) ={' '}
-                    <span className="font-bold text-gray-800 dark:text-gray-200">{attendanceSummary.present_days || 0}</span>
+                    <span className="font-bold text-foreground dark:text-foreground">{attendanceSummary.present_days || 0}</span>
                   </span>
                   <span className="text-gray-300 dark:text-gray-600">|</span>
                   <span>
-                    <span className="font-medium text-gray-700 dark:text-gray-300">{t('LOP Days')}:</span>{' '}
+                    <span className="font-medium text-foreground dark:text-foreground">{t('LOP Days')}:</span>{' '}
                     <span className="font-bold text-red-600 dark:text-red-400">{payrollCalculation.lop_days || 0}</span>
                   </span>
                   <span className="text-gray-300 dark:text-gray-600">|</span>
                   <span>
-                    <span className="font-medium text-gray-700 dark:text-gray-300">{t('Unpaid Leave')}:</span>{' '}
+                    <span className="font-medium text-foreground dark:text-foreground">{t('Unpaid Leave')}:</span>{' '}
                     <span className="font-bold text-orange-600 dark:text-orange-400">{attendanceSummary.unpaid_leave_days || 0} {t('days')}</span>
                   </span>
                 </div>
@@ -251,13 +251,13 @@ export default function PayrollCalculation() {
                 <CardContent>
                   <div className="space-y-2">
                     {Object.entries(salaryBreakdown.earnings || {}).map(([name, amount]: [string, any]) => (
-                      <div key={name} className="flex justify-between items-center py-1.5 border-b border-gray-100 dark:border-gray-800 last:border-0">
-                        <span className="text-sm text-gray-600 dark:text-gray-400">{name}</span>
+                      <div key={name} className="flex justify-between items-center py-1.5 border-b border-border dark:border-border last:border-0">
+                        <span className="text-sm text-muted-foreground dark:text-muted-foreground">{name}</span>
                         <span className="text-sm font-mono font-medium text-green-600 dark:text-green-400">{window.appSettings?.formatCurrency(amount)}</span>
                       </div>
                     ))}
                     <div className="flex justify-between items-center pt-2 border-t-2 border-green-200 dark:border-green-800">
-                      <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">{t('Total Earnings')}</span>
+                      <span className="text-sm font-semibold text-foreground dark:text-foreground">{t('Total Earnings')}</span>
                       <span className="text-sm font-mono font-bold text-green-700 dark:text-green-400">{window.appSettings?.formatCurrency(payrollCalculation.total_earnings || 0)}</span>
                     </div>
                   </div>
@@ -274,17 +274,17 @@ export default function PayrollCalculation() {
                 <CardContent>
                   <div className="space-y-2">
                     {Object.keys(salaryBreakdown.deductions || {}).length === 0 ? (
-                      <p className="text-sm text-gray-400 dark:text-gray-500 text-center py-4">{t('No component deductions')}</p>
+                      <p className="text-sm text-muted-foreground dark:text-muted-foreground text-center py-4">{t('No component deductions')}</p>
                     ) : (
                       Object.entries(salaryBreakdown.deductions || {}).map(([name, amount]: [string, any]) => (
-                        <div key={name} className="flex justify-between items-center py-1.5 border-b border-gray-100 dark:border-gray-800 last:border-0">
-                          <span className="text-sm text-gray-600 dark:text-gray-400">{name}</span>
+                        <div key={name} className="flex justify-between items-center py-1.5 border-b border-border dark:border-border last:border-0">
+                          <span className="text-sm text-muted-foreground dark:text-muted-foreground">{name}</span>
                           <span className="text-sm font-mono font-medium text-red-600 dark:text-red-400">{window.appSettings?.formatCurrency(amount)}</span>
                         </div>
                       ))
                     )}
                     <div className="flex justify-between items-center pt-2 border-t-2 border-red-200 dark:border-red-800">
-                      <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">{t('Total Deductions')}</span>
+                      <span className="text-sm font-semibold text-foreground dark:text-foreground">{t('Total Deductions')}</span>
                       <span className="text-sm font-mono font-bold text-red-700 dark:text-red-400">{window.appSettings?.formatCurrency(payrollCalculation.total_deductions || 0)}</span>
                     </div>
                   </div>
@@ -310,59 +310,59 @@ export default function PayrollCalculation() {
 
                 <div className="space-y-1.5">
                   {/* Earnings */}
-                  <div className="flex justify-between items-center px-3 py-2 bg-gray-50 dark:bg-gray-800 rounded-lg">
-                    <span className="text-sm text-gray-600 dark:text-gray-400">{t('Basic Salary')}</span>
-                    <span className="text-sm font-mono font-medium text-gray-900 dark:text-gray-100">{window.appSettings?.formatCurrency(employeeSalary.basic_salary || 0)}</span>
+                  <div className="flex justify-between items-center px-3 py-2 bg-surface-2 dark:bg-muted rounded-lg">
+                    <span className="text-sm text-muted-foreground dark:text-muted-foreground">{t('Basic Salary')}</span>
+                    <span className="text-sm font-mono font-medium text-foreground dark:text-foreground">{window.appSettings?.formatCurrency(employeeSalary.basic_salary || 0)}</span>
                   </div>
-                  <div className="flex justify-between items-center px-3 py-2 bg-gray-50 dark:bg-gray-800 rounded-lg">
-                    <span className="text-sm text-gray-600 dark:text-gray-400">{t('Component Earnings')}</span>
+                  <div className="flex justify-between items-center px-3 py-2 bg-surface-2 dark:bg-muted rounded-lg">
+                    <span className="text-sm text-muted-foreground dark:text-muted-foreground">{t('Component Earnings')}</span>
                     <span className="text-sm font-mono font-medium text-green-600 dark:text-green-400">+ {window.appSettings?.formatCurrency(payrollCalculation.component_earnings || 0)}</span>
                   </div>
-                  <div className="flex justify-between items-center px-3 py-2.5 border-t-2 border-gray-200 dark:border-gray-700 mt-1">
-                    <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">{t('Total Earnings')}</span>
-                    <span className="text-sm font-mono font-bold text-gray-900 dark:text-gray-100">{window.appSettings?.formatCurrency(payrollCalculation.total_earnings || 0)}</span>
+                  <div className="flex justify-between items-center px-3 py-2.5 border-t-2 border-border dark:border-border mt-1">
+                    <span className="text-sm font-semibold text-foreground dark:text-foreground">{t('Total Earnings')}</span>
+                    <span className="text-sm font-mono font-bold text-foreground dark:text-foreground">{window.appSettings?.formatCurrency(payrollCalculation.total_earnings || 0)}</span>
                   </div>
 
                   <div className="py-1" />
 
                   {/* Deductions */}
-                  <div className="flex justify-between items-center px-3 py-2 bg-gray-50 dark:bg-gray-800 rounded-lg">
+                  <div className="flex justify-between items-center px-3 py-2 bg-surface-2 dark:bg-muted rounded-lg">
                     <div className="flex items-center gap-2">
-                      <span className="text-sm text-gray-600 dark:text-gray-400">{t('LOP Deduction')}</span>
-                      <span className="text-xs text-gray-400 dark:text-gray-500">({payrollCalculation.lop_days || 0} days × {window.appSettings?.formatCurrency(payrollCalculation.per_day_salary || 0)}/day)</span>
+                      <span className="text-sm text-muted-foreground dark:text-muted-foreground">{t('LOP Deduction')}</span>
+                      <span className="text-xs text-muted-foreground dark:text-muted-foreground">({payrollCalculation.lop_days || 0} days × {window.appSettings?.formatCurrency(payrollCalculation.per_day_salary || 0)}/day)</span>
                     </div>
                     <span className="text-sm font-mono font-medium text-red-600 dark:text-red-400">− {window.appSettings?.formatCurrency(payrollCalculation.lop_deduction || 0)}</span>
                   </div>
-                  <div className="flex justify-between items-center px-3 py-2 bg-gray-50 dark:bg-gray-800 rounded-lg">
+                  <div className="flex justify-between items-center px-3 py-2 bg-surface-2 dark:bg-muted rounded-lg">
                     <div className="flex items-center gap-2">
-                      <span className="text-sm text-gray-600 dark:text-gray-400">{t('Unpaid Leave Deduction')}</span>
-                      <span className="text-xs text-gray-400 dark:text-gray-500">({attendanceSummary.unpaid_leave_days || 0} days)</span>
+                      <span className="text-sm text-muted-foreground dark:text-muted-foreground">{t('Unpaid Leave Deduction')}</span>
+                      <span className="text-xs text-muted-foreground dark:text-muted-foreground">({attendanceSummary.unpaid_leave_days || 0} days)</span>
                     </div>
                     <span className="text-sm font-mono font-medium text-red-600 dark:text-red-400">− {window.appSettings?.formatCurrency(payrollCalculation.unpaid_leave_deduction || 0)}</span>
                   </div>
-                  <div className="flex justify-between items-center px-3 py-2 bg-gray-50 dark:bg-gray-800 rounded-lg">
-                    <span className="text-sm text-gray-600 dark:text-gray-400">{t('Overtime Amount')}</span>
+                  <div className="flex justify-between items-center px-3 py-2 bg-surface-2 dark:bg-muted rounded-lg">
+                    <span className="text-sm text-muted-foreground dark:text-muted-foreground">{t('Overtime Amount')}</span>
                     <span className="text-sm font-mono font-medium text-green-600 dark:text-green-400">+ {window.appSettings?.formatCurrency(payrollCalculation.overtime_amount || 0)}</span>
                   </div>
-                  <div className="flex justify-between items-center px-3 py-2.5 border-t-2 border-gray-200 dark:border-gray-700 mt-1">
-                    <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">{t('Gross Pay')}</span>
-                    <span className="text-sm font-mono font-bold text-gray-900 dark:text-gray-100">{window.appSettings?.formatCurrency(payrollCalculation.gross_pay || 0)}</span>
+                  <div className="flex justify-between items-center px-3 py-2.5 border-t-2 border-border dark:border-border mt-1">
+                    <span className="text-sm font-semibold text-foreground dark:text-foreground">{t('Gross Pay')}</span>
+                    <span className="text-sm font-mono font-bold text-foreground dark:text-foreground">{window.appSettings?.formatCurrency(payrollCalculation.gross_pay || 0)}</span>
                   </div>
 
                   <div className="py-1" />
 
-                  <div className="flex justify-between items-center px-3 py-2 bg-gray-50 dark:bg-gray-800 rounded-lg">
+                  <div className="flex justify-between items-center px-3 py-2 bg-surface-2 dark:bg-muted rounded-lg">
                     <div className="flex items-center gap-2">
-                      <span className="text-sm text-gray-600 dark:text-gray-400">{t('Component Deductions')}</span>
-                      <span className="text-xs text-gray-400 dark:text-gray-500">(Tax, PF etc.)</span>
+                      <span className="text-sm text-muted-foreground dark:text-muted-foreground">{t('Component Deductions')}</span>
+                      <span className="text-xs text-muted-foreground dark:text-muted-foreground">(Tax, PF etc.)</span>
                     </div>
                     <span className="text-sm font-mono font-medium text-red-600 dark:text-red-400">− {window.appSettings?.formatCurrency(payrollCalculation.total_deductions || 0)}</span>
                   </div>
 
                   {/* Net Salary */}
                   <div className="flex justify-between items-center px-3 py-3 border-t-2 border-gray-900 dark:border-gray-100 mt-1">
-                    <span className="text-base font-bold text-gray-900 dark:text-gray-100">{t('Net Salary (Take Home)')}</span>
-                    <span className="text-base font-mono font-bold text-gray-900 dark:text-gray-100">{window.appSettings?.formatCurrency(payrollCalculation.net_salary || 0)}</span>
+                    <span className="text-base font-bold text-foreground dark:text-foreground">{t('Net Salary (Take Home)')}</span>
+                    <span className="text-base font-mono font-bold text-foreground dark:text-foreground">{window.appSettings?.formatCurrency(payrollCalculation.net_salary || 0)}</span>
                   </div>
                 </div>
               </CardContent>
@@ -372,29 +372,29 @@ export default function PayrollCalculation() {
             <Card>
               <CardHeader className="pb-3">
                 <CardTitle className="text-base flex items-center gap-2">
-                  <Users className="h-4 w-4 text-gray-500 dark:text-gray-400" />
+                  <Users className="h-4 w-4 text-muted-foreground dark:text-muted-foreground" />
                   {t('Daily Attendance Records')}
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-0">
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
-                    <thead className="bg-gray-50 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
+                    <thead className="bg-surface-2 dark:bg-muted border-b border-border dark:border-border">
                       <tr>
                         {[t('Date'), t('Clock In'), t('Clock Out'), t('Total Hours'), t('Overtime'), t('Status')].map((h) => (
-                          <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 tracking-wider">{h}</th>
+                          <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground dark:text-muted-foreground tracking-wider">{h}</th>
                         ))}
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
+                    <tbody className="divide-y divide-border dark:divide-border">
                       {attendanceRecords.length > 0 ? attendanceRecords.map((record: any, i: number) => (
-                        <tr key={i} className="hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors">
-                          <td className="px-4 py-3 text-gray-900 dark:text-white whitespace-nowrap">
+                        <tr key={i} className="hover:bg-surface-2 dark:hover:bg-muted/50 transition-colors">
+                          <td className="px-4 py-3 text-foreground dark:text-white whitespace-nowrap">
                             {window.appSettings?.formatDateTimeSimple(record.date, false) || new Date(record.date).toLocaleDateString()}
                           </td>
                           <td className="px-4 py-3 font-mono text-sm text-green-600 dark:text-green-400 whitespace-nowrap">{record.clock_in || '—'}</td>
                           <td className="px-4 py-3 font-mono text-sm text-red-600 dark:text-red-400 whitespace-nowrap">{record.clock_out || '—'}</td>
-                          <td className="px-4 py-3 font-mono text-sm text-gray-700 dark:text-gray-300 whitespace-nowrap">
+                          <td className="px-4 py-3 font-mono text-sm text-foreground dark:text-foreground whitespace-nowrap">
                             {record.total_hours ? `${Number(record.total_hours).toFixed(2)}h` : '—'}
                           </td>
                           <td className="px-4 py-3 font-mono text-sm text-orange-600 dark:text-orange-400 whitespace-nowrap">
@@ -404,7 +404,7 @@ export default function PayrollCalculation() {
                         </tr>
                       )) : (
                         <tr>
-                          <td colSpan={6} className="px-4 py-10 text-center text-sm text-gray-400 dark:text-gray-500">
+                          <td colSpan={6} className="px-4 py-10 text-center text-sm text-muted-foreground dark:text-muted-foreground">
                             <AlertCircle className="h-5 w-5 mx-auto mb-2 opacity-50" />
                             {t('No attendance records found for this period')}
                           </td>

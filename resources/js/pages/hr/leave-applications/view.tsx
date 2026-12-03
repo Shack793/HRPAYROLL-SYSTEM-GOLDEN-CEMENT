@@ -27,14 +27,14 @@ export default function View({ leaveApplication }: ViewLeaveApplicationProps) {
             <div className="px-6 py-4 pb-6 space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <User className="h-4 w-4" />
                             {t('Employee')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{leaveApplication.employee?.name || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{leaveApplication.employee?.name || '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Tag className="h-4 w-4" />
                             {t('Leave Type')}
                         </label>
@@ -42,40 +42,40 @@ export default function View({ leaveApplication }: ViewLeaveApplicationProps) {
                             {leaveApplication.leave_type?.color && (
                                 <div className="w-3 h-3 rounded-full shrink-0" />
                             )}
-                            <p className="text-sm font-medium text-gray-900">{leaveApplication.leave_type?.name || '-'}</p>
+                            <p className="text-sm font-medium text-foreground">{leaveApplication.leave_type?.name || '-'}</p>
                         </div>
                     </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <CalendarDays className="h-4 w-4" />
                             {t('Start Date')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">
+                        <p className="mt-1 text-sm font-medium text-foreground">
                             {leaveApplication.start_date ? (window.appSettings?.formatDateTimeSimple(leaveApplication.start_date, false) || leaveApplication.start_date) : '-'}
                         </p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <CalendarDays className="h-4 w-4" />
                             {t('End Date')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">
+                        <p className="mt-1 text-sm font-medium text-foreground">
                             {leaveApplication.end_date ? (window.appSettings?.formatDateTimeSimple(leaveApplication.end_date, false) || leaveApplication.end_date) : '-'}
                         </p>
                     </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <Hash className="h-4 w-4" />
                             {t('Total Days')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900 font-mono">{leaveApplication.total_days || '-'}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground font-mono">{leaveApplication.total_days || '-'}</p>
                     </div>
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Status')}
                         </label>
@@ -89,11 +89,11 @@ export default function View({ leaveApplication }: ViewLeaveApplicationProps) {
                 {leaveApplication.attachment && (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div>
-                            <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                            <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                                 <FileText className="h-4 w-4" />
                                 {t('Attachment')}
                             </label>
-                            <a href={getImagePath(leaveApplication.attachment)} target="_blank" rel="noreferrer" className="mt-2 group block relative overflow-hidden rounded-lg border bg-gray-50 hover:border-primary transition-colors">
+                            <a href={getImagePath(leaveApplication.attachment)} target="_blank" rel="noreferrer" className="mt-2 group block relative overflow-hidden rounded-lg border bg-surface-2 hover:border-primary transition-colors">
                                 <img
                                     src={getImagePath(leaveApplication.attachment)}
                                     alt={t('Attachment')}
@@ -109,20 +109,20 @@ export default function View({ leaveApplication }: ViewLeaveApplicationProps) {
                 )}
                 {leaveApplication.reason && (
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Reason')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{leaveApplication.reason}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{leaveApplication.reason}</p>
                     </div>
                 )}
                 {leaveApplication.manager_comments && (
                     <div>
-                        <label className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                             <FileText className="h-4 w-4" />
                             {t('Manager Comments')}
                         </label>
-                        <p className="mt-1 text-sm font-medium text-gray-900">{leaveApplication.manager_comments}</p>
+                        <p className="mt-1 text-sm font-medium text-foreground">{leaveApplication.manager_comments}</p>
                     </div>
                 )}
             </div>

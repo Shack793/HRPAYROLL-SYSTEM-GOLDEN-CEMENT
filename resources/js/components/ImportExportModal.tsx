@@ -87,7 +87,7 @@ export function ImportExportModal({ isOpen, onClose, onExport, onImport }: Impor
             
             <div
               className={`border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition-colors ${
-                dragActive ? 'border-primary bg-primary/5' : 'border-gray-300 hover:border-gray-400'
+                dragActive ? 'border-primary bg-primary/5' : 'border-border hover:border-input'
               }`}
               onDragEnter={handleDrag}
               onDragLeave={handleDrag}
@@ -95,11 +95,11 @@ export function ImportExportModal({ isOpen, onClose, onExport, onImport }: Impor
               onDrop={handleDrop}
               onClick={() => document.getElementById('file-upload')?.click()}
             >
-              <Upload className="h-10 w-10 mx-auto mb-3 text-gray-400" />
-              <p className="text-sm text-gray-600 mb-1">
+              <Upload className="h-10 w-10 mx-auto mb-3 text-muted-foreground" />
+              <p className="text-sm text-muted-foreground mb-1">
                 {selectedFile ? selectedFile.name : t('Click to upload or drag and drop')}
               </p>
-              <p className="text-xs text-gray-500">{t('CSV or Excel files only')}</p>
+              <p className="text-xs text-muted-foreground">{t('CSV or Excel files only')}</p>
               <input
                 id="file-upload"
                 type="file"
@@ -110,7 +110,7 @@ export function ImportExportModal({ isOpen, onClose, onExport, onImport }: Impor
             </div>
 
             {selectedFile && (
-              <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+              <div className="flex items-center justify-between p-3 bg-surface-2 rounded-lg">
                 <span className="text-sm truncate">{selectedFile.name}</span>
                 <Button
                   variant="ghost"

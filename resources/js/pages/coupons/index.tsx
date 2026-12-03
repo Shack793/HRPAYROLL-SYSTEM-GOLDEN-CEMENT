@@ -308,7 +308,7 @@ export default function CouponsPage() {
         <div className="flex flex-col items-start">
           <button
             onClick={() => handleCopyCode(value)}
-            className="px-3 py-1.5 rounded-md bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 transition-colors font-mono text-sm cursor-pointer"
+            className="px-3 py-1.5 rounded-md bg-muted hover:bg-muted dark:bg-muted dark:hover:bg-muted transition-colors font-mono text-sm cursor-pointer"
           >
             {value}
           </button>
@@ -424,7 +424,7 @@ export default function CouponsPage() {
       noPadding
     >
       {/* Search and filters section */}
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
+      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -463,7 +463,7 @@ export default function CouponsPage() {
       </div>
 
       {/* Content section */}
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden">
+      <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden">
         <CrudTable
           columns={columns}
           actions={actions}

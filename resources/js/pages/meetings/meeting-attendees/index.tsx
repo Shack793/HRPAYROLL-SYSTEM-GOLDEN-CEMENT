@@ -14,6 +14,7 @@ import View from './view';
 import { Plus, User, Calendar, CheckCircle, XCircle, Clock, AlertCircle } from 'lucide-react';
 import { format } from 'date-fns';
 import { useInitials } from '@/hooks/use-initials';
+import AvatarImg from '@/components/avatar-img';
 
 export default function MeetingAttendees() {
   const { t } = useTranslation();
@@ -309,7 +310,7 @@ export default function MeetingAttendees() {
       case 'Declined': return 'bg-red-50 text-red-700 ring-red-600/10';
       case 'Tentative': return 'bg-yellow-50 text-yellow-800 ring-yellow-600/20';
       case 'Pending': return 'bg-orange-50 text-orange-700 ring-orange-600/20';
-      default: return 'bg-gray-50 text-gray-600 ring-gray-500/10';
+      default: return 'bg-surface-2 text-muted-foreground ring-gray-500/10';
     }
   };
 
@@ -319,7 +320,7 @@ export default function MeetingAttendees() {
       case 'Late': return 'bg-yellow-50 text-yellow-800 ring-yellow-600/20';
       case 'Left Early': return 'bg-orange-50 text-orange-700 ring-orange-600/20';
       case 'Not Attended': return 'bg-red-50 text-red-700 ring-red-600/10';
-      default: return 'bg-gray-50 text-gray-600 ring-gray-500/10';
+      default: return 'bg-surface-2 text-muted-foreground ring-gray-500/10';
     }
   };
 
@@ -341,7 +342,7 @@ export default function MeetingAttendees() {
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-white overflow-hidden shrink-0">
             {row.user?.avatar ? (
-              <img src={row.user.avatar} alt={row.user?.name} className="h-full w-full object-cover" />
+              <AvatarImg src={row.user.avatar} alt={row.user?.name} className="h-full w-full object-cover" />
             ) : (
               getInitials(row.user?.name || '')
             )}
@@ -359,7 +360,7 @@ export default function MeetingAttendees() {
       render: (_, row) => (
         <div>
           <div className="font-medium">{row.meeting?.title}</div>
-          <div className="text-xs text-gray-500 flex items-center gap-1">
+          <div className="text-xs text-muted-foreground flex items-center gap-1">
             <Calendar className="h-3 w-3" />
             {row.meeting?.meeting_date ? window.appSettings?.formatDateTimeSimple(row.meeting?.meeting_date, false) : '-'}
           </div>
@@ -484,7 +485,7 @@ export default function MeetingAttendees() {
       breadcrumbs={breadcrumbs}
       noPadding
     >
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
+      <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
         <SearchAndFilterBar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
@@ -524,7 +525,7 @@ export default function MeetingAttendees() {
         />
       </div>
 
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden">
+      <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden">
         <CrudTable
           columns={columns}
           actions={actions}

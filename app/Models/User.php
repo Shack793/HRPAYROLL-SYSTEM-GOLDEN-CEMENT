@@ -1454,6 +1454,9 @@ class User extends BaseAuthenticatable implements MustVerifyEmail
 
     private function getHRPermissions(): array
     {
+        // HR officers run day-to-day HR and own payroll end-to-end. Company
+        // administration (users, roles, settings, branding, plans) stays with
+        // the "company" role, so it is deliberately absent here.
         $payroll = [
             'manage-salary-components', 'manage-any-salary-components', 'manage-own-salary-components',
             'view-salary-components', 'create-salary-components', 'edit-salary-components', 'delete-salary-components',

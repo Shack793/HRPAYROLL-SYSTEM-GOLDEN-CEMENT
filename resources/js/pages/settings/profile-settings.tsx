@@ -31,7 +31,7 @@ const sidebarNavItems: NavItem[] = [
 
 export default function ProfileSettings({ mustVerifyEmail, status }: { mustVerifyEmail?: boolean; status?: string }) {
   const { t } = useTranslation();
-  const { auth, globalSettings } = usePage<SharedData>().props as any;
+  const { auth, globalSettings, sso } = usePage<SharedData>().props as any;
   const [activeSection, setActiveSection] = useState('profile');
 
   // Refs for each section
@@ -351,6 +351,19 @@ export default function ProfileSettings({ mustVerifyEmail, status }: { mustVerif
 
           {/* Password Section */}
           <section id="password" ref={passwordRef} className="mb-16">
+            {sso?.enabled && sso?.accountUrl ? (
+              <Card className="shadow-sm">
+                <CardHeader>
+                  <CardTitle className="text-lg font-semibold">{t("Password and account")}</CardTitle>
+                  <CardDescription>{t("Your password is shared across all Golden Cement apps and is managed in your Golden Cement account.")}</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <Button asChild>
+                    <a href={sso.accountUrl}>{t("Manage password and account")}</a>
+                  </Button>
+                </CardContent>
+              </Card>
+            ) : (
             <Card className="shadow-sm">
               <CardHeader>
                 <CardTitle className="text-lg font-semibold">{t("Update Password")}</CardTitle>
@@ -408,6 +421,7 @@ export default function ProfileSettings({ mustVerifyEmail, status }: { mustVerif
                 </form>
               </CardContent>
             </Card>
+            )}
           </section>
         </div>
       </div>

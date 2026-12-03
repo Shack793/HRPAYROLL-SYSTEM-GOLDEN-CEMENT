@@ -105,18 +105,18 @@ export function PayTabsPaymentForm({
             </div>
           </div>
 
-          <div className="border rounded-lg p-4 bg-gray-50">
+          <div className="border rounded-lg p-4 bg-surface-2">
             <div className="flex justify-between items-center mb-2">
-              <span className="text-sm font-medium text-gray-600">{t('Plan')}:</span>
-              <span className="text-sm text-gray-900">{t('Subscription Plan')}</span>
+              <span className="text-sm font-medium text-muted-foreground">{t('Plan')}:</span>
+              <span className="text-sm text-foreground">{t('Subscription Plan')}</span>
             </div>
             <div className="flex justify-between items-center mb-2">
-              <span className="text-sm font-medium text-gray-600">{t('Billing Cycle')}:</span>
-              <span className="text-sm text-gray-900 capitalize">{billingCycle}</span>
+              <span className="text-sm font-medium text-muted-foreground">{t('Billing Cycle')}:</span>
+              <span className="text-sm text-foreground capitalize">{billingCycle}</span>
             </div>
             <div className="flex justify-between items-center">
-              <span className="text-sm font-medium text-gray-600">{t('Amount')}:</span>
-              <span className="text-lg font-bold text-gray-900">{currency} {planPrice}</span>
+              <span className="text-sm font-medium text-muted-foreground">{t('Amount')}:</span>
+              <span className="text-lg font-bold text-foreground">{currency} {planPrice}</span>
             </div>
             {couponCode && (
               <div className="flex justify-between items-center mt-2 pt-2 border-t">

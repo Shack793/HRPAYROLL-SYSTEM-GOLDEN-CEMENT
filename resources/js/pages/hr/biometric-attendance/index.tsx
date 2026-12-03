@@ -12,6 +12,7 @@ import { SearchAndFilterBar } from '@/components/ui/search-and-filter-bar';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import View from './view';
+import AvatarImg from '@/components/avatar-img';
 
 export default function BiometricAttendance() {
   const { t } = useTranslation();
@@ -193,7 +194,7 @@ export default function BiometricAttendance() {
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-white overflow-hidden shrink-0">
             {row.avatar
-              ? <img src={row.avatar} alt={row.name} className="h-full w-full object-cover" />
+              ? <AvatarImg src={row.avatar} alt={row.name} className="h-full w-full object-cover" />
               : getInitials(row.name || '')}
           </div>
           <div>
@@ -228,7 +229,7 @@ export default function BiometricAttendance() {
         const clockOut = row.clock_out;
         const punches: { time: string; punch_state_display: string }[] = row.punches || [];
 
-        if (!clockIn) return <span className="text-sm text-gray-400">-</span>;
+        if (!clockIn) return <span className="text-sm text-muted-foreground">-</span>;
 
         const startMin = timeToMinutes(clockIn);
         const endMin = clockOut ? timeToMinutes(clockOut) : startMin + 1;
@@ -240,12 +241,12 @@ export default function BiometricAttendance() {
             {/* Clock In */}
             <div className="flex items-center gap-1">
               <span className="w-2 h-2 rounded-full bg-green-500 shrink-0" />
-              <span className="text-xs sm:text-sm text-gray-700 dark:text-gray-300 whitespace-nowrap">{clockIn}</span>
+              <span className="text-xs sm:text-sm text-foreground dark:text-foreground whitespace-nowrap">{clockIn}</span>
             </div>
 
             {/* Timeline */}
             <div className="relative flex items-center w-12 sm:w-24">
-              <div className="w-full h-[2px] bg-gray-300 dark:bg-gray-600 rounded-full" />
+              <div className="w-full h-[2px] bg-border dark:bg-input rounded-full" />
               {punches.map((punch, idx) => {
                 const pMin = timeToMinutes(punch.time);
                 const position = Math.min(Math.max(((pMin - startMin) / range) * 100, 0), 100);
@@ -262,20 +263,20 @@ export default function BiometricAttendance() {
             {/* Clock Out */}
             <div className="flex items-center gap-1">
               <span className="w-2 h-2 rounded-full bg-red-500 shrink-0" />
-              <span className="text-xs sm:text-sm text-gray-700 dark:text-gray-300 whitespace-nowrap">{clockOut || '-'}</span>
+              <span className="text-xs sm:text-sm text-foreground dark:text-foreground whitespace-nowrap">{clockOut || '-'}</span>
             </div>
 
             {/* Punch count badge */}
             {punches.length > 0 && (
-              <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-medium bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400">
+              <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-medium bg-muted dark:bg-muted text-muted-foreground dark:text-muted-foreground">
                 {punches.length}x
               </span>
             )}
 
             {/* Hover Tooltip — all punch entries */}
             <div className="absolute bottom-full left-0 mb-2 z-50 hidden group-hover/cell:block">
-              <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-lg shadow-xl p-3 min-w-[180px]">
-                <div className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-2 border-b border-gray-100 dark:border-gray-700 pb-1.5">
+              <div className="bg-card dark:bg-muted border border-border dark:border-border rounded-lg shadow-xl p-3 min-w-[180px]">
+                <div className="text-xs font-medium text-muted-foreground dark:text-muted-foreground mb-2 border-b border-border dark:border-border pb-1.5">
                   {t('Clock In & Out Entries')}
                 </div>
                 <div className="space-y-1.5">
@@ -289,14 +290,14 @@ export default function BiometricAttendance() {
                             {punch.punch_state_display}
                           </span>
                         </div>
-                        <span className="text-xs font-medium text-gray-700 dark:text-gray-300">{punch.time}</span>
+                        <span className="text-xs font-medium text-foreground dark:text-foreground">{punch.time}</span>
                       </div>
                     );
                   })}
                 </div>
               </div>
               {/* Arrow */}
-              <div className="w-2.5 h-2.5 bg-white dark:bg-gray-800 border-r border-b border-gray-200 dark:border-gray-600 rotate-45 -mt-1.5 ml-4" />
+              <div className="w-2.5 h-2.5 bg-card dark:bg-muted border-r border-b border-border dark:border-border rotate-45 -mt-1.5 ml-4" />
             </div>
 
           </div>
@@ -326,19 +327,19 @@ export default function BiometricAttendance() {
     >
       {/* ── Month + Week Card ── */}
       {!configurationMissing && (
-        <div className="bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm mb-4">
+        <div className="bg-card dark:bg-card rounded-lg border border-border dark:border-border shadow-sm mb-4">
 
           {/* Month navigation */}
-          <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200 dark:border-gray-700">
-            <button onClick={() => navigateMonth('prev')} className="p-1.5 rounded-md border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors cursor-pointer">
-              <ChevronLeft className="h-4 w-4 text-gray-500 dark:text-gray-400" />
+          <div className="flex items-center justify-between px-4 py-3 border-b border-border dark:border-border">
+            <button onClick={() => navigateMonth('prev')} className="p-1.5 rounded-md border border-border dark:border-border hover:bg-surface-2 dark:hover:bg-muted transition-colors cursor-pointer">
+              <ChevronLeft className="h-4 w-4 text-muted-foreground dark:text-muted-foreground" />
             </button>
             <div className="flex flex-wrap items-center justify-center gap-2">
-              <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100">{monthLabel}</h2>
+              <h2 className="text-sm font-semibold text-foreground dark:text-foreground">{monthLabel}</h2>
               {selectedDate && (
-                <span className="flex flex-wrap items-center gap-1 text-xs text-gray-400 dark:text-gray-500">
+                <span className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground dark:text-muted-foreground">
                   <span className="hidden sm:inline">{t('Showing')}:</span>
-                  <span className="font-medium text-gray-600 dark:text-gray-300">{window.appSettings.formatDateTimeSimple(selectedDate, false)}</span>
+                  <span className="font-medium text-muted-foreground dark:text-foreground">{window.appSettings.formatDateTimeSimple(selectedDate, false)}</span>
                   {biometricData?.total > 0 && (
                     <span className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-primary/10 text-primary text-[11px] font-medium">
                       {biometricData.total} {t('records')}
@@ -347,15 +348,15 @@ export default function BiometricAttendance() {
                 </span>
               )}
             </div>
-            <button onClick={() => navigateMonth('next')} className="p-1.5 rounded-md border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors cursor-pointer">
-              <ChevronRight className="h-4 w-4 text-gray-500 dark:text-gray-400" />
+            <button onClick={() => navigateMonth('next')} className="p-1.5 rounded-md border border-border dark:border-border hover:bg-surface-2 dark:hover:bg-muted transition-colors cursor-pointer">
+              <ChevronRight className="h-4 w-4 text-muted-foreground dark:text-muted-foreground" />
             </button>
           </div>
 
           {/* Week strip */}
           <div className="flex items-stretch">
-            <button onClick={() => navigateWeek('prev')} className="px-2 sm:px-3 flex items-center justify-center border-r border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors cursor-pointer shrink-0">
-              <ChevronLeft className="h-4 w-4 text-gray-500 dark:text-gray-400" />
+            <button onClick={() => navigateWeek('prev')} className="px-2 sm:px-3 flex items-center justify-center border-r border-border dark:border-border hover:bg-surface-2 dark:hover:bg-muted transition-colors cursor-pointer shrink-0">
+              <ChevronLeft className="h-4 w-4 text-muted-foreground dark:text-muted-foreground" />
             </button>
             <div className="grid grid-cols-7 flex-1 min-w-0">
               {(weekDays || []).map((day: any) => {
@@ -364,21 +365,21 @@ export default function BiometricAttendance() {
                   <button
                     key={day.date}
                     onClick={() => handleDayClick(day.date)}
-                    className={`relative flex flex-col items-center justify-center py-2 sm:py-3 cursor-pointer transition-all border-r last:border-r-0 border-gray-100 dark:border-gray-800 ${isSelected ? 'bg-primary text-white'
+                    className={`relative flex flex-col items-center justify-center py-2 sm:py-3 cursor-pointer transition-all border-r last:border-r-0 border-border dark:border-border ${isSelected ? 'bg-primary text-white'
                         : day.is_today ? 'bg-primary/10 dark:bg-primary/20 text-primary'
-                          : 'hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-600 dark:text-gray-400'
+                          : 'hover:bg-surface-2 dark:hover:bg-muted text-muted-foreground dark:text-muted-foreground'
                       }`}
                   >
                     <span className="text-[10px] sm:text-[11px] font-medium uppercase tracking-wide">{day.day_name}</span>
                     <span className={`mt-0.5 sm:mt-1 text-xs sm:text-sm font-bold w-6 h-6 sm:w-8 sm:h-8 flex items-center justify-center rounded-full ${isSelected ? 'bg-white/20 text-white' : day.is_today ? 'bg-primary text-white' : ''
                       }`}>{day.day}</span>
-                    {isSelected && <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-white" />}
+                    {isSelected && <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-card" />}
                   </button>
                 );
               })}
             </div>
-            <button onClick={() => navigateWeek('next')} className="px-2 sm:px-3 flex items-center justify-center border-l border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors cursor-pointer shrink-0">
-              <ChevronRight className="h-4 w-4 text-gray-500 dark:text-gray-400" />
+            <button onClick={() => navigateWeek('next')} className="px-2 sm:px-3 flex items-center justify-center border-l border-border dark:border-border hover:bg-surface-2 dark:hover:bg-muted transition-colors cursor-pointer shrink-0">
+              <ChevronRight className="h-4 w-4 text-muted-foreground dark:text-muted-foreground" />
             </button>
           </div>
         </div>
@@ -386,7 +387,7 @@ export default function BiometricAttendance() {
 
       {/* ── Search bar — separate card ── */}
       {!configurationMissing && (
-        <div className="bg-white dark:bg-gray-900 rounded-lg shadow mb-4 border">
+        <div className="bg-card dark:bg-card rounded-lg shadow mb-4 border">
           <SearchAndFilterBar
             searchTerm={searchTerm}
             onSearchChange={setSearchTerm}
@@ -416,13 +417,13 @@ export default function BiometricAttendance() {
       )}
 
       {/* ── Table card ── */}
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow overflow-hidden">
+      <div className="bg-card dark:bg-card rounded-lg shadow overflow-hidden">
         {configurationMissing ? (
           <div className="px-6 py-12 text-center">
             <div className="max-w-md mx-auto">
-              <h3 className="text-lg font-medium text-gray-900 dark:text-gray-100 mb-2">{t('Configuration Required')}</h3>
-              <p className="text-gray-600 dark:text-gray-400 mb-6">{t('Please configure ZKTeco API settings to fetch biometric attendance data.')}</p>
-              <div className="space-y-2 text-sm text-gray-500 dark:text-gray-400">
+              <h3 className="text-lg font-medium text-foreground dark:text-foreground mb-2">{t('Configuration Required')}</h3>
+              <p className="text-muted-foreground dark:text-muted-foreground mb-6">{t('Please configure ZKTeco API settings to fetch biometric attendance data.')}</p>
+              <div className="space-y-2 text-sm text-muted-foreground dark:text-muted-foreground">
                 <p>{t('Required settings:')}</p>
                 <ul className="list-disc list-inside space-y-1">
                   <li>{t('ZKTeco API URL')}</li>

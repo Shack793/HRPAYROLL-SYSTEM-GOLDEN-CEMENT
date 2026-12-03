@@ -21,11 +21,11 @@ export default function View({ employee, entries }: ViewProps) {
                         <DialogTitle className="text-xl font-semibold">
                             {t('Punch Details')} — {employee?.name}
                             {employee?.code && (
-                                <span className="text-base font-normal text-gray-500 ml-1">({employee.code})</span>
+                                <span className="text-base font-normal text-muted-foreground ml-1">({employee.code})</span>
                             )}
                         </DialogTitle>
                         {employee?.date && (
-                            <p className="text-sm text-gray-500 mt-0.5">
+                            <p className="text-sm text-muted-foreground mt-0.5">
                                 {window.appSettings.formatDateTimeSimple(employee.date, false)}
                             </p>
                         )}
@@ -35,27 +35,27 @@ export default function View({ employee, entries }: ViewProps) {
             <div className="px-6 py-4 pb-6">
                 <div className="max-h-96 overflow-y-auto rounded-md border">
                     <table className="w-full text-sm">
-                        <thead className="sticky top-0 bg-gray-50 dark:bg-gray-800">
+                        <thead className="sticky top-0 bg-surface-2 dark:bg-muted">
                             <tr className="border-b">
-                                <th className="text-left px-3 py-2 text-xs font-bold text-gray-700 tracking-wider">{t('Time')}</th>
-                                <th className="text-left px-3 py-2 text-xs font-bold text-gray-700 tracking-wider">{t('Status')}</th>
-                                <th className="text-left px-3 py-2 text-xs font-bold text-gray-700 tracking-wider">{t('Verify Type')}</th>
-                                <th className="text-left px-3 py-2 text-xs font-bold text-gray-700 tracking-wider">{t('Terminal')}</th>
+                                <th className="text-left px-3 py-2 text-xs font-bold text-foreground tracking-wider">{t('Time')}</th>
+                                <th className="text-left px-3 py-2 text-xs font-bold text-foreground tracking-wider">{t('Status')}</th>
+                                <th className="text-left px-3 py-2 text-xs font-bold text-foreground tracking-wider">{t('Verify Type')}</th>
+                                <th className="text-left px-3 py-2 text-xs font-bold text-foreground tracking-wider">{t('Terminal')}</th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
+                        <tbody className="divide-y divide-border dark:divide-border">
                             {entries.map((entry: any) => (
-                                <tr key={entry.id} className="hover:bg-gray-50 dark:hover:bg-gray-800/50">
-                                    <td className="px-3 py-2 font-mono text-sm font-medium text-gray-900">{entry.time}</td>
-                                    <td className="px-3 py-2 text-sm text-gray-700">{entry.punch_state_display}</td>
-                                    <td className="px-3 py-2 text-sm text-gray-700">{entry.verify_type_display}</td>
-                                    <td className="px-3 py-2 text-sm text-gray-700">{entry.terminal_alias}</td>
+                                <tr key={entry.id} className="hover:bg-surface-2 dark:hover:bg-muted/50">
+                                    <td className="px-3 py-2 font-mono text-sm font-medium text-foreground">{entry.time}</td>
+                                    <td className="px-3 py-2 text-sm text-foreground">{entry.punch_state_display}</td>
+                                    <td className="px-3 py-2 text-sm text-foreground">{entry.verify_type_display}</td>
+                                    <td className="px-3 py-2 text-sm text-foreground">{entry.terminal_alias}</td>
                                 </tr>
                             ))}
                         </tbody>
                     </table>
                     {entries.length === 0 && (
-                        <div className="text-center py-8 text-gray-500 text-sm">
+                        <div className="text-center py-8 text-muted-foreground text-sm">
                             {t('No entries found')}
                         </div>
                     )}
