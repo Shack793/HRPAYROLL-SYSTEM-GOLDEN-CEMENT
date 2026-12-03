@@ -13,8 +13,12 @@ use Inertia\Response;
 
 class PasswordResetLinkController extends Controller
 {
-    public function create(Request $request): Response
+    public function create(Request $request): Response|RedirectResponse
     {
+        if (config('services.keycloak.client_id')) {
+            return redirect()->route('portal.login');
+        }
+
         return Inertia::render('auth/forgot-password', [
             'status' => $request->session()->get('status'),
             'settings' => settings(),
@@ -23,6 +27,10 @@ class PasswordResetLinkController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        if (config('services.keycloak.client_id')) {
+            return redirect()->route('portal.login');
+        }
+
         try {
             $request->validate([
                 'email' => 'required|email',

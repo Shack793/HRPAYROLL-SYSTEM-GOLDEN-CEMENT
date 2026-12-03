@@ -19,8 +19,12 @@ class NewPasswordController extends Controller
     /**
      * Show the password reset page.
      */
-    public function create(Request $request): Response
+    public function create(Request $request): Response|RedirectResponse
     {
+        if (config('services.keycloak.client_id')) {
+            return redirect()->route('portal.login');
+        }
+
         return Inertia::render('auth/reset-password', [
             'email' => $request->email,
             'token' => $request->route('token'),
@@ -34,6 +38,10 @@ class NewPasswordController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
+        if (config('services.keycloak.client_id')) {
+            return redirect()->route('portal.login');
+        }
+
         $request->validate([
             'token' => 'required',
             'email' => 'required|email',

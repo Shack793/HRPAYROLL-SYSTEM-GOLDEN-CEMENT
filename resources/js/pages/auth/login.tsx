@@ -34,9 +34,11 @@ interface LoginProps {
     status?: string;
     canResetPassword: boolean;
     demoBusinesses?: Business[];
+    ssoOnly?: boolean;
+    ssoError?: string | null;
 }
 
-export default function Login({ status, canResetPassword, demoBusinesses = [] }: LoginProps) {
+export default function Login({ status, canResetPassword, demoBusinesses = [], ssoOnly = false, ssoError }: LoginProps) {
     const { t } = useTranslation();
     const [recaptchaToken, setRecaptchaToken] = useState<string>('');
     const [validationErrors, setValidationErrors] = useState<any>({});
@@ -99,18 +101,23 @@ export default function Login({ status, canResetPassword, demoBusinesses = [] }:
     const displayStatusType = planExpiredMessage ? 'error' : 'success';
     return (
             <AuthLayout
-                title={t("Log in to your account")}
-                description={t("Enter your credentials to access your account")}
+                title={ssoOnly ? t("Shared sign-in") : t("Log in to your account")}
+                description={ssoOnly ? t("Continue through Golden Cement SmartProSys.") : t("Enter your credentials to access your account")}
                 status={displayStatus}
                 statusType={displayStatusType}
             >
-            <a
-                href={route('sso.keycloak.redirect')}
-                className="mb-5 flex w-full items-center justify-center rounded-md border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-800 transition-colors hover:bg-gray-50"
-            >
-                {t('Continue with Golden Cement SSO')}
-            </a>
-            <form className="space-y-5" onSubmit={submit}>
+            {ssoOnly ? (
+                <div className="space-y-5">
+                    {ssoError && <p role="alert" className="text-sm text-red-600">{ssoError}</p>}
+                    <a
+                        href={route('portal.login')}
+                        className="flex w-full items-center justify-center rounded-md border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-800 transition-colors hover:bg-gray-50"
+                    >
+                        {t('Continue with Golden Cement SmartProSys')}
+                    </a>
+                </div>
+            ) : (
+                <form className="space-y-5" onSubmit={submit}>
                 <div className="mb-4">
                     <Label htmlFor="email" required className="block text-sm font-medium text-gray-900">{t("Email address")}</Label>
                     <Input
@@ -340,6 +347,7 @@ export default function Login({ status, canResetPassword, demoBusinesses = [] }:
 
 
             </form>
+            )}
         </AuthLayout>
     );
 }

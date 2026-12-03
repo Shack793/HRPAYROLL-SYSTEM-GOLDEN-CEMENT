@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\ViewErrorBag;
 use Inertia\Inertia;
 use Inertia\Response;
 use Laravel\Socialite\Facades\Socialite;
@@ -19,8 +20,15 @@ class AuthenticatedSessionController extends Controller
     /**
      * Show the login page.
      */
-    public function create(Request $request): Response
+    public function create(Request $request): Response|RedirectResponse
     {
+        $ssoOnly = (bool) config('services.keycloak.client_id');
+
+        if ($ssoOnly && ! $request->session()->has('errors')) {
+            return redirect()->route('portal.login');
+        }
+
+        $errors = $request->session()->get('errors');
         $demoBusinesses = [];
 
         if (config('app.is_demo')) {
@@ -32,6 +40,10 @@ class AuthenticatedSessionController extends Controller
             'canResetPassword' => Route::has('password.request'),
             'status' => $request->session()->get('status'),
             'settings' => settings(),
+            'ssoOnly' => $ssoOnly,
+            'ssoError' => $errors instanceof ViewErrorBag
+                ? $errors->getBag('default')->first()
+                : null,
         ]);
     }
 
@@ -40,6 +52,10 @@ class AuthenticatedSessionController extends Controller
      */
     public function store(LoginRequest $request): RedirectResponse
     {
+        if (config('services.keycloak.client_id')) {
+            return redirect()->route('portal.login');
+        }
+
         try {
             $request->authenticate();
             $request->session()->regenerate();
