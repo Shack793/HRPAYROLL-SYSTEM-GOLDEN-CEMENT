@@ -34,7 +34,7 @@ function SettingsForm() {
   return (
     <>
     <Toolbar><SearchBox value={q} onChange={setQ} placeholder="Find a setting, e.g. TIN or withholding" /></Toolbar>
-    {!groups.size ? <EmptyState title="No setting matches" description="Try another word." /> : null}
+    {!groups.size ? <EmptyState title="No setting matches" /> : null}
     <div className="grid gap-4 xl:grid-cols-2">
       {[...groups.entries()].map(([g, items]) => (
         <Card key={g} className="p-5">

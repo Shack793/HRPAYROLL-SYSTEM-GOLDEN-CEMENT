@@ -1,0 +1,94 @@
+package com.pms.finance.sales;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * Loading slips for the plant: what the gate, the weighbridge, the loading bay and the fleet need from
+ * sales. Sales stays in charge of the slip, the order and billing; the plant reports what happened to
+ * the truck. Every call runs in the caller's transaction.
+ */
+public interface LoadingApi {
+
+    /** A slip by its number (LS-2026-000123) or the token in its QR code. */
+    Optional<Slip> find(String ref);
+
+    Optional<Slip> slip(UUID slipId);
+
+    /** The slip a truck is here for: released or loading, matched on its registration. */
+    Optional<Slip> openSlipForVehicle(String vehicleReg);
+
+    /**
+     * Slips matching what someone types: part of the slip or order number, the truck, the customer or the driver. Slips
+     * still to leave come first, then those already dispatched (newest first), then cancelled ones. Nothing typed: the
+     * trucks released for loading.
+     */
+    List<Slip> search(String text, int limit);
+
+    /** May this truck come in? The same checks the gate and the weigh-in make. */
+    GateCheck gate(String ref);
+
+    /** Trucks expected on a day: slips of confirmed and loading orders not yet gone, and those that left that day. */
+    List<Slip> expected(LocalDate day);
+
+    /** The truck was weighed empty: the slip is on the weighbridge. Refused if the order isn't released or the truck doesn't match. */
+    Slip weighedIn(String ref, String vehicleReg, BigDecimal tareKg, String ticketNo, OffsetDateTime at);
+
+    /** Packing confirmed the bags on the truck. */
+    Slip loaded(String ref, BigDecimal bagsLoaded);
+
+    /** The truck was weighed loaded: within tolerance it is dispatched and billed, otherwise held for the sales manager. */
+    WeighOut weighedOut(String ref, BigDecimal grossKg, BigDecimal tareKg, String ticketNo, OffsetDateTime at);
+
+    /** A company truck booked to deliver a confirmed delivery order: named on the order's next slip without a truck. */
+    Slip assignCompanyTruck(UUID orderId, String vehicleReg, String driverName, String driverPhone);
+
+    /** The booking was cancelled: the truck comes off its slip if the slip hasn't been used. */
+    void releaseCompanyTruck(UUID slipId, String vehicleReg);
+
+    record Slip(UUID id, String slipNo, String token, UUID orderId, String orderNo, String orderStatus, String collection, UUID customerId,
+                String customerName, String customerCode, int truckSeq, String sku, String product, BigDecimal quantity, String uom,
+                BigDecimal tonnes, String status, String vehicleReg, String driverName, String driverPhone, Integer loadingPoint,
+                LocalDate scheduledDate, BigDecimal tareKg, BigDecimal grossKg, BigDecimal netKg, BigDecimal bagsLoaded,
+                String weighbridgeTicket, String holdReason, OffsetDateTime weighedInAt, OffsetDateTime loadedAt,
+                OffsetDateTime dispatchedAt, String invoiceNo) {
+
+        /** What the truck should weigh loaded, net: bags × their weight, or the bulk tonnes. */
+        public BigDecimal expectedKg() {
+            return tonnes == null ? null : tonnes.multiply(new BigDecimal("1000"));
+        }
+
+        public boolean bagged() {
+            return "BAG".equals(uom);
+        }
+    }
+
+    record GateCheck(Slip slip, boolean mayEnter, List<String> problems, Payment payment) {
+    }
+
+    /**
+     * Where the money for a slip's order stands, for the people who load the truck. A truck loads only when {@code cleared}.
+     *
+     * @param status     PAID, ON_CREDIT, NOT_PAID or ON_HOLD
+     * @param truckValue what this slip's load is worth
+     * @param needed     what the trucks still to leave are worth
+     * @param available  cleared money the order can use (deposits less other orders' holds); null on credit
+     * @param shortfall  how much more must be verified before loading; zero when cleared
+     * @param verified   payments for this order the cashier found and receipted
+     * @param awaiting   payments the distributor reported that the cashier hasn't checked yet
+     */
+    record Payment(String method, String status, boolean cleared, BigDecimal orderTotal, BigDecimal truckValue, BigDecimal needed,
+                   BigDecimal available, BigDecimal shortfall, BigDecimal verified, BigDecimal awaiting, int awaitingCount,
+                   BigDecimal creditLimit, BigDecimal creditAvailable, List<Receipt> receipts, String message) {
+    }
+
+    record Receipt(String receiptNo, BigDecimal amount, String method, LocalDate paidOn) {
+    }
+
+    record WeighOut(Slip slip, boolean held, String holdReason, String invoiceNo) {
+    }
+}

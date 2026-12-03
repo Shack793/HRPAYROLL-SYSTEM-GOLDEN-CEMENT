@@ -64,7 +64,7 @@ export function AccountView({ summary, invoices, receipts, statement, docBase, s
               {toNumber(b.overdue) > 0 ? <span className="font-medium text-bad">{money(b.overdue)} is past due. </span> : "Nothing is past due. "}
               {b.next_due ? `Next payment due ${date(b.next_due)}.` : ""} {b.open_invoices} open invoice{b.open_invoices === 1 ? "" : "s"}.
             </p>
-          ) : <p className="text-[13.5px] text-muted">Each load is paid from this balance at the weighbridge.</p>}
+          ) : null}
         </div>
         <div className="grid content-between gap-3 rounded-2xl border border-border bg-surface p-5 shadow-card">
           {account ? (

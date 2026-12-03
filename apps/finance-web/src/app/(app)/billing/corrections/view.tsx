@@ -86,7 +86,7 @@ export default function CorrectionsPage() {
         ]} />
       </div>
       <DataTable columns={columns} data={(list.data?.items ?? []).filter((r) => matchesQuery(q, r.cn_no, r.write_off_no, r.refund_no, r.customer_name, r.invoice_no, r.reason, r.requested_name, r.payee_name))} loading={list.isLoading} getRowId={(r) => r.id!}
-        empty={<EmptyState icon={<Undo2 />} title="Nothing here" description="Corrections appear here as soon as they are requested." />}
+        empty={<EmptyState icon={<Undo2 />} title="Nothing here" />}
         footer={list.data?.items.length ? <div className="text-right text-[13px]">Total <span className="font-semibold tabular">{money(list.data.items.reduce((s, r) => s + toNumber(r.total ?? r.amount), 0))}</span></div> : null} />
 
       <InvoiceFinder open={pick !== null} title={pick === "credit" ? "Credit note: which invoice?" : "Write-off: which invoice?"}

@@ -151,7 +151,8 @@ public class OrderReads {
             m.put("status", i.status());
             return m;
         }).toList();
-        return new OrderDetail(o, lines, slips, events, checks, invoices, claims(id), notices(id), actions(o, slips), truckPlans.get(id));
+        return new OrderDetail(o, lines, slips, events, checks, invoices, claims(id), notices(id), actions(o, slips), truckPlans.get(id),
+                settings.flag(SettingKey.SALES_WEIGHBRIDGE_DISPATCH));
     }
 
     List<ClaimView> claims(UUID orderId) {
@@ -191,7 +192,7 @@ public class OrderReads {
                     "CREDIT_HOLD".equals(s),
                     "DISPATCHED".equals(s),
                     orders && Set.of("DISPATCHED", "DELIVERED").contains(s),
-                    orders && Set.of("CONFIRMED", "LOADING").contains(s) && openSlips,
+                    orders && Set.of("CONFIRMED", "LOADING").contains(s) && openSlips && !"DELIVERY".equals(o.collection()),
                     false,
                     pays && Set.of("SUBMITTED", "APPROVED", "CREDIT_HOLD", "CONFIRMED", "LOADING").contains(s) && !"CREDIT".equals(o.paymentMethod()),
                     false, false, false);
@@ -207,12 +208,14 @@ public class OrderReads {
                 staff && "CREDIT_HOLD".equals(s),
                 false,
                 false,
-                staff && Set.of("CONFIRMED", "LOADING").contains(s) && openSlips,
+                staff && Set.of("CONFIRMED", "LOADING").contains(s) && openSlips && !"DELIVERY".equals(o.collection()),
                 decider && Set.of("CONFIRMED", "CREDIT_HOLD").contains(s),
                 false,
                 decider && "CREDIT".equals(o.paymentMethod()) && "CREDIT_HOLD".equals(s) && !orders.overrideAsked(o.id()),
                 staff && "CONFIRMED".equals(s) && openSlips,
-                staff && "LOADING".equals(s) && slips.stream().anyMatch(x -> Set.of("ISSUED", "WEIGHED_IN", "LOADED").contains(x.status()))
+                // With the weighbridge dispatching, each truck is marked loaded at its weigh-out: there is nothing to press.
+                staff && "LOADING".equals(s) && !settings.flag(SettingKey.SALES_WEIGHBRIDGE_DISPATCH)
+                        && slips.stream().anyMatch(x -> Set.of("ISSUED", "WEIGHED_IN", "LOADED").contains(x.status()))
                         && slips.stream().noneMatch(x -> "HELD".equals(x.status())));
     }
 

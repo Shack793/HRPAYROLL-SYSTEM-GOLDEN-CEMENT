@@ -73,5 +73,11 @@
       <p class="pms-help">${msg("pmsCantSignIn")}</p>
     </#if>
   </#if>
+  <#if client?? && client.baseUrl?has_content>
+    <a class="pms-register" href="${client.baseUrl?remove_ending('/')}/register">
+      <span class="pms-register-text"><b>${msg("pmsRegisterTitle")}</b><span>${msg("pmsRegisterBody")}</span></span>
+      <span class="pms-register-go">${msg("pmsRegisterAction")}<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+    </a>
+  </#if>
 </#if>
 </@layout.registrationLayout>

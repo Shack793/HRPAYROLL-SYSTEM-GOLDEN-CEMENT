@@ -74,7 +74,7 @@ export default function ReceiptsPage() {
       <DataTable columns={columns} data={list.data?.items} loading={list.isLoading} onRowClick={(r) => setOpen(r.id!)} getRowId={(r) => r.id!}
         page={page} pageSize={size} onPageSizeChange={(s) => { setSize(s === 25 ? null : s); setPage(0); }} total={list.data?.total} onPageChange={setPage}
         rowClassName={(r) => (r.status === "REVERSED" ? "opacity-60" : undefined)}
-        empty={<EmptyState icon={<Banknote />} title="No receipts match" description="Payments confirmed by the payments module appear here automatically." />}
+        empty={<EmptyState icon={<Banknote />} title="No receipts match" />}
         footer={list.data ? <div className="flex justify-end gap-8 text-[13px]"><span className="text-muted">{list.data.total} receipts</span><span>Received <span className="font-semibold tabular">{money(list.data.sumAmount)}</span></span></div> : null} />
       <Can any={["RECEIPTS_RECORD"]}><ReceiptDialog open={creating && can("RECEIPTS_RECORD")} onClose={() => setCreating(null)} customerId={customer} invoiceId={invoice} /></Can>
       <ReceiptSheet id={open} onClose={() => setOpen(null)} />

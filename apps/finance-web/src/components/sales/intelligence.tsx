@@ -33,7 +33,7 @@ export function Intelligence(){
  React.useEffect(()=>{if(!draftReady)return;try{if(visitNote)localStorage.setItem(draftKey,JSON.stringify({note:visitNote,customer,due:visitDue}));else localStorage.removeItem(draftKey);}catch{}},[draftReady,draftKey,visitNote,customer,visitDue]);
  const save=useAction((input:{path:string;body:unknown;method?:string})=>api(`${ROOT}${input.path}`,{method:input.method??'POST',body:input.body}),{success:'Saved',invalidate:[ROOT,'/api/v1/sales'],onSuccess:()=>setDialog(null)});
  const visit=useAction(()=>{const data=new FormData();data.append('customerId',customer);data.append('note',visitNote);if(visitDue)data.append('dueOn',visitDue);if(gps){data.append('latitude',String(gps.latitude));data.append('longitude',String(gps.longitude));}if(file)data.append('file',file);return api(`${ROOT}/visits`,{body:data});},{success:'Visit recorded',invalidate:[ROOT,'/api/v1/sales'],onSuccess:()=>{setVisitNote('');setFile(null);setGps(null);setRestored(false);try{localStorage.removeItem(draftKey);}catch{}}});
- if(query.error)return <EmptyState title="Sales intelligence is unavailable" description={query.error.message} action={<Button onClick={()=>query.refetch()}>Try again</Button>}/>;
+ if(query.error)return <EmptyState title="Sales intelligence is unavailable" action={<Button onClick={()=>query.refetch()}>Try again</Button>}/>;
  if(!query.data)return <Skeleton className="h-96"/>;
  const h=query.data;const match=(r:Row)=>JSON.stringify(r).toLowerCase().includes(search.toLowerCase());
  const target=h.targets.reduce((sum,r)=>sum+toNumber(r.tonnes),0),confirmed=toNumber(h.forecast.confirmed),gap=Math.max(0,target-confirmed);

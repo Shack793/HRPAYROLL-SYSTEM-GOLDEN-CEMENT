@@ -13,7 +13,7 @@ import { MiniTable, Section, today } from "@/components/toolbar";
 import { api, useAction, useApi } from "@/lib/api";
 import { useCan } from "@/lib/me";
 import {
-  type Decision, EVENT_LABEL, longDay, type OrderDetail as Detail, PAYMENT_LABEL, qty, shortDay, type SlipView, type Truck as TruckRow, truckCount,
+  type Decision, EVENT_LABEL, longDay, type OrderDetail as Detail, PAYMENT_LABEL, qty, shortDay, SLIP_META, type SlipView, type Truck as TruckRow, truckCount,
 } from "@/lib/sales";
 import { Checks, OrderBadge, Progress, SlipBadge } from "./bits";
 import { OrderJourney, SaveOrder } from "@/components/portal/widgets";
@@ -36,7 +36,7 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
     success: (_o, a) => a.ok, invalidate,
   });
 
-  if (q.error) return <EmptyState icon={<CircleAlert />} title="This order can't be shown" description={q.error.problem.detail ?? "It may belong to another account."} action={<Button asChild><Link href={backHref}>Back to orders</Link></Button>} />;
+  if (q.error) return <EmptyState icon={<CircleAlert />} title="This order can't be shown" action={<Button asChild><Link href={backHref}>Back to orders</Link></Button>} />;
   if (!q.data) return <div className="grid gap-4"><Skeleton className="h-28" /><Skeleton className="h-64" /><Skeleton className="h-48" /></div>;
   const { order: o, lines, slips, events, checks, invoices, claims, notices, can } = q.data;
   const portal = mode === "portal";
@@ -218,7 +218,7 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
         label="Note for the plant (optional)" action="Send for loading" placeholder="For example: both trucks are at the gate"
         onSubmit={(note) => act.mutateAsync({ path: "send-for-loading", body: { note: note || null }, ok: `${o.orderNo} sent for loading` })} />
       <LoadedDialog open={dialog === "loaded"} onClose={() => setDialog(null)} detail={q.data}
-        onSubmit={() => act.mutateAsync({ path: "mark-loaded", body: {}, ok: `${o.orderNo} loaded: on its way, and the distributor has been asked to confirm receipt` })} />
+        onSubmit={(slipId) => act.mutateAsync({ path: "mark-loaded", body: { slipId }, ok: "Truck marked as loaded and dispatched" })} />
       <RescheduleDialog open={dialog === "reschedule"} onClose={() => setDialog(null)} base={base} detail={q.data} />
       <TrucksDialog open={dialog === "trucks"} onClose={() => setDialog(null)} base={base} detail={q.data} portal={portal} />
       <ClaimDialog open={dialog === "claim"} onClose={() => setDialog(null)} detail={q.data} />
@@ -275,14 +275,21 @@ function Banners({ detail, portal, onPay, onRecheck, onReceived, onOverride, onT
   if (o.status === "CONFIRMED" && portal && !(unassigned && can.assignTrucks)) {
     out.push(box("good", <CheckCheck />, "Confirmed", "Your sales officer sends it for loading on the day. We'll tell you when it's on its way."));
   }
-  if (o.status === "LOADING" && !portal) {
+  if (o.status === "LOADING" && (detail.weighbridgeDispatch || portal)) {
+    // Loading is automatic: each truck is marked loaded, dispatched and billed at its weigh-out.
+    const trucks = slips.filter((s) => s.status !== "CANCELLED");
+    const gone = trucks.filter((s) => s.status === "DISPATCHED").length;
+    const now = trucks.filter((s) => s.status === "WEIGHED_IN" || s.status === "LOADED").length;
+    out.push(box("accent", <Factory />, gone ? `${gone} of ${trucks.length} ${trucks.length === 1 ? "truck" : "trucks"} gone` : "Loading at the plant",
+      <div className="grid gap-2">
+        <span>{now ? `${now} loading now · ` : ""}{portal ? "Each truck leaves as soon as it is weighed out." : "Loaded, dispatched and billed at each weigh-out."}</span>
+        <TruckTrack slips={trucks} />
+      </div>));
+  } else if (o.status === "LOADING" && !portal) {
     out.push(box("accent", <PackageCheck />, "Sent for loading",
       can.markLoaded ? "Mark it loaded once the trucks are loaded. They leave for delivery and are billed, and the distributor is asked to confirm receipt."
         : "The trucks are being loaded at the plant.",
       can.markLoaded ? <Button size="sm" variant="primary" onClick={onLoaded}><PackageCheck />Mark as loaded</Button> : undefined));
-  }
-  if (o.status === "LOADING" && portal) {
-    out.push(box("accent", <Factory />, "Loading at the plant", "Your order has been sent for loading. Each driver brings their loading slip to the Tsopoli gate."));
   }
   if (o.status === "DISPATCHED" && !portal) {
     out.push(box("good", <Truck />, "On the way", "Every truck has left the plant. The distributor confirms receipt when it arrives."));
@@ -300,6 +307,22 @@ function Banners({ detail, portal, onPay, onRecheck, onReceived, onOverride, onT
   }
   // Each notice is built in order above; its position is a stable key for this render.
   return out.length ? <div className="grid gap-3">{out.map((n, i) => <React.Fragment key={i}>{n}</React.Fragment>)}</div> : null;
+}
+
+/** One segment per truck: gone, loading now, held, or still to come. */
+function TruckTrack({ slips }: { slips: SlipView[] }) {
+  const tone = (st: string) => st === "DISPATCHED" ? "bg-good" : st === "HELD" ? "bg-bad" : st === "WEIGHED_IN" || st === "LOADED" ? "bg-accent truck-track-live" : "bg-ink/15";
+  return (
+    <div className="flex flex-wrap gap-1.5" role="list" aria-label="Trucks">
+      {slips.map((s) => (
+        <span key={s.id} role="listitem" title={`${s.vehicleReg ?? s.slipNo}: ${SLIP_META[s.status]?.label ?? s.status}`}
+          className="grid min-w-[92px] flex-1 gap-1 text-[11px]">
+          <span className={cn("h-1.5 rounded-full", tone(s.status))} />
+          <span className="truncate font-mono text-fg/80">{s.vehicleReg ?? s.slipNo}</span>
+        </span>
+      ))}
+    </div>
+  );
 }
 
 function SlipCard({ s, base, canRelease }: { s: SlipView; base: string; canRelease: boolean }) {
@@ -393,22 +416,24 @@ function ApproveDialog({ open, onClose, base, detail }: { open: boolean; onClose
   );
 }
 
-/** Confirms the trucks that are loaded: they leave for delivery and are billed. */
-function LoadedDialog({ open, onClose, detail, onSubmit }: { open: boolean; onClose: () => void; detail: Detail; onSubmit: () => Promise<unknown> }) {
+/** Before the weighbridge dispatches: confirms the trucks that are loaded, which leave for delivery and are billed. */
+function LoadedDialog({ open, onClose, detail, onSubmit }: { open: boolean; onClose: () => void; detail: Detail; onSubmit: (slipId: string) => Promise<unknown> }) {
+  const [selected, setSelected] = React.useState("");
+  React.useEffect(() => { if (open) setSelected(""); }, [open]);
   const [busy, setBusy] = React.useState(false);
   const trucks = detail.slips.filter((s) => ["ISSUED", "WEIGHED_IN", "LOADED"].includes(s.status));
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()} title={`Mark ${detail.order.orderNo} as loaded`}
-      description="These trucks leave for delivery and are billed, and the distributor is asked to confirm receipt."
+      description="Select the truck that has loaded. Other trucks stay available for later pickup."
       footer={<><Button variant="ghost" onClick={onClose}>Back</Button>
-        <Button variant="primary" loading={busy} onClick={async () => {
+        <Button variant="primary" disabled={!selected} loading={busy} onClick={async () => {
           setBusy(true);
-          try { await onSubmit(); onClose(); } catch { /* the toast says why */ } finally { setBusy(false); }
+          try { await onSubmit(selected); onClose(); } catch { /* the toast says why */ } finally { setBusy(false); }
         }}><PackageCheck />Mark as loaded</Button></>}>
       <ul className="grid gap-2">
         {trucks.map((s) => (
           <li key={s.id} className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-2 px-3.5 py-2.5">
-            <span><span className="block font-mono text-[14px] font-semibold text-ink">{s.vehicleReg ?? "No truck"}</span>
+            <input type="radio" name="loaded-truck" aria-label={s.vehicleReg ?? s.slipNo} checked={selected === s.id} onChange={() => setSelected(s.id)} disabled={!s.vehicleReg || s.status === "HELD"} /><span><span className="block font-mono text-[14px] font-semibold text-ink">{s.vehicleReg ?? "No truck"}</span>
               <span className="text-[12px] text-muted">{s.driverName ?? "Driver not named"} · <span className="font-mono">{s.slipNo}</span></span></span>
             <span className="text-[13px] font-medium tabular text-fg">{qty(s.quantity, s.uom)}</span>
           </li>

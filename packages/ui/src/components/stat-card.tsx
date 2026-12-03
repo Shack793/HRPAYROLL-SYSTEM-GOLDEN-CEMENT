@@ -1,7 +1,7 @@
 "use client";
 
 import NumberFlow from "@number-flow/react";
-import { ArrowDownRight, ArrowUpRight } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, ChevronRight } from "lucide-react";
 import * as React from "react";
 import { cn } from "../lib/cn";
 import { Sparkline } from "./charts";
@@ -67,17 +67,17 @@ export function StatCard({
       onClick={clickable ? () => onNavigate?.(href!) : undefined}
       role={clickable ? "link" : undefined}
       tabIndex={clickable ? 0 : undefined}
+      data-updated={glow || undefined}
       onKeyDown={clickable ? (e) => e.key === "Enter" && onNavigate?.(href!) : undefined}
       className={cn(
         "premium-stat spotlight group flex flex-col gap-2 rounded-xl border border-border bg-surface p-4 shadow-card transition-[transform,border-color] duration-200",
         clickable && "cursor-pointer hover:-translate-y-0.5 hover:border-border-strong",
-        glow && "glow-once",
         className,
       )}
     >
-      <div className="flex items-center justify-between gap-2">
+      <div className="stat-heading flex items-center justify-between gap-2">
         <span className="flex items-center gap-2 text-[13px] font-medium text-muted">
-          {icon ? <span className="grid size-6 place-items-center rounded-md bg-surface-3 text-muted [&_svg]:size-3.5">{icon}</span> : null}
+          {icon ? <span className="stat-icon grid size-8 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent [&_svg]:size-4">{icon}</span> : null}
           {label}
         </span>
         {delta !== undefined && delta !== null ? (
@@ -88,7 +88,7 @@ export function StatCard({
           </span>
         ) : null}
       </div>
-      <div className="flex items-baseline gap-1.5 text-ink">
+      <div className="stat-value flex items-baseline gap-1.5 text-ink">
         {prefix ? <span className="text-[15px] font-semibold text-muted">{prefix}</span> : null}
         <NumberFlow
           value={value}
@@ -101,10 +101,11 @@ export function StatCard({
       </div>
       {sub ? <div className="min-h-[18px] text-[12.5px] text-muted">{sub}</div> : null}
       {trend && trend.length > 1 ? (
-        <Sparkline data={trend} labels={trendLabels} format={trendFormat} className="mt-1" />
+        <Sparkline data={trend} labels={trendLabels} format={trendFormat} className="stat-chart mt-1" />
       ) : null}
       {footer}
       {deltaLabel && delta !== undefined && delta !== null ? <div className="text-[11.5px] text-faint">{deltaLabel}</div> : null}
+      {clickable ? <ChevronRight aria-hidden className="stat-open size-3.5 text-accent" /> : null}
     </div>
   );
 }

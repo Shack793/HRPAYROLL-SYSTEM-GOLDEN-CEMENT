@@ -29,12 +29,12 @@ export default function PortalTeam() {
 
   return (
     <>
-      <PageHeader title="Your team" description="People from your business who use this portal, and what each may do."
+      <PageHeader title="Your team"
         actions={owner ? <Button variant="primary" onClick={() => setInvite(true)}><UserPlus />Add someone</Button> : null} />
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
         <Card className="overflow-hidden">
           {!team.data ? <Skeleton className="m-5 h-40" /> : !team.data.people.length ? (
-            <EmptyState icon={<Users />} title="Just you so far" description={owner ? "Add your buyer, your accounts person or a store manager. Each gets their own sign-in." : "Your account owner can add people here."}
+            <EmptyState icon={<Users />} title="Just you so far"
               action={owner ? <Button variant="primary" onClick={() => setInvite(true)}><UserPlus />Add someone</Button> : undefined} />
           ) : (
             <ul className="divide-y divide-border">

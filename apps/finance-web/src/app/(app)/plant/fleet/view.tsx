@@ -42,7 +42,7 @@ export default function Fleet() {
 
   return (
     <>
-      <PageHeader eyebrow="Plant operations" title="Fleet" description="Company trucks and drivers. Trucks with lapsed papers or drivers with a lapsed licence can't be booked."
+      <PageHeader eyebrow="Plant operations" title="Fleet"
         actions={manage ? <>{tab === "drivers" ? <Button variant="primary" onClick={() => setDriver("new")}><Plus />Add a driver</Button> : <Button variant="primary" onClick={() => setTruck("new")}><Plus />Add a truck</Button>}</> : null} />
       <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
         <Tile label="Available" value={s?.available ?? "—"} tone="good" />
@@ -52,7 +52,7 @@ export default function Fleet() {
       </div>
       {s?.expiring.length ? (
         <Card className="mb-5">
-          <CardHeader title="Papers running out" description={`Within ${s.warningDays} days`} />
+          <CardHeader title="Papers running out" />
           <ul className="divide-y divide-border border-t border-border">
             {s.expiring.map((e) => (
               <li key={`${e.kind}-${e.id}-${e.document}`} className="flex flex-wrap items-center justify-between gap-2 px-5 py-2.5 text-[13px]">

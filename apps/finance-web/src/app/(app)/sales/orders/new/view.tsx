@@ -28,8 +28,7 @@ export default function NewSalesOrder() {
   };
   return (
     <>
-      <PageHeader eyebrow="Sales" title={edit ? `Change ${editing.data?.order.orderNo ?? "order"}` : "Take an order"}
-        description={edit ? "Changes go back to the sales manager for approval." : "For a distributor who phoned or met you. It goes to the sales manager like any portal order."} />
+      <PageHeader eyebrow="Sales" title={edit ? `Change ${editing.data?.order.orderNo ?? "order"}` : "Take an order"} />
       {waiting ? <Skeleton className="h-[480px]" /> : (
         <OrderForm key={`${customerId}-${edit ?? from ?? "new"}`} mode="staff" customerId={customerId} edit={editing.data ?? null} from={copying.data ?? null}
           accountType={dist.data?.customer.accountType ?? null} position={dist.data?.position ?? null}

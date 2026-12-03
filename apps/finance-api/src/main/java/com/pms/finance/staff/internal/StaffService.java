@@ -58,9 +58,7 @@ public class StaffService {
     private static final Pattern EMAIL = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
 
     private static final Map<String, String[]> ROLE_TEXT = Map.ofEntries(
-            Map.entry(Roles.WEIGHBRIDGE_SUPERVISOR, new String[] {"Weighbridge supervisor", "Reviews manual site weights and exceptions; approves material receipt adjustments through the site API."}),
-            Map.entry(Roles.WAREHOUSE_OFFICER, new String[] {"Warehouse officer", "Reads site trips and confirms material offloads through the site API; cannot change captured weights."}),
-            Map.entry(Roles.GATE_OFFICER, new String[] {"Gate officer", "Checks dispatched cement tickets and records exit documents through the gate API; cannot release held loads."}),
+            Map.entry(Roles.GATE_OFFICER, new String[] {"Gate officer", "Lets trucks in at the gate (cement trucks on their loading slip) and out once they are dispatched and their documents checked; cannot release held loads or change weights."}),
             Map.entry(Roles.FINANCE_OFFICER, new String[] {"Finance officer", "Bills deliveries, records receipts and supplier bills, prepares journals."}),
             Map.entry(Roles.CASHIER, new String[] {"Cashier", "Records distributor payments and allocates them to invoices."}),
             Map.entry(Roles.CREDIT_CONTROLLER, new String[] {"Credit controller", "Runs the credit desk and collections; decides smaller credit requests."}),

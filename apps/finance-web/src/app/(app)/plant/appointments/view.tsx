@@ -42,7 +42,7 @@ export default function Appointments() {
   ], []);
   return (
     <>
-      <PageHeader eyebrow="Plant operations" title="Truck appointments" description="Company trucks booked out for raw-material pickups and customer deliveries."
+      <PageHeader eyebrow="Plant operations" title="Truck appointments"
         actions={can("APPOINTMENTS_MANAGE") ? <Button variant="primary" onClick={() => setBook("new")}><Plus />Book a truck</Button> : null} />
       <Toolbar>
         <DateRange from={from} to={to} onChange={(f, t) => { setFrom(f || null); setTo(t || null); }} />
@@ -72,7 +72,9 @@ function AppointmentSheet({ appointment: a, onClose, onChange }: { appointment: 
   const depart = useAction(() => api(`${base}/depart`, { body: {} }), { success: "Truck has left", invalidate });
   const arrive = useAction(() => api(`${base}/arrive`, { body: {} }), { success: "Truck is back", invalidate });
   const manage = can("APPOINTMENTS_MANAGE");
-  const gate = a && a.purpose !== "RAW_MATERIAL_PICKUP";
+  // Pickups and errands are let out here; a delivery leaves on its loading slip, and a pickup comes back on its weighbridge receipt.
+  const leaves = !!a && a.purpose !== "FINISHED_PRODUCT_DELIVERY";
+  const returns = !!a && a.purpose === "OTHER";
   return (
     <Sheet open={!!a} onOpenChange={(o) => !o && onClose()} title={a ? <span className="font-mono">{a.apptNo}</span> : "Booking"}
       subtitle={a ? `${PURPOSE[a.purpose]} · ${a.vehicleReg} · ${a.driverName}` : undefined} actions={a ? <OpsBadge status={a.status} /> : null}>
@@ -91,11 +93,10 @@ function AppointmentSheet({ appointment: a, onClose, onChange }: { appointment: 
           {a.note ? <p className="text-[13px] text-fg">{a.note}</p> : null}
           {a.cancelReason ? <p className="text-[12.5px] text-muted">Cancelled {dateTime(a.cancelledAt)}: {a.cancelReason}</p> : null}
           <p className="text-[12px] text-faint">Booked by {a.createdName}, {date(a.createdAt)}</p>
-          {a.purpose === "RAW_MATERIAL_PICKUP" && a.status === "SCHEDULED" ? <p className="rounded-lg bg-surface-2 px-3 py-2 text-[12.5px] text-muted">The truck leaves through the weighbridge: weighing it empty marks it out.</p> : null}
           {manage ? (
             <div className="flex flex-wrap gap-2 border-t border-border pt-4">
-              {gate && a.status === "SCHEDULED" ? <Button variant="primary" onClick={() => setPick("depart")}>Truck has left</Button> : null}
-              {gate && a.status === "DEPARTED" ? <Button variant="primary" onClick={() => setPick("arrive")}>Truck is back</Button> : null}
+              {leaves && a.status === "SCHEDULED" ? <Button variant="primary" onClick={() => setPick("depart")}>Truck has left</Button> : null}
+              {returns && a.status === "DEPARTED" ? <Button variant="primary" onClick={() => setPick("arrive")}>Truck is back</Button> : null}
               {a.status === "SCHEDULED" ? <Button onClick={() => onChange(a)}>Change</Button> : null}
               {a.status === "SCHEDULED" ? <Button variant="ghost" className="text-bad hover:text-bad" onClick={() => setPick("cancel")}>Cancel booking</Button> : null}
             </div>

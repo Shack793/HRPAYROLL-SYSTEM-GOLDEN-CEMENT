@@ -139,7 +139,7 @@ function MonthToDate({ data }: { data: Snapshot }) {
   const month = new Date().toLocaleDateString("en-GB", { month: "long", timeZone: "Africa/Accra" });
   return (
     <Card>
-      <CardHeader title={`${month} so far`} description="Compared with the same days last month" />
+      <CardHeader title={`${month} so far`} />
       <div className="grid gap-5 px-5 pb-5">
         <div className="flex items-center gap-5 rounded-xl bg-surface-2 p-4">
           <Ring value={rate ?? 0} size={92} stroke={9} tone={rate !== null && rate >= 85 ? "good" : rate !== null && rate >= 65 ? "accent" : "warn"}>
@@ -149,7 +149,6 @@ function MonthToDate({ data }: { data: Snapshot }) {
           </Ring>
           <div>
             <p className="text-[15px] font-semibold text-ink">Collection rate</p>
-            <p className="mt-0.5 max-w-[30ch] text-[13px] text-muted">Cash and certificates received this month, against what was billed.</p>
           </div>
         </div>
         <MtdRow label="Billed" value={data.billed.mtd} change={billedChange} />
@@ -196,7 +195,7 @@ function Attention({ data }: { data: Snapshot }) {
     <Card>
       <CardHeader title="Needs attention" />
       <div className="grid gap-1 px-3 pb-3">
-        {items.length === 0 ? <p className="px-2 pb-4 text-[13.5px] text-muted">Nothing is waiting. Everything posted today is billed and matched.</p> : null}
+        {items.length === 0 ? <p className="px-2 pb-4 text-[13.5px] text-muted">Nothing is waiting.</p> : null}
         {items.map((i) => (
           <Link textOnly key={i.label} href={i.href} className="group flex items-center gap-3 rounded-lg px-2 py-2.5 hover:bg-surface-2">
             <span className={`grid size-8 place-items-center rounded-lg [&_svg]:size-4 ${tones[i.tone]}`}>{i.icon}</span>

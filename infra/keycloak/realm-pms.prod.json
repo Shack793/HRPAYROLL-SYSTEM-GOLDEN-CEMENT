@@ -354,16 +354,8 @@
         "description": "Operations viewer: reads plant operations, changes nothing"
       },
       {
-        "name": "weighbridge_supervisor",
-        "description": "Review site weighing exceptions and approve receipt adjustments"
-      },
-      {
-        "name": "warehouse_officer",
-        "description": "Confirm material offloads through the site API"
-      },
-      {
         "name": "gate_officer",
-        "description": "Record checked cement gate exits through the site API"
+        "description": "Gate officer: lets trucks in (cement trucks on their loading slip) and out once dispatched and their documents checked"
       }
     ],
     "client": {
@@ -744,7 +736,7 @@
       "serviceAccountClientId": "weighbridge-service",
       "clientRoles": {
         "finance-api": [
-          "billable-events.write",
+          "inventory.write",
           "read"
         ]
       },
@@ -787,7 +779,8 @@
         "raw_material_officer",
         "finished_goods_officer",
         "operations_supervisor",
-        "operations_viewer"
+        "operations_viewer",
+        "gate_officer"
       ]
     }
   ],

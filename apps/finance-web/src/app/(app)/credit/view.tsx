@@ -129,7 +129,7 @@ export default function CreditPage() {
               {can("CREDIT_CONTROL") ? <Button size="sm" className="mt-1 justify-self-start" onClick={() => setRelease(h)}><LockOpen />Release</Button> : null}
             </div>
           ))}
-          {!holds.data?.length ? <div className="md:col-span-2 xl:col-span-3"><EmptyState icon={<CircleCheck />} title="No one is on hold" description="Automatic holds are placed when an invoice is more than 30 days overdue." /></div> : null}
+          {!holds.data?.length ? <div className="md:col-span-2 xl:col-span-3"><EmptyState icon={<CircleCheck />} title="No one is on hold" /></div> : null}
         </div>
       ) : null}
 

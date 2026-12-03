@@ -8,6 +8,7 @@ import { type OrderView } from "@/lib/sales";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { type AccountInvoice, type AccountReceipt, type AccountStatement, type AccountSummary, AccountView } from "@/components/account-view";
 import { MiniTable } from "@/components/toolbar";
+import { DistributorExpenses } from "@/components/portal/expenses";
 import { PortalInsights } from "@/components/portal/insights";
 import { useApi } from "@/lib/api";
 
@@ -43,10 +44,11 @@ export default function PortalAccount() {
           {h:"Total",right:true,c:o=>money(o.total)},
           {h:"Status",c:o=><StatusBadge status={o.status}/>},
           {h:"Documents",c:o=><div className="flex flex-wrap items-center gap-3"><a className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium text-accent hover:underline" href={`/api/bff/api/v1/portal/orders/${o.id}/pdf`} target="_blank" rel="noopener"><FileText className="size-3.5"/>Pro-forma PDF</a><Link className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-muted hover:text-accent" href={`/portal/orders/${o.id}`}>View order<ArrowUpRight className="size-3.5"/></Link></div>},
-        ]}/></div>:<p className="text-sm text-muted">Your pro-forma invoice appears here when you submit an order.</p>}
+        ]}/></div>:<p className="text-sm text-muted">None yet.</p>}
       </Card>:null}
       <AccountView showPurchasesChart={false} summary={summary.data} invoices={invoices.data ?? []} receipts={receipts.data ?? []} statement={statement.data}
         activeTab={tab} onTabChange={setTab} docBase="/api/bff/api/v1/portal/documents/" statementPdf="/api/bff/api/v1/portal/statement.pdf" onInvoice={setOpen} />
+      <DistributorExpenses />
       <InvoiceDetail id={open} onClose={() => setOpen(null)} />
     </>
   );

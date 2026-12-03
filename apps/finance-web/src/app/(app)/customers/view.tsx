@@ -72,7 +72,7 @@ export default function CustomersPage() {
       </Toolbar>
       <DataTable columns={columns} data={rows} loading={list.isLoading} onRowClick={(c) => router.push(`/customers/${c.id}`)} getRowId={(c) => c.id!}
         page={page} pageSize={size} onPageSizeChange={(s) => { setSize(s === 25 ? null : s); setPage(0); }} total={list.data?.total} onPageChange={setPage}
-        empty={<EmptyState icon={<Users />} title="No distributors match" description="Try another search, or open a new account." />} />
+        empty={<EmptyState icon={<Users />} title="No distributors match" />} />
       <Can any={["CUSTOMERS_EDIT"]}><CustomerForm open={creating && can("CUSTOMERS_EDIT")} onClose={() => setCreating(null)} /></Can>
     </>
   );

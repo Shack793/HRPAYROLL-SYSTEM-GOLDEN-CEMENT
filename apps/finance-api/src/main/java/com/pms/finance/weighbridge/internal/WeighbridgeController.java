@@ -1,19 +1,20 @@
 package com.pms.finance.weighbridge.internal;
 
-import com.pms.finance.operations.PlantDecision;
-import com.pms.finance.weighbridge.internal.Tickets.CorrectionView;
-import com.pms.finance.weighbridge.internal.Tickets.FirstWeighing;
-import com.pms.finance.weighbridge.internal.Tickets.SecondWeighing;
+import com.pms.finance.weighbridge.internal.Tickets.ManualEntry;
+import com.pms.finance.weighbridge.internal.Tickets.Match;
+import com.pms.finance.weighbridge.internal.Tickets.Review;
 import com.pms.finance.weighbridge.internal.Tickets.TicketView;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -24,118 +25,155 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** The weighbridge screen. Weights typed here are recorded as typed and wait for the supervisor; the scale reports through the gateway API. */
-@Tag(name = "Weighbridge", description = "Raw-material tickets: weighing, offload, holds and corrections")
+/**
+ * The weighbridge screens: the live feed of tickets from the weighbridge software and Manual Entry, Manual Records
+ * with the supervisor's review, and the day's register. The software itself sends tickets through the integration API.
+ */
+@Tag(name = "Weighbridge", description = "Weighbridge tickets: from the weighbridge software and by Manual Entry")
 @RestController
 @RequestMapping("/api/v1/operations/weighbridge")
 @PreAuthorize("hasAnyAuthority('PERM_WEIGHBRIDGE_RECORD', 'PERM_RAW_MATERIALS_MANAGE', 'PERM_OPERATIONS_OVERSIGHT')")
 class WeighbridgeController {
 
     private final Tickets tickets;
+    private final Register register;
+    private final GatewayMonitor monitor;
 
-    WeighbridgeController(Tickets tickets) {
+    WeighbridgeController(Tickets tickets, Register register, GatewayMonitor monitor) {
         this.tickets = tickets;
+        this.register = register;
+        this.monitor = monitor;
     }
 
+    @Operation(summary = "Is the weighbridge software connected: the gateway's heartbeat and the latest tickets it sent")
+    @GetMapping("/connection")
+    Map<String, Object> connection() {
+        return monitor.status();
+    }
+
+    @Operation(summary = "Live figures: today against the same time yesterday, hour by hour, and what is waiting")
     @GetMapping("/summary")
     Map<String, Object> summary() {
         return tickets.summary();
     }
 
-    @Operation(summary = "Tickets by first weighing date; status IN_PROGRESS lists every ticket not yet finished")
+    @Operation(summary = "Tickets by weighing date. outcome ATTENTION lists tickets that couldn't do their job yet")
     @GetMapping("/tickets")
-    List<TicketView> list(@RequestParam(required = false) String status, @RequestParam(required = false) String kind,
+    List<TicketView> list(@RequestParam(required = false) String q, @RequestParam(required = false) String operation,
+                          @RequestParam(required = false) String source, @RequestParam(required = false) String outcome,
+                          @RequestParam(required = false) String review,
                           @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                           @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
-                          @RequestParam(required = false) String q) {
-        return tickets.list(status, kind, from, to, q);
+                          @RequestParam(required = false) Boolean voided) {
+        return tickets.list(new Tickets.Filter(q, operation, source, outcome, review, from, to, voided));
     }
 
+    @Operation(summary = "A ticket with its history and any ticket it corrects or was corrected by")
     @GetMapping("/tickets/{id}")
     Map<String, Object> detail(@PathVariable UUID id) {
         return tickets.detail(id);
     }
 
-    @Operation(summary = "On typing a registration: a company truck? a pickup due? a ticket in progress?")
-    @GetMapping("/vehicle")
-    @PreAuthorize("hasAuthority('PERM_WEIGHBRIDGE_RECORD')")
-    Map<String, Object> lookup(@RequestParam String reg) {
-        return tickets.lookup(reg);
+    @Operation(summary = "A manual entry's evidence photo")
+    @GetMapping("/tickets/{id}/photo")
+    ResponseEntity<byte[]> photo(@PathVariable UUID id) {
+        return tickets.photo(id).map(p -> ResponseEntity.ok().contentType(MediaType.parseMediaType(p.contentType()))
+                        .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + p.fileName().replace("\"", "") + "\"")
+                        .header(HttpHeaders.CACHE_CONTROL, "private, max-age=3600").body(p.bytes()))
+                .orElse(ResponseEntity.notFound().build());
     }
 
-    @Operation(summary = "Raw-material suppliers a delivery can be weighed in from")
+    @Operation(summary = "Manual Entry on typing a registration: the truck's last weights, a released slip, a possible duplicate")
+    @GetMapping("/truck")
+    @PreAuthorize("hasAnyAuthority('PERM_WEIGHBRIDGE_RECORD', 'PERM_OPERATIONS_OVERSIGHT')")
+    Map<String, Object> truck(@RequestParam String reg) {
+        return tickets.truck(reg);
+    }
+
+    @Operation(summary = "Manual Entry's loading-slip search: slips still to leave first, then those already dispatched")
+    @GetMapping("/slips")
+    @PreAuthorize("hasAnyAuthority('PERM_WEIGHBRIDGE_RECORD', 'PERM_OPERATIONS_OVERSIGHT')")
+    List<Tickets.SlipMatch> slips(@RequestParam(required = false) String q) {
+        return tickets.searchSlips(q);
+    }
+
+    @Operation(summary = "On scanning a loading slip: the slip, whether its truck may be dispatched, and its tickets")
+    @GetMapping("/slip")
+    @PreAuthorize("hasAnyAuthority('PERM_WEIGHBRIDGE_RECORD', 'PERM_OPERATIONS_OVERSIGHT')")
+    Map<String, Object> slip(@RequestParam String ref) {
+        return tickets.lookupSlip(ref);
+    }
+
+    @Operation(summary = "Raw-material suppliers a receipt can name")
     @GetMapping("/suppliers")
-    @PreAuthorize("hasAuthority('PERM_WEIGHBRIDGE_RECORD')")
+    @PreAuthorize("hasAnyAuthority('PERM_WEIGHBRIDGE_RECORD', 'PERM_OPERATIONS_OVERSIGHT')")
     List<Map<String, Object>> suppliers() {
-        return tickets.suppliers();
+        return register.suppliers();
     }
 
-    @Operation(summary = "First weighing (typed): opens a ticket")
-    @PostMapping("/tickets")
+    @Operation(summary = "Log a ticket by hand (scale down, camera failure, the weighbridge software offline)")
+    @PostMapping("/manual")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('PERM_WEIGHBRIDGE_RECORD')")
-    TicketView open(@RequestBody FirstWeighing in) {
-        return tickets.open(in, Tickets.MANUAL);
+    TicketView manual(@RequestBody ManualEntry in) {
+        return tickets.manual(in);
     }
 
-    @Operation(summary = "Second weighing (typed)")
-    @PostMapping("/tickets/{id}/second")
+    @Operation(summary = "Manual records: headline figures for a period")
+    @GetMapping("/manual/stats")
+    Map<String, Object> manualStats(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                    @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return tickets.manualStats(from, to);
+    }
+
+    @Operation(summary = "Manual entries that look like another ticket for the same truck, ranked for a person to resolve")
+    @GetMapping("/manual/duplicates")
+    List<Map<String, Object>> duplicates(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                                         @RequestParam(required = false) Integer windowMinutes) {
+        return tickets.duplicates(from, to, windowMinutes);
+    }
+
+    @Operation(summary = "The supervisor approves or rejects manual entries, one or many")
+    @PostMapping("/manual/review")
+    @PreAuthorize("hasAuthority('PERM_OPERATIONS_APPROVE')")
+    Map<String, Object> review(@RequestBody Review in) {
+        List<Map<String, Object>> results = tickets.review(in);
+        return Map.of("results", results, "ok", results.stream().filter(r -> Boolean.TRUE.equals(r.get("ok"))).count(),
+                "failed", results.stream().filter(r -> !Boolean.TRUE.equals(r.get("ok"))).count());
+    }
+
+    @Operation(summary = "Void a manual entry, with the reason (its operator while it awaits review, otherwise the supervisor)")
+    @PostMapping("/tickets/{id}/void")
+    @PreAuthorize("hasAnyAuthority('PERM_WEIGHBRIDGE_RECORD', 'PERM_OPERATIONS_APPROVE')")
+    TicketView voidTicket(@PathVariable UUID id, @RequestBody VoidInput in) {
+        return tickets.voidTicket(id, in.reason());
+    }
+
+    @Operation(summary = "Name a ticket's loading slip or supplier and material, or retry one sales hadn't cleared")
+    @PostMapping("/tickets/{id}/match")
     @PreAuthorize("hasAuthority('PERM_WEIGHBRIDGE_RECORD')")
-    TicketView second(@PathVariable UUID id, @RequestBody Weight in) {
-        return tickets.second(id, new SecondWeighing(in.weightKg(), null, null), Tickets.MANUAL);
+    TicketView match(@PathVariable UUID id, @RequestBody(required = false) Match in) {
+        return tickets.match(id, in);
     }
 
-    @Operation(summary = "The warehouse confirms the material is offloaded (not by whoever weighed the truck)")
-    @PostMapping("/tickets/{id}/offload")
-    @PreAuthorize("hasAuthority('PERM_RAW_MATERIALS_MANAGE')")
-    TicketView offload(@PathVariable UUID id, @RequestBody(required = false) Note in) {
-        return tickets.confirmOffload(id, in == null ? null : in.note());
+    @Operation(summary = "The day's weighbridge register: every ticket, cement out, material in, time on site, dispatches against billing")
+    @GetMapping("/register")
+    @PreAuthorize("hasAnyAuthority('PERM_WEIGHBRIDGE_RECORD', 'PERM_OPERATIONS_OVERSIGHT', 'PERM_REPORTS_VIEW')")
+    Map<String, Object> register(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return register.day(date);
     }
 
-    @PostMapping("/tickets/{id}/flag/close")
-    @PreAuthorize("hasAuthority('PERM_RAW_MATERIALS_MANAGE') or hasAuthority('PERM_OPERATIONS_APPROVE')")
-    TicketView closeFlag(@PathVariable UUID id, @RequestBody Note in) {
-        return tickets.closeFlag(id, in.note());
+    @Operation(summary = "The day's tickets as a CSV file")
+    @GetMapping(value = "/register.csv", produces = "text/csv")
+    @PreAuthorize("hasAnyAuthority('PERM_WEIGHBRIDGE_RECORD', 'PERM_OPERATIONS_OVERSIGHT', 'PERM_REPORTS_VIEW')")
+    ResponseEntity<String> registerCsv(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        LocalDate d = date != null ? date : register.today();
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"weighbridge-register-" + d + ".csv\"")
+                .contentType(MediaType.parseMediaType("text/csv; charset=UTF-8")).body(register.csv(d));
     }
 
-    @PostMapping("/tickets/{id}/corrections")
-    @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAuthority('PERM_RAW_MATERIALS_MANAGE')")
-    CorrectionView requestCorrection(@PathVariable UUID id, @RequestBody CorrectionInput in) {
-        return tickets.requestCorrection(id, in.toKg(), in.reason());
+    record VoidInput(String reason) {
     }
-
-    @Operation(summary = "The supervisor accepts a held ticket (typed weight or stored empty weight)")
-    @PostMapping("/tickets/{id}/approve")
-    @PreAuthorize("hasAuthority('PERM_OPERATIONS_APPROVE')")
-    TicketView approve(@PathVariable UUID id, @RequestBody(required = false) Note in) {
-        return tickets.approve(id, in == null ? null : in.note());
-    }
-
-    @PostMapping("/tickets/{id}/cancel")
-    @PreAuthorize("hasAuthority('PERM_OPERATIONS_APPROVE')")
-    TicketView cancel(@PathVariable UUID id, @RequestBody Note in) {
-        return tickets.cancel(id, in.note());
-    }
-
-    @GetMapping("/corrections")
-    List<Map<String, Object>> pendingCorrections() {
-        return tickets.pendingCorrections();
-    }
-
-    @PostMapping("/corrections/{id}/decide")
-    @PreAuthorize("hasAuthority('PERM_OPERATIONS_APPROVE')")
-    CorrectionView decide(@PathVariable UUID id, @RequestBody PlantDecision in) {
-        return tickets.decideCorrection(id, in.approve(), in.note());
-    }
-
-    record Weight(BigDecimal weightKg) {
-    }
-
-    record Note(String note) {
-    }
-
-    record CorrectionInput(BigDecimal toKg, String reason) {
-    }
-
 }

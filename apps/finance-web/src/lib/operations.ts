@@ -43,41 +43,164 @@ export type InventorySummary = {
 
 /* ------------------------------------------------------------------ weighbridge */
 
+export type Operation = "DISPATCH" | "RECEIPT";
+export type TicketSource = "SCALE" | "MANUAL";
+export type Outcome = "RECORDED" | "UNMATCHED" | "NOT_CLEARED" | "WEIGHED_IN" | "SALES_HOLD" | "DISPATCHED" | "RELOADED" | "RECEIVED";
+export type ReviewStatus = "PENDING" | "APPROVED" | "REJECTED";
+
+/** One weighing: from the weighbridge software (its own number) or Manual Entry (WBM-…), SmartPort-style. */
 export type Ticket = {
-  id: string; ticketNo: string; kind: "FLEET_PICKUP" | "SUPPLIER_DELIVERY"; status: string; vehicleReg: string; vehicleId: string | null;
-  appointmentId: string | null; apptNo: string | null; itemId: string; itemCode: string; itemName: string; supplierId: string | null;
-  supplierName: string | null; waybillNo: string | null; waybillKg: string | null; driverName: string | null; driverPhone: string | null;
-  firstKg: string; firstAt: string; firstSource: string; firstBy: string; firstName: string;
-  secondKg: string | null; secondAt: string | null; secondSource: string | null; secondBy: string | null; secondName: string | null;
-  tareSource: string | null; grossKg: string | null; tareKg: string | null; netKg: string | null; receivedKg: string | null;
-  waybillDiffKg: string | null; waybillDiffPct: string | null; waybillAlert: boolean; holdReason: string | null;
-  approvedName: string | null; approvedAt: string | null; offloadBy: string | null; offloadName: string | null; offloadAt: string | null;
-  offloadNote: string | null; flag: string | null; flagClosedName: string | null; flagClosedAt: string | null; flagNote: string | null;
-  cancelledName: string | null; cancelledAt: string | null; cancelReason: string | null; version: number; createdAt: string; updatedAt: string;
+  id: string; ticketNo: string; source: TicketSource; operation: Operation; weighedAt: string; vehicleReg: string; vehicleId: string | null;
+  grossKg: string | null; tareKg: string | null; netKg: string | null; status: "PENDING" | "EXITED" | "FLAGGED"; scaleName: string | null;
+  slipId: string | null; slipNo: string | null; orderNo: string | null; customerName: string | null; product: string | null; expectedKg: string | null;
+  supplierId: string | null; supplierName: string | null; itemId: string | null; material: string | null; waybillNo: string | null;
+  waybillKg: string | null; appointmentId: string | null; apptNo: string | null; driverName: string | null; driverPhone: string | null;
+  trailerNo: string | null; outcome: Outcome; outcomeNote: string | null; dispatchedAt: string | null; invoiceNo: string | null;
+  receivedKg: string | null; operatorId: string | null; operatorName: string | null; reason: string | null; supervisor: string | null;
+  duplicateAck: boolean; hasPhoto: boolean; reviewStatus: ReviewStatus | null; reviewedName: string | null; reviewedAt: string | null;
+  reviewNote: string | null; voidedAt: string | null; voidedName: string | null; voidReason: string | null; correctsTicketNo: string | null;
+  correctedBy: string | null; waybillDiffKg: string | null; version: number; createdAt: string; updatedAt: string;
 };
 
-export type Correction = {
-  id: string; fromKg: string; toKg: string; reason: string; status: string; requestedBy: string; requestedName: string; requestedAt: string;
-  decidedName: string | null; decidedAt: string | null; decisionNote: string | null;
+export type TicketHistory = { id: number; action: string; actor_name: string | null; message: string | null; before_json: Record<string, unknown> | null;
+  after_json: Record<string, unknown> | null; at: string };
+
+export type TicketDetail = { ticket: Ticket; history: TicketHistory[]; corrects?: Ticket; correctedBy?: Ticket };
+
+/** A truck's loading slip as the weighbridge, gate and loading bay see it. */
+export type LoadingSlip = {
+  id: string; slipNo: string; token: string; orderId: string; orderNo: string; orderStatus: string; collection: "PICKUP" | "DELIVERY";
+  customerId: string; customerName: string; customerCode: string | null; truckSeq: number; sku: string; product: string; quantity: string;
+  uom: "BAG" | "TONNE"; tonnes: string; status: string; vehicleReg: string | null; driverName: string | null; driverPhone: string | null;
+  loadingPoint: number | null; scheduledDate: string | null; tareKg: string | null; grossKg: string | null; netKg: string | null;
+  bagsLoaded: string | null; weighbridgeTicket: string | null; holdReason: string | null; weighedInAt: string | null; loadedAt: string | null;
+  dispatchedAt: string | null; invoiceNo: string | null;
 };
 
-export type PendingCorrection = {
-  id: string; ticket_id: string; ticket_no: string; vehicle_reg: string; item_name: string; from_kg: string; to_kg: string; reason: string;
-  requested_by: string; requested_name: string; requested_at: string;
+/** Where the money for a slip's order stands. A truck loads only when it is cleared. */
+export type SlipPayment = {
+  method: string; status: "PAID" | "ON_CREDIT" | "NOT_PAID" | "ON_HOLD"; cleared: boolean; orderTotal: string; truckValue: string | null;
+  needed: string; available: string | null; shortfall: string; verified: string; awaiting: string; awaitingCount: number;
+  creditLimit: string | null; creditAvailable: string | null; receipts: { receiptNo: string; amount: string; method: string; paidOn: string | null }[];
+  message: string | null;
 };
 
-export type TicketDetail = { ticket: Ticket; corrections: Correction[] };
+/** May the truck on this slip come in (and be dispatched)? Sales answers, with the payment behind the answer. */
+export type GateCheck = { slip: LoadingSlip; mayEnter: boolean; problems: string[]; payment?: SlipPayment };
+
+export type SlipLookup = { cementSlip: LoadingSlip; gate: GateCheck; tickets: Ticket[] };
+
+/** Manual Entry's slip search: a slip still to leave says whether it may load now; one already gone shows when, and on which ticket. */
+export type SlipMatch = { slip: LoadingSlip; ready: boolean; payment: SlipPayment["status"] | null; problem: string | null };
 
 export type CompanyTruck = {
   id: string; fleetNo: string; regNo: string; kind: string; capacityT: string; status: string; storedTareKg: string | null;
   storedTareAt: string | null; roadworthyUntil: string | null; insuranceUntil: string | null;
 };
 
-export type VehicleLookup = { reg: string; inProgress?: Ticket; companyTruck?: CompanyTruck };
+/** Manual Entry on typing a registration: the truck's history, a released slip naming it, a possible duplicate. */
+export type TruckLookup = {
+  reg: string; found?: boolean; lastSeenAt?: string; lastTicketNo?: string; lastTare?: string | null; lastGross?: string | null;
+  lastDriver?: string | null; lastParty?: string | null; lastOperation?: Operation; recentTares?: string[]; recentGrosses?: string[];
+  duplicate?: { ticketNo: string; source: TicketSource; weighedAt: string; minutesAgo: number; netKg: string | null };
+  companyTruck?: CompanyTruck; pickup?: { apptNo: string; supplierName: string | null; itemCode: string | null; status: string };
+  cementSlip?: LoadingSlip; gate?: GateCheck;
+};
 
+type Figures = { tickets: number; manual: number; scale: number; dispatched_trucks: number; dispatched_kg: string; received_trucks: number; received_kg: string };
+
+/** The live figures: today so far against the same time yesterday, hour by hour, and what is waiting. */
 export type WeighbridgeSummary = {
-  held: number; awaiting_offload: number; open: number; openFlags: number; pendingCorrections: number;
-  receivedToday: { code: string; name: string; trucks: number; kg: string }[]; waybillTolerancePct: string; tareToleranceKg: string;
+  today: Figures; yesterday: Figures;
+  hours: { hour: number; tickets: number; dispatched_kg: string; received_kg: string; manual: number }[];
+  waiting: { review: number; sales_hold: number; unmatched: number; weighed_in: number; one_weight: number };
+  dispatchedToday: { name: string; trucks: number; kg: string }[]; receivedToday: { name: string; trucks: number; kg: string }[];
+  lastScaleTicketAt: string | null;
+};
+
+export type ManualStats = {
+  total: number; all_tickets: number; pending: number; approved: number; rejected: number; voided: number; with_photo: number; net_kg: string;
+  operators: number; share_pct: string; pending_all: number; reasons: { label: string; n: number }[]; operators_top: { label: string; n: number }[];
+};
+
+export type DuplicatePair = {
+  manual_id: string; manual_ticket_no: string; manual_at: string; vehicle_reg: string; manual_gross: string | null; manual_net: string | null;
+  operator_name: string | null; reason: string | null; review_status: ReviewStatus; other_id: string; other_ticket_no: string; other_at: string;
+  other_gross: string | null; other_net: string | null; other_source: TicketSource; minutes_apart: number; confidence: "high" | "medium" | "low";
+};
+
+/** The reasons a ticket is logged by hand, as the API checks them; the first two need evidence. */
+export const MANUAL_REASONS = [
+  { value: "Scale down", label: "Scale down", needs: "supervisor" as const, hint: "Name the supervisor who authorised logging it by hand." },
+  { value: "Camera failure", label: "Camera failure", needs: "photo" as const, hint: "Add a photo of the truck on the scale or of the indicator." },
+  { value: "Weighbridge software offline", label: "Weighbridge software offline", needs: null, hint: null },
+  { value: "Other", label: "Other", needs: null, hint: null },
+];
+
+export const OPERATION: Record<Operation, string> = { DISPATCH: "Cement out", RECEIPT: "Material in" };
+
+export const OUTCOME: Record<Outcome, [string, Tone]> = {
+  RECORDED: ["Recorded", "neutral"], UNMATCHED: ["To match", "warn"], NOT_CLEARED: ["Not cleared by sales", "bad"],
+  WEIGHED_IN: ["Weighed in, loading", "accent"], SALES_HOLD: ["Held for the sales manager", "bad"], DISPATCHED: ["Dispatched", "good"],
+  RELOADED: ["Sent back to reload", "neutral"], RECEIVED: ["Received", "good"],
+};
+
+export const REVIEW: Record<ReviewStatus, [string, Tone]> = {
+  PENDING: ["Awaiting review", "warn"], APPROVED: ["Approved", "good"], REJECTED: ["Rejected", "bad"],
+};
+
+/* ------------------------------------------------------------------ the gate */
+
+export type GatePurpose = "CEMENT_DISPATCH" | "SUPPLIER_DELIVERY" | "OTHER";
+
+export type GatePass = {
+  id: string; passNo: string; purpose: GatePurpose; vehicleReg: string; slipId: string | null; slipNo: string | null; orderNo: string | null;
+  party: string | null; driverName: string | null; note: string | null; status: "ON_SITE" | "LEFT"; enteredAt: string; enteredName: string;
+  exitedAt: string | null; exitedName: string | null; exitRef: string | null; ticketNo: string | null; ticketStatus: string | null;
+  slipStatus: string | null; minutesOnSite: number;
+};
+
+export type GateSlipCheck = { slip: LoadingSlip; gate: GateCheck; pass?: GatePass };
+
+export const GATE_PURPOSE: Record<GatePurpose, string> = {
+  CEMENT_DISPATCH: "Cement collection", SUPPLIER_DELIVERY: "Supplier delivery", OTHER: "Other visit",
+};
+
+/* ------------------------------------------------------------------ the loading bay */
+
+export type BayTicket = { slip_id: string; ticket_no: string; status: Outcome; source: TicketSource; first_kg: string | null; gross_kg: string | null;
+  first_at: string; hold_reason: string | null };
+
+export type BayLane = { point: number | null; label: string; trucks: { slip: LoadingSlip; ticket: BayTicket | null }[] };
+
+export type LoadingBoard = { date: string; lanes: BayLane[]; weighbridgeDispatch: boolean };
+
+/* ------------------------------------------------------------------ the register */
+
+export type RegisterTicket = {
+  id: string; ticket_no: string; source: TicketSource; operation: Operation; outcome: Outcome; status: string; vehicle_reg: string; party: string | null;
+  item_name: string | null; slip_no: string | null; order_no: string | null; waybill_no: string | null; weighed_at: string; gross_kg: string | null;
+  tare_kg: string | null; net_kg: string | null; received_kg: string | null; dispatched_at: string | null; invoice_no: string | null;
+  outcome_note: string | null; operator_name: string | null; reason: string | null; review_status: ReviewStatus | null; voided_at: string | null;
+};
+
+export type ReconciliationCheck = "OK" | "AWAITING_INVOICE" | "QUANTITY_DIFFERS" | "NOT_BILLED";
+
+export type ReconciliationRow = {
+  ticket_no: string; slip_no: string; order_no: string; customer_name: string; vehicle_reg: string; net_kg: string; uom: "BAG" | "TONNE";
+  bags_loaded: string | null; billed_quantity: string | null; billing_status: string | null; invoice_no: string | null;
+  loaded_quantity: string | null; check: ReconciliationCheck;
+};
+
+export type RegisterDay = {
+  date: string; tickets: RegisterTicket[]; onSite: number; reconciliation: ReconciliationRow[]; bySource: { source: TicketSource; tickets: number }[];
+  dispatched: { name: string; trucks: number; kg: string }[]; received: { name: string; trucks: number; kg: string }[];
+  turnaround: { purpose: GatePurpose; trucks: number; avg_minutes: string; max_minutes: string }[];
+};
+
+export const RECONCILIATION: Record<ReconciliationCheck, [string, Tone]> = {
+  OK: ["Invoiced", "good"], AWAITING_INVOICE: ["Billed, not invoiced yet", "warn"], QUANTITY_DIFFERS: ["Billed a different quantity", "bad"],
+  NOT_BILLED: ["Not billed", "bad"],
 };
 
 export type Supplier = { id: string; code: string; name: string; category: string };
@@ -165,7 +288,6 @@ export const LOCATION: Record<Location, string> = {
 
 export const ITEM_KIND: Record<ItemKind, string> = { RAW_MATERIAL: "Raw material", PACKAGING: "Packaging", FINISHED_GOOD: "Finished good" };
 
-export const TICKET_KIND: Record<Ticket["kind"], string> = { FLEET_PICKUP: "Company trip", SUPPLIER_DELIVERY: "Supplier delivery" };
 
 export const PURPOSE: Record<Purpose, string> = {
   RAW_MATERIAL_PICKUP: "Raw-material pickup", FINISHED_PRODUCT_DELIVERY: "Delivery to a customer", OTHER: "Other trip",
@@ -185,7 +307,10 @@ export const REASON: Record<string, string> = {
 const STATUS: Record<string, [string, Tone]> = {
   // weighbridge tickets
   OPEN: ["On site", "accent"], HELD: ["Held for the supervisor", "bad"], AWAITING_OFFLOAD: ["Waiting for offload", "warn"],
+  SALES_HOLD: ["Held for the sales manager", "bad"], RELOADED: ["Sent back to reload", "neutral"],
   COMPLETED: ["Completed", "good"], CANCELLED: ["Cancelled", "neutral"],
+  // gate passes
+  ON_SITE: ["On site", "accent"], LEFT: ["Left", "neutral"],
   // appointments
   SCHEDULED: ["Booked", "accent"], DEPARTED: ["Out", "violet"], RETURNED: ["Back at the plant", "warn"],
   // production orders
@@ -199,7 +324,14 @@ const STATUS: Record<string, [string, Tone]> = {
   AVAILABLE: ["Available", "good"], MAINTENANCE: ["In maintenance", "warn"],
 };
 
-export function statusMeta(status: string, context?: "count" | "trip"): [string, Tone] {
+/** Where a truck's loading slip is, from sales' side. */
+const SLIP: Record<string, [string, Tone]> = {
+  ISSUED: ["Expected", "neutral"], WEIGHED_IN: ["Weighed in, loading", "accent"], LOADED: ["Loaded, to weigh out", "violet"],
+  HELD: ["Held for the sales manager", "bad"], DISPATCHED: ["Dispatched", "good"], CANCELLED: ["Cancelled", "neutral"],
+};
+
+export function statusMeta(status: string, context?: "count" | "trip" | "slip"): [string, Tone] {
+  if (context === "slip") return SLIP[status] ?? [status, "neutral"];
   if (context === "count" && status === "SUBMITTED") return ["Waiting for approval", "warn"];
   if (context === "trip" && status === "OPEN") return ["Out collecting", "violet"];
   return STATUS[status] ?? [status.replace(/_/g, " ").toLowerCase().replace(/^./, (c) => c.toUpperCase()), "neutral"];
@@ -257,3 +389,10 @@ export function localFromIso(v: string | null | undefined): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
+
+export type GatewayConnection = {
+  checkedAt: string; staleAfterSeconds: number; acceptedToday: number;
+  gateways: { source: string; lastSeenAt: string; sourceReachable: boolean; pending: number; parked: number; scanErrors: number; state: "CONNECTED" | "OFFLINE" | "SOURCE_UNAVAILABLE" | "ATTENTION" }[];
+  recent: { source: string | null; clientRef: string; ticketId: string; ticketNo: string; vehicleReg: string; weightKg: string; grossKg: string | null;
+    tareKg: string | null; netKg: string | null; capturedAt: string; receivedAt: string; status: Outcome; kind: Operation }[];
+};

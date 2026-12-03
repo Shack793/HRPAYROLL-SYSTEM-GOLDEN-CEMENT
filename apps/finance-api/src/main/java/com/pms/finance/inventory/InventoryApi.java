@@ -19,6 +19,11 @@ public interface InventoryApi {
 
     /** The finished good sold as {@code sku}. */
     Optional<Item> finishedGood(String sku);
+    /**
+     * The finished good sold as {@code sku}, set up from the price list the first time a truck carries it
+     * (bags for bagged cement, tonnes for bulk). Empty when the product isn't cement.
+     */
+    Optional<Item> finishedGoodFor(String sku, String uom);
 
     /** The active raw materials, by name: what a company truck can be booked to collect. */
     List<Item> rawMaterials();

@@ -25,7 +25,7 @@ export default function ReportsPage() {
       <PageHeader title="Reports"
         actions={can("EXPORTS") ? <Button onClick={() => setPmsExport(true)}><FileSpreadsheet />PMS export</Button> : null} />
       <Toolbar><SearchBox value={q} onChange={setQ} placeholder="Find a report, e.g. VAT or ageing" /></Toolbar>
-      {!isLoading && !groups.size ? <EmptyState icon={<ChartColumn />} title="No report matches" description="Try another word." /> : null}
+      {!isLoading && !groups.size ? <EmptyState icon={<ChartColumn />} title="No report matches" /> : null}
       {isLoading ? <div className="grid gap-4 md:grid-cols-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-44" />)}</div> : null}
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {[...groups.entries()].map(([group, defs]) => (

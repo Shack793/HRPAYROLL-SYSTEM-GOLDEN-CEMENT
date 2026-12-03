@@ -228,17 +228,17 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/integration/weighbridge/site-policy": {
+    "/api/v1/operations/production/boqs/{id}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["policy"];
-        put: operations["policy_1"];
+        get: operations["boq"];
+        put: operations["update_2"];
         post?: never;
-        delete?: never;
+        delete: operations["discard"];
         options?: never;
         head?: never;
         patch?: never;
@@ -697,7 +697,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Mark an order loaded: its trucks leave for delivery, are billed, and the distributor is asked to confirm receipt */
+        /** Mark one selected truck loaded and dispatch it */
         post: operations["markLoaded"];
         delete?: never;
         options?: never;
@@ -1141,6 +1141,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/public/registrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Register a new distributor with the business registration and the owner's Ghana Card; a confirmation link is emailed */
+        post: operations["register"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/registrations/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm a registration with the token from the emailed link; it goes to the sales manager */
+        post: operations["confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/pricing/price-lists": {
         parameters: {
             query?: never;
@@ -1564,6 +1598,519 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operations/weighbridge/tickets/{id}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Void a manual entry, with the reason (its operator while it awaits review, otherwise the supervisor) */
+        post: operations["voidTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/weighbridge/tickets/{id}/match": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Name a ticket's loading slip or supplier and material, or retry one sales hadn't cleared */
+        post: operations["match"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/weighbridge/manual": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Log a ticket by hand (scale down, camera failure, the weighbridge software offline) */
+        post: operations["manual"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/weighbridge/manual/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The supervisor approves or rejects manual entries, one or many */
+        post: operations["review"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/production/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Production orders; status OPEN lists every one not yet closed or cancelled */
+        get: operations["list_3"];
+        put?: never;
+        post: operations["plan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/production/orders/{id}/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unused material goes back to the warehouse */
+        post: operations["returnUnused"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/production/orders/{id}/output": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bags or tonnes made: into finished goods; the raw materials used come off what was issued */
+        post: operations["output"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/production/orders/{id}/loss/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["decideLoss"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/production/orders/{id}/issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The warehouse issues material to the order */
+        post: operations["issue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/production/orders/{id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["complete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/production/orders/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close a finished order; anything left and not returned needs a note and the supervisor's approval */
+        post: operations["close"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/production/orders/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cancel_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/production/boqs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["boqs"];
+        put?: never;
+        post: operations["draft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/production/boqs/{id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["submit_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/production/boqs/{id}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["decide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/loading-bay/slips/{id}/loaded": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Packing confirms the bags on a truck that is weighed in (bags: up to the slip; left out, the slip's count) */
+        post: operations["loaded"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/inventory/packaging-receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sacks or other packaging counted in (raw materials come in through the weighbridge only) */
+        post: operations["receivePackaging"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/inventory/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["items"];
+        put?: never;
+        post: operations["addItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/inventory/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["counts"];
+        put?: never;
+        post: operations["submitCount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/inventory/counts/{id}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["decideCount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/inventory/adjustments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["adjustments"];
+        put?: never;
+        post: operations["requestAdjustment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/inventory/adjustments/{id}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["decideAdjustment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/gate/passes/{id}/exit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Let a truck out (a cement truck once dispatched, with its document checked) */
+        post: operations["exit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/gate/other": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Let another truck in: a supplier delivery, or a visitor, fuel or repairs */
+        post: operations["other"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/gate/cement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Let a cement truck in on its loading slip */
+        post: operations["cement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/fleet/vehicles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["vehicles"];
+        put?: never;
+        post: operations["addVehicle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/fleet/drivers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["drivers"];
+        put?: never;
+        post: operations["addDriver"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/appointments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Appointments by departure date (default: the last week and the next month) */
+        get: operations["appointments"];
+        put?: never;
+        post: operations["book"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/appointments/{id}/depart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The gate lets a delivery or errand out (raw-material pickups leave through the weighbridge) */
+        post: operations["depart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/appointments/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cancel_3"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/appointments/{id}/arrive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The gate records the truck back */
+        post: operations["arrive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notifications/outbox/{id}/retry": {
         parameters: {
             query?: never;
@@ -1621,7 +2168,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["close"];
+        post: operations["close_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1676,23 +2223,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/integration/weighbridge/{source}/trips": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["list_3"];
-        put?: never;
-        post: operations["open"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/integration/weighbridge/{source}/trips/{trip}/events": {
+    "/api/v1/integration/weighbridge/tickets": {
         parameters: {
             query?: never;
             header?: never;
@@ -1701,14 +2232,18 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["receive_1"];
+        /**
+         * A ticket from the weighbridge software (cement dispatch or material receipt)
+         * @description ticketNo is the software's own number. operation is DISPATCH (cement out; send loadingSlipRef, the slip number or QR token, or the registration on a released slip is used) or RECEIPT (material in; send supplierCode and itemCode, or the company truck's booked pickup is used). Send gross and tare in kg as they are taken; date is the software's weighing time. A ticket that can't do its job yet is still recorded and says why (outcome).
+         */
+        post: operations["ticket"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/integration/weighbridge/{source}/trips/{trip}/events/{event}/approve": {
+    "/api/v1/integration/weighbridge/heartbeat": {
         parameters: {
             query?: never;
             header?: never;
@@ -1717,119 +2252,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["approve_1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/integration/weighbridge/{source}/trips/{trip}/confirm-offload": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["confirm"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/integration/weighbridge/{source}/trips/{trip}/close": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["close_1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/integration/weighbridge/{source}/trips/{trip}/adjustments": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["adjust"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/integration/weighbridge/{source}/tickets": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["list_4"];
-        put?: never;
-        post: operations["receive_2"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/integration/weighbridge/{source}/tickets/{ticket}/retry": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["retry_1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/integration/weighbridge/{source}/tickets/{ticket}/link": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["link"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/integration/weighbridge/{source}/tickets/{ticket}/gate-exit": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["gate"];
+        /** Gateway heartbeat: source connectivity and durable queue health */
+        post: operations["heartbeat"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1937,7 +2361,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** Packing put the bags on the truck (optional; bulk tankers skip it) */
-        post: operations["loaded"];
+        post: operations["loaded_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2033,7 +2457,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_5"];
+        get: operations["list_4"];
         put?: never;
         post: operations["create_5"];
         delete?: never;
@@ -2258,7 +2682,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_6"];
+        get: operations["list_5"];
         put?: never;
         post: operations["create_6"];
         delete?: never;
@@ -2276,7 +2700,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["submit_2"];
+        post: operations["submit_3"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2372,7 +2796,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["issue"];
+        post: operations["issue_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2388,7 +2812,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["discard"];
+        post: operations["discard_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2568,7 +2992,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["approve_2"];
+        post: operations["approve_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2605,7 +3029,7 @@ export interface paths {
         delete: operations["delete"];
         options?: never;
         head?: never;
-        patch: operations["update_2"];
+        patch: operations["update_3"];
         trace?: never;
     };
     "/api/v1/payables/suppliers/{id}": {
@@ -2622,6 +3046,70 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["updateSupplier"];
+        trace?: never;
+    };
+    "/api/v1/operations/inventory/items/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["updateItem"];
+        trace?: never;
+    };
+    "/api/v1/operations/fleet/vehicles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["vehicle"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["updateVehicle"];
+        trace?: never;
+    };
+    "/api/v1/operations/fleet/drivers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["updateDriver"];
+        trace?: never;
+    };
+    "/api/v1/operations/appointments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["appointment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["change"];
         trace?: never;
     };
     "/api/v1/ledger/accounts/{code}": {
@@ -2653,7 +3141,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch: operations["update_3"];
+        patch: operations["update_4"];
         trace?: never;
     };
     "/api/v1/wallets": {
@@ -2663,7 +3151,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_7"];
+        get: operations["list_6"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2811,7 +3299,7 @@ export interface paths {
             cookie?: never;
         };
         /** Trucks booked for a day, by loading point */
-        get: operations["plan"];
+        get: operations["plan_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2990,7 +3478,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["counts"];
+        get: operations["counts_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3770,6 +4258,428 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operations/weighbridge/truck": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Manual Entry on typing a registration: the truck's last weights, a released slip, a possible duplicate */
+        get: operations["truck"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/weighbridge/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tickets by weighing date. outcome ATTENTION lists tickets that couldn't do their job yet */
+        get: operations["list_7"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/weighbridge/tickets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A ticket with its history and any ticket it corrects or was corrected by */
+        get: operations["detail_3"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/weighbridge/tickets/{id}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A manual entry's evidence photo */
+        get: operations["photo_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/weighbridge/suppliers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Raw-material suppliers a receipt can name */
+        get: operations["suppliers_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/weighbridge/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Live figures: today against the same time yesterday, hour by hour, and what is waiting */
+        get: operations["summary_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/weighbridge/slips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Manual Entry's loading-slip search: slips still to leave first, then those already dispatched */
+        get: operations["slips"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/weighbridge/slip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** On scanning a loading slip: the slip, whether its truck may be dispatched, and its tickets */
+        get: operations["slip"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/weighbridge/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The day's weighbridge register: every ticket, cement out, material in, time on site, dispatches against billing */
+        get: operations["register_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/weighbridge/register.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The day's tickets as a CSV file */
+        get: operations["registerCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/weighbridge/manual/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Manual records: headline figures for a period */
+        get: operations["manualStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/weighbridge/manual/duplicates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Manual entries that look like another ticket for the same truck, ranked for a person to resolve */
+        get: operations["duplicates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/weighbridge/connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Is the weighbridge software connected: the gateway's heartbeat and the latest tickets it sent */
+        get: operations["connection"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/production/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["summary_3"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/production/orders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["detail_4"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/production/demand": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Confirmed sales orders with tonnes still to plan for production */
+        get: operations["demand"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/loading-bay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The day's cement trucks by loading point and bulk spout, with their weighbridge tickets */
+        get: operations["board"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/inventory/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Stock by material and place, today's receipts and dispatches, and what needs attention */
+        get: operations["summary_4"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/inventory/movements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The stock ledger, newest first */
+        get: operations["movements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/inventory/counts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["count"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/gate/passes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Trucks that came in on a day */
+        get: operations["passes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/gate/on-site": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Trucks on site now */
+        get: operations["onSite"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/gate/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** On scanning a loading slip: may this truck come in, and is it already in? */
+        get: operations["check_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/fleet/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Trucks available, in maintenance and out; papers and licences running out */
+        get: operations["summary_5"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/appointments/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What a booking can point at: active suppliers, raw materials and confirmed delivery orders */
+        get: operations["options"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notifications/outbox": {
         parameters: {
             query?: never;
@@ -3946,46 +4856,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/integration/weighbridge/{source}/trips/{trip}": {
+    "/api/v1/integration/weighbridge/vehicles/{reg}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
+        /** What the plant knows about a registration: last weights, a company truck, a released loading slip */
+        get: operations["vehicle_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integration/weighbridge/tickets/{ticketNo}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A ticket as recorded, by the weighbridge software's number */
         get: operations["get_1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/integration/weighbridge/{source}/tickets/{ticket}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["get_2"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/integration/weighbridge/{source}/receipts/summary": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["summary_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4019,7 +4915,7 @@ export interface paths {
             cookie?: never;
         };
         /** Look up a loading slip at the gate: may this truck come in? */
-        get: operations["gate_1"];
+        get: operations["gate"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4341,7 +5237,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["detail_3"];
+        get: operations["detail_5"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4389,7 +5285,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["items"];
+        get: operations["items_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4549,7 +5445,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get_3"];
+        get: operations["get_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4565,7 +5461,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["counts_1"];
+        get: operations["counts_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4607,24 +5503,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/integration/weighbridge/vehicles/{reg}": {
+    "/api/v1/portal/expenses": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** What the scale screen shows for a registration: company truck, pickup due, ticket in progress */
-        get: operations["integration_gatewayVehicle"];
+        get: operations["listDistributorExpenses"];
         put?: never;
-        post?: never;
+        post: operations["createDistributorExpense"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/integration/weighbridge/weighings": {
+    "/api/v1/portal/expenses/{id}/paid": {
         parameters: {
             query?: never;
             header?: never;
@@ -4633,850 +5528,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * A weight from the scale (raw-material trucks and company trips)
-         * @description Opens a ticket, or completes the truck's open one. Supplier trucks need supplierCode and itemCode on arrival; company trucks need a raw-material pickup booked (or appointmentNo).
-         */
-        post: operations["integration_gatewayWeighing"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/appointments": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Appointments by departure date (default: the last week and the next month) */
-        get: operations["fleet_appointments"];
-        put?: never;
-        post: operations["fleet_book"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/appointments/options": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** What a booking can point at: active suppliers, raw materials and confirmed delivery orders */
-        get: operations["fleet_options"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/appointments/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["fleet_appointment"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch: operations["fleet_change"];
-        trace?: never;
-    };
-    "/api/v1/operations/appointments/{id}/arrive": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** The gate records the truck back */
-        post: operations["fleet_arrive"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/appointments/{id}/cancel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["fleet_cancel"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/appointments/{id}/depart": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** The gate lets a delivery or errand out (raw-material pickups leave through the weighbridge) */
-        post: operations["fleet_depart"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/fleet/drivers": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["fleet_drivers"];
-        put?: never;
-        post: operations["fleet_addDriver"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/fleet/drivers/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch: operations["fleet_updateDriver"];
-        trace?: never;
-    };
-    "/api/v1/operations/fleet/summary": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Trucks available, in maintenance and out; papers and licences running out */
-        get: operations["fleet_summary"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/fleet/vehicles": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["fleet_vehicles"];
-        put?: never;
-        post: operations["fleet_addVehicle"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/fleet/vehicles/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["fleet_vehicle"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch: operations["fleet_updateVehicle"];
-        trace?: never;
-    };
-    "/api/v1/operations/inventory/adjustments": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["stock_adjustments"];
-        put?: never;
-        post: operations["stock_requestAdjustment"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/inventory/adjustments/{id}/decide": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["stock_decideAdjustment"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/inventory/counts": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["stock_counts"];
-        put?: never;
-        post: operations["stock_submitCount"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/inventory/counts/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["stock_count"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/inventory/counts/{id}/decide": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["stock_decideCount"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/inventory/items": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["stock_items"];
-        put?: never;
-        post: operations["stock_addItem"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/inventory/items/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch: operations["stock_updateItem"];
-        trace?: never;
-    };
-    "/api/v1/operations/inventory/movements": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The stock ledger, newest first */
-        get: operations["stock_movements"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/inventory/packaging-receipts": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Sacks or other packaging counted in (raw materials come in through the weighbridge only) */
-        post: operations["stock_receivePackaging"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/inventory/summary": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Stock by material and place, today's receipts and dispatches, and what needs attention */
-        get: operations["stock_summary"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/production/boqs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["production_boqs"];
-        put?: never;
-        post: operations["production_draft"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/production/boqs/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["production_boq"];
-        put: operations["production_update"];
-        post?: never;
-        delete: operations["production_discard"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/production/boqs/{id}/decide": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["production_decide"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/production/boqs/{id}/submit": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["production_submit"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/production/demand": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Confirmed sales orders with tonnes still to plan for production */
-        get: operations["production_demand"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/production/orders": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Production orders; status OPEN lists every one not yet closed or cancelled */
-        get: operations["production_list"];
-        put?: never;
-        post: operations["production_plan"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/production/orders/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["production_detail"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/production/orders/{id}/cancel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["production_cancel"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/production/orders/{id}/close": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Close a finished order; anything left and not returned needs a note and the supervisor's approval */
-        post: operations["production_close"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/production/orders/{id}/complete": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["production_complete"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/production/orders/{id}/issue": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** The warehouse issues material to the order */
-        post: operations["production_issue"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/production/orders/{id}/loss/decide": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["production_decideLoss"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/production/orders/{id}/output": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Bags or tonnes made: into finished goods; the raw materials used come off what was issued */
-        post: operations["production_output"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/production/orders/{id}/return": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Unused material goes back to the warehouse */
-        post: operations["production_returnUnused"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/production/summary": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["production_summary"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/weighbridge/corrections": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["weighbridge_pendingCorrections"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/weighbridge/corrections/{id}/decide": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["weighbridge_decide"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/weighbridge/summary": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["weighbridge_summary"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/weighbridge/tickets": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Tickets by first weighing date; status IN_PROGRESS lists every ticket not yet finished */
-        get: operations["weighbridge_list"];
-        put?: never;
-        /** First weighing (typed): opens a ticket */
-        post: operations["weighbridge_open"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/weighbridge/tickets/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["weighbridge_detail"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/weighbridge/tickets/{id}/approve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** The supervisor accepts a held ticket (typed weight or stored empty weight) */
-        post: operations["weighbridge_approve"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/weighbridge/tickets/{id}/cancel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["weighbridge_cancel"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/weighbridge/tickets/{id}/corrections": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["weighbridge_requestCorrection"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/weighbridge/tickets/{id}/flag/close": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["weighbridge_closeFlag"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/weighbridge/tickets/{id}/offload": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** The warehouse confirms the material is offloaded (not by whoever weighed the truck) */
-        post: operations["weighbridge_offload"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/weighbridge/tickets/{id}/second": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Second weighing (typed) */
-        post: operations["weighbridge_second"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/weighbridge/vehicle": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** On typing a registration: a company truck? a pickup due? a ticket in progress? */
-        get: operations["weighbridge_lookup"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/public/registrations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Register a new distributor with the business registration and the owner's Ghana Card; a confirmation link is emailed */
-        post: operations["registration_register"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/public/registrations/confirm": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Confirm a registration with the token from the emailed link; it goes to the sales manager */
-        post: operations["registration_confirm"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/weighbridge/suppliers": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Raw-material suppliers a delivery can be weighed in from */
-        get: operations["weighbridge_suppliers"];
-        put?: never;
-        post?: never;
+        post: operations["markDistributorExpensePaid"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5648,11 +5700,49 @@ export interface components {
         Access: {
             access?: string;
         };
-        WeighbridgePolicy: {
+        BoqInput: {
+            productSku?: string;
+            note?: string;
+            lines?: components["schemas"]["BoqLine"][];
+        };
+        BoqLine: {
+            /** Format: uuid */
+            itemId?: string;
+            qtyPerTonne?: number;
+            allowancePct?: number;
+        };
+        BoqLineView: {
+            /** Format: uuid */
+            itemId?: string;
+            itemCode?: string;
+            itemName?: string;
+            itemKind?: string;
+            uom?: string;
+            qtyPerTonne?: number;
+            allowancePct?: number;
+        };
+        BoqView: {
+            /** Format: uuid */
+            id?: string;
+            productSku?: string;
+            productName?: string;
             /** Format: int32 */
-            openTripHours?: number;
-            tareAlertKg?: number;
-            requireLoaderConfirmation?: boolean;
+            version?: number;
+            status?: string;
+            note?: string;
+            createdBy?: string;
+            createdName?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            submittedAt?: string;
+            decidedName?: string;
+            /** Format: date-time */
+            decidedAt?: string;
+            decisionNote?: string;
+            /** Format: date-time */
+            retiredAt?: string;
+            lines?: components["schemas"]["BoqLineView"][];
         };
         ProductMessage: {
             name?: string;
@@ -5972,6 +6062,21 @@ export interface components {
             amount?: number;
             reason?: string;
         };
+        SignUp: {
+            businessName?: string;
+            tin?: string;
+            contactFirst?: string;
+            contactLast?: string;
+            email?: string;
+            phone?: string;
+            region?: string;
+            address?: string;
+            digitalAddress?: string;
+            website?: string;
+        };
+        Confirmation: {
+            token?: string;
+        };
         PriceListInput: {
             code?: string;
             name?: string;
@@ -6111,6 +6216,507 @@ export interface components {
             unitPrice?: number;
             taxCode?: string;
         };
+        VoidInput: {
+            reason?: string;
+        };
+        TicketView: {
+            /** Format: uuid */
+            id?: string;
+            ticketNo?: string;
+            source?: string;
+            operation?: string;
+            /** Format: date-time */
+            weighedAt?: string;
+            vehicleReg?: string;
+            /** Format: uuid */
+            vehicleId?: string;
+            grossKg?: number;
+            tareKg?: number;
+            netKg?: number;
+            status?: string;
+            scaleName?: string;
+            /** Format: uuid */
+            slipId?: string;
+            slipNo?: string;
+            orderNo?: string;
+            customerName?: string;
+            product?: string;
+            expectedKg?: number;
+            /** Format: uuid */
+            supplierId?: string;
+            supplierName?: string;
+            /** Format: uuid */
+            itemId?: string;
+            material?: string;
+            waybillNo?: string;
+            waybillKg?: number;
+            /** Format: uuid */
+            appointmentId?: string;
+            apptNo?: string;
+            driverName?: string;
+            driverPhone?: string;
+            trailerNo?: string;
+            outcome?: string;
+            outcomeNote?: string;
+            /** Format: date-time */
+            dispatchedAt?: string;
+            invoiceNo?: string;
+            receivedKg?: number;
+            operatorId?: string;
+            operatorName?: string;
+            reason?: string;
+            supervisor?: string;
+            duplicateAck?: boolean;
+            hasPhoto?: boolean;
+            reviewStatus?: string;
+            reviewedName?: string;
+            /** Format: date-time */
+            reviewedAt?: string;
+            reviewNote?: string;
+            /** Format: date-time */
+            voidedAt?: string;
+            voidedName?: string;
+            voidReason?: string;
+            correctsTicketNo?: string;
+            correctedBy?: string;
+            waybillDiffKg?: number;
+            /** Format: int32 */
+            version?: number;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        Match: {
+            loadingSlipRef?: string;
+            /** Format: uuid */
+            supplierId?: string;
+            itemCode?: string;
+        };
+        ManualEntry: {
+            vehicleReg?: string;
+            operation?: string;
+            grossKg?: number;
+            tareKg?: number;
+            loadingSlipRef?: string;
+            /** Format: uuid */
+            supplierId?: string;
+            itemCode?: string;
+            waybillNo?: string;
+            waybillKg?: number;
+            driverName?: string;
+            driverPhone?: string;
+            trailerNo?: string;
+            reason?: string;
+            supervisor?: string;
+            photoBase64?: string;
+            photoName?: string;
+            correctsTicketNo?: string;
+            duplicateAck?: boolean;
+            clientRef?: string;
+            /** Format: date-time */
+            capturedAt?: string;
+        };
+        Review: {
+            ids?: string[];
+            decision?: string;
+            note?: string;
+        };
+        Demand: {
+            /** Format: uuid */
+            salesOrderId?: string;
+            tonnes?: number;
+        };
+        PlanInput: {
+            productSku?: string;
+            plannedTonnes?: number;
+            /** Format: date */
+            plannedFor?: string;
+            note?: string;
+            demands?: components["schemas"]["Demand"][];
+        };
+        ProductionOrderView: {
+            /** Format: uuid */
+            id?: string;
+            prodNo?: string;
+            productSku?: string;
+            productName?: string;
+            uom?: string;
+            kgPerUnit?: number;
+            /** Format: uuid */
+            itemId?: string;
+            /** Format: uuid */
+            boqId?: string;
+            /** Format: int32 */
+            boqVersion?: number;
+            plannedTonnes?: number;
+            /** Format: date */
+            plannedFor?: string;
+            status?: string;
+            outputQty?: number;
+            outputTonnes?: number;
+            note?: string;
+            lossNote?: string;
+            lossRequestedBy?: string;
+            lossDecidedName?: string;
+            /** Format: date-time */
+            lossDecidedAt?: string;
+            cancelReason?: string;
+            createdName?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            completedAt?: string;
+            /** Format: date-time */
+            closedAt?: string;
+            /** Format: int32 */
+            version?: number;
+        };
+        MaterialLine: {
+            /** Format: uuid */
+            itemId?: string;
+            quantity?: number;
+        };
+        MaterialsInput: {
+            note?: string;
+            lines?: components["schemas"]["MaterialLine"][];
+        };
+        OutputInput: {
+            quantity?: number;
+            note?: string;
+        };
+        PlantDecision: {
+            approve?: boolean;
+            note?: string;
+        };
+        Bags: {
+            bags?: number;
+        };
+        Slip: {
+            /** Format: uuid */
+            id?: string;
+            slipNo?: string;
+            token?: string;
+            /** Format: uuid */
+            orderId?: string;
+            orderNo?: string;
+            orderStatus?: string;
+            collection?: string;
+            /** Format: uuid */
+            customerId?: string;
+            customerName?: string;
+            customerCode?: string;
+            /** Format: int32 */
+            truckSeq?: number;
+            sku?: string;
+            product?: string;
+            quantity?: number;
+            uom?: string;
+            tonnes?: number;
+            status?: string;
+            vehicleReg?: string;
+            driverName?: string;
+            driverPhone?: string;
+            /** Format: int32 */
+            loadingPoint?: number;
+            /** Format: date */
+            scheduledDate?: string;
+            tareKg?: number;
+            grossKg?: number;
+            netKg?: number;
+            bagsLoaded?: number;
+            weighbridgeTicket?: string;
+            holdReason?: string;
+            /** Format: date-time */
+            weighedInAt?: string;
+            /** Format: date-time */
+            loadedAt?: string;
+            /** Format: date-time */
+            dispatchedAt?: string;
+            invoiceNo?: string;
+        };
+        PackagingReceipt: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            itemId?: string;
+            quantity?: number;
+            supplierName?: string;
+            deliveryNote?: string;
+            note?: string;
+        };
+        ItemInput: {
+            code?: string;
+            name?: string;
+            kind?: string;
+            uom?: string;
+            sku?: string;
+            kgPerUnit?: number;
+            reorderLevel?: number;
+            active?: boolean;
+        };
+        StockItemView: {
+            /** Format: uuid */
+            id?: string;
+            code?: string;
+            name?: string;
+            kind?: string;
+            uom?: string;
+            sku?: string;
+            kgPerUnit?: number;
+            reorderLevel?: number;
+            active?: boolean;
+            inWarehouse?: number;
+            inProduction?: number;
+            inStore?: number;
+            /** Format: date-time */
+            lastMovement?: string;
+        };
+        CountInput: {
+            location?: string;
+            note?: string;
+            lines?: components["schemas"]["CountLine"][];
+        };
+        CountLine: {
+            /** Format: uuid */
+            itemId?: string;
+            countedQty?: number;
+        };
+        CountLineView: {
+            /** Format: uuid */
+            itemId?: string;
+            itemCode?: string;
+            itemName?: string;
+            uom?: string;
+            systemQty?: number;
+            countedQty?: number;
+            variance?: number;
+        };
+        CountView: {
+            /** Format: uuid */
+            id?: string;
+            countNo?: string;
+            location?: string;
+            status?: string;
+            note?: string;
+            countedBy?: string;
+            countedName?: string;
+            /** Format: date-time */
+            countedAt?: string;
+            decidedName?: string;
+            /** Format: date-time */
+            decidedAt?: string;
+            decisionNote?: string;
+            lines?: components["schemas"]["CountLineView"][];
+        };
+        AdjustmentInput: {
+            /** Format: uuid */
+            itemId?: string;
+            location?: string;
+            quantity?: number;
+            reason?: string;
+            note?: string;
+        };
+        AdjustmentView: {
+            /** Format: uuid */
+            id?: string;
+            adjNo?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemCode?: string;
+            itemName?: string;
+            uom?: string;
+            location?: string;
+            quantity?: number;
+            reason?: string;
+            note?: string;
+            status?: string;
+            requestedBy?: string;
+            requestedName?: string;
+            /** Format: date-time */
+            requestedAt?: string;
+            decidedName?: string;
+            /** Format: date-time */
+            decidedAt?: string;
+            decisionNote?: string;
+        };
+        Exit: {
+            reference?: string;
+        };
+        PassView: {
+            /** Format: uuid */
+            id?: string;
+            passNo?: string;
+            purpose?: string;
+            vehicleReg?: string;
+            /** Format: uuid */
+            slipId?: string;
+            slipNo?: string;
+            orderNo?: string;
+            party?: string;
+            driverName?: string;
+            note?: string;
+            status?: string;
+            /** Format: date-time */
+            enteredAt?: string;
+            enteredName?: string;
+            /** Format: date-time */
+            exitedAt?: string;
+            exitedName?: string;
+            exitRef?: string;
+            ticketNo?: string;
+            ticketStatus?: string;
+            slipStatus?: string;
+            /** Format: int32 */
+            minutesOnSite?: number;
+        };
+        OtherEntry: {
+            purpose?: string;
+            vehicleReg?: string;
+            party?: string;
+            driverName?: string;
+            note?: string;
+        };
+        SlipRef: {
+            ref?: string;
+        };
+        VehicleInput: {
+            regNo?: string;
+            kind?: string;
+            makeModel?: string;
+            capacityT?: number;
+            status?: string;
+            /** Format: date */
+            roadworthyUntil?: string;
+            /** Format: date */
+            insuranceUntil?: string;
+            storedTareKg?: number;
+            notes?: string;
+            /** Format: int32 */
+            version?: number;
+        };
+        VehicleView: {
+            /** Format: uuid */
+            id?: string;
+            fleetNo?: string;
+            regNo?: string;
+            kind?: string;
+            makeModel?: string;
+            capacityT?: number;
+            status?: string;
+            /** Format: date */
+            roadworthyUntil?: string;
+            /** Format: date */
+            insuranceUntil?: string;
+            storedTareKg?: number;
+            /** Format: date-time */
+            storedTareAt?: string;
+            notes?: string;
+            /** Format: int32 */
+            version?: number;
+            /** Format: date-time */
+            updatedAt?: string;
+            onTrip?: string;
+            /** Format: date-time */
+            nextBooking?: string;
+        };
+        DriverInput: {
+            name?: string;
+            phone?: string;
+            licenceNo?: string;
+            licenceClass?: string;
+            /** Format: date */
+            licenceUntil?: string;
+            active?: boolean;
+            /** Format: int32 */
+            version?: number;
+        };
+        DriverView: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            phone?: string;
+            licenceNo?: string;
+            licenceClass?: string;
+            /** Format: date */
+            licenceUntil?: string;
+            active?: boolean;
+            /** Format: int32 */
+            version?: number;
+            /** Format: date-time */
+            updatedAt?: string;
+            onTrip?: string;
+        };
+        BookingInput: {
+            purpose?: string;
+            /** Format: uuid */
+            vehicleId?: string;
+            /** Format: uuid */
+            driverId?: string;
+            /** Format: date-time */
+            departAt?: string;
+            /** Format: date-time */
+            returnBy?: string;
+            /** Format: uuid */
+            supplierId?: string;
+            itemCode?: string;
+            expectedTonnes?: number;
+            pickupLocation?: string;
+            /** Format: uuid */
+            orderId?: string;
+            destination?: string;
+            note?: string;
+            /** Format: int32 */
+            version?: number;
+        };
+        AppointmentView: {
+            /** Format: uuid */
+            id?: string;
+            apptNo?: string;
+            purpose?: string;
+            status?: string;
+            /** Format: uuid */
+            vehicleId?: string;
+            vehicleReg?: string;
+            fleetNo?: string;
+            vehicleKind?: string;
+            capacityT?: number;
+            /** Format: uuid */
+            driverId?: string;
+            driverName?: string;
+            driverPhone?: string;
+            /** Format: date-time */
+            departAt?: string;
+            /** Format: date-time */
+            returnBy?: string;
+            /** Format: uuid */
+            supplierId?: string;
+            supplierName?: string;
+            itemCode?: string;
+            expectedTonnes?: number;
+            pickupLocation?: string;
+            /** Format: uuid */
+            orderId?: string;
+            orderNo?: string;
+            customerName?: string;
+            destination?: string;
+            note?: string;
+            tripRef?: string;
+            /** Format: date-time */
+            departedAt?: string;
+            /** Format: date-time */
+            returnedAt?: string;
+            /** Format: date-time */
+            completedAt?: string;
+            /** Format: date-time */
+            cancelledAt?: string;
+            cancelReason?: string;
+            createdName?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: int32 */
+            version?: number;
+        };
         Period: {
             period?: string;
             /** Format: int32 */
@@ -6209,66 +6815,37 @@ export interface components {
             description?: string;
             balance?: number;
         };
-        WeighbridgeOpenTrip: {
-            tripNo?: string;
-            movement?: string;
-            vehicle?: string;
-            material?: string;
-            counterparty?: string;
-            purpose?: string;
-            supplierWaybillRef?: string;
-            supplierNetKg?: number;
-            metadata?: {
-                [key: string]: string;
-            };
-        };
-        WeighbridgeWeightEvent: {
-            eventKey?: string;
-            type?: string;
-            weightKg?: number;
-            /** Format: date-time */
-            at?: string;
-            operator?: string;
-            captureMethod?: string;
-            evidenceRef?: string;
-        };
-        WeighbridgeApproval: {
-            reason?: string;
-            storedTareKg?: number;
-        };
-        WeighbridgeConfirmation: {
-            reference?: string;
-        };
-        WeighbridgeAdjustment: {
-            entryKey?: string;
-            deltaKg?: number;
-            reason?: string;
-        };
-        Intake: {
-            phase?: string;
-            loadingSlipRef?: string;
-            ticket?: {
-                [key: string]: unknown;
-            };
-        };
-        Result: {
-            /** Format: uuid */
-            id?: string;
-            source?: string;
+        ScaleTicket: {
             ticketNo?: string;
+            /** Format: date-time */
+            date?: string;
+            vehicleReg?: string;
+            operation?: string;
+            gross?: number;
+            tare?: number;
             status?: string;
-            message?: string;
-            slipRef?: string;
-            /** Format: uuid */
-            slipId?: string;
-            duplicate?: boolean;
-            ticket?: {
-                [key: string]: unknown;
-            };
-            latestTicket?: {
-                [key: string]: unknown;
-            };
-            currentSlipStatus?: string;
+            loadingSlipRef?: string;
+            supplierCode?: string;
+            itemCode?: string;
+            material?: string;
+            waybillNo?: string;
+            waybillKg?: number;
+            appointmentNo?: string;
+            driver?: string;
+            driverPhone?: string;
+            trailerNo?: string;
+            scaleName?: string;
+            operator?: string;
+        };
+        Heartbeat: {
+            source?: string;
+            sourceReachable?: boolean;
+            /** Format: int32 */
+            pending?: number;
+            /** Format: int32 */
+            parked?: number;
+            /** Format: int32 */
+            scanErrors?: number;
         };
         Input: {
             type?: string;
@@ -6337,13 +6914,6 @@ export interface components {
             type?: string;
             ref?: string;
             reason?: string;
-        };
-        Review: {
-            key?: string;
-            /** Format: date */
-            dueDate?: string;
-            nextAction?: string;
-            status?: string;
         };
         Question: {
             question?: string;
@@ -6868,6 +7438,7 @@ export interface components {
             notices?: components["schemas"]["NoticeView"][];
             can?: components["schemas"]["Actions"];
             plannedTrucks?: components["schemas"]["PlannedOrderTruck"][];
+            weighbridgeDispatch?: boolean;
         };
         PlannedOrderTruck: {
             sku?: string;
@@ -7068,6 +7639,78 @@ export interface components {
             items?: components["schemas"]["PriceItem"][];
             changes?: components["schemas"]["PriceChange"][];
         };
+        SlipMatch: {
+            slip?: components["schemas"]["Slip"];
+            ready?: boolean;
+            payment?: string;
+            problem?: string;
+        };
+        DemandView: {
+            /** Format: uuid */
+            salesOrderId?: string;
+            orderNo?: string;
+            status?: string;
+            /** Format: date */
+            scheduledDate?: string;
+            customerName?: string;
+            sku?: string;
+            description?: string;
+            tonnes?: number;
+            planned?: number;
+            remaining?: number;
+        };
+        MovementView: {
+            /** Format: int64 */
+            id?: number;
+            /** Format: date-time */
+            occurredAt?: string;
+            /** Format: date-time */
+            recordedAt?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemCode?: string;
+            itemName?: string;
+            uom?: string;
+            location?: string;
+            kind?: string;
+            quantity?: number;
+            balanceAfter?: number;
+            sourceType?: string;
+            sourceRef?: string;
+            note?: string;
+            actorName?: string;
+        };
+        PageResultMovementView: {
+            items?: components["schemas"]["MovementView"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            total?: number;
+        };
+        Expiring: {
+            kind?: string;
+            /** Format: uuid */
+            id?: string;
+            label?: string;
+            document?: string;
+            /** Format: date */
+            expires?: string;
+        };
+        Summary: {
+            /** Format: int64 */
+            available?: number;
+            /** Format: int64 */
+            maintenance?: number;
+            /** Format: int64 */
+            onTrip?: number;
+            /** Format: int64 */
+            bookedToday?: number;
+            /** Format: int32 */
+            warningDays?: number;
+            expiring?: components["schemas"]["Expiring"][];
+        };
         OutboxItem: {
             /** Format: uuid */
             id?: string;
@@ -7238,6 +7881,25 @@ export interface components {
             loadingPoint?: number;
             mayEnter?: boolean;
             problems?: string[];
+            payment?: components["schemas"]["Payment"];
+        };
+        Payment: {
+            method?: string;
+            status?: string;
+            cleared?: boolean;
+            orderTotal?: number;
+            truckValue?: number;
+            needed?: number;
+            available?: number;
+            shortfall?: number;
+            verified?: number;
+            awaiting?: number;
+            /** Format: int32 */
+            awaitingCount?: number;
+            creditLimit?: number;
+            creditAvailable?: number;
+            receipts?: components["schemas"]["Receipt"][];
+            message?: string;
         };
         StoredDocument: {
             /** Format: uuid */
@@ -7376,564 +8038,22 @@ export interface components {
             /** Format: int64 */
             total?: number;
         };
-        AdjustmentInput: {
+        LoadedTruck: {
             /** Format: uuid */
-            itemId?: string;
-            location?: string;
-            quantity?: number;
-            reason?: string;
+            slipId?: string;
             note?: string;
         };
-        AdjustmentView: {
-            /** Format: uuid */
-            id?: string;
-            adjNo?: string;
-            /** Format: uuid */
-            itemId?: string;
-            itemCode?: string;
-            itemName?: string;
-            uom?: string;
-            location?: string;
-            quantity?: number;
-            reason?: string;
-            note?: string;
-            status?: string;
-            requestedBy?: string;
-            requestedName?: string;
-            /** Format: date-time */
-            requestedAt?: string;
-            decidedName?: string;
-            /** Format: date-time */
-            decidedAt?: string;
-            decisionNote?: string;
-        };
-        AppointmentView: {
-            /** Format: uuid */
-            id?: string;
-            apptNo?: string;
-            purpose?: string;
-            status?: string;
-            /** Format: uuid */
-            vehicleId?: string;
-            vehicleReg?: string;
-            fleetNo?: string;
-            vehicleKind?: string;
-            capacityT?: number;
-            /** Format: uuid */
-            driverId?: string;
-            driverName?: string;
-            driverPhone?: string;
-            /** Format: date-time */
-            departAt?: string;
-            /** Format: date-time */
-            returnBy?: string;
-            /** Format: uuid */
-            supplierId?: string;
-            supplierName?: string;
-            itemCode?: string;
-            expectedTonnes?: number;
-            pickupLocation?: string;
-            /** Format: uuid */
-            orderId?: string;
-            orderNo?: string;
-            customerName?: string;
-            destination?: string;
-            note?: string;
-            tripRef?: string;
-            /** Format: date-time */
-            departedAt?: string;
-            /** Format: date-time */
-            returnedAt?: string;
-            /** Format: date-time */
-            completedAt?: string;
-            /** Format: date-time */
-            cancelledAt?: string;
-            cancelReason?: string;
-            createdName?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: int32 */
-            version?: number;
-        };
-        BookingInput: {
-            purpose?: string;
-            /** Format: uuid */
-            vehicleId?: string;
-            /** Format: uuid */
-            driverId?: string;
-            /** Format: date-time */
-            departAt?: string;
-            /** Format: date-time */
-            returnBy?: string;
-            /** Format: uuid */
-            supplierId?: string;
-            itemCode?: string;
-            expectedTonnes?: number;
-            pickupLocation?: string;
-            /** Format: uuid */
-            orderId?: string;
-            destination?: string;
-            note?: string;
-            /** Format: int32 */
-            version?: number;
-        };
-        BoqInput: {
-            productSku?: string;
-            note?: string;
-            lines?: components["schemas"]["BoqLine"][];
-        };
-        BoqLine: {
-            /** Format: uuid */
-            itemId?: string;
-            qtyPerTonne?: number;
-            allowancePct?: number;
-        };
-        BoqLineView: {
-            /** Format: uuid */
-            itemId?: string;
-            itemCode?: string;
-            itemName?: string;
-            itemKind?: string;
-            uom?: string;
-            qtyPerTonne?: number;
-            allowancePct?: number;
-        };
-        BoqView: {
-            /** Format: uuid */
-            id?: string;
-            productSku?: string;
-            productName?: string;
-            /** Format: int32 */
-            version?: number;
-            status?: string;
-            note?: string;
-            createdBy?: string;
-            createdName?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            submittedAt?: string;
-            decidedName?: string;
-            /** Format: date-time */
-            decidedAt?: string;
-            decisionNote?: string;
-            /** Format: date-time */
-            retiredAt?: string;
-            lines?: components["schemas"]["BoqLineView"][];
-        };
-        Confirmation: {
-            token?: string;
-        };
-        CorrectionInput: {
-            toKg?: number;
-            reason?: string;
-        };
-        CorrectionView: {
-            /** Format: uuid */
-            id?: string;
-            fromKg?: number;
-            toKg?: number;
-            reason?: string;
-            status?: string;
-            requestedBy?: string;
-            requestedName?: string;
-            /** Format: date-time */
-            requestedAt?: string;
-            decidedName?: string;
-            /** Format: date-time */
-            decidedAt?: string;
-            decisionNote?: string;
-        };
-        CountInput: {
-            location?: string;
-            note?: string;
-            lines?: components["schemas"]["CountLine"][];
-        };
-        CountLine: {
-            /** Format: uuid */
-            itemId?: string;
-            countedQty?: number;
-        };
-        CountLineView: {
-            /** Format: uuid */
-            itemId?: string;
-            itemCode?: string;
-            itemName?: string;
-            uom?: string;
-            systemQty?: number;
-            countedQty?: number;
-            variance?: number;
-        };
-        CountView: {
-            /** Format: uuid */
-            id?: string;
-            countNo?: string;
-            location?: string;
-            status?: string;
-            note?: string;
-            countedBy?: string;
-            countedName?: string;
-            /** Format: date-time */
-            countedAt?: string;
-            decidedName?: string;
-            /** Format: date-time */
-            decidedAt?: string;
-            decisionNote?: string;
-            lines?: components["schemas"]["CountLineView"][];
-        };
-        Demand: {
-            /** Format: uuid */
-            salesOrderId?: string;
-            tonnes?: number;
-        };
-        DemandView: {
-            /** Format: uuid */
-            salesOrderId?: string;
-            orderNo?: string;
-            status?: string;
-            /** Format: date */
-            scheduledDate?: string;
-            customerName?: string;
-            sku?: string;
+        Expense: {
+            category?: string;
             description?: string;
-            tonnes?: number;
-            planned?: number;
-            remaining?: number;
-        };
-        DriverInput: {
-            name?: string;
-            phone?: string;
-            licenceNo?: string;
-            licenceClass?: string;
             /** Format: date */
-            licenceUntil?: string;
-            active?: boolean;
-            /** Format: int32 */
-            version?: number;
-        };
-        DriverView: {
-            /** Format: uuid */
-            id?: string;
-            name?: string;
-            phone?: string;
-            licenceNo?: string;
-            licenceClass?: string;
+            expenseDate?: string;
             /** Format: date */
-            licenceUntil?: string;
-            active?: boolean;
-            /** Format: int32 */
-            version?: number;
-            /** Format: date-time */
-            updatedAt?: string;
-            onTrip?: string;
-        };
-        Expiring: {
-            kind?: string;
-            /** Format: uuid */
-            id?: string;
-            label?: string;
-            document?: string;
-            /** Format: date */
-            expires?: string;
-        };
-        FirstWeighing: {
-            kind?: string;
+            dueDate?: string;
+            reference?: string;
             vehicleReg?: string;
-            /** Format: uuid */
-            appointmentId?: string;
-            /** Format: uuid */
-            supplierId?: string;
-            itemCode?: string;
-            waybillNo?: string;
-            waybillKg?: number;
-            driverName?: string;
-            driverPhone?: string;
-            weightKg?: number;
-            /** Format: date-time */
-            at?: string;
-            clientRef?: string;
-            loadedArrival?: boolean;
-        };
-        GatewayWeighing: {
-            vehicleReg?: string;
-            weightKg?: number;
-            /** Format: date-time */
-            at?: string;
-            clientRef?: string;
-            kind?: string;
-            appointmentNo?: string;
-            supplierCode?: string;
-            itemCode?: string;
-            waybillNo?: string;
-            waybillKg?: number;
-            driverName?: string;
-            driverPhone?: string;
-            loadedArrival?: boolean;
-        };
-        ItemInput: {
-            code?: string;
-            name?: string;
-            kind?: string;
-            uom?: string;
-            sku?: string;
-            kgPerUnit?: number;
-            reorderLevel?: number;
-            active?: boolean;
-        };
-        MaterialLine: {
-            /** Format: uuid */
-            itemId?: string;
-            quantity?: number;
-        };
-        MaterialsInput: {
-            note?: string;
-            lines?: components["schemas"]["MaterialLine"][];
-        };
-        MovementView: {
-            /** Format: int64 */
-            id?: number;
-            /** Format: date-time */
-            occurredAt?: string;
-            /** Format: date-time */
-            recordedAt?: string;
-            /** Format: uuid */
-            itemId?: string;
-            itemCode?: string;
-            itemName?: string;
-            uom?: string;
-            location?: string;
-            kind?: string;
-            quantity?: number;
-            balanceAfter?: number;
-            sourceType?: string;
-            sourceRef?: string;
-            note?: string;
-            actorName?: string;
-        };
-        OutputInput: {
-            quantity?: number;
-            note?: string;
-        };
-        PackagingReceipt: {
-            /** Format: uuid */
-            id?: string;
-            /** Format: uuid */
-            itemId?: string;
-            quantity?: number;
-            supplierName?: string;
-            deliveryNote?: string;
-            note?: string;
-        };
-        PageResultMovementView: {
-            items?: components["schemas"]["MovementView"][];
-            /** Format: int32 */
-            page?: number;
-            /** Format: int32 */
-            size?: number;
-            /** Format: int64 */
-            total?: number;
-        };
-        PlanInput: {
-            productSku?: string;
-            plannedTonnes?: number;
-            /** Format: date */
-            plannedFor?: string;
-            note?: string;
-            demands?: components["schemas"]["Demand"][];
-        };
-        PlantDecision: {
-            approve?: boolean;
-            note?: string;
-        };
-        ProductionOrderView: {
-            /** Format: uuid */
-            id?: string;
-            prodNo?: string;
-            productSku?: string;
-            productName?: string;
-            uom?: string;
-            kgPerUnit?: number;
-            /** Format: uuid */
-            itemId?: string;
-            /** Format: uuid */
-            boqId?: string;
-            /** Format: int32 */
-            boqVersion?: number;
-            plannedTonnes?: number;
-            /** Format: date */
-            plannedFor?: string;
-            status?: string;
-            outputQty?: number;
-            outputTonnes?: number;
-            note?: string;
-            lossNote?: string;
-            lossRequestedBy?: string;
-            lossDecidedName?: string;
-            /** Format: date-time */
-            lossDecidedAt?: string;
-            cancelReason?: string;
-            createdName?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            completedAt?: string;
-            /** Format: date-time */
-            closedAt?: string;
-            /** Format: int32 */
-            version?: number;
-        };
-        SignUp: {
-            businessName?: string;
-            tin?: string;
-            contactFirst?: string;
-            contactLast?: string;
-            email?: string;
-            phone?: string;
-            region?: string;
-            address?: string;
-            digitalAddress?: string;
-            website?: string;
-        };
-        StockItemView: {
-            /** Format: uuid */
-            id?: string;
-            code?: string;
-            name?: string;
-            kind?: string;
-            uom?: string;
-            sku?: string;
-            kgPerUnit?: number;
-            reorderLevel?: number;
-            active?: boolean;
-            inWarehouse?: number;
-            inProduction?: number;
-            inStore?: number;
-            /** Format: date-time */
-            lastMovement?: string;
-        };
-        Summary: {
-            /** Format: int64 */
-            available?: number;
-            /** Format: int64 */
-            maintenance?: number;
-            /** Format: int64 */
-            onTrip?: number;
-            /** Format: int64 */
-            bookedToday?: number;
-            /** Format: int32 */
-            warningDays?: number;
-            expiring?: components["schemas"]["Expiring"][];
-        };
-        TicketView: {
-            /** Format: uuid */
-            id?: string;
-            ticketNo?: string;
-            kind?: string;
-            status?: string;
-            vehicleReg?: string;
-            /** Format: uuid */
-            vehicleId?: string;
-            /** Format: uuid */
-            appointmentId?: string;
-            apptNo?: string;
-            /** Format: uuid */
-            itemId?: string;
-            itemCode?: string;
-            itemName?: string;
-            /** Format: uuid */
-            supplierId?: string;
-            supplierName?: string;
-            waybillNo?: string;
-            waybillKg?: number;
-            driverName?: string;
-            driverPhone?: string;
-            firstKg?: number;
-            /** Format: date-time */
-            firstAt?: string;
-            firstSource?: string;
-            firstBy?: string;
-            firstName?: string;
-            secondKg?: number;
-            /** Format: date-time */
-            secondAt?: string;
-            secondSource?: string;
-            secondBy?: string;
-            secondName?: string;
-            tareSource?: string;
-            grossKg?: number;
-            tareKg?: number;
-            netKg?: number;
-            receivedKg?: number;
-            waybillDiffKg?: number;
-            waybillDiffPct?: number;
-            waybillAlert?: boolean;
-            holdReason?: string;
-            approvedName?: string;
-            /** Format: date-time */
-            approvedAt?: string;
-            offloadBy?: string;
-            offloadName?: string;
-            /** Format: date-time */
-            offloadAt?: string;
-            offloadNote?: string;
-            flag?: string;
-            flagClosedName?: string;
-            /** Format: date-time */
-            flagClosedAt?: string;
-            flagNote?: string;
-            cancelledName?: string;
-            /** Format: date-time */
-            cancelledAt?: string;
-            cancelReason?: string;
-            /** Format: int32 */
-            version?: number;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-        };
-        VehicleInput: {
-            regNo?: string;
-            kind?: string;
-            makeModel?: string;
-            capacityT?: number;
-            status?: string;
-            /** Format: date */
-            roadworthyUntil?: string;
-            /** Format: date */
-            insuranceUntil?: string;
-            storedTareKg?: number;
-            notes?: string;
-            /** Format: int32 */
-            version?: number;
-        };
-        VehicleView: {
-            /** Format: uuid */
-            id?: string;
-            fleetNo?: string;
-            regNo?: string;
-            kind?: string;
-            makeModel?: string;
-            capacityT?: number;
-            status?: string;
-            /** Format: date */
-            roadworthyUntil?: string;
-            /** Format: date */
-            insuranceUntil?: string;
-            storedTareKg?: number;
-            /** Format: date-time */
-            storedTareAt?: string;
-            notes?: string;
-            /** Format: int32 */
-            version?: number;
-            /** Format: date-time */
-            updatedAt?: string;
-            onTrip?: string;
-            /** Format: date-time */
-            nextBooking?: string;
-        };
-        Weight: {
-            weightKg?: number;
+            amount?: number;
+            paid?: boolean;
         };
     };
     responses: never;
@@ -8506,11 +8626,13 @@ export interface operations {
             };
         };
     };
-    policy: {
+    boq: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -8521,23 +8643,23 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["BoqView"];
                 };
             };
         };
     };
-    policy_1: {
+    update_2: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["WeighbridgePolicy"];
+                "application/json": components["schemas"]["BoqInput"];
             };
         };
         responses: {
@@ -8547,10 +8669,28 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["BoqView"];
                 };
+            };
+        };
+    };
+    discard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -9302,9 +9442,9 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": components["schemas"]["Note"];
+                "application/json": components["schemas"]["LoadedTruck"];
             };
         };
         responses: {
@@ -10183,6 +10323,58 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CreditNoteInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    register: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": components["schemas"]["SignUp"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    confirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Confirmation"];
             };
         };
         responses: {
@@ -11083,6 +11275,955 @@ export interface operations {
             };
         };
     };
+    voidTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoidInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketView"];
+                };
+            };
+        };
+    };
+    match: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["Match"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketView"];
+                };
+            };
+        };
+    };
+    manual: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManualEntry"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketView"];
+                };
+            };
+        };
+    };
+    review: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Review"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    list_3: {
+        parameters: {
+            query?: {
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductionOrderView"][];
+                };
+            };
+        };
+    };
+    plan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductionOrderView"];
+                };
+            };
+        };
+    };
+    returnUnused: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MaterialsInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    output: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OutputInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    decideLoss: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlantDecision"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductionOrderView"];
+                };
+            };
+        };
+    };
+    issue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MaterialsInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    complete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductionOrderView"];
+                };
+            };
+        };
+    };
+    close: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["Note"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductionOrderView"];
+                };
+            };
+        };
+    };
+    cancel_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Note"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductionOrderView"];
+                };
+            };
+        };
+    };
+    boqs: {
+        parameters: {
+            query?: {
+                sku?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoqView"][];
+                };
+            };
+        };
+    };
+    draft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BoqInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoqView"];
+                };
+            };
+        };
+    };
+    submit_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoqView"];
+                };
+            };
+        };
+    };
+    decide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlantDecision"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoqView"];
+                };
+            };
+        };
+    };
+    loaded: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["Bags"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Slip"];
+                };
+            };
+        };
+    };
+    receivePackaging: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackagingReceipt"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    items: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockItemView"][];
+                };
+            };
+        };
+    };
+    addItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockItemView"];
+                };
+            };
+        };
+    };
+    counts: {
+        parameters: {
+            query?: {
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CountView"][];
+                };
+            };
+        };
+    };
+    submitCount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CountInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CountView"];
+                };
+            };
+        };
+    };
+    decideCount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlantDecision"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CountView"];
+                };
+            };
+        };
+    };
+    adjustments: {
+        parameters: {
+            query?: {
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdjustmentView"][];
+                };
+            };
+        };
+    };
+    requestAdjustment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdjustmentInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdjustmentView"];
+                };
+            };
+        };
+    };
+    decideAdjustment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlantDecision"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdjustmentView"];
+                };
+            };
+        };
+    };
+    exit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["Exit"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PassView"];
+                };
+            };
+        };
+    };
+    other: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OtherEntry"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PassView"];
+                };
+            };
+        };
+    };
+    cement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SlipRef"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PassView"];
+                };
+            };
+        };
+    };
+    vehicles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleView"][];
+                };
+            };
+        };
+    };
+    addVehicle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VehicleInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleView"];
+                };
+            };
+        };
+    };
+    drivers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverView"][];
+                };
+            };
+        };
+    };
+    addDriver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DriverInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverView"];
+                };
+            };
+        };
+    };
+    appointments: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                status?: string;
+                purpose?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentView"][];
+                };
+            };
+        };
+    };
+    book: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookingInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentView"];
+                };
+            };
+        };
+    };
+    depart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentView"];
+                };
+            };
+        };
+    };
+    cancel_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentView"];
+                };
+            };
+        };
+    };
+    arrive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentView"];
+                };
+            };
+        };
+    };
     retry: {
         parameters: {
             query?: never;
@@ -11153,7 +12294,7 @@ export interface operations {
             };
         };
     };
-    close: {
+    close_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -11317,44 +12458,18 @@ export interface operations {
             };
         };
     };
-    list_3: {
-        parameters: {
-            query?: {
-                overdue?: boolean;
-            };
-            header?: never;
-            path: {
-                source: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    }[];
-                };
-            };
-        };
-    };
-    open: {
+    ticket: {
         parameters: {
             query?: never;
-            header?: never;
-            path: {
-                source: string;
+            header?: {
+                "Idempotency-Key"?: string;
             };
+            path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["WeighbridgeOpenTrip"];
+                "application/json": components["schemas"]["ScaleTicket"];
             };
         };
         responses: {
@@ -11364,26 +12479,21 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["TicketView"];
                 };
             };
         };
     };
-    receive_1: {
+    heartbeat: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                source: string;
-                trip: string;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["WeighbridgeWeightEvent"];
+                "application/json": components["schemas"]["Heartbeat"];
             };
         };
         responses: {
@@ -11392,261 +12502,7 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    approve_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                source: string;
-                trip: string;
-                event: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WeighbridgeApproval"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    confirm: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                source: string;
-                trip: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WeighbridgeConfirmation"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    close_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                source: string;
-                trip: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WeighbridgeConfirmation"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    adjust: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                source: string;
-                trip: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WeighbridgeAdjustment"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    list_4: {
-        parameters: {
-            query?: {
-                status?: string;
-            };
-            header?: never;
-            path: {
-                source: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    }[];
-                };
-            };
-        };
-    };
-    receive_2: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                source: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Intake"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Result"];
-                };
-            };
-        };
-    };
-    retry_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                source: string;
-                ticket: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Result"];
-                };
-            };
-        };
-    };
-    link: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                source: string;
-                ticket: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: string;
-                };
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Result"];
-                };
-            };
-        };
-    };
-    gate: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                source: string;
-                ticket: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WeighbridgeConfirmation"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
+                content?: never;
             };
         };
     };
@@ -11784,7 +12640,7 @@ export interface operations {
             };
         };
     };
-    loaded: {
+    loaded_1: {
         parameters: {
             query?: never;
             header?: {
@@ -11967,7 +12823,7 @@ export interface operations {
             };
         };
     };
-    list_5: {
+    list_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -12453,7 +13309,7 @@ export interface operations {
             };
         };
     };
-    list_6: {
+    list_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -12501,7 +13357,7 @@ export interface operations {
             };
         };
     };
-    submit_2: {
+    submit_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -12659,7 +13515,7 @@ export interface operations {
             };
         };
     };
-    issue: {
+    issue_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -12681,7 +13537,7 @@ export interface operations {
             };
         };
     };
-    discard: {
+    discard_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -13027,7 +13883,7 @@ export interface operations {
             };
         };
     };
-    approve_2: {
+    approve_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -13143,7 +13999,7 @@ export interface operations {
             };
         };
     };
-    update_2: {
+    update_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -13221,6 +14077,154 @@ export interface operations {
             };
         };
     };
+    updateItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockItemView"];
+                };
+            };
+        };
+    };
+    vehicle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleView"];
+                };
+            };
+        };
+    };
+    updateVehicle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VehicleInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleView"];
+                };
+            };
+        };
+    };
+    updateDriver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DriverInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverView"];
+                };
+            };
+        };
+    };
+    appointment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentView"];
+                };
+            };
+        };
+    };
+    change: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookingInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentView"];
+                };
+            };
+        };
+    };
     updateAccount: {
         parameters: {
             query?: never;
@@ -13269,7 +14273,7 @@ export interface operations {
             };
         };
     };
-    update_3: {
+    update_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -13295,7 +14299,7 @@ export interface operations {
             };
         };
     };
-    list_7: {
+    list_6: {
         parameters: {
             query?: never;
             header?: never;
@@ -13489,7 +14493,7 @@ export interface operations {
             };
         };
     };
-    plan: {
+    plan_1: {
         parameters: {
             query?: {
                 date?: string;
@@ -13742,7 +14746,7 @@ export interface operations {
             };
         };
     };
-    counts: {
+    counts_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -14856,6 +15860,584 @@ export interface operations {
             };
         };
     };
+    truck: {
+        parameters: {
+            query: {
+                reg: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    list_7: {
+        parameters: {
+            query?: {
+                q?: string;
+                operation?: string;
+                source?: string;
+                outcome?: string;
+                review?: string;
+                from?: string;
+                to?: string;
+                voided?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketView"][];
+                };
+            };
+        };
+    };
+    detail_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    photo_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+        };
+    };
+    suppliers_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
+                };
+            };
+        };
+    };
+    summary_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    slips: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlipMatch"][];
+                };
+            };
+        };
+    };
+    slip: {
+        parameters: {
+            query: {
+                ref: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    register_1: {
+        parameters: {
+            query?: {
+                date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    registerCsv: {
+        parameters: {
+            query?: {
+                date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+        };
+    };
+    manualStats: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    duplicates: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                windowMinutes?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
+                };
+            };
+        };
+    };
+    connection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    summary_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    detail_4: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    demand: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemandView"][];
+                };
+            };
+        };
+    };
+    board: {
+        parameters: {
+            query?: {
+                date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    summary_4: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    movements: {
+        parameters: {
+            query?: {
+                itemId?: string;
+                location?: string;
+                kind?: string;
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageResultMovementView"];
+                };
+            };
+        };
+    };
+    count: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CountView"];
+                };
+            };
+        };
+    };
+    passes: {
+        parameters: {
+            query?: {
+                date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PassView"][];
+                };
+            };
+        };
+    };
+    onSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PassView"][];
+                };
+            };
+        };
+    };
+    check_1: {
+        parameters: {
+            query: {
+                ref: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    summary_5: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Summary"];
+                };
+            };
+        };
+    };
+    options: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
     outbox: {
         parameters: {
             query?: {
@@ -15103,13 +16685,12 @@ export interface operations {
             };
         };
     };
-    get_1: {
+    vehicle_1: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                source: string;
-                trip: string;
+                reg: string;
             };
             cookie?: never;
         };
@@ -15128,13 +16709,12 @@ export interface operations {
             };
         };
     };
-    get_2: {
+    get_1: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                source: string;
-                ticket: string;
+                ticketNo: string;
             };
             cookie?: never;
         };
@@ -15146,31 +16726,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Result"];
-                };
-            };
-        };
-    };
-    summary_2: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                source: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    }[];
+                    "application/json": components["schemas"]["TicketView"];
                 };
             };
         };
@@ -15198,7 +16754,7 @@ export interface operations {
             };
         };
     };
-    gate_1: {
+    gate: {
         parameters: {
             query?: never;
             header?: never;
@@ -15679,7 +17235,7 @@ export interface operations {
             };
         };
     };
-    detail_3: {
+    detail_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -15752,7 +17308,7 @@ export interface operations {
             };
         };
     };
-    items: {
+    items_1: {
         parameters: {
             query?: {
                 status?: string;
@@ -16008,7 +17564,7 @@ export interface operations {
             };
         };
     };
-    get_3: {
+    get_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -16030,7 +17586,7 @@ export interface operations {
             };
         };
     };
-    counts_1: {
+    counts_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -16096,106 +17652,7 @@ export interface operations {
             };
         };
     };
-    integration_gatewayVehicle: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                reg: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    integration_gatewayWeighing: {
-        parameters: {
-            query?: never;
-            header: {
-                "Idempotency-Key": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GatewayWeighing"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TicketView"];
-                };
-            };
-        };
-    };
-    fleet_appointments: {
-        parameters: {
-            query?: {
-                from?: string;
-                to?: string;
-                status?: string;
-                purpose?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AppointmentView"][];
-                };
-            };
-        };
-    };
-    fleet_book: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BookingInput"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AppointmentView"];
-                };
-            };
-        };
-    };
-    fleet_options: {
+    listDistributorExpenses: {
         parameters: {
             query?: never;
             header?: never;
@@ -16211,1140 +17668,24 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    fleet_appointment: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AppointmentView"];
-                };
-            };
-        };
-    };
-    fleet_change: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BookingInput"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AppointmentView"];
-                };
-            };
-        };
-    };
-    fleet_arrive: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AppointmentView"];
-                };
-            };
-        };
-    };
-    fleet_cancel: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: string;
-                };
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AppointmentView"];
-                };
-            };
-        };
-    };
-    fleet_depart: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AppointmentView"];
-                };
-            };
-        };
-    };
-    fleet_drivers: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DriverView"][];
-                };
-            };
-        };
-    };
-    fleet_addDriver: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DriverInput"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DriverView"];
-                };
-            };
-        };
-    };
-    fleet_updateDriver: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DriverInput"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DriverView"];
-                };
-            };
-        };
-    };
-    fleet_summary: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Summary"];
-                };
-            };
-        };
-    };
-    fleet_vehicles: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VehicleView"][];
-                };
-            };
-        };
-    };
-    fleet_addVehicle: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["VehicleInput"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VehicleView"];
-                };
-            };
-        };
-    };
-    fleet_vehicle: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VehicleView"];
-                };
-            };
-        };
-    };
-    fleet_updateVehicle: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["VehicleInput"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VehicleView"];
-                };
-            };
-        };
-    };
-    stock_adjustments: {
-        parameters: {
-            query?: {
-                status?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdjustmentView"][];
-                };
-            };
-        };
-    };
-    stock_requestAdjustment: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AdjustmentInput"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdjustmentView"];
-                };
-            };
-        };
-    };
-    stock_decideAdjustment: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PlantDecision"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdjustmentView"];
-                };
-            };
-        };
-    };
-    stock_counts: {
-        parameters: {
-            query?: {
-                status?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CountView"][];
-                };
-            };
-        };
-    };
-    stock_submitCount: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CountInput"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CountView"];
-                };
-            };
-        };
-    };
-    stock_count: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CountView"];
-                };
-            };
-        };
-    };
-    stock_decideCount: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PlantDecision"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CountView"];
-                };
-            };
-        };
-    };
-    stock_items: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StockItemView"][];
-                };
-            };
-        };
-    };
-    stock_addItem: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ItemInput"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StockItemView"];
-                };
-            };
-        };
-    };
-    stock_updateItem: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ItemInput"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StockItemView"];
-                };
-            };
-        };
-    };
-    stock_movements: {
-        parameters: {
-            query?: {
-                itemId?: string;
-                location?: string;
-                kind?: string;
-                from?: string;
-                to?: string;
-                page?: number;
-                size?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PageResultMovementView"];
-                };
-            };
-        };
-    };
-    stock_receivePackaging: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PackagingReceipt"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    stock_summary: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    production_boqs: {
-        parameters: {
-            query?: {
-                sku?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BoqView"][];
-                };
-            };
-        };
-    };
-    production_draft: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BoqInput"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BoqView"];
-                };
-            };
-        };
-    };
-    production_boq: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BoqView"];
-                };
-            };
-        };
-    };
-    production_update: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BoqInput"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BoqView"];
-                };
-            };
-        };
-    };
-    production_discard: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    production_decide: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PlantDecision"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BoqView"];
-                };
-            };
-        };
-    };
-    production_submit: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BoqView"];
-                };
-            };
-        };
-    };
-    production_demand: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DemandView"][];
-                };
-            };
-        };
-    };
-    production_list: {
-        parameters: {
-            query?: {
-                status?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProductionOrderView"][];
-                };
-            };
-        };
-    };
-    production_plan: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PlanInput"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProductionOrderView"];
-                };
-            };
-        };
-    };
-    production_detail: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    production_cancel: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Note"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProductionOrderView"];
-                };
-            };
-        };
-    };
-    production_close: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["Note"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProductionOrderView"];
-                };
-            };
-        };
-    };
-    production_complete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProductionOrderView"];
-                };
-            };
-        };
-    };
-    production_issue: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MaterialsInput"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    production_decideLoss: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PlantDecision"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProductionOrderView"];
-                };
-            };
-        };
-    };
-    production_output: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["OutputInput"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    production_returnUnused: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MaterialsInput"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    production_summary: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    weighbridge_pendingCorrections: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
+                        [key: string]: Record<string, never>;
                     }[];
                 };
             };
         };
     };
-    weighbridge_decide: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PlantDecision"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CorrectionView"];
-                };
-            };
-        };
-    };
-    weighbridge_summary: {
+    createDistributorExpense: {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Expense"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -17353,63 +17694,13 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        [key: string]: Record<string, never>;
                     };
                 };
             };
         };
     };
-    weighbridge_list: {
-        parameters: {
-            query?: {
-                status?: string;
-                kind?: string;
-                from?: string;
-                to?: string;
-                q?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TicketView"][];
-                };
-            };
-        };
-    };
-    weighbridge_open: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["FirstWeighing"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TicketView"];
-                };
-            };
-        };
-    };
-    weighbridge_detail: {
+    markDistributorExpensePaid: {
         parameters: {
             query?: never;
             header?: never;
@@ -17427,262 +17718,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        [key: string]: Record<string, never>;
                     };
-                };
-            };
-        };
-    };
-    weighbridge_approve: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["Note"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TicketView"];
-                };
-            };
-        };
-    };
-    weighbridge_cancel: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Note"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TicketView"];
-                };
-            };
-        };
-    };
-    weighbridge_requestCorrection: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CorrectionInput"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CorrectionView"];
-                };
-            };
-        };
-    };
-    weighbridge_closeFlag: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Note"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TicketView"];
-                };
-            };
-        };
-    };
-    weighbridge_offload: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["Note"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TicketView"];
-                };
-            };
-        };
-    };
-    weighbridge_second: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Weight"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TicketView"];
-                };
-            };
-        };
-    };
-    weighbridge_lookup: {
-        parameters: {
-            query: {
-                reg: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    registration_register: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "multipart/form-data": components["schemas"]["SignUp"];
-            };
-        };
-        responses: {
-            /** @description Accepted */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    registration_confirm: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Confirmation"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    weighbridge_suppliers: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    }[];
                 };
             };
         };

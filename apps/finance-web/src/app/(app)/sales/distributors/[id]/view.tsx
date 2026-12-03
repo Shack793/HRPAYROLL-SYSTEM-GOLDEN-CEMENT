@@ -29,7 +29,7 @@ export default function DistributorPage() {
   const [tab, setTab] = useQueryState("view", parseAsStringLiteral(["orders", "activity", "fleet"] as const).withDefault("orders"));
   const { data, error } = useApi<Profile>(`/api/v1/sales/distributors/${id}`);
   const [log, setLog] = React.useState(false);
-  if (error) return <EmptyState title="Not available" description={error.problem.detail ?? "This distributor is looked after by another officer."} />;
+  if (error) return <EmptyState title="Not available" />;
   if (!data) return <div className="grid gap-4"><Skeleton className="h-24" /><Skeleton className="h-28" /><Skeleton className="h-80" /></div>;
   const c = data.customer;
   const p = data.position;

@@ -47,7 +47,7 @@ export default function AllocationPage() {
           </div>
         </Card>
         {customerId ? <Workbench key={customerId} customerId={customerId} /> : (
-          <Card><EmptyState icon={<HandCoins />} title="Choose a distributor" description="Pick someone on the left to see their credit and open invoices side by side." /></Card>
+          <Card><EmptyState icon={<HandCoins />} title="Choose a distributor" /></Card>
         )}
       </div>
     </>
@@ -88,7 +88,7 @@ function Workbench({ customerId }: { customerId: string }) {
         <Figure label="Credit on account" value={money(credit)} tone="violet" icon={<Wallet className="size-4" />} />
         <Figure label="Owed on open invoices" value={money(data.openTotal)} />
       </div>
-      {!data.invoices.length ? <EmptyState icon={<HandCoins />} title="Nothing open" description="This distributor has no open invoices. The credit stays on account, or can be refunded." /> : (
+      {!data.invoices.length ? <EmptyState icon={<HandCoins />} title="Nothing open" /> : (
         <>
           <div className="flex items-center justify-between gap-3 px-5 py-3">
             <p className="text-[13px] text-muted">{data.invoices.length} open invoice{data.invoices.length === 1 ? "" : "s"}, oldest first</p>

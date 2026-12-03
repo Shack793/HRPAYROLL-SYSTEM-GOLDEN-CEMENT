@@ -56,6 +56,9 @@ public enum SettingKey {
             "A truck whose net weight differs more from the bags loaded is held for a supervisor."),
     SALES_AUTO_DELIVERED_DAYS("sales", "Mark delivered after (days)", Type.INTEGER, "3",
             "When the distributor hasn't confirmed receipt."),
+    SALES_WEIGHBRIDGE_DISPATCH("sales", "Trucks leave and are billed at the weighbridge", Type.BOOLEAN, "true",
+            "On: loading is automatic. Each truck is marked loaded, dispatched and billed when the weighbridge weighs it out. "
+                    + "Off: the sales officer marks orders loaded, and trucks leave at the slip's weight (before the weighbridge is in use)."),
 
     OPS_TARE_TOLERANCE_KG("operations", "Company truck empty-weight tolerance (kg)", Type.DECIMAL, "100",
             "A company truck that leaves heavier than on its last trip by more than this is flagged: material may still be on board."),

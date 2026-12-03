@@ -99,7 +99,7 @@ export default function CustomerPage() {
           <div className="h-[250px] px-3 pb-4"><Monthly data={data.monthly} /></div>
         </Card>
         <Card>
-          <CardHeader title="Ageing" description={account ? `${money(b.owed)} owed` : "Not on credit"} />
+          <CardHeader title="Ageing" />
           <div className="grid gap-4 px-5 pb-5">
             <SegmentedBar parts={ageing} height={10} />
             {ageing.map((a) => (
@@ -122,7 +122,7 @@ export default function CustomerPage() {
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <Card>
-          <CardHeader title="Open invoices" description={`${data.openInvoices.length} with something owed`} actions={<Link href={`/billing/invoices?q=${c.code}`} className="text-[12.5px] font-medium text-accent hover:underline">All invoices</Link>} />
+          <CardHeader title="Open invoices" actions={<Link href={`/billing/invoices?q=${c.code}`} className="text-[12.5px] font-medium text-accent hover:underline">All invoices</Link>} />
           <div className="overflow-x-auto px-2 pb-2">
             <table className="w-full text-[13px]">
               <thead><tr className="text-left text-[11.5px] font-semibold uppercase tracking-[0.06em] text-faint">
@@ -248,7 +248,7 @@ function PortalLinks({ id, onNew }: { id: string; onNew: () => void }) {
   const live = (data ?? []).filter((l) => !l.revoked_at && new Date(l.expires_at) > new Date());
   return (
     <Card>
-      <CardHeader title="Account links" description="Read-only access without signing in" actions={<Button size="sm" variant="ghost" onClick={onNew}><Plus />New</Button>} />
+      <CardHeader title="Account links" actions={<Button size="sm" variant="ghost" onClick={onNew}><Plus />New</Button>} />
       <div className="grid gap-1 px-3 pb-3 text-[13px]">
         {!live.length ? <p className="px-2 pb-2 text-muted">No link is active.</p> : live.map((l) => (
           <div key={l.id} className="flex items-center gap-3 rounded-lg px-2 py-2">

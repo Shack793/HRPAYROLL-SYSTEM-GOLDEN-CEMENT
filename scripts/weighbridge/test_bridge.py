@@ -6,104 +6,153 @@ spec = importlib.util.spec_from_file_location('bridge', Path(__file__).with_name
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 
-class BridgeTests(unittest.TestCase):
-    def setUp(self):
-        self.bridge = object.__new__(module.Bridge); self.bridge.unit = 'KG'
-        self.env = patch.dict(module.os.environ, {'WB_DEFAULT_MOVEMENT':'CEMENT_DISPATCH'})
-        self.env.start(); self.addCleanup(self.env.stop)
-    def test_aliases_and_completion(self):
-        value = self.bridge.envelope({'TicketNo':'WB-1','Tare':15000,'Gross':45000,'Net':30000}, {'WB-1':'LS-1'})
-        self.assertEqual(value['phase'], 'COMPLETED'); self.assertEqual(value['loadingSlipRef'], 'LS-1')
-        self.assertEqual(value['ticket']['gross'], '45000')
-    def test_partial_ticket_is_not_inferred_from_gate_status(self):
-        self.assertEqual(self.bridge.envelope({'ticket_no':'1','status':'Exited','tare':15000,'gross':None}, {})['phase'],'WEIGHED_IN')
-    def test_explicit_units_and_no_plate_guess(self):
-        self.bridge.unit='TONNE'
-        value=self.bridge.envelope({'ticket_no':'1','tare':'15','gross':'45','gh_truck_no':'GR-1'}, {})
-        self.assertEqual(value['ticket']['gross'],'45000');self.assertIsNone(value['loadingSlipRef'])
-    def test_non_finite_and_conflicting_aliases_rejected(self):
-        for data in [{'tare':'NaN'},{'TicketNo':'1','ticket_no':'2'}]:
-            with self.assertRaises(ValueError): self.bridge.envelope(data,{})
+T1, T2 = '2026-12-01T08:00:00Z', '2026-12-01T09:10:00Z'
+
+
+def bridge(unit='KG'):
+    b = object.__new__(module.Bridge); b.unit = unit; b.source = 'tsopoli'
+    return b
+
+
+class TicketTests(unittest.TestCase):
+    def test_cement_ticket_goes_whole_under_the_softwares_number_against_its_slip(self):
+        raw = {'TicketNo': 'WB-1', 'GhTruckNo': 'GR 4521-22', 'Tare': 15000, 'Gross': 45000, 'movement_type': 'CEMENT_DISPATCH',
+               'Date': T1, 'Status': 'Exited', 'driver': 'Kofi'}
+        [(path, t)] = bridge().tickets(raw, {'WB-1': 'LS-2026-000147'}, {}, {})
+        self.assertEqual(path, module.TICKETS)
+        self.assertEqual(t, {'ticketNo': 'WB-1', 'date': T1, 'vehicleReg': 'GR 4521-22', 'operation': 'DISPATCH', 'gross': '45000', 'tare': '15000',
+                             'status': 'Exited', 'driver': 'Kofi', 'scaleName': 'tsopoli', 'loadingSlipRef': 'LS-2026-000147'})
+        self.assertEqual(module.Bridge.delivery_key(t), module.Bridge.delivery_key(dict(reversed(list(t.items())))))
+
+    def test_a_truck_weighed_once_goes_with_its_one_weight_and_again_with_both(self):
+        raw = {'ticket_no': 'WB-2', 'gh_truck_no': 'GR 1', 'tare': 15000, 'gross': None, 'movement_type': 'CEMENT_DISPATCH', 'loading_slip_ref': 'LS-9'}
+        [(_, first)] = bridge().tickets(raw, {}, {}, {})
+        self.assertNotIn('gross', first); self.assertEqual(first['loadingSlipRef'], 'LS-9')
+        [(_, second)] = bridge().tickets(dict(raw, gross=45000), {}, {}, {})
+        self.assertNotEqual(module.Bridge.delivery_key(first), module.Bridge.delivery_key(second))
+        self.assertEqual(bridge().tickets({'ticket_no': 'WB-3', 'gh_truck_no': 'GR 1', 'movement_type': 'CEMENT_DISPATCH'}, {}, {}, {}), [], 'nothing weighed yet')
+
+    def test_supplier_and_company_receipts_carry_what_the_plant_needs(self):
+        raw = {'ticket_no': 'RAW-1', 'gh_truck_no': 'GC 1', 'raw_material': 'Clinker', 'supplier': 'Clinker Imports FZE', 'tare': 14000,
+               'gross': 44200, 'supplier_net': '30.1', 'supplier_waybill_ref': 'CI-1'}
+        [(_, supplier)] = bridge('KG').tickets(dict(raw, movement_type='SUPPLIER_RECEIPT'), {}, {'Clinker Imports FZE': 'SUP-7'}, {'Clinker': 'CLINKER'})
+        self.assertEqual((supplier['operation'], supplier['supplierCode'], supplier['itemCode'], supplier['waybillNo']), ('RECEIPT', 'SUP-7', 'CLINKER', 'CI-1'))
+        [(_, company)] = bridge().tickets(dict(raw, movement_type='COMPANY_COLLECTION', appointment_no='APT-1'), {}, {}, {})
+        self.assertEqual((company['operation'], company['appointmentNo']), ('RECEIPT', 'APT-1'))
+        self.assertNotIn('supplierCode', company)
+
+    def test_tonnes_are_converted_and_never_written_in_scientific_notation(self):
+        [(_, t)] = bridge('TONNE').tickets({'ticket_no': '1', 'gh_truck_no': 'GR 1', 'tare': '15', 'gross': '45.25', 'movement_type': 'CEMENT_DISPATCH'}, {}, {}, {})
+        self.assertEqual((t['tare'], t['gross']), ('15000', '45250'))
+        with self.assertRaises(ValueError):
+            bridge().tickets({'ticket_no': '1', 'gh_truck_no': 'GR 1', 'tare': '15000.05', 'movement_type': 'CEMENT_DISPATCH'}, {}, {}, {})
+
+    def test_typed_unclassified_and_withdrawn_tickets_are_not_sent(self):
+        base = {'ticket_no': '1', 'gh_truck_no': 'GR 1', 'tare': 15000}
+        for raw in [dict(base, movement_type='CEMENT_DISPATCH', manual='Yes'), dict(base, movement_type='CEMENT_DISPATCH', capture_method='MANUAL'),
+                    dict(base), dict(base, movement_type='CEMENT_DISPATCH', is_voided=True), {'ticket_no': '1', 'tare': 1, 'movement_type': 'CEMENT_DISPATCH'},
+                    {'TicketNo': '1', 'ticket_no': '2'}, dict(base, movement_type='CEMENT_DISPATCH', tare='NaN')]:
+            with patch.dict(module.os.environ, {}, clear=True), self.assertRaises(ValueError):
+                bridge().tickets(raw, {}, {}, {})
+        self.assertEqual(bridge().tickets(dict(base, movement_type='NON_MATERIAL'), {}, {}, {}), [])
+
     def test_remote_plain_http_and_embedded_credentials_rejected(self):
-        for url in ['http://example.com','https://user:pass@example.com','https://example.com?apiKey=secret']:
+        for url in ['http://example.com', 'https://user:pass@example.com', 'https://example.com?apiKey=secret']:
             with self.assertRaises(ValueError): module.validate_url(url)
-        self.assertEqual(module.validate_url('http://localhost:8080/'),'http://localhost:8080')
+        self.assertEqual(module.validate_url('http://localhost:8080/'), 'http://localhost:8080')
+
+
+class RevisionTests(unittest.TestCase):
+    def test_status_and_mapping_changes_get_new_keys_without_resending_exact_retries(self):
+        payload = {'ticketNo': 'WB-REVISION', 'gross': '45000', 'tare': '15000', 'status': 'Pending'}
+        key = module.Bridge.delivery_key(payload)
+        self.assertEqual(key, module.Bridge.delivery_key(dict(payload)))
+        self.assertNotEqual(key, module.Bridge.delivery_key({**payload, 'status': 'Exited'}))
+        self.assertNotEqual(key, module.Bridge.delivery_key({**payload, 'loadingSlipRef': 'LS-1'}))
+        self.assertLessEqual(len(key), 200)
+
+
+class QueueTests(unittest.TestCase):  # noqa: the queue itself is generic
+    def test_queue_survives_an_outage_and_a_restart_without_losing_or_repeating(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as directory:
+            filename = str(Path(directory) / 'outbox.sqlite3')
+            queue = module.Outbox(filename); queue.put('/w', {'clientRef': 'a:1:first'}); queue.put('/w', {'clientRef': 'a:1:second'}); queue.put('/w', {'clientRef': 'a:1:first'})
+            def offline(path, payload): raise OSError('offline')
+            with self.assertRaises(OSError): queue.drain(offline)
+            queue.close()
+            queue = module.Outbox(filename); sent = []
+            self.assertEqual(queue.drain(lambda path, payload: sent.append(payload['clientRef'])), 2)
+            self.assertEqual(sent, ['a:1:first', 'a:1:second']); queue.close()
+
+    def test_a_refused_weighing_parks_its_truck_while_others_flow_and_retry_resumes_it(self):
+        import tempfile, contextlib, io
+        with tempfile.TemporaryDirectory() as directory, contextlib.redirect_stdout(io.StringIO()):
+            queue = module.Outbox(str(Path(directory) / 'queue.sqlite3'))
+            for ref in ['t:A:first', 't:B:first', 't:A:second', 't:B:second']: queue.put('/w', {'clientRef': ref})
+            sent = []
+            def sender(path, payload):
+                if payload['clientRef'] == 't:A:first' and 'A' not in released: raise module.Refused('NOT_CLEARED: not sent for loading')
+                sent.append(payload['clientRef'])
+            released = set(); group = lambda p: p['clientRef'].rsplit(':', 1)[0]
+            self.assertEqual(queue.drain(sender, group=group), 2); self.assertEqual(queue.parked, 1)
+            self.assertEqual(sent, ['t:B:first', 't:B:second'])
+            self.assertEqual(queue.drain(sender, group=group), 0, 'A waits behind its parked first weighing')
+            released.add('A'); queue.retry(queue.db.execute('SELECT id FROM deliveries WHERE held_reason IS NOT NULL').fetchone()[0])
+            self.assertEqual(queue.drain(sender, group=group), 2)
+            self.assertEqual(sent, ['t:B:first', 't:B:second', 't:A:first', 't:A:second']); queue.close()
 
 
 class TransportTests(unittest.TestCase):
-    def test_full_scan_pagination_envelopes_and_token_refresh(self):
+    def test_scan_sends_each_ticket_once_with_its_idempotency_key_and_refreshes_the_token(self):
         import threading, http.server, io, contextlib, json, tempfile
-        deliveries=[]; tokens=[]
+        received = []; tokens = []; heartbeats = []
         class Handler(http.server.BaseHTTPRequestHandler):
-            def log_message(self,*args): pass
-            def reply(self,code,data):
-                body=json.dumps(data).encode();self.send_response(code);self.send_header('Content-Type','application/json');self.end_headers();self.wfile.write(body)
+            def log_message(self, *args): pass
+            def reply(self, code, data):
+                body = json.dumps(data).encode(); self.send_response(code); self.send_header('Content-Type', 'application/json'); self.end_headers(); self.wfile.write(body)
             def do_GET(self):
-                number='WB2' if 'page=2' in self.path else 'WB1'
-                self.reply(200,{'data':[{'ticket_no':number,'gh_truck_no':'GR1','tare':15000,'gross':45000,'net':30000}],'count':101,'page':1,'size':100})
+                number = 'WB2' if 'page=2' in self.path else 'WB1'
+                self.reply(200, {'data': [{'ticket_no': number, 'gh_truck_no': 'GR 1', 'tare': 15000, 'gross': 45000, 'movement_type': 'CEMENT_DISPATCH',
+                                           'loading_slip_ref': 'LS-' + number, 'date': T1}],
+                                 'count': 101, 'page': 1, 'size': 100})
             def do_POST(self):
-                body=self.rfile.read(int(self.headers['Content-Length']))
-                if self.path=='/token': tokens.append(1);self.reply(200,{'access_token':f'token-{len(tokens)}'});return
-                if self.headers.get('Authorization')=='Bearer token-1':self.reply(401,{});return
-                envelope=json.loads(body);deliveries.append(envelope)
-                self.reply(202,{'ticketNo':envelope['ticket']['ticket_no'],'status':'UNMATCHED','duplicate':False})
-        server=http.server.ThreadingHTTPServer(('127.0.0.1',0),Handler)
-        thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
-        tempdir=tempfile.mkdtemp()
-        self.addCleanup(__import__("shutil").rmtree,tempdir)
+                body = self.rfile.read(int(self.headers['Content-Length']))
+                if self.path == '/token': tokens.append(1); self.reply(200, {'access_token': f'token-{len(tokens)}'}); return
+                if self.headers.get('Authorization') == 'Bearer token-1': self.reply(401, {}); return
+                payload = json.loads(body)
+                if self.path.endswith('/heartbeat'):
+                    heartbeats.append(payload); self.reply(204, {}); return
+                if payload['ticketNo'] == 'WB2':
+                    self.reply(422, {'code': 'NOT_CLEARED', 'detail': 'Not yet sent for loading by the sales officer.'}); return
+                received.append((self.path, self.headers['Idempotency-Key'], payload)); self.reply(200, {'ticketNo': 'WB-2026-1'})
+        server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True); thread.start()
+        tempdir = tempfile.mkdtemp(); self.addCleanup(__import__('shutil').rmtree, tempdir)
         try:
-            base=f'http://127.0.0.1:{server.server_port}'
-            settings={'WB_API_URL':base,'FINANCE_API_URL':base,'OIDC_TOKEN_URL':base+'/token','WB_API_KEY':'test-key','WB_SOURCE':'test','OIDC_CLIENT_ID':'test-client','OIDC_CLIENT_SECRET':'test-secret','WB_POST_INTERVAL':'0','WB_DEFAULT_MOVEMENT':'CEMENT_DISPATCH','WB_OUTBOX':str(Path(tempdir)/'queue.sqlite3')}
-            with patch.dict(module.os.environ,settings), contextlib.redirect_stdout(io.StringIO()):
-                bridge=module.Bridge();self.assertEqual(bridge.scan(),0)
-            self.assertEqual(len(tokens),2);self.assertEqual(len(deliveries),2)
-            self.assertEqual(deliveries[0]['phase'],'COMPLETED');self.assertIsNone(deliveries[0]['loadingSlipRef'])
-        finally:server.shutdown();server.server_close();thread.join()
+            base = f'http://127.0.0.1:{server.server_port}'
+            settings = {'WB_API_URL': base, 'FINANCE_API_URL': base, 'OIDC_TOKEN_URL': base + '/token', 'WB_API_KEY': 'test-key', 'WB_SOURCE': 'tsopoli',
+                        'OIDC_CLIENT_ID': 'test-client', 'OIDC_CLIENT_SECRET': 'test-secret', 'WB_POST_INTERVAL': '0', 'WB_OUTBOX': str(Path(tempdir) / 'queue.sqlite3')}
+            out = io.StringIO()
+            with patch.dict(module.os.environ, settings), contextlib.redirect_stdout(out):
+                b = module.Bridge(); self.assertEqual(b.scan(), 1, 'one ticket parked')
+                self.assertEqual(b.scan(), 0, 'nothing sent twice; the parked truck stays parked')
+            self.assertEqual([(p, k) for p, k, _ in received], [(module.TICKETS, module.Bridge.delivery_key(received[0][2]))])
+            self.assertEqual(received[0][2]['loadingSlipRef'], 'LS-WB1')
+            self.assertIn('NOT_CLEARED', out.getvalue())
+            self.assertEqual(len(heartbeats), 2)
+            self.assertEqual(heartbeats[-1], {'source': 'tsopoli', 'sourceReachable': True, 'pending': 1, 'parked': 1, 'scanErrors': 0})
+        finally: server.shutdown(); server.server_close(); thread.join()
 
-
-class SiteRoutingTests(unittest.TestCase):
-    def setUp(self):
-        self.bridge=object.__new__(module.Bridge);self.bridge.unit='KG';self.bridge.source='tsopoli'
-    def test_unknown_movement_fails_closed(self):
-        with patch.dict(module.os.environ,{},clear=True):
-            with self.assertRaises(ValueError): self.bridge.deliveries({'ticket_no':'WB-1','tare':14000,'gross':44000},{})
-    def test_supplier_first_gross_and_company_first_tare(self):
-        raw={'ticket_no':'RAW-1','gh_truck_no':'GC1','raw_material':'CLINKER','supplier':'Quarry','purpose':'Collect material',
-             'tare':14000,'gross':44200,'first_weighed_at':'2026-11-29T08:00:00Z','second_weighed_at':'2026-11-29T09:00:00Z',
-             'first_operator':'A','second_operator':'B','capture_method':'SCALE'}
-        for movement,expected in [('SUPPLIER_RECEIPT','44200'),('COMPANY_COLLECTION','14000')]:
-            deliveries=self.bridge.deliveries(dict(raw,movement_type=movement),{})
-            self.assertEqual(len(deliveries),3);self.assertEqual(deliveries[1][1]['weightKg'],expected)
-            self.assertTrue(deliveries[1][0].endswith('/RAW-1/events'));self.assertEqual(deliveries[2][1]['type'],'SECOND_WEIGHT')
-    def test_trip_source_evidence_cannot_be_invented(self):
-        with self.assertRaises(ValueError): self.bridge.deliveries({'ticket_no':'1','movement_type':'COMPANY_COLLECTION','tare':14000},{})
-        with self.assertRaises(ValueError): self.bridge.deliveries({'ticket_no':'1','movement_type':'COMPANY_COLLECTION','is_voided':True},{})
-    def test_persistent_queue_survives_failure_and_restart_without_eviction(self):
-        import tempfile
-        with tempfile.TemporaryDirectory() as directory:
-            filename=str(Path(directory)/'outbox.sqlite3')
-            queue=module.Outbox(filename);queue.put('/trips',{'tripNo':'1'});queue.put('/trips/1/events',{'eventKey':'1'});queue.put('/trips',{'tripNo':'1'})
-            def fail(path,payload): raise ValueError('offline')
-            with self.assertRaises(ValueError): queue.drain(fail)
-            queue.close()
-            queue=module.Outbox(filename);sent=[]
-            self.assertEqual(queue.drain(lambda path,payload:sent.append(path)),2)
-            self.assertEqual(sent,['/trips','/trips/1/events']);self.assertEqual(queue.drain(fail),0);queue.close()
-    def test_hold_preserves_record_and_allows_other_deliveries_with_audited_retry(self):
-        import tempfile
-        with tempfile.TemporaryDirectory() as directory:
-            queue=module.Outbox(str(Path(directory)/'queue.sqlite3'))
-            queue.put('/bad',{'id':1});queue.put('/good',{'id':2})
-            queue.hold(1,'Supervisor checking source correction')
-            sent=[];self.assertEqual(queue.drain(lambda path,payload:sent.append(path)),1)
-            self.assertEqual(sent,['/good']);queue.retry(1)
-            self.assertEqual(queue.drain(lambda path,payload:sent.append(path)),1)
-            self.assertEqual(sent,['/good','/bad']);self.assertEqual(queue.db.execute('SELECT count(*) FROM queue_actions').fetchone()[0],2);queue.close()
     def test_source_outage_does_not_prevent_queued_delivery(self):
         import tempfile, contextlib, io
-        with tempfile.TemporaryDirectory() as directory, patch.dict(module.os.environ,{'WB_OUTBOX':str(Path(directory)/'queue.sqlite3')}):
-            queue=module.Outbox(module.os.environ['WB_OUTBOX']);queue.put('/trips',{'tripNo':'1'});queue.close()
-            with patch.object(self.bridge,'scan_to_queue',side_effect=ValueError('source offline')),patch.object(self.bridge,'authenticate'),patch.object(self.bridge,'send') as send,patch.object(module.time,'sleep'),contextlib.redirect_stdout(io.StringIO()):
-                self.assertEqual(self.bridge.scan(),1);send.assert_called_once_with({'tripNo':'1'},'/trips')
+        b = bridge()
+        with tempfile.TemporaryDirectory() as directory, patch.dict(module.os.environ, {'WB_OUTBOX': str(Path(directory) / 'queue.sqlite3')}):
+            queue = module.Outbox(module.os.environ['WB_OUTBOX']); queue.put(module.TICKETS, {'ticketNo': 'TSP1', 'tare': '15000'}); queue.close()
+            with patch.object(b, 'scan_to_queue', side_effect=ValueError('source offline')), patch.object(b, 'authenticate'), patch.object(b, 'send') as send, \
+                    patch.object(module.time, 'sleep'), patch.object(b, 'heartbeat') as heartbeat, contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(b.scan(), 1); send.assert_called_once_with({'ticketNo': 'TSP1', 'tare': '15000'}, module.TICKETS)
+                self.assertEqual(heartbeat.call_args.args[1:], (False, 1))
 
-if __name__=='__main__':unittest.main()
+
+if __name__ == '__main__': unittest.main()

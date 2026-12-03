@@ -30,13 +30,13 @@ export default function Applications() {
   const list = useApi<App[]>("/api/v1/sales/applications", { status });
   return (
     <>
-      <PageHeader eyebrow="Sales" title="New distributors" description="Applications from businesses that want to buy from Golden Cement. Approving opens their account (no credit until finance sets a limit) and invites the owner to the distributor portal."
+      <PageHeader eyebrow="Sales" title="New distributors"
         actions={can("SALES_ORDERS") ? <Button variant="primary" onClick={() => setNew("1")}><UserPlus />New application</Button> : null} />
       <Segmented className="mb-4" value={status} onChange={setStatus} options={[
         { value: "SUBMITTED", label: "Waiting" }, { value: "DRAFT", label: "Drafts" }, { value: "APPROVED", label: "Approved" }, { value: "REJECTED", label: "Declined" }, { value: "ALL", label: "All" },
       ]} />
       {!list.data ? <Skeleton className="h-48" /> : !list.data.length ? (
-        <Card><EmptyState icon={<UserPlus />} title="No applications here" description="Officers prepare applications after visiting a new business." /></Card>
+        <Card><EmptyState icon={<UserPlus />} title="No applications here" /></Card>
       ) : (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {list.data.map((a) => (
@@ -93,7 +93,7 @@ function AppSheet({ id, onClose, manager }: { id: string | null; onClose: () => 
                 <Paperclip className="size-4 text-faint" /><span className="flex-1 truncate font-medium text-fg">{DOCS[d.kind] ?? d.kind}</span><span className="truncate text-[12px] text-muted">{d.filename}</span>
               </a>
             ))}
-            {!a.documents?.length ? <p className="text-[13px] text-muted">None yet. Attach the business registration and the owner's Ghana Card.</p> : null}
+            {!a.documents?.length ? <p className="text-[13px] text-muted">None yet.</p> : null}
             {["DRAFT", "REJECTED", "SUBMITTED"].includes(a.status) ? (
               <div className="flex flex-wrap items-center gap-2">
                 <NativeSelect className="w-52" value={kind} onChange={(e) => setKind(e.target.value)}>{Object.entries(DOCS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</NativeSelect>

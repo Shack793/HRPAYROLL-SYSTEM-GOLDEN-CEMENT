@@ -52,7 +52,7 @@ export default function RunsPage() {
         <Segmented value={only} onChange={(v) => setOnly(v || null)} options={[{ value: "", label: "All runs" }, { value: "exceptions", label: "With exceptions" }]} />
       </Toolbar>
       <DataTable columns={columns} data={rows} loading={runs.isLoading} onRowClick={(r) => setOpen(r.id!)} getRowId={(r) => r.id!}
-        empty={<EmptyState icon={<ListChecks />} title="No billing runs yet" description="The first run bills every delivery received so far." />} />
+        empty={<EmptyState icon={<ListChecks />} title="No billing runs yet" />} />
       <Can any={["BILLING_RUN"]}><RunWizard open={wizard && can("BILLING_RUN")} onClose={() => setWizard(null)} /></Can>
       <RunSheet id={open} onClose={() => setOpen(null)} />
     </>

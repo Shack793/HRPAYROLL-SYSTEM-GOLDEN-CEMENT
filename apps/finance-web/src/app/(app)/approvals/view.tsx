@@ -77,7 +77,7 @@ export default function ApprovalsPage() {
         <div className="grid gap-4 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
           <Card className="h-fit overflow-hidden">
             {list.isLoading ? <div className="grid gap-2 p-3">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-16" />)}</div> : null}
-            {!list.isLoading && !items.length ? <EmptyState icon={<Inbox />} title={tab === "waiting" ? "Nothing is waiting for you" : "No requests"} description={tab === "waiting" ? "New requests appear here the moment they are made." : undefined} /> : null}
+            {!list.isLoading && !items.length ? <EmptyState icon={<Inbox />} title={tab === "waiting" ? "Nothing is waiting for you" : "No requests"} /> : null}
             <ul className="divide-y divide-border">
               {paged.rows.map((r) => {
                 const t = typeOf(r.actionType);

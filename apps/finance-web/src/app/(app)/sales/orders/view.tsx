@@ -32,7 +32,7 @@ export default function SalesOrders() {
   ], []);
   return (
     <>
-      <PageHeader eyebrow="Sales" title="Orders" description={manager ? "Every distributor order, from the portal and from the sales team." : "Orders for the distributors you look after."}
+      <PageHeader eyebrow="Sales" title="Orders"
         actions={can("SALES_ORDERS") ? <Button variant="primary" asChild><Link href="/sales/orders/new"><PackagePlus />Take an order</Link></Button> : null} />
       <div className="mb-4 flex flex-wrap items-center gap-2.5">
         <SearchBox value={q} onChange={(v) => { setQ(v || null); setPage(null); }} placeholder="Order, distributor or code" />

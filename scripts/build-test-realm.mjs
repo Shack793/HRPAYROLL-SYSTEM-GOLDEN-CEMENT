@@ -39,6 +39,7 @@ const SECRETS = {
   "sales-service": need("SALES_CLIENT_SECRET"),
   "payments-service": need("PAYMENTS_CLIENT_SECRET"),
   "products-service": need("PRODUCTS_CLIENT_SECRET"),
+  "weighbridge-service": need("WEIGHBRIDGE_CLIENT_SECRET"),
 };
 
 const realm = JSON.parse(readFileSync(join(ROOT, "infra/keycloak/realm-pms.json"), "utf8"));

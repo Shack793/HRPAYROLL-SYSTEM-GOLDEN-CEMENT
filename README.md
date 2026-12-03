@@ -204,3 +204,13 @@ Sales Manager and Sales Officer accounts can open **Sales → Sales intelligence
 Forecast categories are separate recorded volumes: confirmed fulfillment, approved/credit-held likely business, and submitted potential. They are not weighted predictions or collected revenue. Snapshots compare with current dispatched actuals and follow current territory assignments. Recovery planning assumes Monday–Friday working days and does not deduct holidays. Distributor health compares consecutive 30-day windows; the decline threshold is 25%.
 
 Prospects, coaching, forecast snapshots, preferences, visit notes, optional location and photos are persisted through migration V22. Field text drafts recover on the same device. Location is captured only on request; automated mapping/routing requires a mapping integration and reliable site coordinates. Photos are JPEG/PNG up to 5 MB.
+
+### Distributor payments, pickup and utilities
+
+Cashiers confirm reported payments in Receivables → Payment notices. Payment references are retained on notices and linked receipts; the tracking field filters the selected status by reference, receipt number or order number. Confirmed payments queue notices for assigned drivers and weighbridge operators when the order is confirmed or loading. Sales release queues loading instructions as well. SMS and email delivery use the configured notification outbox and gateways.
+
+Manual loading requires one selected loading slip (`slipId` on `POST /api/v1/sales/orders/{id}/mark-loaded`). Other trucks remain open for later pickup; weighbridge dispatch continues per truck. Bagged cement can be ordered in whole bags, including partial truckloads. Bulk orders retain the configured whole-truck rule.
+
+Distributor Account includes a private expense register for bills, truck funding, fuel, maintenance and other costs. Owners and accounts users record costs and mark them paid; other active distributor users can view them. Records include dates, references and truck registration. This is a cost register, not a payment transfer or general-ledger posting. It displays the latest 500 expenses. Migration V40 adds its storage.
+
+The public registration form explains the existing document, contact, email verification and management approval requirements. Commercial minimums must be supplied by the business; no new minimum has been imposed.

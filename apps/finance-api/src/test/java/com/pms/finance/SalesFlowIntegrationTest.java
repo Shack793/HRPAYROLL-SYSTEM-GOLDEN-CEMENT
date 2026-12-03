@@ -57,13 +57,13 @@ class SalesFlowIntegrationTest {
     @Autowired PricingService pricing;
     @Autowired OrderService orders;
     @Autowired OrderReads reads;
-    @Autowired com.pms.finance.sales.internal.WeighbridgeTickets weighbridgeTickets;
     @Autowired com.pms.finance.sales.internal.SalesIntelligence intelligence;
     @Autowired com.pms.finance.sales.internal.PortalExperience experience;
     @Autowired com.pms.finance.sales.internal.DistributorService distributors;
     @Autowired LoadingService loading;
     @Autowired CreditControlApi credit;
     @Autowired ReceivablesApi receivables;
+    @Autowired com.pms.finance.platform.settings.SettingsService settings;
     @MockitoBean StaffApi staff;
 
     UUID priceList;
@@ -87,62 +87,30 @@ class SalesFlowIntegrationTest {
         });
     }
 
+    @Autowired com.pms.finance.sales.internal.DistributorExpenses expenses;
+
     @Test
-    void importedWeighbridgeTicketsAreDurableIdempotentAndLinkedExplicitly() {
-        CustomerView c=distributor("ACCOUNT");CurrentUser portal=portalUser(c);
-        Sales.OrderView order=as(portal,()->orders.create(order(c,600,true)));
-        as(MANAGER,()->orders.approve(order.id(),null));
-        Sales.SlipView slip=loading.forOrder(order.id()).getFirst();
-        String source="test-"+Ids.newToken().substring(0,8);
-        String vehicle="WB"+Ids.newToken().substring(0,10);
-        var empty=new com.pms.finance.sales.internal.WeighbridgeTickets.Intake("WEIGHED_IN",null,Map.of("movement_type","CEMENT_DISPATCH","TicketNo","WB-TEST-1","GhTruckNo",vehicle,"Tare","15000"));
-        var receipt=as(WEIGHBRIDGE,()->weighbridgeTickets.intake(source,empty));
-        assertThat(receipt.status()).isEqualTo("RECEIVED");
-        assertThat(as(WEIGHBRIDGE,()->weighbridgeTickets.processTicket(source,"WB-TEST-1")).status()).isEqualTo("UNMATCHED");
-        assertThat(as(WEIGHBRIDGE,()->weighbridgeTickets.intake(source,empty)).duplicate()).isTrue();
-        assertThat(orders.get(order.id()).status()).isEqualTo("CONFIRMED");
-        as(MANAGER,()->weighbridgeTickets.link(source,"WB-TEST-1",slip.slipNo()));
-        as(portal,()->orders.assignTrucks(order.id(),List.of(new Sales.TruckAssignment(slip.id(),null,vehicle,"Kofi Asante",null))));
-        assertThat(as(MANAGER,()->weighbridgeTickets.processTicket(source,"WB-TEST-1")).status())
-                .as("the weighbridge waits until sales sends the order for loading").isEqualTo("AWAITING_RELEASE");
-        assertThat(loading.get(slip.id()).status()).isEqualTo("ISSUED");
-        as(MANAGER,()->orders.sendForLoading(order.id(),null));
-        assertThat(as(MANAGER,()->weighbridgeTickets.processTicket(source,"WB-TEST-1")).status()).isEqualTo("WEIGHED_IN");
-        var full=new com.pms.finance.sales.internal.WeighbridgeTickets.Intake("COMPLETED",null,Map.of("movement_type","CEMENT_DISPATCH","ticket_no","WB-TEST-1","gh_truck_no",vehicle,"tare","15000","gross","45000","net","30000"));
-        as(WEIGHBRIDGE,()->weighbridgeTickets.intake(source,full));
-        assertThat(as(WEIGHBRIDGE,()->weighbridgeTickets.processTicket(source,"WB-TEST-1")).status()).isEqualTo("AWAITING_LOADING");
-        loading.loaded(slip.slipNo(),new LoadingService.Loaded(new BigDecimal("600"),1,null));
-        assertThat(as(WEIGHBRIDGE,()->weighbridgeTickets.processTicket(source,"WB-TEST-1")).status()).isEqualTo("DISPATCHED");
-        assertThat(as(WEIGHBRIDGE,()->weighbridgeTickets.intake(source,full)).duplicate()).isTrue();
-        assertThat(as(WEIGHBRIDGE,()->weighbridgeTickets.processTicket(source,"WB-TEST-1")).status()).isEqualTo("DISPATCHED");
-        assertRule(()->as(WEIGHBRIDGE,()->weighbridgeTickets.intake(source,empty)),"PHASE_REGRESSION");
-        assertThat(jdbc.sql("SELECT count(*) FROM billing.billable_items WHERE order_ref=:o").param("o",order.orderNo()).query(Long.class).single()).isEqualTo(1);
-        var gate=weighbridgeTickets.gateExit(source,"WB-TEST-1","WAYBILL-1");
-        assertThat(weighbridgeTickets.gateExit(source,"WB-TEST-1","WAYBILL-1")).containsEntry("document_ref","WAYBILL-1");
-        var correction=new com.pms.finance.sales.internal.WeighbridgeTickets.Intake("COMPLETED",slip.slipNo(),Map.of("movement_type","CEMENT_DISPATCH","ticket_no","WB-TEST-1","gh_truck_no",vehicle,"tare","15000","gross","46000","net","31000"));
-        assertThat(as(WEIGHBRIDGE,()->weighbridgeTickets.intake(source,correction)).status()).isEqualTo("CORRECTION_REQUIRED");
-        assertThat(as(WEIGHBRIDGE,()->weighbridgeTickets.intake(source,correction)).duplicate()).isTrue();
-        assertThat(as(WEIGHBRIDGE,()->weighbridgeTickets.get(source,"WB-TEST-1",true)).latestTicket()).containsEntry("gross","46000");
-        var invalid=new com.pms.finance.sales.internal.WeighbridgeTickets.Intake("COMPLETED",null,Map.of("movement_type","CEMENT_DISPATCH","ticket_no","WB-BAD","gh_truck_no","GR 0000-26","tare","15000","gross","45000","net","40000"));
-        as(WEIGHBRIDGE,()->weighbridgeTickets.intake(source,invalid));
-        assertThat(as(WEIGHBRIDGE,()->weighbridgeTickets.processTicket(source,"WB-BAD")).status()).isEqualTo("INVALID");
-        var manual=new com.pms.finance.sales.internal.WeighbridgeTickets.Intake("COMPLETED",null,Map.of("movement_type","CEMENT_DISPATCH","ticket_no","WB-MANUAL","gh_truck_no","GR 0000-26","tare","15000","gross","45000","is_manual",true,"review_status","Pending"));
-        as(WEIGHBRIDGE,()->weighbridgeTickets.intake(source,manual));
-        assertThat(as(WEIGHBRIDGE,()->weighbridgeTickets.processTicket(source,"WB-MANUAL")).status()).isEqualTo("REVIEW_REQUIRED");
-        Sales.OrderView second=as(portal,()->orders.create(order(c,600,true)));
-        as(MANAGER,()->orders.approve(second.id(),null));
-        Sales.SlipView secondSlip=loading.forOrder(second.id()).getFirst();
-        clearForLoading(portal,second,"OTHER"+vehicle);
-        loading.weighedIn(secondSlip.slipNo(),new LoadingService.WeighIn("OTHER"+vehicle,new BigDecimal("15000"),null,null));
-        loading.loaded(secondSlip.slipNo(),new LoadingService.Loaded(new BigDecimal("600"),2,null));
-        var held=new com.pms.finance.sales.internal.WeighbridgeTickets.Intake("COMPLETED",secondSlip.slipNo(),Map.of("movement_type","CEMENT_DISPATCH","ticket_no","WB-HELD","gh_truck_no","OTHER"+vehicle,"tare","15000","gross","45500","net","30500"));
-        as(WEIGHBRIDGE,()->weighbridgeTickets.intake(source,held));
-        assertThat(as(WEIGHBRIDGE,()->weighbridgeTickets.processTicket(source,"WB-HELD")).status()).isEqualTo("HELD");
-        assertRule(()->weighbridgeTickets.gateExit(source,"WB-HELD","EXIT"),"GATE_HOLD");
-        as(MANAGER,()->loading.release(secondSlip.id(),"Packing verified the measured load"));
-        assertThat(as(WEIGHBRIDGE,()->weighbridgeTickets.get(source,"WB-HELD",true)).currentSlipStatus()).isEqualTo("DISPATCHED");
-        CurrentUser other=new CurrentUser("other","other","Other source",null,Set.of(),Set.of(),WEIGHBRIDGE.scopes(),null,"other-client","0",true);
-        assertRule(()->as(other,()->weighbridgeTickets.intake(source,empty)),"SOURCE_OWNER");
+    @org.springframework.security.test.context.support.WithMockUser(authorities = "PERM_PORTAL_SELF")
+    void distributorExpensesArePrivateAndPersistPaymentReferences() {
+        CustomerView first = distributor("ACCOUNT"), second = distributor("ACCOUNT");
+        var input = new com.pms.finance.sales.internal.DistributorExpenses.Expense("FUEL", "Diesel", new BigDecimal("350.00"),
+                LocalDate.now(), null, "FUEL-123", "GC-123", false);
+        UUID id = (UUID) as(portalUser(first), () -> expenses.create(input)).get("id");
+        assertThat(as(portalUser(second), expenses::list)).isEmpty();
+        assertRule(() -> as(portalUser(second), () -> expenses.paid(id)), "EXPENSE_NOT_FOUND");
+        assertThat(as(portalUser(first), expenses::list)).anyMatch(e -> "FUEL-123".equals(e.get("reference")) && Boolean.FALSE.equals(e.get("paid")));
+        as(portalUser(first), () -> expenses.paid(id));
+        assertThat(as(portalUser(first), expenses::list)).allMatch(e -> Boolean.TRUE.equals(e.get("paid")));
+    }
+
+    @Test
+    void smallBagOrdersKeepTheirExactQuantityOnTheLoadingSlip() {
+        CustomerView c = distributor("ACCOUNT");
+        var o = as(portalUser(c), () -> orders.create(order(c, 25, true)));
+        as(MANAGER, () -> orders.approve(o.id(), null));
+        assertThat(loading.forOrder(o.id())).hasSize(1);
+        assertThat(loading.forOrder(o.id()).getFirst().quantity()).isEqualByComparingTo("25");
+        assertThat(orders.get(o.id()).total()).isEqualByComparingTo("2250.01");
     }
 
     @Test
@@ -229,7 +197,7 @@ class SalesFlowIntegrationTest {
         CustomerView c = distributor("ACCOUNT");
         CurrentUser portal = portalUser(c);
 
-        assertRule(() -> as(portal, () -> orders.create(order(c, 700, true))), "WHOLE_TRUCKLOADS");
+        assertThat(as(portal, () -> orders.quote(order(c, 700, true))).trucks()).isEqualTo(2);
         Sales.OrderView o = as(portal, () -> orders.create(order(c, 1200, true)));
         assertThat(o.status()).isEqualTo("SUBMITTED");
         assertThat(o.channel()).isEqualTo("PORTAL");
@@ -326,11 +294,29 @@ class SalesFlowIntegrationTest {
         assertThat(as(OFFICER, () -> orders.sendForLoading(o.id(), null)).version()).as("sending twice changes nothing").isEqualTo(sent.version());
         assertRule(() -> as(portal, () -> orders.cancel(o.id(), null)), "NOT_CANCELLABLE");
         assertThat(loading.gate(slips.get(0).slipNo()).problems()).noneMatch(p -> p.contains("sent for loading"));
-        assertThat(as(OFFICER, () -> reads.detail(o.id())).can().markLoaded()).isTrue();
-        assertThat(as(portal, () -> reads.detail(o.id())).can().markLoaded()).isFalse();
+        // With the weighbridge dispatching (the default), loading is automatic at each weigh-out: nothing to mark.
+        assertThat(as(OFFICER, () -> reads.detail(o.id())).can().markLoaded()).isFalse();
+        assertRule(() -> as(OFFICER, () -> loading.markLoaded(o.id(), null)), "LOADED_AT_WEIGHBRIDGE");
 
+        // Before the weighbridge is in use, marking loaded dispatches the trucks at the slip's weight.
+        as(FINANCE, () -> settings.update("sales.weighbridge.dispatch", "false"));
+        try {
+            assertThat(as(OFFICER, () -> reads.detail(o.id())).can().markLoaded()).isTrue();
+            assertThat(as(portal, () -> reads.detail(o.id())).can().markLoaded()).isFalse();
+            markLoadedWithoutTheWeighbridge(o, portal);
+        } finally {
+            as(FINANCE, () -> settings.update("sales.weighbridge.dispatch", "true"));
+        }
+    }
+
+    private void markLoadedWithoutTheWeighbridge(Sales.OrderView o, CurrentUser portal) {
         // Marked loaded: both trucks leave, are billed, and the distributor is asked to confirm receipt.
-        Sales.OrderView loaded = as(OFFICER, () -> loading.markLoaded(o.id(), null));
+        var slips = loading.forOrder(o.id());
+        assertRule(() -> as(OFFICER, () -> loading.markLoaded(o.id(), null)), "TRUCK_REQUIRED");
+        Sales.OrderView partial = as(OFFICER, () -> loading.markLoaded(o.id(), null, slips.get(0).id()));
+        assertThat(partial.status()).isEqualTo("LOADING");
+        assertThat(loading.get(slips.get(1).id()).status()).isEqualTo("ISSUED");
+        Sales.OrderView loaded = as(OFFICER, () -> loading.markLoaded(o.id(), null, slips.get(1).id()));
         assertThat(loaded.status()).isEqualTo("DISPATCHED");
         assertThat(loading.forOrder(o.id())).allMatch(x -> "DISPATCHED".equals(x.status()) && x.bagsLoaded().compareTo(new BigDecimal("600")) == 0);
         assertThat(jdbc.sql("SELECT count(*) FROM billing.billable_items WHERE order_ref = :o AND source_module = 'sales'")
@@ -577,6 +563,100 @@ class SalesFlowIntegrationTest {
         var slip=loading.forOrder(order.id()).getFirst();
         assertRule(()->loading.weighedIn(slip.slipNo(),new LoadingService.WeighIn("GC-REVERSED",new BigDecimal("15000"),"WB-REVERSED",null)),"PAYMENT_NOT_CLEARED");
         assertThat(loading.gate(slip.slipNo()).problems()).anyMatch(p->p.contains("Cleared payment"));
+    }
+
+    /* ------------------------------------------------------------ the distributor's order across the weighbridge */
+
+    @Autowired com.pms.finance.weighbridge.internal.Tickets weighbridge;
+    static final CurrentUser SCALE_SOFTWARE = new CurrentUser("svc-weighbridge-software", "service-account-weighbridge-service", "Weighbridge software", null,
+            Set.of(), Set.of(), Set.of("finance.inventory.write"), null, "weighbridge-service", "1", true);
+    static final CurrentUser OPERATOR = person("t-wb-operator", "Ama Owusu", Roles.WEIGHBRIDGE_OPERATOR, null);
+
+    @Test void aPaidPortalOrderIsLoadedDispatchedAndBilledByTheWeighbridgeAloneAndTheDistributorConfirmsIt(){
+        CustomerView c=distributor("PREPAID");CurrentUser portal=portalUser(c);
+        var order=as(portal,()->orders.create(order(c,600,true)));
+        as(MANAGER,()->orders.approve(order.id(),new Sales.DecisionInput(null,LocalDate.now(),null)));
+        assertThat(orders.get(order.id()).status()).as("approved, waiting for the money").isEqualTo("CREDIT_HOLD");
+        UUID notice=tellPaid(portal,order,"54000","AUTO-"+Ids.newToken());
+        var found=verifyPaid(notice,"54000");
+        assertThat(orders.get(order.id()).status()).isEqualTo("CONFIRMED");
+        String reg="GP "+(1000+new java.util.Random().nextInt(9000))+"-26";
+        clearForLoading(portal,order,reg);
+        var slip=loading.forOrder(order.id()).getFirst();
+
+        // The weighbridge sees the payment on the slip: verified, receipted and enough for the load.
+        var gate=(com.pms.finance.sales.LoadingApi.GateCheck)weighbridge.lookupSlip(slip.slipNo()).get("gate");
+        assertThat(gate.mayEnter()).isTrue();
+        assertThat(gate.payment().status()).isEqualTo("PAID");
+        assertThat(gate.payment().cleared()).isTrue();
+        assertThat(gate.payment().verified()).isEqualByComparingTo("54000");
+        assertThat(gate.payment().shortfall()).isEqualByComparingTo("0");
+        assertThat(gate.payment().truckValue()).isEqualByComparingTo(order.total());
+        assertThat(gate.payment().receipts()).singleElement().satisfies(r->assertThat(r.receiptNo()).isEqualTo(found.get("receipt_no")));
+
+        // Weighed in empty, then out full: nobody marks it loaded, the weigh-out does, then dispatches and bills it.
+        String no="TST"+java.util.concurrent.ThreadLocalRandom.current().nextLong(1_000_000_000L,9_999_999_999L);
+        var in=as(SCALE_SOFTWARE,()->weighbridge.ingest(scaleTicket(no,reg,null,"15000")));
+        assertThat(in.outcome()).isEqualTo("WEIGHED_IN");
+        assertThat(as(MANAGER,()->reads.detail(order.id())).can().markLoaded()).as("loading is automatic").isFalse();
+        assertRule(()->as(MANAGER,()->loading.markLoaded(order.id(),null)),"LOADED_AT_WEIGHBRIDGE");
+        var out=as(SCALE_SOFTWARE,()->weighbridge.ingest(scaleTicket(no,reg,"45000",null)));
+        assertThat(out.outcome()).isEqualTo("DISPATCHED");
+        Sales.SlipView gone=loading.get(slip.id());
+        assertThat(gone.status()).isEqualTo("DISPATCHED");
+        assertThat(gone.loadedAt()).isNotNull();
+        assertThat(gone.bagsLoaded()).isEqualByComparingTo("600");
+        assertThat(jdbc.sql("SELECT count(*) FROM billing.billable_items WHERE source_module='sales' AND source_ref=:s").param("s",slip.slipNo()).query(Long.class).single()).isEqualTo(1);
+
+        // The distributor sees the truck weighed and gone, on the weighbridge's ticket, and confirms receipt.
+        var seen=as(portal,()->reads.detail(order.id()));
+        assertThat(seen.order().status()).isEqualTo("DISPATCHED");
+        assertThat(seen.slips()).singleElement().satisfies(s->{
+            assertThat(s.status()).isEqualTo("DISPATCHED");
+            assertThat(s.weighbridgeTicket()).isEqualTo(no);
+            assertThat(s.netKg()).isEqualByComparingTo("30000");
+        });
+        assertThat(seen.can().confirmReceipt()).isTrue();
+        as(portal,()->orders.confirmReceipt(order.id()));
+        assertThat(orders.get(order.id()).status()).isEqualTo("DELIVERED");
+        assertThat(as(portal,()->reads.detail(order.id())).events()).extracting(Sales.EventView::kind)
+                .containsSubsequence("APPROVED","PAYMENT_CONFIRMED","CONFIRMED","SENT_FOR_LOADING","WEIGHED_IN","LOADED","DISPATCHED","DELIVERED");
+    }
+
+    @Test void anUnpaidTruckIsNotLoadedAndManualEntryShowsWhy(){
+        CustomerView c=distributor("PREPAID");CurrentUser portal=portalUser(c);
+        var order=as(portal,()->orders.create(order(c,600,true)));
+        as(MANAGER,()->orders.approve(order.id(),new Sales.DecisionInput(null,LocalDate.now(),null)));
+        UUID notice=tellPaid(portal,order,"54000","UNPAID-"+Ids.newToken());var found=verifyPaid(notice,"54000");
+        String reg="GU "+(1000+new java.util.Random().nextInt(9000))+"-26";
+        clearForLoading(portal,order,reg);
+        // The bank returned the transfer after the order was sent for loading.
+        UUID posting=jdbc.sql("SELECT posted_entry_id FROM receivables.receipts WHERE id=:id").param("id",found.get("receipt_id")).query(UUID.class).single();
+        as(FINANCE,()->new org.springframework.transaction.support.TransactionTemplate(transactions).execute(tx->ledger.reverse(posting,LocalDate.now(),"Test returned bank transfer")));
+        var slip=loading.forOrder(order.id()).getFirst();
+
+        var gate=(com.pms.finance.sales.LoadingApi.GateCheck)weighbridge.lookupSlip(slip.slipNo()).get("gate");
+        assertThat(gate.mayEnter()).isFalse();
+        assertThat(gate.payment().status()).isEqualTo("NOT_PAID");
+        assertThat(gate.payment().cleared()).isFalse();
+        assertThat(gate.payment().shortfall()).isPositive();
+        assertThat(gate.payment().message()).startsWith("Cleared payment is GH₵").contains("short of");
+        assertThat(gate.problems()).contains(gate.payment().message());
+
+        // Manual entry refuses the truck, saying it is the payment.
+        assertRule(()->as(OPERATOR,()->weighbridge.manual(new com.pms.finance.weighbridge.internal.Tickets.ManualEntry(reg,"DISPATCH",new BigDecimal("45000"),
+                new BigDecimal("15000"),slip.slipNo(),null,null,null,null,"Driver 1",null,null,"Weighbridge software offline",null,null,null,null,null,"t-"+Ids.newId(),null))),
+                "PAYMENT_NOT_CLEARED");
+        // The scale's own ticket is recorded but does not load it.
+        var t=as(SCALE_SOFTWARE,()->weighbridge.ingest(scaleTicket("TST"+java.util.concurrent.ThreadLocalRandom.current().nextLong(1_000_000_000L,9_999_999_999L),reg,null,"15000")));
+        assertThat(t.outcome()).isEqualTo("NOT_CLEARED");
+        assertThat(t.outcomeNote()).contains("Cleared payment");
+        assertThat(loading.get(slip.id()).status()).isEqualTo("ISSUED");
+    }
+
+    private static com.pms.finance.weighbridge.internal.Tickets.ScaleTicket scaleTicket(String no,String reg,String gross,String tare){
+        return new com.pms.finance.weighbridge.internal.Tickets.ScaleTicket(no,null,reg,"DISPATCH",gross==null?null:new BigDecimal(gross),
+                tare==null?null:new BigDecimal(tare),gross!=null?"EXITED":"PENDING",null,null,null,null,null,null,null,null,null,null,"Tsopoli",null);
     }
 
     @Test void anApprovedReceiptReversalSuspendsUnusedSlipsAndANewPaymentCanResumeTheOrder(){

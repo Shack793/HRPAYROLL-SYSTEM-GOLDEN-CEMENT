@@ -8,7 +8,8 @@ import { ClipboardList, PackagePlus, Pencil, Plus, SlidersHorizontal, Truck, War
 import { parseAsInteger, parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
 import { ConfirmDialog, DecideDialog, OpsBadge, Tile } from "@/components/operations/bits";
-import { TicketSheet } from "@/components/operations/ticket-sheet";
+import { OutcomeBadge, TicketSheet } from "@/components/operations/ticket-sheet";
+import { today } from "@/components/toolbar";
 import { AdjustmentCard, CountSheet } from "@/components/operations/stock";
 import { DateRange, Toolbar } from "@/components/toolbar";
 import { api, newKey, type Paged, useAction, useApi } from "@/lib/api";
@@ -54,12 +55,12 @@ export default function Warehouse() {
   const s = summary.data;
   const waiting = (s?.pendingAdjustments ?? 0) + (s?.pendingCounts ?? 0);
   const fgItems = (s?.items ?? []).filter((i) => i.kind === "FINISHED_GOOD");
-  const description = raw && !fg ? "Trucks to offload into the store, raw materials and sacks in stock, and every movement behind them."
+  const description = raw && !fg ? "Material trucks over the weighbridge, raw materials and sacks in stock, and every movement behind them."
     : fg && !raw ? "Cement made and waiting to go, and every movement behind it."
     : "Stock by location. Every change is a movement in the ledger; nothing is edited in place.";
   return (
     <>
-      <PageHeader eyebrow="Plant operations" title="Warehouse" description={description}
+      <PageHeader eyebrow="Plant operations" title="Warehouse"
         actions={<>
           {can("RAW_MATERIALS_MANAGE") ? <Button onClick={() => setDialog("packaging")}><PackagePlus />Receive packaging</Button> : null}
           {handles ? <Button onClick={() => setDialog("adjustment")}><SlidersHorizontal />Request an adjustment</Button> : null}
@@ -67,14 +68,14 @@ export default function Warehouse() {
         </>} />
       <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
         {raw ? <>
-          <Tile label="Trucks to offload" value={bridge.data ? bridge.data.awaiting_offload : "—"} tone={bridge.data?.awaiting_offload ? "warn" : undefined} sub="Weighed, waiting for the store" />
-          <Tile label="Below reorder level" value={s?.belowReorder.length ?? "—"} tone={s?.belowReorder.length ? "warn" : undefined} sub={s?.belowReorder.join(", ") || "Every material above its level"} />
-          <Tile label="Received today" value={s?.receivedToday.length ?? "—"} sub={s?.receivedToday.map((r) => `${r.name} ${qty(r.quantity, r.uom)}`).join(" · ") || "Nothing yet"} />
+          <Tile label="Material in today" value={bridge.data ? `${(Number(bridge.data.today.received_kg) / 1000).toLocaleString("en-GH", { maximumFractionDigits: 1 })} t` : "—"} />
+          <Tile label="Below reorder level" value={s?.belowReorder.length ?? "—"} tone={s?.belowReorder.length ? "warn" : undefined} />
+          <Tile label="Received today" value={s?.receivedToday.length ?? "—"} />
         </> : <>
-          {fgItems.map((i) => <Tile key={i.id} label={i.name.replace(/^Cement /, "")} value={qty(i.inStore, i.uom)} tone={toNumber(i.inStore) < 0 ? "bad" : undefined} sub="In the finished-goods store" />).slice(0, 2)}
-          <Tile label="Dispatched today" value={s?.dispatchedToday.length ?? "—"} sub={s?.dispatchedToday.map((d) => `${d.name.replace(/^Cement /, "")} ${qty(d.quantity, d.uom)}`).join(" · ") || "Nothing yet"} />
+          {fgItems.map((i) => <Tile key={i.id} label={i.name.replace(/^Cement /, "")} value={qty(i.inStore, i.uom)} tone={toNumber(i.inStore) < 0 ? "bad" : undefined} />).slice(0, 2)}
+          <Tile label="Dispatched today" value={s?.dispatchedToday.length ?? "—"} />
         </>}
-        <Tile label="Waiting for the supervisor" value={s ? waiting : "—"} tone={waiting ? "warn" : undefined} sub={s ? `${s.pendingAdjustments} adjustments · ${s.pendingCounts} counts` : undefined} />
+        <Tile label="Waiting for the supervisor" value={s ? waiting : "—"} tone={waiting ? "warn" : undefined} />
       </div>
       <Segmented className="mb-4" value={tab} onChange={(v) => setTab(v === first ? null : v)} options={tabs} />
       {tab === "receiving" ? <Receiving /> : tab === "stock" ? <Stock summary={s} raw={raw} fg={fg} /> : tab === "movements" ? <Movements items={s?.items ?? []} fallback={raw && !fg ? "RAW_MATERIALS" : fg && !raw ? "FINISHED_GOODS" : ""} />
@@ -88,23 +89,23 @@ export default function Warehouse() {
 
 /* ------------------------------------------------------------------ receiving */
 
-/** Trucks weighed in whose load the store has not yet confirmed: supplier trucks on site or weighed out, company trucks back loaded. */
+/** Material trucks over the weighbridge: those offloading now (one weight so far) and what came in. A receipt goes into the store when both weights are in. */
 function Receiving() {
   const [open, setOpen] = useQueryState("ticket", parseAsString);
-  const list = useApi<Ticket[]>(`${OPS}/weighbridge/tickets`, { status: "IN_PROGRESS" }, { refetchInterval: 30_000 });
-  const rows = (list.data ?? []).filter((t) => !t.offloadBy && !(t.kind === "FLEET_PICKUP" && t.status === "OPEN"));
+  const list = useApi<Ticket[]>(`${OPS}/weighbridge/tickets`, { operation: "RECEIPT", from: today(-2), to: today() }, { refetchInterval: 30_000 });
+  const rows = (list.data ?? []).filter((t) => !t.voidedAt);
   const cols = React.useMemo<ColumnDef<Ticket, unknown>[]>(() => [
-    { accessorKey: "ticketNo", header: "Ticket", cell: ({ row: { original: t } }) => <div><p className="font-mono text-[12.5px] font-medium text-ink">{t.ticketNo}</p><p className="text-[11.5px] text-faint">{relative(t.firstAt)}</p></div> },
-    { accessorKey: "vehicleReg", header: "Truck", cell: ({ row: { original: t } }) => <div><p className="font-mono font-medium text-ink">{t.vehicleReg}</p><p className="text-[11.5px] text-faint">{t.kind === "FLEET_PICKUP" ? `Company trip ${t.apptNo ?? ""}` : t.supplierName}</p></div> },
-    { accessorKey: "itemName", header: "Material", cell: ({ row: { original: t } }) => <div><p className="text-fg">{t.itemName}</p>{t.waybillNo ? <p className="text-[11.5px] text-faint">Waybill {t.waybillNo}{t.waybillKg ? ` · ${kg(t.waybillKg)}` : ""}</p> : null}</div> },
-    { accessorKey: "netKg", header: "Weighed", meta: { align: "right" }, cell: ({ row: { original: t } }) => <div className="text-right"><p className="font-semibold tabular text-ink">{t.netKg ? kg(t.netKg) : kg(t.firstKg)}</p><p className="text-[11.5px] text-faint">{t.netKg ? "net" : "loaded, not yet weighed out"}</p></div> },
-    { accessorKey: "status", header: "Status", cell: ({ row: { original: t } }) => <OpsBadge status={t.status} /> },
+    { accessorKey: "ticketNo", header: "Ticket", cell: ({ row: { original: t } }) => <div><p className="font-mono text-[12.5px] font-medium text-ink">{t.ticketNo}</p><p className="text-[11.5px] text-faint">{relative(t.weighedAt)} · {t.source === "MANUAL" ? "by hand" : "scale"}</p></div> },
+    { accessorKey: "vehicleReg", header: "Truck", cell: ({ row: { original: t } }) => <div><p className="font-mono font-medium text-ink">{t.vehicleReg}</p><p className="text-[11.5px] text-faint">{t.supplierName ?? (t.apptNo ? `Company trip ${t.apptNo}` : "Supplier to match")}</p></div> },
+    { accessorKey: "material", header: "Material", cell: ({ row: { original: t } }) => <div><p className="text-fg">{t.material ?? "—"}</p>{t.waybillNo ? <p className="text-[11.5px] text-faint">Waybill {t.waybillNo}</p> : null}</div> },
+    { accessorKey: "netKg", header: "Weighed", meta: { align: "right" }, cell: ({ row: { original: t } }) => <div className="text-right"><p className="font-semibold tabular">{t.netKg ? kg(t.netKg) : kg(t.grossKg ?? t.tareKg)}</p><p className="text-[11.5px] text-faint">{t.netKg ? "net" : "loaded, offloading"}</p></div> },
+    { accessorKey: "outcome", header: "Status", cell: ({ row: { original: t } }) => <OutcomeBadge t={t} /> },
   ], []);
   return (
     <>
       <Card>
         <DataTable columns={cols} data={list.data ? rows : undefined} loading={list.isLoading} getRowId={(t) => t.id} onRowClick={(t) => setOpen(t.id)}
-          empty={<EmptyState icon={<Truck />} title="No trucks to offload" description="Trucks appear here once weighed in at the weighbridge." />} />
+          empty={<EmptyState icon={<Truck />} title="No material trucks in the last two days" />} />
       </Card>
       <TicketSheet id={open} onClose={() => setOpen(null)} />
     </>
@@ -127,7 +128,7 @@ function Stock({ summary, raw, fg }: { summary: InventorySummary | undefined; ra
         const fg = g.kinds.includes("FINISHED_GOOD");
         return (
           <Card key={g.title}>
-            <CardHeader title={g.title} description={fg ? "Made and not yet dispatched." : "In the store, and issued to production but not yet used."} />
+            <CardHeader title={g.title} />
             <div className="overflow-x-auto">
               <table className="w-full text-[13px]">
                 <thead className="border-y border-border bg-surface-2 text-left text-[12px] text-muted">
@@ -232,7 +233,7 @@ function Adjustments() {
       <Segmented className="mb-4" value={status} onChange={(v) => setStatus(v === "PENDING" ? null : v)} options={[
         { value: "PENDING", label: "Waiting for approval" }, { value: "APPROVED", label: "Approved" }, { value: "REJECTED", label: "Declined" }, { value: "ALL", label: "All" },
       ]} />
-      {!list.data ? <Skeleton className="h-40" /> : !list.data.length ? <Card><EmptyState icon={<SlidersHorizontal />} title="No adjustments here" description="Spillage, moisture, damage or stock found are requested here and approved by the operations supervisor." /></Card> : (
+      {!list.data ? <Skeleton className="h-40" /> : !list.data.length ? <Card><EmptyState icon={<SlidersHorizontal />} title="No adjustments here" /></Card> : (
         <div className="grid gap-3 lg:grid-cols-2">
           {list.data.map((a) => <AdjustmentCard key={a.id} a={a} onDecide={can("OPERATIONS_APPROVE") && a.status === "PENDING" ? (v) => setDecide({ a, v }) : undefined} />)}
         </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Card, cn, EmptyState, Dialog, Field, money, NativeSelect, Segmented, Skeleton, Textarea, toNumber } from "@pms/ui";
+import { Button, Card, cn, EmptyState, Dialog, Field, money, NativeSelect, Segmented, Skeleton, Input, Textarea, toNumber } from "@pms/ui";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarDays, CircleAlert, Factory, MapPin, Minus, PackageOpen, Plus, Send, ShieldCheck, Truck } from "lucide-react";
 import Link from "next/link";
@@ -65,7 +65,7 @@ export function OrderForm({ mode, customerId, edit, from, accountType, position,
     const t: Record<string, number> = {};
     for (const l of seed.lines.filter((x) => x.kind === "PRODUCT")) {
       const per = toNumber(catalog.data.find((c) => c.sku === l.sku)?.perTruck ?? l.perTruck ?? 600) || 600;
-      t[l.sku] = Math.max(1, Math.round(toNumber(l.quantity) / per));
+      t[l.sku] = toNumber(l.quantity) / per;
     }
     setTrucks(t);
   }, [catalog.data, seed]);
@@ -87,7 +87,7 @@ export function OrderForm({ mode, customerId, edit, from, accountType, position,
       if (raw) {
         const d = JSON.parse(raw);
         if (d && typeof d === 'object' && d.trucks && typeof d.trucks === 'object' && !Array.isArray(d.trucks)) {
-          const restored = Object.fromEntries(Object.entries(d.trucks).filter(([sku,n]) => typeof sku === 'string' && typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 20));
+          const restored = Object.fromEntries(Object.entries(d.trucks).filter(([sku,n]) => typeof sku === 'string' && typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= 20));
           setTrucks(restored as Record<string, number>); seeded.current = true;
           if (['PICKUP','DELIVERY'].includes(d.collection)) setCollection(d.collection);
           if (typeof d.siteId === 'string' || d.siteId === null) setSiteId(d.siteId);
@@ -121,15 +121,16 @@ export function OrderForm({ mode, customerId, edit, from, accountType, position,
 
   const lines = Object.entries(trucks).filter(([, n]) => n > 0).map(([sku, n]) => {
     const c = catalog.data?.find((x) => x.sku === sku);
-    return { sku, quantity: n * toNumber(c?.perTruck ?? 600) };
+    return { sku, quantity: c?.uom === "BAG" ? Math.round(n * toNumber(c.perTruck)) : n * toNumber(c?.perTruck ?? 600) };
   });
-  const loadSlots=Object.entries(trucks).flatMap(([sku,count])=>Array.from({length:count},(_,i)=>{
+  const loadSlots=Object.entries(trucks).flatMap(([sku,count])=>Array.from({length:Math.ceil(count)},(_,i)=>{
     const item=catalog.data?.find(c=>c.sku===sku);
-    return {sku,index:i+1,key:`${sku}:${i+1}`,name:item?.name ?? sku,kind:item?.uom==='TONNE'?'TANKER':'FLATBED',tonnes:item?.uom==='TONNE'?toNumber(item.perTruck):toNumber(item?.perTruck ?? 600)*toNumber(item?.kgPerUnit ?? 50)/1000};
+    return {sku,index:i+1,key:`${sku}:${i+1}`,name:item?.name ?? sku,kind:item?.uom==='TONNE'?'TANKER':'FLATBED',tonnes:item?.uom==='TONNE'?toNumber(item.perTruck):Math.min(1,count-i)*toNumber(item?.perTruck ?? 600)*toNumber(item?.kgPerUnit ?? 50)/1000};
   }));
   const eligible=(slot:typeof loadSlots[number],truck:SavedTruck)=>truck.kind===slot.kind&&toNumber(truck.capacity_t)>=slot.tonnes;
-  const plannedTrucks=loadSlots.filter(s=>!!chosenVehicles[s.key]).map(s=>({sku:s.sku,loadIndex:s.index,truckId:chosenVehicles[s.key]}));
-  const vehicleChoicesValid=plannedTrucks.length===new Set(plannedTrucks.map(s=>s.truckId)).size && loadSlots.every(s=>!chosenVehicles[s.key]||fleet.data?.some(t=>t.id===chosenVehicles[s.key]&&eligible(s,t)));
+  // Delivered orders go on Golden Cement's own trucks, booked by the appointment officer: no distributor trucks.
+  const plannedTrucks=collection==='DELIVERY'?[]:loadSlots.filter(s=>!!chosenVehicles[s.key]).map(s=>({sku:s.sku,loadIndex:s.index,truckId:chosenVehicles[s.key]}));
+  const vehicleChoicesValid=collection==='DELIVERY'||plannedTrucks.length===new Set(plannedTrucks.map(s=>s.truckId)).size && loadSlots.every(s=>!chosenVehicles[s.key]||fleet.data?.some(t=>t.id===chosenVehicles[s.key]&&eligible(s,t)));
   const input: OrderInput = {
     customerId: mode === "staff" ? customerId : undefined, lines, collection, siteId: collection === "DELIVERY" ? siteId : null,
     requestedDate: date, paymentMethod: payment || null, notes: notes.trim() || null, plannedTrucks,
@@ -187,13 +188,13 @@ export function OrderForm({ mode, customerId, edit, from, accountType, position,
         ) : null}
 
         <section aria-labelledby="what" className="grid gap-3">
-          <StepTitle id="what" n={1} title="What do you need?" hint="Cement is loaded by the full truck: 600 bags (30 t) on a flatbed, 35 t in a bulk tanker." />
+          <StepTitle id="what" n={1} title="What do you need?" />
           {!catalog.data ? <div className="grid gap-3 sm:grid-cols-2"><Skeleton className="h-40" /><Skeleton className="h-40" /></div> : catalog.data.length === 0 ? (
-            <EmptyState icon={<PackageOpen />} title="Nothing to order yet" description="No prices are set for this account. Your sales officer can help." />
+            <EmptyState icon={<PackageOpen />} title="Nothing to order yet" />
           ) : (
             <div className="grid gap-3 sm:grid-cols-2">
               {catalog.data.map((c) => (
-                <ProductCard key={c.sku} item={c} trucks={trucks[c.sku] ?? 0} onChange={(n) => setTrucks((t) => ({ ...t, [c.sku]: Math.max(0, Math.min(20, n)) }))} />
+                <div key={c.sku} className="grid gap-2"><ProductCard item={c} trucks={trucks[c.sku] ?? 0} onChange={(n) => setTrucks((t) => ({ ...t, [c.sku]: Math.max(0, Math.min(20, n)) }))} />{c.uom === "BAG" ? <Field label="Or enter bags" hint="Whole bags; a full truck is not required"><Input type="number" min={0} max={20 * toNumber(c.perTruck)} step={1} value={Math.round((trucks[c.sku] ?? 0) * toNumber(c.perTruck))} onChange={e => { const bags = Number(e.target.value); if (Number.isInteger(bags) && bags >= 0) setTrucks(t => ({ ...t, [c.sku]: Math.min(20, bags / toNumber(c.perTruck)) })); }} /></Field> : null}</div>
               ))}
             </div>
           )}
@@ -205,9 +206,7 @@ export function OrderForm({ mode, customerId, edit, from, accountType, position,
             { value: "PICKUP", label: <span className="inline-flex items-center gap-1.5"><Factory className="size-3.5" />Collect at Tsopoli</span> },
             { value: "DELIVERY", label: <span className="inline-flex items-center gap-1.5"><Truck className="size-3.5" />Deliver to a site</span> },
           ]} />
-          {collection === "PICKUP" ? (
-            <p className="text-[13px] text-muted">Your trucks load at the Golden Cement plant, Tsopoli.</p>
-          ) : !sites.data ? <Skeleton className="h-20" /> : sites.data.length === 0 ? (
+          {collection === "PICKUP" ? null : !sites.data ? <Skeleton className="h-20" /> : sites.data.length === 0 ? (
             <div className="rounded-xl border border-dashed border-border-strong p-4 text-[13px] text-muted">
               No delivery sites yet. {mode === "portal" ? <Link href="/portal/trucks?tab=sites" className="font-medium text-accent hover:underline">Add a site</Link> : "Add one on the distributor's page."}
             </div>
@@ -227,7 +226,12 @@ export function OrderForm({ mode, customerId, edit, from, accountType, position,
               ))}
             </div>
           )}
-          <div className="mt-5 border-t border-border pt-5">
+          {collection==='DELIVERY'?(
+            <div className="mt-5 flex items-start gap-3 border-t border-border pt-5 text-[13px] text-muted">
+              <Truck className="mt-0.5 size-4 shrink-0 text-accent"/>
+              <p><span className="font-semibold text-ink">Delivered on Golden Cement trucks.</span> Once the order is confirmed, the plant books a truck and driver for each load; {mode==='portal'?'you see them on the order':'they appear on the loading slips'}.</p>
+            </div>
+          ):<div className="mt-5 border-t border-border pt-5">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="flex items-center gap-2 text-sm font-semibold"><Truck className="size-4 text-accent"/>Trucks to load</h3>{mode==='portal'?<Link className="text-xs font-medium text-accent hover:underline" href="/portal/trucks">Manage trucks</Link>:null}</div>
             {!loadSlots.length?<p className="text-sm text-muted">Choose a product load first.</p>:fleet.isLoading?<Skeleton className="h-24"/>:<div className="grid gap-3">
               {loadSlots.map((slot)=>{
@@ -243,16 +247,15 @@ export function OrderForm({ mode, customerId, edit, from, accountType, position,
                   {selected?<p className="mt-2 text-xs text-muted">{selected.driver_name??'Driver not yet assigned'}{selected.driver_phone?` · ${selected.driver_phone}`:''}{!eligible(slot,selected)?' · Choose a suitable truck for this load.':''}</p>:null}
                 </div>;
               })}
-              {!fleet.data?.length?<p className="text-xs text-muted">No saved trucks yet. Add them under Trucks and sites, or assign them later.</p>:null}
+              {!fleet.data?.length?<p className="text-xs text-muted">No saved trucks yet.</p>:null}
               {!vehicleChoicesValid?<p role="alert" className="text-sm text-bad">Choose a different, suitable saved truck for each selected load.</p>:null}
             </div>}
-          </div>
+          </div>}
         </section>
 
         {mode === 'portal' && siteId && collection === 'DELIVERY' ? <button type="button" className="justify-self-start text-xs font-medium text-accent-ink" disabled={prefs.save.isPending} onClick={() => prefs.save.mutate({ key:'preferredSite', value:siteId })}>{prefs.data?.preferredSite === siteId ? '✓ Preferred delivery site' : 'Use this site by default'}</button> : null}
         <section aria-labelledby="when" className="grid gap-3">
-          <StepTitle id="when" n={3} title={collection === "DELIVERY" ? "When should it arrive?" : "When will you collect?"}
-            hint="Busy days fill up first. The sales manager confirms the day when approving." />
+          <StepTitle id="when" n={3} title={collection === "DELIVERY" ? "When should it arrive?" : "When will you collect?"} />
           {!days.data ? <Skeleton className="h-20" /> : (
             <div className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-2 scrollbar-thin" role="radiogroup" aria-label="Day">
               {days.data.slice(0, 15).map((d) => {
@@ -403,7 +406,7 @@ function ProductCard({ item, trucks, onChange }: { item: CatalogItem; trucks: nu
       <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
         <div className="flex items-center gap-1">
           <Button size="icon-sm" variant="secondary" aria-label={`One truck fewer of ${item.name}`} disabled={trucks === 0} onClick={() => onChange(trucks - 1)}><Minus /></Button>
-          <span className="w-10 text-center text-[17px] font-semibold tabular text-ink" aria-live="polite">{trucks}</span>
+          <span className="w-10 text-center text-[17px] font-semibold tabular text-ink" aria-live="polite">{Number(trucks.toFixed(3))}</span>
           <Button size="icon-sm" variant={trucks ? "primary" : "secondary"} aria-label={`One more truck of ${item.name}`} onClick={() => onChange(trucks + 1)}><Plus /></Button>
           <span className="ml-1.5 text-[12.5px] text-muted">{trucks === 1 ? "truck" : "trucks"}</span>
         </div>

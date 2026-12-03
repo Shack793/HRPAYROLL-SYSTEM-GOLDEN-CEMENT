@@ -352,16 +352,8 @@
         "description": "Operations viewer: reads plant operations, changes nothing"
       },
       {
-        "name": "weighbridge_supervisor",
-        "description": "Review site weighing exceptions and approve receipt adjustments"
-      },
-      {
-        "name": "warehouse_officer",
-        "description": "Confirm material offloads through the site API"
-      },
-      {
         "name": "gate_officer",
-        "description": "Record checked cement gate exits through the site API"
+        "description": "Gate officer: lets trucks in (cement trucks on their loading slip) and out once dispatched and their documents checked"
       }
     ],
     "client": {
@@ -998,6 +990,26 @@
       ]
     },
     {
+      "id": "5b8e2f40-9c1d-4a7e-b3f6-2d9a7c4e8f15",
+      "username": "gate",
+      "email": "gate@pms.local",
+      "emailVerified": true,
+      "firstName": "Kofi",
+      "lastName": "Boakye",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Cement@2026!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "gate_officer",
+        "default-roles-pms"
+      ]
+    },
+    {
       "id": "7d2c4e81-3a5f-4b9e-8c10-4f6a2b9d1e03",
       "username": "rawmaterials",
       "email": "rawmaterials@pms.local",
@@ -1158,7 +1170,7 @@
       "serviceAccountClientId": "weighbridge-service",
       "clientRoles": {
         "finance-api": [
-          "billable-events.write",
+          "inventory.write",
           "read"
         ]
       },
@@ -1201,7 +1213,8 @@
         "raw_material_officer",
         "finished_goods_officer",
         "operations_supervisor",
-        "operations_viewer"
+        "operations_viewer",
+        "gate_officer"
       ]
     },
     {
@@ -1224,7 +1237,8 @@
         "raw_material_officer",
         "finished_goods_officer",
         "operations_supervisor",
-        "operations_viewer"
+        "operations_viewer",
+        "gate_officer"
       ]
     }
   ],

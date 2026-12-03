@@ -170,10 +170,6 @@
       <span>${msg("pmsFootSecure")}</span>
       <span aria-hidden="true">·</span>
       <span>${msg("pmsFootHelp")}</span>
-      <#if pageId == "login" && client?? && client.baseUrl?has_content>
-        <span aria-hidden="true">·</span>
-        <a href="${client.baseUrl?remove_ending('/')}/register">${msg("pmsRegister")}</a>
-      </#if>
       <#if properties.pmsPrivacyUrl?has_content || (client?? && client.baseUrl?has_content)>
         <span aria-hidden="true">·</span>
         <a href="${(properties.pmsPrivacyUrl?has_content)?then(properties.pmsPrivacyUrl, (client.baseUrl!'')?remove_ending('/') + '/privacy')}">${msg("pmsPrivacy")}</a>

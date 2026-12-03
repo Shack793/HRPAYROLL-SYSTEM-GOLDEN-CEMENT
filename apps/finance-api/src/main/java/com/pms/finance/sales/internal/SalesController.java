@@ -249,11 +249,13 @@ public class SalesController {
         return orders.sendForLoading(id, in == null ? null : in.note());
     }
 
-    @Operation(summary = "Mark an order loaded: its trucks leave for delivery, are billed, and the distributor is asked to confirm receipt")
+    public record LoadedTruck(UUID slipId, String note) {}
+
+    @Operation(summary = "Mark one selected truck loaded and dispatch it")
     @PostMapping("/orders/{id}/mark-loaded")
     @PreAuthorize("hasAuthority('PERM_SALES_ORDERS')")
-    public OrderView markLoaded(@PathVariable UUID id, @RequestBody(required = false) Note in) {
-        return loading.markLoaded(id, in == null ? null : in.note());
+    public OrderView markLoaded(@PathVariable UUID id, @RequestBody LoadedTruck in) {
+        return loading.markLoaded(id, in.note(), in.slipId());
     }
 
     @GetMapping("/orders/{id}/pdf")

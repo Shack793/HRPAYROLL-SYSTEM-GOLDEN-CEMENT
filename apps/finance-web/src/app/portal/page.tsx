@@ -30,7 +30,7 @@ export default function PortalHome() {
   const summary=useApi<AccountSummary>('/api/v1/portal/summary',undefined,{refetchInterval:30000});
   const [greeting,setGreeting]=React.useState('Welcome back');
   React.useEffect(()=>{const update=()=>{const h=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Accra',hour:'numeric',hourCycle:'h23'}).format(new Date()));setGreeting(h<12?'Good morning':h<17?'Good afternoon':'Good evening');};update();const id=setInterval(update,60000);return()=>clearInterval(id);},[]);
-  if(home.error || summary.error) return <EmptyState title="Your dashboard is temporarily unavailable" description="Your account data is safe. Try loading it again." action={<Button onClick={()=>{home.refetch();summary.refetch();}}>Try again</Button>} />;
+  if(home.error || summary.error) return <EmptyState title="Your dashboard is temporarily unavailable" action={<Button onClick={()=>{home.refetch();summary.refetch();}}>Try again</Button>} />;
   if(!home.data || !summary.data) return <div className="portal-lounge"><Skeleton className="h-56 rounded-3xl" /><div className="portal-metrics">{[1,2,3,4].map(i=><Skeleton key={i} className="h-36 rounded-2xl" />)}</div><Skeleton className="h-80" /></div>;
   const h=home.data,s=summary.data;
   const canOrder=['OWNER','BUYER'].includes(h.access);

@@ -43,7 +43,7 @@ export default function SalesOverview() {
 
   return (
     <>
-      <PageHeader eyebrow="Sales" title="Sales overview" description={`Orders, tonnes and the plant's next days · ${shortDay(data.today)}`}
+      <PageHeader eyebrow="Sales" title="Sales overview"
         actions={<><Button asChild><Link href="/sales/plan"><Warehouse />Loading plan</Link></Button><Button variant="primary" asChild><Link href="/sales/approvals"><ClipboardCheck />Approvals{k.waiting ? ` · ${k.waiting}` : ""}</Link></Button></>} />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -65,14 +65,11 @@ export default function SalesOverview() {
 
       <div className="mb-6 grid items-start gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <Card>
-          <CardHeader title="Tonnes sold, last 30 days" description={(() => {
-            const d = pctChange(mtd, k.last_month_same_days_tonnes);
-            return d === null ? "Approved orders by pickup or delivery day" : `${d >= 0 ? "Up" : "Down"} ${Math.abs(Math.round(d))}% on the same days last month`;
-          })()} />
+          <CardHeader title="Tonnes sold, last 30 days" />
           <div className="px-5 pb-5"><MiniBars data={daily} labels={labels} format={(v) => `${v.toLocaleString("en-GH", { maximumFractionDigits: 0 })} t`} height={180} /></div>
         </Card>
         <Card>
-          <CardHeader title="Orders in progress" description={`${pipeTotal} orders between sent and delivered`} />
+          <CardHeader title="Orders in progress" />
           <div className="grid gap-4 px-5 pb-5">
             <SegmentedBar height={10} parts={PIPE.map((p) => ({ label: STATUS_META[p.status].label, value: data.pipeline.find((x) => x.status === p.status)?.orders ?? 0, color: p.color }))} />
             <ul className="grid gap-2 text-[13px]">
@@ -96,7 +93,7 @@ export default function SalesOverview() {
 
       <div className="mb-6 grid items-start gap-6 xl:grid-cols-2">
         <Card>
-          <CardHeader title="The plant's next 7 days" description="Trucks booked against what the four loading points can take" actions={<Link href="/sales/plan" className="text-[13px] font-medium text-accent hover:underline">Plan</Link>} />
+          <CardHeader title="The plant's next 7 days" actions={<Link href="/sales/plan" className="text-[13px] font-medium text-accent hover:underline">Plan</Link>} />
           <ul className="grid gap-2.5 px-5 pb-5">
             {data.capacity.map((d) => {
               const used = d.capacity ? (d.booked / d.capacity) * 100 : 0;
@@ -115,7 +112,7 @@ export default function SalesOverview() {
           </ul>
         </Card>
         <Card>
-          <CardHeader title="The team this month" description="Tonnes against each officer's target" actions={<Link href="/sales/team" className="text-[13px] font-medium text-accent hover:underline">Team and targets</Link>} />
+          <CardHeader title="The team this month" actions={<Link href="/sales/team" className="text-[13px] font-medium text-accent hover:underline">Team and targets</Link>} />
           <ul className="grid gap-3 px-5 pb-5">
             {data.team.map((t) => {
               const tg = toNumber(t.target);
@@ -137,7 +134,7 @@ export default function SalesOverview() {
 
       <div className="grid items-start gap-6 xl:grid-cols-3">
         <Card className="xl:col-span-1">
-          <CardHeader title="Top distributors" description="This month, by tonnes" />
+          <CardHeader title="Top distributors" />
           <ol className="grid gap-1 px-3 pb-4">
             {data.topDistributors.map((d, n) => (
               <li key={d.id}>
@@ -151,7 +148,7 @@ export default function SalesOverview() {
           </ol>
         </Card>
         <Card>
-          <CardHeader title="Gone quiet" description="Ordered before, nothing in 30 days" />
+          <CardHeader title="Gone quiet" />
           <ul className="grid gap-1 px-3 pb-4">
             {data.quiet.map((d) => (
               <li key={d.id}>

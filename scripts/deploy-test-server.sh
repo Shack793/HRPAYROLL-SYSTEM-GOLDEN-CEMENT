@@ -46,11 +46,20 @@ INVENTORY_CLIENT_SECRET=$(secret)
 SALES_CLIENT_SECRET=$(secret)
 PAYMENTS_CLIENT_SECRET=$(secret)
 PRODUCTS_CLIENT_SECRET=$(secret)
+WEIGHBRIDGE_CLIENT_SECRET=$(secret)
 TEST_USER_PASSWORD=$(test_password)
 MAIL_VIEWER_PASSWORD=$(secret 9)
 EOF
   echo "Generated new test secrets in $STATE/secrets.env"
 fi
+# Secrets added after a secrets file was first made: generated once, then kept.
+for name in WEIGHBRIDGE_CLIENT_SECRET; do
+  if ! grep -q "^$name=" "$STATE/secrets.env"; then
+    umask 077
+    echo "$name=$(secret)" >> "$STATE/secrets.env"
+    echo "Added $name to $STATE/secrets.env"
+  fi
+done
 set -a
 # shellcheck disable=SC1091
 source "$STATE/secrets.env"
@@ -96,9 +105,30 @@ scp -q -i "$SSH_KEY" "$STATE/realm-pms.json" "$SERVER:$REMOTE/src/infra/test-ser
 # Keycloak runs as uid 1000 inside its container and must be able to read the realm.
 "${SSH[@]}" "chmod 700 $REMOTE; chmod 600 $REMOTE/src/infra/test-server/.env; chown 1000 $REMOTE/src/infra/test-server/realm-pms.json; chmod 600 $REMOTE/src/infra/test-server/realm-pms.json"
 
+# ---------------------------------------------------------------- protect legacy operational history before V38 replaces the ticket format
+# A fresh installation has no existing database service. On upgrades, inspect the running database
+# before starting the new API; no data or migration checksums are changed by this preflight.
+echo "== Checking weighbridge upgrade compatibility"
+"${SSH[@]}" "cd $REMOTE/src/infra/test-server && if [ -n \"\$(docker compose ps -q postgres)\" ]; then docker compose exec -T postgres psql -U finance -d finance -v ON_ERROR_STOP=1 < ../../scripts/weighbridge/check-upgrade.sql; fi"
+
 # ---------------------------------------------------------------- build and start
 echo "== Building and starting containers (first build takes several minutes)"
 "${SSH[@]}" "cd $REMOTE/src/infra/test-server && docker compose up -d --build 2>&1 | tail -15 && docker compose ps"
+
+# ---------------------------------------------------------------- roles, users and clients added since the realm was imported
+# Keycloak imports the realm only once; anything added to the realm file later is synced here, through a
+# tunnel to its loopback port (the admin API is not reachable from the internet). Nobody's password changes.
+echo "== Syncing the sign-in realm"
+TUNNEL_PORT=18180
+ssh -i "$SSH_KEY" -o BatchMode=yes -o ConnectTimeout=20 -o ExitOnForwardFailure=yes -N -L "$TUNNEL_PORT:127.0.0.1:$ID_PORT" "$SERVER" &
+TUNNEL=$!
+trap 'kill $TUNNEL 2>/dev/null || true' EXIT
+for _ in $(seq 1 60); do
+  curl -fsS -o /dev/null "http://127.0.0.1:$TUNNEL_PORT/realms/pms/.well-known/openid-configuration" && break
+  sleep 5
+done
+KEYCLOAK_URL="http://127.0.0.1:$TUNNEL_PORT" KEYCLOAK_ADMIN_PASSWORD="$KEYCLOAK_ADMIN_PASSWORD" node scripts/sync-realm.mjs "$STATE/realm-pms.json"
+kill $TUNNEL 2>/dev/null || true
 
 # ---------------------------------------------------------------- nginx and HTTPS (first time)
 if [[ "${1:-}" == "setup" ]]; then
@@ -131,6 +161,15 @@ Finance supervisor   supervisor
 Executive            executive
 Auditor              auditor
 System admin         sysadmin
+
+Plant operations
+Gate officer         gate           (Kofi Boakye)
+Weighbridge operator weighbridge    (Yaw Mensah)
+Appointment officer  appointments
+Raw-material officer rawmaterials
+Finished goods       finishedgoods  (also confirms bags at the loading bay)
+Operations supervisor opsupervisor  (approves typed weights)
+Operations viewer    opsviewer
 
 Also available: salesofficer2 (Kojo Asamoah, a second sales officer).
 

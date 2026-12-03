@@ -19,6 +19,7 @@ import com.pms.finance.platform.settings.SettingsService;
 import com.pms.finance.pricing.PricingApi;
 import com.pms.finance.pricing.PricingApi.Product;
 import com.pms.finance.pricing.PricingApi.Quote;
+import com.pms.finance.sales.LoadingApi;
 import com.pms.finance.sales.SalesEvents;
 import com.pms.finance.sales.internal.Sales.CatalogItem;
 import com.pms.finance.sales.internal.Sales.DecisionInput;
@@ -189,7 +190,7 @@ public class OrderService {
                 .param("net", p.net()).param("tax", p.tax()).param("total", p.total()).param("t", p.tonnes()).param("trucks", p.trucks())
                 .param("notes", trim(in.notes())).param("by", u.id()).param("name", u.label()).update();
         writeLines(id, p);
-        truckPlans.save(id,customerId,in.plannedTrucks(),p.lines());
+        truckPlans.save(id,customerId,plannedFor(in),p.lines());
         event(id, "CREATED", null, "DRAFT", null, Map.of("total", p.total(), "channel", channel));
         audit.record("order.created", "order", id, null, Map.of("orderNo", no, "customer", c.code(), "total", p.total()));
         OrderView o = get(id);
@@ -223,7 +224,7 @@ public class OrderService {
                 .param("id", id).update();
         jdbc.sql("DELETE FROM sales.order_lines WHERE order_id = :id").param("id", id).update();
         writeLines(id, p);
-        truckPlans.save(id,o.customerId(),in.plannedTrucks(),p.lines());
+        truckPlans.save(id,o.customerId(),plannedFor(in),p.lines());
         event(id, "CHANGED", o.status(), o.status(), afterApproval ? "Changed after approval: needs approving again" : null,
                 Map.of("total", p.total(), "before", o.total()));
         audit.record("order.changed", "order", id, Map.of("total", o.total(), "status", o.status()), Map.of("total", p.total()));
@@ -405,14 +406,59 @@ public class OrderService {
 
     /** Recheck live cleared funds at the gate/dispatch, including reversed or reallocated deposits. */
     String fundingProblem(OrderView o){
+        LoadingApi.Payment p=payment(o,null);
+        return p.cleared()?null:p.message();
+    }
+
+    /**
+     * Where the money for an order stands for loading: on credit, the account must be open; otherwise cleared deposits (less
+     * what other orders hold) must cover every truck still to leave. {@code slipTonnes} prices one truck, when asked about one.
+     */
+    LoadingApi.Payment payment(OrderView o,BigDecimal slipTonnes){
         var position=credit.position(o.customerId());
-        if(!position.active()||position.onHold())return "The distributor account is blocked or on hold.";
-        if("CREDIT".equals(o.paymentMethod()))return null;
+        BigDecimal verified=BigDecimal.ZERO,awaiting=BigDecimal.ZERO;
+        int waiting=0;
+        List<LoadingApi.Receipt> paid=new ArrayList<>();
+        for(Map<String,Object> n:jdbc.sql("""
+                SELECT n.status,n.amount,n.verified_amount,n.method,n.paid_on,r.receipt_no,r.status AS receipt_status
+                FROM sales.payment_notices n LEFT JOIN receivables.receipts r ON r.id=n.receipt_id
+                WHERE n.order_id=:o ORDER BY n.created_at,n.id""").param("o",o.id()).query().listOfRows()){
+            if("CONFIRMED".equals(n.get("status"))&&"POSTED".equals(n.get("receipt_status"))&&n.get("verified_amount")!=null){
+                verified=verified.add((BigDecimal)n.get("verified_amount"));
+                paid.add(new LoadingApi.Receipt((String)n.get("receipt_no"),(BigDecimal)n.get("verified_amount"),(String)n.get("method"),
+                        n.get("paid_on") instanceof java.sql.Date d?d.toLocalDate():(LocalDate)n.get("paid_on")));
+            }else if("NEW".equals(n.get("status"))){
+                awaiting=awaiting.add((BigDecimal)n.get("amount"));
+                waiting++;
+            }
+        }
         BigDecimal tonnes=jdbc.sql("SELECT coalesce(sum(tonnes),0) FROM sales.loading_slips WHERE order_id=:id AND status NOT IN ('DISPATCHED','CANCELLED')").param("id",o.id()).query(BigDecimal.class).single();
-        BigDecimal needed=o.tonnes().signum()==0?o.total():o.total().multiply(tonnes).divide(o.tonnes(),2,RoundingMode.HALF_UP);
+        BigDecimal needed=share(o,tonnes);
+        BigDecimal truck=slipTonnes==null?null:share(o,slipTonnes);
+        boolean onAccount="CREDIT".equals(o.paymentMethod());
+        BigDecimal limit=onAccount?position.limit():null,headroom=onAccount?position.available():null;
+        if(!position.active()||position.onHold()){
+            return new LoadingApi.Payment(o.paymentMethod(),"ON_HOLD",false,o.total(),truck,needed,null,BigDecimal.ZERO,verified,awaiting,waiting,limit,headroom,paid,
+                    "The distributor account is blocked or on hold.");
+        }
+        if(onAccount){
+            return new LoadingApi.Payment(o.paymentMethod(),"ON_CREDIT",true,o.total(),truck,needed,null,BigDecimal.ZERO,verified,awaiting,waiting,limit,headroom,paid,null);
+        }
         BigDecimal own=o.reservationId()==null?BigDecimal.ZERO:jdbc.sql("SELECT coalesce(sum(remaining),0) FROM creditcontrol.reservations WHERE id=:id AND status='ACTIVE' AND expires_at>now()").param("id",o.reservationId()).query(BigDecimal.class).single();
         BigDecimal available=receipts.depositBalance(o.customerId()).subtract(credit.reserved(o.customerId())).add(own);
-        return available.compareTo(needed)<0?"Cleared payment no longer covers the remaining load. Accounts must verify the funds before loading or dispatch.":null;
+        BigDecimal shortfall=needed.subtract(available).max(BigDecimal.ZERO);
+        if(shortfall.signum()==0){
+            return new LoadingApi.Payment(o.paymentMethod(),"PAID",true,o.total(),truck,needed,available,BigDecimal.ZERO,verified,awaiting,waiting,null,null,paid,null);
+        }
+        String message="Cleared payment is GH₵ "+SalesNotices.money(shortfall)+" short of the GH₵ "+SalesNotices.money(needed)+" still to load"
+                +(waiting>0?" ("+waiting+(waiting==1?" payment is":" payments are")+" waiting for the cashier)":"")
+                +". The cashier must verify the payment before this truck is loaded.";
+        return new LoadingApi.Payment(o.paymentMethod(),"NOT_PAID",false,o.total(),truck,needed,available.max(BigDecimal.ZERO),shortfall,verified,awaiting,waiting,null,null,paid,message);
+    }
+
+    /** What part of the order a number of tonnes is worth. */
+    private static BigDecimal share(OrderView o,BigDecimal tonnes){
+        return o.tonnes().signum()==0?o.total():o.total().multiply(tonnes).divide(o.tonnes(),2,RoundingMode.HALF_UP);
     }
     void requireFunding(OrderView o){
         jdbc.sql("SELECT pg_advisory_xact_lock(hashtext(:k))").param("k","credit:"+o.customerId()).query().listOfRows();
@@ -553,6 +599,9 @@ public class OrderService {
         if (!Set.of("CONFIRMED", "LOADING").contains(o.status())) {
             throw new BusinessRuleException("NOT_CONFIRMED", "Trucks are added once the order is confirmed.");
         }
+        if ("DELIVERY".equals(o.collection())) {
+            throw new BusinessRuleException("COMPANY_DELIVERY", "Golden Cement delivers this order on its own trucks: the appointment officer books them in Truck appointments.");
+        }
         for (TruckAssignment a : assignments == null ? List.<TruckAssignment>of() : assignments) {
             Map<String, Object> slip = jdbc.sql("SELECT status FROM sales.loading_slips WHERE id = :s AND order_id = :o")
                     .param("s", a.slipId()).param("o", id).query().listOfRows().stream().findFirst()
@@ -630,8 +679,11 @@ public class OrderService {
             throw new BusinessRuleException("NO_SLIPS", "This order has no loading slips waiting to load.");
         }
         if (missing > 0) {
-            throw new BusinessRuleException("TRUCKS_MISSING", "Add the truck and driver for " + (missing == 1 ? "1 loading slip" : missing + " loading slips")
-                    + " first. The gate checks each truck against its slip.");
+            throw new BusinessRuleException("TRUCKS_MISSING", "DELIVERY".equals(o.collection())
+                    ? "Book the company truck" + (missing == 1 ? "" : "s") + " for this delivery in Truck appointments first ("
+                            + missing + " still to book)."
+                    : "Add the truck and driver for " + (missing == 1 ? "1 loading slip" : missing + " loading slips")
+                            + " first. The gate checks each truck against its slip.");
         }
         requireFunding(o);
         String text = trim(note);
@@ -725,7 +777,10 @@ public class OrderService {
             BigDecimal qty = e.getValue();
             BigDecimal per = perTruck(p);
             BigDecimal loads = qty.divide(per, 6, RoundingMode.HALF_UP);
-            if (whole && loads.stripTrailingZeros().scale() > 0) {
+            if ("BAG".equals(p.baseUom()) && qty.stripTrailingZeros().scale() > 0) {
+                throw new BusinessRuleException("WHOLE_BAGS", "Enter a whole number of bags.");
+            }
+            if (whole && !"BAG".equals(p.baseUom()) && loads.stripTrailingZeros().scale() > 0) {
                 throw new BusinessRuleException("WHOLE_TRUCKLOADS", p.name() + " is ordered in whole truckloads of "
                         + per.stripTrailingZeros().toPlainString() + ("TONNE".equals(p.baseUom()) ? " t" : " bags") + ".");
             }
@@ -884,6 +939,17 @@ public class OrderService {
         if (note == null || note.trim().length() < 3) {
             throw new BusinessRuleException("NOTE_REQUIRED", message);
         }
+    }
+
+    /** Delivery orders go on Golden Cement's own trucks, booked by the appointment officer, so nobody picks trucks for them here. */
+    private static List<OrderTruckPlans.Selection> plannedFor(OrderInput in) {
+        if ("DELIVERY".equals(collection(in))) {
+            if (in.plannedTrucks() != null && !in.plannedTrucks().isEmpty()) {
+                throw new BusinessRuleException("COMPANY_DELIVERY", "Golden Cement delivers on its own trucks: choose trucks only for orders you collect.");
+            }
+            return List.of();
+        }
+        return in.plannedTrucks();
     }
 
     private static String collection(OrderInput in) {

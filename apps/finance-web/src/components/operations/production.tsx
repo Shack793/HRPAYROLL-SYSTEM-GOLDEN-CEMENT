@@ -360,7 +360,7 @@ export function PlanDialog({ value, onClose, onPlanned }: { value: { sku?: strin
             ))}
             {allocated > planned ? <p className="text-[12.5px] text-bad">More is set against orders than planned.</p> : null}
           </div>
-        ) : <p className="text-[12.5px] text-muted">No confirmed orders are waiting for this product. It can be planned for stock.</p>}
+        ) : <p className="text-[12.5px] text-muted">No confirmed orders are waiting for this product.</p>}
         {needs.length && planned > 0 ? (
           <Figures rows={needs.map(({ l, need, have }) => [l.itemName, <span key={l.itemId} className={need > have ? "text-bad" : undefined}>{qty(need, l.uom)} needed · {qty(have, l.uom)} in the store</span>] as [React.ReactNode, React.ReactNode])} />
         ) : null}

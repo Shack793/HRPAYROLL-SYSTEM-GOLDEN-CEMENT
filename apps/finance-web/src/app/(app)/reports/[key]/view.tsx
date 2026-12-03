@@ -78,7 +78,7 @@ export default function ReportPage() {
       </div>
 
       {!r ? <Skeleton className="h-96" /> : !rows.length ? (
-        <Card><EmptyState icon={<ChartColumn />} title="Nothing in this period" description="Try a wider date range." /></Card>
+        <Card><EmptyState icon={<ChartColumn />} title="Nothing in this period" /></Card>
       ) : (
         <Card className={cn("overflow-hidden transition-opacity", report.isFetching && "opacity-70")}>
           <div className="max-h-[calc(100vh-260px)] overflow-auto scrollbar-thin print:max-h-none">

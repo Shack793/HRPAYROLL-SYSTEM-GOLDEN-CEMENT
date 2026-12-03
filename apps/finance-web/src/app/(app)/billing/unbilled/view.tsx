@@ -76,7 +76,7 @@ export default function UnbilledPage() {
 
       <DataTable columns={columns} data={list.data?.items} loading={list.isLoading} getRowId={(r) => r.id!}
         page={page} pageSize={size} onPageSizeChange={(s) => { setSize(s === 25 ? null : s); setPage(0); }} total={list.data?.total} onPageChange={setPage}
-        empty={<EmptyState icon={<Truck />} title={status === "UNBILLED" ? "Everything delivered has been billed" : "Nothing here"} description="New deliveries appear the moment the weighbridge posts them." />} />
+        empty={<EmptyState icon={<Truck />} title={status === "UNBILLED" ? "Everything delivered has been billed" : "Nothing here"} />} />
     </>
   );
 }

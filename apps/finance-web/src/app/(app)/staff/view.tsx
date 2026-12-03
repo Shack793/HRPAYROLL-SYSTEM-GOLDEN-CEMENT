@@ -137,7 +137,7 @@ export default function ManageStaffView() {
 
       <DataTable columns={columns} data={rows} loading={list.isLoading} onRowClick={(m) => setOpen(m.id)} getRowId={(m) => m.id}
         rowClassName={(m) => (!m.enabled ? "opacity-70" : undefined)}
-        empty={<EmptyState icon={<Users />} title={q || status || role ? "Nobody matches" : "No one here yet"} description="Change the filters, or add someone." />} />
+        empty={<EmptyState icon={<Users />} title={q || status || role ? "Nobody matches" : "No one here yet"} />} />
 
       <MemberSheet id={open} onClose={() => setOpen(null)} label={label}
         onEdit={(m) => setForm({ kind: m.type, member: m })} onDialog={(kind, m) => setDialog({ kind, member: m })} />

@@ -14,6 +14,9 @@ import com.pms.finance.sales.internal.DistributorService;
 import com.pms.finance.sales.internal.LoadingService;
 import com.pms.finance.sales.internal.OrderService;
 import com.pms.finance.sales.internal.Sales;
+import com.pms.finance.weighbridge.internal.Gate;
+import com.pms.finance.weighbridge.internal.LoadingBay;
+import com.pms.finance.weighbridge.internal.Tickets;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
@@ -26,6 +29,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
@@ -119,13 +123,16 @@ public class SalesDemoSeeder {
     private final PricingApi pricing;
     private final NumberSeries numbers;
     private final ApprovalService approvals;
+    private final ScaleSoftware scale;
+    private final Gate gate;
+    private final LoadingBay bay;
     private final TransactionTemplate tx;
     private final Random random = new Random(2611);
     private final Map<String, UUID> ids = new HashMap<>();
 
     public SalesDemoSeeder(JdbcClient jdbc, OrderService orders, LoadingService loading, DistributorService distributors,
                            CreditControlApi credit, PricingApi pricing, NumberSeries numbers, ApprovalService approvals,
-                           PlatformTransactionManager txm) {
+                           ScaleSoftware scale, Gate gate, LoadingBay bay, PlatformTransactionManager txm) {
         this.jdbc = jdbc;
         this.orders = orders;
         this.loading = loading;
@@ -134,6 +141,9 @@ public class SalesDemoSeeder {
         this.pricing = pricing;
         this.numbers = numbers;
         this.approvals = approvals;
+        this.scale = scale;
+        this.gate = gate;
+        this.bay = bay;
         this.tx = new TransactionTemplate(txm);
     }
 
@@ -392,15 +402,17 @@ public class SalesDemoSeeder {
         UUID tema = ids.get("Tema Depot Distributors");
         CurrentUser dede = portal(PORTAL_USER_ID, "Dede Tetteh", tema);
 
-        // Tema Depot: loading now (two trucks, the first on the weighbridge), one waiting, one draft.
+        // Tema Depot: loading now (the first truck loaded and waiting for its weigh-out, the second at the gate), one waiting, one draft.
         step("tema loading", () -> {
             Sales.OrderView o = as(dede, () -> orders.create(order(tema, "CEM-II-42.5R-50KG", 1200, "PICKUP", null, today, "Two trucks, both ours")));
             approve(o, 1);
             override(o, "Tema Depot's cheque for last month clears on Friday; keep their depot stocked");
             assign(dede, o, "Tema Depot Distributors");
             sendForLoading(o, "Tema Depot Distributors", "Both trucks are at the gate");
-            Sales.SlipView first = loading.forOrder(o.id()).getFirst();
-            as(WEIGHBRIDGE, () -> loading.weighedIn(first.slipNo(), new LoadingService.WeighIn(first.vehicleReg(), new BigDecimal("15240"), "WB-T-" + rnd(), null)));
+            List<Sales.SlipView> slips = loading.forOrder(o.id());
+            arrive(slips.get(0));
+            weighInAndLoad(slips.get(0), "15240");
+            arrive(slips.get(1));
             backdate(o.id(), 26 * 60);
         });
         step("tema waiting", () -> {
@@ -472,11 +484,11 @@ public class SalesDemoSeeder {
             // Confirmed with its tankers named: Efua sends it for loading in the morning.
             backdate(o.id(), 6 * 60);
         });
-        // Coastal Roads: three trucks to Winneba today; one gone, one held at the weighbridge, one waiting.
+        // Coastal Roads: three of their trucks to Winneba today; one gone, one held at the weighbridge, one being loaded.
         UUID coastal = ids.get("Coastal Roads Contractors");
         step("coastal loading", () -> {
-            Sales.OrderView o = as(EFUA, () -> orders.create(order(coastal, "CEM-II-42.5R-50KG", 1800, "DELIVERY", site(coastal), today,
-                    "Site needs it before the concrete pour on Friday")));
+            Sales.OrderView o = as(EFUA, () -> orders.create(order(coastal, "CEM-II-42.5R-50KG", 1800, "PICKUP", null, today,
+                    "Our trucks to the Winneba site: it's needed before the concrete pour on Friday")));
             approve(o, 3);
             override(o, "Government road contract: the ministry payment is in the pipeline");
             assign(EFUA, o, "Coastal Roads Contractors");
@@ -484,10 +496,16 @@ public class SalesDemoSeeder {
             List<Sales.SlipView> slips = loading.forOrder(o.id());
             Sales.SlipView a = slips.get(0);
             Sales.SlipView b = slips.get(1);
-            as(WEIGHBRIDGE, () -> loading.weighedIn(a.slipNo(), new LoadingService.WeighIn(a.vehicleReg(), new BigDecimal("14880"), "WB-T-" + rnd(), null)));
-            as(WEIGHBRIDGE, () -> loading.weighedOut(a.slipNo(), new LoadingService.WeighOut(new BigDecimal("44910"), null, null, null)));
-            as(WEIGHBRIDGE, () -> loading.weighedIn(b.slipNo(), new LoadingService.WeighIn(b.vehicleReg(), new BigDecimal("15020"), "WB-T-" + rnd(), null)));
-            as(WEIGHBRIDGE, () -> loading.weighedOut(b.slipNo(), new LoadingService.WeighOut(new BigDecimal("44310"), null, null, null)));
+            Sales.SlipView c = slips.get(2);
+            // On weight: dispatched, billed and out of the gate with its invoice.
+            arrive(a);
+            leave(a, weighOut(weighInAndLoad(a, "14880"), "44910"));
+            // 710 kg light against the 600 bags: held for the sales manager.
+            arrive(b);
+            weighOut(weighInAndLoad(b, "15020"), "44310");
+            // Weighed in empty and on the loading bay now.
+            arrive(c);
+            weighIn(c, "15110");
             backdate(o.id(), 20 * 60);
         });
         // Ho Builders (prepaid, funded): confirmed for tomorrow.
@@ -497,6 +515,15 @@ public class SalesDemoSeeder {
                     () -> orders.create(order(ho, "CEM-II-32.5R-50KG", 600, "PICKUP", null, tomorrow, null)));
             approve(o, 4);
             backdate(o.id(), 8 * 60);
+        });
+        // Volta Housing: delivered on a Golden Cement truck tomorrow; the appointment officer books the truck, which names it on the slip.
+        UUID voltaHousing = ids.get("Volta Housing Projects");
+        step("volta delivery", () -> {
+            Sales.OrderView o = as(KOJO, () -> orders.create(order(voltaHousing, "CEM-II-42.5R-50KG", 600, "DELIVERY", site(voltaHousing), tomorrow,
+                    "Block 7 foundations; the site foreman takes delivery")));
+            approve(o, 2);
+            override(o, "Housing authority instalment is due this week; deliveries keep the site on schedule");
+            backdate(o.id(), 7 * 60);
         });
     }
 
@@ -609,6 +636,37 @@ public class SalesDemoSeeder {
     }
 
     /** Puts the distributor's own trucks on the order's slips. */
+    /* ================================================================ the gate and the weighbridge */
+
+    /** The truck named on the slip comes in at the gate. */
+    private void arrive(Sales.SlipView s) {
+        as(PlantDemoSeeder.GATE, () -> gate.admitCement(s.slipNo()));
+    }
+
+    /** Weighed empty on the scale against its loading slip: the weighbridge software posts the ticket. */
+    private Tickets.TicketView weighIn(Sales.SlipView s, String tareKg) {
+        return scale.dispatchIn(s.vehicleReg(), s.slipNo(), new BigDecimal(tareKg), OffsetDateTime.now(), s.driverName());
+    }
+
+    /** Weighed empty, then packing confirms the bags put on it. */
+    private Tickets.TicketView weighInAndLoad(Sales.SlipView s, String tareKg) {
+        Tickets.TicketView t = weighIn(s, tareKg);
+        as(PlantDemoSeeder.FINISHED, () -> bay.confirm(s.id(), null));
+        return t;
+    }
+
+    /** Weighed loaded on the same ticket: dispatched and billed, or held for the sales manager when off the slip's weight. */
+    private Tickets.TicketView weighOut(Tickets.TicketView t, String grossKg) {
+        return scale.second(t, new BigDecimal(grossKg), OffsetDateTime.now());
+    }
+
+    /** Out at the gate once the driver's invoice (or the weighbridge ticket) is checked. */
+    private void leave(Sales.SlipView s, Tickets.TicketView t) {
+        String document = Optional.ofNullable(loading.get(s.id()).invoiceNo()).orElse(t.ticketNo());
+        as(PlantDemoSeeder.GATE, () -> gate.onSite().stream().filter(p -> s.id().equals(p.slipId())).findFirst()
+                .map(p -> gate.exit(p.id(), document)).orElse(null));
+    }
+
     private void assign(CurrentUser who, Sales.OrderView o, String customer) {
         List<String[]> trucks = TRUCKS.getOrDefault(customer, List.of());
         List<Sales.SlipView> slips = loading.forOrder(o.id());
@@ -668,10 +726,6 @@ public class SalesDemoSeeder {
 
     private static <T> T as(CurrentUser user, Supplier<T> work) {
         return CurrentUserProvider.runAs(user, work);
-    }
-
-    private String rnd() {
-        return String.valueOf(100000 + random.nextInt(899999));
     }
 
     private static BigDecimal sum(List<Map<String, Object>> rows, String key) {
