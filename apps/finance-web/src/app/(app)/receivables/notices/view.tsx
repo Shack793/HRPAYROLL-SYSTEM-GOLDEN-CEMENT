@@ -44,14 +44,6 @@ export default function PaymentNotices() {
     <PageHeader eyebrow="Receivables / Cashier workspace" title="Payment notices" description="Find the payment. Check the evidence. Keep orders moving."
       actions={<><span className="mr-1 inline-flex items-center gap-1.5 text-xs text-muted"><span className="size-1.5 rounded-full bg-good"/>Updates every 30s</span><Button size="sm" onClick={refresh} disabled={list.isFetching} aria-label="Refresh payments"><RefreshCw className={cn("size-4",list.isFetching && "animate-spin motion-reduce:animate-none")}/>Refresh</Button></>}/>
 
-    <section className="relative overflow-hidden rounded-2xl border border-accent/20 bg-[#153d30] p-5 text-white sm:p-6" aria-label="Payment verification workspace">
-      <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-24 size-80 rounded-full border-[40px] border-white/5"/>
-      <div className="relative flex flex-wrap items-center justify-between gap-5">
-        <div className="flex items-start gap-3.5"><span className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/10 text-[#dfbf79]"><ShieldCheck className="size-6"/></span><div><p className="mb-1 text-[10px] font-semibold uppercase tracking-[.18em] text-[#dfbf79]">Payment verification desk</p><h2 className="text-lg font-semibold text-white sm:text-xl">A clear path from payment to pickup.</h2><p className="mt-1 max-w-xl text-sm text-white/65">Review distributor payments and link each confirmation to a posted receipt.</p></div></div>
-        <div className="flex items-center gap-2 text-xs text-white/80"><span className="rounded-full border border-white/20 px-3 py-1.5">01 Review</span><ArrowRight className="size-3 text-[#dfbf79]"/><span className="rounded-full border border-white/20 px-3 py-1.5">02 Confirm</span><ArrowRight className="size-3 text-[#dfbf79]"/><span className="rounded-full border border-white/20 px-3 py-1.5">03 Receipt</span></div>
-      </div>
-    </section>
-
     <section aria-label="Recent payment overview"><div className="mb-2 flex flex-wrap items-center justify-between gap-1"><p className="text-xs font-medium text-muted">Recent activity</p><p className="text-[11px] text-faint">Latest {overview.data?.length ?? "—"} notices · maximum 300</p></div>
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <Metric label="Awaiting verification" value={String(pending.length)} detail="Payments to review" icon={<Clock3/>} tone="warn" loading={!overview.data} onClick={() => void setStatus("NEW")}/>

@@ -1,16 +1,16 @@
 # Golden Cement Ghana Ltd. · Version 1.0
 
-Release **1.0.0** brings together the finance workspace, Executive cockpit, customer portal, role-based access, and live operations experience.
+Release **1.0.0** brings together finance, billing, sales, weighbridge and plant operations, the Executive cockpit, and the distributor portal in one application. The combined modules are maintained on the **`finance-billing-sales`** branch.
 
-# Golden Cement Ghana Ltd. · Finance & Billing
+# Golden Cement Ghana Ltd. · Finance, Billing, Sales & Weighbridge
 
-The finance module of Golden Cement Ghana Ltd.'s production management system for its cement plant in Ghana. It bills every delivery that crosses the weighbridge, collects and allocates payments, controls credit at dispatch, runs prepaid wallets, reconciles bank and mobile money statements, pays suppliers, keeps the general ledger, costs production, tracks budgets and produces the statutory and management reports. Other modules (inventory and weighbridge, sales, payments, products) integrate through a documented API and events.
+The integrated finance, billing, sales and weighbridge modules of Golden Cement Ghana Ltd.'s production management system for its cement plant in Ghana. It bills every delivery that crosses the weighbridge, collects and allocates payments, controls credit at dispatch, runs prepaid wallets, reconciles bank and mobile money statements, pays suppliers, keeps the general ledger, costs production, tracks budgets and produces the statutory and management reports. Sales orders, cashier payment verification, gate checks, loading, weighbridge tickets, inventory movements and billing share one workflow. External systems, including the site scale software, connect through documented APIs and events.
 
 - **finance-api**: Java 25, Spring Boot 4.2, Spring Modulith, PostgreSQL, Flyway. A modular monolith: one deployable, one schema per module.
 - **finance-web**: Next.js 16, React 19, Tailwind CSS 4, TanStack Query and Table. Staff app, customer portal, document check and read-only account links.
 - **Identity**: Keycloak 26 (realm `pms`), with the web app as a backend-for-frontend so tokens never reach the browser.
 
-Integrating another module? Start with **[docs/integration.md](docs/integration.md)**.
+Integrating another module? Start with **[docs/integration.md](docs/integration.md)**. For scale tickets, manual weighing, gate operations and the site gateway, see **[docs/weighbridge.md](docs/weighbridge.md)**.
 
 ## Run it locally
 
@@ -58,6 +58,12 @@ second factor is asked for (step-up before an approval, or always when `FINANCE_
 | `auditor` (Nana Ofori) | Auditor | Read-only, audit trail and exports |
 | `executive` (Kojo Darko) | Executive | Chairman cockpit, sourced insights, cash scenarios, board view and PDF packs |
 | `sysadmin` (Ama Badu) | System administrator | Settings, chart of accounts, approval rules |
+| `salesmanager` | Sales manager | Distributor approvals, orders and held-truck decisions |
+| `salesofficer` | Sales officer | Assigned distributors, orders and loading release |
+| `weighbridge` | Weighbridge operator | Dashboard, scale tickets, manual entries, loading bay and register |
+| `gate` | Gate officer | Truck entry and exit checks |
+| `finishedgoods` | Finished goods officer | Confirm bags loaded at the loading bay |
+| `opsupervisor` | Operations supervisor | Review, void and correct manual weighbridge entries |
 | `portal` (Dede Tetteh) | Customer of Tema Depot Distributors | The customer portal only |
 
 The Keycloak admin console is at http://localhost:8180/admin (admin / admin, local only).
@@ -67,6 +73,12 @@ The Keycloak admin console is at http://localhost:8180/admin (admin / admin, loc
 | | |
 |---|---|
 | Finance app | http://localhost:3000 |
+| Weighbridge dashboard | http://localhost:3000/plant/dashboard |
+| Weighbridge tickets | http://localhost:3000/plant/weighbridge |
+| Manual weighbridge entry | http://localhost:3000/plant/manual-entry |
+| Gate | http://localhost:3000/plant/gate |
+| Loading bay | http://localhost:3000/plant/loading |
+| Weighbridge register | http://localhost:3000/plant/register |
 | Customer portal | http://localhost:3000/portal |
 | API docs (Swagger UI) | http://localhost:8080/swagger-ui.html |
 | Contracts | [`contracts/openapi.json`](contracts/openapi.json), [`contracts/asyncapi.yaml`](contracts/asyncapi.yaml) |
@@ -81,12 +93,27 @@ The Keycloak admin console is at http://localhost:8180/admin (admin / admin, loc
 | Overview | Live command centre (billed, collected, owed, dispatched; updates over Server-Sent Events), approvals inbox, 14 reports with Excel/CSV export and PMS ledger export |
 | Billing | Unbilled deliveries, billing run wizard (scope, preview, drafts, issue), invoices with full detail, credit notes, write-offs and refunds |
 | Receivables | Receipts (all Ghana payment methods, WHT and VAT withholding certificates), cash allocation, customers and customer 360, credit control desk, prepaid wallets, collections worklist and reminders, bank and MoMo reconciliation |
+| Sales | Distributor applications and accounts, orders, approvals, loading slips, truck assignments, delivery claims and sales intelligence |
+| Weighbridge & plant operations | Operator dashboard, scale ticket feed, manual entry and review, gate entry/exit, loading bay, weighbridge register, fleet appointments, warehouse and production |
 | Payables | Suppliers (including foreign currency), bills with three-way match against goods received, payment runs with WHT |
 | Accounting | Journals and manual journals, trial balance, month close checklist, chart of accounts, exchange rates, production costing and margins, budgets against actual |
 | Administration | Price lists with approval, tax codes, settings, messages sent, role matrix, hash-chained audit trail |
 | Outside the app | Customer portal, read-only account links, QR document check (`/verify/<code>`) printed on every invoice and receipt |
 
 Every money-moving change (credit notes, write-offs, refunds, credit limit increases, overrides, manual journals, supplier bills, payment runs, price changes, budgets, receipt reversals, period reopen) goes through maker-checker approval with amount bands per role.
+
+## Weighbridge and loading workflow
+
+The weighbridge module records cement dispatched from the plant and raw materials received into inventory. Each ticket holds a truck's tare, gross and net weight, with its source, history and operational outcome.
+
+- **Scale integration:** the site software sends tickets through `POST /api/v1/integration/weighbridge/tickets`. The site bridge retains pending posts across outages and reports its heartbeat so operators can monitor the connection.
+- **Payment and gate checks:** cashier-verified funds and the sales loading release control whether a truck may enter for loading. Drivers and weighbridge operators receive payment and loading notifications through the configured SMS/email outbox.
+- **Individual truck loading:** each truck has its own loading slip and progresses separately. Finished goods staff confirm bag quantities; weigh-out checks weight tolerance, dispatches and bills the truck, or holds it for a sales manager's decision. Other trucks can collect later.
+- **Material receipts:** completed receipt tickets move the net quantity into the raw-material store and can close a booked company pickup.
+- **Manual fallback:** operators can record tickets when the scale, camera or software is unavailable. Manual entries retain reasons and evidence, support offline recovery, and go through supervisor review. Corrections preserve the original record and history.
+- **Operational reporting:** the register shows daily tickets, cement out, materials in, time on site and dispatch-to-billing checks, with CSV export.
+
+Sign in as **`weighbridge`** and open **Plant → Dashboard** to start. The same development stack runs all modules; no separate weighbridge web server is needed. Connecting a physical scale requires the site software/gateway configuration described in [the weighbridge guide](docs/weighbridge.md), with an environment template in [`scripts/weighbridge/.env.example`](scripts/weighbridge/.env.example).
 
 ## Project layout
 
@@ -97,23 +124,26 @@ apps/finance-api/         Spring Boot service
     approvals/ ledger/ customers/ pricing/ documents/ notifications/
     billing/ receivables/ creditcontrol/ wallets/ banking/ collections/
     payables/ costing/ budgets/ reporting/ portal/ integration/
+    sales/ weighbridge/ fleet/ inventory/ production/ operations/ staff/
     demo/                 demo data and live traffic (development only)
-  src/main/resources/db/migration/   Flyway V1..V16, one schema per module
+  src/main/resources/db/migration/   Flyway SQL and Java migrations, one schema per module
 apps/finance-web/         Next.js app (src/app/(app) staff, src/app/portal, /verify, /account)
 packages/ui/              design system: tokens, components, charts, formatting (GH₵, tonnes, dates)
 packages/api-client/      TypeScript types generated from contracts/openapi.json
 contracts/                OpenAPI and AsyncAPI
 infra/                    Keycloak realm and theme, docker-compose, Postgres init
 docs/                     integration guide, architecture decisions (docs/adr)
-scripts/                  local Postgres, Keycloak and database reset
+scripts/                  local stack, Keycloak and database reset
+  weighbridge/            scale ticket bridge, persistent outbox and gateway configuration
 ```
 
 ## Tests
 
 ```bash
-cd apps/finance-api && ./mvnw verify        # 24 tests against the local Postgres (finance_test database)
+cd apps/finance-api && ./mvnw verify        # backend checks against local Postgres (finance_test database)
 npm run typecheck && npm test               # TypeScript and unit tests
 npm run e2e -w @pms/finance-web             # browser tests; needs the whole stack running
+python3 -m unittest discover -s scripts/weighbridge -p 'test_*.py'  # site bridge tests
 ```
 
 The backend suite checks module boundaries, the Ghana tax rules, money arithmetic (property-based), statement parsing, and end to end against PostgreSQL: billing to cash, that the database refuses an unbalanced or edited entry, that concurrent billing runs never bill a delivery twice, the prepaid wallet, and that portal users see only their own account. The browser suite signs in through Keycloak, opens every screen and fails on any runtime or API error.

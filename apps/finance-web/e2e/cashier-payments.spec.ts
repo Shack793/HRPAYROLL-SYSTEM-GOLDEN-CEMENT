@@ -12,7 +12,6 @@ test("empty queue is useful and mobile layout stays within the viewport",async({
  await setup(page,[]);
  await expect(page.getByRole("heading",{name:"You’re all caught up"})).toBeVisible();
  await page.screenshot({path:"test-results/cashier-empty-desktop.png",fullPage:true});
- await expect(page.getByRole("heading",{name:"A clear path from payment to pickup."})).toHaveCSS("color","rgb(255, 255, 255)");
  await page.getByRole("button",{name:"Use dark mode",exact:true}).click();
  await expect(page.getByRole("button",{name:/Awaiting verification/})).toHaveCSS("background-color","rgb(19, 34, 26)");
  await page.screenshot({path:"test-results/cashier-empty-dark.png",fullPage:true,animations:"disabled"});
