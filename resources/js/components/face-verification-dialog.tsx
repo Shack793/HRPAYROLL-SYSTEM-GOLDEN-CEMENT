@@ -9,8 +9,13 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { readFaceApiSuccess } from '@/utils/face-api-response';
 
 type FaceApi = typeof import('@vladmandic/face-api');
+type TensorFlowBackendRuntime = {
+    setBackend: (name: 'cpu') => Promise<boolean>;
+    ready: () => Promise<void>;
+};
 
 const MODEL_URL = '/models/face-api';
 
@@ -20,6 +25,15 @@ const getFaceApi = (): Promise<FaceApi> => {
     if (!faceApiPromise) {
         faceApiPromise = (async () => {
             const faceapi = await import('@vladmandic/face-api');
+            const tf = faceapi.tf as typeof faceapi.tf & Partial<TensorFlowBackendRuntime>;
+            if (typeof tf.setBackend !== 'function' || typeof tf.ready !== 'function') {
+                throw new Error('TensorFlow.js backend initialization is unavailable.');
+            }
+            if (!await tf.setBackend('cpu')) {
+                throw new Error('TensorFlow.js CPU backend could not be initialized.');
+            }
+            await tf.ready();
+
             await Promise.all([
                 faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
                 faceapi.nets.faceLandmark68TinyNet.loadFromUri(MODEL_URL),
@@ -101,6 +115,21 @@ export default function FaceVerificationDialog({
         ctx.strokeStyle = '#22c55e';
         ctx.lineWidth = 4;
         ctx.strokeRect(box.x, box.y, box.width, box.height);
+    }, []);
+
+    const captureImage = useCallback((): string | null => {
+        const video = videoRef.current;
+        if (!video || !video.videoWidth || !video.videoHeight) return null;
+
+        const scale = Math.min(1, 640 / video.videoWidth, 480 / video.videoHeight);
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(video.videoWidth * scale);
+        canvas.height = Math.round(video.videoHeight * scale);
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return null;
+
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        return canvas.toDataURL('image/jpeg', 0.85);
     }, []);
 
     const startDetectionLoop = useCallback(async () => {
@@ -216,6 +245,12 @@ export default function FaceVerificationDialog({
             return;
         }
 
+        const image = captureImage();
+        if (!image) {
+            setError(t('Could not capture the camera image. Please try again.'));
+            return;
+        }
+
         setIsProcessing(true);
         setError(null);
         setMessage(null);
@@ -229,6 +264,7 @@ export default function FaceVerificationDialog({
             const routeName = mode === 'enroll' ? 'hr.attendance.face.enroll' : 'hr.attendance.face.verify';
             const payload: Record<string, unknown> = {
                 descriptor: Array.from(descriptor),
+                image,
             };
             if (mode === 'verify') payload.action = action;
 
@@ -243,10 +279,12 @@ export default function FaceVerificationDialog({
                 body: JSON.stringify(payload),
             });
 
-            const result = await response.json().catch(() => ({}));
-            if (!response.ok) {
-                throw new Error(result.message || t('Face verification failed.'));
-            }
+            const result = await readFaceApiSuccess(response, {
+                failed: t('Face verification failed.'),
+                unexpected: t(
+                    'The attendance service returned an unexpected response. Refresh the page and sign in again.',
+                ),
+            });
 
             setMessage(result.message || (mode === 'enroll' ? t('Face profile saved.') : t('Face verified.')));
             onSuccess(result);

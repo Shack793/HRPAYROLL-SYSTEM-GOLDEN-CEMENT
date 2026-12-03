@@ -1259,6 +1259,24 @@ if (!function_exists('getStorageFilePath')) {
     }
 }
 
+if (!function_exists('getImagePath')) {
+    /**
+     * Build the public URL for a stored media file (relative to media/).
+     */
+    function getImagePath($path)
+    {
+        if (empty($path)) {
+            return null;
+        }
+
+        if (preg_match('#^https?://#i', $path)) {
+            return $path;
+        }
+
+        return asset('storage/media/' . ltrim($path, '/'));
+    }
+}
+
 if (!function_exists('randomImage')) {
     function randomImage()
     {
@@ -1448,7 +1466,11 @@ if (!function_exists('getCompanyId')) {
         }
 
         if ($user->created_by) {
-            return getCompanyId($user->created_by);
+            $companyId = getCompanyId($user->created_by);
+
+            if ($companyId) {
+                return $companyId;
+            }
         }
 
         return null;

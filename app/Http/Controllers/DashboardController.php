@@ -233,8 +233,8 @@ class DashboardController extends Controller
     {
         $user = auth()->user();
 
-        // If user is employee, show limited dashboard
-        if ($user->type === 'employee') {
+        // Shared sign-in HR users can retain employee type while holding an HR role.
+        if ($user->type === 'employee' && ! $user->hasAnyRole(['company', 'hr', 'manager'])) {
             return $this->renderEmployeeDashboard();
         }
 

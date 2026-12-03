@@ -33,7 +33,8 @@ class DefaultCompanyUserSeeder extends Seeder
             ['name' => 'employee', 'guard_name' => 'web', 'created_by' => $company->id],
             ['label' => 'Employee', 'description' => 'Employee Role', 'created_by' => $company->id]
         );
-        $employeeRole->syncPermissions(Permission::whereIn('name', $this->getEmployeePermissions())->get());
+        $employeePermissions = User::filterEmployeeRolePermissions($this->getEmployeePermissions());
+        $employeeRole->syncPermissions(Permission::whereIn('name', $employeePermissions)->get());
 
         // Manager Role
         $managerRole = Role::firstOrCreate(
