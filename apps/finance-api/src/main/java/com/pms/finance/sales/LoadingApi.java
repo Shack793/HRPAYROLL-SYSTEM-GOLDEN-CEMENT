@@ -47,6 +47,9 @@ public interface LoadingApi {
     /** A company truck booked to deliver a confirmed delivery order: named on the order's next slip without a truck. */
     Slip assignCompanyTruck(UUID orderId, String vehicleReg, String driverName, String driverPhone);
 
+    /** Set the collection time for one unused company-delivery slip. */
+    void schedulePickup(UUID slipId, OffsetDateTime pickupAt);
+
     /** The booking was cancelled: the truck comes off its slip if the slip hasn't been used. */
     void releaseCompanyTruck(UUID slipId, String vehicleReg);
 

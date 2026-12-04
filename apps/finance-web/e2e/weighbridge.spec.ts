@@ -113,6 +113,41 @@ test("manual entry shows the slip's payment and won't log a truck that isn't pai
   await expect(page.getByRole("button", { name: /Log ticket/ })).toBeEnabled();
 });
 
+test("manual entry finds the loading slip as the operator types, whether the truck is still to load or already gone", async ({ page }) => {
+  const toLoad = { slip: slip(), ready: true, payment: "PAID", problem: null };
+  const gone = { slip: slip({ id: "55555555-5555-4555-8555-555555555555", slipNo: "LS-2026-000770", vehicleReg: "AS 3301-21", status: "DISPATCHED",
+    netKg: "30010.0", bagsLoaded: "600", weighbridgeTicket: "TSP-0912", dispatchedAt: now, invoiceNo: "INV-2026-000912" }), ready: false, payment: null, problem: null };
+  const asked: string[] = [];
+  await page.route("**/api/bff/api/v1/operations/weighbridge/slips*", (r) => {
+    const q = new URL(r.request().url()).searchParams.get("q") ?? "";
+    asked.push(q);
+    r.fulfill({ json: q ? [toLoad, gone] : [toLoad] });
+  });
+  await page.route("**/api/bff/api/v1/operations/weighbridge/slip?*", (r) => r.fulfill({ json: { cementSlip: slip(), tickets: [], gate: { slip: slip(), mayEnter: true, problems: [],
+    payment: { method: "MOMO", status: "PAID", cleared: true, orderTotal: "54720.00", truckValue: "54720.00", needed: "54720.00", available: "54720.00", shortfall: "0",
+      verified: "54720.00", awaiting: "0", awaitingCount: 0, creditLimit: null, creditAvailable: null, message: null, receipts: [] } } } }));
+  await login(page, "weighbridge", "/plant/manual-entry");
+
+  const field = page.getByRole("combobox", { name: "Loading slip" });
+  await field.click();
+  const list = page.getByRole("listbox", { name: "Loading slips" });
+  await expect(list.getByRole("group", { name: "Released for loading" })).toContainText("LS-2026-000777");
+
+  await field.fill("00077");
+  await expect.poll(() => asked.at(-1)).toBe("00077");
+  await expect(list.getByRole("group", { name: "To load" })).toContainText("Ready to load");
+  const left = list.getByRole("group", { name: "Already dispatched" });
+  await expect(left).toContainText("LS-2026-000770");
+  await expect(left).toContainText("TSP-0912");
+  await expect(left).toContainText("INV-2026-000912");
+
+  await field.press("Enter");
+  await expect(list).toBeHidden();
+  await expect(field).toHaveValue("LS-2026-000777");
+  await expect(page.getByLabel("Vehicle registration")).toHaveValue("GR 4521-22");
+  await expect(page.getByRole("region", { name: "Payment" }).getByText("Paid", { exact: true })).toBeVisible();
+});
+
 test("the ticket sheet shows the journey, the tolerance gauge and moves through the list by keyboard", async ({ page }) => {
   const second = ticket({ id: "44444444-4444-4444-8444-444444444444", ticketNo: "TSP-E2E-2", vehicleReg: "CR 5522-19", grossKg: "44310.0", netKg: "29310.0",
     outcome: "SALES_HOLD", outcomeNote: "Net weight 29310 kg against 30000 kg on the slip", dispatchedAt: null, invoiceNo: null });
@@ -132,4 +167,42 @@ test("the ticket sheet shows the journey, the tolerance gauge and moves through 
   await expect(sheet.getByText("TSP-E2E-2")).toBeVisible();
   await expect(sheet.getByText("Held for sales")).toBeVisible();
   await expect(sheet.getByText("outside ±0.5%")).toBeVisible();
+});
+
+test("the waybill takes the seals and driver's licence, then prints four copies that never change", async ({ page }) => {
+  const tanker = ticket({ id: "66666666-6666-4666-8666-666666666666", ticketNo: "TSP-E2E-6", vehicleReg: "GT 3039-20", product: "Cement CEM II 42.5R, bulk" });
+  let state = { ready: true, printed: false, printedAt: null as string | null, bulk: true, sealNos: null as string | null, driverLicence: null as string | null };
+  const saved: unknown[] = [];
+  await page.route("**/api/bff/api/v1/operations/weighbridge/tickets?*", (r) => r.fulfill({ json: [tanker] }));
+  await page.route("**/api/bff/api/v1/operations/weighbridge/tickets/6666**", (r) => {
+    const u = new URL(r.request().url());
+    if (u.pathname.endsWith("/waybill.pdf")) return r.fulfill({ contentType: "application/pdf", body: "%PDF-1.4\n%%EOF" });
+    if (u.pathname.endsWith("/waybill")) {
+      if (r.request().method() === "PUT") {
+        const body = r.request().postDataJSON();
+        saved.push(body);
+        state = { ...state, ...body };
+      }
+      return r.fulfill({ json: state });
+    }
+    return r.fulfill({ json: { ticket: tanker, history: [] } });
+  });
+  await login(page, "weighbridge", "/plant/weighbridge");
+  await page.getByText("TSP-E2E-6", { exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Waybill" }).click();
+  const dialog = page.getByRole("dialog", { name: "Waybill for GT 3039-20" });
+  await expect(dialog).toContainText("Four copies: customer, driver, gate and office.");
+  await dialog.getByLabel("Seal numbers").fill("gc-7781 gc-7782");
+  await dialog.getByLabel("Driver's licence").fill("G 0123 4567");
+  const pdf = page.context().waitForEvent("request", (r) => r.url().includes("/weighbridge/tickets/66666666-6666-4666-8666-666666666666/waybill.pdf"));
+  await dialog.getByRole("button", { name: "Print waybill" }).click();
+  expect((await pdf).frame().page()).not.toBe(page);
+  expect(saved).toEqual([{ sealNos: "gc-7781 gc-7782", driverLicence: "G 0123 4567" }]);
+
+  // Printed: the details are shown, not edited, and printing again gives the same document.
+  state = { ...state, printed: true, printedAt: now, sealNos: "GC-7781, GC-7782" };
+  await page.getByRole("dialog").getByRole("button", { name: "Waybill" }).click();
+  await expect(dialog.getByText("GC-7781, GC-7782")).toBeVisible();
+  await expect(dialog.getByLabel("Seal numbers")).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Print again" })).toBeVisible();
 });

@@ -239,6 +239,7 @@ public class Appointments implements FleetApi {
             return;
         }
         com.pms.finance.sales.LoadingApi.Slip slip = loading.assignCompanyTruck(a.orderId(), a.vehicleReg(), a.driverName(), a.driverPhone());
+        loading.schedulePickup(slip.id(), a.departAt());
         jdbc.sql("UPDATE fleet.appointments SET trip_ref = :slip WHERE id = :id").param("slip", slip.slipNo()).param("id", id).update();
     }
 

@@ -16,6 +16,7 @@ import { api, url, useAction, useApi } from "@/lib/api";
 import { useCan, useMe } from "@/lib/me";
 import { type Item, kg, OPERATION, OPS, OUTCOME, REVIEW, type SlipLookup, type Supplier, type Ticket, type TicketDetail, type TicketHistory, tonnesOf } from "@/lib/operations";
 import { PaymentCard } from "@/components/operations/payment-card";
+import { WaybillDialog } from "@/components/operations/waybill-dialog";
 
 const invalidate = ["/api/v1/operations"];
 /** The plant's weight tolerance against the slip (sales) and the waybill (operations), as set in Settings. */
@@ -107,7 +108,7 @@ export function TicketSheet({ id, onClose, siblings, onNavigate }: {
   const [viewId, setViewId] = React.useState<string | null>(id);
   React.useEffect(() => setViewId(id), [id]);
   const detail = useApi<TicketDetail>(viewId ? `${OPS}/weighbridge/tickets/${viewId}` : null, undefined, { refetchInterval: viewId ? 8_000 : undefined });
-  const [step, setStep] = React.useState<null | "approve" | "reject" | "void" | "match">(null);
+  const [step, setStep] = React.useState<null | "approve" | "reject" | "void" | "match" | "waybill">(null);
   const [printing, setPrinting] = React.useState(false);
   const [photo, setPhoto] = React.useState(false);
   const [flash, setFlash] = React.useState(false);
@@ -230,7 +231,8 @@ export function TicketSheet({ id, onClose, siblings, onNavigate }: {
             {mayWithdraw && !dispatched ? <Button variant="ghost" className="text-bad hover:text-bad" onClick={() => setStep("void")}><Ban />Void</Button> : null}
             <span className="flex-1" />
             <Button variant="ghost" onClick={() => copy(`${window.location.origin}${financePath(`/plant/weighbridge?ticket=${t.id}`)}`, "Link")}><Link2 />Copy link</Button>
-            <Button onClick={() => setPrinting(true)}><Printer />Print<Kbd>P</Kbd></Button>
+            <Button onClick={() => setPrinting(true)}><Printer />Print<Kbd>P</Kbd></Button>{t.grossKg && t.tareKg && t.netKg && toNumber(t.netKg) > 0 && !t.voidedAt && t.reviewStatus !== "REJECTED" && (t.operation !== "DISPATCH" || t.outcome === "DISPATCHED")
+              ? <Button onClick={() => setStep("waybill")}><FileText />Waybill</Button> : null}
           </div>
         </div>
       )}
@@ -246,6 +248,7 @@ export function TicketSheet({ id, onClose, siblings, onNavigate }: {
           description={t.outcome === "RECEIVED" ? "The ticket stays, struck through, and its material comes out of the store again." : "The ticket stays on record, struck through."}
           action="Void ticket" danger note="required" noteLabel="Reason" onConfirm={(reason) => voidIt.mutateAsync(reason)} />
         <MatchDialog ticket={t} open={step === "match"} onClose={() => setStep(null)} />
+        <WaybillDialog ticket={t} open={step === "waybill"} onClose={() => setStep(null)} />
         {t.hasPhoto ? (
           <Dialog open={photo} onOpenChange={setPhoto} title={`Evidence for ${t.ticketNo}`} description={`${t.reason} · logged by ${t.operatorName}, ${dateTime(t.createdAt)}`} className="max-w-4xl">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -449,13 +452,16 @@ function Details({ t }: { t: Ticket }) {
     ["Dispatched", t.dispatchedAt ? dateTime(t.dispatchedAt) : null],
     ["Invoice", t.invoiceNo ? <Ref key="i" value={t.invoiceNo} what="Invoice number" /> : t.dispatchedAt ? "Being issued by billing" : null],
     ["Driver", <Driver key="d" t={t} />],
+    ["Driver's licence", t.driverLicence],
     ["Trailer", t.trailerNo],
+    ["Seals", t.sealNos],
   ] : [
     [t.apptNo ? "Company trip" : "Supplier", t.apptNo ? <span key="a"><Ref value={t.apptNo} what="Appointment" />{t.supplierName ? <span className="text-muted"> · from {t.supplierName}</span> : null}</span> : t.supplierName],
     ["Material", t.material],
     ["Waybill", t.waybillNo ? <span key="w"><Ref value={t.waybillNo} what="Waybill number" />{t.waybillKg ? <span className="text-muted"> · {kg(t.waybillKg)}</span> : null}</span> : null],
     ["Received into the store", t.receivedKg ? `${kg(t.receivedKg)} · ${tonnesOf(toNumber(t.receivedKg) / 1000)}` : null],
     ["Driver", <Driver key="d" t={t} />],
+    ["Driver's licence", t.driverLicence],
     ["Trailer", t.trailerNo],
   ];
   const shown = rows.filter(([, v]) => v !== null && v !== undefined && v !== "");
@@ -623,7 +629,7 @@ function PrintTicket({ t }: { t: Ticket }) {
     <div className="print-ticket" aria-hidden>
       <header>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/brand/golden-cement-logo.webp" alt="" />
+        <img src={financePath("/brand/golden-cement-logo.webp")} alt="" />
         <div><strong>Golden Cement Ghana Ltd.</strong><span>Tsopoli plant · Weighbridge ticket</span></div>
         <div className="print-ticket-no"><span>{t.source === "MANUAL" ? "Manual entry" : "Weighbridge"}</span><strong>{t.ticketNo}</strong></div>
       </header>

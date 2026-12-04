@@ -92,6 +92,7 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
         onTrucks={() => setDialog("trucks")} onClaim={() => setDialog("claim")} onSend={() => setDialog("send")} onLoaded={() => setDialog("loaded")} busy={act.isPending} />
 
       {portal ? <OrderJourney status={o.status} events={events} /> : null}
+      {o.pickupDeadline ? <div className="mb-5 rounded-xl border border-warn/25 bg-warn-soft p-4 text-sm text-warn"><strong>{o.pickupExpiredAt ? "Collection window expired" : "Collect within 48 hours of full payment"}</strong><p className="mt-1">Pickup deadline: {dateTime(o.pickupDeadline)}. Uncollected quantities will be cancelled; unused funds remain account credit for another order.</p></div> : null}
       {portal && can.confirmReceipt ? <div className="portal-panel mb-6 flex flex-wrap items-center justify-between gap-4"><div><p className="text-lg font-semibold text-ink">Has your delivery arrived?</p><p className="mt-1 text-xs text-muted">Confirm receipt or tell us about missing or damaged bags.</p></div><div className="flex flex-wrap gap-2"><Button variant="primary" loading={act.isPending} onClick={() => setReceivedReview(true)}><PackageCheck />Confirm receipt</Button>{can.claim ? <Button onClick={() => setDialog('claim')}>Report an issue</Button> : null}</div></div> : null}
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="grid gap-6">
@@ -470,26 +471,26 @@ function TrucksDialog({ open, onClose, base, detail, portal }: { open: boolean; 
   const preferences = useApi<PortalPreferences>(portal ? '/api/v1/portal/preferences' : null);
   const remember = useAction((ids:string[]) => api('/api/v1/portal/preferences/preferredTrucks',{method:'PUT',body:{value:ids}}),{invalidate:['/api/v1/portal/preferences']});
   const fleet = useApi<TruckRow[]>(open ? (portal ? "/api/v1/portal/trucks" : `/api/v1/sales/distributors/${o.customerId}/trucks`) : null);
-  const [rows, setRows] = React.useState<Record<string, { truckId: string; reg: string; driver: string; phone: string }>>({});
+  const [rows, setRows] = React.useState<Record<string, { truckId: string; reg: string; driver: string; phone: string; pickup: string }>>({});
   React.useEffect(() => {
     if (!open) return;
-    setRows(Object.fromEntries(slips.map((s) => [s.id, { truckId: s.truckId ?? "", reg: s.vehicleReg ?? "", driver: s.driverName ?? "", phone: s.driverPhone ?? "" }])));
+    setRows(Object.fromEntries(slips.map((s) => [s.id, { truckId: s.truckId ?? "", reg: s.vehicleReg ?? "", driver: s.driverName ?? "", phone: s.driverPhone ?? "", pickup:s.pickupAt?.slice(0,16) ?? "" }])));
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const save = useAction(() => api(`${base}/orders/${o.id}/trucks`, {
-    body: slips.map((s) => ({ slipId: s.id, truckId: rows[s.id]?.truckId || null, vehicleReg: rows[s.id]?.reg || null, driverName: rows[s.id]?.driver || null, driverPhone: rows[s.id]?.phone || null }))
+    body: slips.map((s) => ({ slipId: s.id, truckId: rows[s.id]?.truckId || null, vehicleReg: rows[s.id]?.reg || null, driverName: rows[s.id]?.driver || null, driverPhone: rows[s.id]?.phone || null, pickupAt:rows[s.id]?.pickup ? new Date(`${rows[s.id].pickup}:00Z`).toISOString() : null }))
       .filter((r) => r.truckId || r.vehicleReg),
   }), { success: "Trucks saved: drivers get their slips by text", invalidate: [base, "/api/v1/sales", "/api/v1/portal"], onSuccess: onClose });
   const pick = (slip: string, truckId: string) => {
     const t = fleet.data?.find((x) => x.id === truckId);
-    setRows((r) => ({ ...r, [slip]: { truckId, reg: t?.reg_no ?? "", driver: t?.driver_name ?? "", phone: t?.driver_phone ?? "" } }));
+    setRows((r) => ({ ...r, [slip]: { truckId, reg: t?.reg_no ?? "", driver: t?.driver_name ?? "", phone: t?.driver_phone ?? "", pickup:r[slip]?.pickup ?? "" } }));
   };
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()} title="Trucks and drivers" className="max-w-2xl"
-      description="Pick a truck from your list, or type a new one. Each driver is texted their loading slip."
+      description="Set each truck’s pickup time and registration. Plates may be amended until gate entry; changed plates receive a new loading QR."
       footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" loading={save.isPending} onClick={() => save.mutate(undefined)}><Truck />Save trucks</Button></>}>
       <div className="grid gap-4">
         {slips.map((s) => {
-          const r = rows[s.id] ?? { truckId: "", reg: "", driver: "", phone: "" };
+          const r = rows[s.id] ?? { truckId: "", reg: "", driver: "", phone: "", pickup:"" };
           return (
             <div key={s.id} className="grid gap-2.5 rounded-xl border border-border p-3.5">
               {portal && r.truckId ? <button type="button" className="justify-self-start text-xs text-accent-ink" disabled={remember.isPending} onClick={()=>remember.mutate([...new Set([...(preferences.data?.preferredTrucks ?? []),r.truckId])].slice(-12))}>{preferences.data?.preferredTrucks?.includes(r.truckId) ? '★ Preferred truck' : '☆ Remember this truck'}</button>:null}
@@ -501,6 +502,7 @@ function TrucksDialog({ open, onClose, base, detail, portal }: { open: boolean; 
                     {[...(fleet.data ?? [])].sort((a,b)=>Number(preferences.data?.preferredTrucks?.includes(b.id) ?? false)-Number(preferences.data?.preferredTrucks?.includes(a.id) ?? false)).map((t) => <option key={t.id} value={t.id}>{t.reg_no}{t.driver_name ? ` · ${t.driver_name}` : ""}</option>)}
                   </NativeSelect>
                 </Field>
+                <Field label="Pickup date & time (GMT)" hint="For this truck only"><Input type="datetime-local" value={r.pickup} onChange={e=>setRows(x=>({...x,[s.id]:{...r,pickup:e.target.value}}))}/></Field>
                 <Field label="Registration"><Input value={r.reg} placeholder="GR 4521-22" onChange={(e) => setRows((x) => ({ ...x, [s.id]: { ...r, truckId: "", reg: e.target.value } }))} /></Field>
                 <Field label="Driver"><Input value={r.driver} onChange={(e) => setRows((x) => ({ ...x, [s.id]: { ...r, driver: e.target.value } }))} /></Field>
                 <Field label="Driver's phone"><Input value={r.phone} inputMode="tel" placeholder="+233 24 000 0000" onChange={(e) => setRows((x) => ({ ...x, [s.id]: { ...r, phone: e.target.value } }))} /></Field>

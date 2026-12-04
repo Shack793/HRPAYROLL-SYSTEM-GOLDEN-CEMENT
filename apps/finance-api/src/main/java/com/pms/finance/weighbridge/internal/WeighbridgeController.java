@@ -19,6 +19,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -35,11 +36,13 @@ import org.springframework.web.bind.annotation.RestController;
 @PreAuthorize("hasAnyAuthority('PERM_WEIGHBRIDGE_RECORD', 'PERM_RAW_MATERIALS_MANAGE', 'PERM_OPERATIONS_OVERSIGHT')")
 class WeighbridgeController {
 
+    private final Waybills waybills;
     private final Tickets tickets;
     private final Register register;
     private final GatewayMonitor monitor;
 
-    WeighbridgeController(Tickets tickets, Register register, GatewayMonitor monitor) {
+    WeighbridgeController(Tickets tickets, Register register, GatewayMonitor monitor, Waybills waybills) {
+        this.waybills = waybills;
         this.tickets = tickets;
         this.register = register;
         this.monitor = monitor;
@@ -72,6 +75,26 @@ class WeighbridgeController {
     @GetMapping("/tickets/{id}")
     Map<String, Object> detail(@PathVariable UUID id) {
         return tickets.detail(id);
+    }
+
+    @Operation(summary = "Whether the truck's waybill can be printed, and the seals and licence it carries")
+    @GetMapping("/tickets/{id}/waybill")
+    Waybills.WaybillState waybillState(@PathVariable UUID id) {
+        return waybills.state(id);
+    }
+
+    @Operation(summary = "Record the seals and the driver's licence before the waybill is first printed")
+    @PutMapping("/tickets/{id}/waybill")
+    @PreAuthorize("hasAnyAuthority('PERM_WEIGHBRIDGE_RECORD', 'PERM_RAW_MATERIALS_MANAGE')")
+    Waybills.WaybillState waybillDetails(@PathVariable UUID id, @RequestBody Waybills.WaybillDetails in) {
+        return waybills.details(id, in);
+    }
+
+    @GetMapping("/tickets/{id}/waybill.pdf")
+    ResponseEntity<byte[]> waybill(@PathVariable UUID id) {
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"waybill.pdf\"")
+                .header(HttpHeaders.CACHE_CONTROL, "no-store").body(waybills.pdf(id));
     }
 
     @Operation(summary = "A manual entry's evidence photo")

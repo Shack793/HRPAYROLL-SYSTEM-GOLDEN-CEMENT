@@ -63,7 +63,7 @@ public class OrderService {
                    o.net, o.tax, o.total, o.tonnes, o.trucks, o.notes, o.decision_note, o.created_by, o.created_name,
                    o.submitted_at, o.decided_by, o.decided_name, o.decided_at, o.reservation_id, o.credit_reasons,
                    o.credit_message, o.proforma_doc_id, o.delivered_at, a.officer_id, a.officer_name, o.version,
-                   o.created_at, o.updated_at
+                   o.created_at, o.updated_at, o.fully_paid_at, o.pickup_deadline, o.pickup_expired_at
             FROM sales.orders o
             JOIN customers.customers c ON c.id = o.customer_id
             LEFT JOIN sales.delivery_sites s ON s.id = o.site_id
@@ -292,6 +292,8 @@ public class OrderService {
             }
         }
         LocalDate date = in != null && in.scheduledDate() != null ? in.scheduledDate() : o.requestedDate();
+        if (o.pickupDeadline()!=null && date.isAfter(o.pickupDeadline().atZoneSameInstant(clock.zone()).toLocalDate()))
+            throw new BusinessRuleException("PICKUP_WINDOW", "Choose a collection date within 48 hours of full payment.");
         if (date.isBefore(clock.today())) {
             throw new BusinessRuleException("DATE_PASSED", "Choose a pickup date from today on.");
         }
@@ -489,7 +491,10 @@ public class OrderService {
         if(available.signum()>0){
             int hours=(int)Math.max(24,Duration.between(clock.now(),o.requestedDate().plusDays(3).atStartOfDay(clock.zone())).toHours());
             var decision=credit.check(new CreditControlApi.CheckRequest(o.customerCode(),available,o.orderNo(),true,hours,true));
-            if("APPROVED".equals(decision.decision()))jdbc.sql("UPDATE sales.orders SET reservation_id=:r WHERE id=:id").param("r",decision.reservationId()).param("id",id).update();
+            if("APPROVED".equals(decision.decision())) {
+                jdbc.sql("UPDATE sales.orders SET reservation_id=:r WHERE id=:id").param("r",decision.reservationId()).param("id",id).update();
+                if (available.compareTo(o.total()) >= 0) startPickupWindow(o);
+            }
         }
         return get(id);
     }
@@ -502,6 +507,7 @@ public class OrderService {
                 o.scheduledDate().plusDays(3).atStartOfDay(clock.zone())).toHours());
         CreditDecision d = credit.check(new CreditControlApi.CheckRequest(o.customerCode(), o.total(), o.orderNo(), true, hours, !"CREDIT".equals(o.paymentMethod())));
         if ("APPROVED".equals(d.decision())) {
+            if (!"CREDIT".equals(o.paymentMethod())) startPickupWindow(o);
             jdbc.sql("UPDATE sales.orders SET reservation_id = :r, credit_reasons = :why, credit_message = NULL, updated_at = now() WHERE id = :id")
                     .param("r", d.reservationId()).param("why", String.join(",", d.reasons())).param("id", o.id()).update();
             OrderView confirmed = move(get(o.id()), "CONFIRMED", "CONFIRMED",
@@ -527,6 +533,40 @@ public class OrderService {
             return held;
         }
         return get(o.id());
+    }
+
+    private void startPickupWindow(OrderView o) {
+        if (o.fullyPaidAt() != null || "CREDIT".equals(o.paymentMethod())) return;
+        var paid = clock.now();
+        int changed = jdbc.sql("UPDATE sales.orders SET fully_paid_at=:at, pickup_deadline=:due WHERE id=:id AND fully_paid_at IS NULL")
+                .param("at", paid).param("due", paid.plusHours(48)).param("id", o.id()).update();
+        if (changed > 0) {
+            event(o.id(), "PICKUP_DEADLINE_SET", o.status(), o.status(),
+                    "Collect within 48 hours of full payment. Uncollected quantities expire; unused funds remain account credit.",
+                    Map.of("deadline", paid.plusHours(48).toString()));
+            notices.pickupDeadline(get(o.id()));
+        }
+    }
+
+    /** Called by the scheduler with one locked order per transaction. In-flight trucks are never cancelled. */
+    public OrderView expirePickup(UUID id) {
+        OrderView o = lock(id);
+        if (o.pickupDeadline() == null || o.pickupDeadline().isAfter(clock.now()) || o.pickupExpiredAt() != null
+                || !Set.of("SUBMITTED", "CREDIT_HOLD", "CONFIRMED", "LOADING").contains(o.status())) return o;
+        long inFlight = jdbc.sql("SELECT count(*) FROM sales.loading_slips WHERE order_id=:o AND status IN ('WEIGHED_IN','LOADED','HELD')")
+                .param("o", id).query(Long.class).single();
+        if (inFlight > 0) return o;
+        long collected = jdbc.sql("SELECT count(*) FROM sales.loading_slips WHERE order_id=:o AND status='DISPATCHED'")
+                .param("o", id).query(Long.class).single();
+        releaseCredit(o, "Collection deadline expired; unused money remains account credit");
+        cancelSlips(id);
+        jdbc.sql("UPDATE sales.orders SET pickup_expired_at=:at WHERE id=:id").param("at", clock.now()).param("id", id).update();
+        String to = collected > 0 ? "DISPATCHED" : "CANCELLED";
+        OrderView expired = move(o, to, collected > 0 ? "DISPATCHED" : "CANCELLED",
+                "48-hour collection deadline expired. Uncollected quantities cancelled; unused funds remain available as account credit.", Map.of("expired", true));
+        audit.record("order.pickup_expired", "order", id, Map.of("status", o.status()), Map.of("status", to));
+        notices.pickupExpired(expired);
+        return get(id);
     }
 
     /* ================================================================ after approval */
@@ -603,11 +643,14 @@ public class OrderService {
             throw new BusinessRuleException("COMPANY_DELIVERY", "Golden Cement delivers this order on its own trucks: the appointment officer books them in Truck appointments.");
         }
         for (TruckAssignment a : assignments == null ? List.<TruckAssignment>of() : assignments) {
-            Map<String, Object> slip = jdbc.sql("SELECT status FROM sales.loading_slips WHERE id = :s AND order_id = :o")
+            Map<String, Object> slip = jdbc.sql("SELECT status,vehicle_reg,token,pickup_at FROM sales.loading_slips WHERE id = :s AND order_id = :o FOR UPDATE")
                     .param("s", a.slipId()).param("o", id).query().listOfRows().stream().findFirst()
                     .orElseThrow(() -> NotFoundException.of("Loading slip", a.slipId()));
             if (!"ISSUED".equals(slip.get("status"))) {
                 throw new BusinessRuleException("SLIP_IN_USE", "That truck is already at the plant; its details can't change.");
+            }
+            if (jdbc.sql("SELECT count(*) FROM weighbridge.gate_passes WHERE slip_id = :s").param("s", a.slipId()).query(Long.class).single() > 0) {
+                throw new BusinessRuleException("TRUCK_ALREADY_ADMITTED", "This truck has entered the gate. Its plate cannot be changed.");
             }
             String reg = trim(a.vehicleReg());
             String driver = trim(a.driverName());
@@ -623,8 +666,14 @@ public class OrderService {
             if (reg == null) {
                 throw new BusinessRuleException("REG_REQUIRED", "Enter the truck's registration number.");
             }
-            jdbc.sql("UPDATE sales.loading_slips SET truck_id = :t, vehicle_reg = :r, driver_name = :d, driver_phone = :p WHERE id = :s")
-                    .param("t", a.truckId()).param("r", reg.toUpperCase()).param("d", driver).param("p", phone).param("s", a.slipId()).update();
+            if (a.pickupAt() != null && (a.pickupAt().isBefore(clock.now()) || (o.pickupDeadline() != null && a.pickupAt().isAfter(o.pickupDeadline()))))
+                throw new BusinessRuleException("PICKUP_TIME", "Choose a future pickup time within the order's 48-hour collection window.");
+            String token = slip.get("vehicle_reg") == null || Objects.equals(reg.toUpperCase(), slip.get("vehicle_reg")) ? (String) slip.get("token") : Ids.newToken();
+            jdbc.sql("UPDATE sales.loading_slips SET truck_id = :t, vehicle_reg = :r, driver_name = :d, driver_phone = :p, pickup_at=coalesce(:pickup,pickup_at), token=:token WHERE id = :s")
+                    .param("t", a.truckId()).param("r", reg.toUpperCase()).param("d", driver).param("p", phone).param("pickup", a.pickupAt())
+                    .param("token", token).param("s", a.slipId()).update();
+            audit.record("loading_slip.truck_changed", "loading_slip", a.slipId(), null,
+                    Map.of("vehicleReg", reg.toUpperCase(), "order", o.orderNo()));
             notices.driverSlip(o, a.slipId());
             slipChanged(a.slipId());
         }

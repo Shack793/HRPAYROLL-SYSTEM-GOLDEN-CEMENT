@@ -24,6 +24,15 @@ const RAPID_KEY = "gc.weighbridge.manual-rapid";
 const OPEN_KEY = "gc.weighbridge.manual-open";
 const REG = /^[A-Za-z0-9][A-Za-z0-9 -]{1,18}[A-Za-z0-9]$/;
 
+/** A whole loading slip reference: its number, the token in its QR code, or the QR's check link. Anything shorter is a search. */
+function slipRef(text: string): string {
+  const v = text.trim();
+  const link = v.match(/\/verify\/([0-9a-f]{32})\b/i);
+  if (link) return link[1].toLowerCase();
+  if (/^ls-\d{4}-\d{6}$/i.test(v)) return v.toUpperCase();
+  return /^[0-9a-f]{32}$/i.test(v) ? v.toLowerCase() : "";
+}
+
 type Form = {
   vehicleReg: string; operation: Operation; gross: string; tare: string; loadingSlipRef: string; supplierId: string; itemCode: string; waybillNo: string;
   waybillKg: string; driverName: string; driverPhone: string; trailerNo: string; reasonCategory: string; reasonOther: string; supervisor: string;
@@ -109,7 +118,7 @@ export default function ManualEntry() {
     return () => clearTimeout(t);
   }, [form.vehicleReg]);
   React.useEffect(() => {
-    const t = setTimeout(() => setSlipChecked(form.loadingSlipRef.trim().length >= 6 ? form.loadingSlipRef.trim() : ""), 350);
+    const t = setTimeout(() => setSlipChecked(slipRef(form.loadingSlipRef)), 350);
     return () => clearTimeout(t);
   }, [form.loadingSlipRef]);
   const truck = useApi<TruckLookup>(regChecked ? `${OPS}/weighbridge/truck` : null, { reg: regChecked });
@@ -155,6 +164,7 @@ export default function ManualEntry() {
   if (!form.tare) errors.tare = "Enter the empty weight."; else if (tare < 500 || tare > 150000) errors.tare = "Between 500 and 150,000 kg.";
   if (net !== null && net <= 0) errors.gross = "The loaded weight must be more than the empty weight.";
   if (form.operation === "DISPATCH" && !form.loadingSlipRef.trim()) errors.loadingSlipRef = "Scan or type the driver's loading slip.";
+  else if (form.operation === "DISPATCH" && !slipRef(form.loadingSlipRef)) errors.loadingSlipRef = "Choose the loading slip from the list.";
   if (form.operation === "RECEIPT" && !companyPickup && !form.supplierId) errors.supplierId = "Choose the supplier.";
   if (form.operation === "RECEIPT" && !companyPickup && !form.itemCode) errors.itemCode = "Choose the material.";
   if (!form.reasonCategory) errors.reasonCategory = "Say why this ticket is logged by hand.";
@@ -173,7 +183,7 @@ export default function ManualEntry() {
 
   const body = (): Record<string, unknown> => ({
     vehicleReg: form.vehicleReg.trim(), operation: form.operation, grossKg: form.gross, tareKg: form.tare,
-    loadingSlipRef: form.operation === "DISPATCH" ? form.loadingSlipRef.trim() : null,
+    loadingSlipRef: form.operation === "DISPATCH" ? slipRef(form.loadingSlipRef) || form.loadingSlipRef.trim() : null,
     supplierId: form.operation === "RECEIPT" && form.supplierId ? form.supplierId : null, itemCode: form.operation === "RECEIPT" && form.itemCode ? form.itemCode : null,
     waybillNo: form.operation === "RECEIPT" ? form.waybillNo.trim() || null : null, waybillKg: form.operation === "RECEIPT" && form.waybillKg ? form.waybillKg : null,
     driverName: form.driverName.trim() || null, driverPhone: form.driverPhone.trim() || null, trailerNo: form.trailerNo.trim() || null,

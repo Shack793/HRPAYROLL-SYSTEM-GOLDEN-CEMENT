@@ -101,6 +101,8 @@ class SalesDocuments implements DocumentsApi.StatusSource {
         Map<String, Object> model = new HashMap<>();
         model.put("title", "Loading slip");
         model.put("slip", s);
+        model.put("pickupDeadline", o.pickupDeadline());
+        model.put("pickupAt", s.pickupAt());
         model.put("customer", c);
         model.put("trucks", o.trucks());
         // Whether sales has released the order to the plant, and who did it, for the gate.

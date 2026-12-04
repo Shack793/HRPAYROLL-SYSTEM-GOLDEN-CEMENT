@@ -87,6 +87,62 @@ class SalesFlowIntegrationTest {
         });
     }
 
+    @Test
+    void fullPaymentStartsOneFortyEightHourWindowAndExpiryKeepsMoneyAvailable() {
+        CustomerView c=distributor("PREPAID"); CurrentUser portal=portalUser(c);
+        var o=as(portal,()->orders.create(order(c,600,true)));
+        as(MANAGER,()->orders.approve(o.id(),null));
+        verifyPaid(tellPaid(portal,o,"27000","HALF-"+Ids.newToken()),"27000");
+        assertThat(orders.get(o.id()).pickupDeadline()).isNull();
+        verifyPaid(tellPaid(portal,o,"27000","REST-"+Ids.newToken()),"27000");
+        var paid=orders.get(o.id());
+        assertThat(java.time.Duration.between(paid.fullyPaidAt(),paid.pickupDeadline()).toHours()).isEqualTo(48);
+        assertThat(receivables.depositBalance(c.id())).isEqualByComparingTo("54000");
+        jdbc.sql("UPDATE sales.orders SET pickup_deadline=now()-interval '1 second' WHERE id=:id").param("id",o.id()).update();
+        as(MANAGER,()->orders.expirePickup(o.id()));
+        assertThat(orders.get(o.id()).status()).isEqualTo("CANCELLED");
+        assertThat(orders.get(o.id()).pickupExpiredAt()).isNotNull();
+        assertThat(credit.reserved(c.id())).isEqualByComparingTo("0");
+        assertThat(receivables.depositBalance(c.id())).isEqualByComparingTo("54000");
+        var replacement=as(portal,()->orders.create(order(c,600,true)));
+        as(MANAGER,()->orders.approve(replacement.id(),null));
+        assertThat(orders.get(replacement.id()).status()).isEqualTo("CONFIRMED");
+    }
+
+    @Test
+    void expiryCancelsOnlyUncollectedTrucksAfterAPartialPickup() {
+        CustomerView c=distributor("PREPAID");CurrentUser portal=portalUser(c);
+        var o=as(portal,()->orders.create(order(c,1200,true)));as(MANAGER,()->orders.approve(o.id(),null));
+        verifyPaid(tellPaid(portal,o,"108000","PARTIAL-PICKUP-"+Ids.newToken()),"108000");
+        clearForLoading(portal,o,"GC-FIRST-26","GC-LATER-26");
+        var slips=loading.forOrder(o.id());
+        loading.weighedIn(slips.getFirst().slipNo(),new LoadingService.WeighIn("GC-FIRST-26",new BigDecimal("15000"),"PARTIAL-WB",null));
+        loading.weighedOut(slips.getFirst().slipNo(),new LoadingService.WeighOut(new BigDecimal("45000"),null,"PARTIAL-WB",null));
+        jdbc.sql("UPDATE sales.orders SET pickup_deadline=now()-interval '1 second' WHERE id=:id").param("id",o.id()).update();
+        as(MANAGER,()->orders.expirePickup(o.id()));
+        assertThat(orders.get(o.id()).status()).isEqualTo("DISPATCHED");
+        assertThat(loading.get(slips.getFirst().id()).status()).isEqualTo("DISPATCHED");
+        assertThat(loading.get(slips.get(1).id()).status()).isEqualTo("CANCELLED");
+        assertThat(credit.reserved(c.id())).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void truckPlatesAndIndividualPickupTimesCanChangeBeforeCollection() {
+        CustomerView c=distributor("PREPAID");CurrentUser portal=portalUser(c);
+        var o=as(portal,()->orders.create(order(c,600,true)));as(MANAGER,()->orders.approve(o.id(),null));
+        verifyPaid(tellPaid(portal,o,"54000","PLATE-"+Ids.newToken()),"54000");
+        var slip=loading.forOrder(o.id()).getFirst();
+        as(portal,()->orders.assignTrucks(o.id(),List.of(new Sales.TruckAssignment(slip.id(),null,"GR-OLD-26","Driver",null))));
+        String oldToken=loading.get(slip.id()).token();
+        var pickup=OffsetDateTime.now().plusHours(4);
+        as(portal,()->orders.assignTrucks(o.id(),List.of(new Sales.TruckAssignment(slip.id(),null,"GR-NEW-26","Driver","0240000000",pickup))));
+        var amended=loading.get(slip.id());
+        assertThat(amended.vehicleReg()).isEqualTo("GR-NEW-26");
+        assertThat(amended.pickupAt().toInstant()).isEqualTo(pickup.toInstant());
+        assertThat(amended.token()).isNotEqualTo(oldToken);
+        assertRule(()->as(portal,()->orders.assignTrucks(o.id(),List.of(new Sales.TruckAssignment(slip.id(),null,"GR-LATE-26","Driver",null,OffsetDateTime.now().plusHours(60))))),"PICKUP_TIME");
+    }
+
     @Autowired com.pms.finance.sales.internal.DistributorExpenses expenses;
 
     @Test

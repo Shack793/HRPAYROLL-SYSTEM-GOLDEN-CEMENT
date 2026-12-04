@@ -1,14 +1,14 @@
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import type * as React from "react";
-import { AuthBrandPanel } from "@/components/auth-landing";
 import { BrandLockup } from "@/components/brand";
+import { PlantScene } from "@/components/plant-scene";
 
-/** The frame of the public registration pages: the gold brand panel beside the form, as on the sign-in page. */
+/** The frame of the public registration pages: the animated plant scene beside the form. */
 export function PublicShell({ product, children }: { product: string; children: React.ReactNode }) {
   return (
     <main className="auth-layout">
-      <AuthBrandPanel />
+      <PlantScene />
       <section className="auth-panel">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <BrandLockup product={product} markClassName="w-[96px]" />

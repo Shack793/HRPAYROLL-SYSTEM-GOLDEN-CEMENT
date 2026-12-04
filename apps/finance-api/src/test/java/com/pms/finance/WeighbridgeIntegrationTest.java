@@ -26,6 +26,7 @@ import com.pms.finance.weighbridge.internal.Tickets;
 import com.pms.finance.weighbridge.internal.Tickets.ManualEntry;
 import com.pms.finance.weighbridge.internal.Tickets.ScaleTicket;
 import com.pms.finance.weighbridge.internal.Tickets.TicketView;
+import com.pms.finance.weighbridge.internal.Waybills;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -75,6 +76,8 @@ class WeighbridgeIntegrationTest {
     @Autowired OrderService orders;
     @Autowired LoadingService loading;
     @Autowired Tickets tickets;
+    @Autowired com.pms.finance.weighbridge.internal.Waybills waybills;
+    @Autowired com.pms.finance.fleet.internal.AppointmentPasses appointmentPasses;
     @Autowired Gate gate;
     @Autowired LoadingBay bay;
     @Autowired Register register;
@@ -133,10 +136,14 @@ class WeighbridgeIntegrationTest {
         assertThat(in.source()).isEqualTo("SCALE");
         assertThat(in.slipNo()).isEqualTo(slip.slipNo());
         assertThat(in.outcome()).isEqualTo("WEIGHED_IN");
+        assertRule(()->as(OPERATOR,()->waybills.pdf(in.id())),"WAYBILL_NOT_READY");
+        assertThat(waybills.state(in.id()).ready()).isFalse();
+        assertRule(()->as(OPERATOR,()->waybills.details(in.id(),new Waybills.WaybillDetails("S1",null))),"WAYBILL_NOT_READY");
         assertThat(in.customerName()).isEqualTo(c.name());
         assertThat(loading.get(slip.id()).status()).isEqualTo("WEIGHED_IN");
         assertThat(scale(no, reg, "DISPATCH", null, "15000", null).version()).as("the same post again changes nothing").isEqualTo(in.version());
         assertRule(() -> as(GATE, () -> gate.exit(pass.id(), "INV-1")), "NOT_DISPATCHED");
+        assertRule(()->as(MANAGER,()->orders.assignTrucks(o.id(),List.of(new Sales.TruckAssignment(slip.id(),null,"CHANGED-PLATE","Driver",null)))),"SLIP_IN_USE");
 
         as(PACKING, () -> bay.confirm(slip.id(), new BigDecimal("600")));
         TicketView out = scale(no, reg, "DISPATCH", "45000", null, null);
@@ -144,6 +151,31 @@ class WeighbridgeIntegrationTest {
         assertThat(out.netKg()).isEqualByComparingTo("30000");
         assertThat(out.outcome()).isEqualTo("DISPATCHED");
         assertThat(out.dispatchedAt()).isNotNull();
+        // Seals and the driver's licence go on the waybill before it is first printed; then it never changes.
+        assertThat(waybills.state(out.id())).satisfies(w -> {
+            assertThat(w.ready()).isTrue();
+            assertThat(w.printed()).isFalse();
+            assertThat(w.bulk()).as("a bagged load").isFalse();
+        });
+        assertThat(as(OPERATOR,()->waybills.details(out.id(),new Waybills.WaybillDetails(" gc-7781; gc-7782 gc-7781 "," g 0123  4567 "))))
+                .satisfies(w -> {
+                    assertThat(w.sealNos()).isEqualTo("GC-7781, GC-7782");
+                    assertThat(w.driverLicence()).isEqualTo("G 0123 4567");
+                });
+        assertThat(tickets.get(out.id()).driverLicence()).isEqualTo("G 0123 4567");
+        byte[] waybill=as(OPERATOR,()->waybills.pdf(out.id()));
+        assertThat(new String(waybill,0,4,java.nio.charset.StandardCharsets.US_ASCII)).isEqualTo("%PDF");
+        try (var pdf=org.apache.pdfbox.Loader.loadPDF(waybill)) {
+            assertThat(pdf.getNumberOfPages()).as("customer, driver, gate and office copies").isEqualTo(4);
+            String text=new org.apache.pdfbox.text.PDFTextStripper().getText(pdf);
+            assertThat(text).contains("Delivery waybill",reg,"30,000","600 bags","Receipt of goods"," GMT","G 0123 4567","GC-7781, GC-7782")
+                    .doesNotContainPattern("\\d{4}-\\d{2}-\\d{2}T");
+            assertThat(text.replaceAll("\\s+", "").toUpperCase()).contains("CUSTOMERCOPY·1OF4","DRIVERCOPY·2OF4","GATECOPY·3OF4","OFFICECOPY·4OF4");
+        } catch(java.io.IOException ex) {throw new RuntimeException(ex);}
+        assertThat(as(OPERATOR,()->waybills.pdf(out.id()))).isEqualTo(waybill);
+        assertThat(waybills.state(out.id()).printed()).isTrue();
+        assertThat(as(OPERATOR,()->waybills.details(out.id(),new Waybills.WaybillDetails("GC-7781, GC-7782","G 0123 4567"))).printed()).isTrue();
+        assertRule(()->as(OPERATOR,()->waybills.details(out.id(),new Waybills.WaybillDetails("GC-9999",null))),"WAYBILL_PRINTED");
         assertThat(loading.get(slip.id()).status()).isEqualTo("DISPATCHED");
         assertThat(jdbc.sql("SELECT count(*) FROM billing.billable_items WHERE source_module = 'sales' AND source_ref = :s")
                 .param("s", slip.slipNo()).query(Long.class).single()).isEqualTo(1);
@@ -364,7 +396,7 @@ class WeighbridgeIntegrationTest {
     }
 
     @Test
-    void aCompanyPickupLeavesAtTheGateAndIsClosedByItsReceiptTicket() {
+    void aCompanyPickupLeavesAtTheGateAndIsClosedByItsReceiptTicket() throws Exception {
         Material m = material();
         String reg = reg("GC");
         UUID truck = truck(reg, "TIPPER");
@@ -372,13 +404,32 @@ class WeighbridgeIntegrationTest {
         OffsetDateTime leave = OffsetDateTime.now().plusMinutes(5);
         Appointments.AppointmentView trip = as(APPOINTMENTS, () -> appointments.book(new Appointments.BookingInput("RAW_MATERIAL_PICKUP", truck, driver,
                 leave, leave.plusHours(6), m.supplierId(), m.itemCode(), new BigDecimal("28"), "Quarry", null, null, null, null)));
-        as(GATE, () -> appointments.depart(trip.id()));
+        var codes=jdbc.sql("SELECT outbound_token,inbound_token FROM fleet.appointments WHERE id=:id").param("id",trip.id()).query().singleRow();
+        String outCode=(String)codes.get("outbound_token"),inCode=(String)codes.get("inbound_token");
+        org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(
+                new org.springframework.security.authentication.UsernamePasswordAuthenticationToken("gate","",java.util.List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("PERM_GATE_RECORD"))));
+        try {
+            byte[] pass=as(GATE,()->appointmentPasses.pass(trip.id()).getBody());
+            assertThat(new String(pass,0,4,java.nio.charset.StandardCharsets.US_ASCII)).isEqualTo("%PDF");
+            try (var doc=org.apache.pdfbox.Loader.loadPDF(pass)) {
+                assertThat(new org.apache.pdfbox.text.PDFTextStripper().getText(doc)).contains("Raw material pickup · Scheduled"," GMT").doesNotContainPattern("\\d{4}-\\d{2}-\\d{2}T");
+            }
+            assertThat(appointmentPasses.check(outCode).get("valid")).isEqualTo(true);
+            assertThat(appointmentPasses.check(inCode).get("valid")).isEqualTo(false);
+            as(GATE,()->appointmentPasses.use(Map.of("code",outCode)));
+            assertRule(()->as(GATE,()->appointmentPasses.use(Map.of("code",outCode))),"PASS_USED");
+            as(GATE, () -> appointments.depart(trip.id()));
+            assertThat(appointmentPasses.check(outCode).get("valid")).isEqualTo(false);
+            assertThat(appointmentPasses.check(inCode).get("valid")).isEqualTo(true);
+        } finally {org.springframework.security.core.context.SecurityContextHolder.clearContext();}
         String no = scaleNo();
         scaleReceipt(no, reg, "42000", null);
         TicketView done = scaleReceipt(no, reg, null, "14000");
         assertThat(done.appointmentId()).isEqualTo(trip.id());
         assertThat(done.outcome()).isEqualTo("RECEIVED");
         assertThat(appointments.get(trip.id()).status()).isEqualTo("COMPLETED");
+        assertThat(jdbc.sql("SELECT outbound_used_at IS NOT NULL AND inbound_used_at IS NOT NULL FROM fleet.appointments WHERE id=:id")
+                .param("id",trip.id()).query(Boolean.class).single()).isTrue();
         assertThat(jdbc.sql("SELECT stored_tare_kg FROM fleet.vehicles WHERE id = :id").param("id", truck).query(BigDecimal.class).single())
                 .isEqualByComparingTo("14000");
     }

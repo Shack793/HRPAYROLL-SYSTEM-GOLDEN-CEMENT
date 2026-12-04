@@ -50,7 +50,7 @@ export const PAGE_ACCESS: Record<string, readonly string[]> = {
   // Plant: each role opens only its own stage of the line; supervisor and viewer see every stage.
   "/plant": ["OPERATIONS_OVERSIGHT"],
   "/plant/approvals": ["OPERATIONS_APPROVE"],
-  "/plant/appointments": ["APPOINTMENTS_MANAGE", "OPERATIONS_OVERSIGHT"],
+  "/plant/appointments": ["APPOINTMENTS_MANAGE", "OPERATIONS_OVERSIGHT", "GATE_RECORD", "WEIGHBRIDGE_RECORD"],
   "/plant/gate": ["GATE_RECORD", "OPERATIONS_OVERSIGHT"],
   "/plant/dashboard": ["WEIGHBRIDGE_RECORD", "OPERATIONS_OVERSIGHT"],
   "/plant/weighbridge": ["WEIGHBRIDGE_RECORD", "OPERATIONS_OVERSIGHT"],

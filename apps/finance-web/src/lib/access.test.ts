@@ -39,9 +39,9 @@ describe("role-scoped workspace access", () => {
       "/plant/manual-records", "/plant/loading", "/plant/register", "/plant/warehouse", "/plant/production", "/plant/fleet"];
     const roles: [string, string[], string, string[]][] = [
       ["appointment_officer", ["FLEET_MANAGE", "APPOINTMENTS_MANAGE"], "/plant/appointments", ["/plant/appointments", "/plant/fleet"]],
-      ["gate_officer", ["GATE_RECORD"], "/plant/gate", ["/plant/gate"]],
+      ["gate_officer", ["GATE_RECORD"], "/plant/gate", ["/plant/gate", "/plant/appointments"]],
       ["weighbridge_operator", ["WEIGHBRIDGE_RECORD"], "/plant/dashboard",
-        ["/plant/dashboard", "/plant/weighbridge", "/plant/manual-entry", "/plant/manual-records", "/plant/loading", "/plant/register"]],
+        ["/plant/appointments", "/plant/dashboard", "/plant/weighbridge", "/plant/manual-entry", "/plant/manual-records", "/plant/loading", "/plant/register"]],
       ["raw_material_officer", ["RAW_MATERIALS_MANAGE"], "/plant/warehouse", ["/plant/warehouse", "/plant/production"]],
       ["finished_goods_officer", ["FINISHED_GOODS_MANAGE", "BOQ_EDIT"], "/plant/production", ["/plant/loading", "/plant/warehouse", "/plant/production"]],
       ["operations_supervisor", ["OPERATIONS_OVERSIGHT", "OPERATIONS_APPROVE"], "/plant/approvals", PLANT.filter((p) => p !== "/plant/manual-entry")],

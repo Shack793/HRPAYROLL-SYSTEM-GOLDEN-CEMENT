@@ -73,7 +73,7 @@ public class Tickets {
             SELECT t.id, t.ticket_no, t.source, t.operation, t.weighed_at, t.vehicle_reg, t.vehicle_id, t.gross_kg, t.tare_kg, t.net_kg,
                    t.status, t.scale_name, t.slip_id, t.slip_no, t.order_no, t.customer_name, t.product, t.expected_kg, t.supplier_id,
                    t.supplier_name, t.item_id, coalesce(i.name, t.material) AS material, t.waybill_no, t.waybill_kg, t.appointment_id,
-                   a.appt_no, t.driver_name, t.driver_phone, t.trailer_no, t.outcome, t.outcome_note, t.dispatched_at,
+                   a.appt_no, t.driver_name, t.driver_phone, t.trailer_no, t.seal_nos, t.driver_licence, t.outcome, t.outcome_note, t.dispatched_at,
                    coalesce(t.invoice_no, ls.invoice_no) AS invoice_no, t.received_kg, t.operator_id, t.operator_name, t.reason,
                    t.supervisor, t.duplicate_ack, t.has_photo, t.review_status, t.reviewed_name, t.reviewed_at, t.review_note,
                    t.voided_at, t.voided_name, t.void_reason, t.corrects_ticket_no, t.corrected_by,
@@ -995,6 +995,20 @@ public class Tickets {
                 .param("ref", clientRef).param("dup", duplicateAck).param("review", MANUAL.equals(source) ? "PENDING" : null).update();
     }
 
+    /** The seals and the driver's licence the waybill carries, recorded before it is first printed. */
+    void waybillDetails(UUID id, String sealNos, String driverLicence) {
+        TicketView t = get(id);
+        if (java.util.Objects.equals(t.sealNos(), sealNos) && java.util.Objects.equals(t.driverLicence(), driverLicence)) {
+            return;
+        }
+        jdbc.sql("UPDATE weighbridge.tickets SET seal_nos = :s, driver_licence = :l, version = version + 1 WHERE id = :id")
+                .param("s", sealNos).param("l", driverLicence).param("id", id).update();
+        Map<String, Object> before = new java.util.HashMap<>(), after = new java.util.HashMap<>();
+        before.put("sealNos", t.sealNos()); before.put("driverLicence", t.driverLicence());
+        after.put("sealNos", sealNos); after.put("driverLicence", driverLicence);
+        log(id, "waybill_details", "Seals and driver's licence for the waybill", before, after);
+    }
+
     private void log(UUID ticketId, String action, String message, Object before, Object after) {
         CurrentUser u = access.user();
         jdbc.sql("""
@@ -1188,7 +1202,7 @@ public class Tickets {
                              BigDecimal grossKg, BigDecimal tareKg, BigDecimal netKg, String status, String scaleName, UUID slipId, String slipNo,
                              String orderNo, String customerName, String product, BigDecimal expectedKg, UUID supplierId, String supplierName,
                              UUID itemId, String material, String waybillNo, BigDecimal waybillKg, UUID appointmentId, String apptNo,
-                             String driverName, String driverPhone, String trailerNo, String outcome, String outcomeNote,
+                             String driverName, String driverPhone, String trailerNo, String sealNos, String driverLicence, String outcome, String outcomeNote,
                              OffsetDateTime dispatchedAt, String invoiceNo, BigDecimal receivedKg, String operatorId, String operatorName,
                              String reason, String supervisor, boolean duplicateAck, boolean hasPhoto, String reviewStatus, String reviewedName,
                              OffsetDateTime reviewedAt, String reviewNote, OffsetDateTime voidedAt, String voidedName, String voidReason,

@@ -38,6 +38,8 @@ export async function GET(request: NextRequest) {
   const url = client.buildAuthorizationUrl(configuration, {
     redirect_uri: redirectUri(),
     scope: "openid profile email",
+    ...(/^[a-zA-Z0-9._@-]{1,120}$/.test(request.nextUrl.searchParams.get("login_hint") ?? "")
+      ? {login_hint:request.nextUrl.searchParams.get("login_hint")!} : {}),
     code_challenge: await client.calculatePKCECodeChallenge(verifier),
     code_challenge_method: "S256",
     state,

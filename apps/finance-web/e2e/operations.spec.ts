@@ -45,7 +45,7 @@ test('phones get the form alone, without the brand panel', async ({ browser }) =
     }
 });
 
-test('unavailable and welcome are the same simple split page', async ({ page }) => {
+test('unavailable and welcome are the same split page, with the plant scene beside them', async ({ page }) => {
     for (const [path, heading, cta, href] of [
         ['/unavailable?reason=auth', 'Sign-in is temporarily unavailable', 'Try signing in again', '/api/auth/login?returnTo=%2F'],
         ['/welcome', 'Golden Cement SmartProSys', 'Sign in', '/api/auth/login'],
@@ -54,11 +54,31 @@ test('unavailable and welcome are the same simple split page', async ({ page }) 
         await page.goto(financePath(path));
         await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
         await expect(page.locator('.auth-brand')).toBeVisible();
-        await expect(page.locator('iframe')).toHaveCount(0);
+        await expect(page.frameLocator('iframe[title="Golden Cement factory operations illustration"]').getByRole('heading', { name: 'Factory operations' })).toBeVisible();
+        expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(900);
         await expect(page.getByRole('link', { name: cta, exact: true })).toHaveAttribute('href', financePath(href));
         await page.setViewportSize({ width: 390, height: 844 });
         await expect(page.locator('.auth-brand')).toBeHidden();
+        await expect(page.locator('iframe')).toHaveCount(0);
         await expect(page.getByRole('link', { name: cta, exact: true })).toBeInViewport();
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     }
+});
+
+test('registration shows the plant scene beside the form, which scrolls on its own', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(financePath('/register'));
+    await expect(page.getByRole('heading', { name: 'Register as a distributor' })).toBeVisible();
+    const scene = page.frameLocator('iframe[title="Golden Cement factory operations illustration"]');
+    await expect(scene.getByRole('heading', { name: 'Factory operations' })).toBeVisible();
+    await expect(scene.getByRole('navigation', { name: 'Operations stages' })).toBeVisible();
+    await expect(page.locator('.auth-scene-frame')).toHaveAttribute('data-ready', 'true');
+    // The page is exactly the window: only the form panel scrolls, so nothing shows below the scene.
+    expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(900);
+    await page.getByRole('button', { name: 'Send registration' }).scrollIntoViewIfNeeded();
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.locator('iframe')).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

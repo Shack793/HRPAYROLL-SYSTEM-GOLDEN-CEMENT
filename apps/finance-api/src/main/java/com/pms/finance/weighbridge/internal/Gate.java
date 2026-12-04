@@ -106,6 +106,9 @@ public class Gate {
     public PassView admitCement(String ref) {
         access.require(Permission.GATE_RECORD, "let trucks in");
         LoadingApi.Slip slip = loading.find(ref).orElseThrow(() -> new NotFoundException("Loading slip " + ref));
+        jdbc.sql("SELECT id FROM sales.loading_slips WHERE id=:id FOR UPDATE").param("id", slip.id()).query(UUID.class).single();
+        LoadingApi.Slip latest = loading.find(ref).orElseThrow(() -> new NotFoundException("Loading slip " + ref));
+        if (!java.util.Objects.equals(latest.vehicleReg(), slip.vehicleReg())) throw new BusinessRuleException("TRUCK_CHANGED", "The registration changed. Scan the updated slip.");
         jdbc.sql(SELECT + " WHERE p.slip_id = :s").param("s", slip.id()).query(PassView.class).optional().ifPresent(p -> {
             throw new BusinessRuleException("ALREADY_IN", p.vehicleReg() + " came in on slip " + slip.slipNo() + " at "
                     + p.enteredAt().atZoneSameInstant(clock.zone()).toLocalTime().withNano(0) + ("LEFT".equals(p.status()) ? " and has left." : "."));

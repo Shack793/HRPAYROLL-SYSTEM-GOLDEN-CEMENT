@@ -58,7 +58,7 @@ test("staff can open every screen without errors", async ({ page }) => {
       const before = problems.length;
       await page.goto(financePath(path));
       await settle(page);
-      await expect(page).toHaveURL(url => url.pathname === financePath(path));
+      await expect(page).toHaveURL(url => url.pathname.replace(/\/$/, "") === financePath(path).replace(/\/$/, ""));
       await expect(page.locator("h1").first()).toBeVisible();
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/staff${path.replace(/\//g, "_") || "_home"}.png`, fullPage: true });
       if (problems.length > before) problems.splice(before, 0, `--- on ${path}`);
@@ -104,7 +104,7 @@ test("a customer sees only the portal", async ({ page }) => {
   await signIn(page, "portal", "/portal");
   await expect(page).toHaveURL(/\/portal/);
   await settle(page);
-  await expect(page.getByText("You owe")).toBeVisible();
+  await expect(page.getByText("Outstanding balance")).toBeVisible();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/portal.png`, fullPage: true });
   await page.goto(financePath("/billing/invoices"));
   await expect(page).toHaveURL(/\/portal/);

@@ -44,7 +44,7 @@ public class LoadingService {
             SELECT l.id, l.slip_no, l.token, l.order_id, o.order_no, l.truck_seq, l.sku, l.quantity, l.uom, l.tonnes, l.status,
                    l.truck_id, l.vehicle_reg, l.driver_name, l.driver_phone, l.loading_point, l.tare_kg, l.gross_kg, l.net_kg,
                    l.bags_loaded, l.weighbridge_ticket, l.hold_reason, l.weighed_in_at, l.loaded_at, l.dispatched_at,
-                   l.received_at, l.invoice_id, l.invoice_no, o.scheduled_date, c.name AS customer_name
+                   l.received_at, l.invoice_id, l.invoice_no, o.scheduled_date, c.name AS customer_name, l.pickup_at
             FROM sales.loading_slips l
             JOIN sales.orders o ON o.id = l.order_id
             JOIN customers.customers c ON c.id = o.customer_id
@@ -97,6 +97,9 @@ public class LoadingService {
         SlipView s = find(ref);
         OrderView o = orders.get(s.orderId());
         List<String> problems = new ArrayList<>();
+        if (o.pickupDeadline() != null && !o.pickupDeadline().isAfter(clock.now()) && "ISSUED".equals(s.status())) {
+            problems.add("The 48-hour collection deadline has expired. Unused payment remains account credit.");
+        }
         if ("CANCELLED".equals(s.status())) {
             problems.add("This slip was cancelled.");
         } else if ("DISPATCHED".equals(s.status())) {
@@ -137,6 +140,8 @@ public class LoadingService {
         if ("CONFIRMED".equals(o.status())) {
             throw new BusinessRuleException("NOT_SENT_FOR_LOADING", "Order " + o.orderNo() + " hasn't been sent for loading yet: the sales officer sends it first.");
         }
+        if (o.pickupDeadline() != null && !o.pickupDeadline().isAfter(clock.now()) && "ISSUED".equals(s.status()))
+            throw new BusinessRuleException("PICKUP_EXPIRED", "The 48-hour pickup deadline has expired.");
         orders.requireFunding(o);
         String reg = norm(in.vehicleReg());
         if (s.vehicleReg() != null && reg != null && !norm(s.vehicleReg()).equals(reg)) {
@@ -265,6 +270,8 @@ public class LoadingService {
         audit.record("order.marked_loaded", "order", orderId, Map.of("status", "LOADING"),
                 Map.of("slips", open.stream().map(SlipView::slipNo).toList()));
         for (SlipView x : open) {
+            if (o.pickupDeadline() != null && !o.pickupDeadline().isAfter(clock.now()) && "ISSUED".equals(x.status()))
+                throw new BusinessRuleException("PICKUP_EXPIRED", "The 48-hour pickup deadline has expired.");
             lockSlip(x.id());
             jdbc.sql("""
                     UPDATE sales.loading_slips SET status = 'LOADED', bags_loaded = coalesce(bags_loaded, CASE WHEN uom = 'BAG' THEN quantity END),

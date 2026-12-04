@@ -42,7 +42,7 @@ public final class Sales {
                      OffsetDateTime submittedAt, String decidedBy, String decidedName, OffsetDateTime decidedAt,
                      UUID reservationId, String creditReasons, String creditMessage, UUID proformaDocId,
                      OffsetDateTime deliveredAt, String officerId, String officerName, int version,
-                     OffsetDateTime createdAt, OffsetDateTime updatedAt) {
+                     OffsetDateTime createdAt, OffsetDateTime updatedAt, OffsetDateTime fullyPaidAt, OffsetDateTime pickupDeadline, OffsetDateTime pickupExpiredAt) {
     }
 
     public record LineView(UUID id, int lineNo, String sku, String description, BigDecimal quantity, String uom,
@@ -58,7 +58,7 @@ public final class Sales {
                     String driverPhone, Integer loadingPoint, BigDecimal tareKg, BigDecimal grossKg, BigDecimal netKg,
                     BigDecimal bagsLoaded, String weighbridgeTicket, String holdReason, OffsetDateTime weighedInAt,
                     OffsetDateTime loadedAt, OffsetDateTime dispatchedAt, OffsetDateTime receivedAt, UUID invoiceId,
-                    String invoiceNo, LocalDate scheduledDate, String customerName) {
+                    String invoiceNo, LocalDate scheduledDate, String customerName, OffsetDateTime pickupAt) {
     }
 
     /** One check the sales manager sees before deciding: ok, warn or stop. */
@@ -98,7 +98,10 @@ public final class Sales {
     public record DecisionInput(String note, LocalDate scheduledDate, Integer loadingPoint) {
     }
 
-    public record TruckAssignment(UUID slipId, UUID truckId, String vehicleReg, String driverName, String driverPhone) {
+    public record TruckAssignment(UUID slipId, UUID truckId, String vehicleReg, String driverName, String driverPhone, OffsetDateTime pickupAt) {
+        public TruckAssignment(UUID slipId, UUID truckId, String vehicleReg, String driverName, String driverPhone) {
+            this(slipId, truckId, vehicleReg, driverName, driverPhone, null);
+        }
     }
 
     /** A priced order before it is saved. */

@@ -228,6 +228,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operations/weighbridge/tickets/{id}/waybill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether the truck's waybill can be printed, and the seals and licence it carries */
+        get: operations["waybillState"];
+        /** Record the seals and the driver's licence before the waybill is first printed */
+        put: operations["waybillDetails"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/operations/production/boqs/{id}": {
         parameters: {
             query?: never;
@@ -2143,6 +2161,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operations/appointments/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["check"];
+        put?: never;
+        post: operations["use"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notifications/outbox/{id}/retry": {
         parameters: {
             query?: never;
@@ -2619,7 +2653,7 @@ export interface paths {
         };
         get: operations["checks"];
         put?: never;
-        post: operations["check"];
+        post: operations["check_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4341,6 +4375,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operations/weighbridge/tickets/{id}/waybill.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["waybill"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/operations/weighbridge/tickets/{id}/photo": {
         parameters: {
             query?: never;
@@ -4669,7 +4719,7 @@ export interface paths {
             cookie?: never;
         };
         /** On scanning a loading slip: may this truck come in, and is it already in? */
-        get: operations["check_1"];
+        get: operations["check_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4687,6 +4737,22 @@ export interface paths {
         };
         /** Trucks available, in maintenance and out; papers and licences running out */
         get: operations["summary_5"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/appointments/{id}/pass.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["pass"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5642,6 +5708,12 @@ export interface components {
             createdAt?: string;
             /** Format: date-time */
             updatedAt?: string;
+            /** Format: date-time */
+            fullyPaidAt?: string;
+            /** Format: date-time */
+            pickupDeadline?: string;
+            /** Format: date-time */
+            pickupExpiredAt?: string;
         };
         TruckInput: {
             regNo?: string;
@@ -5699,6 +5771,19 @@ export interface components {
         };
         Access: {
             access?: string;
+        };
+        WaybillDetails: {
+            sealNos?: string;
+            driverLicence?: string;
+        };
+        WaybillState: {
+            ready?: boolean;
+            printed?: boolean;
+            /** Format: date-time */
+            printedAt?: string;
+            bulk?: boolean;
+            sealNos?: string;
+            driverLicence?: string;
         };
         BoqInput: {
             productSku?: string;
@@ -5872,6 +5957,8 @@ export interface components {
             /** Format: date */
             scheduledDate?: string;
             customerName?: string;
+            /** Format: date-time */
+            pickupAt?: string;
         };
         WeighOutResult: {
             slip?: components["schemas"]["SlipView"];
@@ -5918,6 +6005,8 @@ export interface components {
             vehicleReg?: string;
             driverName?: string;
             driverPhone?: string;
+            /** Format: date-time */
+            pickupAt?: string;
         };
         DecisionInput: {
             note?: string;
@@ -6273,6 +6362,8 @@ export interface components {
             driverName?: string;
             driverPhone?: string;
             trailerNo?: string;
+            sealNos?: string;
+            driverLicence?: string;
             outcome?: string;
             outcomeNote?: string;
             /** Format: date-time */
@@ -8622,6 +8713,54 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrderView"];
+                };
+            };
+        };
+    };
+    waybillState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaybillState"];
+                };
+            };
+        };
+    };
+    waybillDetails: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WaybillDetails"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaybillState"];
                 };
             };
         };
@@ -12296,6 +12435,58 @@ export interface operations {
             };
         };
     };
+    check: {
+        parameters: {
+            query: {
+                code: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    use: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
     retry: {
         parameters: {
             query?: never;
@@ -13213,7 +13404,7 @@ export interface operations {
             };
         };
     };
-    check: {
+    check_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -16009,6 +16200,28 @@ export interface operations {
             };
         };
     };
+    waybill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+        };
+    };
     photo_1: {
         parameters: {
             query?: never;
@@ -16444,7 +16657,7 @@ export interface operations {
             };
         };
     };
-    check_1: {
+    check_2: {
         parameters: {
             query: {
                 ref: string;
@@ -16484,6 +16697,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Summary"];
+                };
+            };
+        };
+    };
+    pass: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
                 };
             };
         };

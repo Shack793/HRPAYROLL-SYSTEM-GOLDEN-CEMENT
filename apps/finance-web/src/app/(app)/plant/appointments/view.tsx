@@ -4,6 +4,7 @@ import { Button, Card, type ColumnDef, DataTable, date, dateTime, Dialog, EmptyS
 import { CalendarCheck, Plus } from "lucide-react";
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
+import { financePath } from "@/lib/paths";
 import { ConfirmDialog, OpsBadge } from "@/components/operations/bits";
 import { DateRange, Facts, Toolbar, today } from "@/components/toolbar";
 import { api, useAction, useApi } from "@/lib/api";
@@ -66,6 +67,9 @@ export default function Appointments() {
 
 function AppointmentSheet({ appointment: a, onClose, onChange }: { appointment: Appointment | null; onClose: () => void; onChange: (a: Appointment) => void }) {
   const can = useCan();
+  const [scan, setScan] = useQueryState("scan", parseAsString);
+  const pass = useApi<{appointment:Appointment;direction:string;valid:boolean;message:string}>(scan ? `${OPS}/appointments/scan` : null, {code:scan}, {refetchInterval:5_000});
+  const usePass = useAction(() => api(`${OPS}/appointments/scan`,{body:{code:scan}}), {success:"Appointment QR consumed",invalidate});
   const [pick, setPick] = React.useState<null | "cancel" | "depart" | "arrive">(null);
   const base = `${OPS}/appointments/${a?.id}`;
   const cancel = useAction((reason: string) => api(`${base}/cancel`, { body: { reason } }), { success: "Booking cancelled", invalidate });
@@ -76,10 +80,11 @@ function AppointmentSheet({ appointment: a, onClose, onChange }: { appointment: 
   const leaves = !!a && a.purpose !== "FINISHED_PRODUCT_DELIVERY";
   const returns = !!a && a.purpose === "OTHER";
   return (
+    <><Dialog open={!!scan} onOpenChange={o=>!o&&setScan(null)} title="Appointment gate pass" footer={<><Button onClick={()=>setScan(null)}>Close</Button>{(can("GATE_RECORD") || can("APPOINTMENTS_MANAGE")) ? <Button variant="primary" disabled={!pass.data?.valid || usePass.isPending} onClick={()=>usePass.mutate(undefined)}>Confirm truck and use QR</Button>:null}</>}>{pass.data ? <div className="grid gap-3"><p className="font-semibold">{pass.data.appointment.vehicleReg} · {pass.data.direction}</p><p>{pass.data.appointment.driverName} · {pass.data.appointment.apptNo}</p><p>{pass.data.message}</p></div>:<p>{pass.error?.message ?? "Checking appointment…"}</p>}</Dialog>
     <Sheet open={!!a} onOpenChange={(o) => !o && onClose()} title={a ? <span className="font-mono">{a.apptNo}</span> : "Booking"}
       subtitle={a ? `${PURPOSE[a.purpose]} · ${a.vehicleReg} · ${a.driverName}` : undefined} actions={a ? <OpsBadge status={a.status} /> : null}>
       {a ? (
-        <div className="grid gap-5">
+        <div className="grid gap-5"><a className="text-sm font-medium text-accent hover:underline" href={financePath(`/api/bff${OPS}/appointments/${a.id}/pass.pdf`)} target="_blank" rel="noopener">Print appointment · incoming and outgoing QR passes</a>
           <Facts cols={2} items={[
             ["Leaves", dateTime(a.departAt)], ["Back by", dateTime(a.returnBy)],
             ["Truck", `${a.vehicleReg} · ${TRUCK_KIND[a.vehicleKind as Vehicle["kind"]] ?? a.vehicleKind} · ${toNumber(a.capacityT)} t`], ["Driver", `${a.driverName}${a.driverPhone ? ` · ${a.driverPhone}` : ""}`],
@@ -108,7 +113,7 @@ function AppointmentSheet({ appointment: a, onClose, onChange }: { appointment: 
         <ConfirmDialog open={pick === "depart"} onClose={() => setPick(null)} title={`${a.vehicleReg} has left`} figures={[["Truck", a.vehicleReg], ["Driver", a.driverName], ["Back by", dateTime(a.returnBy)]]} action="Mark as left" onConfirm={() => depart.mutateAsync(undefined)} />
         <ConfirmDialog open={pick === "arrive"} onClose={() => setPick(null)} title={`${a.vehicleReg} is back`} action="Mark as back" onConfirm={() => arrive.mutateAsync(undefined)} />
       </> : null}
-    </Sheet>
+    </Sheet></>
   );
 }
 
@@ -167,7 +172,7 @@ function BookingDialog({ value, onClose, onBooked }: { value: Appointment | "new
             {(drivers.data ?? []).filter((d) => d.active).map((d) => <option key={d.id} value={d.id}>{d.name} · licence to {date(d.licenceUntil)}</option>)}
           </NativeSelect>
         </Field>
-        <Field label="Leaves"><Input type="datetime-local" value={f.departAt} onChange={set("departAt")} /></Field>
+        <Field label="Pickup / departure date & time" hint="This schedule applies only to the selected truck"><Input type="datetime-local" value={f.departAt} onChange={set("departAt")} /></Field>
         <Field label="Due back"><Input type="datetime-local" value={f.returnBy} onChange={set("returnBy")} /></Field>
         {f.purpose === "RAW_MATERIAL_PICKUP" ? <>
           <Field label="Supplier"><NativeSelect value={f.supplierId} onChange={set("supplierId")}><option value="">Choose…</option>{(options.data?.suppliers ?? []).filter((s) => s.category === "RAW_MATERIAL").map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</NativeSelect></Field>

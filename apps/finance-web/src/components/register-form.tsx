@@ -146,7 +146,7 @@ function DocumentTile({ name, label, required, file, onChange }: { name: string;
   const input = React.useRef<HTMLInputElement>(null);
   const size = file ? (file.size >= 1024 * 1024 ? `${(file.size / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(file.size / 1024))} KB`) : "";
   return (
-    <div className={`flex items-center gap-3 rounded-xl border px-3.5 py-3 transition-colors ${file ? "border-border bg-surface" : "border-dashed border-border-strong bg-surface-2"}`}>
+    <div className={`relative flex items-center gap-3 rounded-xl border px-3.5 py-3 transition-colors ${file ? "border-border bg-surface" : "border-dashed border-border-strong bg-surface-2"}`}>
       <span className={`grid size-9 shrink-0 place-items-center rounded-lg ${file ? "bg-good-soft text-good" : "bg-surface-3 text-faint"}`}>
         {file ? <FileCheck2 className="size-4" /> : <FileUp className="size-4" />}
       </span>

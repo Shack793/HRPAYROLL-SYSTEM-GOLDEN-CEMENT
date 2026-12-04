@@ -36,6 +36,7 @@ scripts/deploy-test-server.sh status   # containers and the latest API log lines
 
 Secrets are generated on the first run into `.local/test-server/secrets.env` (git-ignored) and reused.
 `.local/test-server/team-access.txt` holds the addresses and test sign-ins to send to the team.
+`https://goldencement.169-58-166-26.sslip.io/finance/staff-test` lists every job's username and opens the sign-in with it filled in (the compose file sets `STAFF_TEST_SITE`; production never does).
 
 To start again with fresh demo data, on the server:
 

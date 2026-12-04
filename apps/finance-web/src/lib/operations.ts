@@ -55,7 +55,7 @@ export type Ticket = {
   slipId: string | null; slipNo: string | null; orderNo: string | null; customerName: string | null; product: string | null; expectedKg: string | null;
   supplierId: string | null; supplierName: string | null; itemId: string | null; material: string | null; waybillNo: string | null;
   waybillKg: string | null; appointmentId: string | null; apptNo: string | null; driverName: string | null; driverPhone: string | null;
-  trailerNo: string | null; outcome: Outcome; outcomeNote: string | null; dispatchedAt: string | null; invoiceNo: string | null;
+  trailerNo: string | null; sealNos?: string | null; driverLicence?: string | null; outcome: Outcome; outcomeNote: string | null; dispatchedAt: string | null; invoiceNo: string | null;
   receivedKg: string | null; operatorId: string | null; operatorName: string | null; reason: string | null; supervisor: string | null;
   duplicateAck: boolean; hasPhoto: boolean; reviewStatus: ReviewStatus | null; reviewedName: string | null; reviewedAt: string | null;
   reviewNote: string | null; voidedAt: string | null; voidedName: string | null; voidReason: string | null; correctsTicketNo: string | null;
@@ -396,3 +396,6 @@ export type GatewayConnection = {
   recent: { source: string | null; clientRef: string; ticketId: string; ticketNo: string; vehicleReg: string; weightKg: string; grossKg: string | null;
     tareKg: string | null; netKg: string | null; capturedAt: string; receivedAt: string; status: Outcome; kind: Operation }[];
 };
+
+/** Whether a weighed truck's waybill can be printed, whether it has been, and the seals and licence it carries. */
+export type WaybillState = { ready: boolean; printed: boolean; printedAt: string | null; bulk: boolean; sealNos: string | null; driverLicence: string | null };

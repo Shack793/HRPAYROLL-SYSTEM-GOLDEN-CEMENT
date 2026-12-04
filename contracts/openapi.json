@@ -859,6 +859,78 @@
         }
       }
     },
+    "/api/v1/operations/weighbridge/tickets/{id}/waybill": {
+      "get": {
+        "tags": [
+          "Weighbridge"
+        ],
+        "summary": "Whether the truck's waybill can be printed, and the seals and licence it carries",
+        "operationId": "waybillState",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaybillState"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Weighbridge"
+        ],
+        "summary": "Record the seals and the driver's licence before the waybill is first printed",
+        "operationId": "waybillDetails",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WaybillDetails"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaybillState"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/operations/production/boqs/{id}": {
       "get": {
         "tags": [
@@ -6205,6 +6277,69 @@
         }
       }
     },
+    "/api/v1/operations/appointments/scan": {
+      "get": {
+        "tags": [
+          "appointment-passes"
+        ],
+        "operationId": "check",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "appointment-passes"
+        ],
+        "operationId": "use",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/notifications/outbox/{id}/retry": {
       "post": {
         "tags": [
@@ -7509,7 +7644,7 @@
         "tags": [
           "Credit control"
         ],
-        "operationId": "check",
+        "operationId": "check_1",
         "requestBody": {
           "content": {
             "application/json": {
@@ -11454,6 +11589,38 @@
         }
       }
     },
+    "/api/v1/operations/weighbridge/tickets/{id}/waybill.pdf": {
+      "get": {
+        "tags": [
+          "Weighbridge"
+        ],
+        "operationId": "waybill",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/operations/weighbridge/tickets/{id}/photo": {
       "get": {
         "tags": [
@@ -12095,7 +12262,7 @@
           "Gate"
         ],
         "summary": "On scanning a loading slip: may this truck come in, and is it already in?",
-        "operationId": "check_1",
+        "operationId": "check_2",
         "parameters": [
           {
             "name": "ref",
@@ -12135,6 +12302,38 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Summary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/appointments/{id}/pass.pdf": {
+      "get": {
+        "tags": [
+          "appointment-passes"
+        ],
+        "operationId": "pass",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
                 }
               }
             }
@@ -14539,6 +14738,18 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "fullyPaidAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "pickupDeadline": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "pickupExpiredAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -14702,6 +14913,41 @@
         "type": "object",
         "properties": {
           "access": {
+            "type": "string"
+          }
+        }
+      },
+      "WaybillDetails": {
+        "type": "object",
+        "properties": {
+          "sealNos": {
+            "type": "string"
+          },
+          "driverLicence": {
+            "type": "string"
+          }
+        }
+      },
+      "WaybillState": {
+        "type": "object",
+        "properties": {
+          "ready": {
+            "type": "boolean"
+          },
+          "printed": {
+            "type": "boolean"
+          },
+          "printedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "bulk": {
+            "type": "boolean"
+          },
+          "sealNos": {
+            "type": "string"
+          },
+          "driverLicence": {
             "type": "string"
           }
         }
@@ -15168,6 +15414,10 @@
           },
           "customerName": {
             "type": "string"
+          },
+          "pickupAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -15299,6 +15549,10 @@
           },
           "driverPhone": {
             "type": "string"
+          },
+          "pickupAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -16247,6 +16501,12 @@
             "type": "string"
           },
           "trailerNo": {
+            "type": "string"
+          },
+          "sealNos": {
+            "type": "string"
+          },
+          "driverLicence": {
             "type": "string"
           },
           "outcome": {

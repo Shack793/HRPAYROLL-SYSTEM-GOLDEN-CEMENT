@@ -97,6 +97,8 @@ services:
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
       # Shown in link previews and the page description, so a shared link says it's the test server.
       SITE_LABEL: ${SITE_LABEL:-Team test environment}
+      # The page that lists each job's sign-in username (/finance/staff-test); never set in production.
+      STAFF_TEST_SITE: "true"
     ports: ["127.0.0.1:${APP_PORT:-3310}:3000"]
     depends_on: [finance-api, redis]
     restart: unless-stopped

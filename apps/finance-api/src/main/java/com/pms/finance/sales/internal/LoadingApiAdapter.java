@@ -171,12 +171,25 @@ class LoadingApiAdapter implements LoadingApi {
     }
 
     @Override
+    public void schedulePickup(UUID slipId, OffsetDateTime pickupAt) {
+        var s=slip(slipId).orElseThrow(()->NotFoundException.of("Loading slip",slipId));
+        var o=orders.lock(s.orderId());
+        if (!"ISSUED".equals(s.status()) || pickupAt==null || pickupAt.isBefore(java.time.OffsetDateTime.now())
+                || (o.pickupDeadline()!=null && pickupAt.isAfter(o.pickupDeadline())))
+            throw new BusinessRuleException("PICKUP_TIME", "Choose a pickup time before the order's collection deadline for an unused truck slip.");
+        jdbc.sql("UPDATE sales.loading_slips SET pickup_at=:at WHERE id=:id").param("at",pickupAt).param("id",slipId).update();
+        orders.slipChanged(slipId);
+    }
+
+    @Override
     public void releaseCompanyTruck(UUID slipId, String vehicleReg) {
         Slip s = slip(slipId).orElseThrow(() -> NotFoundException.of("Loading slip", slipId));
         if (!"ISSUED".equals(s.status()) || s.vehicleReg() == null || !key(s.vehicleReg()).equals(key(vehicleReg))) {
             return; // already used, or another truck: leave it
         }
-        jdbc.sql("UPDATE sales.loading_slips SET vehicle_reg = NULL, driver_name = NULL, driver_phone = NULL WHERE id = :id AND status = 'ISSUED'")
+        if (jdbc.sql("SELECT count(*) FROM weighbridge.gate_passes WHERE slip_id=:id").param("id",slipId).query(Long.class).single()>0)
+            throw new BusinessRuleException("TRUCK_ALREADY_ADMITTED", "This truck has entered the gate. Its appointment cannot be changed.");
+        jdbc.sql("UPDATE sales.loading_slips SET vehicle_reg = NULL, driver_name = NULL, driver_phone = NULL, token=encode(gen_random_bytes(16),'hex'), pickup_at=NULL WHERE id = :id AND status = 'ISSUED'")
                 .param("id", slipId).update();
         orders.event(s.orderId(), "TRUCKS_ASSIGNED", s.orderStatus(), s.orderStatus(), "Company truck " + s.vehicleReg() + " no longer booked",
                 Map.of("slip", s.slipNo()));

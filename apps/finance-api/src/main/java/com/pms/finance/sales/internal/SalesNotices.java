@@ -121,9 +121,22 @@ class SalesNotices {
         officer(o, "Order " + o.orderNo() + " is waiting for payment or credit", o.customerName() + ": " + msg, "credit-hold");
     }
 
+    void pickupDeadline(OrderView o) {
+        toDistributor(o, "Collect " + o.orderNo() + " within 48 hours",
+                "Full payment has been verified. Collect by " + o.pickupDeadline() + ". Uncollected quantities will be cancelled after this deadline."
+                + " Unused payment stays on your account as credit for another order; it is not refunded.\n" + portal(o), "pickup-deadline");
+    }
+
+    void pickupExpired(OrderView o) {
+        String body="The 48-hour collection deadline for " + o.orderNo() + " has passed. Uncollected truck quantities are cancelled."
+                + " Loads already collected remain on record. Unused payment remains account credit for another order; no automatic refund is made.\n" + portal(o);
+        toDistributor(o,"Collection deadline expired: " + o.orderNo(),body,"pickup-expired");
+        officer(o,"Uncollected quantities cancelled: " + o.orderNo(),body,"pickup-expired");
+    }
+
     void cancelled(OrderView o) {
         toDistributor(o, "Order " + o.orderNo() + " cancelled", "Order " + o.orderNo() + " has been cancelled.\n\n" + summary(o)
-                + "\nAny amount set aside for it is free to use again.", "cancelled");
+                + "\nUnused payment remains available on your account as credit for another order. No automatic refund is made.", "cancelled");
         officer(o, "Order " + o.orderNo() + " cancelled", o.customerName() + ": " + summaryLine(o), "cancelled");
     }
 
@@ -191,7 +204,7 @@ class SalesNotices {
         send(Message.sms(phone, "Golden Cement loading slip " + s.get("slip_no") + " for " + s.get("vehicle_reg") + ": "
                 + qty((BigDecimal) s.get("quantity"), (String) s.get("uom")) + ", " + when
                 + (point == null ? "" : ", loading point " + point) + ". Show this at the Tsopoli gate: "
-                + link("/verify/" + s.get("token")), "loading-slip", slipId, "slip:" + slipId + ":" + phone));
+                + link("/verify/" + s.get("token")), "loading-slip", slipId, "slip:" + slipId + ":" + phone + ":" + s.get("token")));
     }
 
     /** One truck left the plant, weighed and billed: the distributor hears it by text as it happens. */

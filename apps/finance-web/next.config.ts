@@ -27,6 +27,19 @@ const config: NextConfig = {
                 ],
             },
             {
+                // The plant scene beside the registration form: framed by this app only, sandboxed without same-origin
+                // access, so its own files must be loadable from the frame's opaque origin.
+                source: '/operations/:path*',
+                headers: [
+                    { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+                    { key: 'Cross-Origin-Resource-Policy', value: 'cross-origin' },
+                    {
+                        key: 'Content-Security-Policy',
+                        value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'self'; base-uri 'none'; object-src 'none'; form-action 'none'",
+                    },
+                ],
+            },
+            {
                 source: '/api/:path*',
                 headers: [{ key: 'Cache-Control', value: 'no-store' }],
             },
