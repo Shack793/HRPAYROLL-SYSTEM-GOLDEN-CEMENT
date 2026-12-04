@@ -12,10 +12,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const staff = (me.permissions ?? []).some((p) => p === "FINANCE_VIEW" || p === "OPERATIONS_VIEW");
   if (!staff) {
     if ((me.permissions ?? []).includes("PORTAL_SELF")) redirect(`${env.appUrl}/portal`);
-    // HR & Payroll people without finance or plant work: the shared home sends them into HR.
-    if ((me.roles ?? []).some((role) => HR_ROLES.includes(role))) redirect(env.moduleChooserUrl);
-    // Nothing here for this person: the shared home sends them to their module or explains why there is none.
-    redirect(env.moduleChooserUrl);
+    // HR & Payroll people without finance or plant work go straight into HR, which runs beside this app (/hr).
+    // Not to the shared home: that is the welcome page, which would only bring them back here.
+    if ((me.roles ?? []).some((role) => HR_ROLES.includes(role))) redirect(new URL("hr/portal/login", env.moduleChooserUrl).toString());
+    // Nothing anywhere for this person yet: say so, with the way out.
+    redirect(`${env.appUrl}/unavailable?reason=no-access`);
   }
   // HR & Payroll runs beside this app on the same host (/hr), so its link is the shared home plus hr/.
   const hrUrl = hasHrRole(me.roles) ? new URL("hr/dashboard", env.moduleChooserUrl).toString() : undefined;

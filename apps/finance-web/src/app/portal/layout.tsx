@@ -8,11 +8,11 @@ import { env } from "@/server/env";
 
 export const metadata: Metadata = { title: { default: "Distributor portal", template: "%s · Distributor portal" } };
 
-/** The distributor portal: for people whose sign-in is linked to one distributor account. Staff are sent to the finance app, anyone else to the shared home. */
+/** The distributor portal: for people whose sign-in is linked to one distributor account. Anyone else goes to the app, which sends them to their own work. */
 export default async function PortalLayout({ children }: { children: React.ReactNode }) {
   const session = await getSession();
   if (!session) redirect(`${env.appUrl}/api/auth/login?returnTo=/portal`);
   const me = await serverApi<Me>("/api/v1/me");
-  if (!(me.permissions ?? []).includes("PORTAL_SELF")) redirect((me.permissions ?? []).includes("FINANCE_VIEW") ? env.appUrl : env.moduleChooserUrl);
+  if (!(me.permissions ?? []).includes("PORTAL_SELF")) redirect(env.appUrl);
   return <AppShell me={me} portal>{children}</AppShell>;
 }

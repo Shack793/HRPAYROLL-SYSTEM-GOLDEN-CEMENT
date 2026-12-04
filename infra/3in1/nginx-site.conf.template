@@ -26,6 +26,11 @@ server {
     ssl_certificate_key /etc/letsencrypt/live/__PORTAL_HOST__/privkey.pem;
     ssl_protocols TLSv1.2 TLSv1.3;
 
+    # The front door is the welcome page; signing out comes back here too. Link previews follow it to the welcome page's tags.
+    location = / {
+        return 302 /finance/welcome;
+    }
+
     location = /finance/api/bff/api/v1/live/stream {
         proxy_pass http://127.0.0.1:__FINANCE_PORT__;
         proxy_http_version 1.1;

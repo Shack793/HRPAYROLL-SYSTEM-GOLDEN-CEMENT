@@ -48,12 +48,16 @@ if [[ ! -f "$SECRETS_FILE" ]]; then
         printf 'SESSION_SECRET=%s\n' "$(openssl rand -hex 48)"
         printf 'HR_APP_KEY=base64:%s\n' "$(openssl rand -base64 32 | tr -d '\n')"
         printf 'TEST_USER_PASSWORD=Gc3-%s!aA9\n' "$(openssl rand -hex 16)"
-        for secret in FINANCE_WEB_CLIENT_SECRET FINANCE_ADMIN_CLIENT_SECRET FINANCE_API_CLIENT_SECRET INVENTORY_CLIENT_SECRET SALES_CLIENT_SECRET PAYMENTS_CLIENT_SECRET PRODUCTS_CLIENT_SECRET HR_WEB_CLIENT_SECRET; do
+        for secret in FINANCE_WEB_CLIENT_SECRET FINANCE_ADMIN_CLIENT_SECRET FINANCE_API_CLIENT_SECRET INVENTORY_CLIENT_SECRET SALES_CLIENT_SECRET PAYMENTS_CLIENT_SECRET PRODUCTS_CLIENT_SECRET WEIGHBRIDGE_CLIENT_SECRET HR_WEB_CLIENT_SECRET; do
             printf '%s=%s\n' "$secret" "$(openssl rand -hex 32)"
         done
     } >"$SECRETS_FILE"
     chmod 600 "$SECRETS_FILE"
 fi
+# Secrets added after a secrets file was first made: generated once, then kept.
+for secret in WEIGHBRIDGE_CLIENT_SECRET; do
+    grep -q "^$secret=" "$SECRETS_FILE" || printf '%s=%s\n' "$secret" "$(openssl rand -hex 32)" >>"$SECRETS_FILE"
+done
 
 set -a
 # The file is generated above and uses shell-safe values only.
