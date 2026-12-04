@@ -10,7 +10,7 @@ import { Dialog as NavigationDialog } from "radix-ui";
 import { BrandLockup, Emblem } from "@/components/brand";
 import { HR_ROLES } from "@/lib/modules";
 import { useTheme } from "@/components/providers";
-import { api, useApi } from "@/lib/api";
+import { api, markSigningOut, signOut, useApi } from "@/lib/api";
 import { LiveProvider, useLive } from "@/lib/live";
 import { MeProvider } from "@/lib/me";
 import { canAccessPage, hasAnyPermission } from "@/lib/access";
@@ -227,7 +227,7 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
             {!portal && perms.has("FINANCE_VIEW") ? <LiveStatus /> : null}
             {portal ? <PortalTools /> : null}
             <ThemeButton />
-            <a href={financePath("/api/auth/logout")}
+            <a href={financePath("/api/auth/logout")} onClick={markSigningOut}
               className="group inline-flex h-10 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-border bg-surface px-2 text-xs font-semibold text-ink shadow-sm transition-[background-color,border-color,box-shadow,transform] duration-200 hover:border-border-strong hover:bg-surface-3 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:scale-[.97] sm:px-3 sm:text-[13px]">
               <LogOut aria-hidden="true" className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" />
               <span>Sign Out</span>
@@ -281,7 +281,7 @@ function SidebarFooter({ me, collapsed, portal = false }: { me: Me; collapsed: b
           "separator",
           ...(portal ? [{ label: "Privacy notice", icon: <FileText />, onSelect: () => router.push("/privacy") }] : []),
           { label: "Profile", icon: <UserRound />, onSelect: () => router.push(portal ? "/portal/profile" : "/profile") },
-          { label: "Sign out", icon: <LogOut />, onSelect: () => (window.location.href = financePath("/api/auth/logout")) },
+          { label: "Sign out", icon: <LogOut />, onSelect: signOut },
         ]}
       />
     </div>
