@@ -207,17 +207,16 @@ export default function EmployeeCreate() {
       submitData.append('profile_image', profileImage);
     }
 
-    // Add documents
-    formData.documents.forEach((doc: any, index: number) => {
-      if (doc.document_type_id) {
-        submitData.append(`documents[${index}][document_type_id]`, doc.document_type_id);
-      }
-      if (doc.file) {
-        submitData.append(`documents[${index}][file]`, doc.file);
-      }
+    // Add documents (only rows that actually have a file)
+    let docIndex = 0;
+    formData.documents.forEach((doc: any) => {
+      if (!doc.file) return;
+      submitData.append(`documents[${docIndex}][document_type_id]`, doc.document_type_id);
+      submitData.append(`documents[${docIndex}][file]`, doc.file);
       if (doc.expiry_date) {
-        submitData.append(`documents[${index}][expiry_date]`, doc.expiry_date);
+        submitData.append(`documents[${docIndex}][expiry_date]`, doc.expiry_date);
       }
+      docIndex++;
     });
 
     if (!isDemo) setIsSubmitting(true);
@@ -290,7 +289,12 @@ export default function EmployeeCreate() {
     2: ['address_line_1', 'city', 'state', 'country', 'postal_code', 'emergency_contact_name', 'emergency_contact_relationship', 'emergency_contact_number'],
     3: ['bank_name', 'account_holder_name', 'account_number', 'bank_identifier_code', 'bank_branch', 'salary'],
   };
-  const stepHasError = (i: number) => (STEP_FIELDS[i] || []).some(f => errors[f]);
+  const stepHasError = (i: number) => {
+    if (i === 4) {
+      return Boolean(errors.documents) || Object.keys(errors).some(key => key.startsWith('documents.'));
+    }
+    return (STEP_FIELDS[i] || []).some(f => errors[f]);
+  };
 
   const STEPS = [
     { key: 'personal',   label: t('Personal') },
@@ -917,6 +921,11 @@ export default function EmployeeCreate() {
             <CardTitle>{t('Documents')}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4 pt-2">
+            {errors.documents && (
+              <div className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                {errors.documents}
+              </div>
+            )}
             {formData.documents.map((document: any, index: number) => (
               <div key={index} className="border rounded-md p-4 space-y-4">
                 <div className="flex justify-between items-center">

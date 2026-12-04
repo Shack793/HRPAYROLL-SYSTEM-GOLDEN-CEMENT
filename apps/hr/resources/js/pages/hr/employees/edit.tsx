@@ -257,17 +257,16 @@ export default function EmployeeEdit() {
       submitData.append('profile_image', profileImage);
     }
 
-    // Add new documents
-    newDocuments.forEach((doc: any, index: number) => {
-      if (doc.document_type_id) {
-        submitData.append(`documents[${index}][document_type_id]`, doc.document_type_id);
-      }
-      if (doc.file) {
-        submitData.append(`documents[${index}][file]`, doc.file);
-      }
+    // Add new documents (only rows that actually have a file)
+    let docIndex = 0;
+    newDocuments.forEach((doc: any) => {
+      if (!doc.file) return;
+      submitData.append(`documents[${docIndex}][document_type_id]`, doc.document_type_id);
+      submitData.append(`documents[${docIndex}][file]`, doc.file);
       if (doc.expiry_date) {
-        submitData.append(`documents[${index}][expiry_date]`, doc.expiry_date);
+        submitData.append(`documents[${docIndex}][expiry_date]`, doc.expiry_date);
       }
+      docIndex++;
     });
 
     if (!isDemo) setIsSubmitting(true);
@@ -336,7 +335,7 @@ export default function EmployeeEdit() {
   };
   const stepHasError = (i: number) => {
     if (i === 4) {
-      return Object.keys(errors).some(key => key.startsWith('documents.'));
+      return Boolean(errors.documents) || Object.keys(errors).some(key => key.startsWith('documents.'));
     }
     return (STEP_FIELDS[i] || []).some(f => errors[f]);
   };
@@ -976,6 +975,11 @@ export default function EmployeeEdit() {
             <CardTitle>{t('Documents')}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4 pt-2">
+            {errors.documents && (
+              <div className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                {errors.documents}
+              </div>
+            )}
             {/* Existing Documents */}
             {existingDocuments.length > 0 && (
               <div className="mb-6">
