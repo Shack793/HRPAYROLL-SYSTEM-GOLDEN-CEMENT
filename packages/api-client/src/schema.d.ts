@@ -4002,6 +4002,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/portal/team/orders/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["dashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/portal/summary": {
         parameters: {
             query?: never;
@@ -15691,6 +15707,28 @@ export interface operations {
         };
     };
     overview_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    dashboard: {
         parameters: {
             query?: never;
             header?: never;

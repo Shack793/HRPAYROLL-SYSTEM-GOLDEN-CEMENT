@@ -1,6 +1,7 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowRight, Bookmark, CalendarDays, Copy, HandCoins, PackageCheck, PackagePlus, Pencil, Truck, UserRound } from "lucide-react";
 import { Button, EmptyState, money, Skeleton, toNumber } from "@pms/ui";
 import type { AccountSummary } from "@/components/account-view";
@@ -12,6 +13,7 @@ import { useApi } from "@/lib/api";
 import { useMe } from "@/lib/me";
 import { type OrderView, type Position, shortDay, truckCount } from "@/lib/sales";
 type Home = {
+  teamMember?: boolean;
   position: Position;
   access: "OWNER" | "BUYER" | "ACCOUNTS" | "VIEWER";
   counts: { waiting: number; returned: number; payment_needed: number; confirmed: number; on_the_way: number; drafts: number };
@@ -26,10 +28,14 @@ type Home = {
 
 export default function PortalHome() {
   const me=useMe();
+  const router=useRouter();
   const home=useApi<Home>('/api/v1/portal/home',undefined,{refetchInterval:15000});
+  const isMember=!!home.data && (home.data.teamMember === true || ["BUYER","ACCOUNTS","VIEWER"].includes(home.data.access));
+  React.useEffect(()=>{if(isMember) router.replace("/portal/team/dashboard");},[isMember,router]);
   const summary=useApi<AccountSummary>('/api/v1/portal/summary',undefined,{refetchInterval:30000});
   const [greeting,setGreeting]=React.useState('Welcome back');
   React.useEffect(()=>{const update=()=>{const h=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Accra',hour:'numeric',hourCycle:'h23'}).format(new Date()));setGreeting(h<12?'Good morning':h<17?'Good afternoon':'Good evening');};update();const id=setInterval(update,60000);return()=>clearInterval(id);},[]);
+  if(isMember) return <Skeleton className="h-72 rounded-2xl"/>;
   if(home.error || summary.error) return <EmptyState title="Your dashboard is temporarily unavailable" action={<Button onClick={()=>{home.refetch();summary.refetch();}}>Try again</Button>} />;
   if(!home.data || !summary.data) return <div className="portal-lounge"><Skeleton className="h-56 rounded-3xl" /><div className="portal-metrics">{[1,2,3,4].map(i=><Skeleton key={i} className="h-36 rounded-2xl" />)}</div><Skeleton className="h-80" /></div>;
   const h=home.data,s=summary.data;

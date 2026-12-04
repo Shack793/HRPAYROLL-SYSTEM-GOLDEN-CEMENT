@@ -70,7 +70,7 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
   const cc = useApi<{ attention?: { bank_lines?: number } }>(!portal && perms.has("COMMAND_CENTRE") ? "/api/v1/command-centre" : null);
   const sales = useApi<{ waiting: number; held: number; claims: number; applications: number; notices: number }>(
     !portal && (perms.has("SALES_VIEW") || perms.has("RECEIPTS_RECORD")) ? "/api/v1/sales/counts" : null, undefined, { refetchInterval: 60_000 });
-  const portalHome = useApi<{ needsYou: unknown[] }>(portal ? "/api/v1/portal/home" : null, undefined, { refetchInterval: 120_000 });
+  const portalHome = useApi<{ needsYou: unknown[]; access?: string; teamMember?: boolean }>(portal ? "/api/v1/portal/home" : null, undefined, { refetchInterval: 120_000 });
   const badges: Record<string, number | undefined> = {
     approvals: counts.data?.awaitingMe,
     unbilled: unbilled.data?.unbilled,
@@ -91,7 +91,7 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
 
   const portalNav: NavGroup[] = [
     { label: "Ordering", items: [
-      { href: "/portal", label: "Home", icon: <LayoutDashboard />, badge: "needs" },
+      { href: portalHome.data?.teamMember || ["BUYER","ACCOUNTS","VIEWER"].includes(portalHome.data?.access??"") ? "/portal/team/dashboard" : "/portal", label: "Home", icon: <LayoutDashboard />, badge: "needs" },
       { href: "/portal/order", label: "Place an order", icon: <PackagePlus /> },
       { href: "/portal/orders", label: "Orders", icon: <ClipboardList /> },
       { href: "/portal/tracking", label: "Truck board", icon: <Truck /> },
@@ -136,7 +136,7 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
   const tab = params.get("tab");
   const currentHref = portal && tab && tab !== "invoices" ? `${pathname}?tab=${tab}` : pathname;
   const isActive = (href: string) => portal
-    ? href === currentHref || (!href.includes("?") && href !== "/portal" && currentHref.startsWith(`${href}/`))
+    ? href === currentHref || (!href.includes("?") && href !== "/portal" && !(href === "/portal/team" && currentHref === "/portal/team/dashboard") && currentHref.startsWith(`${href}/`))
     : href === "/" ? pathname === "/" : href === "/sales" || href === "/plant" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
   const plant = pathname.startsWith("/plant") || (perms.has("OPERATIONS_VIEW") && !perms.has("FINANCE_VIEW"));
   const currentPage = groups.flatMap((g) => g.items).find((i) => isActive(i.href))?.label ?? (pathname.endsWith("/profile") ? "Profile" : portal ? "Distributor portal" : "Finance workspace");

@@ -32,6 +32,7 @@ export default function PortalTeam() {
     <>
       <PageHeader title="Your team" description="Give your people the access they need. Buyer members can place orders for this distributor account."
         actions={owner ? <Button variant="primary" onClick={() => setInvite(true)}><UserPlus />Add someone</Button> : null} />
+      <div className="mb-4 flex justify-end"><Button asChild><Link href="/portal/team/dashboard">Open team dashboard →</Link></Button></div>
       <Link href="/portal/team/orders" className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-accent/20 bg-accent-soft p-5 transition hover:border-accent"><div><p className="text-xs font-semibold uppercase tracking-widest text-accent">Shared ordering workspace</p><h2 className="mt-1 text-lg font-semibold text-ink">Team Orders</h2><p className="mt-1 text-sm text-muted">See who placed each order, track progress and manage the next step together.</p></div><span className="text-sm font-semibold text-accent">View team orders →</span></Link>
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
         <Card className="overflow-hidden">
@@ -85,6 +86,7 @@ export default function PortalTeam() {
             <p className="flex items-center gap-2 rounded-lg bg-surface-3 px-3 py-2 font-mono text-[15px]"><KeyRound className="size-4 text-faint" />{created?.temporaryPassword}</p>
           </div>
         )}
+        <p className="mt-4 text-sm text-muted">After signing in, team members land on their dashboard with the actions allowed by their access.</p><Link className="mt-2 inline-block text-sm font-medium text-accent" href="/portal/team/dashboard">Open team dashboard →</Link>
       </Dialog>
     </>
   );

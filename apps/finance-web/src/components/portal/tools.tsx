@@ -35,10 +35,10 @@ export function PortalTools() {
 
 export function PortalMobileNav() {
   const path = usePathname();
-  const home = useApi<{ access: string }>("/api/v1/portal/home");
+  const home = useApi<{ access: string; teamMember?: boolean }>("/api/v1/portal/home");
   const canOrder = ['OWNER', 'BUYER'].includes(home.data?.access ?? '');
   const links = [
-    { href: '/portal', label: 'Home', Icon: Home },
+    { href: home.data?.teamMember || ['BUYER','ACCOUNTS','VIEWER'].includes(home.data?.access??'') ? '/portal/team/dashboard' : '/portal', label: 'Home', Icon: Home },
     { href: '/portal/orders', label: 'Orders', Icon: PackageSearch },
     ...(canOrder ? [{ href: '/portal/order', label: 'Order', Icon: PackagePlus }] : []),
     { href: '/portal/tracking', label: 'Trucks', Icon: Truck },

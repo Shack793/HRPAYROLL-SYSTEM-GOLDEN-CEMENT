@@ -10867,6 +10867,27 @@
         }
       }
     },
+    "/api/v1/portal/team/orders/dashboard": {
+      "get": {
+        "tags": [
+          "team-orders"
+        ],
+        "operationId": "dashboard",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/portal/summary": {
       "get": {
         "tags": [

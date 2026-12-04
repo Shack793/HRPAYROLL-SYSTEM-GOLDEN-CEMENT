@@ -51,7 +51,7 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
     <div className="grid gap-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <Link href={backHref} className="mb-2 inline-flex items-center gap-1.5 text-[12.5px] font-medium text-muted hover:text-fg"><ArrowLeft className="size-3.5" />{backHref === "/portal/team/orders" ? "Team Orders" : "Orders"}</Link>
+          <Link href={backHref} className="mb-2 inline-flex items-center gap-1.5 text-[12.5px] font-medium text-muted hover:text-fg"><ArrowLeft className="size-3.5" />{backHref === "/portal/team/dashboard" ? "Dashboard" : backHref === "/portal/team/orders" ? "Team Orders" : "Orders"}</Link>
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="font-mono text-[24px] font-semibold tracking-tight text-ink">{o.orderNo}</h1>
             <OrderBadge status={o.status} portal={portal} />

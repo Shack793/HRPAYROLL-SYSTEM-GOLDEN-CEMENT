@@ -100,6 +100,10 @@ class SalesFlowIntegrationTest {
         var draft=as(buyer,()->orders.create(order(c,600,false)));
         assertThat(draft.customerId()).isEqualTo(c.id());
         assertThat(draft.createdBy()).isEqualTo(buyer.id());
+        assertThat(((Number)((Map<?,?>)as(buyer,teamOrders::dashboard).get("mine")).get("total")).intValue()).isEqualTo(1);
+        assertThat(((Number)((Map<?,?>)as(owner,teamOrders::dashboard).get("mine")).get("total")).intValue()).isEqualTo(0);
+        assertThat(as(buyer,reads::portalHome).get("teamMember")).isEqualTo(true);
+        assertThat(as(owner,reads::portalHome).get("teamMember")).isEqualTo(false);
         assertThat(as(owner,()->teamOrders.orders("ALL",null,null,0,12)).items()).extracting(Sales.OrderView::id).contains(draft.id());
         assertThat(as(viewer,()->teamOrders.orders("ALL",null,null,0,12)).items()).extracting(Sales.OrderView::id).doesNotContain(draft.id());
         assertThat(as(outsider,()->teamOrders.orders("ALL",buyer.id(),null,0,12)).items()).isEmpty();
