@@ -161,6 +161,8 @@ services:
     ports: ["127.0.0.1:${HR_PORT:-3320}:80"]
     volumes:
       - ./hr/bootstrap-demo-users.php:/opt/3in1/bootstrap-demo-users.php:ro
+      # Uploaded documents, photos and exports outlive rebuilds.
+      - hr-storage:/var/www/html/storage/app
     depends_on:
       hr-db-setup: { condition: service_completed_successfully }
       keycloak: { condition: service_started }
@@ -168,5 +170,6 @@ services:
 
 volumes:
   pg-data:
+  hr-storage:
   redis-data:
   documents:
