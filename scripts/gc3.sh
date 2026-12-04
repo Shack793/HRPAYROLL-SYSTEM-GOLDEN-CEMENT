@@ -70,7 +70,8 @@ release() {
 
   as_root "install -d -o gnsw -g gnsw $rel"
   remote "mkdir -p $rel/src"
-  git -C "$REPO" archive "$sha" | "${SSH[@]}" "tar xf - -C $rel/src"
+  # Compressed on the way: about a third of the size, which matters on a slow or lossy line.
+  git -C "$REPO" archive "$sha" | gzip -6 | "${SSH[@]}" "tar xzf - -C $rel/src"
   # gc3's own settings come from the live release, not from git.
   remote "set -e; rm -r $rel/src/infra/3in1; cp -a $ROOT/current/src/infra/3in1 $rel/src/infra/3in1
           printf 'PREVIOUS=%s\nSERVICES=\"%s\"\nCOMMIT=%s\n' $prev '$*' $sha > $rel/release.env"
