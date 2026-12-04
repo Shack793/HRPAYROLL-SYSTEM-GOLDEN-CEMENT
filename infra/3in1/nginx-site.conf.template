@@ -17,8 +17,8 @@ server {
 }
 
 server {
-    listen 443 ssl;
-    listen [::]:443 ssl;
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
     server_name __PORTAL_HOST__;
     client_max_body_size 25m;
 
@@ -68,8 +68,8 @@ server {
 }
 
 server {
-    listen 443 ssl;
-    listen [::]:443 ssl;
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
     server_name __ID_HOST__;
 
     ssl_certificate /etc/letsencrypt/live/__PORTAL_HOST__/fullchain.pem;
@@ -92,8 +92,8 @@ server {
 }
 
 server {
-    listen 443 ssl;
-    listen [::]:443 ssl;
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
     server_name __MAIL_HOST__;
 
     ssl_certificate /etc/letsencrypt/live/__PORTAL_HOST__/fullchain.pem;
