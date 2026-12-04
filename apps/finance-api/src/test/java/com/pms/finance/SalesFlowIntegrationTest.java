@@ -87,6 +87,31 @@ class SalesFlowIntegrationTest {
         });
     }
 
+    @Autowired com.pms.finance.sales.internal.TeamOrders teamOrders;
+
+    @Test
+    @org.springframework.security.test.context.support.WithMockUser(authorities="PERM_PORTAL_SELF")
+    void teamBuyersOrderForTheirDistributorAndOwnersSeeAndActOnTheirDrafts() {
+        CustomerView c=distributor("ACCOUNT"), other=distributor("ACCOUNT");
+        CurrentUser owner=portalUser(c), buyer=portalUser(c), outsider=portalUser(other), viewer=portalUser(c);
+        for(var person:List.of(buyer,viewer)) jdbc.sql("INSERT INTO sales.distributor_users(user_id,customer_id,name,email,access,invited_by) VALUES(:u,:c,:name,:email,:a,:by)")
+                .param("u",person.id()).param("c",c.id()).param("name",person.displayName()).param("email",person.id()+"@test.invalid")
+                .param("a",person.id().equals(buyer.id())?"BUYER":"VIEWER").param("by",owner.id()).update();
+        var draft=as(buyer,()->orders.create(order(c,600,false)));
+        assertThat(draft.customerId()).isEqualTo(c.id());
+        assertThat(draft.createdBy()).isEqualTo(buyer.id());
+        assertThat(as(owner,()->teamOrders.orders("ALL",null,null,0,12)).items()).extracting(Sales.OrderView::id).contains(draft.id());
+        assertThat(as(viewer,()->teamOrders.orders("ALL",null,null,0,12)).items()).extracting(Sales.OrderView::id).doesNotContain(draft.id());
+        assertThat(as(outsider,()->teamOrders.orders("ALL",buyer.id(),null,0,12)).items()).isEmpty();
+        as(owner,()->orders.submit(draft.id()));
+        assertThat(as(viewer,()->teamOrders.orders("ALL",null,null,0,12)).items()).extracting(Sales.OrderView::id).contains(draft.id());
+        assertRule(()->as(viewer,()->orders.create(order(c,600,true))),"PORTAL_ACCESS");
+        as(owner,()->orders.cancel(draft.id(),"Owner cancelled team order"));
+        assertThat(orders.get(draft.id()).status()).isEqualTo("CANCELLED");
+        assertThat(((Number)as(owner,teamOrders::overview).get("total")).intValue()).isEqualTo(1);
+        assertThat(as(owner,()->teamOrders.orders("ALL","ME",null,0,12)).items()).isEmpty();
+    }
+
     @Test
     void fullPaymentStartsOneFortyEightHourWindowAndExpiryKeepsMoneyAvailable() {
         CustomerView c=distributor("PREPAID"); CurrentUser portal=portalUser(c);

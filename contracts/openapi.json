@@ -10780,6 +10780,93 @@
         }
       }
     },
+    "/api/v1/portal/team/orders": {
+      "get": {
+        "tags": [
+          "team-orders"
+        ],
+        "operationId": "orders",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "ALL"
+            }
+          },
+          {
+            "name": "creator",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResultOrderView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/team/orders/overview": {
+      "get": {
+        "tags": [
+          "team-orders"
+        ],
+        "operationId": "overview_1",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/portal/summary": {
       "get": {
         "tags": [
@@ -13280,7 +13367,7 @@
         "tags": [
           "Reporting"
         ],
-        "operationId": "overview_1",
+        "operationId": "overview_2",
         "parameters": [
           {
             "name": "id",

@@ -3,6 +3,7 @@
 import { Badge, Button, Card, Dialog, EmptyState, Field, Input, NativeSelect, PageHeader, relative, Skeleton } from "@pms/ui";
 import { KeyRound, ShieldCheck, UserPlus, Users } from "lucide-react";
 import * as React from "react";
+import Link from "next/link";
 import { api, useAction, useApi } from "@/lib/api";
 
 type Person = { user_id: string; name: string; email: string; access: Access; active: boolean; created_at: string };
@@ -29,8 +30,9 @@ export default function PortalTeam() {
 
   return (
     <>
-      <PageHeader title="Your team"
+      <PageHeader title="Your team" description="Give your people the access they need. Buyer members can place orders for this distributor account."
         actions={owner ? <Button variant="primary" onClick={() => setInvite(true)}><UserPlus />Add someone</Button> : null} />
+      <Link href="/portal/team/orders" className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-accent/20 bg-accent-soft p-5 transition hover:border-accent"><div><p className="text-xs font-semibold uppercase tracking-widest text-accent">Shared ordering workspace</p><h2 className="mt-1 text-lg font-semibold text-ink">Team Orders</h2><p className="mt-1 text-sm text-muted">See who placed each order, track progress and manage the next step together.</p></div><span className="text-sm font-semibold text-accent">View team orders →</span></Link>
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
         <Card className="overflow-hidden">
           {!team.data ? <Skeleton className="m-5 h-40" /> : !team.data.people.length ? (

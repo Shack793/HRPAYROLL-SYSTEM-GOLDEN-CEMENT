@@ -78,8 +78,9 @@ public class OrderReads {
         StringBuilder where = new StringBuilder(" WHERE 1 = 1");
         Map<String, Object> p = new LinkedHashMap<>();
         if (access.isPortal()) {
-            where.append(" AND o.customer_id = :portal AND (o.status <> 'DRAFT' OR o.created_by = :me)");
+            where.append(" AND o.customer_id = :portal AND (o.status <> 'DRAFT' OR o.created_by = :me OR :owner)");
             p.put("portal", access.portalCustomer());
+            p.put("owner", "OWNER".equals(access.portalAccess()));
             p.put("me", access.user().id());
         } else if ("MINE".equalsIgnoreCase(scope) || (!access.isManager() && !access.canDecide() && access.isOfficer())) {
             where.append(" AND a.officer_id = :me");
@@ -127,9 +128,11 @@ public class OrderReads {
     public OrderDetail detail(UUID id) {
         OrderView o = orders.get(id);
         if (access.isPortal()) {
-            if (!o.customerId().equals(access.portalCustomer())) {
+            if (!o.customerId().equals(access.portalCustomer()) || ("DRAFT".equals(o.status())
+                    && !o.createdBy().equals(access.user().id()) && !"OWNER".equals(access.portalAccess()))) {
                 throw NotFoundException.of("Order", id);
             }
+            access.requirePortal(Set.of("OWNER", "BUYER", "ACCOUNTS", "VIEWER"), "view orders");
         } else {
             access.requireCustomer(o.customerId());
         }

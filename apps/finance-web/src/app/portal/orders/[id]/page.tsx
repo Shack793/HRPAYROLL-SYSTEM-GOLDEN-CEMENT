@@ -1,9 +1,10 @@
 "use client";
 
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { OrderDetailView } from "@/components/sales/order-detail";
 
 export default function PortalOrderPage() {
   const { id } = useParams<{ id: string }>();
-  return <OrderDetailView id={id} mode="portal" backHref="/portal/orders" />;
+  const fromTeam=useSearchParams().get("from")==="team";
+  return <OrderDetailView id={id} mode="portal" backHref={fromTeam?"/portal/team/orders":"/portal/orders"} />;
 }

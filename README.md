@@ -250,3 +250,9 @@ The public registration form explains the existing document, contact, email veri
 This branch includes the current `main` shared shell, white-and-gold light theme, gold dark theme, branding, sign-in and HR integration. Finance and plant pages are mounted under **`/finance`**, including `/finance/receivables/notices` and `/finance/plant/dashboard`. HR source and deployment configuration from `main` live in `apps/hr`; see [the shared SSO guide](docs/shared-sso.md) for hosting details.
 
 The cashier verification workspace, ordering in whole bags, per-truck loading, distributor expense register and extended weighbridge workflows are retained. This branch preserves its existing Flyway migration sequence through V40 so its current databases can upgrade without resetting data. It does not adopt `main`'s alternative numbering of the same V23–V35 migrations.
+
+### Distributor Team Orders
+
+Open **Portal → Team → Team Orders** for the distributor's shared order book. New team invitations default to Buyer access so those members can place orders on the same distributor account. Owners can see and manage team drafts; other members see submitted orders and their own drafts. Accounts and Viewer roles retain their existing permissions.
+
+The workspace includes member and status filters, order/member search, account-wide totals, card and list views, pagination, automatic refresh, mobile layouts and a Team breadcrumb. Opening an order uses the existing status-dependent actions and audit timeline; it does not bypass sales approval, payment or loading controls.

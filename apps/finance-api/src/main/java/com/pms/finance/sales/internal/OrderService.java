@@ -971,7 +971,10 @@ public class OrderService {
     }
 
     private void guardEditor(OrderView o) {
+        access.requireCustomer(o.customerId());
         if (access.isPortal()) {
+            if ("DRAFT".equals(o.status()) && !o.createdBy().equals(access.user().id()) && !"OWNER".equals(access.portalAccess()))
+                throw NotFoundException.of("Order", o.id());
             access.requirePortal(SalesAccess.ORDERING, "change orders");
         } else {
             access.requireCustomer(o.customerId());
