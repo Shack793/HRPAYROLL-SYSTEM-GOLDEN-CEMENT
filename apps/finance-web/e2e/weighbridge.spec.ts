@@ -1,3 +1,4 @@
+import { financePath } from "../src/lib/paths";
 import { expect, test, type Page } from "@playwright/test";
 
 /**
@@ -6,7 +7,7 @@ import { expect, test, type Page } from "@playwright/test";
  */
 
 async function login(page: Page, user: string, path: string) {
-  await page.goto(`/api/auth/login?returnTo=${encodeURIComponent(path)}`, { waitUntil: "domcontentloaded" });
+  await page.goto(financePath(`/api/auth/login?returnTo=${encodeURIComponent(path)}`), { waitUntil: "domcontentloaded" });
   await page.locator("#username").fill(user);
   await page.locator("#password").fill(process.env.E2E_PASSWORD ?? "Cement@2026!");
   await page.locator("#kc-login").click();

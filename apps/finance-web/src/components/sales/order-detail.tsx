@@ -12,6 +12,7 @@ import * as React from "react";
 import { MiniTable, Section, today } from "@/components/toolbar";
 import { api, useAction, useApi } from "@/lib/api";
 import { useCan } from "@/lib/me";
+import { financePath } from "@/lib/paths";
 import {
   type Decision, EVENT_LABEL, longDay, type OrderDetail as Detail, PAYMENT_LABEL, qty, shortDay, SLIP_META, type SlipView, type Truck as TruckRow, truckCount,
 } from "@/lib/sales";
@@ -64,7 +65,7 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {portal && portalMayOrder ? <SaveOrder orderId={o.id} /> : null}
-          <a href={`/api/bff${base}/orders/${o.id}/pdf`} target="_blank" rel="noopener" className="inline-flex h-9 items-center gap-2 rounded-lg border border-border-strong bg-surface px-3.5 text-sm font-medium text-fg hover:bg-surface-3"><FileText className="size-4" />{o.status === "DRAFT" ? "Order PDF" : "Pro-forma invoice"}</a>
+          <a href={financePath(`/api/bff${base}/orders/${o.id}/pdf`)} target="_blank" rel="noopener" className="inline-flex h-9 items-center gap-2 rounded-lg border border-border-strong bg-surface px-3.5 text-sm font-medium text-fg hover:bg-surface-3"><FileText className="size-4" />{o.status === "DRAFT" ? "Order PDF" : "Pro-forma invoice"}</a>
           {["DELIVERED", "CLOSED", "DISPATCHED"].includes(o.status) && ((portal && portalMayOrder) || (!portal && canOrder("SALES_ORDERS"))) ? <Button asChild><Link href={againHref}><Copy />Order again</Link></Button> : null}
           {can.reschedule ? <Button variant="ghost" onClick={() => setDialog("reschedule")}><CalendarClock />Move day</Button> : null}
           {can.edit ? <Button asChild><Link href={editHref}><Pencil />Change</Link></Button> : null}
@@ -341,7 +342,7 @@ function SlipCard({ s, base, canRelease }: { s: SlipView; base: string; canRelea
       {s.netKg ? <p className="text-[12px] text-faint">Weighed {toNumber(s.netKg).toLocaleString("en-GH")} kg net{s.weighbridgeTicket ? ` · ticket ${s.weighbridgeTicket}` : ""}{s.invoiceNo ? ` · ${s.invoiceNo}` : ""}</p> : null}
       {s.holdReason && s.status === "HELD" ? <p className="rounded-lg bg-bad-soft px-2.5 py-1.5 text-[12px] text-bad">{s.holdReason}</p> : null}
       <div className="flex flex-wrap gap-2">
-        {s.status !== "CANCELLED" ? <a className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-accent hover:underline" href={`/api/bff${base}/slips/${s.id}/pdf`} target="_blank" rel="noopener"><FileText className="size-3.5" />View loading slip</a> : null}
+        {s.status !== "CANCELLED" ? <a className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-accent hover:underline" href={financePath(`/api/bff${base}/slips/${s.id}/pdf`)} target="_blank" rel="noopener"><FileText className="size-3.5" />View loading slip</a> : null}
         {s.status === "HELD" && canRelease ? (
           <>
             <Button size="sm" variant="primary" onClick={() => setOpen("release")}>Release</Button>

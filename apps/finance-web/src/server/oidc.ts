@@ -7,11 +7,32 @@ import { type Session, store } from "./session";
 
 let configPromise: Promise<client.Configuration> | null = null;
 
+/**
+ * This server's own requests to Keycloak. Served through a tunnel (OIDC_INTERNAL_URL set), the issuer is the
+ * tunnel's address, so requests for it go to Keycloak on the internal address instead, saying which address
+ * they act for (Keycloak trusts the forwarded headers), and the issuer, endpoints and tokens stay the tunnel's.
+ */
+function internalFetch(url: string, options: client.CustomFetchOptions): Promise<Response> {
+  const target = new URL(url);
+  const visible = new URL(env.issuer);
+  if (!env.oidcInternalUrl || target.origin !== visible.origin) return fetch(url, options as RequestInit);
+  const internal = new URL(env.oidcInternalUrl);
+  target.protocol = internal.protocol;
+  target.host = internal.host;
+  const headers = new Headers(options.headers as HeadersInit);
+  headers.set("x-forwarded-host", visible.host);
+  headers.set("x-forwarded-proto", visible.protocol.replace(":", ""));
+  return fetch(target.href, { ...(options as RequestInit), headers });
+}
+
 /** Keycloak's discovery document, fetched once. */
 export function oidc(): Promise<client.Configuration> {
+  const insecure = env.issuer.startsWith("http://") || !!env.oidcInternalUrl?.startsWith("http://");
   configPromise ??= client
-    .discovery(new URL(env.issuer), env.clientId, env.clientSecret, undefined,
-      env.issuer.startsWith("http://") ? { execute: [client.allowInsecureRequests] } : undefined)
+    .discovery(new URL(env.issuer), env.clientId, env.clientSecret, undefined, {
+      ...(insecure ? { execute: [client.allowInsecureRequests] } : {}),
+      ...(env.oidcInternalUrl ? { [client.customFetch]: internalFetch } : {}),
+    })
     .catch((e) => {
       configPromise = null;
       throw e;

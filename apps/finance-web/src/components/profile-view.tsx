@@ -12,6 +12,7 @@ import { NAV } from "@/components/shell/nav";
 import { canAccessPage } from "@/lib/access";
 import { useApi } from "@/lib/api";
 import { useMe } from "@/lib/me";
+import { financePath } from "@/lib/paths";
 
 /** What each realm role is for, in the words people use at the plant. */
 const ROLES: Record<string, { label: string; purpose: string }> = {
@@ -54,7 +55,7 @@ export function ProfileView({ signedInAt, sessionEndsAt, accountUrl, portal = fa
   const initials = (me.name ?? me.username ?? "?").split(/\s+/).map((p) => p[0]).slice(0, 2).join("").toUpperCase();
   const strong = Number(me.acr ?? 0) >= 2;
   const groups = portal ? [] : NAV.map((g) => ({ ...g, items: g.items.filter((i) => canAccessPage(me, i.href)) })).filter((g) => g.items.length);
-  const go = (action: Action) => `/api/auth/login?action=${action}&returnTo=${encodeURIComponent(pathname)}`;
+  const go = (action: Action) => `${financePath("/api/auth/login")}?action=${action}&returnTo=${encodeURIComponent(pathname)}`;
 
   // Back from Keycloak: say what happened, then tidy the address.
   React.useEffect(() => {
@@ -154,7 +155,7 @@ export function ProfileView({ signedInAt, sessionEndsAt, accountUrl, portal = fa
               <p className="flex justify-between gap-3"><span className="text-muted">Signed in</span><span className="font-medium text-fg">{dateTime(new Date(signedInAt))}</span></p>
               <p className="flex justify-between gap-3"><span className="text-muted">Ends by</span><span className="font-medium text-fg">{time(new Date(sessionEndsAt))}</span></p>
               <p className="text-[12.5px] text-muted">For security you are signed out after 30 minutes without activity.</p>
-              <Button className="justify-self-start" size="sm" onClick={() => (window.location.href = "/api/auth/logout")}><LogOut />Sign out</Button>
+              <Button className="justify-self-start" size="sm" onClick={() => (window.location.href = financePath("/api/auth/logout"))}><LogOut />Sign out</Button>
             </div>
           </Card>
           <Card>

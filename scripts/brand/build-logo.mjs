@@ -9,7 +9,6 @@
  *   apps/finance-web/public/brand/golden-cement-logo.webp         the full logo, transparent
  *   apps/finance-web/public/brand/golden-cement-emblem.webp       the eagle alone, for small spaces
  *   apps/finance-web/src/app/icon.png, apple-icon.png             browser tab and home-screen icons
- *   apps/finance-web/public/operations/assets/golden-cement-emblem.webp and the Keycloak copies
  *   infra/keycloak/themes/pms/login/resources/img/                sign-in logo and favicon
  *   apps/finance-api/src/main/resources/brand/golden-cement-logo.png   printed at the top of every PDF
  */
@@ -62,8 +61,6 @@ async function badge(px, { ring = true, square = false } = {}) {
 const writes = [
   ["apps/finance-web/public/brand/golden-cement-logo.webp", sharp(logo).webp({ quality: 90, alphaQuality: 100 })],
   ["apps/finance-web/public/brand/golden-cement-emblem.webp", sharp(emblem).webp({ quality: 90, alphaQuality: 100 })],
-  ["apps/finance-web/public/operations/assets/golden-cement-emblem.webp", sharp(emblem).resize(240).webp({ quality: 88, alphaQuality: 100 })],
-  ["infra/keycloak/themes/pms/login/resources/operations/assets/golden-cement-emblem.webp", sharp(emblem).resize(240).webp({ quality: 88, alphaQuality: 100 })],
   ["infra/keycloak/themes/pms/login/resources/img/golden-cement-logo.webp", sharp(logo).webp({ quality: 90, alphaQuality: 100 })],
   ["infra/keycloak/themes/pms/login/resources/img/favicon.png", sharp(await badge(128))],
   ["apps/finance-web/src/app/icon.png", sharp(await badge(256))],

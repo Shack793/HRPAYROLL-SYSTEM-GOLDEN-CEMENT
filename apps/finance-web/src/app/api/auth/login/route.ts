@@ -4,6 +4,7 @@ import { ACCOUNT_ACTIONS, type AccountAction, oidc, redirectUri, sealTransaction
 import { clientIp } from "@/server/client-ip";
 import { env } from "@/server/env";
 import { rateLimit, tooMany } from "@/server/rate-limit";
+import { FINANCE_BASE_PATH } from "@/lib/paths";
 
 /**
  * Starts sign-in: Authorization Code with PKCE. The verifier, state and nonce travel in an encrypted cookie.
@@ -11,6 +12,7 @@ import { rateLimit, tooMany } from "@/server/rate-limit";
  * for the signed-in user, so passwords and second factors are only ever entered on Keycloak's pages.
  * ?prompt=login asks for the password and a second factor again (step-up before an approval);
  * ?mfa=1 asks only for the second factor, on top of the current sign-in (staff when MFA is required).
+ * ?retry=1 signs in again after a failed sign-in: it shows the sign-in form, so a repeating failure cannot loop.
  * Limited to 60 starts a minute per address.
  */
 export async function GET(request: NextRequest) {
@@ -28,10 +30,10 @@ export async function GET(request: NextRequest) {
     configuration = await oidc();
   } catch {
     console.error("Sign-in discovery is unavailable; check the authentication service.");
-    const retry = new URL("/signed-out", env.appUrl);
-    retry.searchParams.set("error", "auth-unavailable");
-    retry.searchParams.set("returnTo", returnTo);
-    return NextResponse.redirect(retry);
+    const unavailable = new URL(`${env.appUrl}/unavailable`);
+    unavailable.searchParams.set("reason", "auth");
+    unavailable.searchParams.set("returnTo", returnTo);
+    return NextResponse.redirect(unavailable);
   }
   const url = client.buildAuthorizationUrl(configuration, {
     redirect_uri: redirectUri(),
@@ -41,16 +43,19 @@ export async function GET(request: NextRequest) {
     state,
     nonce,
     ...(prompt === "login" && !action ? { prompt: "login", acr_values: "2" } : {}),
+    ...(request.nextUrl.searchParams.get("retry") === "1" && prompt !== "login" && !action ? { prompt: "login" } : {}),
     ...(request.nextUrl.searchParams.get("mfa") === "1" && prompt !== "login" && !action ? { acr_values: "2" } : {}),
     ...(action ? { kc_action: action } : {}),
   });
   const res = NextResponse.redirect(url);
   res.cookies.set("pms_auth", await sealTransaction({ verifier, state, nonce, returnTo, action }), {
-    httpOnly: true, secure: env.secureCookies, sameSite: "lax", path: "/api/auth", maxAge: 600,
+    httpOnly: true, secure: env.secureCookies, sameSite: "lax", path: `${FINANCE_BASE_PATH}/api/auth`, maxAge: 600,
   });
   return res;
 }
 
 function safeReturn(v: string | null): string {
-  return v && v.startsWith("/") && !v.startsWith("//") ? v : "/";
+  if (!v || !v.startsWith("/") || v.startsWith("//")) return "/";
+  if (v === FINANCE_BASE_PATH) return "/";
+  return v.startsWith(`${FINANCE_BASE_PATH}/`) ? v.slice(FINANCE_BASE_PATH.length) : v;
 }

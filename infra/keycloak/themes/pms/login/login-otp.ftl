@@ -1,6 +1,5 @@
 <#--
-  The six-digit code. Six boxes that advance as you type, take a pasted code and submit on the last
-  digit; they write into the single "otp" field Keycloak reads, which also works without JavaScript.
+  The six-digit code: one plain input, which is the "otp" field Keycloak reads.
 -->
 <#import "template.ftl" as layout>
 <@layout.registrationLayout displayMessage=!messagesPerField.existsError('totp'); section>
@@ -25,15 +24,9 @@
     </#if>
 
     <div class="pms-field">
-      <label for="otp">${msg("loginOtpOneTime")}</label>
-      <div class="pms-otp" data-pms-otp="otp" role="group" aria-label="${msg('loginOtpOneTime')}" hidden>
-        <#list 1..6 as i>
-          <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="${msg('pmsOtpDigit', i)}"
-                 autocomplete="${(i == 1)?then('one-time-code', 'off')}" <#if messagesPerField.existsError('totp')>aria-invalid="true"</#if>>
-        </#list>
-      </div>
-      <div class="pms-box" data-pms-otp-fallback>
-        <input id="otp" name="otp" type="text" inputmode="numeric" autocomplete="one-time-code" autofocus maxlength="6"
+      <label class="pms-sr" for="otp">${msg("loginOtpOneTime")}</label>
+      <div class="pms-box">
+        <input id="otp" name="otp" type="text" inputmode="numeric" autocomplete="one-time-code" autofocus maxlength="6" placeholder="${msg('loginOtpOneTime')}"
                <#if messagesPerField.existsError('totp')>aria-invalid="true" aria-describedby="input-error-otp"</#if>>
       </div>
       <#if messagesPerField.existsError('totp')>

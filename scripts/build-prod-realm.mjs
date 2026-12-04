@@ -21,6 +21,7 @@ const DEV = join(ROOT, "infra/keycloak/realm-pms.json");
 const PROD = join(ROOT, "infra/keycloak/realm-pms.prod.json");
 
 const SECRETS = {
+  "hr-web": "HR_WEB_CLIENT_SECRET",
   "finance-web": "FINANCE_WEB_CLIENT_SECRET",
   "finance-admin": "FINANCE_ADMIN_CLIENT_SECRET",
   "finance-api": "FINANCE_API_CLIENT_SECRET",
@@ -40,14 +41,26 @@ function build() {
   for (const c of realm.clients) {
     if (c.secret !== undefined) c.secret = `\${${SECRETS[c.clientId] ?? `${c.clientId.toUpperCase().replace(/-/g, "_")}_SECRET`}}`;
     c.directAccessGrantsEnabled = false;
-    if (c.clientId === "finance-web") {
+    if (c.clientId === "hr-web") {
       c.rootUrl = "${APP_URL}";
-      c.redirectUris = ["${APP_URL}/api/auth/callback"];
+      c.baseUrl = "/hr";
+      c.redirectUris = ["${APP_URL}/hr/sso/keycloak/callback"];
       c.webOrigins = ["${APP_URL}"];
       c.attributes = {
         ...c.attributes,
-        "post.logout.redirect.uris": "${APP_URL}/signed-out",
-        "backchannel.logout.url": "${APP_URL}/api/auth/backchannel-logout",
+        "post.logout.redirect.uris": "${APP_URL}/##${APP_URL}##${APP_URL}/hr/*",
+        "backchannel.logout.url": "${APP_URL}/hr/sso/keycloak/backchannel-logout",
+      };
+    }
+    if (c.clientId === "finance-web") {
+      c.rootUrl = "${APP_URL}";
+      c.baseUrl = "/finance";
+      c.redirectUris = ["${APP_URL}/finance/api/auth/callback"];
+      c.webOrigins = ["${APP_URL}"];
+      c.attributes = {
+        ...c.attributes,
+        "post.logout.redirect.uris": "${APP_URL}/",
+        "backchannel.logout.url": "${APP_URL}/finance/api/auth/backchannel-logout",
       };
     }
   }

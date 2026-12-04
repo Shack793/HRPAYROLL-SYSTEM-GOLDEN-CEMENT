@@ -354,8 +354,32 @@
         "description": "Operations viewer: reads plant operations, changes nothing"
       },
       {
+        "name": "weighbridge_supervisor",
+        "description": "Review site weighing exceptions and approve receipt adjustments"
+      },
+      {
+        "name": "warehouse_officer",
+        "description": "Confirm material offloads through the site API"
+      },
+      {
         "name": "gate_officer",
-        "description": "Gate officer: lets trucks in (cement trucks on their loading slip) and out once dispatched and their documents checked"
+        "description": "Record checked cement gate exits through the site API"
+      },
+      {
+        "name": "hr_admin",
+        "description": "HR administrator: runs HR & Payroll (employees, payroll, leave and HR settings)"
+      },
+      {
+        "name": "hr_officer",
+        "description": "HR officer: keeps employee records, attendance and leave, and prepares payroll"
+      },
+      {
+        "name": "hr_manager",
+        "description": "HR manager: manages a team in HR & Payroll (their leave, attendance and performance)"
+      },
+      {
+        "name": "employee",
+        "description": "Employee: their own payslips, leave and attendance in HR & Payroll"
       }
     ],
     "client": {
@@ -389,6 +413,44 @@
   },
   "clients": [
     {
+      "clientId": "hr-web",
+      "name": "Golden Cement HR & Payroll",
+      "description": "Laravel HR application; identities must be explicitly linked to existing HR users",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${HR_WEB_CLIENT_SECRET}",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "rootUrl": "${APP_URL}",
+      "baseUrl": "/hr",
+      "redirectUris": [
+        "${APP_URL}/hr/sso/keycloak/callback"
+      ],
+      "webOrigins": [
+        "${APP_URL}"
+      ],
+      "protocol": "openid-connect",
+      "fullScopeAllowed": false,
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "${APP_URL}/##${APP_URL}##${APP_URL}/hr/*",
+        "backchannel.logout.url": "${APP_URL}/hr/sso/keycloak/backchannel-logout",
+        "backchannel.logout.session.required": "true",
+        "backchannel.logout.revoke.offline.tokens": "false"
+      },
+      "defaultClientScopes": [
+        "profile",
+        "email",
+        "roles",
+        "web-origins",
+        "acr",
+        "basic"
+      ]
+    },
+    {
       "clientId": "finance-web",
       "name": "Finance & Billing web app",
       "description": "Next.js back office and BFF (holds tokens server-side)",
@@ -401,9 +463,9 @@
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": false,
       "rootUrl": "${APP_URL}",
-      "baseUrl": "/",
+      "baseUrl": "/finance",
       "redirectUris": [
-        "${APP_URL}/api/auth/callback"
+        "${APP_URL}/finance/api/auth/callback"
       ],
       "webOrigins": [
         "${APP_URL}"
@@ -413,8 +475,8 @@
       "fullScopeAllowed": false,
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "${APP_URL}/signed-out",
-        "backchannel.logout.url": "${APP_URL}/api/auth/backchannel-logout",
+        "post.logout.redirect.uris": "${APP_URL}/",
+        "backchannel.logout.url": "${APP_URL}/finance/api/auth/backchannel-logout",
         "backchannel.logout.session.required": "true",
         "backchannel.logout.revoke.offline.tokens": "false",
         "use.refresh.tokens": "true",
@@ -736,7 +798,7 @@
       "serviceAccountClientId": "weighbridge-service",
       "clientRoles": {
         "finance-api": [
-          "inventory.write",
+          "billable-events.write",
           "read"
         ]
       },
@@ -780,7 +842,38 @@
         "finished_goods_officer",
         "operations_supervisor",
         "operations_viewer",
+        "hr_admin",
+        "hr_officer",
+        "hr_manager",
+        "employee",
         "gate_officer"
+      ]
+    },
+    {
+      "client": "hr-web",
+      "roles": [
+        "finance_officer",
+        "cashier",
+        "credit_controller",
+        "finance_supervisor",
+        "finance_manager",
+        "auditor",
+        "executive",
+        "customer",
+        "system_admin",
+        "distributor",
+        "sales_manager",
+        "sales_officer",
+        "appointment_officer",
+        "weighbridge_operator",
+        "raw_material_officer",
+        "finished_goods_officer",
+        "operations_supervisor",
+        "operations_viewer",
+        "hr_admin",
+        "hr_officer",
+        "hr_manager",
+        "employee"
       ]
     }
   ],

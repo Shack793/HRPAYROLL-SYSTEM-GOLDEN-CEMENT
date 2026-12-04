@@ -26,13 +26,13 @@ describe("role-scoped workspace access", () => {
     expect(canAccessPage(auditor, "/settings")).toBe(false);
     expect(homeFor(viewer(["PORTAL_SELF"]))).toBe("/portal");
     expect(canAccessPage(viewer(["PORTAL_SELF"]), "/customers")).toBe(false);
-    expect(homeFor(viewer([]))).toBe("/signed-out?error=no-access");
+    expect(homeFor(viewer([]))).toBe("/unavailable?reason=no-access");
   });
   it("lets every staff member and customer open their own profile without making it a landing page", () => {
     expect(canAccessPage(viewer(["FINANCE_VIEW", "RECEIPTS_RECORD"]), "/profile?account=success")).toBe(true);
     expect(canAccessPage(viewer(["PORTAL_SELF"]), "/portal/profile")).toBe(true);
     expect(canAccessPage(viewer(["PORTAL_SELF"]), "/profile")).toBe(false);
-    expect(homeFor(viewer(["FINANCE_VIEW"]))).toBe("/signed-out?error=no-access");
+    expect(homeFor(viewer(["FINANCE_VIEW"]))).toBe("/unavailable?reason=no-access");
   });
   it("gives each plant role only its own stage of the line, and keeps it out of finance", () => {
     const PLANT = ["/plant", "/plant/dashboard", "/plant/approvals", "/plant/appointments", "/plant/gate", "/plant/weighbridge", "/plant/manual-entry",

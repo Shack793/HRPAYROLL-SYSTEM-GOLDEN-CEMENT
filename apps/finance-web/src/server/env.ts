@@ -24,11 +24,17 @@ function required(name: string, fallback?: string): string {
 
 const sessionSecret = required("SESSION_SECRET", "development-only-secret-change-me-please-32");
 if (strict && sessionSecret.length < 32) throw new Error("SESSION_SECRET must be at least 32 characters in production");
+const appUrl = required("APP_URL", "http://localhost:3000/finance").replace(/\/$/, "");
+const moduleChooserUrl = value("MODULE_CHOOSER_URL")
+  ?? (strict ? `${new URL(appUrl).origin}/` : "http://localhost:8000/");
 
 export const env = {
-  appUrl: required("APP_URL", "http://localhost:3000").replace(/\/$/, ""),
+  appUrl,
+  moduleChooserUrl: new URL(moduleChooserUrl).toString(),
   apiUrl: required("FINANCE_API_URL", "http://localhost:8080").replace(/\/$/, ""),
   issuer: required("OIDC_ISSUER", "http://localhost:8180/realms/pms"),
+  // Where this server reaches Keycloak when browsers use another address, the one in OIDC_ISSUER (a tunnel).
+  oidcInternalUrl: value("OIDC_INTERNAL_URL")?.replace(/\/$/, ""),
   clientId: required("OIDC_CLIENT_ID", "finance-web"),
   clientSecret: required("OIDC_CLIENT_SECRET", "finance-web-dev-secret"),
   sessionSecret,

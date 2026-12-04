@@ -19,15 +19,15 @@
         data-username="${who}">
     <input type="text" name="username" value="${who}" autocomplete="username" hidden readonly tabindex="-1" aria-hidden="true">
     <div class="pms-field">
-      <label for="password-new">${msg("passwordNew")}</label>
+      <label class="pms-sr" for="password-new">${msg("passwordNew")}</label>
       <div class="pms-box">
-        <input id="password-new" name="password-new" type="password" autocomplete="new-password" autofocus required
+        <input id="password-new" name="password-new" type="password" placeholder="${msg('passwordNew')}" autocomplete="new-password" autofocus required
                aria-describedby="pms-rules<#if messagesPerField.existsError('password')> input-error-password</#if>"
                <#if messagesPerField.existsError('password')>aria-invalid="true"</#if>>
         <button type="button" class="pms-eye" data-pms-toggle="password-new password-confirm" aria-controls="password-new" aria-pressed="false"
                 aria-label="${msg('showPassword')}" data-label-show="${msg('showPassword')}" data-label-hide="${msg('hidePassword')}">
-          <svg class="pms-eye-show" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
-          <svg class="pms-eye-hide" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6A17 17 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/></svg>
+          <svg class="pms-eye-show" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+          <svg class="pms-eye-hide" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6A17 17 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/></svg>
         </button>
       </div>
       <p class="pms-caps" data-pms-caps="password-new" role="status" hidden>${msg("pmsCapsLock")}</p>
@@ -47,9 +47,9 @@
     </div>
 
     <div class="pms-field">
-      <label for="password-confirm">${msg("passwordConfirm")}</label>
+      <label class="pms-sr" for="password-confirm">${msg("passwordConfirm")}</label>
       <div class="pms-box">
-        <input id="password-confirm" name="password-confirm" type="password" autocomplete="new-password" required
+        <input id="password-confirm" name="password-confirm" type="password" placeholder="${msg('passwordConfirm')}" autocomplete="new-password" required
                aria-describedby="pms-match<#if messagesPerField.existsError('password-confirm')> input-error-password-confirm</#if>"
                <#if messagesPerField.existsError('password-confirm')>aria-invalid="true"</#if>>
       </div>

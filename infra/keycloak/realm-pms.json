@@ -352,8 +352,32 @@
         "description": "Operations viewer: reads plant operations, changes nothing"
       },
       {
+        "name": "weighbridge_supervisor",
+        "description": "Review site weighing exceptions and approve receipt adjustments"
+      },
+      {
+        "name": "warehouse_officer",
+        "description": "Confirm material offloads through the site API"
+      },
+      {
         "name": "gate_officer",
-        "description": "Gate officer: lets trucks in (cement trucks on their loading slip) and out once dispatched and their documents checked"
+        "description": "Record checked cement gate exits through the site API"
+      },
+      {
+        "name": "hr_admin",
+        "description": "HR administrator: runs HR & Payroll (employees, payroll, leave and HR settings)"
+      },
+      {
+        "name": "hr_officer",
+        "description": "HR officer: keeps employee records, attendance and leave, and prepares payroll"
+      },
+      {
+        "name": "hr_manager",
+        "description": "HR manager: manages a team in HR & Payroll (their leave, attendance and performance)"
+      },
+      {
+        "name": "employee",
+        "description": "Employee: their own payslips, leave and attendance in HR & Payroll"
       }
     ],
     "client": {
@@ -387,6 +411,48 @@
   },
   "clients": [
     {
+      "clientId": "hr-web",
+      "name": "Golden Cement HR & Payroll",
+      "description": "Laravel HR application; identities must be explicitly linked to existing HR users",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "hr-web-dev-secret",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "rootUrl": "http://localhost:8000",
+      "baseUrl": "/hr",
+      "redirectUris": [
+        "http://localhost:8000/hr/sso/keycloak/callback",
+        "http://localhost:8010/hr/sso/keycloak/callback",
+        "https://goldencementhrpayroll.jesghana.com/hr/sso/keycloak/callback"
+      ],
+      "webOrigins": [
+        "http://localhost:8000",
+        "http://localhost:8010",
+        "https://goldencementhrpayroll.jesghana.com"
+      ],
+      "protocol": "openid-connect",
+      "fullScopeAllowed": false,
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:8000/##http://localhost:8000##http://127.0.0.1:8000/##http://127.0.0.1:8000##http://localhost:8010/##http://localhost:8010##http://127.0.0.1:8010/##http://127.0.0.1:8010##https://goldencementhrpayroll.jesghana.com/##https://goldencementhrpayroll.jesghana.com",
+        "backchannel.logout.url": "http://localhost:8000/hr/sso/keycloak/backchannel-logout",
+        "backchannel.logout.session.required": "true",
+        "backchannel.logout.revoke.offline.tokens": "false"
+      },
+      "defaultClientScopes": [
+        "profile",
+        "email",
+        "roles",
+        "web-origins",
+        "acr",
+        "basic"
+      ]
+    },
+    {
       "clientId": "finance-web",
       "name": "Finance & Billing web app",
       "description": "Next.js back office and BFF (holds tokens server-side)",
@@ -399,20 +465,24 @@
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": false,
       "rootUrl": "http://localhost:3000",
-      "baseUrl": "/",
+      "baseUrl": "/finance",
       "redirectUris": [
-        "http://localhost:3000/api/auth/callback"
+        "http://localhost:3000/finance/api/auth/callback",
+        "http://localhost:3100/finance/api/auth/callback",
+        "https://goldencementhrpayroll.jesghana.com/finance/api/auth/callback"
       ],
       "webOrigins": [
-        "http://localhost:3000"
+        "http://localhost:3000",
+        "http://localhost:3100",
+        "https://goldencementhrpayroll.jesghana.com"
       ],
       "frontchannelLogout": false,
       "protocol": "openid-connect",
       "fullScopeAllowed": false,
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "http://localhost:3000/*",
-        "backchannel.logout.url": "http://localhost:3000/api/auth/backchannel-logout",
+        "post.logout.redirect.uris": "http://localhost:8000/##http://localhost:8010/##http://127.0.0.1:8000/##http://127.0.0.1:8010/##https://goldencementhrpayroll.jesghana.com/",
+        "backchannel.logout.url": "http://localhost:3000/finance/api/auth/backchannel-logout",
         "backchannel.logout.session.required": "true",
         "backchannel.logout.revoke.offline.tokens": "false",
         "use.refresh.tokens": "true",
@@ -990,26 +1060,6 @@
       ]
     },
     {
-      "id": "5b8e2f40-9c1d-4a7e-b3f6-2d9a7c4e8f15",
-      "username": "gate",
-      "email": "gate@pms.local",
-      "emailVerified": true,
-      "firstName": "Kofi",
-      "lastName": "Boakye",
-      "enabled": true,
-      "credentials": [
-        {
-          "type": "password",
-          "value": "Cement@2026!",
-          "temporary": false
-        }
-      ],
-      "realmRoles": [
-        "gate_officer",
-        "default-roles-pms"
-      ]
-    },
-    {
       "id": "7d2c4e81-3a5f-4b9e-8c10-4f6a2b9d1e03",
       "username": "rawmaterials",
       "email": "rawmaterials@pms.local",
@@ -1170,11 +1220,93 @@
       "serviceAccountClientId": "weighbridge-service",
       "clientRoles": {
         "finance-api": [
-          "inventory.write",
+          "billable-events.write",
           "read"
         ]
       },
       "realmRoles": [
+        "default-roles-pms"
+      ]
+    },
+    {
+      "id": "9f1c2b3a-4d5e-4f60-8a71-2b3c4d5e6f70",
+      "username": "employee",
+      "email": "employee@example.com",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Kofi",
+      "lastName": "Antwi",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Cement@2026!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "employee",
+        "default-roles-pms"
+      ]
+    },
+    {
+      "id": "4b1e6d2a-7c3f-4e8a-9d10-5a6b7c8d9e01",
+      "username": "hradmin",
+      "email": "hradmin@pms.local",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Efua",
+      "lastName": "Darko",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Cement@2026!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "hr_admin",
+        "employee",
+        "default-roles-pms"
+      ]
+    },
+    {
+      "id": "6d2f8a1c-3b4e-4c5d-8e9f-0a1b2c3d4e5f",
+      "username": "hrofficer",
+      "email": "hrofficer@pms.local",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Abena",
+      "lastName": "Owusu",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Cement@2026!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "hr_officer",
+        "employee",
+        "default-roles-pms"
+      ]
+    },
+    {
+      "id": "5b8e2f40-9c1d-4a7e-b3f6-2d9a7c4e8f15",
+      "username": "gate",
+      "email": "gate@pms.local",
+      "emailVerified": true,
+      "firstName": "Kofi",
+      "lastName": "Boakye",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Cement@2026!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "gate_officer",
         "default-roles-pms"
       ]
     }
@@ -1214,7 +1346,38 @@
         "finished_goods_officer",
         "operations_supervisor",
         "operations_viewer",
+        "hr_admin",
+        "hr_officer",
+        "hr_manager",
+        "employee",
         "gate_officer"
+      ]
+    },
+    {
+      "client": "hr-web",
+      "roles": [
+        "finance_officer",
+        "cashier",
+        "credit_controller",
+        "finance_supervisor",
+        "finance_manager",
+        "auditor",
+        "executive",
+        "customer",
+        "system_admin",
+        "distributor",
+        "sales_manager",
+        "sales_officer",
+        "appointment_officer",
+        "weighbridge_operator",
+        "raw_material_officer",
+        "finished_goods_officer",
+        "operations_supervisor",
+        "operations_viewer",
+        "hr_admin",
+        "hr_officer",
+        "hr_manager",
+        "employee"
       ]
     },
     {
@@ -1238,6 +1401,10 @@
         "finished_goods_officer",
         "operations_supervisor",
         "operations_viewer",
+        "hr_admin",
+        "hr_officer",
+        "hr_manager",
+        "employee",
         "gate_officer"
       ]
     }

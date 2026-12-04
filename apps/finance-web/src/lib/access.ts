@@ -106,5 +106,5 @@ export function homeFor(me: Viewer): string {
   const plant = PLANT_HOME.find(([role, path]) => me.roles?.includes(role) && canAccessPage(me, path));
   if (plant) return plant[1];
   const preferred = ["/", "/receivables/receipts", "/reports", "/settings", ...Object.keys(PAGE_ACCESS)].filter((path) => !PERSONAL_PAGES.includes(path));
-  return preferred.find(path => canAccessPage(me, path)) ?? "/signed-out?error=no-access";
+  return preferred.find(path => canAccessPage(me, path)) ?? "/unavailable?reason=no-access";
 }

@@ -67,7 +67,11 @@ public enum Permission {
     /** Approve plant exceptions; never one's own request. */
     OPERATIONS_APPROVE,
     /** The gate: let trucks in (a cement truck on its loading slip) and out once their documents are checked. */
-    GATE_RECORD;
+    GATE_RECORD,
+    WEIGHBRIDGE_VIEW,
+    WEIGHBRIDGE_APPROVE,
+    WAREHOUSE_RECEIVE,
+    WEIGHBRIDGE_GATE;
 
     public String authority() {
         return "PERM_" + name();

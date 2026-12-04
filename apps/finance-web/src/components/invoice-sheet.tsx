@@ -12,6 +12,7 @@ import { useRouter } from "next/navigation";
 import * as React from "react";
 import { api, useAction, useApi } from "@/lib/api";
 import { useCan } from "@/lib/me";
+import { financePath } from "@/lib/paths";
 import { Facts, MiniTable, MoneyInput, Section } from "./toolbar";
 import { ReceiptDialog } from "./receipt-dialog";
 
@@ -48,7 +49,7 @@ export function InvoiceSheet({ id, onClose }: { id: string | null; onClose: () =
     success: "PDF created", invalidate: ["/api/v1/billing/invoices"],
   });
 
-  const open = (docId: string, download = false) => window.open(`/api/bff/api/v1/documents/${docId}/pdf${download ? "?download=true" : ""}`, "_blank", "noopener");
+  const open = (docId: string, download = false) => window.open(financePath(`/api/bff/api/v1/documents/${docId}/pdf${download ? "?download=true" : ""}`), "_blank", "noopener");
   const isOpen = inv && (inv.status === "ISSUED" || inv.status === "PART_PAID");
 
   return (

@@ -2,32 +2,34 @@
 
 import type { Me } from "@pms/api-client";
 import { cn, CommandPalette, type CommandItem, Kbd, LiveDot, Menu, Tooltip, compactMoney } from "@pms/ui";
-import { X, ClipboardList, FileText, LayoutDashboard, LogOut, Moon, PackagePlus, PanelLeft, Plus, Receipt, Search, Sun, Truck, UserRound, Users } from "lucide-react";
+import { X, ClipboardList, FileText, LayoutDashboard, LogOut, Moon, PackagePlus, PanelLeft, Plus, Receipt, Search, Sun, Truck, UserRound, Users, UsersRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
 import { Dialog as NavigationDialog } from "radix-ui";
 import { BrandLockup, Emblem } from "@/components/brand";
+import { HR_ROLES } from "@/lib/modules";
 import { useTheme } from "@/components/providers";
 import { api, useApi } from "@/lib/api";
 import { LiveProvider, useLive } from "@/lib/live";
 import { MeProvider } from "@/lib/me";
 import { canAccessPage, hasAnyPermission } from "@/lib/access";
+import { financePath } from "@/lib/paths";
 import { IdleGuard } from "./idle-guard";
 import { NAV, type NavGroup } from "./nav";
 import { PortalTools, PortalMobileNav } from "@/components/portal/tools";
 
-export function AppShell({ me, children, portal = false }: { me: Me; children: React.ReactNode; portal?: boolean }) {
+export function AppShell({ me, children, portal = false, hrUrl }: { me: Me; children: React.ReactNode; portal?: boolean; hrUrl?: string }) {
   return (
     <MeProvider me={me}>
       {portal ? <Shell me={me} portal>{children}</Shell>
-        : (me.permissions ?? []).includes("FINANCE_VIEW") ? <LiveProvider><Shell me={me}>{children}</Shell></LiveProvider>
-        : <Shell me={me}>{children}</Shell>}
+        : (me.permissions ?? []).includes("FINANCE_VIEW") ? <LiveProvider><Shell me={me} hrUrl={hrUrl}>{children}</Shell></LiveProvider>
+        : <Shell me={me} hrUrl={hrUrl}>{children}</Shell>}
     </MeProvider>
   );
 }
 
-function Shell({ me, children, portal = false }: { me: Me; children: React.ReactNode; portal?: boolean }) {
+function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: React.ReactNode; portal?: boolean; hrUrl?: string }) {
   const pathname = usePathname();
   const router = useRouter();
   const params = useSearchParams();
@@ -111,6 +113,7 @@ function Shell({ me, children, portal = false }: { me: Me; children: React.React
 
   const commandItems: CommandItem[] = [
     ...groups.flatMap((g) => g.items.map((i) => ({ id: `nav:${i.href}`, group: "Go to", label: i.label, hint: g.label, icon: i.icon, onSelect: () => router.push(i.href) }))),
+    ...(hrUrl ? [{ id: "mod:hr", group: "Go to", label: "HR & Payroll", hint: "HR & Payroll", icon: <UsersRound />, onSelect: () => window.location.assign(hrUrl) }] : []),
     ...(perms.has("RECEIPTS_RECORD") ? [{ id: "act:receipt", group: "Actions", label: "Record a receipt", icon: <Receipt />, keywords: ["payment", "cash", "momo"], onSelect: () => router.push("/receivables/receipts?new=1") }] : []),
     ...(perms.has("BILLING_RUN") ? [{ id: "act:run", group: "Actions", label: "Start a billing run", icon: <Plus />, keywords: ["invoice"], onSelect: () => router.push("/billing/runs?new=1") }] : []),
     ...(perms.has("CUSTOMERS_EDIT") ? [{ id: "act:customer", group: "Actions", label: "Add a distributor account", icon: <Users />, onSelect: () => router.push("/customers?new=1") }] : []),
@@ -140,6 +143,23 @@ function Shell({ me, children, portal = false }: { me: Me; children: React.React
 
   const renderNav = (compact: boolean) => (
     <nav aria-label={portal ? "Distributor navigation" : "Finance navigation"} className="flex flex-1 flex-col gap-5 overflow-y-auto px-3 pb-4 scrollbar-thin">
+      {hrUrl ? (
+        <div className="grid gap-0.5">
+          {!compact ? <p className="px-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-faint">Modules</p> : <div className="mx-2.5 mb-1 h-px bg-border" />}
+          {(() => {
+            // HR & Payroll is served by its own engine on the same host: a full page load, not client navigation.
+            const link = (
+              <a href={hrUrl} aria-label="HR & Payroll"
+                className={cn("group relative flex h-9 items-center gap-3 rounded-lg px-2.5 text-[13.5px] font-medium text-muted transition-colors hover:bg-surface-3/70 hover:text-fg [&_svg]:size-[17px] [&_svg]:shrink-0",
+                  compact && "justify-center px-0")}>
+                <span className="text-faint group-hover:text-muted"><UsersRound /></span>
+                {!compact ? <span className="sidebar-label flex-1 truncate">HR &amp; Payroll</span> : null}
+              </a>
+            );
+            return compact ? <Tooltip content="HR & Payroll" side="right">{link}</Tooltip> : link;
+          })()}
+        </div>
+      ) : null}
       {groups.map((g) => (
         <div key={g.label} className="grid gap-0.5">
           {!compact ? <p className="px-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-faint">{g.label}</p> : <div className="mx-2.5 mb-1 h-px bg-border" />}
@@ -172,7 +192,7 @@ function Shell({ me, children, portal = false }: { me: Me; children: React.React
       <aside id="desktop-sidebar" aria-label="Sidebar" data-collapsed={collapsed}
         className={cn("finance-sidebar desktop-sidebar sticky top-0 z-40 hidden h-dvh shrink-0 flex-col border-r border-border bg-surface-2/60 backdrop-blur lg:flex",
           collapsed ? "w-[76px]" : "w-[252px]")}>
-        <Brand collapsed={collapsed} portal={portal} plant={plant} />
+        <Brand collapsed={collapsed} portal={portal} />
         {renderNav(collapsed)}
         <SidebarFooter me={me} collapsed={collapsed} portal={portal} />
       </aside>
@@ -185,7 +205,7 @@ function Shell({ me, children, portal = false }: { me: Me; children: React.React
             <NavigationDialog.Title className="sr-only">Navigation menu</NavigationDialog.Title>
             <NavigationDialog.Description className="sr-only">{portal ? "Distributor portal navigation" : "Finance workspace navigation"}</NavigationDialog.Description>
             <NavigationDialog.Close className="sidebar-drawer-close" aria-label="Close navigation"><X aria-hidden="true" /></NavigationDialog.Close>
-            <Brand collapsed={false} portal={portal} plant={plant} />
+            <Brand collapsed={false} portal={portal} />
             {renderNav(false)}
             <SidebarFooter me={me} collapsed={false} portal={portal} />
           </NavigationDialog.Content>
@@ -207,7 +227,7 @@ function Shell({ me, children, portal = false }: { me: Me; children: React.React
             {!portal && perms.has("FINANCE_VIEW") ? <LiveStatus /> : null}
             {portal ? <PortalTools /> : null}
             <ThemeButton />
-            <a href="/api/auth/logout"
+            <a href={financePath("/api/auth/logout")}
               className="group inline-flex h-10 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-border bg-surface px-2 text-xs font-semibold text-ink shadow-sm transition-[background-color,border-color,box-shadow,transform] duration-200 hover:border-border-strong hover:bg-surface-3 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:scale-[.97] sm:px-3 sm:text-[13px]">
               <LogOut aria-hidden="true" className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" />
               <span>Sign Out</span>
@@ -224,13 +244,13 @@ function Shell({ me, children, portal = false }: { me: Me; children: React.React
   );
 }
 
-function Brand({ collapsed, portal = false, plant = false }: { collapsed: boolean; portal?: boolean; plant?: boolean }) {
+function Brand({ collapsed, portal = false }: { collapsed: boolean; portal?: boolean }) {
   return (
     <div className={cn("sidebar-brand flex h-[104px] shrink-0 items-center px-5", collapsed && "justify-center px-0")}>
       {collapsed ? (
         <Emblem className="w-11 drop-shadow-[0_6px_14px_rgba(0,0,0,.35)]" title="Golden Cement Ghana Ltd." />
       ) : (
-        <BrandLockup className="sidebar-label" product={portal ? "Distributor portal" : plant ? "Plant operations" : "Finance, Billing & Sales"} />
+        <BrandLockup className="sidebar-label" product={portal ? "Distributor portal" : "Golden Cement"} name={portal ? undefined : "SmartProSys"} />
       )}
     </div>
   );
@@ -239,7 +259,8 @@ function Brand({ collapsed, portal = false, plant = false }: { collapsed: boolea
 function SidebarFooter({ me, collapsed, portal = false }: { me: Me; collapsed: boolean; portal?: boolean }) {
   const router = useRouter();
   const initials = (me.name ?? me.username ?? "?").split(/\s+/).map((p) => p[0]).slice(0, 2).join("").toUpperCase();
-  const role = [...(me.roles ?? [])][0]?.replace(/_/g, " ") ?? "";
+  // Here the finance, sales or plant role describes the person best; HR roles come second.
+  const role = ((me.roles ?? []).find((r) => !HR_ROLES.includes(r)) ?? me.roles?.[0] ?? "").replace(/_/g, " ");
   return (
     <div className="border-t border-border p-3">
       <Menu
@@ -260,7 +281,7 @@ function SidebarFooter({ me, collapsed, portal = false }: { me: Me; collapsed: b
           "separator",
           ...(portal ? [{ label: "Privacy notice", icon: <FileText />, onSelect: () => router.push("/privacy") }] : []),
           { label: "Profile", icon: <UserRound />, onSelect: () => router.push(portal ? "/portal/profile" : "/profile") },
-          { label: "Sign out", icon: <LogOut />, onSelect: () => (window.location.href = "/api/auth/logout") },
+          { label: "Sign out", icon: <LogOut />, onSelect: () => (window.location.href = financePath("/api/auth/logout")) },
         ]}
       />
     </div>

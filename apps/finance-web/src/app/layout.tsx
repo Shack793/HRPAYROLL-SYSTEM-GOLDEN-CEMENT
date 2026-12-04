@@ -1,9 +1,8 @@
 import { GeistMono } from "geist/font/mono";
 import { GeistSans } from "geist/font/sans";
 import type { Metadata, Viewport } from "next";
-import { headers } from "next/headers";
+import { cookies } from "next/headers";
 import { Providers } from "@/components/providers";
-import { ThemeScript } from "@/components/theme-script";
 import { SITE } from "@/lib/site";
 import "./globals.css";
 
@@ -32,17 +31,14 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#f2f4f6" }, { media: "(prefers-color-scheme: dark)", color: "#090d13" }],
+  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#fbf8f1" }, { media: "(prefers-color-scheme: dark)", color: "#12100c" }],
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  // The Content Security Policy only lets scripts with this request's nonce run (see proxy.ts).
-  const nonce = (await headers()).get("x-nonce") ?? undefined;
+  const theme = (await cookies()).get("pms-theme")?.value;
+  const themeClass = theme === "dark" || theme === "light" ? theme : "";
   return (
-    <html lang="en-GH" className={`${GeistSans.variable} ${GeistMono.variable}`} suppressHydrationWarning>
-      <head>
-        <ThemeScript nonce={nonce} />
-      </head>
+    <html lang="en-GH" className={`${GeistSans.variable} ${GeistMono.variable} ${themeClass}`} suppressHydrationWarning>
       <body>
         <Providers>{children}</Providers>
       </body>

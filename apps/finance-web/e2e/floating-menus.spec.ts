@@ -1,7 +1,8 @@
+import { financePath } from "../src/lib/paths";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 async function signIn(page: Page, user: string, target: string) {
-  await page.goto(`/api/auth/login?returnTo=${target}`);
+  await page.goto(financePath(`/api/auth/login?returnTo=${target}`));
   await page.locator("#username").fill(user);
   await page.locator("#password").fill(process.env.E2E_PASSWORD ?? "Cement@2026!");
   await page.locator("#kc-login").click();

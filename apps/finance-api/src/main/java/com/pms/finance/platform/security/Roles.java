@@ -32,13 +32,24 @@ public final class Roles {
     public static final String OPERATIONS_SUPERVISOR = "operations_supervisor";
     /** Plant operations, read only. */
     public static final String OPERATIONS_VIEWER = "operations_viewer";
-    /** Plant operations: lets trucks in and out at the gate. */
+    public static final String WEIGHBRIDGE_SUPERVISOR = "weighbridge_supervisor";
+    public static final String WAREHOUSE_OFFICER = "warehouse_officer";
     public static final String GATE_OFFICER = "gate_officer";
+    /** HR & Payroll: runs HR administration (employees, payroll, leave and HR settings). */
+    public static final String HR_ADMIN = "hr_admin";
+    /** HR & Payroll: keeps employee records, attendance and leave, and prepares payroll. */
+    public static final String HR_OFFICER = "hr_officer";
+    /** HR & Payroll: manages a team (their leave, attendance and performance). */
+    public static final String HR_MANAGER = "hr_manager";
+    /** HR & Payroll: every member of staff (their own payslips, leave and attendance). */
+    public static final String EMPLOYEE = "employee";
     public static final String SYSTEM_ADMIN = "system_admin";
 
     public static final List<String> ALL = List.of(FINANCE_OFFICER, CASHIER, CREDIT_CONTROLLER, FINANCE_SUPERVISOR,
             FINANCE_MANAGER, AUDITOR, EXECUTIVE, SALES_MANAGER, SALES_OFFICER, APPOINTMENT_OFFICER, WEIGHBRIDGE_OPERATOR,
-            RAW_MATERIAL_OFFICER, FINISHED_GOODS_OFFICER, OPERATIONS_SUPERVISOR, OPERATIONS_VIEWER, GATE_OFFICER, DISTRIBUTOR, SYSTEM_ADMIN);
+            RAW_MATERIAL_OFFICER, FINISHED_GOODS_OFFICER, OPERATIONS_SUPERVISOR, OPERATIONS_VIEWER, WEIGHBRIDGE_SUPERVISOR,
+            WAREHOUSE_OFFICER, GATE_OFFICER, HR_ADMIN, HR_OFFICER, HR_MANAGER, EMPLOYEE, DISTRIBUTOR,
+            SYSTEM_ADMIN);
 
     /** A distributor sign-in, under the current or the former role name. */
     public static boolean isDistributor(String role) {

@@ -4292,6 +4292,91 @@
         }
       }
     },
+    "/api/v1/portal/expenses": {
+      "get": {
+        "tags": [
+          "distributor-expenses"
+        ],
+        "operationId": "list_3",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "distributor-expenses"
+        ],
+        "operationId": "create_4",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Expense"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/expenses/{id}/paid": {
+      "post": {
+        "tags": [
+          "distributor-expenses"
+        ],
+        "operationId": "paid",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/portal/claims/{id}/photos": {
       "get": {
         "tags": [
@@ -4919,7 +5004,7 @@
           "Production"
         ],
         "summary": "Production orders; status OPEN lists every one not yet closed or cancelled",
-        "operationId": "list_3",
+        "operationId": "list_4",
         "parameters": [
           {
             "name": "status",
@@ -6954,7 +7039,7 @@
         "tags": [
           "Customers"
         ],
-        "operationId": "create_4",
+        "operationId": "create_5",
         "requestBody": {
           "content": {
             "application/json": {
@@ -6984,7 +7069,7 @@
         "tags": [
           "Distributor portal"
         ],
-        "operationId": "list_4",
+        "operationId": "list_5",
         "parameters": [
           {
             "name": "id",
@@ -7017,7 +7102,7 @@
         "tags": [
           "Distributor portal"
         ],
-        "operationId": "create_5",
+        "operationId": "create_6",
         "parameters": [
           {
             "name": "id",
@@ -7638,7 +7723,7 @@
         "tags": [
           "Budgets"
         ],
-        "operationId": "list_5",
+        "operationId": "list_6",
         "responses": {
           "200": {
             "description": "OK",
@@ -7660,7 +7745,7 @@
         "tags": [
           "Budgets"
         ],
-        "operationId": "create_6",
+        "operationId": "create_7",
         "requestBody": {
           "content": {
             "application/json": {
@@ -9009,7 +9094,7 @@
         "tags": [
           "Prepaid wallets"
         ],
-        "operationId": "list_6",
+        "operationId": "list_7",
         "responses": {
           "200": {
             "description": "OK",
@@ -11250,7 +11335,7 @@
           "Weighbridge"
         ],
         "summary": "Tickets by weighing date. outcome ATTENTION lists tickets that couldn't do their job yet",
-        "operationId": "list_7",
+        "operationId": "list_8",
         "parameters": [
           {
             "name": "q",
@@ -13991,7 +14076,7 @@
         "tags": [
           "Approvals"
         ],
-        "operationId": "list_8",
+        "operationId": "list_9",
         "parameters": [
           {
             "name": "status",
@@ -14183,97 +14268,6 @@
         "responses": {
           "200": {
             "description": "OK"
-          }
-        }
-      }
-    },
-    "/api/v1/portal/expenses": {
-      "get": {
-        "tags": [
-          "distributor-expenses"
-        ],
-        "operationId": "listDistributorExpenses",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "additionalProperties": {
-                      "type": "object"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "distributor-expenses"
-        ],
-        "operationId": "createDistributorExpense",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Expense"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": {
-                    "type": "object"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/portal/expenses/{id}/paid": {
-      "post": {
-        "tags": [
-          "distributor-expenses"
-        ],
-        "operationId": "markDistributorExpensePaid",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": {
-                    "type": "object"
-                  }
-                }
-              }
-            }
           }
         }
       }
@@ -15324,6 +15318,18 @@
           }
         }
       },
+      "LoadedTruck": {
+        "type": "object",
+        "properties": {
+          "slipId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      },
       "Decision": {
         "type": "object",
         "properties": {
@@ -15916,6 +15922,37 @@
           },
           "description": {
             "type": "string"
+          }
+        }
+      },
+      "Expense": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "expenseDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "vehicleReg": {
+            "type": "string"
+          },
+          "paid": {
+            "type": "boolean"
           }
         }
       },
@@ -20990,49 +21027,6 @@
           "total": {
             "type": "integer",
             "format": "int64"
-          }
-        }
-      },
-      "LoadedTruck": {
-        "type": "object",
-        "properties": {
-          "slipId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "note": {
-            "type": "string"
-          }
-        }
-      },
-      "Expense": {
-        "type": "object",
-        "properties": {
-          "category": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          },
-          "expenseDate": {
-            "type": "string",
-            "format": "date"
-          },
-          "dueDate": {
-            "type": "string",
-            "format": "date"
-          },
-          "reference": {
-            "type": "string"
-          },
-          "vehicleReg": {
-            "type": "string"
-          },
-          "amount": {
-            "type": "number"
-          },
-          "paid": {
-            "type": "boolean"
           }
         }
       }

@@ -8,31 +8,6 @@
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
-  /* ---------------------------------------------------------------- the plant scene (wide screens only) */
-  // Loaded only from 1100px, after the form is ready, so tablets and phones never download it. The
-  // frame is sandboxed without allow-same-origin: it can animate but can't reach this page or its cookies.
-  function scene() {
-    const host = $(".pms-scene");
-    const src = document.body.dataset.scene;
-    if (!host || !src) return;
-    const wide = window.matchMedia("(min-width: 1100px)");
-    const mount = () => {
-      if (!wide.matches || $(".operations-frame", host)) return;
-      const frame = document.createElement("iframe");
-      frame.className = "operations-frame";
-      frame.title = "Interactive cement operations illustration";
-      frame.setAttribute("sandbox", "allow-scripts");
-      frame.setAttribute("loading", "lazy");
-      frame.setAttribute("referrerpolicy", "no-referrer");
-      frame.addEventListener("load", () => frame.classList.add("is-ready"), { once: true });
-      frame.src = src;
-      host.append(frame);
-    };
-    const later = window.requestIdleCallback || ((fn) => setTimeout(fn, 150));
-    later(mount);
-    wide.addEventListener("change", mount);
-  }
-
   /* ---------------------------------------------------------------- initials */
   function initials() {
     for (const el of $$("[data-initials]")) {
@@ -89,78 +64,13 @@
           for (const b of $$("button[type=submit]", form)) b.disabled = true;
           if (primary) {
             primary.setAttribute("aria-busy", "true");
-            primary.innerHTML = `<span class="pms-spin" aria-hidden="true"></span><span>${form.dataset.pmsSubmit}</span>`;
+            primary.textContent = form.dataset.pmsSubmit;
           }
         });
       });
     }
     // Coming back with the browser's Back button: make the form usable again.
     window.addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
-  }
-
-  /* ---------------------------------------------------------------- remembered username: "Not you?" */
-  function rememberedUser() {
-    const chip = $("[data-pms-remembered]");
-    if (!chip) return;
-    $("[data-pms-not-you]", chip).addEventListener("click", () => {
-      const field = $("[data-pms-username-field]");
-      const input = $("#username");
-      const remember = $("#rememberMe");
-      chip.remove();
-      field.hidden = false;
-      input.value = "";
-      if (remember) remember.checked = false;
-      $("#password").value = "";
-      input.focus();
-    });
-  }
-
-  /* ---------------------------------------------------------------- six-digit code */
-  function otp() {
-    const group = $("[data-pms-otp]");
-    if (!group) return;
-    const target = document.getElementById(group.dataset.pmsOtp);
-    const fallback = $("[data-pms-otp-fallback]");
-    const boxes = $$("input", group);
-    const form = target.form;
-    group.hidden = false;
-    fallback.hidden = true;
-    target.removeAttribute("autofocus");
-    const sync = () => {
-      target.value = boxes.map((b) => b.value).join("");
-      if (target.value.length === boxes.length && /^\d+$/.test(target.value)) form.requestSubmit();
-    };
-    const fill = (from, digits) => {
-      digits.split("").forEach((d, j) => { if (boxes[from + j]) boxes[from + j].value = d; });
-      boxes[Math.min(from + digits.length, boxes.length - 1)].focus();
-      sync();
-    };
-    boxes.forEach((box, i) => {
-      box.addEventListener("input", () => {
-        const digits = box.value.replace(/\D/g, "");
-        if (digits.length > 1) { fill(i, digits.slice(0, boxes.length - i)); return; }
-        box.value = digits;
-        if (digits && boxes[i + 1]) boxes[i + 1].focus();
-        sync();
-      });
-      box.addEventListener("keydown", (e) => {
-        if (e.key === "Backspace" && !box.value && boxes[i - 1]) { boxes[i - 1].focus(); boxes[i - 1].value = ""; e.preventDefault(); sync(); }
-        else if (e.key === "ArrowLeft" && boxes[i - 1]) { boxes[i - 1].focus(); e.preventDefault(); }
-        else if (e.key === "ArrowRight" && boxes[i + 1]) { boxes[i + 1].focus(); e.preventDefault(); }
-      });
-      box.addEventListener("focus", () => box.select());
-      box.addEventListener("paste", (e) => {
-        const digits = ((e.clipboardData && e.clipboardData.getData("text")) || "").replace(/\D/g, "");
-        if (!digits) return;
-        e.preventDefault();
-        fill(0, digits.slice(0, boxes.length));
-      });
-    });
-    if (boxes.some((b) => b.getAttribute("aria-invalid") === "true")) boxes.forEach((b) => { b.value = ""; });
-    boxes[0].focus();
-    for (const radio of $$("[data-pms-otp-device]")) {
-      radio.addEventListener("change", () => { $("#selectedCredentialId").value = radio.value; });
-    }
   }
 
   /* ---------------------------------------------------------------- new password: rules as you type */
@@ -208,14 +118,32 @@
     again.addEventListener("input", check);
   }
 
+  /* ------------------------------------------------------------ register link */
+  // The link names the app's configured address. Reached through another one (a forwarded port), it should open
+  // the app where the person came from: the return address this sign-in already accepted (redirect_uri, or the
+  // "ru" in client_data on the pages after a first attempt).
+  function registerLink() {
+    const link = $('a.pms-link[href$="/register"]');
+    if (!link) return;
+    const params = new URLSearchParams(location.search);
+    let back = params.get("redirect_uri");
+    if (!back && params.get("client_data")) {
+      try { back = JSON.parse(atob(params.get("client_data").replace(/-/g, "+").replace(/_/g, "/"))).ru; } catch { back = null; }
+    }
+    if (!back) return;
+    try {
+      const configured = new URL(link.href);
+      const origin = new URL(back).origin;
+      if (origin !== configured.origin) link.href = origin + configured.pathname;
+    } catch { /* keep the configured link */ }
+  }
+
   function start() {
-    scene();
+    registerLink();
     initials();
     toggles();
     capsLock();
     submits();
-    rememberedUser();
-    otp();
     passwordRules();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start, { once: true });

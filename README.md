@@ -72,19 +72,19 @@ The Keycloak admin console is at http://localhost:8180/admin (admin / admin, loc
 
 | | |
 |---|---|
-| Finance app | http://localhost:3000 |
-| Weighbridge dashboard | http://localhost:3000/plant/dashboard |
-| Weighbridge tickets | http://localhost:3000/plant/weighbridge |
-| Manual weighbridge entry | http://localhost:3000/plant/manual-entry |
-| Gate | http://localhost:3000/plant/gate |
-| Loading bay | http://localhost:3000/plant/loading |
-| Weighbridge register | http://localhost:3000/plant/register |
-| Customer portal | http://localhost:3000/portal |
+| Finance app | http://localhost:3000/finance |
+| Weighbridge dashboard | http://localhost:3000/finance/plant/dashboard |
+| Weighbridge tickets | http://localhost:3000/finance/plant/weighbridge |
+| Manual weighbridge entry | http://localhost:3000/finance/plant/manual-entry |
+| Gate | http://localhost:3000/finance/plant/gate |
+| Loading bay | http://localhost:3000/finance/plant/loading |
+| Weighbridge register | http://localhost:3000/finance/plant/register |
+| Customer portal | http://localhost:3000/finance/portal |
 | API docs (Swagger UI) | http://localhost:8080/swagger-ui.html |
 | Contracts | [`contracts/openapi.json`](contracts/openapi.json), [`contracts/asyncapi.yaml`](contracts/asyncapi.yaml) |
 | Health | http://localhost:8080/actuator/health |
 | Development mail (Mailpit) | http://localhost:8025 |
-| Privacy notice | http://localhost:3000/privacy |
+| Privacy notice | http://localhost:3000/finance/privacy |
 
 ## What is in the app
 
@@ -196,7 +196,7 @@ Geist and Geist Mono fonts (used in the app and embedded in PDFs) are under the 
 
 ### Executive cockpit
 
-Open `/executive` for the Chairman's overview, a calculated briefing, dispatch-to-cash evidence,
+Open `/finance/executive` for the Chairman's overview, a calculated briefing, dispatch-to-cash evidence,
 13-week cash scenarios, an exception review queue, customer contribution and credit exposure,
 board presentation mode, a downloadable PDF board pack, and supported financial Q&A.
 
@@ -244,3 +244,9 @@ Manual loading requires one selected loading slip (`slipId` on `POST /api/v1/sal
 Distributor Account includes a private expense register for bills, truck funding, fuel, maintenance and other costs. Owners and accounts users record costs and mark them paid; other active distributor users can view them. Records include dates, references and truck registration. This is a cost register, not a payment transfer or general-ledger posting. It displays the latest 500 expenses. Migration V40 adds its storage.
 
 The public registration form explains the existing document, contact, email verification and management approval requirements. Commercial minimums must be supplied by the business; no new minimum has been imposed.
+
+### Shared platform and main-branch integration
+
+This branch includes the current `main` shared shell, white-and-gold light theme, gold dark theme, branding, sign-in and HR integration. Finance and plant pages are mounted under **`/finance`**, including `/finance/receivables/notices` and `/finance/plant/dashboard`. HR source and deployment configuration from `main` live in `apps/hr`; see [the shared SSO guide](docs/shared-sso.md) for hosting details.
+
+The cashier verification workspace, ordering in whole bags, per-truck loading, distributor expense register and extended weighbridge workflows are retained. This branch preserves its existing Flyway migration sequence through V40 so its current databases can upgrade without resetting data. It does not adopt `main`'s alternative numbering of the same V23–V35 migrations.

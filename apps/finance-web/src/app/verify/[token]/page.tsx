@@ -1,5 +1,5 @@
 import { CircleCheck, CircleX, ShieldCheck } from "lucide-react";
-import { Logo } from "@/components/brand";
+import { Wordmark } from "@/components/brand";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { clientIp } from "@/server/client-ip";
@@ -29,7 +29,7 @@ export default async function VerifyPage({ params }: { params: Promise<{ token: 
   return (
     <main className="grid min-h-dvh place-items-center bg-bg px-4 py-10">
       <div className="w-full max-w-md">
-        <Logo className="mx-auto mb-5 w-[120px]" priority />
+        <Wordmark className="mx-auto mb-5 w-[150px] text-ink" />
         <div className="mb-6 flex items-center justify-center gap-2 text-[13px] font-medium text-muted"><ShieldCheck className="size-4" />Document check</div>
         <div className="overflow-hidden rounded-2xl border border-border bg-surface shadow-pop">
           {doc ? (
@@ -61,7 +61,7 @@ export default async function VerifyPage({ params }: { params: Promise<{ token: 
             </div>
           )}
         </div>
-        <p className="mt-5 text-center text-[12px] text-faint"><a href="/privacy" className="hover:text-accent hover:underline">How we use personal data</a></p>
+        <p className="mt-5 text-center text-[12px] text-faint"><a href="/finance/privacy" className="hover:text-accent hover:underline">How we use personal data</a></p>
       </div>
     </main>
   );

@@ -1,3 +1,4 @@
+import { financePath } from "../src/lib/paths";
 import { expect, test } from "@playwright/test";
 
 // Expectations are independent of the UI policy: these are the roles' actual jobs.
@@ -17,13 +18,16 @@ for (const account of accounts) {
     test.setTimeout(90_000);
     const errors: string[] = [];
     page.on("pageerror", error => errors.push(error.message));
-    await page.goto("/api/auth/login");
+    await page.goto(financePath("/api/auth/login"));
     await page.locator("#username").fill(account.user);
     await page.locator("#password").fill(process.env.E2E_PASSWORD ?? "Cement@2026!");
     await page.locator("#kc-login").click();
-    await page.waitForURL(url => url.origin === "http://localhost:3000" && url.pathname === account.home);
+    await page.waitForURL(url => url.origin === "http://localhost:3000" && url.pathname === financePath(account.home));
     await page.waitForLoadState("networkidle");
-    const links = await page.locator("#desktop-sidebar nav a").evaluateAll(elements => elements.map(element => element.getAttribute("href")).sort());
+    const links = await page.locator("#desktop-sidebar nav a").evaluateAll(elements => elements.map(element => {
+      const href = element.getAttribute("href") ?? "";
+      return href.startsWith("/finance") ? href.slice("/finance".length) || "/" : href;
+    }).sort());
     expect(links).toEqual([...account.routes].sort());
     // Search shortcuts must have the same role boundaries as the sidebar.
     await page.getByRole("button", { name: /Search anything/ }).click();
@@ -32,33 +36,33 @@ for (const account of accounts) {
     await page.keyboard.press("Escape");
     const denied = ["/settings", "/billing/runs", "/credit", "/ledger/accounts", "/banking", "/payables/bills"].filter(route => !account.routes.includes(route));
     for (const route of denied.slice(0, 3)) {
-      await page.goto(`${route}?new=1`);
-      await expect(page).toHaveURL(url => url.pathname === account.home);
+      await page.goto(financePath(`${route}?new=1`));
+      await expect(page).toHaveURL(url => url.pathname === financePath(account.home));
       await expect(page.getByRole("dialog")).toHaveCount(0);
     }
     if (["manager", "supervisor"].includes(account.user)) {
-      await page.goto("/receivables/receipts?new=1");
+      await page.goto(financePath("/receivables/receipts?new=1"));
       await expect(page.getByRole("heading", { name: "Receipts", exact: true })).toBeVisible();
       await expect(page.getByRole("button", { name: "Record receipt", exact: true })).toHaveCount(0);
       await expect(page.getByRole("dialog", { name: "Record a receipt" })).toHaveCount(0);
     }
     if (account.user === "credit") {
-      await page.goto("/customers?new=1");
+      await page.goto(financePath("/customers?new=1"));
       await expect(page.getByRole("heading", { name: "Customers", exact: true })).toBeVisible();
       await expect(page.getByRole("button", { name: "New customer" })).toHaveCount(0);
       await expect(page.getByRole("dialog", { name: "Open a customer account" })).toHaveCount(0);
     }
     if (account.user === "executive") {
-      await page.goto("/reports/income-statement");
+      await page.goto(financePath("/reports/income-statement"));
       await expect(page.getByRole("button", { name: "Excel", exact: true })).toHaveCount(0);
       await expect(page.getByRole("button", { name: "CSV", exact: true })).toHaveCount(0);
-      await page.goto("/");
+      await page.goto(financePath("/"));
       await page.waitForLoadState("networkidle");
       await expect(page.locator(".workflow-step")).toHaveCount(0);
-      await expect(page.locator('main a[href^="/customers"],main a[href^="/billing"],main a[href^="/receivables"]')).toHaveCount(0);
+      await expect(page.locator('main a[href^="/finance/customers"],main a[href^="/finance/billing"],main a[href^="/finance/receivables"]')).toHaveCount(0);
     }
     if (["officer", "sysadmin"].includes(account.user)) {
-      await page.goto("/approvals?tab=waiting");
+      await page.goto(financePath("/approvals?tab=waiting"));
       await expect(page.getByRole("tab", { name: /Waiting for me/ })).toHaveCount(0);
       await expect(page.getByRole("button", { name: "Approve", exact: true })).toHaveCount(0);
     }

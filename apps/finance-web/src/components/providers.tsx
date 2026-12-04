@@ -34,11 +34,25 @@ function ThemeToaster() {
 
 type Theme = "light" | "dark" | "system";
 
+function cookieTheme(): Theme {
+  const value = document.cookie.split("; ").find(cookie => cookie.startsWith("pms-theme="))?.slice("pms-theme=".length);
+  return value === "light" || value === "dark" ? value : "system";
+}
+
 function savedTheme(): Theme {
   try {
     const value = localStorage.getItem("pms-theme");
-    return value === "light" || value === "dark" ? value : "system";
-  } catch { return "system"; }
+    if (value === "light" || value === "dark") return value;
+  } catch {
+    return cookieTheme();
+  }
+  return cookieTheme();
+}
+
+function saveThemeCookie(theme: Theme) {
+  const maxAge = theme === "system" ? 0 : 31_536_000;
+  const secure = window.location.protocol === "https:" ? "; Secure" : "";
+  document.cookie = `pms-theme=${theme === "system" ? "" : theme}; Path=/finance; Max-Age=${maxAge}; SameSite=Lax${secure}`;
 }
 
 /** Follow the device until a user chooses a mode; sync preferences between tabs. */
@@ -53,6 +67,8 @@ export function useTheme() {
       setTheme(next);
       setResolvedTheme(resolved);
       document.documentElement.classList.toggle("dark", resolved === "dark");
+      document.documentElement.classList.toggle("light", next === "light");
+      saveThemeCookie(next);
     };
     const storage = (event: StorageEvent) => { if (event.key === "pms-theme" || event.key === null) sync(); };
     sync();
@@ -70,13 +86,13 @@ export function useTheme() {
     setTheme(next);
     setResolvedTheme(resolved);
     document.documentElement.classList.toggle("dark", resolved === "dark");
+    document.documentElement.classList.toggle("light", next === "light");
     try {
       if (next === "system") localStorage.removeItem("pms-theme");
       else localStorage.setItem("pms-theme", next);
-      window.dispatchEvent(new Event("pms-theme-change"));
     } catch { /* Theme selection still works when browser storage is unavailable. */ }
+    try { saveThemeCookie(next); } catch { /* Theme selection still works when cookies are unavailable. */ }
+    window.dispatchEvent(new Event("pms-theme-change"));
   }, []);
   return { theme, resolvedTheme, setTheme: apply };
 }
-
-export const themeScript = `(function(){try{var t=localStorage.getItem('pms-theme');var d=t==='dark'||(t!=='light'&&t!=='dark'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d)}catch(e){if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.classList.add('dark')}})()`;

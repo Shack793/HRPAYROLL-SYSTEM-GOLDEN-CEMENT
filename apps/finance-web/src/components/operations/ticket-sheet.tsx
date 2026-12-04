@@ -8,6 +8,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
+import { financePath } from "@/lib/paths";
 import { createPortal } from "react-dom";
 import { ConfirmDialog } from "@/components/operations/bits";
 import { canAccessPage } from "@/lib/access";
@@ -228,7 +229,7 @@ export function TicketSheet({ id, onClose, siblings, onNavigate }: {
             {mayWithdraw ? <Button onClick={() => { onClose(); router.push(`/plant/manual-entry?correct=${encodeURIComponent(t.ticketNo)}`); }}><Undo2 />Correct</Button> : null}
             {mayWithdraw && !dispatched ? <Button variant="ghost" className="text-bad hover:text-bad" onClick={() => setStep("void")}><Ban />Void</Button> : null}
             <span className="flex-1" />
-            <Button variant="ghost" onClick={() => copy(`${window.location.origin}/plant/weighbridge?ticket=${t.id}`, "Link")}><Link2 />Copy link</Button>
+            <Button variant="ghost" onClick={() => copy(`${window.location.origin}${financePath(`/plant/weighbridge?ticket=${t.id}`)}`, "Link")}><Link2 />Copy link</Button>
             <Button onClick={() => setPrinting(true)}><Printer />Print<Kbd>P</Kbd></Button>
           </div>
         </div>

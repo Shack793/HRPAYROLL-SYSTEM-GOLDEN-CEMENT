@@ -4,13 +4,10 @@ import { env } from "@/server/env";
 import { oidc } from "@/server/oidc";
 import { getSession, SESSION_COOKIE, store } from "@/server/session";
 
-/**
- * Ends the session here and in Keycloak (RP-initiated logout). ?reason=idle (the inactivity guard) is
- * carried in a one-minute cookie, because Keycloak only returns to the registered address as it is.
- */
-export async function GET(request: Request) {
-  const idle = new URL(request.url).searchParams.get("reason") === "idle";
-  const back = `${env.appUrl}/signed-out`;
+/** Ends the session here and in Keycloak (RP-initiated logout), then returns to the shared sign-in. */
+export async function GET() {
+  // Every sign-out, the inactivity one included, goes straight back to the shared sign-in.
+  const back = env.moduleChooserUrl;
   const session = await getSession();
   let target = back;
   if (session) {
@@ -26,6 +23,5 @@ export async function GET(request: Request) {
   }
   const res = NextResponse.redirect(target);
   res.cookies.delete(SESSION_COOKIE);
-  if (idle) res.cookies.set("pms_signed_out", "expired", { httpOnly: true, secure: env.secureCookies, sameSite: "lax", path: "/signed-out", maxAge: 60 });
   return res;
 }

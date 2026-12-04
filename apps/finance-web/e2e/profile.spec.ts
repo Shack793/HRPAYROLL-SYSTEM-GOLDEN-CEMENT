@@ -1,9 +1,10 @@
+import { financePath } from "../src/lib/paths";
 import { expect, type Page, test } from "@playwright/test";
 
 const PASSWORD = process.env.E2E_PASSWORD ?? "Cement@2026!";
 
 async function signIn(page: Page, user: string, returnTo = "/") {
-  await page.goto(`/api/auth/login?returnTo=${encodeURIComponent(returnTo)}`);
+  await page.goto(financePath(`/api/auth/login?returnTo=${encodeURIComponent(returnTo)}`));
   await page.locator("#username").fill(user);
   await page.locator("#password").fill(PASSWORD);
   await page.locator("#kc-login").click();
@@ -24,7 +25,7 @@ async function setLastName(page: Page, lastName: string) {
   await page.getByRole("link", { name: "Edit name and email" }).click();
   await page.locator("#lastName").fill(lastName);
   await page.locator("input[type=submit], button[type=submit]").first().click();
-  await page.waitForURL((url) => url.pathname === "/profile");
+  await page.waitForURL((url) => url.pathname === financePath("/profile"));
 }
 
 test("staff open their profile from the menu beside Sign out, at the shared workspace width", async ({ page }) => {
@@ -57,7 +58,7 @@ test("name changes are made on Keycloak's page and come straight back", async ({
     await expect(page).toHaveURL(/\/profile$/);
     await expect(page.getByText("Abena Asante-Mensah").first()).toBeVisible();
   } finally {
-    await page.goto("/profile");
+    await page.goto(financePath("/profile"));
     await setLastName(page, "Asante");
   }
   await expect(page.getByText("Abena Asante", { exact: true }).first()).toBeVisible();
@@ -68,7 +69,7 @@ test("cancelling a password change returns to the profile without signing out", 
   await page.getByRole("link", { name: "Change password" }).click();
   await expect(page.locator("#password-new")).toBeVisible();
   await page.getByRole("button", { name: /cancel/i }).click();
-  await page.waitForURL((url) => url.pathname === "/profile");
+  await page.waitForURL((url) => url.pathname === financePath("/profile"));
   await expect(page.getByText("Your password was not changed")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Profile", level: 1 })).toBeVisible();
 });
@@ -79,6 +80,6 @@ test("customers have their own profile inside the portal", async ({ page }) => {
   await expect(page).toHaveURL(/\/portal\/profile$/);
   await expect(page.getByText("Tema Depot Distributors · CUS-00001")).toBeVisible();
   await expect(page.getByRole("heading", { name: "What you can open" })).toHaveCount(0);
-  await page.goto("/profile");
+  await page.goto(financePath("/profile"));
   await expect(page).toHaveURL(/\/portal$/);
 });
