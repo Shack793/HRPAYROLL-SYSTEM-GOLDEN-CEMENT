@@ -62,13 +62,11 @@
   .auth-panel { overflow-y: auto; padding: 40px clamp(32px, 5vw, 80px) 24px; }
 }
 
-/* The plant scene beside the public pages (welcome, unavailable, registration): dark like the scene, faded in once loaded. */
+/* The plant scene beside the public pages (welcome, unavailable, registration): dark like the scene, which fades itself in. */
 @media (min-width: 1000px) {
   .auth-scene { background: #0f0c08; }
-  .auth-scene-frame { display: block; width: 100%; height: 100%; border: 0; opacity: 0; transition: opacity .6s ease; }
-  .auth-scene-frame[data-ready] { opacity: 1; }
+  .auth-scene-frame { display: block; width: 100%; height: 100%; border: 0; background: #0f0c08; color-scheme: dark; }
 }
-@media (prefers-reduced-motion: reduce) { .auth-scene-frame { transition: none; } }
 
 /* A tactile, two-position theme control shared by staff and customer topbars. */
 .theme-toggle { position:relative; isolation:isolate; display:flex; flex-shrink:0; width:168px; height:44px; padding:4px; border:1px solid var(--border); border-radius:14px; background:var(--surface-3); box-shadow:inset 0 1px 3px #3d2a0b08; }

@@ -1,5 +1,5 @@
 :root { color-scheme: dark; font-family: Inter, "Segoe UI", Arial, sans-serif; background:#0f0c08; color:#f5efe3; }
-* { box-sizing:border-box; } body { margin:0; } button { font:inherit; cursor:pointer; } button:focus-visible { outline:2px solid #e5d18d; outline-offset:4px; }
+* { box-sizing:border-box; } body { margin:0; } html:not(.ready) .simulation { opacity:0; } .simulation { transition:opacity .6s ease; } @media (prefers-reduced-motion:reduce) { .simulation { transition:none; } } button { font:inherit; cursor:pointer; } button:focus-visible { outline:2px solid #e5d18d; outline-offset:4px; }
 .simulation { min-height:100dvh; padding:clamp(24px,4vw,56px); display:flex; flex-direction:column; overflow:hidden; background:radial-gradient(ellipse at 40% 43%,#4f3f1f2b,transparent 65%),#0f0c08; }
 header { display:flex; justify-content:space-between; align-items:center; gap:16px; }
 .eyebrow { font-size:10px; letter-spacing:2.5px; font-weight:700; color:#d9c792; }.eyebrow span { margin:0 8px; color:#8a7d64; }

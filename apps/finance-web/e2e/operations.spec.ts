@@ -59,10 +59,34 @@ test('unavailable and welcome are the same split page, with the plant scene besi
         await expect(page.getByRole('link', { name: cta, exact: true })).toHaveAttribute('href', financePath(href));
         await page.setViewportSize({ width: 390, height: 844 });
         await expect(page.locator('.auth-brand')).toBeHidden();
-        await expect(page.locator('iframe')).toHaveCount(0);
+        await expect(page.locator('iframe')).toBeHidden();
         await expect(page.getByRole('link', { name: cta, exact: true })).toBeInViewport();
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     }
+});
+
+test('the plant scene starts with the page on wide screens, fades in whole, and phones never download it', async ({ browser }) => {
+    for (const path of ['/welcome', '/register']) {
+        const phone = await browser.newContext({ viewport: { width: 390, height: 844 } });
+        const page = await phone.newPage();
+        const scene: string[] = [];
+        page.on('request', (request) => { if (request.url().includes('/operations/')) scene.push(request.url()); });
+        await page.goto(financePath(path), { waitUntil: 'load' });
+        await page.waitForTimeout(1500);
+        expect(scene, `${path} on a phone`).toEqual([]);
+        await phone.close();
+    }
+    const wide = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const page = await wide.newPage();
+    const response = await page.request.get(financePath('/welcome'));
+    expect(await response.text()).toContain(financePath('/operations/index.html?v='));
+    await page.goto(financePath('/welcome'));
+    const frame = page.frameLocator('iframe[title="Golden Cement factory operations illustration"]');
+    await expect(frame.locator('html.ready')).toHaveCount(1);
+    await expect(frame.locator('main.simulation')).toHaveCSS('opacity', '1');
+    const cached = await page.request.get(financePath('/operations/scene.js?v=check'));
+    expect(cached.headers()['cache-control']).toContain('max-age=604800');
+    await wide.close();
 });
 
 test('registration shows the plant scene beside the form, which scrolls on its own', async ({ page }) => {
@@ -72,13 +96,13 @@ test('registration shows the plant scene beside the form, which scrolls on its o
     const scene = page.frameLocator('iframe[title="Golden Cement factory operations illustration"]');
     await expect(scene.getByRole('heading', { name: 'Factory operations' })).toBeVisible();
     await expect(scene.getByRole('navigation', { name: 'Operations stages' })).toBeVisible();
-    await expect(page.locator('.auth-scene-frame')).toHaveAttribute('data-ready', 'true');
+    await expect(scene.locator('html.ready')).toHaveCount(1);
     // The page is exactly the window: only the form panel scrolls, so nothing shows below the scene.
     expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(900);
     await page.getByRole('button', { name: 'Send registration' }).scrollIntoViewIfNeeded();
     expect(await page.evaluate(() => scrollY)).toBe(0);
 
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect(page.locator('iframe')).toHaveCount(0);
+    await expect(page.locator('iframe')).toBeHidden();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
