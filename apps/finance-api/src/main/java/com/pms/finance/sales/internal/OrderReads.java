@@ -270,12 +270,22 @@ public class OrderReads {
             }
         } else {
             BigDecimal own=o.reservationId()==null?BigDecimal.ZERO:jdbc.sql("SELECT coalesce(sum(remaining),0) FROM creditcontrol.reservations WHERE id=:id AND status='ACTIVE' AND expires_at>now()").param("id",o.reservationId()).query(BigDecimal.class).single();
-            BigDecimal available=receipts.depositBalance(o.customerId()).subtract(credit.reserved(o.customerId())).add(own);
+            BigDecimal available=receipts.depositBalance(o.customerId()).subtract(credit.reservedDeposits(o.customerId())).add(own);
+            // What the cashier has done with the payments reported for this order, so the manager sees it on the card.
+            Map<String, Object> paid = jdbc.sql("""
+                    SELECT coalesce(sum(n.verified_amount) FILTER (WHERE n.status = 'CONFIRMED' AND r.status = 'POSTED'), 0) AS verified,
+                           coalesce(sum(n.amount) FILTER (WHERE n.status = 'NEW'), 0) AS waiting
+                    FROM sales.payment_notices n LEFT JOIN receivables.receipts r ON r.id = n.receipt_id WHERE n.order_id = :o
+                    """).param("o", o.id()).query().singleRow();
+            BigDecimal verified = (BigDecimal) paid.get("verified"), waiting = (BigDecimal) paid.get("waiting");
+            String cashier = verified.signum() > 0 ? "Cashier verified GHS " + SalesNotices.money(verified) + " for this order. " : "";
             if (available.compareTo(need) < 0) {
-                out.add(new Check("cover", "warn", "Needs GHS " + SalesNotices.money(need.subtract(available).max(BigDecimal.ZERO))
-                        + " more paid in before loading (GHS " + SalesNotices.money(available.max(BigDecimal.ZERO)) + " on account)."));
+                out.add(new Check("cover", "warn", cashier + "Needs GHS " + SalesNotices.money(need.subtract(available).max(BigDecimal.ZERO))
+                        + " more paid in before loading (GHS " + SalesNotices.money(available.max(BigDecimal.ZERO)) + " on account)."
+                        + (waiting.signum() > 0 ? " GHS " + SalesNotices.money(waiting) + " reported, waiting for the cashier." : "")));
             } else {
-                out.add(new Check("cover", "ok", "Paid in: GHS " + SalesNotices.money(available) + " on account covers it."));
+                out.add(new Check("cover", "ok", verified.signum() > 0 ? cashier + "Paid in full."
+                        : "Paid in: GHS " + SalesNotices.money(available) + " on account covers it."));
             }
         }
         if (p.overdue().signum() > 0) {

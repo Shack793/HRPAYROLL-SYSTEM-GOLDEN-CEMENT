@@ -557,6 +557,40 @@ class SalesFlowIntegrationTest {
         assertThat(receivables.depositBalance(c.id())).isEqualByComparingTo("0");
     }
 
+    /** gc3, 4 Dec: an on-credit order's credit was subtracted from cash paid for another order, so a fully paid order stayed on hold. */
+    @Test void aCreditAccountsOnCreditOrderNeverSwallowsCashPaidForAnotherOrder(){
+        CustomerView c=distributor("ACCOUNT");CurrentUser portal=portalUser(c);
+        var onCredit=as(portal,()->orders.create(withPayment(order(c,600,true),"CREDIT")));
+        assertThat(as(MANAGER,()->orders.approve(onCredit.id(),null)).order().status()).isEqualTo("CONFIRMED");
+        String total=new java.text.DecimalFormat("#,##0.00").format(onCredit.total());
+
+        // Approved first, paid after: the cashier's confirmation confirms the order.
+        var paidLater=as(portal,()->orders.create(withPayment(order(c,600,true),"BANK_TRANSFER")));
+        assertThat(as(MANAGER,()->orders.approve(paidLater.id(),null)).order().status()).isEqualTo("CREDIT_HOLD");
+        verifyPaid(tellPaid(portal,paidLater,paidLater.total().toPlainString(),"LATER-"+Ids.newToken()),paidLater.total().toPlainString());
+        assertThat(orders.get(paidLater.id()).status()).isEqualTo("CONFIRMED");
+        assertThat(loading.forOrder(paidLater.id())).hasSize(1);
+
+        // Paid first, approved after: the manager's card shows the cashier's verification, and approval confirms it.
+        var paidFirst=as(portal,()->orders.create(withPayment(order(c,600,true),"BANK_TRANSFER")));
+        UUID waiting=tellPaid(portal,paidFirst,paidFirst.total().toPlainString(),"FIRST-"+Ids.newToken());
+        assertThat(cover(paidFirst.id()).level()).isEqualTo("warn");
+        assertThat(cover(paidFirst.id()).text()).contains(total+" reported, waiting for the cashier");
+        verifyPaid(waiting,paidFirst.total().toPlainString());
+        assertThat(cover(paidFirst.id()).level()).isEqualTo("ok");
+        assertThat(cover(paidFirst.id()).text()).isEqualTo("Cashier verified GHS "+total+" for this order. Paid in full.");
+        assertThat(as(MANAGER,()->orders.approve(paidFirst.id(),null)).order().status()).isEqualTo("CONFIRMED");
+
+        // Credit holds only the on-credit order; the cash-paid orders hold the cash.
+        assertThat(credit.reservedDeposits(c.id())).isEqualByComparingTo(paidLater.total().add(paidFirst.total()));
+        assertThat(credit.position(c.id()).reserved()).isEqualByComparingTo(onCredit.total());
+        assertThat(credit.position(c.id()).available()).isEqualByComparingTo(new BigDecimal("1000000").subtract(onCredit.total()));
+    }
+    private Sales.Check cover(UUID orderId){
+        return as(MANAGER,()->reads.queue()).stream().filter(i->i.order().id().equals(orderId)).findFirst().orElseThrow()
+                .checks().stream().filter(k->"cover".equals(k.key())).findFirst().orElseThrow();
+    }
+
     @Test void existingReceiptsAreLinkedAndNotFoundNoticesExplainTheHold(){
         CustomerView c=distributor("PREPAID");CurrentUser portal=portalUser(c);
         var order=as(portal,()->orders.create(order(c,600,true)));

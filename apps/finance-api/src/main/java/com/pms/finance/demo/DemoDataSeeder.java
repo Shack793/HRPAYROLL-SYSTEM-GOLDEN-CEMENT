@@ -510,7 +510,7 @@ public class DemoDataSeeder {
         if (s.type().equals("PREPAID") || s.type().equals("CASH")) {
             BigDecimal estimate = estimate(customerId, lines, day);
             as(CASHIER, day.atTime(t.minusMinutes(8)), () -> {
-                BigDecimal available = receipts.depositBalance(customerId).subtract(credit.reserved(customerId));
+                BigDecimal available = receipts.depositBalance(customerId).subtract(credit.reservedDeposits(customerId));
                 if (available.compareTo(estimate) < 0) {
                     BigDecimal topUp = s.type().equals("CASH") ? estimate
                             : estimate.add(BigDecimal.valueOf(120_000 + 10_000L * random.nextInt(14)));

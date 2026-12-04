@@ -447,7 +447,7 @@ public class OrderService {
             return new LoadingApi.Payment(o.paymentMethod(),"ON_CREDIT",true,o.total(),truck,needed,null,BigDecimal.ZERO,verified,awaiting,waiting,limit,headroom,paid,null);
         }
         BigDecimal own=o.reservationId()==null?BigDecimal.ZERO:jdbc.sql("SELECT coalesce(sum(remaining),0) FROM creditcontrol.reservations WHERE id=:id AND status='ACTIVE' AND expires_at>now()").param("id",o.reservationId()).query(BigDecimal.class).single();
-        BigDecimal available=receipts.depositBalance(o.customerId()).subtract(credit.reserved(o.customerId())).add(own);
+        BigDecimal available=receipts.depositBalance(o.customerId()).subtract(credit.reservedDeposits(o.customerId())).add(own);
         BigDecimal shortfall=needed.subtract(available).max(BigDecimal.ZERO);
         if(shortfall.signum()==0){
             return new LoadingApi.Payment(o.paymentMethod(),"PAID",true,o.total(),truck,needed,available,BigDecimal.ZERO,verified,awaiting,waiting,null,null,paid,null);
@@ -487,7 +487,7 @@ public class OrderService {
         jdbc.sql("SELECT pg_advisory_xact_lock(hashtext(:k))").param("k","credit:"+o.customerId()).query().listOfRows();
         releaseCredit(o,"Refreshing cleared order funds");
         jdbc.sql("UPDATE sales.orders SET reservation_id=NULL WHERE id=:id").param("id",id).update();
-        BigDecimal available=receipts.depositBalance(o.customerId()).subtract(credit.reserved(o.customerId())).max(BigDecimal.ZERO).min(o.total());
+        BigDecimal available=receipts.depositBalance(o.customerId()).subtract(credit.reservedDeposits(o.customerId())).max(BigDecimal.ZERO).min(o.total());
         if(available.signum()>0){
             int hours=(int)Math.max(24,Duration.between(clock.now(),o.requestedDate().plusDays(3).atStartOfDay(clock.zone())).toHours());
             var decision=credit.check(new CreditControlApi.CheckRequest(o.customerCode(),available,o.orderNo(),true,hours,true));
@@ -519,7 +519,7 @@ public class OrderService {
         }
         String message = d.message();
         if(!"CREDIT".equals(o.paymentMethod())&&d.reasons().contains("PAYMENT_REQUIRED")){
-            BigDecimal available=receipts.depositBalance(o.customerId()).subtract(credit.reserved(o.customerId())).max(BigDecimal.ZERO).min(o.total());
+            BigDecimal available=receipts.depositBalance(o.customerId()).subtract(credit.reservedDeposits(o.customerId())).max(BigDecimal.ZERO).min(o.total());
             if(available.signum()>0){
                 var partial=credit.check(new CreditControlApi.CheckRequest(o.customerCode(),available,o.orderNo(),true,hours,true));
                 if("APPROVED".equals(partial.decision()))jdbc.sql("UPDATE sales.orders SET reservation_id=:r WHERE id=:id").param("r",partial.reservationId()).param("id",o.id()).update();

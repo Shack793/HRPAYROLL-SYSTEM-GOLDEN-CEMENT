@@ -102,7 +102,7 @@ public class DemoTraffic {
         BigDecimal estimate = pricing.tryQuote(id, sku, "BAG", BigDecimal.valueOf(bags), clock.today())
                 .map(q -> q.net().add(pricing.tax(q.taxCode(), q.net()).totalTax())).orElse(BigDecimal.ZERO);
         if (!"ACCOUNT".equals(type)) {
-            BigDecimal available = receivables.depositBalance(id).subtract(credit.reserved(id));
+            BigDecimal available = receivables.depositBalance(id).subtract(credit.reservedDeposits(id));
             if (available.compareTo(estimate) < 0) {
                 BigDecimal topUp = "CASH".equals(type) ? estimate : estimate.add(BigDecimal.valueOf(150_000));
                 CurrentUserProvider.runAs(DemoDataSeeder.PAYMENTS, () -> receivables.recordReceipt(new ReceivablesApi.RecordReceipt(id,

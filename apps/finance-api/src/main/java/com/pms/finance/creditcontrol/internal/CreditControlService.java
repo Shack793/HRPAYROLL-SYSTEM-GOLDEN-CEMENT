@@ -36,6 +36,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class CreditControlService implements CreditControlApi, ApprovalHandler {
 
+    /** What a reservation holds: the account's credit limit, or money the customer has paid in. */
+    private static final String CREDIT = "CREDIT", DEPOSIT = "DEPOSIT";
+
     private final JdbcClient jdbc;
     private final CustomersApi customers;
     private final BillingApi billing;
@@ -71,7 +74,8 @@ public class CreditControlService implements CreditControlApi, ApprovalHandler {
         jdbc.sql("SELECT pg_advisory_xact_lock(hashtext(:k))").param("k", "credit:" + c.id()).query().listOfRows();
         BigDecimal amount = Amounts.money(r.amount());
         List<String> reasons = new ArrayList<>();
-        BigDecimal reserved = reserved(c.id());
+        boolean fromDeposits = c.prepaid() || c.cash() || r.prepayment();
+        BigDecimal reserved = reserved(c.id(), fromDeposits ? DEPOSIT : CREDIT);
         BigDecimal exposure;
         BigDecimal available;
         BigDecimal limit = c.creditLimit();
@@ -85,7 +89,7 @@ public class CreditControlService implements CreditControlApi, ApprovalHandler {
         if (holds > 0) {
             reasons.add("ON_HOLD");
         }
-        if (c.prepaid() || c.cash() || r.prepayment()) {
+        if (fromDeposits) {
             BigDecimal deposits = receivables.depositBalance(c.id());
             exposure = reserved;
             available = deposits.subtract(reserved);
@@ -134,9 +138,10 @@ public class CreditControlService implements CreditControlApi, ApprovalHandler {
             reservationId = Ids.newId();
             expires = clock.now().plusHours(hours);
             jdbc.sql("""
-                    INSERT INTO creditcontrol.reservations (id, customer_id, order_ref, amount, remaining, status, expires_at, created_by)
-                    VALUES (:id, :c, :o, :a, :a, 'ACTIVE', :exp, :by)
+                    INSERT INTO creditcontrol.reservations (id, customer_id, order_ref, amount, remaining, status, expires_at, created_by, funding)
+                    VALUES (:id, :c, :o, :a, :a, 'ACTIVE', :exp, :by, :funding)
                     """).param("id", reservationId).param("c", c.id()).param("o", r.orderRef()).param("a", amount)
+                    .param("funding", fromDeposits ? DEPOSIT : CREDIT)
                     .param("exp", expires).param("by", CurrentUserProvider.current().clientId()).update();
             if (overrideId != null) {
                 jdbc.sql("UPDATE creditcontrol.overrides SET used_at = now(), status = 'USED' WHERE id = :id").param("id", overrideId).update();
@@ -174,16 +179,26 @@ public class CreditControlService implements CreditControlApi, ApprovalHandler {
 
     @Override
     public BigDecimal reserved(UUID customerId) {
+        return reserved(customerId, null);
+    }
+
+    @Override
+    public BigDecimal reservedDeposits(UUID customerId) {
+        return reserved(customerId, DEPOSIT);
+    }
+
+    /** Active reservations of one kind (CREDIT or DEPOSIT), or of both when {@code funding} is null. */
+    private BigDecimal reserved(UUID customerId, String funding) {
         return Amounts.money(jdbc.sql("""
                 SELECT coalesce(sum(remaining), 0) FROM creditcontrol.reservations
-                WHERE customer_id = :c AND status = 'ACTIVE' AND expires_at > now()
-                """).param("c", customerId).query(BigDecimal.class).single());
+                WHERE customer_id = :c AND status = 'ACTIVE' AND expires_at > now() AND (CAST(:f AS text) IS NULL OR funding = :f)
+                """).param("c", customerId).param("f", funding).query(BigDecimal.class).single());
     }
 
     @Override
     public Position position(UUID customerId) {
         CustomerView c = customers.get(customerId);
-        BigDecimal reserved = reserved(customerId);
+        BigDecimal reserved = reserved(customerId, c.prepaid() || c.cash() ? DEPOSIT : CREDIT);
         boolean onHold = jdbc.sql("SELECT count(*) FROM creditcontrol.holds WHERE customer_id = :c AND active")
                 .param("c", customerId).query(Long.class).single() > 0;
         BillingApi.Exposure e = billing.exposure(customerId, clock.today());

@@ -555,14 +555,18 @@ function ClaimDialog({ open, onClose, detail }: { open: boolean; onClose: () => 
 
 function PayDialog({ open, onClose, detail }: { open: boolean; onClose: () => void; detail: Detail }) {
   const o = detail.order;
-  const [amount, setAmount] = React.useState(o.total);
+  // Start from what is still owed: payments the cashier verified, or that are waiting for the cashier, already count.
+  const reported = detail.notices.reduce((sum, n) => sum + (n.status === "CONFIRMED" && n.receiptId ? toNumber(n.verifiedAmount ?? n.amount) : n.status === "NEW" ? toNumber(n.amount) : 0), 0);
+  const owed = Math.max(0, toNumber(o.total) - reported);
+  const suggested = owed > 0 ? owed.toFixed(2) : "";
+  const [amount, setAmount] = React.useState(suggested);
   const [method, setMethod] = React.useState("BANK_TRANSFER");
   const [ref, setRef] = React.useState("");
   const [paidOn, setPaidOn] = React.useState(today());
   const [file, setFile] = React.useState<File | null>(null);
   const [paymentProgress,setPaymentProgress]=React.useState(0);
   const paymentFiles=React.useMemo(()=>file?[file]:[],[file]);
-  React.useEffect(() => { if (open) { setAmount(o.total); setRef(""); setFile(null); setPaidOn(today()); } }, [open, o.total]);
+  React.useEffect(() => { if (open) { setAmount(suggested); setRef(""); setFile(null); setPaidOn(today()); } }, [open, suggested]);
   const save = useAction(() => {
     const fd = new FormData();
     fd.append("amount", String(toNumber(amount)));
@@ -576,7 +580,7 @@ function PayDialog({ open, onClose, detail }: { open: boolean; onClose: () => vo
     <Dialog open={open} onOpenChange={(v) => !v && onClose()} title="Tell us about your payment" description="The cashier verifies your payment and records a receipt. Loading follows sales approval and sufficient cleared funds."
       footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" disabled={!ref.trim() || toNumber(amount) <= 0} loading={save.isPending} onClick={() => save.mutate(undefined)}><HandCoins />Send</Button></>}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Amount paid (GH₵)"><Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
+        <Field label="Amount paid (GH₵)" hint={reported > 0 ? (owed > 0 ? `${money(owed)} still to pay on this order` : "Your payments already cover this order") : "The amount on your bank slip or MoMo message"}><Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
         <Field label="How"><NativeSelect value={method} onChange={(e) => setMethod(e.target.value)}><option value="BANK_TRANSFER">Bank transfer</option><option value="BANK_DEPOSIT">Bank deposit</option><option value="MOMO">Mobile money</option></NativeSelect></Field>
         <Field label="Reference" hint="From the bank slip or the MoMo message"><Input value={ref} onChange={(e) => setRef(e.target.value)} /></Field>
         <Field label="Paid on"><Input type="date" value={paidOn} max={today()} onChange={(e) => setPaidOn(e.target.value)} /></Field>
