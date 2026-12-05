@@ -125,8 +125,11 @@ class HrAccountSync
 
         // Keep `type` aligned with the strongest shared role so the dashboard and
         // data scoping match the permissions. The company owner is never rewritten.
+        // HR administrators are HR staff, not a "company": that type makes an account a company of its own,
+        // so everything they created or looked up would be filed under them instead of Golden Cement.
+        // Their administrator rights come from the company role synced above.
         $typeByRealmRole = [
-            'hr_admin' => 'company',
+            'hr_admin' => 'hr',
             'hr_officer' => 'hr',
             'hr_manager' => 'manager',
             'employee' => 'employee',
