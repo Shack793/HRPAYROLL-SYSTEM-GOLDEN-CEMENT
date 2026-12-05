@@ -10,7 +10,7 @@ import { env } from "./env";
 export function crossSite(request: Request): Response | null {
   const origin = request.headers.get("origin");
   const site = request.headers.get("sec-fetch-site");
-  const sameSite = (!origin || origin === env.appUrl) && (!site || site === "same-origin" || site === "none");
+  const sameSite = (!origin || origin === new URL(env.appUrl).origin) && (!site || site === "same-origin" || site === "none");
   if (sameSite && request.headers.get("x-pms-csrf") === "1") return null;
   return Response.json({ title: "Forbidden", detail: "Cross-site request refused.", code: "CSRF" }, { status: 403 });
 }

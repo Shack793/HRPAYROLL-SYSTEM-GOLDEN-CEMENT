@@ -282,7 +282,7 @@ export default function ManualEntry() {
   return (
     <div>
       <PageHeader eyebrow="Plant operations" title="Manual entry"
-        actions={<Button asChild><Link href="/plant/manual-records"><ListChecks />Manual records</Link></Button>} />
+        actions={<Button asChild><Link href="/operations/manual-records"><ListChecks />Manual records</Link></Button>} />
 
       {!online ? <Banner tone="warn" icon={<WifiOff />} title="No connection: entries are kept on this device" /> : null}
       {queue.length ? (

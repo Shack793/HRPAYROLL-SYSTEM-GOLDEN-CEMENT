@@ -463,9 +463,9 @@
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": false,
       "rootUrl": "${APP_URL}",
-      "baseUrl": "/finance",
+      "baseUrl": "/",
       "redirectUris": [
-        "${APP_URL}/finance/api/auth/callback"
+        "${APP_URL}/api/auth/callback"
       ],
       "webOrigins": [
         "${APP_URL}"
@@ -476,7 +476,7 @@
       "attributes": {
         "pkce.code.challenge.method": "S256",
         "post.logout.redirect.uris": "${APP_URL}/",
-        "backchannel.logout.url": "${APP_URL}/finance/api/auth/backchannel-logout",
+        "backchannel.logout.url": "${APP_URL}/api/auth/backchannel-logout",
         "backchannel.logout.session.required": "true",
         "backchannel.logout.revoke.offline.tokens": "false",
         "use.refresh.tokens": "true",

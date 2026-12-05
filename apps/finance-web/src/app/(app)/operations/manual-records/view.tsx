@@ -83,7 +83,7 @@ export default function ManualRecords() {
       <PageHeader eyebrow="Plant operations" title="Manual records"
         actions={<>
           <Button onClick={csv} disabled={!rows?.length}><Download />Export CSV</Button>
-          {can("WEIGHBRIDGE_RECORD") ? <Button variant="primary" onClick={() => router.push("/plant/manual-entry")}><PencilLine />Manual entry</Button> : null}
+          {can("WEIGHBRIDGE_RECORD") ? <Button variant="primary" onClick={() => router.push("/operations/manual-entry")}><PencilLine />Manual entry</Button> : null}
         </>} />
 
       {!s ? <div className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[150px] rounded-xl" />)}</div> : (

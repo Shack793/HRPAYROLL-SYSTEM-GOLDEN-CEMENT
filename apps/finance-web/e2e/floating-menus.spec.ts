@@ -1,8 +1,7 @@
-import { financePath } from "../src/lib/paths";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 async function signIn(page: Page, user: string, target: string) {
-  await page.goto(financePath(`/api/auth/login?returnTo=${target}`));
+  await page.goto(`/api/auth/login?returnTo=${target}`);
   await page.locator("#username").fill(user);
   await page.locator("#password").fill(process.env.E2E_PASSWORD ?? "Cement@2026!");
   await page.locator("#kc-login").click();
@@ -19,7 +18,7 @@ async function expectUncovered(item: Locator) {
 }
 
 test("customer profile actions stay above stats cards on desktop and phone", async ({ page }) => {
-  await signIn(page, "manager", "/customers");
+  await signIn(page, "manager", "/finance/customers");
   await page.locator("tbody tr").first().click();
   await page.waitForURL(/\/customers\/.+/);
   await page.waitForLoadState("networkidle");
@@ -43,7 +42,7 @@ test("customer profile actions stay above stats cards on desktop and phone", asy
 });
 
 test("customer selectors escape scroll containers and stay usable inside dialogs", async ({ page }) => {
-  await signIn(page, "officer", "/receivables/receipts?new=1");
+  await signIn(page, "officer", "/finance/receivables/receipts?new=1");
   const dialog = page.getByRole("dialog", { name: "Record a receipt" });
   await expect(dialog).toBeVisible();
   const list = page.getByRole("listbox", { name: "Customers", exact: true });
@@ -73,7 +72,7 @@ test("customer selectors escape scroll containers and stay usable inside dialogs
 });
 
 test("menus in invoice sheets render above the sheet and its overlay", async ({ page }) => {
-  await signIn(page, "officer", "/billing/invoices");
+  await signIn(page, "officer", "/finance/billing/invoices");
   await page.locator("tbody tr").first().click();
   const sheet = page.getByRole("dialog");
   await expect(sheet).toBeVisible();

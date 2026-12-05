@@ -57,8 +57,8 @@ export default function Weighbridge() {
     <>
       <PageHeader eyebrow="Plant operations" title="Weighbridge"
         actions={<>
-          <Button asChild><Link href="/plant/register"><BookCheck />Daily register</Link></Button>
-          {can("WEIGHBRIDGE_RECORD") ? <Button variant="primary" onClick={() => router.push("/plant/manual-entry")}><PencilLine />Manual entry</Button> : null}
+          <Button asChild><Link href="/operations/register"><BookCheck />Daily register</Link></Button>
+          {can("WEIGHBRIDGE_RECORD") ? <Button variant="primary" onClick={() => router.push("/operations/manual-entry")}><PencilLine />Manual entry</Button> : null}
         </>} />
       <div className="mb-5"><WeighbridgeStats summary={summary.data} /></div>
       <Toolbar>

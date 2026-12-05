@@ -8,7 +8,6 @@ import * as React from "react";
 import { api, useAction, useApi } from "@/lib/api";
 import { useCan } from "@/lib/me";
 import type { ClaimView } from "@/lib/sales";
-import { financePath } from "@/lib/paths";
 
 type Photo = { id: string; filename: string; content_type: string };
 
@@ -46,11 +45,11 @@ function ClaimCard({ c, canDecide, onDecide }: { c: ClaimView; canDecide: boolea
       {photos.data?.length ? (
         <div className="flex flex-wrap gap-2">
           {photos.data.map((p) => p.content_type.startsWith("image/") ? (
-            <a key={p.id} href={financePath(`/api/bff/api/v1/sales/claims/${c.id}/photos/${p.id}`)} target="_blank" rel="noopener" className="block size-20 overflow-hidden rounded-lg border border-border">
+            <a key={p.id} href={`/api/bff/api/v1/sales/claims/${c.id}/photos/${p.id}`} target="_blank" rel="noopener" className="block size-20 overflow-hidden rounded-lg border border-border">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={financePath(`/api/bff/api/v1/sales/claims/${c.id}/photos/${p.id}`)} alt={p.filename} className="size-full object-cover" />
+              <img src={`/api/bff/api/v1/sales/claims/${c.id}/photos/${p.id}`} alt={p.filename} className="size-full object-cover" />
             </a>
-          ) : <a key={p.id} href={financePath(`/api/bff/api/v1/sales/claims/${c.id}/photos/${p.id}`)} target="_blank" rel="noopener" className="text-[12.5px] text-accent hover:underline">{p.filename}</a>)}
+          ) : <a key={p.id} href={`/api/bff/api/v1/sales/claims/${c.id}/photos/${p.id}`} target="_blank" rel="noopener" className="text-[12.5px] text-accent hover:underline">{p.filename}</a>)}
         </div>
       ) : null}
       <p className="text-[12px] text-muted">Reported by {c.raisedName}</p>

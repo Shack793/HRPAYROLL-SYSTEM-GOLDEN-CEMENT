@@ -7,7 +7,6 @@ import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
 import { api, useAction, useApi } from "@/lib/api";
 import { useCan } from "@/lib/me";
-import { financePath } from "@/lib/paths";
 
 type App = {
   id: string; app_no: string; business_name: string; tin: string | null; segment: string; account_type: string; contact_first: string; contact_last: string;
@@ -90,7 +89,7 @@ function AppSheet({ id, onClose, manager }: { id: string | null; onClose: () => 
           <div className="grid gap-2.5">
             <p className="text-[13px] font-semibold uppercase tracking-[0.08em] text-muted">Documents</p>
             {(a.documents ?? []).map((d) => (
-              <a key={d.id} href={financePath(`/api/bff/api/v1/sales/applications/${a.id}/files/${d.id}`)} target="_blank" rel="noopener" className="flex items-center gap-2.5 rounded-lg border border-border bg-surface px-3 py-2 text-[13px] hover:border-border-strong">
+              <a key={d.id} href={`/api/bff/api/v1/sales/applications/${a.id}/files/${d.id}`} target="_blank" rel="noopener" className="flex items-center gap-2.5 rounded-lg border border-border bg-surface px-3 py-2 text-[13px] hover:border-border-strong">
                 <Paperclip className="size-4 text-faint" /><span className="flex-1 truncate font-medium text-fg">{DOCS[d.kind] ?? d.kind}</span><span className="truncate text-[12px] text-muted">{d.filename}</span>
               </a>
             ))}

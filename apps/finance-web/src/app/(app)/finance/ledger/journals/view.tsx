@@ -16,7 +16,7 @@ import { useCan } from "@/lib/me";
 
 const SOURCES = ["invoice", "receipt", "credit_note", "write_off", "bill", "supplier_payment", "manual_journal", "cost_of_sales", "fx_revaluation", "credit_application", "refund"];
 const SOURCE_LINK: Record<string, (id: string) => string> = {
-  invoice: (id) => `/billing/invoices?open=${id}`, receipt: (id) => `/receivables/receipts?open=${id}`, bill: (id) => `/payables/bills?open=${id}`,
+  invoice: (id) => `/finance/billing/invoices?open=${id}`, receipt: (id) => `/finance/receivables/receipts?open=${id}`, bill: (id) => `/finance/payables/bills?open=${id}`,
 };
 
 export default function JournalsPage() {
@@ -99,7 +99,7 @@ function EntrySheet({ id, onClose }: { id: string | null; onClose: () => void })
           <p className="text-[14px] text-fg">{e.memo}</p>
           {e.reversed ? <p className="rounded-lg bg-bad-soft px-3 py-2 text-[13px] text-bad">This entry has been reversed.</p> : null}
           <MiniTable rows={lines} cols={[
-            { h: "Account", c: (l) => <Link textOnly href={`/ledger/accounts?open=${l.accountCode}`} className="hover:text-accent"><span className="font-mono text-[12px]">{l.accountCode}</span> {l.accountName}</Link> },
+            { h: "Account", c: (l) => <Link textOnly href={`/finance/ledger/accounts?open=${l.accountCode}`} className="hover:text-accent"><span className="font-mono text-[12px]">{l.accountCode}</span> {l.accountName}</Link> },
             { h: "Detail", c: (l) => <span className="text-muted">{l.customerName ?? l.supplierName ?? l.sku ?? l.memo ?? ""}{l.txnCurrency && l.txnCurrency !== "GHS" ? ` · ${l.txnCurrency} ${money(l.txnAmount, { symbol: false })} @ ${toNumber(l.fxRate).toFixed(4)}` : ""}</span> },
             { h: "Debit", right: true, c: (l) => toNumber(l.debit) ? money(l.debit, { symbol: false }) : "" },
             { h: "Credit", right: true, c: (l) => toNumber(l.credit) ? money(l.credit, { symbol: false }) : "" },

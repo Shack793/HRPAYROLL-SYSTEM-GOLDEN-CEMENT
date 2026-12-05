@@ -1,7 +1,6 @@
 import {expect,test,type Page} from '@playwright/test';
-import {financePath} from '../src/lib/paths';
 async function login(page:Page){
- await page.goto(financePath('/api/auth/login?retry=1&returnTo=/portal/team/orders'));
+ await page.goto('/api/auth/login?retry=1&returnTo=/portal/team/orders');
  await page.locator('#username').fill('portal');await page.locator('#password').fill(process.env.E2E_PASSWORD??'Cement@2026!');await page.locator('#kc-login').click();
  await page.waitForURL('**/portal/team/orders');
 }

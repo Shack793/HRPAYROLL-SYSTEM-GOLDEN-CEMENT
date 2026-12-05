@@ -66,7 +66,7 @@ export default function BudgetsPage() {
               return (
                 <div key={r.account_code} className="grid gap-1.5">
                   <div className="flex items-baseline justify-between gap-3 text-[13px]">
-                    <Link textOnly href={`/ledger/accounts?open=${r.account_code}`} className="truncate text-fg hover:text-accent"><span className="font-mono text-[11.5px] text-faint">{r.account_code}</span> {r.name}</Link>
+                    <Link textOnly href={`/finance/ledger/accounts?open=${r.account_code}`} className="truncate text-fg hover:text-accent"><span className="font-mono text-[11.5px] text-faint">{r.account_code}</span> {r.name}</Link>
                     <span className="flex items-baseline gap-2"><span className="tabular text-ink">{compactMoney(a)}</span><span className="text-[11.5px] text-faint">of {compactMoney(b)}</span>
                       <Badge tone={r.favourable ? "good" : "bad"} dot={false}>{r.variancePct == null ? "—" : `${toNumber(r.variancePct) > 0 ? "+" : ""}${toNumber(r.variancePct).toFixed(1)}%`}</Badge></span>
                   </div>

@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { env } from "@/server/env";
 
 export default async function Page() {
-  const me = await requirePageAccess("/");
+  const me = await requirePageAccess("/finance");
   if (me.roles?.includes("executive") && me.permissions?.includes("EXECUTIVE_VIEW")) redirect(`${env.appUrl}/executive`);
   return <View />;
 }

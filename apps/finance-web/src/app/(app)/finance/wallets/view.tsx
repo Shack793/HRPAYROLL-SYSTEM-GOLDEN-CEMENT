@@ -102,9 +102,9 @@ function WalletSheet({ id, onClose }: { id: string | null; onClose: () => void }
   const trend = lines.slice(-40).map((l) => toNumber(l.balance));
   return (
     <Sheet open={!!id} onOpenChange={(o) => !o && onClose()} width="max-w-3xl" title={data?.customer.name ?? "Wallet"}
-      subtitle={data ? <Link textOnly href={`/customers/${data.customer.id}`} className="hover:text-accent hover:underline">{data.customer.code} · customer account</Link> : null}
+      subtitle={data ? <Link textOnly href={`/finance/customers/${data.customer.id}`} className="hover:text-accent hover:underline">{data.customer.code} · customer account</Link> : null}
       actions={data ? <>
-        {can("RECEIPTS_RECORD") ? <Button size="sm" variant="primary" onClick={() => router.push(`/receivables/receipts?new=1&customer=${data.customer.id}`)}><Plus />Top up</Button> : null}
+        {can("RECEIPTS_RECORD") ? <Button size="sm" variant="primary" onClick={() => router.push(`/finance/receivables/receipts?new=1&customer=${data.customer.id}`)}><Plus />Top up</Button> : null}
         {can("WALLETS_MANAGE") ? <Button size="sm" loading={settle.isPending} onClick={() => settle.mutate(undefined)}><RefreshCw />Settle open invoices</Button> : null}
       </> : null}>
       {!data ? <Skeleton className="h-64" /> : (

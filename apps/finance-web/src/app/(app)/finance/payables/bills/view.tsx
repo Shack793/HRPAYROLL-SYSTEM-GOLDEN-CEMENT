@@ -91,7 +91,7 @@ function BillSheet({ id, onClose }: { id: string | null; onClose: () => void }) 
             <p className="text-[13px] text-muted">of {b.currency} {money(b.total, { symbol: false })}{b.currency !== "GHS" ? ` at ${toNumber(b.fx_rate).toFixed(4)} GH₵ per ${b.currency}` : ""} · WHT {money(b.wht_amount, { symbol: false })} withheld on payment</p>
           </div>
           {m && b.match_status !== "NOT_REQUIRED" ? <div className={`rounded-lg px-3 py-2 text-[13px] ${m.tone === "good" ? "bg-good-soft text-good" : m.tone === "warn" ? "bg-warn-soft text-warn" : "bg-bad-soft text-bad"}`}>{m.label}{b.match_notes ? `: ${b.match_notes}` : ""}</div> : null}
-          <Facts items={[["Bill date", date(b.bill_date)], ["Due", date(b.due_date)], ["PO", b.po_ref ?? "—"], ["Entered by", b.created_name], ["Approved by", b.approved_name ? `${b.approved_name}, ${dateTime(b.approved_at)}` : "—"], ["Ledger", b.posted_entry_id ? <Link key="l" href={`/ledger/journals?open=${b.posted_entry_id}`} className="text-accent hover:underline">View entry</Link> : "Not posted"]]} />
+          <Facts items={[["Bill date", date(b.bill_date)], ["Due", date(b.due_date)], ["PO", b.po_ref ?? "—"], ["Entered by", b.created_name], ["Approved by", b.approved_name ? `${b.approved_name}, ${dateTime(b.approved_at)}` : "—"], ["Ledger", b.posted_entry_id ? <Link key="l" href={`/finance/ledger/journals?open=${b.posted_entry_id}`} className="text-accent hover:underline">View entry</Link> : "Not posted"]]} />
           <Section title="Lines">
             <MiniTable rows={b.lines} cols={[
               { h: "Description", c: (l) => <div><p>{l.description}</p>{l.grn_no ? <p className="font-mono text-[11.5px] text-faint">{l.grn_no}</p> : null}</div> },

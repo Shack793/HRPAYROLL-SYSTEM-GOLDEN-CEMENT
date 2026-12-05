@@ -5,7 +5,6 @@ import { env } from "@/server/env";
 import { rateLimit, tooMany } from "@/server/rate-limit";
 import { oidc, openTransaction, sessionFromTokens } from "@/server/oidc";
 import { getSession, newSessionId, sessionCookie, store } from "@/server/session";
-import { FINANCE_BASE_PATH } from "@/lib/paths";
 
 /** Keycloak returns here with a code: exchange it, keep the tokens server-side, set the session cookie. */
 export async function GET(request: NextRequest) {
@@ -18,7 +17,7 @@ export async function GET(request: NextRequest) {
   const withStatus = (path: string) => actionStatus ? `${path}${path.includes("?") ? "&" : "?"}account=${encodeURIComponent(actionStatus)}&action=${encodeURIComponent(tx.action!)}` : path;
   if (tx.action && !request.nextUrl.searchParams.get("code")) {
     const res = NextResponse.redirect(`${env.appUrl}${withStatus(tx.returnTo)}`);
-    res.cookies.delete({ name: "pms_auth", path: `${FINANCE_BASE_PATH}/api/auth` });
+    res.cookies.delete({ name: "pms_auth", path: "/api/auth" });
     return res;
   }
   try {
@@ -38,7 +37,7 @@ export async function GET(request: NextRequest) {
     const target = isDistributorOnly && !tx.returnTo.startsWith("/portal") ? "/portal" : tx.returnTo;
     const res = NextResponse.redirect(`${env.appUrl}${withStatus(target)}`);
     res.cookies.set(sessionCookie(id));
-    res.cookies.delete({ name: "pms_auth", path: `${FINANCE_BASE_PATH}/api/auth` });
+    res.cookies.delete({ name: "pms_auth", path: "/api/auth" });
     return res;
   } catch (e) {
     console.error("Sign-in failed", e);

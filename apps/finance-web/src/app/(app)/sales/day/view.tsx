@@ -1,11 +1,13 @@
 "use client";
 
 import { Badge, Button, Card, CardHeader, cn, compactMoney, date, EmptyState, MiniBars, money, relative, Ring, Skeleton, toNumber } from "@pms/ui";
-import { CalendarCheck, Check, ClipboardCheck, HandCoins, MessageSquarePlus, PackagePlus, Phone, Truck, UserPlus } from "lucide-react";
+import { CalendarCheck, Check, ClipboardCheck, HandCoins, MessageSquarePlus, PackagePlus, Phone, Truck } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
+import { DashboardHero, HeroLink } from "@/components/dashboard-hero";
 import { ActivityDialog } from "@/components/sales/activity-dialog";
 import { OrderBadge, SlipBadge } from "@/components/sales/bits";
+import { SalesShortcuts } from "@/components/sales/workspace";
 import { today } from "@/components/toolbar";
 import { api, useAction, useApi } from "@/lib/api";
 import { useMe } from "@/lib/me";
@@ -41,16 +43,13 @@ export default function MyDay() {
 
   return (
     <>
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-[11.5px] font-semibold uppercase tracking-[0.12em] text-faint">My day · {shortDay(data.today)}</p>
-          <h1 className="mt-1 text-[26px] font-semibold leading-tight text-ink">Hello{first ? `, ${first}` : ""}</h1>
-          <p className="mt-1 text-[14px] text-muted">{k.distributors} distributors · {data.needsYou.length ? `${data.needsYou.length} need${data.needsYou.length === 1 ? "s" : ""} you` : "nothing waiting on you"} · {data.loadingToday.length} trucks loading today</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button asChild><Link href="/sales/applications?new=1"><UserPlus />New distributor</Link></Button>
+      <div className="mb-6 grid gap-6">
+        <DashboardHero title="My day"
+          description={<>Hello{first ? `, ${first}` : ""} · {k.distributors} distributors · {data.needsYou.length ? `${data.needsYou.length} need${data.needsYou.length === 1 ? "s" : ""} you` : "nothing waiting on you"} · {data.loadingToday.length} trucks loading today</>}>
+          <HeroLink href="/sales/applications?new=1">New distributor</HeroLink>
           <Button variant="primary" asChild><Link href="/sales/orders/new"><PackagePlus />Take an order</Link></Button>
-        </div>
+        </DashboardHero>
+        <SalesShortcuts />
       </div>
 
       {activeStandIn ? (

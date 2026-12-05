@@ -1,9 +1,8 @@
 import { expect, test } from '@playwright/test';
-import { financePath } from '../src/lib/paths';
 
 test('the real Keycloak sign-in is a gold brand panel beside a plain form', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto(financePath('/api/auth/login'));
+    await page.goto('/api/auth/login');
     await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
     await expect(page.getByPlaceholder('Username or email')).toBeVisible();
     await expect(page.getByPlaceholder('Password')).toBeVisible();
@@ -15,7 +14,7 @@ test('the real Keycloak sign-in is a gold brand panel beside a plain form', asyn
 });
 
 test('the sign-in fits desktop windows without scrolling', async ({ page }) => {
-    await page.goto(financePath('/api/auth/login'));
+    await page.goto('/api/auth/login');
     for (const size of [
         { width: 1440, height: 900 },
         { width: 1366, height: 768 },
@@ -36,7 +35,7 @@ test('phones get the form alone, without the brand panel', async ({ browser }) =
     ]) {
         const context = await browser.newContext({ viewport });
         const page = await context.newPage();
-        await page.goto(financePath('/api/auth/login'));
+        await page.goto('/api/auth/login');
         await expect(page.locator('#username')).toBeVisible();
         await expect(page.locator('.pms-panel')).toBeHidden();
         await expect(page.locator('#kc-login')).toBeInViewport();
@@ -48,15 +47,15 @@ test('phones get the form alone, without the brand panel', async ({ browser }) =
 test('unavailable and welcome are the same split page, with the plant scene beside them', async ({ page }) => {
     for (const [path, heading, cta, href] of [
         ['/unavailable?reason=auth', 'Sign-in is temporarily unavailable', 'Try signing in again', '/api/auth/login?returnTo=%2F'],
-        ['/welcome', 'Golden Cement SmartProSys', 'Sign in', '/api/auth/login'],
+        ['/', 'Golden Cement SmartProSys', 'Sign in', '/api/auth/login'],
     ] as const) {
         await page.setViewportSize({ width: 1440, height: 900 });
-        await page.goto(financePath(path));
+        await page.goto(path);
         await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
         await expect(page.locator('.auth-brand')).toBeVisible();
         await expect(page.frameLocator('iframe[title="Golden Cement factory operations illustration"]').getByRole('heading', { name: 'Factory operations' })).toBeVisible();
         expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(900);
-        await expect(page.getByRole('link', { name: cta, exact: true })).toHaveAttribute('href', financePath(href));
+        await expect(page.getByRole('link', { name: cta, exact: true })).toHaveAttribute('href', href);
         await page.setViewportSize({ width: 390, height: 844 });
         await expect(page.locator('.auth-brand')).toBeHidden();
         await expect(page.locator('iframe')).toBeHidden();
@@ -66,32 +65,32 @@ test('unavailable and welcome are the same split page, with the plant scene besi
 });
 
 test('the plant scene starts with the page on wide screens, fades in whole, and phones never download it', async ({ browser }) => {
-    for (const path of ['/welcome', '/register']) {
+    for (const path of ['/', '/register']) {
         const phone = await browser.newContext({ viewport: { width: 390, height: 844 } });
         const page = await phone.newPage();
         const scene: string[] = [];
-        page.on('request', (request) => { if (request.url().includes('/operations/')) scene.push(request.url()); });
-        await page.goto(financePath(path), { waitUntil: 'load' });
+        page.on('request', (request) => { if (request.url().includes('/plant-scene/')) scene.push(request.url()); });
+        await page.goto(path, { waitUntil: 'load' });
         await page.waitForTimeout(1500);
         expect(scene, `${path} on a phone`).toEqual([]);
         await phone.close();
     }
     const wide = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await wide.newPage();
-    const response = await page.request.get(financePath('/welcome'));
-    expect(await response.text()).toContain(financePath('/operations/index.html?v='));
-    await page.goto(financePath('/welcome'));
+    const response = await page.request.get('/');
+    expect(await response.text()).toContain('/plant-scene/index.html?v=');
+    await page.goto('/');
     const frame = page.frameLocator('iframe[title="Golden Cement factory operations illustration"]');
     await expect(frame.locator('html.ready')).toHaveCount(1);
     await expect(frame.locator('main.simulation')).toHaveCSS('opacity', '1');
-    const cached = await page.request.get(financePath('/operations/scene.js?v=check'));
+    const cached = await page.request.get('/plant-scene/scene.js?v=check');
     expect(cached.headers()['cache-control']).toContain('max-age=604800');
     await wide.close();
 });
 
 test('registration shows the plant scene beside the form, which scrolls on its own', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto(financePath('/register'));
+    await page.goto('/register');
     await expect(page.getByRole('heading', { name: 'Register as a distributor' })).toBeVisible();
     const scene = page.frameLocator('iframe[title="Golden Cement factory operations illustration"]');
     await expect(scene.getByRole('heading', { name: 'Factory operations' })).toBeVisible();

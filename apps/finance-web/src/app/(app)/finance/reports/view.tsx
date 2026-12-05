@@ -32,7 +32,7 @@ export default function ReportsPage() {
           <Card key={group} className="p-2">
             <p className="flex items-center gap-2 px-3 pb-1 pt-2.5 text-[12px] font-semibold uppercase tracking-[0.08em] text-faint [&_svg]:size-4">{GROUP_ICON[group] ?? <BookOpen />}{group}</p>
             {defs.map((d) => (
-              <Link textOnly key={d.key} href={`/reports/${d.key}`} className="group flex items-start gap-3 rounded-lg px-3 py-2.5 hover:bg-surface-2">
+              <Link textOnly key={d.key} href={`/finance/reports/${d.key}`} className="group flex items-start gap-3 rounded-lg px-3 py-2.5 hover:bg-surface-2">
                 <ChartColumn className="mt-0.5 size-4 shrink-0 text-faint group-hover:text-accent" />
                 <span className="min-w-0 flex-1"><span className="block text-[14px] font-medium text-fg group-hover:text-accent">{d.title}</span><span className="block text-[12.5px] text-muted">{d.description}</span></span>
                 <ArrowRight className="mt-0.5 size-4 shrink-0 text-faint transition-transform group-hover:translate-x-0.5 group-hover:text-accent" />

@@ -8,7 +8,6 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
-import { financePath } from "@/lib/paths";
 import { createPortal } from "react-dom";
 import { ConfirmDialog } from "@/components/operations/bits";
 import { canAccessPage } from "@/lib/access";
@@ -227,10 +226,10 @@ export function TicketSheet({ id, onClose, siblings, onNavigate }: {
               {t.reviewStatus !== "REJECTED" ? <Button onClick={() => setStep("reject")}><X />Reject</Button> : null}
             </> : null}
             {mayMatch ? <Button variant={mayReview ? "secondary" : "primary"} onClick={() => setStep("match")}><Link2 />{t.outcome === "NOT_CLEARED" ? "Try again" : "Match"}</Button> : null}
-            {mayWithdraw ? <Button onClick={() => { onClose(); router.push(`/plant/manual-entry?correct=${encodeURIComponent(t.ticketNo)}`); }}><Undo2 />Correct</Button> : null}
+            {mayWithdraw ? <Button onClick={() => { onClose(); router.push(`/operations/manual-entry?correct=${encodeURIComponent(t.ticketNo)}`); }}><Undo2 />Correct</Button> : null}
             {mayWithdraw && !dispatched ? <Button variant="ghost" className="text-bad hover:text-bad" onClick={() => setStep("void")}><Ban />Void</Button> : null}
             <span className="flex-1" />
-            <Button variant="ghost" onClick={() => copy(`${window.location.origin}${financePath(`/plant/weighbridge?ticket=${t.id}`)}`, "Link")}><Link2 />Copy link</Button>
+            <Button variant="ghost" onClick={() => copy(`${window.location.origin}/operations/weighbridge?ticket=${t.id}`, "Link")}><Link2 />Copy link</Button>
             <Button onClick={() => setPrinting(true)}><Printer />Print<Kbd>P</Kbd></Button>{t.grossKg && t.tareKg && t.netKg && toNumber(t.netKg) > 0 && !t.voidedAt && t.reviewStatus !== "REJECTED" && (t.operation !== "DISPATCH" || t.outcome === "DISPATCHED")
               ? <Button onClick={() => setStep("waybill")}><FileText />Waybill</Button> : null}
           </div>
@@ -629,7 +628,7 @@ function PrintTicket({ t }: { t: Ticket }) {
     <div className="print-ticket" aria-hidden>
       <header>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={financePath("/brand/golden-cement-logo.webp")} alt="" />
+        <img src="/brand/golden-cement-logo.webp" alt="" />
         <div><strong>Golden Cement Ghana Ltd.</strong><span>Tsopoli plant · Weighbridge ticket</span></div>
         <div className="print-ticket-no"><span>{t.source === "MANUAL" ? "Manual entry" : "Weighbridge"}</span><strong>{t.ticketNo}</strong></div>
       </header>

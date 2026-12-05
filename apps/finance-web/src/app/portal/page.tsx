@@ -2,10 +2,10 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Bookmark, CalendarDays, Copy, HandCoins, PackageCheck, PackagePlus, Pencil, Truck, UserRound } from "lucide-react";
+import { ArrowRight, Bookmark, CalendarDays, HandCoins, PackageCheck, PackagePlus, Pencil, Truck, UserRound } from "lucide-react";
 import { Button, EmptyState, money, Skeleton, toNumber } from "@pms/ui";
 import type { AccountSummary } from "@/components/account-view";
-import { CommandClock } from "@/components/command-clock";
+import { DashboardHero, HeroLink } from "@/components/dashboard-hero";
 import { OrderBadge, Progress } from "@/components/sales/bits";
 import { AnimatedValue, CreditPanel, TruckBoard } from "@/components/portal/widgets";
 import { PortalInsights } from "@/components/portal/insights";
@@ -44,9 +44,12 @@ export default function PortalHome() {
   const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Accra',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   const pickups=h.upcoming.filter(o=>o.collection==='PICKUP'&&(o.scheduledDate??o.requestedDate)===today).length;
   return <div className="portal-lounge">
-    <section className="portal-hero portal-enter"><div className="portal-hero-top"><div><p className="portal-eyebrow">Golden Cement · Business lounge</p><h1>{greeting}, {(me.name??'').split(' ')[0] || 'partner'}.</h1><p className="text-sm">{s.customer.name} <span className="opacity-60">/ {s.customer.code}</span></p><p className="mt-3 text-xs">{pickups ? `${pickups} pickup order${pickups===1?'':'s'} scheduled today` : `${h.counts.confirmed} orders preparing at the plant`} · {h.counts.on_the_way} dispatched</p></div><CommandClock /></div>
-      <div className="portal-hero-actions">{canOrder?<><Link className="portal-gold-button" href="/portal/order"><PackagePlus />Place an order</Link>{h.lastOrder?<Link className="portal-hero-link" href={`/portal/order?from=${h.lastOrder.id}`}><Copy className="size-4" />Order again</Link>:null}</>:null}<Link className="portal-hero-link" href="/portal/tracking"><Truck className="size-4" />Track your trucks</Link><span className="ml-auto text-[10px] text-[#bccdbd]">Updated {new Date(home.dataUpdatedAt).toLocaleTimeString('en-GB',{timeZone:'Africa/Accra',hour:'2-digit',minute:'2-digit'})} · Accra</span></div>
-    </section>
+    <div className="portal-enter"><DashboardHero title="Business lounge"
+      description={<>{greeting}, {(me.name??'').split(' ')[0] || 'partner'} · {s.customer.name} <span className="opacity-60">/ {s.customer.code}</span> · {pickups ? `${pickups} pickup order${pickups===1?'':'s'} scheduled today` : `${h.counts.confirmed} orders preparing at the plant`} · {h.counts.on_the_way} dispatched</>}>
+      <HeroLink href="/portal/tracking">Track your trucks</HeroLink>
+      {canOrder&&h.lastOrder?<HeroLink href={`/portal/order?from=${h.lastOrder.id}`}>Order again</HeroLink>:null}
+      {canOrder?<Button variant="primary" asChild><Link href="/portal/order"><PackagePlus />Place an order</Link></Button>:null}
+    </DashboardHero></div>
     <section className="portal-metrics portal-enter" aria-label="Business summary">{[
       {label:h.position.accountType==='ACCOUNT'?'Credit available':'Ready to spend',value:Math.max(0,toNumber(h.position.available)),kind:'money' as const,sub:`${money(h.position.reserved)} reserved`,href:'/portal/account'},
       {label:'Outstanding balance',value:toNumber(s.balances.owed),kind:'money' as const,sub:toNumber(s.balances.overdue)>0?`${money(s.balances.overdue)} overdue`:'Your payment position',href:'/portal/account'},

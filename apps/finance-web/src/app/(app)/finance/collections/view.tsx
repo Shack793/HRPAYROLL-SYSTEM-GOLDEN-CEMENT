@@ -51,7 +51,7 @@ export default function CollectionsPage() {
 
   const columns = React.useMemo<ColumnDef<Work, unknown>[]>(() => [
     { accessorKey: "name", header: "Distributor", cell: ({ row: { original: r } }) => (
-      <div className="min-w-0"><Link textOnly href={`/customers/${r.id}`} onClick={(e) => e.stopPropagation()} className="block truncate font-medium text-fg hover:text-accent">{r.name}</Link>
+      <div className="min-w-0"><Link textOnly href={`/finance/customers/${r.id}`} onClick={(e) => e.stopPropagation()} className="block truncate font-medium text-fg hover:text-accent">{r.name}</Link>
         <p className="text-[11.5px] text-faint">{r.phone ?? r.email ?? r.code}</p></div>
     ) },
     { accessorKey: "overdue", header: "Overdue", meta: { align: "right" }, cell: ({ row: { original: r } }) => (
@@ -97,7 +97,7 @@ export default function CollectionsPage() {
       ) : null}
       {tab === "promises" ? (
         <DataTable data={(promises.data ?? []).filter((p) => (!promiseStatus || p.status === promiseStatus) && matchesQuery(q, p.customer_name, p.invoice_no, p.note, p.created_name))} loading={promises.isLoading} getRowId={(r) => r.id} columns={[
-          { accessorKey: "customer_name", header: "Distributor", cell: ({ row: { original: p } }) => <Link textOnly href={`/customers/${p.customer_id}`} className="font-medium text-fg hover:text-accent">{p.customer_name}</Link> },
+          { accessorKey: "customer_name", header: "Distributor", cell: ({ row: { original: p } }) => <Link textOnly href={`/finance/customers/${p.customer_id}`} className="font-medium text-fg hover:text-accent">{p.customer_name}</Link> },
           { accessorKey: "promised_date", header: "Promised for", cell: ({ row: { original: p } }) => <span className={p.status === "OPEN" && p.promised_date.slice(0, 10) < today() ? "font-medium text-bad" : "text-fg"}>{date(p.promised_date)}</span> },
           { accessorKey: "note", header: "Note", cell: ({ row: { original: p } }) => <span className="text-muted">{p.invoice_no ? `${p.invoice_no} · ` : ""}{p.note}</span> },
           { accessorKey: "created_name", header: "Taken by", cell: ({ row: { original: p } }) => <div><p>{p.created_name}</p><p className="text-[11.5px] text-faint">{dateTime(p.created_at)}</p></div> },
@@ -173,7 +173,7 @@ function HistorySheet({ w, onClose }: { w: Work | null; onClose: () => void }) {
   const notes = useApi<Note[]>(w ? `/api/v1/collections/customers/${w.id}/notes` : null);
   return (
     <Sheet open={!!w} onOpenChange={(o) => !o && onClose()} title={w?.name ?? ""} subtitle={w ? `${money(w.overdue)} overdue · oldest ${w.oldest_days} days` : null}
-      actions={w ? <Button size="sm" asChild><Link href={`/customers/${w.id}`}>Open account</Link></Button> : null}>
+      actions={w ? <Button size="sm" asChild><Link href={`/finance/customers/${w.id}`}>Open account</Link></Button> : null}>
       <ol className="relative grid gap-4 border-l border-border pl-5">
         {(notes.data ?? []).map((n) => (
           <li key={n.id} className="relative">

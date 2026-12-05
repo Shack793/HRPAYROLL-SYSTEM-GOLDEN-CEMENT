@@ -20,7 +20,7 @@ export function DocumentJournals({ journals, label }: {
       <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-accent-soft text-accent" aria-hidden="true"><BookOpen className="size-4" /></span>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-2">
-          <AccessLink textOnly href={`/ledger/journals?open=${j.id}`} className="rounded-sm transition-colors hover:text-accent hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">
+          <AccessLink textOnly href={`/finance/ledger/journals?open=${j.id}`} className="rounded-sm transition-colors hover:text-accent hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">
             <span className="font-mono text-[12px] font-medium text-accent-ink">{j.entry_no}</span>
           </AccessLink>
           <span className="ml-auto whitespace-nowrap text-[14px] font-semibold text-ink tabular">{money(j.total)}</span>

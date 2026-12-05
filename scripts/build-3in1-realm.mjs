@@ -30,7 +30,6 @@ const need = (name) => {
 };
 
 const portalUrl = need('PORTAL_URL').replace(/\/$/, '');
-const financeUrl = (process.env.FINANCE_URL || `${portalUrl}/finance`).replace(/\/$/, '');
 const password = need('TEST_USER_PASSWORD');
 const SECRETS = {
   'finance-web': need('FINANCE_WEB_CLIENT_SECRET'),
@@ -58,14 +57,14 @@ for (const c of realm.clients) {
   }
   c.directAccessGrantsEnabled = false;
   if (c.clientId === 'finance-web') {
-    c.rootUrl = financeUrl;
+    c.rootUrl = portalUrl;
     c.baseUrl = '/';
-    c.redirectUris = [`${financeUrl}/api/auth/callback`];
+    c.redirectUris = [`${portalUrl}/api/auth/callback`];
     c.webOrigins = [portalUrl];
     c.attributes = {
       ...c.attributes,
       'post.logout.redirect.uris': `${portalUrl}/*`,
-      'backchannel.logout.url': `${financeUrl}/api/auth/backchannel-logout`,
+      'backchannel.logout.url': `${portalUrl}/api/auth/backchannel-logout`,
     };
   }
   if (c.clientId === 'hr-web') {

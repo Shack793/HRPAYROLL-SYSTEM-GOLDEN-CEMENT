@@ -16,19 +16,19 @@ import { canAccessPage, canReviewApprovals, canRequestApprovals, canReviewReques
 import { useCan, useMe } from "@/lib/me";
 
 const TYPE: Record<string, { label: string; icon: React.ReactNode; href?: (r: RequestView, p: Record<string, string>) => string | null }> = {
-  CREDIT_NOTE: { label: "Credit note", icon: <Undo2 />, href: (_, p) => (p.invoiceId ? `/billing/invoices?open=${p.invoiceId}` : "/billing/corrections") },
-  WRITE_OFF: { label: "Write-off", icon: <RotateCcw />, href: (_, p) => (p.invoiceId ? `/billing/invoices?open=${p.invoiceId}` : "/billing/corrections?tab=write-offs") },
-  REFUND: { label: "Refund", icon: <HandCoins />, href: (_, p) => (p.customerId ? `/customers/${p.customerId}` : "/billing/corrections?tab=refunds") },
-  CREDIT_OVERRIDE: { label: "Credit override", icon: <ShieldCheck />, href: (_, p) => (p.customerId ? `/customers/${p.customerId}` : "/credit") },
-  CREDIT_LIMIT_CHANGE: { label: "Credit limit", icon: <TrendingUp />, href: (r) => `/customers/${r.subjectId}` },
-  MANUAL_JOURNAL: { label: "Manual journal", icon: <BookOpen />, href: () => "/ledger/journals?tab=manual" },
-  SUPPLIER_BILL: { label: "Supplier bill", icon: <ScrollText />, href: (r) => `/payables/bills?open=${r.subjectId}` },
-  PAYMENT_RUN: { label: "Payment run", icon: <ClipboardCheck />, href: (r) => `/payables/runs?open=${r.subjectId}` },
-  PRICE_LIST: { label: "Price change", icon: <Tags />, href: () => "/pricing" },
-  BUDGET: { label: "Budget", icon: <PiggyBank />, href: () => "/budgets" },
-  RECEIPT_REVERSAL: { label: "Receipt reversal", icon: <Receipt />, href: (r) => `/receivables/receipts?open=${r.subjectId}` },
-  PERIOD_REOPEN: { label: "Reopen month", icon: <CalendarCheck />, href: () => "/ledger/close" },
-  STAFF_ROLE_GRANT: { label: "Staff role", icon: <UserCog />, href: () => "/staff" },
+  CREDIT_NOTE: { label: "Credit note", icon: <Undo2 />, href: (_, p) => (p.invoiceId ? `/finance/billing/invoices?open=${p.invoiceId}` : "/finance/billing/corrections") },
+  WRITE_OFF: { label: "Write-off", icon: <RotateCcw />, href: (_, p) => (p.invoiceId ? `/finance/billing/invoices?open=${p.invoiceId}` : "/finance/billing/corrections?tab=write-offs") },
+  REFUND: { label: "Refund", icon: <HandCoins />, href: (_, p) => (p.customerId ? `/finance/customers/${p.customerId}` : "/finance/billing/corrections?tab=refunds") },
+  CREDIT_OVERRIDE: { label: "Credit override", icon: <ShieldCheck />, href: (_, p) => (p.customerId ? `/finance/customers/${p.customerId}` : "/finance/credit") },
+  CREDIT_LIMIT_CHANGE: { label: "Credit limit", icon: <TrendingUp />, href: (r) => `/finance/customers/${r.subjectId}` },
+  MANUAL_JOURNAL: { label: "Manual journal", icon: <BookOpen />, href: () => "/finance/ledger/journals?tab=manual" },
+  SUPPLIER_BILL: { label: "Supplier bill", icon: <ScrollText />, href: (r) => `/finance/payables/bills?open=${r.subjectId}` },
+  PAYMENT_RUN: { label: "Payment run", icon: <ClipboardCheck />, href: (r) => `/finance/payables/runs?open=${r.subjectId}` },
+  PRICE_LIST: { label: "Price change", icon: <Tags />, href: () => "/finance/pricing" },
+  BUDGET: { label: "Budget", icon: <PiggyBank />, href: () => "/finance/budgets" },
+  RECEIPT_REVERSAL: { label: "Receipt reversal", icon: <Receipt />, href: (r) => `/finance/receivables/receipts?open=${r.subjectId}` },
+  PERIOD_REOPEN: { label: "Reopen month", icon: <CalendarCheck />, href: () => "/finance/ledger/close" },
+  STAFF_ROLE_GRANT: { label: "Staff role", icon: <UserCog />, href: () => "/finance/staff" },
 };
 /** Server summaries carry plain amounts ("GHS 38400.00", "Refund 5000.00 to"); show them as money. */
 const pretty = (s?: string | null) => (s ?? "").replace(/(?:GHS\s?)?\b(\d{3,}\.\d{2})\b/g, (_, n: string) => money(n));

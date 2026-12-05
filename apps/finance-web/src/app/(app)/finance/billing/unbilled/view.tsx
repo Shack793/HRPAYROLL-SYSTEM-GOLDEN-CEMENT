@@ -32,7 +32,7 @@ export default function UnbilledPage() {
         <p className="text-[11.5px] text-faint">{r.vehicle ?? "—"}{r.weighbridgeTicket ? ` · ${r.weighbridgeTicket}` : ""}</p></div>
     ) },
     { accessorKey: "customerName", header: "Distributor", cell: ({ row: { original: r } }) => (
-      <div className="min-w-0"><Link textOnly href={`/customers/${r.customerId}`} onClick={(e) => e.stopPropagation()} className="block truncate font-medium text-fg hover:text-accent">{r.customerName}</Link>
+      <div className="min-w-0"><Link textOnly href={`/finance/customers/${r.customerId}`} onClick={(e) => e.stopPropagation()} className="block truncate font-medium text-fg hover:text-accent">{r.customerName}</Link>
         <p className="text-[11.5px] text-faint">{r.customerCode} · {humanize(r.accountType)}</p></div>
     ) },
     { accessorKey: "productName", header: "Product", cell: ({ row: { original: r } }) => <span className="text-muted">{r.productName ?? r.sku}</span> },
@@ -42,7 +42,7 @@ export default function UnbilledPage() {
     { accessorKey: "deliveryDate", header: "Delivered", cell: ({ row: { original: r } }) => <div><p className="text-muted">{date(r.deliveryDate)}</p><p className="text-[11.5px] text-faint">received {relative(r.receivedAt)}</p></div> },
     { accessorKey: "status", header: "Status", cell: ({ row: { original: r } }) => r.priceError
       ? <span title={r.priceError}><Badge tone="bad">No price</Badge></span>
-      : r.invoiceNo ? <Link textOnly href={`/billing/invoices?open=${r.invoiceId}`} onClick={(e) => e.stopPropagation()} className="font-mono text-[12px] text-accent hover:underline">{r.invoiceNo}</Link>
+      : r.invoiceNo ? <Link textOnly href={`/finance/billing/invoices?open=${r.invoiceId}`} onClick={(e) => e.stopPropagation()} className="font-mono text-[12px] text-accent hover:underline">{r.invoiceNo}</Link>
       : <StatusBadge status={r.status} /> },
     { accessorKey: "estimatedTotal", header: "Estimate", meta: { align: "right" }, cell: ({ row: { original: r } }) => <span className="font-medium tabular">{r.priceError ? "—" : money(r.estimatedTotal)}</span> },
   ], []);
@@ -50,7 +50,7 @@ export default function UnbilledPage() {
   return (
     <>
       <PageHeader title="Unbilled deliveries"
-        actions={can("BILLING_RUN") ? <Button variant="primary" asChild><Link href="/billing/runs?new=1"><ListChecks />Start billing run</Link></Button> : null} />
+        actions={can("BILLING_RUN") ? <Button variant="primary" asChild><Link href="/finance/billing/runs?new=1"><ListChecks />Start billing run</Link></Button> : null} />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Waiting to be billed" icon={<Truck />} prefix="GH₵" value={toNumber(s?.unbilled_value)} sub={s ? `${s.unbilled} deliveries · ${tonnes(s.unbilled_tonnes)}` : " "} />

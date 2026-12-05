@@ -1,8 +1,7 @@
-import { financePath } from "../src/lib/paths";
 import { expect, test, type Page } from '@playwright/test';
 
 async function login(page: Page, user: string, path: string) {
-  await page.goto(financePath(`/api/auth/login?returnTo=${encodeURIComponent(path)}`), { waitUntil: 'domcontentloaded' });
+  await page.goto(`/api/auth/login?returnTo=${encodeURIComponent(path)}`, { waitUntil: 'domcontentloaded' });
   await page.locator('#username').fill(user);
   await page.locator('#password').fill(process.env.E2E_PASSWORD ?? 'Cement@2026!');
   await page.locator('#kc-login').click();
@@ -18,7 +17,7 @@ test('gate staff can search and inspect a held truck without being offered an ex
   };
   await page.route('**/api/bff/api/v1/operations/gate/on-site', r => r.fulfill({ json: [pass] }));
   await page.route('**/api/bff/api/v1/operations/gate/passes?*', r => r.fulfill({ json: [pass] }));
-  await login(page, 'gate', '/plant/gate');
+  await login(page, 'gate', '/operations/gate');
   await expect(page.getByRole('heading', { name: 'Gate', exact: true })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Plant workflow' }).getByRole('link', { name: /Weighbridge/ })).toHaveCount(0);
   await expect(page.getByText('GR 2244-24', { exact: true })).toBeVisible();
@@ -39,7 +38,7 @@ test('automatic intake reflects a new gateway reading and both themes fit a phon
     gateways: received ? [{ source: 'test-scale', lastSeenAt: new Date().toISOString(), sourceReachable: true, pending: 0, parked: 0, scanErrors: 0, state: 'CONNECTED' }] : [],
     recent: received ? [{ source: 'test-scale', clientRef: 'TSP-BROWSER-1', ticketId: '77777777-7777-4777-8777-777777777777', ticketNo: 'TSP-BROWSER-1', vehicleReg: 'GR 2244-24', weightKg: '15000', grossKg: null, tareKg: '15000', netKg: null, capturedAt: new Date().toISOString(), receivedAt: new Date().toISOString(), status: 'WEIGHED_IN', kind: 'DISPATCH' }] : [],
   } }));
-  await login(page, 'weighbridge', '/plant/dashboard');
+  await login(page, 'weighbridge', '/operations/dashboard');
   await expect(page.getByText('Awaiting gateway connection', { exact: true })).toBeVisible();
   received = true;
   await expect(page.getByText('Receiving automatically', { exact: true })).toBeVisible({ timeout: 12_000 });

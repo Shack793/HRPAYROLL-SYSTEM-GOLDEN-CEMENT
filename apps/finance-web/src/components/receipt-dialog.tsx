@@ -110,7 +110,7 @@ export function ReceiptDialog({ open, onClose, customerId, invoiceId, invoicePay
       <Dialog open={open} onOpenChange={(o) => !o && close()} title={done.duplicate ? "Already recorded" : invoicePayment ? "Invoice paid" : "Receipt recorded"}
         footer={invoicePayment ? <Button variant="primary" onClick={close}>Done</Button> : <>
           <Button onClick={() => { reset(); setPaymentId(newKey()); }}>Record another</Button>
-          <Button variant="primary" onClick={() => { const id = done.receiptId; close(); router.push(`/receivables/receipts?open=${id}`); }}>Open receipt</Button>
+          <Button variant="primary" onClick={() => { const id = done.receiptId; close(); router.push(`/finance/receivables/receipts?open=${id}`); }}>Open receipt</Button>
         </>}>
         <div className="grid justify-items-center gap-3 py-2 text-center">
           <span className="grid size-12 place-items-center rounded-full bg-good-soft text-good"><CircleCheck className="size-6" /></span>

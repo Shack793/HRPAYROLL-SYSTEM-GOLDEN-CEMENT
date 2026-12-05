@@ -4,7 +4,6 @@ import { Button, Card, type ColumnDef, DataTable, date, dateTime, Dialog, EmptyS
 import { CalendarCheck, Plus } from "lucide-react";
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
-import { financePath } from "@/lib/paths";
 import { ConfirmDialog, OpsBadge } from "@/components/operations/bits";
 import { DateRange, Facts, Toolbar, today } from "@/components/toolbar";
 import { api, useAction, useApi } from "@/lib/api";
@@ -84,7 +83,7 @@ function AppointmentSheet({ appointment: a, onClose, onChange }: { appointment: 
     <Sheet open={!!a} onOpenChange={(o) => !o && onClose()} title={a ? <span className="font-mono">{a.apptNo}</span> : "Booking"}
       subtitle={a ? `${PURPOSE[a.purpose]} · ${a.vehicleReg} · ${a.driverName}` : undefined} actions={a ? <OpsBadge status={a.status} /> : null}>
       {a ? (
-        <div className="grid gap-5"><a className="text-sm font-medium text-accent hover:underline" href={financePath(`/api/bff${OPS}/appointments/${a.id}/pass.pdf`)} target="_blank" rel="noopener">Print appointment · incoming and outgoing QR passes</a>
+        <div className="grid gap-5"><a className="text-sm font-medium text-accent hover:underline" href={`/api/bff${OPS}/appointments/${a.id}/pass.pdf`} target="_blank" rel="noopener">Print appointment · incoming and outgoing QR passes</a>
           <Facts cols={2} items={[
             ["Leaves", dateTime(a.departAt)], ["Back by", dateTime(a.returnBy)],
             ["Truck", `${a.vehicleReg} · ${TRUCK_KIND[a.vehicleKind as Vehicle["kind"]] ?? a.vehicleKind} · ${toNumber(a.capacityT)} t`], ["Driver", `${a.driverName}${a.driverPhone ? ` · ${a.driverPhone}` : ""}`],

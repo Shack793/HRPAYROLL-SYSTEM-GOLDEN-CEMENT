@@ -59,7 +59,7 @@ export default function CreditPage() {
 
   const deskCols = React.useMemo<ColumnDef<Desk, unknown>[]>(() => [
     { accessorKey: "name", header: "Distributor", cell: ({ row: { original: r } }) => (
-      <div className="min-w-0"><Link textOnly href={`/customers/${r.id}`} className="block truncate font-medium text-fg hover:text-accent">{r.name}</Link><p className="text-[11.5px] text-faint">{r.code} · {humanize(r.account_type)}</p></div>
+      <div className="min-w-0"><Link textOnly href={`/finance/customers/${r.id}`} className="block truncate font-medium text-fg hover:text-accent">{r.name}</Link><p className="text-[11.5px] text-faint">{r.code} · {humanize(r.account_type)}</p></div>
     ) },
     { accessorKey: "open_balance", header: "Owes", meta: { align: "right" }, cell: ({ row: { original: r } }) => (
       <div className="text-right"><p className="tabular">{money(r.open_balance)}</p>{toNumber(r.overdue) > 0 ? <p className="text-[11.5px] text-bad tabular">{money(r.overdue)} · {r.oldest_overdue_days}d</p> : null}</div>
@@ -121,7 +121,7 @@ export default function CreditPage() {
           {(holds.data ?? []).filter((h) => matchesQuery(q, h.customer_name, h.customer_code, h.reason, h.note)).map((h) => (
             <div key={h.id} className="grid gap-2 rounded-xl border border-border bg-surface p-4 shadow-card">
               <div className="flex items-start justify-between gap-3">
-                <div><Link textOnly href={`/customers/${h.customer_id}`} className="font-semibold text-ink hover:text-accent">{h.customer_name}</Link><p className="text-[12px] text-faint">{h.customer_code}</p></div>
+                <div><Link textOnly href={`/finance/customers/${h.customer_id}`} className="font-semibold text-ink hover:text-accent">{h.customer_name}</Link><p className="text-[12px] text-faint">{h.customer_code}</p></div>
                 <Badge tone="bad">{reasonLabel(h.reason)}</Badge>
               </div>
               <p className="text-[13.5px] text-fg">{h.note}</p>
@@ -135,7 +135,7 @@ export default function CreditPage() {
 
       {tab === "overrides" ? (
         <DataTable data={(overrides.data ?? []).filter((o) => matchesQuery(q, o.customer_name, o.order_ref, o.reason, o.requested_name))} loading={overrides.isLoading} getRowId={(r) => r.id} columns={[
-          { accessorKey: "customer_name", header: "Distributor", cell: ({ row: { original: o } }) => <Link textOnly href={`/customers/${o.customer_id}`} className="font-medium text-fg hover:text-accent">{o.customer_name}</Link> },
+          { accessorKey: "customer_name", header: "Distributor", cell: ({ row: { original: o } }) => <Link textOnly href={`/finance/customers/${o.customer_id}`} className="font-medium text-fg hover:text-accent">{o.customer_name}</Link> },
           { accessorKey: "order_ref", header: "Order", cell: ({ row: { original: o } }) => <span className="font-mono text-[12.5px]">{o.order_ref ?? "Any load"}</span> },
           { accessorKey: "reason", header: "Reason", cell: ({ row: { original: o } }) => <p className="max-w-[360px] truncate text-muted" title={o.reason}>{o.reason}</p> },
           { id: "by", header: "Requested", cell: ({ row: { original: o } }) => <div><p>{o.requested_name}</p><p className="text-[11.5px] text-faint">{dateTime(o.created_at)}</p></div> },
@@ -147,7 +147,7 @@ export default function CreditPage() {
       {tab === "decisions" ? (
         <DataTable data={(checks.data ?? []).filter((c) => (!decision || c.decision === decision) && matchesQuery(q, c.customer_name, c.order_ref, c.requested_by, c.reasons))} loading={checks.isLoading} getRowId={(r) => r.id} columns={[
           { accessorKey: "created_at", header: "When", cell: ({ row: { original: c } }) => <span className="text-muted">{dateTime(c.created_at)}</span> },
-          { accessorKey: "customer_name", header: "Distributor", cell: ({ row: { original: c } }) => <Link textOnly href={`/customers/${c.customer_id}`} className="font-medium text-fg hover:text-accent">{c.customer_name}</Link> },
+          { accessorKey: "customer_name", header: "Distributor", cell: ({ row: { original: c } }) => <Link textOnly href={`/finance/customers/${c.customer_id}`} className="font-medium text-fg hover:text-accent">{c.customer_name}</Link> },
           { accessorKey: "order_ref", header: "Load", cell: ({ row: { original: c } }) => <span className="font-mono text-[12.5px]">{c.order_ref ?? "—"}</span> },
           { accessorKey: "decision", header: "Decision", cell: ({ row: { original: c } }) => (
             <div className="flex flex-wrap gap-1">{c.decision === "APPROVED" ? <Badge tone="good">Load</Badge> : <Badge tone="bad">Held</Badge>}

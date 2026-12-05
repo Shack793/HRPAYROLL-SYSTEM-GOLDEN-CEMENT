@@ -134,7 +134,7 @@ public class LedgerAdminService {
         BigDecimal c = (BigDecimal) tb.get("credits");
         if (d.compareTo(c) != 0) {
             issues.add(new PeriodCloseCheck.Issue("Ledger", "TRIAL_BALANCE", "The trial balance for the month does not agree",
-                    1, true, "/ledger/trial-balance"));
+                    1, true, "/finance/ledger/trial-balance"));
         }
         long pendingJournals = jdbc.sql("""
                 SELECT count(*) FROM ledger.manual_journals WHERE status = 'PENDING_APPROVAL' AND entry_date BETWEEN :f AND :t
@@ -142,7 +142,7 @@ public class LedgerAdminService {
         if (pendingJournals > 0) {
             issues.add(new PeriodCloseCheck.Issue("Ledger", "PENDING_JOURNALS",
                     pendingJournals + " manual journal(s) dated in this month are waiting for approval", pendingJournals,
-                    true, "/approvals"));
+                    true, "/finance/approvals"));
         }
         boolean ended = ym.atEndOfMonth().isBefore(clock.today());
         if (!ended) {

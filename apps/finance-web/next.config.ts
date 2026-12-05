@@ -1,16 +1,33 @@
 import type { NextConfig } from 'next';
 
+/**
+ * Each module has its own address: / (welcome and sign-in), /finance, /operations, /sales, /portal, /executive; HR is
+ * a separate app at /hr. Until December 2026 everything here lived under /finance, with the plant at /finance/plant:
+ * those addresses (bookmarks, links in texts and emails already sent) move to the new ones.
+ */
+const MOVED: [string, string][] = [
+    ['/finance/welcome', '/'],
+    ['/welcome', '/'],
+    ['/finance/plant', '/operations'],
+    ['/finance/plant/:path*', '/operations/:path*'],
+    ...['sales', 'portal', 'executive', 'profile', 'account', 'register', 'verify', 'privacy', 'unavailable', 'staff-test']
+        .flatMap((page): [string, string][] => [[`/finance/${page}`, `/${page}`], [`/finance/${page}/:path*`, `/${page}/:path*`]]),
+    // Sign-in in progress, sign-out and file links issued before the move (the brand files are in link previews).
+    ['/finance/api/:path*', '/api/:path*'],
+    ['/finance/brand/:path*', '/brand/:path*'],
+    ['/finance/share/:path*', '/share/:path*'],
+];
+
 const config: NextConfig = {
-    basePath: '/finance',
     // The container image runs the self-contained server; local `next start` keeps the default.
     output: process.env.NEXT_OUTPUT === 'standalone' ? 'standalone' : undefined,
     // Keep the development badge from covering the mobile portal navigation.
     devIndicators: false,
     transpilePackages: ['@pms/ui', '@pms/api-client'],
     poweredByHeader: false,
-    // The bare address of this server (local development) opens the app; behind the proxy "/" is the shared home.
+    // Temporary (307/308 keep the method), so the old addresses can be reused later if ever needed.
     async redirects() {
-        return [{ source: '/', destination: '/finance', basePath: false, permanent: false }];
+        return MOVED.map(([source, destination]) => ({ source, destination, permanent: false }));
     },
     reactStrictMode: true,
     async headers() {
@@ -29,7 +46,7 @@ const config: NextConfig = {
             {
                 // The plant scene beside the registration form: framed by this app only, sandboxed without same-origin
                 // access, so its own files must be loadable from the frame's opaque origin.
-                source: '/operations/:path*',
+                source: '/plant-scene/:path*',
                 headers: [
                     { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
                     { key: 'Cross-Origin-Resource-Policy', value: 'cross-origin' },

@@ -2,6 +2,6 @@ import { requirePageAccess } from "@/server/access";
 import View from "./view";
 
 export default async function Page() {
-  await requirePageAccess("/payables/bills");
+  await requirePageAccess("/finance/payables/bills");
   return <View />;
 }

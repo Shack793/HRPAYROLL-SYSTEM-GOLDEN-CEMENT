@@ -73,11 +73,11 @@ export default function InvoicesPage() {
   return (
     <>
       <PageHeader title="Invoices"
-        actions={can("BILLING_RUN") ? <Button asChild><Link href="/billing/runs?new=1"><Truck />Bill deliveries</Link></Button> : null} />
+        actions={can("BILLING_RUN") ? <Button asChild><Link href="/finance/billing/runs?new=1"><Truck />Bill deliveries</Link></Button> : null} />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Drafts to issue" icon={<FileText />} value={s?.drafts ?? 0} sub={s ? `${compactMoney(s.drafts_value)} waiting` : " "}
-          href="/billing/invoices?status=DRAFT" onNavigate={() => { setStatus("DRAFT"); setPage(0); }} />
+          href="/finance/billing/invoices?status=DRAFT" onNavigate={() => { setStatus("DRAFT"); setPage(0); }} />
         <StatCard label="Open" icon={<FileText />} prefix="GH₵" value={toNumber(s?.open_value)} sub={s ? `${s.open} invoices with something owed` : " "}
           href="#" onNavigate={() => { setStatus(""); setOverdue(false); setPage(0); }} />
         <StatCard label="Overdue" icon={<CircleAlert />} prefix="GH₵" value={toNumber(s?.overdue_value)} sub={s ? `${s.overdue} invoices past their due date` : " "}

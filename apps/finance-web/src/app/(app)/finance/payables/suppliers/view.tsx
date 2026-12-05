@@ -80,9 +80,9 @@ function SupplierSheet({ id, onClose, onEdit }: { id: string | null; onClose: ()
               <div key={String(k)}><dt className="text-[12px] text-muted">{k}</dt><dd className="font-medium text-fg">{v || "—"}</dd></div>
             ))}
           </dl>
-          <Section title="Bills" actions={<Link href={`/payables/bills?supplier=${d.id}`} className="text-[12.5px] font-medium text-accent hover:underline">Open in Bills</Link>}>
+          <Section title="Bills" actions={<Link href={`/finance/payables/bills?supplier=${d.id}`} className="text-[12.5px] font-medium text-accent hover:underline">Open in Bills</Link>}>
             <MiniTable rows={bills.data} cols={[
-              { h: "Bill", c: (b) => <Link textOnly href={`/payables/bills?open=${b.id}`} className="font-mono text-[12.5px] text-accent hover:underline">{b.bill_no}</Link> },
+              { h: "Bill", c: (b) => <Link textOnly href={`/finance/payables/bills?open=${b.id}`} className="font-mono text-[12.5px] text-accent hover:underline">{b.bill_no}</Link> },
               { h: "Their ref", c: (b) => <span className="font-mono text-[12px]">{b.supplier_invoice_no}</span> },
               { h: "Due", c: (b) => <span className={b.days_overdue > 0 && toNumber(b.balance) > 0 ? "text-bad" : "text-muted"}>{date(b.due_date)}</span> },
               { h: "Status", c: (b) => <StatusBadge status={b.status} /> },

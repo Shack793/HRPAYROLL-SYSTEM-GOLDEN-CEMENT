@@ -72,19 +72,22 @@ The Keycloak admin console is at http://localhost:8180/admin (admin / admin, loc
 
 | | |
 |---|---|
-| Finance app | http://localhost:3000/finance |
-| Weighbridge dashboard | http://localhost:3000/finance/plant/dashboard |
-| Weighbridge tickets | http://localhost:3000/finance/plant/weighbridge |
-| Manual weighbridge entry | http://localhost:3000/finance/plant/manual-entry |
-| Gate | http://localhost:3000/finance/plant/gate |
-| Loading bay | http://localhost:3000/finance/plant/loading |
-| Weighbridge register | http://localhost:3000/finance/plant/register |
-| Customer portal | http://localhost:3000/finance/portal |
+| Welcome and sign-in | http://localhost:3000/ |
+| Finance & Billing (Command centre) | http://localhost:3000/finance |
+| Sales | http://localhost:3000/sales |
+| Executive cockpit | http://localhost:3000/executive |
+| Weighbridge dashboard | http://localhost:3000/operations/dashboard |
+| Weighbridge tickets | http://localhost:3000/operations/weighbridge |
+| Manual weighbridge entry | http://localhost:3000/operations/manual-entry |
+| Gate | http://localhost:3000/operations/gate |
+| Loading bay | http://localhost:3000/operations/loading |
+| Weighbridge register | http://localhost:3000/operations/register |
+| Distributor portal | http://localhost:3000/portal |
 | API docs (Swagger UI) | http://localhost:8080/swagger-ui.html |
 | Contracts | [`contracts/openapi.json`](contracts/openapi.json), [`contracts/asyncapi.yaml`](contracts/asyncapi.yaml) |
 | Health | http://localhost:8080/actuator/health |
 | Development mail (Mailpit) | http://localhost:8025 |
-| Privacy notice | http://localhost:3000/finance/privacy |
+| Privacy notice | http://localhost:3000/privacy |
 
 ## What is in the app
 
@@ -196,7 +199,7 @@ Geist and Geist Mono fonts (used in the app and embedded in PDFs) are under the 
 
 ### Executive cockpit
 
-Open `/finance/executive` for the Chairman's overview, a calculated briefing, dispatch-to-cash evidence,
+Open `/executive` for the Chairman's overview, a calculated briefing, dispatch-to-cash evidence,
 13-week cash scenarios, an exception review queue, customer contribution and credit exposure,
 board presentation mode, a downloadable PDF board pack, and supported financial Q&A.
 
@@ -257,4 +260,4 @@ Open **Portal → Team → Team Orders** for the distributor's shared order book
 
 The workspace includes member and status filters, order/member search, account-wide totals, card and list views, pagination, automatic refresh, mobile layouts and a Team breadcrumb. Opening an order uses the existing status-dependent actions and audit timeline; it does not bypass sales approval, payment or loading controls.
 
-Invited members now have **Team → Dashboard** (`/finance/portal/team/dashboard`) with their own order totals, drafts, next steps, recent orders and role-based shortcuts to ordering, Team Orders, truck tracking, sites and account documents. Members are sent there when they enter the portal after signing in; the account owner's original business lounge is retained. The invitation confirmation includes the dashboard link.
+Invited members now have **Team → Dashboard** (`/portal/team/dashboard`) with their own order totals, drafts, next steps, recent orders and role-based shortcuts to ordering, Team Orders, truck tracking, sites and account documents. Members are sent there when they enter the portal after signing in; the account owner's original business lounge is retained. The invitation confirmation includes the dashboard link.

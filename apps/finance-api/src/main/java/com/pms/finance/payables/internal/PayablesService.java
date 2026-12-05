@@ -723,7 +723,7 @@ public class PayablesService implements PayablesApi {
             long n = jdbc.sql("SELECT count(*) FROM payables.bills WHERE status IN ('DRAFT','PENDING_APPROVAL') AND bill_date BETWEEN :f AND :t")
                     .param("f", from).param("t", to).query(Long.class).single();
             return n == 0 ? List.of() : List.of(new Issue("Payables", "UNPOSTED_BILLS",
-                    n + " supplier bill(s) dated in the month are not approved yet", n, true, "/payables/bills"));
+                    n + " supplier bill(s) dated in the month are not approved yet", n, true, "/finance/payables/bills"));
         }
     }
 }

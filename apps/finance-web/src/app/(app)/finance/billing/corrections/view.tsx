@@ -38,12 +38,12 @@ export default function CorrectionsPage() {
     ) };
     const decided: ColumnDef<Row, unknown> = { id: "decided", header: "Decided", cell: ({ row: { original: r } }) => r.decided_name
       ? <div><p className="text-fg">{r.decided_name}</p><p className="text-[11.5px] text-faint">{dateTime(r.decided_at)}</p></div>
-      : <Link href="/approvals" onClick={linkStop} className="text-[12.5px] text-accent hover:underline">Awaiting approval</Link> };
+      : <Link href="/finance/approvals" onClick={linkStop} className="text-[12.5px] text-accent hover:underline">Awaiting approval</Link> };
     const customer: ColumnDef<Row, unknown> = { accessorKey: "customer_name", header: "Distributor", cell: ({ row: { original: r } }) => (
-      <Link textOnly href={`/customers/${r.customer_id}`} onClick={linkStop} className="font-medium text-fg hover:text-accent">{r.customer_name}</Link>
+      <Link textOnly href={`/finance/customers/${r.customer_id}`} onClick={linkStop} className="font-medium text-fg hover:text-accent">{r.customer_name}</Link>
     ) };
     const inv: ColumnDef<Row, unknown> = { accessorKey: "invoice_no", header: "Invoice", cell: ({ row: { original: r } }) => (
-      <Link textOnly href={`/billing/invoices?open=${r.invoice_id}`} onClick={linkStop} className="font-mono text-[12.5px] text-accent hover:underline">{r.invoice_no}</Link>
+      <Link textOnly href={`/finance/billing/invoices?open=${r.invoice_id}`} onClick={linkStop} className="font-mono text-[12.5px] text-accent hover:underline">{r.invoice_no}</Link>
     ) };
     const reason: ColumnDef<Row, unknown> = { accessorKey: "reason", header: "Reason", cell: ({ row: { original: r } }) => <p className="max-w-[320px] truncate text-muted" title={r.reason ?? ""}>{r.reason}</p> };
     const st: ColumnDef<Row, unknown> = { accessorKey: "status", header: "Status", cell: ({ row: { original: r } }) => <StatusBadge status={r.status} /> };

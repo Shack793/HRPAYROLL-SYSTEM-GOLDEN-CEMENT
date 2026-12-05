@@ -165,12 +165,12 @@ function RunWizard({ open, onClose }: { open: boolean; onClose: () => void }) {
           </div>
           {outcomes ? (
             <MiniTable rows={outcomes} cols={[
-              { h: "Invoice", c: (o) => o.issued ? <Link textOnly href={`/billing/invoices?open=${o.invoiceId}`} className="font-mono text-[12.5px] text-accent hover:underline">{o.invoiceNo}</Link> : <span className="text-muted">Draft</span> },
+              { h: "Invoice", c: (o) => o.issued ? <Link textOnly href={`/finance/billing/invoices?open=${o.invoiceId}`} className="font-mono text-[12.5px] text-accent hover:underline">{o.invoiceNo}</Link> : <span className="text-muted">Draft</span> },
               { h: "Result", c: (o) => o.issued ? <span className="inline-flex items-center gap-1.5 text-good"><CircleCheck className="size-4" />Issued and posted</span> : <span className="inline-flex items-center gap-1.5 text-bad"><CircleX className="size-4" />{o.error}</span> },
             ]} />
           ) : null}
           <div className="flex justify-between">
-            <Button asChild><Link href={`/billing/invoices?status=DRAFT`} onClick={close}><FileText />Review drafts first</Link></Button>
+            <Button asChild><Link href={`/finance/billing/invoices?status=DRAFT`} onClick={close}><FileText />Review drafts first</Link></Button>
             {outcomes ? <Button variant="primary" onClick={close}>Done</Button>
               : can("INVOICE_ISSUE") ? <Button variant="primary" loading={doIssue.isPending} onClick={() => doIssue.mutate(undefined)}><Send />Issue all {result.drafts}</Button> : null}
           </div>
@@ -219,7 +219,7 @@ function RunSheet({ id, onClose }: { id: string | null; onClose: () => void }) {
           </div>
           <Section title="Invoices created">
             <MiniTable rows={data.invoices} cols={[
-              { h: "Invoice", c: (i) => <Link textOnly href={`/billing/invoices?open=${i.id}`} className="font-mono text-[12.5px] text-accent hover:underline">{i.invoice_no ?? "Draft"}</Link> },
+              { h: "Invoice", c: (i) => <Link textOnly href={`/finance/billing/invoices?open=${i.id}`} className="font-mono text-[12.5px] text-accent hover:underline">{i.invoice_no ?? "Draft"}</Link> },
               { h: "Customer", c: (i) => i.customer_name },
               { h: "Covers", c: (i) => <span className="text-muted">{i.group_key.replace(/^DAY:/, "Day ").replace(/^SO:/, "Order ").replace(/^WEEK:/, "Week ").replace(/^MONTH:/, "Month ").replace(/^DN:/, "Delivery ")}</span> },
               { h: "Status", c: (i) => <StatusBadge status={i.status} /> },

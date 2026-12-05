@@ -1,9 +1,11 @@
 "use client";
 
-import { Badge, Button, Card, CardHeader, cn, compactMoney, Meter, MiniBars, money, PageHeader, pctChange, relative, Ring, SegmentedBar, Skeleton, StatCard, toNumber } from "@pms/ui";
-import { ArrowRight, Ban, ClipboardCheck, Gauge, Phone, Scale, Truck, Warehouse } from "lucide-react";
+import { Badge, Button, Card, CardHeader, cn, compactMoney, Meter, MiniBars, money, pctChange, relative, Ring, SegmentedBar, Skeleton, StatCard, toNumber } from "@pms/ui";
+import { ArrowRight, Ban, ClipboardCheck, Gauge, Phone, Scale, Truck } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { DashboardHero, HeroLink } from "@/components/dashboard-hero";
+import { SalesShortcuts } from "@/components/sales/workspace";
 import { useApi } from "@/lib/api";
 import { type OrderStatus, type QueueItem, shortDay, STATUS_META, waited } from "@/lib/sales";
 
@@ -43,8 +45,13 @@ export default function SalesOverview() {
 
   return (
     <>
-      <PageHeader eyebrow="Sales" title="Sales overview"
-        actions={<><Button asChild><Link href="/sales/plan"><Warehouse />Loading plan</Link></Button><Button variant="primary" asChild><Link href="/sales/approvals"><ClipboardCheck />Approvals{k.waiting ? ` · ${k.waiting}` : ""}</Link></Button></>} />
+      <div className="mb-6 grid gap-6">
+        <DashboardHero title="Sales overview">
+          <HeroLink href="/sales/plan">Loading plan</HeroLink>
+          <Button variant="primary" asChild><Link href="/sales/approvals"><ClipboardCheck />Approvals{k.waiting ? ` · ${k.waiting}` : ""}</Link></Button>
+        </DashboardHero>
+        <SalesShortcuts />
+      </div>
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Waiting for you" icon={<ClipboardCheck />} value={k.waiting} href="/sales/approvals" onNavigate={router.push}

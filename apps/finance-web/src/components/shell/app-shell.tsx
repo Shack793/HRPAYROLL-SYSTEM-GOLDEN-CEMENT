@@ -14,7 +14,6 @@ import { api, markSigningOut, signOut, useApi } from "@/lib/api";
 import { LiveProvider, useLive } from "@/lib/live";
 import { MeProvider } from "@/lib/me";
 import { canAccessPage, hasAnyPermission } from "@/lib/access";
-import { financePath } from "@/lib/paths";
 import { IdleGuard } from "./idle-guard";
 import { NAV, type NavGroup } from "./nav";
 import { PortalTools, PortalMobileNav } from "@/components/portal/tools";
@@ -65,8 +64,8 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
     return () => desktop.removeEventListener("change", closeDrawer);
   }, []);
 
-  const counts = useApi<{ pending: number; awaitingMe: number }>(!portal && canAccessPage(me, "/approvals") ? "/api/v1/approvals/counts" : null, undefined, { refetchInterval: 60_000 });
-  const unbilled = useApi<{ unbilled: number }>(!portal && canAccessPage(me, "/billing/unbilled") ? "/api/v1/billing/items/summary" : null, undefined, { refetchInterval: 60_000 });
+  const counts = useApi<{ pending: number; awaitingMe: number }>(!portal && canAccessPage(me, "/finance/approvals") ? "/api/v1/approvals/counts" : null, undefined, { refetchInterval: 60_000 });
+  const unbilled = useApi<{ unbilled: number }>(!portal && canAccessPage(me, "/finance/billing/unbilled") ? "/api/v1/billing/items/summary" : null, undefined, { refetchInterval: 60_000 });
   const cc = useApi<{ attention?: { bank_lines?: number } }>(!portal && perms.has("COMMAND_CENTRE") ? "/api/v1/command-centre" : null);
   const sales = useApi<{ waiting: number; held: number; claims: number; applications: number; notices: number }>(
     !portal && (perms.has("SALES_VIEW") || perms.has("RECEIPTS_RECORD")) ? "/api/v1/sales/counts" : null, undefined, { refetchInterval: 60_000 });
@@ -107,16 +106,16 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
   ];
   const portalAccess = useApi<{ access: string }>(portal ? "/api/v1/portal/home" : null);
   const groups = portal ? portalNav.map(g => ({ ...g, items: g.items.filter(i => !["/portal/order", "/portal/saved"].includes(i.href) || ["OWNER", "BUYER"].includes(portalAccess.data?.access ?? "")) })) : NAV.map((g) => ({ ...g, items: g.items.filter((i) => canAccessPage(me, i.href)
-    && !(i.href === "/" && me.roles?.includes("executive"))
+    && !(i.href === "/finance" && me.roles?.includes("executive"))
     && (!i.menuFor || hasAnyPermission(me, i.menuFor))
     && !(i.menuHiddenFor && hasAnyPermission(me, i.menuHiddenFor))) })).filter((g) => g.items.length);
 
   const commandItems: CommandItem[] = [
     ...groups.flatMap((g) => g.items.map((i) => ({ id: `nav:${i.href}`, group: "Go to", label: i.label, hint: g.label, icon: i.icon, onSelect: () => router.push(i.href) }))),
     ...(hrUrl ? [{ id: "mod:hr", group: "Go to", label: "HR & Payroll", hint: "HR & Payroll", icon: <UsersRound />, onSelect: () => window.location.assign(hrUrl) }] : []),
-    ...(perms.has("RECEIPTS_RECORD") ? [{ id: "act:receipt", group: "Actions", label: "Record a receipt", icon: <Receipt />, keywords: ["payment", "cash", "momo"], onSelect: () => router.push("/receivables/receipts?new=1") }] : []),
-    ...(perms.has("BILLING_RUN") ? [{ id: "act:run", group: "Actions", label: "Start a billing run", icon: <Plus />, keywords: ["invoice"], onSelect: () => router.push("/billing/runs?new=1") }] : []),
-    ...(perms.has("CUSTOMERS_EDIT") ? [{ id: "act:customer", group: "Actions", label: "Add a distributor account", icon: <Users />, onSelect: () => router.push("/customers?new=1") }] : []),
+    ...(perms.has("RECEIPTS_RECORD") ? [{ id: "act:receipt", group: "Actions", label: "Record a receipt", icon: <Receipt />, keywords: ["payment", "cash", "momo"], onSelect: () => router.push("/finance/receivables/receipts?new=1") }] : []),
+    ...(perms.has("BILLING_RUN") ? [{ id: "act:run", group: "Actions", label: "Start a billing run", icon: <Plus />, keywords: ["invoice"], onSelect: () => router.push("/finance/billing/runs?new=1") }] : []),
+    ...(perms.has("CUSTOMERS_EDIT") ? [{ id: "act:customer", group: "Actions", label: "Add a distributor account", icon: <Users />, onSelect: () => router.push("/finance/customers?new=1") }] : []),
     ...(perms.has("SALES_ORDERS") ? [{ id: "act:order", group: "Actions", label: "Take an order for a distributor", icon: <PackagePlus />, keywords: ["sales", "order"], onSelect: () => router.push("/sales/orders/new") }] : []),
     ...(portal ? [{ id: "act:place", group: "Actions", label: "Place an order", icon: <PackagePlus />, keywords: ["order", "cement"], onSelect: () => router.push("/portal/order") }] : []),
   ];
@@ -124,12 +123,12 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
   const search = React.useCallback(async (q: string): Promise<CommandItem[]> => {
     if (portal) return [];
     const [customers, invoices] = await Promise.all([
-      (canAccessPage(me, "/customers") ? api<{ items: { id: string; name: string; code: string; accountType: string }[] }>("/api/v1/customers", { query: { q, size: 5 } }).catch(() => ({ items: [] })) : Promise.resolve({ items: [] })),
-      (canAccessPage(me, "/billing/invoices") ? api<{ items: { id: string; invoiceNo: string | null; customerName: string; total: string; status: string }[] }>("/api/v1/billing/invoices", { query: { q, size: 6 } }).catch(() => ({ items: [] })) : Promise.resolve({ items: [] })),
+      (canAccessPage(me, "/finance/customers") ? api<{ items: { id: string; name: string; code: string; accountType: string }[] }>("/api/v1/customers", { query: { q, size: 5 } }).catch(() => ({ items: [] })) : Promise.resolve({ items: [] })),
+      (canAccessPage(me, "/finance/billing/invoices") ? api<{ items: { id: string; invoiceNo: string | null; customerName: string; total: string; status: string }[] }>("/api/v1/billing/invoices", { query: { q, size: 6 } }).catch(() => ({ items: [] })) : Promise.resolve({ items: [] })),
     ]);
     return [
-      ...customers.items.map((c) => ({ id: `cust:${c.id}`, group: "Distributors", label: c.name, hint: c.code, icon: <Users />, onSelect: () => router.push(`/customers/${c.id}`) })),
-      ...invoices.items.map((i) => ({ id: `inv:${i.id}`, group: "Invoices", label: `${i.invoiceNo ?? "Draft"} · ${i.customerName}`, hint: compactMoney(i.total), icon: <FileText />, onSelect: () => router.push(`/billing/invoices?open=${i.id}`) })),
+      ...customers.items.map((c) => ({ id: `cust:${c.id}`, group: "Distributors", label: c.name, hint: c.code, icon: <Users />, onSelect: () => router.push(`/finance/customers/${c.id}`) })),
+      ...invoices.items.map((i) => ({ id: `inv:${i.id}`, group: "Invoices", label: `${i.invoiceNo ?? "Draft"} · ${i.customerName}`, hint: compactMoney(i.total), icon: <FileText />, onSelect: () => router.push(`/finance/billing/invoices?open=${i.id}`) })),
     ];
   }, [router, portal, me]);
 
@@ -137,8 +136,8 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
   const currentHref = portal && tab && tab !== "invoices" ? `${pathname}?tab=${tab}` : pathname;
   const isActive = (href: string) => portal
     ? href === currentHref || (!href.includes("?") && href !== "/portal" && !(href === "/portal/team" && currentHref === "/portal/team/dashboard") && currentHref.startsWith(`${href}/`))
-    : href === "/" ? pathname === "/" : href === "/sales" || href === "/plant" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
-  const plant = pathname.startsWith("/plant") || (perms.has("OPERATIONS_VIEW") && !perms.has("FINANCE_VIEW"));
+    : href === "/finance" || href === "/sales" || href === "/operations" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
+  const plant = pathname.startsWith("/operations") || (perms.has("OPERATIONS_VIEW") && !perms.has("FINANCE_VIEW"));
   const currentPage = groups.flatMap((g) => g.items).find((i) => isActive(i.href))?.label ?? (pathname.endsWith("/profile") ? "Profile" : portal ? "Distributor portal" : "Finance workspace");
 
   const renderNav = (compact: boolean) => (
@@ -216,7 +215,7 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
         <header className="workspace-header sticky top-0 z-30 flex h-[76px] items-center gap-3 border-b border-border bg-bg/80 px-4 backdrop-blur-md md:px-6">
           <button ref={mobileTrigger} className="navigation-trigger lg:hidden" onClick={() => setMobileOpen(true)} aria-expanded={mobileOpen} aria-haspopup="dialog" aria-label="Open navigation"><PanelLeft className="size-5" /></button>
           <button className="navigation-trigger hidden lg:inline-flex" onClick={toggle} aria-expanded={!collapsed} aria-controls="desktop-sidebar" aria-label={collapsed ? "Expand navigation" : "Collapse navigation"}><PanelLeft className="size-[18px]" /></button>
-          <div className="mr-auto hidden min-w-0 md:block"><p className="text-[10px] font-semibold uppercase tracking-[.18em] text-faint">Workspace / {portal ? "Distributor portal" : plant ? "Operations" : pathname.startsWith("/sales") ? "Sales" : "Finance"}</p><p className="mt-1 truncate text-sm font-semibold text-ink">{currentPage}</p></div>
+          <div className="mr-auto hidden min-w-0 md:block"><p className="text-[10px] font-semibold uppercase tracking-[.18em] text-faint">Workspace / {portal ? "Distributor portal" : pathname.startsWith("/executive") ? "Executive" : plant ? "Operations" : pathname.startsWith("/sales") ? "Sales" : "Finance"}</p><p className="mt-1 truncate text-sm font-semibold text-ink">{currentPage}</p></div>
           <button onClick={() => setPaletteOpen(true)} aria-label="Search anything"
             className="flex size-9 shrink-0 items-center justify-center gap-2 rounded-lg border border-border bg-surface text-[13.5px] text-faint shadow-[0_1px_1px_rgba(11,27,51,.03)] transition-colors hover:border-border-strong sm:h-9 sm:w-auto sm:min-w-0 sm:max-w-[330px] sm:flex-1 sm:justify-start sm:px-3">
             <Search className="size-4" />
@@ -227,7 +226,7 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
             {!portal && perms.has("FINANCE_VIEW") ? <LiveStatus /> : null}
             {portal ? <PortalTools /> : null}
             <ThemeButton />
-            <a href={financePath("/api/auth/logout")} onClick={markSigningOut}
+            <a href="/api/auth/logout" onClick={markSigningOut}
               className="group inline-flex h-10 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-border bg-surface px-2 text-xs font-semibold text-ink shadow-sm transition-[background-color,border-color,box-shadow,transform] duration-200 hover:border-border-strong hover:bg-surface-3 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:scale-[.97] sm:px-3 sm:text-[13px]">
               <LogOut aria-hidden="true" className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" />
               <span>Sign Out</span>

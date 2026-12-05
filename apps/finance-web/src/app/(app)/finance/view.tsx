@@ -11,7 +11,7 @@ import { AccessLink as Link } from "@/components/access-link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { DailyChart } from "@/components/daily-chart";
-import { CommandClock } from "@/components/command-clock";
+import { DashboardHero, HeroLink } from "@/components/dashboard-hero";
 import { useApi } from "@/lib/api";
 import { type Activity, useLive } from "@/lib/live";
 import { canAccessPage } from "@/lib/access";
@@ -38,27 +38,17 @@ export default function CommandCentre() {
   const can = useCan();
   const me = useMe();
   const { data, isLoading } = useApi<Snapshot>("/api/v1/command-centre", undefined, { refetchInterval: 120_000 });
-  const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Accra" });
 
   return (
     <div className="grid gap-6">
-      <div className="overview-hero flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="mb-1 text-[11.5px] font-semibold uppercase tracking-[0.12em] text-faint">{today}</p>
-          <h1 className="text-[28px] font-semibold leading-tight">Command centre</h1>
-        </div>
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-4 max-sm:w-full max-sm:justify-start">
-          <div className="flex flex-wrap gap-2">
-          {can("EXECUTIVE_VIEW") ? <Link href="/executive" className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-[13px] font-semibold text-accent hover:bg-accent-soft">Executive cockpit<ArrowRight className="size-4" /></Link> : null}
-          {can("RECEIPTS_RECORD") ? <Button onClick={() => router.push("/receivables/receipts?new=1")}><Receipt />Record receipt</Button> : null}
-          {can("BILLING_RUN") ? <Button variant="primary" onClick={() => router.push("/billing/runs?new=1")}><Plus />Billing run</Button> : null}
-          </div>
-          <CommandClock />
-        </div>
-      </div>
+      <DashboardHero title="Command centre">
+        {can("EXECUTIVE_VIEW") ? <HeroLink href="/executive">Executive cockpit</HeroLink> : null}
+        {can("RECEIPTS_RECORD") ? <Button onClick={() => router.push("/finance/receivables/receipts?new=1")}><Receipt />Record receipt</Button> : null}
+        {can("BILLING_RUN") ? <Button variant="primary" onClick={() => router.push("/finance/billing/runs?new=1")}><Plus />Billing run</Button> : null}
+      </DashboardHero>
 
-      {["/billing/unbilled", "/billing/invoices", "/receivables/receipts", "/banking"].some(href => canAccessPage(me, href)) ? <div className="workflow-strip" aria-label="Operations shortcuts">
-        {[{ href: "/billing/unbilled", label: "Deliveries", step: "01 · Dispatch", icon: <Truck /> }, { href: "/billing/invoices", label: "Invoices", step: "02 · Bill", icon: <FileText /> }, { href: "/receivables/receipts", label: "Receipts", step: "03 · Collect", icon: <Receipt /> }, { href: "/banking", label: "Reconciliation", step: "04 · Match", icon: <Landmark /> }].filter((item) => canAccessPage(me, item.href)).map((item) => <Link textOnly key={item.href} href={item.href} className="workflow-step">{item.icon}<span><small>{item.step}</small><strong>{item.label}</strong></span><ArrowRight className="ml-auto opacity-40" /></Link>)}
+      {["/finance/billing/unbilled", "/finance/billing/invoices", "/finance/receivables/receipts", "/finance/banking"].some(href => canAccessPage(me, href)) ? <div className="workflow-strip" aria-label="Operations shortcuts">
+        {[{ href: "/finance/billing/unbilled", label: "Deliveries", step: "01 · Dispatch", icon: <Truck /> }, { href: "/finance/billing/invoices", label: "Invoices", step: "02 · Bill", icon: <FileText /> }, { href: "/finance/receivables/receipts", label: "Receipts", step: "03 · Collect", icon: <Receipt /> }, { href: "/finance/banking", label: "Reconciliation", step: "04 · Match", icon: <Landmark /> }].filter((item) => canAccessPage(me, item.href)).map((item) => <Link textOnly key={item.href} href={item.href} className="workflow-step">{item.icon}<span><small>{item.step}</small><strong>{item.label}</strong></span><ArrowRight className="ml-auto opacity-40" /></Link>)}
       </div> : null}
 
       {isLoading || !data ? <SkeletonGrid /> : <Figures data={data} onNavigate={(h) => router.push(h)} />}
@@ -99,16 +89,16 @@ function Figures({ data, onNavigate }: { data: Snapshot; onNavigate: (href: stri
         delta={pctChange(data.billed.amount, data.billed.yesterday)} deltaLabel="vs this time yesterday"
         sub={`${data.billed.count} invoice${data.billed.count === 1 ? "" : "s"} issued`}
         trend={nums(data.series.billed)} trendLabels={data.series.labels} trendFormat={(v) => money(v)}
-        href="/billing/invoices" onNavigate={onNavigate} />
+        href="/finance/billing/invoices" onNavigate={onNavigate} />
       <StatCard label="Collected today" icon={<Banknote />} prefix="GH₵" value={toNumber(data.collected.amount)}
         delta={pctChange(data.collected.amount, data.collected.yesterday)} deltaLabel="vs this time yesterday"
         sub={data.collected.count ? `${data.collected.count} receipts · ${methods}` : "No receipts yet today"}
         trend={nums(data.series.collected)} trendLabels={data.series.labels} trendFormat={(v) => money(v)}
-        href="/receivables/receipts" onNavigate={onNavigate} />
+        href="/finance/receivables/receipts" onNavigate={onNavigate} />
       <StatCard label="Owed by distributors" icon={<Wallet />} prefix="GH₵" value={toNumber(r.total)}
         delta={pctChange(r.total, r.lastWeek)} deltaLabel="vs a week ago" upIsGood={false}
         sub={<span><span className="font-medium text-bad">{compactMoney(r.overdue)}</span> overdue · {r.overdue_customers} customers</span>}
-        href="/reports/aged-receivables" onNavigate={onNavigate}
+        href="/finance/reports/aged-receivables" onNavigate={onNavigate}
         footer={
           <div className="mt-1 grid gap-2">
             <SegmentedBar parts={ageing} />
@@ -127,7 +117,7 @@ function Figures({ data, onNavigate }: { data: Snapshot; onNavigate: (href: stri
         delta={pctChange(data.dispatched.tonnes, data.dispatched.yesterday)} deltaLabel="vs this time yesterday"
         sub={`${number(data.dispatched.bags)} bags · ${tonnes(data.dispatched.bulk_tonnes)} bulk · ${data.dispatched.deliveries} trucks`}
         trend={nums(data.series.tonnes)} trendLabels={data.series.labels} trendFormat={(v) => tonnes(v)}
-        href="/billing/unbilled" onNavigate={onNavigate} />
+        href="/finance/billing/unbilled" onNavigate={onNavigate} />
     </div>
   );
 }
@@ -179,17 +169,17 @@ function Attention({ data }: { data: Snapshot }) {
   const me = useMe();
   const a = data.attention;
   const items = [
-    { n: Number(a.approvals), label: Number(a.approvals) === 1 ? "approval waiting" : "approvals waiting", href: "/approvals", icon: <Inbox />, tone: "accent" },
-    { n: Number(a.unbilled), label: `deliveries not invoiced · ${compactMoney(a.unbilled_value)}`, href: "/billing/unbilled", icon: <Truck />, tone: "warn" },
-    { n: Number(a.price_errors), label: Number(a.price_errors) === 1 ? "delivery with no price" : "deliveries with no price", href: "/billing/unbilled?problems=1", icon: <TriangleExclamationPoint />, tone: "bad" },
-    { n: Number(a.drafts), label: Number(a.drafts) === 1 ? "draft invoice to issue" : "draft invoices to issue", href: "/billing/invoices?status=DRAFT", icon: <FileText />, tone: "accent" },
-    { n: Number(a.holds), label: Number(a.holds) === 1 ? "distributor on credit hold" : "distributors on credit hold", href: "/credit", icon: <ShieldCheck />, tone: "warn" },
-    { n: Number(a.loads_held_today), label: Number(a.loads_held_today) === 1 ? "load held at dispatch today" : "loads held at dispatch today", href: "/credit", icon: <Ban />, tone: "bad" },
-    { n: Number(a.bank_lines), label: Number(a.bank_lines) === 1 ? "bank line to match" : "bank lines to match", href: "/banking", icon: <Landmark />, tone: "accent" },
-    { n: Number(a.evat_failed), label: "invoices not signed by GRA E-VAT", href: "/billing/invoices", icon: <TriangleExclamationPoint />, tone: "bad" },
-    { n: Number(a.low_wallets), label: Number(a.low_wallets) === 1 ? "prepaid wallet running low" : "prepaid wallets running low", href: "/wallets", icon: <Wallet />, tone: "warn" },
+    { n: Number(a.approvals), label: Number(a.approvals) === 1 ? "approval waiting" : "approvals waiting", href: "/finance/approvals", icon: <Inbox />, tone: "accent" },
+    { n: Number(a.unbilled), label: `deliveries not invoiced · ${compactMoney(a.unbilled_value)}`, href: "/finance/billing/unbilled", icon: <Truck />, tone: "warn" },
+    { n: Number(a.price_errors), label: Number(a.price_errors) === 1 ? "delivery with no price" : "deliveries with no price", href: "/finance/billing/unbilled?problems=1", icon: <TriangleExclamationPoint />, tone: "bad" },
+    { n: Number(a.drafts), label: Number(a.drafts) === 1 ? "draft invoice to issue" : "draft invoices to issue", href: "/finance/billing/invoices?status=DRAFT", icon: <FileText />, tone: "accent" },
+    { n: Number(a.holds), label: Number(a.holds) === 1 ? "distributor on credit hold" : "distributors on credit hold", href: "/finance/credit", icon: <ShieldCheck />, tone: "warn" },
+    { n: Number(a.loads_held_today), label: Number(a.loads_held_today) === 1 ? "load held at dispatch today" : "loads held at dispatch today", href: "/finance/credit", icon: <Ban />, tone: "bad" },
+    { n: Number(a.bank_lines), label: Number(a.bank_lines) === 1 ? "bank line to match" : "bank lines to match", href: "/finance/banking", icon: <Landmark />, tone: "accent" },
+    { n: Number(a.evat_failed), label: "invoices not signed by GRA E-VAT", href: "/finance/billing/invoices", icon: <TriangleExclamationPoint />, tone: "bad" },
+    { n: Number(a.low_wallets), label: Number(a.low_wallets) === 1 ? "prepaid wallet running low" : "prepaid wallets running low", href: "/finance/wallets", icon: <Wallet />, tone: "warn" },
   ].filter((i) => i.n > 0 && canAccessPage(me, i.href));
-  if (!["/approvals", "/billing/unbilled", "/billing/invoices", "/credit", "/banking", "/wallets"].some(href => canAccessPage(me, href))) return null;
+  if (!["/finance/approvals", "/finance/billing/unbilled", "/finance/billing/invoices", "/finance/credit", "/finance/banking", "/finance/wallets"].some(href => canAccessPage(me, href))) return null;
   const tones: Record<string, string> = { accent: "bg-accent-soft text-accent-ink", warn: "bg-warn-soft text-warn", bad: "bg-bad-soft text-bad" };
   return (
     <Card>
@@ -212,13 +202,13 @@ function TopDebtors({ data }: { data: Snapshot }) {
   const max = Math.max(...data.topDebtors.map((d) => toNumber(d.balance)), 1);
   return (
     <Card>
-      <CardHeader title="Largest balances" actions={<Link href="/reports/aged-receivables" className="text-[12.5px] font-medium text-accent hover:underline">Ageing report</Link>} />
+      <CardHeader title="Largest balances" actions={<Link href="/finance/reports/aged-receivables" className="text-[12.5px] font-medium text-accent hover:underline">Ageing report</Link>} />
       <div className="grid gap-3 px-5 pb-5">
         {data.topDebtors.map((d) => {
           const overdue = toNumber(d.overdue);
           const bal = toNumber(d.balance);
           return (
-            <Link textOnly key={d.id} href={`/customers/${d.id}`} className="group grid gap-1.5">
+            <Link textOnly key={d.id} href={`/finance/customers/${d.id}`} className="group grid gap-1.5">
               <div className="flex items-baseline justify-between gap-3 text-[13.5px]">
                 <span className="truncate font-medium text-fg group-hover:text-accent">{d.name}</span>
                 <span className="font-semibold text-ink tabular">{compactMoney(bal)}</span>

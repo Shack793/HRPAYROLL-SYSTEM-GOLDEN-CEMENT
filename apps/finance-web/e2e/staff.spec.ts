@@ -1,18 +1,17 @@
-import { financePath } from "../src/lib/paths";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 
 const PASSWORD = process.env.E2E_PASSWORD ?? "Cement@2026!";
 const NEW_PASSWORD = "Kente#Weave2026";
 
 async function signIn(page: Page, user: string, password = PASSWORD, returnTo = "/") {
-  await page.goto(financePath(`/api/auth/login?returnTo=${encodeURIComponent(returnTo)}`));
+  await page.goto(`/api/auth/login?returnTo=${encodeURIComponent(returnTo)}`);
   await page.locator("#username").fill(user);
   await page.locator("#password").fill(password);
   await page.locator("#kc-login").click();
 }
 
 async function openStaff(page: Page) {
-  await signIn(page, "sysadmin", PASSWORD, "/staff");
+  await signIn(page, "sysadmin", PASSWORD, "/finance/staff");
   await expect(page.getByRole("heading", { name: "Manage Staff", level: 1 })).toBeVisible();
   await page.waitForLoadState("networkidle");
 }
@@ -35,8 +34,8 @@ test("only system administrators have Manage Staff", async ({ page }) => {
   await signIn(page, "manager");
   await expect(page.locator(".workspace-header")).toBeVisible();
   await expect(page.locator("#desktop-sidebar").getByRole("link", { name: "Manage Staff" })).toHaveCount(0);
-  await page.goto(financePath("/staff"));
-  await expect(page).toHaveURL((u) => u.pathname === financePath("/"));
+  await page.goto("/finance/staff");
+  await expect(page).toHaveURL((u) => u.pathname === "/finance");
 });
 
 test("an administrator creates, edits, suspends, reactivates, resets and deletes a staff sign-in", async ({ page, browser }) => {
@@ -71,7 +70,7 @@ test("an administrator creates, edits, suspends, reactivates, resets and deletes
     await them.locator("#password-new").fill(NEW_PASSWORD);
     await them.locator("#password-confirm").fill(NEW_PASSWORD);
     await them.locator("input[type=submit], button[type=submit]").first().click();
-    await them.waitForURL((u) => u.origin === "http://localhost:3000" && u.pathname === financePath("/receivables/receipts"));
+    await them.waitForURL((u) => u.origin === "http://localhost:3000" && u.pathname === "/finance/receivables/receipts");
     await context.close();
   }
 
@@ -121,7 +120,7 @@ test("an administrator creates, edits, suspends, reactivates, resets and deletes
   await expect(row(page, username)).toHaveCount(0);
 
   // It is all in the audit trail.
-  await page.goto(financePath("/audit?entity=user"));
+  await page.goto("/finance/audit?entity=user");
   await expect(page.getByText("staff.deleted").first()).toBeVisible();
 });
 
@@ -153,7 +152,7 @@ test("administrators can't suspend or delete themselves, and customer logins lin
 });
 
 test("long tables are paged in the browser and by the server", async ({ page }) => {
-  await signIn(page, "officer", PASSWORD, "/billing/runs");
+  await signIn(page, "officer", PASSWORD, "/finance/billing/runs");
   await page.waitForLoadState("networkidle");
   // Browser-side: billing runs.
   const pager = page.getByRole("navigation", { name: "Pages" });
@@ -164,7 +163,7 @@ test("long tables are paged in the browser and by the server", async ({ page }) 
   await expect(pager).toContainText("16–30 of");
   expect(await page.locator("tbody tr").first().innerText()).not.toEqual(firstRun);
   // Server-side: invoices, with a rows-per-page choice kept in the address.
-  await page.goto(financePath("/billing/invoices"));
+  await page.goto("/finance/billing/invoices");
   await page.waitForLoadState("networkidle");
   await expect(page.locator("tbody tr")).toHaveCount(25);
   await page.getByLabel("Rows per page").selectOption("10");

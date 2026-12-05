@@ -12,7 +12,6 @@ import { NAV } from "@/components/shell/nav";
 import { canAccessPage } from "@/lib/access";
 import { signOut, useApi } from "@/lib/api";
 import { useMe } from "@/lib/me";
-import { financePath } from "@/lib/paths";
 
 /** What each realm role is for, in the words people use at the plant. */
 const ROLES: Record<string, { label: string; purpose: string }> = {
@@ -55,7 +54,7 @@ export function ProfileView({ signedInAt, sessionEndsAt, accountUrl, portal = fa
   const initials = (me.name ?? me.username ?? "?").split(/\s+/).map((p) => p[0]).slice(0, 2).join("").toUpperCase();
   const strong = Number(me.acr ?? 0) >= 2;
   const groups = portal ? [] : NAV.map((g) => ({ ...g, items: g.items.filter((i) => canAccessPage(me, i.href)) })).filter((g) => g.items.length);
-  const go = (action: Action) => `${financePath("/api/auth/login")}?action=${action}&returnTo=${encodeURIComponent(pathname)}`;
+  const go = (action: Action) => `/api/auth/login?action=${action}&returnTo=${encodeURIComponent(pathname)}`;
 
   // Back from Keycloak: say what happened, then tidy the address.
   React.useEffect(() => {

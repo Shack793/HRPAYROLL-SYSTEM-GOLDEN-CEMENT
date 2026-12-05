@@ -27,25 +27,25 @@ export default function OperationsOverview() {
   const dispatchedTrucks = b?.dispatchedToday.reduce((sum, r) => sum + toNumber(r.trucks), 0) ?? 0;
 
   const tasks: Task[] = [];
-  if (gate.data && can("GATE_RECORD")) tasks.push({ count: leaving, label: "dispatched trucks to let out at the gate", href: "/plant/gate" });
-  if (bay.data && can("FINISHED_GOODS_MANAGE")) tasks.push({ count: slipCount("WEIGHED_IN"), label: "trucks on the loading bay to confirm", href: "/plant/loading" });
+  if (gate.data && can("GATE_RECORD")) tasks.push({ count: leaving, label: "dispatched trucks to let out at the gate", href: "/operations/gate" });
+  if (bay.data && can("FINISHED_GOODS_MANAGE")) tasks.push({ count: slipCount("WEIGHED_IN"), label: "trucks on the loading bay to confirm", href: "/operations/loading" });
   if (b && can("WEIGHBRIDGE_RECORD")) {
-    tasks.push({ count: slipCount("LOADED"), label: "loaded cement trucks to weigh out", href: "/plant/weighbridge?operation=DISPATCH" });
-    tasks.push({ count: b.waiting.unmatched, label: "tickets to match or retry", href: "/plant/weighbridge?outcome=ATTENTION" });
-    tasks.push({ count: b.waiting.one_weight, label: "trucks weighed only once", href: "/plant/weighbridge" });
+    tasks.push({ count: slipCount("LOADED"), label: "loaded cement trucks to weigh out", href: "/operations/weighbridge?operation=DISPATCH" });
+    tasks.push({ count: b.waiting.unmatched, label: "tickets to match or retry", href: "/operations/weighbridge?outcome=ATTENTION" });
+    tasks.push({ count: b.waiting.one_weight, label: "trucks weighed only once", href: "/operations/weighbridge" });
   }
 
   if (p && can("FINISHED_GOODS_MANAGE")) {
-    tasks.push({ count: toNumber(p.toPlanTonnes) > 0 ? 1 : 0, value: tonnesOf(p.toPlanTonnes), label: "of confirmed orders to plan", href: "/plant/production?tab=demand" });
-    tasks.push({ count: p.in_progress, label: "production orders in progress", href: "/plant/production?status=IN_PROGRESS" });
+    tasks.push({ count: toNumber(p.toPlanTonnes) > 0 ? 1 : 0, value: tonnesOf(p.toPlanTonnes), label: "of confirmed orders to plan", href: "/operations/production?tab=demand" });
+    tasks.push({ count: p.in_progress, label: "production orders in progress", href: "/operations/production?status=IN_PROGRESS" });
   }
-  if (p && can("RAW_MATERIALS_MANAGE")) tasks.push({ count: p.planned, label: "planned production orders waiting for material", href: "/plant/production?status=PLANNED" });
+  if (p && can("RAW_MATERIALS_MANAGE")) tasks.push({ count: p.planned, label: "planned production orders waiting for material", href: "/operations/production?status=PLANNED" });
   if (can("OPERATIONS_APPROVE") && b && s && p) {
-    tasks.push({ count: b.waiting.review + s.pendingAdjustments + s.pendingCounts + p.closing + p.pendingBoqs, label: "requests waiting for your approval", href: "/plant/approvals" });
+    tasks.push({ count: b.waiting.review + s.pendingAdjustments + s.pendingCounts + p.closing + p.pendingBoqs, label: "requests waiting for your approval", href: "/operations/approvals" });
   }
   if (f && (can("APPOINTMENTS_MANAGE") || can("FLEET_MANAGE"))) {
-    tasks.push({ count: f.expiring.length, label: "truck or driver papers running out", href: "/plant/fleet" });
-    tasks.push({ count: f.bookedToday, label: "trucks booked out today", href: "/plant/appointments" });
+    tasks.push({ count: f.expiring.length, label: "truck or driver papers running out", href: "/operations/fleet" });
+    tasks.push({ count: f.bookedToday, label: "trucks booked out today", href: "/operations/appointments" });
   }
   const open = tasks.filter((t) => t.count > 0);
   // Read-only oversight has nothing to act on: no task list.
@@ -58,26 +58,26 @@ export default function OperationsOverview() {
       <PageHeader eyebrow="Plant operations" title="Operations overview" />
       <h2 className="mb-2 text-[12px] font-semibold uppercase tracking-[0.08em] text-muted">Cement out today</h2>
       <ol className="mb-5 grid gap-2 lg:grid-cols-4" aria-label="Cement out">
-        <Stage n={1} title="Gate" href="/plant/gate" value={gate.data ? gate.data.filter((x) => x.purpose === "CEMENT_DISPATCH").length : "—"} unit="cement trucks on site"
+        <Stage n={1} title="Gate" href="/operations/gate" value={gate.data ? gate.data.filter((x) => x.purpose === "CEMENT_DISPATCH").length : "—"} unit="cement trucks on site"
           sub={gate.data ? `${leaving} ready to leave · ${slipCount("ISSUED")} still to come` : undefined} />
-        <Stage n={2} title="Weighbridge, in" href="/plant/weighbridge?kind=CEMENT_DISPATCH" value={b ? b.waiting.weighed_in : "—"} unit="weighed in"
+        <Stage n={2} title="Weighbridge, in" href="/operations/weighbridge?kind=CEMENT_DISPATCH" value={b ? b.waiting.weighed_in : "—"} unit="weighed in"
           sub={b ? `${b.waiting.sales_hold} held for the sales manager` : undefined} warn={!!b?.waiting.sales_hold} />
-        <Stage n={3} title="Loading bay" href="/plant/loading" value={bay.data ? slipCount("WEIGHED_IN") : "—"} unit="being loaded"
+        <Stage n={3} title="Loading bay" href="/operations/loading" value={bay.data ? slipCount("WEIGHED_IN") : "—"} unit="being loaded"
           sub={bay.data ? `${slipCount("LOADED")} loaded, to weigh out` : undefined} />
-        <Stage n={4} title="Weighbridge, out" href="/plant/register" value={b ? dispatchedTrucks : "—"} unit="dispatched and billed"
+        <Stage n={4} title="Weighbridge, out" href="/operations/register" value={b ? dispatchedTrucks : "—"} unit="dispatched and billed"
           sub={`${tonnesOf(dispatchedKg / 1000)} out today`} last />
       </ol>
       <h2 className="mb-2 text-[12px] font-semibold uppercase tracking-[0.08em] text-muted">Material in and production</h2>
       <ol className="mb-5 grid gap-2 lg:grid-cols-5" aria-label="Line of operation">
-        <Stage n={1} title="Truck appointments" href="/plant/appointments" value={f ? f.bookedToday : "—"} unit="booked today"
+        <Stage n={1} title="Truck appointments" href="/operations/appointments" value={f ? f.bookedToday : "—"} unit="booked today"
           sub={f ? `${f.onTrip} out now · ${f.available} trucks available` : undefined} />
-        <Stage n={2} title="Weighbridge" href="/plant/weighbridge?operation=RECEIPT" value={b ? b.today.received_trucks : "—"} unit="material trucks in"
+        <Stage n={2} title="Weighbridge" href="/operations/weighbridge?operation=RECEIPT" value={b ? b.today.received_trucks : "—"} unit="material trucks in"
           sub={b ? `${b.waiting.review} manual entries to review` : undefined} />
-        <Stage n={3} title="Warehouse receiving" href="/plant/warehouse" value={b ? b.waiting.one_weight : "—"} unit="weighed once"
+        <Stage n={3} title="Warehouse receiving" href="/operations/warehouse" value={b ? b.waiting.one_weight : "—"} unit="weighed once"
           sub={`${kg(received)} received today`} />
-        <Stage n={4} title="Production" href="/plant/production" value={p ? p.in_progress : "—"} unit="in production"
+        <Stage n={4} title="Production" href="/operations/production" value={p ? p.in_progress : "—"} unit="in production"
           sub={p ? `${p.planned} waiting for material · ${tonnesOf(made)} made today` : undefined} />
-        <Stage n={5} title="Finished goods" href="/plant/warehouse?tab=stock" value={s ? s.dispatchedToday.length : "—"} unit="products dispatched today"
+        <Stage n={5} title="Finished goods" href="/operations/warehouse?tab=stock" value={s ? s.dispatchedToday.length : "—"} unit="products dispatched today"
           sub={s?.dispatchedToday.map((d) => `${d.name.replace(/^Cement /, "")} ${qty(d.quantity, d.uom)}`).join(" · ") || "Nothing dispatched yet"} last />
       </ol>
       <div className={acts ? "grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]" : "grid gap-5"}>

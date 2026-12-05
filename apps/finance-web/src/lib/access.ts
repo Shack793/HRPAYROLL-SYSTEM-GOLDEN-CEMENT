@@ -6,10 +6,11 @@ export const REQUEST_PERMISSIONS = ["CREDIT_NOTE_REQUEST", "WRITE_OFF_REQUEST", 
 
 /** Visibility follows task permissions from /me, never the broad FINANCE_VIEW grant. */
 export const PAGE_ACCESS: Record<string, readonly string[]> = {
-  "/": ["COMMAND_CENTRE"],
+  // The Command centre, Finance & Billing's front page. Matched exactly: the finance pages below are not inside it.
+  "/finance": ["COMMAND_CENTRE"],
   "/executive": ["EXECUTIVE_VIEW"],
-  "/approvals": ["APPROVAL_POLICIES_EDIT", ...REQUEST_PERMISSIONS],
-  "/reports": ["REPORTS_VIEW"],
+  "/finance/approvals": ["APPROVAL_POLICIES_EDIT", ...REQUEST_PERMISSIONS],
+  "/finance/reports": ["REPORTS_VIEW"],
   "/sales/intelligence": ["SALES_ORDERS"],
   "/sales": ["SALES_APPROVE", "EXECUTIVE_VIEW"],
   // Officers reach the queue only on the days they stand in for the sales manager (the page says so); the menu shows it to the manager.
@@ -21,55 +22,55 @@ export const PAGE_ACCESS: Record<string, readonly string[]> = {
   "/sales/claims": ["SALES_VIEW"],
   "/sales/applications": ["SALES_ORDERS", "SALES_APPROVE"],
   "/sales/team": ["SALES_VIEW"],
-  "/receivables/notices": ["RECEIPTS_RECORD"],
-  "/billing/unbilled": ["BILLING_RUN"],
-  "/billing/runs": ["BILLING_RUN"],
-  "/billing/invoices": ["INVOICE_ISSUE", "DEBIT_NOTE_CREATE", "CREDIT_NOTE_REQUEST", "WRITE_OFF_REQUEST"],
-  "/billing/corrections": ["CREDIT_NOTE_REQUEST", "WRITE_OFF_REQUEST", "REFUND_REQUEST"],
-  "/receivables/receipts": ["RECEIPTS_RECORD", "RECEIPTS_REVERSE"],
-  "/receivables/allocation": ["ALLOCATE"],
-  "/customers": ["CUSTOMERS_EDIT", "CREDIT_CONTROL", "CREDIT_LIMITS_EDIT"],
-  "/credit": ["CREDIT_CONTROL", "CREDIT_LIMITS_EDIT"],
-  "/wallets": ["WALLETS_MANAGE"],
-  "/collections": ["COLLECTIONS_WORK"],
-  "/banking": ["BANK_RECONCILE"],
-  "/payables/suppliers": ["PAYABLES_EDIT"],
-  "/payables/bills": ["PAYABLES_EDIT"],
-  "/payables/runs": ["PAYMENT_RUN"],
-  "/ledger/journals": ["MANUAL_JOURNAL"],
-  "/ledger/trial-balance": ["MANUAL_JOURNAL", "PERIOD_CLOSE", "LEDGER_ADMIN"],
-  "/ledger/close": ["PERIOD_CLOSE"],
-  "/ledger/accounts": ["LEDGER_ADMIN"],
-  "/costing": ["COSTING_EDIT"],
-  "/budgets": ["BUDGETS_EDIT"],
-  "/pricing": ["PRICING_EDIT"],
-  "/staff": ["STAFF_MANAGE"],
-  "/settings": ["SETTINGS_EDIT"],
-  "/audit": ["AUDIT_VIEW"],
+  "/finance/receivables/notices": ["RECEIPTS_RECORD"],
+  "/finance/billing/unbilled": ["BILLING_RUN"],
+  "/finance/billing/runs": ["BILLING_RUN"],
+  "/finance/billing/invoices": ["INVOICE_ISSUE", "DEBIT_NOTE_CREATE", "CREDIT_NOTE_REQUEST", "WRITE_OFF_REQUEST"],
+  "/finance/billing/corrections": ["CREDIT_NOTE_REQUEST", "WRITE_OFF_REQUEST", "REFUND_REQUEST"],
+  "/finance/receivables/receipts": ["RECEIPTS_RECORD", "RECEIPTS_REVERSE"],
+  "/finance/receivables/allocation": ["ALLOCATE"],
+  "/finance/customers": ["CUSTOMERS_EDIT", "CREDIT_CONTROL", "CREDIT_LIMITS_EDIT"],
+  "/finance/credit": ["CREDIT_CONTROL", "CREDIT_LIMITS_EDIT"],
+  "/finance/wallets": ["WALLETS_MANAGE"],
+  "/finance/collections": ["COLLECTIONS_WORK"],
+  "/finance/banking": ["BANK_RECONCILE"],
+  "/finance/payables/suppliers": ["PAYABLES_EDIT"],
+  "/finance/payables/bills": ["PAYABLES_EDIT"],
+  "/finance/payables/runs": ["PAYMENT_RUN"],
+  "/finance/ledger/journals": ["MANUAL_JOURNAL"],
+  "/finance/ledger/trial-balance": ["MANUAL_JOURNAL", "PERIOD_CLOSE", "LEDGER_ADMIN"],
+  "/finance/ledger/close": ["PERIOD_CLOSE"],
+  "/finance/ledger/accounts": ["LEDGER_ADMIN"],
+  "/finance/costing": ["COSTING_EDIT"],
+  "/finance/budgets": ["BUDGETS_EDIT"],
+  "/finance/pricing": ["PRICING_EDIT"],
+  "/finance/staff": ["STAFF_MANAGE"],
+  "/finance/settings": ["SETTINGS_EDIT"],
+  "/finance/audit": ["AUDIT_VIEW"],
   "/portal": ["PORTAL_SELF"],
   // Plant: each role opens only its own stage of the line; supervisor and viewer see every stage.
-  "/plant": ["OPERATIONS_OVERSIGHT"],
-  "/plant/approvals": ["OPERATIONS_APPROVE"],
-  "/plant/appointments": ["APPOINTMENTS_MANAGE", "OPERATIONS_OVERSIGHT", "GATE_RECORD", "WEIGHBRIDGE_RECORD"],
-  "/plant/gate": ["GATE_RECORD", "OPERATIONS_OVERSIGHT"],
-  "/plant/dashboard": ["WEIGHBRIDGE_RECORD", "OPERATIONS_OVERSIGHT"],
-  "/plant/weighbridge": ["WEIGHBRIDGE_RECORD", "OPERATIONS_OVERSIGHT"],
-  "/plant/manual-entry": ["WEIGHBRIDGE_RECORD"],
-  "/plant/manual-records": ["WEIGHBRIDGE_RECORD", "OPERATIONS_APPROVE", "OPERATIONS_OVERSIGHT"],
-  "/plant/loading": ["FINISHED_GOODS_MANAGE", "WEIGHBRIDGE_RECORD", "OPERATIONS_OVERSIGHT"],
+  "/operations": ["OPERATIONS_OVERSIGHT"],
+  "/operations/approvals": ["OPERATIONS_APPROVE"],
+  "/operations/appointments": ["APPOINTMENTS_MANAGE", "OPERATIONS_OVERSIGHT", "GATE_RECORD", "WEIGHBRIDGE_RECORD"],
+  "/operations/gate": ["GATE_RECORD", "OPERATIONS_OVERSIGHT"],
+  "/operations/dashboard": ["WEIGHBRIDGE_RECORD", "OPERATIONS_OVERSIGHT"],
+  "/operations/weighbridge": ["WEIGHBRIDGE_RECORD", "OPERATIONS_OVERSIGHT"],
+  "/operations/manual-entry": ["WEIGHBRIDGE_RECORD"],
+  "/operations/manual-records": ["WEIGHBRIDGE_RECORD", "OPERATIONS_APPROVE", "OPERATIONS_OVERSIGHT"],
+  "/operations/loading": ["FINISHED_GOODS_MANAGE", "WEIGHBRIDGE_RECORD", "OPERATIONS_OVERSIGHT"],
   // The day's weighings against billing, kept by the weighbridge and the operations supervisor.
-  "/plant/register": ["WEIGHBRIDGE_RECORD", "OPERATIONS_OVERSIGHT"],
-  "/plant/warehouse": ["RAW_MATERIALS_MANAGE", "FINISHED_GOODS_MANAGE", "OPERATIONS_OVERSIGHT"],
-  "/plant/production": ["FINISHED_GOODS_MANAGE", "RAW_MATERIALS_MANAGE", "OPERATIONS_OVERSIGHT"],
-  "/plant/fleet": ["FLEET_MANAGE", "OPERATIONS_OVERSIGHT"],
+  "/operations/register": ["WEIGHBRIDGE_RECORD", "OPERATIONS_OVERSIGHT"],
+  "/operations/warehouse": ["RAW_MATERIALS_MANAGE", "FINISHED_GOODS_MANAGE", "OPERATIONS_OVERSIGHT"],
+  "/operations/production": ["FINISHED_GOODS_MANAGE", "RAW_MATERIALS_MANAGE", "OPERATIONS_OVERSIGHT"],
+  "/operations/fleet": ["FLEET_MANAGE", "OPERATIONS_OVERSIGHT"],
   // Everyone's own account page; distributors have theirs at /portal/profile.
   "/profile": ["FINANCE_VIEW", "OPERATIONS_VIEW"],
 };
 /** Where each plant role starts its day. */
 const PLANT_HOME: [string, string][] = [
-  ["operations_supervisor", "/plant/approvals"], ["weighbridge_operator", "/plant/dashboard"],
-  ["raw_material_officer", "/plant/warehouse"], ["finished_goods_officer", "/plant/production"],
-  ["appointment_officer", "/plant/appointments"], ["gate_officer", "/plant/gate"], ["operations_viewer", "/plant"],
+  ["operations_supervisor", "/operations/approvals"], ["weighbridge_operator", "/operations/dashboard"],
+  ["raw_material_officer", "/operations/warehouse"], ["finished_goods_officer", "/operations/production"],
+  ["appointment_officer", "/operations/appointments"], ["gate_officer", "/operations/gate"], ["operations_viewer", "/operations"],
 ];
 /** Pages that belong to the person rather than to a job: reachable, but never anyone's landing page. */
 const PERSONAL_PAGES = ["/profile"];
@@ -94,9 +95,9 @@ export function canRequestApprovals(me: Viewer): boolean {
 }
 export function canAccessPage(me: Viewer, href: string): boolean {
   const path = href.split(/[?#]/)[0];
-  const route = pagePaths.find(route => path === route || (route !== "/" && path.startsWith(`${route}/`)));
+  const route = pagePaths.find(route => path === route || (route !== "/finance" && path.startsWith(`${route}/`)));
   if (!route) return false;
-  if (route === "/approvals" && canReviewApprovals(me)) return true;
+  if (route === "/finance/approvals" && canReviewApprovals(me)) return true;
   return hasAnyPermission(me, PAGE_ACCESS[route]);
 }
 export function homeFor(me: Viewer): string {
@@ -105,6 +106,6 @@ export function homeFor(me: Viewer): string {
   if (me.roles?.includes("sales_officer") && canAccessPage(me, "/sales/day")) return "/sales/day";
   const plant = PLANT_HOME.find(([role, path]) => me.roles?.includes(role) && canAccessPage(me, path));
   if (plant) return plant[1];
-  const preferred = ["/", "/receivables/receipts", "/reports", "/settings", ...Object.keys(PAGE_ACCESS)].filter((path) => !PERSONAL_PAGES.includes(path));
+  const preferred = ["/finance", "/finance/receivables/receipts", "/finance/reports", "/finance/settings", ...Object.keys(PAGE_ACCESS)].filter((path) => !PERSONAL_PAGES.includes(path));
   return preferred.find(path => canAccessPage(me, path)) ?? "/unavailable?reason=no-access";
 }

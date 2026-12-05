@@ -1,4 +1,3 @@
-import { financePath } from "../src/lib/paths";
 import { expect, test } from "@playwright/test";
 
 test("sidebar collapses, persists and stays accessible across desktop and mobile", async ({ browser }) => {
@@ -6,7 +5,7 @@ test("sidebar collapses, persists and stays accessible across desktop and mobile
   for (const user of ["manager", "portal"]) {
     const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
     const page = await context.newPage();
-    await page.goto(financePath(`/api/auth/login?returnTo=${user === "portal" ? "/portal" : "/settings"}`));
+    await page.goto(`/api/auth/login?returnTo=${user === "portal" ? "/portal" : "/finance/settings"}`);
     await page.locator("#username").fill(user);
     await page.locator("#password").fill(process.env.E2E_PASSWORD ?? "Cement@2026!");
     await page.locator("#kc-login").click();

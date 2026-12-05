@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { AuthLanding } from "@/components/auth-landing";
-import { env } from "@/server/env";
+import { homeAddress } from "@/server/access";
 import { getSession } from "@/server/session";
 
 /**
@@ -10,6 +10,6 @@ import { getSession } from "@/server/session";
  * redirect to sign-in. Someone already signed in goes straight on to their own work.
  */
 export default async function Welcome() {
-  if (await getSession()) redirect(env.appUrl);
+  if (await getSession()) redirect(await homeAddress());
   return <AuthLanding title="Golden Cement SmartProSys" body="Sign in with your Golden Cement Ghana Ltd. account." />;
 }

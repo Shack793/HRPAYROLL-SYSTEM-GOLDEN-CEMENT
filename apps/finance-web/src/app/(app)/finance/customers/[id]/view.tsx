@@ -56,7 +56,7 @@ export default function CustomerPage() {
   return (
     <div className="grid gap-6">
       <div>
-        <Link href="/customers" className="mb-3 inline-flex items-center gap-1 text-[13px] text-muted hover:text-fg"><ChevronLeft className="size-4" />Distributor accounts</Link>
+        <Link href="/finance/customers" className="mb-3 inline-flex items-center gap-1 text-[13px] text-muted hover:text-fg"><ChevronLeft className="size-4" />Distributor accounts</Link>
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0">
             <p className="mb-1 font-mono text-[12px] text-faint">{c.code}{c.tin ? ` · TIN ${c.tin}` : ""}</p>
@@ -69,7 +69,7 @@ export default function CustomerPage() {
             <p className="mt-1 text-[13.5px] text-muted">{humanize(String(c.segment))} · {c.region ?? "—"} · billed {humanize(String(c.billing_policy)).toLowerCase()}</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            {can("RECEIPTS_RECORD") ? <Button onClick={() => router.push(`/receivables/receipts?new=1&customer=${id}`)}><Receipt />Record receipt</Button> : null}
+            {can("RECEIPTS_RECORD") ? <Button onClick={() => router.push(`/finance/receivables/receipts?new=1&customer=${id}`)}><Receipt />Record receipt</Button> : null}
             <Button onClick={() => download(`/api/v1/receivables/customers/${id}/statement.pdf`)}><FileDown />Statement</Button>
             <Menu trigger={<Button size="icon" aria-label="More"><Ellipsis /></Button>} items={[
               ...(can("CUSTOMERS_EDIT") ? [{ label: "Edit details", icon: <Pencil />, onSelect: () => setDialog("edit") }] : []),
@@ -90,7 +90,7 @@ export default function CustomerPage() {
         ) : <Figure label="Reserved for loads" value={money(b.reserved)} sub="Held for trucks being loaded" />}
         <Figure label="Pays in" value={data.averageDaysToPay ? `${toNumber(data.averageDaysToPay).toFixed(0)} days` : "—"} sub="Average, invoice to payment, last 12 months" />
         <Figure label="Credit on account" value={money(b.credit)} tone={toNumber(b.credit) > 0 ? "violet" : undefined}
-          sub={toNumber(b.credit) > 0 && account ? <Link href={`/receivables/allocation?customer=${id}`} className="text-accent hover:underline">Apply it to invoices</Link> : "Unapplied payments and deposits"} />
+          sub={toNumber(b.credit) > 0 && account ? <Link href={`/finance/receivables/allocation?customer=${id}`} className="text-accent hover:underline">Apply it to invoices</Link> : "Unapplied payments and deposits"} />
       </div>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
@@ -113,7 +113,7 @@ export default function CustomerPage() {
               <div key={h.id} className="rounded-lg border border-warn/30 bg-warn-soft px-3 py-2.5 text-[13px]">
                 <p className="font-semibold text-warn">On hold: {humanize(h.reason)}</p>
                 <p className="text-fg">{h.note}</p>
-                <p className="text-[12px] text-muted">{h.placed_name} · {relative(h.placed_at)} · <Link href="/credit" className="text-accent hover:underline">Credit desk</Link></p>
+                <p className="text-[12px] text-muted">{h.placed_name} · {relative(h.placed_at)} · <Link href="/finance/credit" className="text-accent hover:underline">Credit desk</Link></p>
               </div>
             ))}
           </div>
@@ -122,7 +122,7 @@ export default function CustomerPage() {
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <Card>
-          <CardHeader title="Open invoices" actions={<Link href={`/billing/invoices?q=${c.code}`} className="text-[12.5px] font-medium text-accent hover:underline">All invoices</Link>} />
+          <CardHeader title="Open invoices" actions={<Link href={`/finance/billing/invoices?q=${c.code}`} className="text-[12.5px] font-medium text-accent hover:underline">All invoices</Link>} />
           <div className="overflow-x-auto px-2 pb-2">
             <table className="w-full text-[13px]">
               <thead><tr className="text-left text-[11.5px] font-semibold uppercase tracking-[0.06em] text-faint">

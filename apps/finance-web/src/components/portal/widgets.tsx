@@ -1,6 +1,5 @@
 "use client";
 import * as React from "react";
-import { financePath } from "@/lib/paths";
 import Link from "next/link";
 import { ArrowRight, Bookmark, Check, CircleAlert, Copy, FileText, PackageCheck, RefreshCw, Trash2, Truck } from "lucide-react";
 import { Button, compactMoney, Dialog, EmptyState, Field, Input, money, relative, Skeleton, toNumber, dateTime } from "@pms/ui";
@@ -56,7 +55,7 @@ export function TruckBoard({ compact = false }: { compact?: boolean }) {
         <div className="portal-truck-stage" aria-hidden="true">{[0,1,2,3].map(i => <span key={i} className={i <= stage ? 'is-done' : ''} />)}</div>
         <dl className="portal-facts"><div><dt>Driver</dt><dd>{s.driverName || 'Awaiting assignment'}</dd></div><div><dt>Load</dt><dd>{qty(gone && s.bagsLoaded && s.uom === 'BAG' ? s.bagsLoaded : s.quantity,s.uom)}</dd></div>{gone && s.netKg ? <><div><dt>Weighed</dt><dd className="tabular">{(Number(s.netKg)/1000).toLocaleString('en-GH',{maximumFractionDigits:2})} t net</dd></div><div><dt>Invoice</dt><dd className="font-mono">{s.invoiceNo ?? 'Being issued'}</dd></div></> : <><div><dt>Loading point</dt><dd>{s.loadingPoint || 'Not assigned'}</dd></div><div><dt>Scheduled</dt><dd>{shortDay(s.scheduledDate)}</dd></div></>}</dl>
         {s.holdReason ? <p className="rounded-lg bg-warn-soft p-3 text-xs text-warn">{s.holdReason}</p> : null}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3"><Link className="text-xs font-medium text-accent-ink" href={`/portal/orders/${s.orderId}`}>{s.orderNo} →</Link><a className="text-xs text-muted hover:text-ink" href={financePath(`/api/bff/api/v1/portal/slips/${s.id}/pdf`)} target="_blank" rel="noopener"><FileText className="inline size-3 mr-1" />Loading slip</a></div>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3"><Link className="text-xs font-medium text-accent-ink" href={`/portal/orders/${s.orderId}`}>{s.orderNo} →</Link><a className="text-xs text-muted hover:text-ink" href={`/api/bff/api/v1/portal/slips/${s.id}/pdf`} target="_blank" rel="noopener"><FileText className="inline size-3 mr-1" />Loading slip</a></div>
         <p className="text-[10px] text-faint">{s.dispatchedAt ? `Left the plant ${dateTime(s.dispatchedAt)}${s.weighbridgeTicket ? ` · ticket ${s.weighbridgeTicket}` : ''}` : s.weighedInAt ? `Loading since ${dateTime(s.weighedInAt)}` : 'Awaiting weigh-in'}</p>
       </article>;
     })}</div>}

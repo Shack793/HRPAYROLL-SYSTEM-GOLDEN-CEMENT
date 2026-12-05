@@ -55,7 +55,7 @@ export default function ReportPage() {
   return (
     <div className="grid gap-5">
       <div>
-        <Link href="/reports" className="mb-3 inline-flex items-center gap-1 text-[13px] text-muted hover:text-fg print:hidden"><ChevronLeft className="size-4" />Reports</Link>
+        <Link href="/finance/reports" className="mb-3 inline-flex items-center gap-1 text-[13px] text-muted hover:text-fg print:hidden"><ChevronLeft className="size-4" />Reports</Link>
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="mb-1 text-[11.5px] font-semibold uppercase tracking-[0.12em] text-faint">{def?.group}</p>

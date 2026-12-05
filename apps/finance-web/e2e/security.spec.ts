@@ -1,4 +1,3 @@
-import { financePath } from "../src/lib/paths";
 import { createHmac } from "node:crypto";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 
@@ -15,11 +14,11 @@ function totp(secret: string, at = Date.now()) {
 }
 
 async function signIn(page: Page, user: string, returnTo = "/") {
-  await page.goto(financePath(`/api/auth/login?returnTo=${encodeURIComponent(returnTo)}`));
+  await page.goto(`/api/auth/login?returnTo=${encodeURIComponent(returnTo)}`);
   await page.locator("#username").fill(user);
   await page.locator("#password").fill(PASSWORD);
   await page.locator("#kc-login").click();
-  await page.waitForURL((u) => u.origin === "http://localhost:3000" && !u.pathname.startsWith(financePath("/api/")));
+  await page.waitForURL((u) => u.origin === "http://localhost:3000" && !u.pathname.startsWith("/api/"));
 }
 
 async function fresh(browser: Browser) {
@@ -28,7 +27,7 @@ async function fresh(browser: Browser) {
 }
 
 test("the sign-in screen helps: Caps Lock, show password, one clear error, a busy button", async ({ page }) => {
-  await page.goto(financePath("/api/auth/login"));
+  await page.goto("/api/auth/login");
   await expect(page.getByRole("img", { name: "Golden Cement" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
   const password = page.locator("#password");
@@ -54,12 +53,12 @@ test("the sign-in screen helps: Caps Lock, show password, one clear error, a bus
 });
 
 test("a remembered username shows as a chip, with Not you? to change it", async ({ page, browser }) => {
-  await page.goto(financePath("/api/auth/login?returnTo=/"));
+  await page.goto("/api/auth/login?returnTo=/");
   await page.locator("#username").fill("officer");
   await page.locator("#password").fill(PASSWORD);
   await page.getByText("Remember my username on this device").click();
   await page.locator("#kc-login").click();
-  await page.waitForURL((u) => u.origin === "http://localhost:3000" && !u.pathname.startsWith(financePath("/api/")));
+  await page.waitForURL((u) => u.origin === "http://localhost:3000" && !u.pathname.startsWith("/api/"));
   // Coming back after the session has expired: only Keycloak's remember-me cookie is left.
   // (Signing out on purpose forgets the username too, which is Keycloak's design.)
   const remembered = (await page.context().cookies()).filter((c) => c.name === "KEYCLOAK_REMEMBER_ME");
@@ -67,7 +66,7 @@ test("a remembered username shows as a chip, with Not you? to change it", async 
   const later = await browser.newContext();
   await later.addCookies(remembered);
   page = await later.newPage();
-  await page.goto(financePath("/api/auth/login"));
+  await page.goto("/api/auth/login");
   await expect(page.getByText("Welcome back").last()).toBeVisible();
   await expect(page.locator("[data-pms-remembered]")).toContainText("officer");
   await expect(page.locator("#username")).toBeHidden();
@@ -80,7 +79,7 @@ test("a remembered username shows as a chip, with Not you? to change it", async 
 test("step-up asks for the authenticator code and the session then shows a second factor", async ({ page }) => {
   await signIn(page, "manager", "/profile");
   await expect(page.getByText("Signed in with password")).toBeVisible();
-  await page.goto(financePath("/api/auth/login?prompt=login&returnTo=/profile"));
+  await page.goto("/api/auth/login?prompt=login&returnTo=/profile");
   await page.locator("#password").fill(PASSWORD);
   await page.locator("#kc-login").click();
   await expect(page.getByRole("heading", { name: "Enter your code" })).toBeVisible();
@@ -97,7 +96,7 @@ test("step-up asks for the authenticator code and the session then shows a secon
     data.setData("text", code);
     document.activeElement?.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
   }, totp(OTP.manager));
-  await page.waitForURL((u) => u.pathname === financePath("/profile"));
+  await page.waitForURL((u) => u.pathname === "/profile");
   await expect(page.getByText("Signed in with a second factor")).toBeVisible();
 });
 
@@ -105,7 +104,7 @@ test("giving someone the finance manager role waits for the finance manager to a
   test.setTimeout(180_000);
   const stamp = Date.now().toString(36);
   const username = `adwoa.lead${stamp}`;
-  await signIn(page, "sysadmin", "/staff");
+  await signIn(page, "sysadmin", "/finance/staff");
   await page.getByRole("button", { name: "Add staff member" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("First name").fill("Adwoa");
@@ -123,7 +122,7 @@ test("giving someone the finance manager role waits for the finance manager to a
   // The finance manager approves it.
   {
     const { context, page: manager } = await fresh(browser);
-    await signIn(manager, "manager", "/approvals");
+    await signIn(manager, "manager", "/finance/approvals");
     const item = manager.getByRole("button", { name: new RegExp(`Give Adwoa Lead${stamp} the Finance manager role`) }).first();
     await item.click();
     await manager.getByRole("button", { name: "Approve" }).click();
@@ -135,11 +134,11 @@ test("giving someone the finance manager role waits for the finance manager to a
   const after = page.locator("tbody tr").filter({ hasText: username });
   await expect(after).not.toContainText("awaiting approval");
   await expect(after).toContainText("Finance manager");
-  await page.goto(financePath("/audit?entity=user"));
+  await page.goto("/finance/audit?entity=user");
   await expect(page.getByText("staff.role_granted").first()).toBeVisible();
 
   // Clean up.
-  await page.goto(financePath("/staff"));
+  await page.goto("/finance/staff");
   await page.locator("tbody tr").filter({ hasText: username }).getByRole("button", { name: /Actions for/ }).click();
   await page.getByRole("menuitem", { name: "Delete" }).click();
   await page.getByRole("dialog").getByRole("textbox").fill(username);
@@ -151,7 +150,7 @@ test("choosing a new password shows the rules as they are met", async ({ page, b
   test.setTimeout(120_000);
   const stamp = Date.now().toString(36);
   const username = `yaw.rules${stamp}`;
-  await signIn(page, "sysadmin", "/staff");
+  await signIn(page, "sysadmin", "/finance/staff");
   await page.getByRole("button", { name: "Add staff member" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("First name").fill("Yaw");
@@ -164,7 +163,7 @@ test("choosing a new password shows the rules as they are met", async ({ page, b
   await page.getByRole("button", { name: "Done" }).click();
   {
     const { context, page: them } = await fresh(browser);
-    await them.goto(financePath("/api/auth/login"));
+    await them.goto("/api/auth/login");
     await them.locator("#username").fill(username);
     await them.locator("#password").fill(temporary);
     await them.locator("#kc-login").click();
@@ -195,7 +194,7 @@ test("choosing a new password shows the rules as they are met", async ({ page, b
 
 test("pages carry a nonce-based CSP, and writes from elsewhere are refused", async ({ page }) => {
   await signIn(page, "officer", "/");
-  const res = await page.goto(financePath("/billing/invoices"));
+  const res = await page.goto("/finance/billing/invoices");
   const csp = res?.headers()["content-security-policy"] ?? "";
   expect(csp).toMatch(/script-src 'self' 'nonce-[^']+' 'strict-dynamic'/);
   expect(csp).toContain("frame-ancestors 'none'");
@@ -229,7 +228,7 @@ test("forgot password e-mails a reset link (development mail goes to Mailpit)", 
   const MAILPIT = process.env.MAILPIT_URL ?? "http://localhost:8025";
   test.skip(!(await request.get(`${MAILPIT}/api/v1/info`).then((r) => r.ok()).catch(() => false)), "Mailpit is not running (scripts/dev-mail.sh)");
   await request.delete(`${MAILPIT}/api/v1/messages`);
-  await page.goto(financePath("/api/auth/login"));
+  await page.goto("/api/auth/login");
   await page.getByRole("link", { name: "Forgot password?" }).click();
   await expect(page.getByRole("heading", { name: "Reset your password" })).toBeVisible();
   await page.locator("#username").fill("officer");
@@ -245,7 +244,7 @@ test("forgot password e-mails a reset link (development mail goes to Mailpit)", 
 });
 
 test("the privacy notice is public", async ({ page }) => {
-  await page.goto(financePath("/privacy"));
+  await page.goto("/privacy");
   await expect(page.getByRole("heading", { name: "Privacy notice" })).toBeVisible();
   await expect(page.getByText("Data Protection Act, 2012 (Act 843)")).toBeVisible();
 });

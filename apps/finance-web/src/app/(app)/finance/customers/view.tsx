@@ -70,7 +70,7 @@ export default function CustomersPage() {
           <option value="">Every segment</option>{SEGMENTS.map((s) => <option key={s} value={s}>{humanize(s)}</option>)}
         </select>
       </Toolbar>
-      <DataTable columns={columns} data={rows} loading={list.isLoading} onRowClick={(c) => router.push(`/customers/${c.id}`)} getRowId={(c) => c.id!}
+      <DataTable columns={columns} data={rows} loading={list.isLoading} onRowClick={(c) => router.push(`/finance/customers/${c.id}`)} getRowId={(c) => c.id!}
         page={page} pageSize={size} onPageSizeChange={(s) => { setSize(s === 25 ? null : s); setPage(0); }} total={list.data?.total} onPageChange={setPage}
         empty={<EmptyState icon={<Users />} title="No distributors match" />} />
       <Can any={["CUSTOMERS_EDIT"]}><CustomerForm open={creating && can("CUSTOMERS_EDIT")} onClose={() => setCreating(null)} /></Can>

@@ -82,7 +82,7 @@ services:
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/pms/protocol/openid-connect/certs
       KEYCLOAK_ADMIN_URL: http://keycloak:8080
       KEYCLOAK_ADMIN_CLIENT_SECRET: ${FINANCE_ADMIN_CLIENT_SECRET}
-      FINANCE_PUBLIC_URL: ${FINANCE_URL}
+      FINANCE_PUBLIC_URL: ${PORTAL_URL}
       FINANCE_DOCUMENTS_DIR: /var/lib/finance/documents
       MAIL_HOST: mailpit
       MAIL_PORT: "1025"
@@ -101,7 +101,7 @@ services:
   finance-web:
     build: { context: ../.., dockerfile: apps/finance-web/Dockerfile }
     environment:
-      APP_URL: ${FINANCE_URL}
+      APP_URL: ${PORTAL_URL}
       MODULE_CHOOSER_URL: ${PORTAL_URL}/
       FINANCE_API_URL: http://finance-api:8080
       OIDC_ISSUER: ${ID_URL}/realms/pms
@@ -151,7 +151,7 @@ services:
       KEYCLOAK_MANAGER_SUBJECT: ${KEYCLOAK_MANAGER_SUBJECT}
       KEYCLOAK_EMPLOYEE_SUBJECT: ${KEYCLOAK_EMPLOYEE_SUBJECT}
       FINANCE_APP_URL: /finance
-      PLANT_APP_URL: /finance/plant
+      PLANT_APP_URL: /operations
       IS_SAAS: "false"
       IS_DEMO: "true"
       VITE_DEV_SERVER: "false"

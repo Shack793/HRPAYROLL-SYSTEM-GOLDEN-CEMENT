@@ -57,7 +57,7 @@ export default function BankingPage() {
       </span>
     ) },
     { id: "match", header: "Match", cell: ({ row: { original: l } }) => {
-      if (l.status === "MATCHED") return <span className="text-[12.5px] text-muted">{l.receipt_no ? <Link textOnly href={`/receivables/receipts?open=${l.receipt_id}`} className="font-mono text-accent hover:underline">{l.receipt_no}</Link> : "Matched"} · {l.decided_name}</span>;
+      if (l.status === "MATCHED") return <span className="text-[12.5px] text-muted">{l.receipt_no ? <Link textOnly href={`/finance/receivables/receipts?open=${l.receipt_id}`} className="font-mono text-accent hover:underline">{l.receipt_no}</Link> : "Matched"} · {l.decided_name}</span>;
       if (l.status === "SUGGESTED") return (
         <div className="grid gap-1">
           <p className="text-[13px] text-fg">{l.suggested_customer_name}{l.suggested_invoice_no ? <span className="font-mono text-[12px] text-muted"> · {l.suggested_invoice_no}</span> : null}</p>

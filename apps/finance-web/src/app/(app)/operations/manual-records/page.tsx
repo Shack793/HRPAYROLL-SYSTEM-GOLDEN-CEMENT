@@ -5,6 +5,6 @@ import View from "./view";
 export const metadata: Metadata = { title: "Manual records" };
 
 export default async function Page() {
-  await requirePageAccess("/plant/manual-records");
+  await requirePageAccess("/operations/manual-records");
   return <View />;
 }

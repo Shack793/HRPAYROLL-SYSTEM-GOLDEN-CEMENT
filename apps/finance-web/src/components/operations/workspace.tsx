@@ -5,39 +5,29 @@ import { Check, ChevronRight, RefreshCw, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import { CommandClock } from "@/components/command-clock";
+import { DashboardHero } from "@/components/dashboard-hero";
 import { useCan } from "@/lib/me";
 
 /**
- * The page hero, as on the Command centre: today's date, the page's name, its main actions and Ghana time.
+ * The plant's dashboard hero: the shared DashboardHero (today's date, the page's name, its main actions, Ghana time).
  * {@code eyebrow}, {@code description} and {@code gate} are accepted for older callers; the date leads.
  */
 export function OperationsHero({ title, children }: {
   title: string; eyebrow?: string; description?: string; children?: ReactNode; gate?: boolean;
 }) {
-  const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Accra" });
-  return <div className="overview-hero flex flex-wrap items-end justify-between gap-4">
-    <div>
-      <p className="mb-1 text-[11.5px] font-semibold uppercase tracking-[0.12em] text-faint">{today}</p>
-      <h1 className="text-[28px] font-semibold leading-tight">{title}</h1>
-    </div>
-    <div className="ml-auto flex flex-wrap items-center justify-end gap-4 max-sm:w-full max-sm:justify-start">
-      {children ? <div className="flex flex-wrap gap-2">{children}</div> : null}
-      <CommandClock />
-    </div>
-  </div>;
+  return <DashboardHero title={title}>{children}</DashboardHero>;
 }
 
 export function OperationsNav() {
   const can = useCan();
   const pathname = usePathname();
   const pages = [
-    { href: "/plant/gate", title: "Gate", permission: "GATE_RECORD" },
-    { href: "/plant/weighbridge", title: "Weighbridge", permission: "WEIGHBRIDGE_RECORD" },
-    { href: "/plant/manual-entry", title: "Manual entry", permission: "WEIGHBRIDGE_RECORD" },
-    { href: "/plant/loading", title: "Loading bay", permission: "FINISHED_GOODS_MANAGE" },
-    { href: "/plant/register", title: "Daily register", permission: "WEIGHBRIDGE_RECORD" },
-  ].filter(p => can(p.permission) || can("OPERATIONS_OVERSIGHT") || (p.href === "/plant/loading" && can("WEIGHBRIDGE_RECORD")));
+    { href: "/operations/gate", title: "Gate", permission: "GATE_RECORD" },
+    { href: "/operations/weighbridge", title: "Weighbridge", permission: "WEIGHBRIDGE_RECORD" },
+    { href: "/operations/manual-entry", title: "Manual entry", permission: "WEIGHBRIDGE_RECORD" },
+    { href: "/operations/loading", title: "Loading bay", permission: "FINISHED_GOODS_MANAGE" },
+    { href: "/operations/register", title: "Daily register", permission: "WEIGHBRIDGE_RECORD" },
+  ].filter(p => can(p.permission) || can("OPERATIONS_OVERSIGHT") || (p.href === "/operations/loading" && can("WEIGHBRIDGE_RECORD")));
   return <nav className="ops-nav" aria-label="Plant workflow">{pages.map((p, i) => <Link key={p.href} href={p.href} aria-current={pathname === p.href ? "page" : undefined}><span>{String(i + 1).padStart(2, "0")}</span>{p.title}<ChevronRight /></Link>)}</nav>;
 }
 

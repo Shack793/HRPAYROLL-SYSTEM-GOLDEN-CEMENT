@@ -28,20 +28,20 @@ export default function WeighbridgeDashboard() {
   const needs = [...(attention.data ?? []), ...(review.data ?? []).filter((t) => !t.voidedAt)]
     .filter((t, i, all) => all.findIndex((x) => x.id === t.id) === i).slice(0, 8);
   const steps = [
-    { href: "/plant/gate", label: "Gate", step: "01 · Arrive", icon: <DoorOpen /> },
-    { href: "/plant/weighbridge", label: "Weighbridge", step: "02 · Weigh", icon: <Scale /> },
-    { href: "/plant/loading", label: "Loading bay", step: "03 · Load", icon: <PackageCheck /> },
-    { href: "/plant/manual-entry", label: "Manual entry", step: "04 · By hand", icon: <PencilLine /> },
-    { href: "/plant/register", label: "Daily register", step: "05 · Reconcile", icon: <BookCheck /> },
+    { href: "/operations/gate", label: "Gate", step: "01 · Arrive", icon: <DoorOpen /> },
+    { href: "/operations/weighbridge", label: "Weighbridge", step: "02 · Weigh", icon: <Scale /> },
+    { href: "/operations/loading", label: "Loading bay", step: "03 · Load", icon: <PackageCheck /> },
+    { href: "/operations/manual-entry", label: "Manual entry", step: "04 · By hand", icon: <PencilLine /> },
+    { href: "/operations/register", label: "Daily register", step: "05 · Reconcile", icon: <BookCheck /> },
   ].filter((s) => canAccessPage(me, s.href));
 
   return (
     <div className="grid gap-6">
       <OperationsHero title="Weighbridge">
-        <Link href="/plant/register" className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-[13px] font-semibold text-accent hover:bg-accent-soft">
+        <Link href="/operations/register" className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-[13px] font-semibold text-accent hover:bg-accent-soft">
           Daily register<ArrowRight className="size-4" />
         </Link>
-        {can("WEIGHBRIDGE_RECORD") ? <Button variant="primary" onClick={() => router.push("/plant/manual-entry")}><PencilLine />Manual entry</Button> : null}
+        {can("WEIGHBRIDGE_RECORD") ? <Button variant="primary" onClick={() => router.push("/operations/manual-entry")}><PencilLine />Manual entry</Button> : null}
       </OperationsHero>
 
       {steps.length > 1 ? <div className="workflow-strip" aria-label="Weighbridge shortcuts">
@@ -55,7 +55,7 @@ export default function WeighbridgeDashboard() {
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
         <Card>
           <CardHeader title="Needs a hand"
-            actions={can("OPERATIONS_APPROVE") || can("WEIGHBRIDGE_RECORD") ? <Link href="/plant/manual-records?review=PENDING" className="text-[12.5px] font-medium text-accent hover:underline">Manual records</Link> : null} />
+            actions={can("OPERATIONS_APPROVE") || can("WEIGHBRIDGE_RECORD") ? <Link href="/operations/manual-records?review=PENDING" className="text-[12.5px] font-medium text-accent hover:underline">Manual records</Link> : null} />
           {!attention.data || !review.data ? <div className="p-5"><Skeleton className="h-40" /></div> : !needs.length ? (
             <p className="flex items-center justify-center gap-2 border-t border-border px-5 py-10 text-[13px] text-muted"><ClipboardCheck className="size-4 text-good" />Nothing is waiting.</p>
           ) : (
@@ -78,7 +78,7 @@ export default function WeighbridgeDashboard() {
         </Card>
         <Card>
           <CardHeader title="Latest tickets"
-            actions={<Link href="/plant/weighbridge" className="text-[12.5px] font-medium text-accent hover:underline">All tickets</Link>} />
+            actions={<Link href="/operations/weighbridge" className="text-[12.5px] font-medium text-accent hover:underline">All tickets</Link>} />
           {!latest.data ? <div className="p-5"><Skeleton className="h-40" /></div> : !latest.data.length ? (
             <p className="border-t border-border px-5 py-10 text-center text-[13px] text-muted">No tickets yet today.</p>
           ) : (

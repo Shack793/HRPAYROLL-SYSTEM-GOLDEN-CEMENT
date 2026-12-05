@@ -1,11 +1,10 @@
-import { financePath } from "../src/lib/paths";
 import { expect, test } from '@playwright/test';
 
 test('receipt and invoice panels fit long references, both themes and narrow screens', async ({ page }) => {
   test.setTimeout(120000);
   const failures: string[] = [];
   page.on('pageerror', error => failures.push(error.message));
-  await page.goto(financePath('/api/auth/login?returnTo=/billing/invoices'));
+  await page.goto('/api/auth/login?returnTo=/billing/invoices');
   await page.locator('#username').fill('officer');
   await page.locator('#password').fill(process.env.E2E_PASSWORD ?? 'Cement@2026!');
   await page.locator('#kc-login').click();
@@ -16,12 +15,12 @@ test('receipt and invoice panels fit long references, both themes and narrow scr
     return { invoice: invoices.items[0].id, receipt: receipts.items[0].id };
   });
   for (const mode of ['light', 'dark']) {
-    await page.goto(financePath('/billing/invoices'));
+    await page.goto('/finance/billing/invoices');
     await page.getByRole('button', { name: `Use ${mode} mode` }).click();
-    for (const [kind, path, id] of [['invoice', '/billing/invoices', ids.invoice], ['receipt', '/receivables/receipts', ids.receipt]]) {
+    for (const [kind, path, id] of [['invoice', '/finance/billing/invoices', ids.invoice], ['receipt', '/finance/receivables/receipts', ids.receipt]]) {
       for (const width of [1440, 768, 390, 320]) {
         await page.setViewportSize({ width, height: 1000 });
-        await page.goto(financePath(`${path}?open=${id}`));
+        await page.goto(`${path}?open=${id}`);
         const panel = page.locator('.document-sheet');
         await expect(panel.locator('.document-summary')).toBeVisible();
         await expect(panel.getByRole('button', { name: 'Close', exact: true })).toBeInViewport();

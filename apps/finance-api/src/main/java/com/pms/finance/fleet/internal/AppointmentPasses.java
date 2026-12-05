@@ -37,7 +37,7 @@ public class AppointmentPasses {
         var a=appointments.get(id);
         var tokens=jdbc.sql("SELECT outbound_token,inbound_token,outbound_used_at,inbound_used_at FROM fleet.appointments WHERE id=:id").param("id",id).query().singleRow();
         Map<String,Object> model=new HashMap<>();model.put("title","Truck appointment");model.put("appointment",a);model.put("tokens",tokens);
-        for(String dir:List.of("outbound","inbound")) model.put(dir+"Qr",qr(properties.publicBaseUrl()+"/plant/appointments?scan="+tokens.get(dir+"_token")));
+        for(String dir:List.of("outbound","inbound")) model.put(dir+"Qr",qr(properties.publicBaseUrl()+"/operations/appointments?scan="+tokens.get(dir+"_token")));
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).header(HttpHeaders.CONTENT_DISPOSITION,"inline; filename=\"appointment.pdf\"")
                 .header(HttpHeaders.CACHE_CONTROL,"no-store").body(documents.preview("appointment-pass",model,null));
     }

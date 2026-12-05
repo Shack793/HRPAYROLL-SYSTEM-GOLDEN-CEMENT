@@ -2,7 +2,8 @@
 import * as React from "react";
 import Link from "next/link";
 import {ArrowLeft,ArrowRight,ChevronRight,ClipboardList,Clock3,CreditCard,FileText,PackagePlus,RefreshCw,ShieldCheck,Truck,Users} from "lucide-react";
-import {Badge,Button,Card,EmptyState,money,PageHeader,Skeleton} from "@pms/ui";
+import {Badge,Button,Card,EmptyState,money,Skeleton} from "@pms/ui";
+import {DashboardHero,HeroLink} from "@/components/dashboard-hero";
 import {useApi} from "@/lib/api";
 import {OrderBadge} from "@/components/sales/bits";
 import {type OrderView,shortDay} from "@/lib/sales";
@@ -20,7 +21,11 @@ export default function TeamDashboard(){
  const action=(o:OrderView)=>canOrder&&o.status==="DRAFT"?"Finish draft":canOrder&&o.status==="RETURNED"?"Review changes":canPay&&o.status==="CREDIT_HOLD"?"Review payment":canOrder&&o.status==="CONFIRMED"?"Arrange pickup":"View order";
  return <div className="min-w-0 space-y-5 pb-8">
   <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-muted"><Link href="/portal/team" className="inline-flex items-center gap-1 hover:text-accent"><ArrowLeft className="size-3"/>Team</Link><ChevronRight className="size-3"/><span aria-current="page">Dashboard</span></nav>
-  <PageHeader eyebrow={`${d.business} / Team workspace`} title={`Welcome, ${d.name.split(" ")[0] || "team member"}`} description="Your orders, daily tasks and delivery updates, all in one place." actions={<><Badge tone="accent" dot={false}>{role}</Badge><Button size="sm" onClick={refresh} disabled={q.isFetching}><RefreshCw className="size-4"/>Refresh</Button></>}/>
+  <DashboardHero title="Team dashboard" description={<>Welcome, {d.name.split(" ")[0] || "team member"} · <strong className="font-semibold text-ink">{d.business}</strong> · {role}. Your orders, daily tasks and delivery updates, all in one place.</>}>
+   <HeroLink href="/portal/tracking">Track deliveries</HeroLink>
+   {canOrder?<Button variant="primary" asChild><Link href="/portal/order"><PackagePlus className="size-4"/>Place an order</Link></Button>:null}
+   <Button size="sm" onClick={refresh} disabled={q.isFetching} aria-label="Refresh dashboard"><RefreshCw className="size-4"/>Refresh</Button>
+  </DashboardHero>
   <div className="flex items-start gap-3 rounded-xl border border-accent/20 bg-accent-soft p-4 text-xs leading-5 text-muted"><ShieldCheck className="mt-0.5 size-4 shrink-0 text-accent"/><p>You are working on <strong className="text-ink">{d.business}</strong>’s account. Submitted orders are visible to the distributor and team. Your access controls which actions you can take; your own drafts are also visible to the account owner.</p></div>
   <section aria-label="My order summary" className="grid grid-cols-2 gap-3 xl:grid-cols-4">{[{label:"My orders",value:d.mine.total,icon:ClipboardList,status:"ALL"},{label:"My drafts",value:d.mine.drafts,icon:FileText,status:"DRAFT"},{label:"In progress",value:d.mine.active,icon:Clock3,status:"ACTIVE"},{label:"On the way",value:d.mine.dispatched,icon:Truck,status:"DISPATCHED"}].map(m=><Link key={m.label} href={`/portal/team/orders?creator=ME&status=${m.status}`} className="rounded-2xl border border-border bg-surface p-4 shadow-card transition hover:border-accent"><div className="flex justify-between gap-2 text-xs text-muted"><span>{m.label}</span><m.icon className="size-4 text-accent"/></div><p className="mt-3 text-2xl font-semibold tabular text-ink">{m.value}</p><p className="mt-2 text-[11px] text-muted">View my orders →</p></Link>)}</section>
   <section aria-label="Workspace shortcuts"><h2 className="mb-3 text-sm font-semibold">What would you like to do?</h2><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{tools.map(t=><Link key={t.title} href={t.href} className="group flex gap-3 rounded-xl border border-border bg-surface p-4 transition hover:border-accent/50"><span className="h-fit rounded-xl bg-accent-soft p-2.5 text-accent"><t.icon className="size-5"/></span><div className="min-w-0"><h3 className="text-sm font-semibold">{t.title}</h3><p className="mt-1 text-xs leading-5 text-muted">{t.body}</p></div><ArrowRight className="ml-auto mt-1 size-3.5 shrink-0 text-muted"/></Link>)}</div></section>

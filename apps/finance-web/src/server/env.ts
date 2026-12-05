@@ -24,7 +24,7 @@ function required(name: string, fallback?: string): string {
 
 const sessionSecret = required("SESSION_SECRET", "development-only-secret-change-me-please-32");
 if (strict && sessionSecret.length < 32) throw new Error("SESSION_SECRET must be at least 32 characters in production");
-const appUrl = required("APP_URL", "http://localhost:3000/finance").replace(/\/$/, "");
+const appUrl = required("APP_URL", "http://localhost:3000").replace(/\/$/, "");
 const moduleChooserUrl = value("MODULE_CHOOSER_URL")
   ?? (strict ? `${new URL(appUrl).origin}/` : "http://localhost:8000/");
 

@@ -1,9 +1,8 @@
-import { financePath } from "../src/lib/paths";
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
 async function signIn(page: Page, user: string) {
-  await page.goto(financePath('/api/auth/login?returnTo=/'));
+  await page.goto('/api/auth/login?returnTo=/');
   await page.locator('#username').fill(user);
   await page.locator('#password').fill(process.env.E2E_PASSWORD ?? 'Cement@2026!');
   await page.locator('#kc-login').click();
@@ -72,13 +71,13 @@ test('finance leadership can review exceptions and operational users cannot acce
       const dialog = page.getByRole('dialog', { name: 'Own this exception' });
       await expect(dialog).toBeVisible();
       await dialog.getByRole('button', { name: 'Cancel' }).click();
-      const response = await page.request.get(financePath('/api/bff/api/v1/executive'));
+      const response = await page.request.get('/api/bff/api/v1/executive');
       expect(response.status()).toBe(200);
     } else {
       await expect(page.locator('#desktop-sidebar').getByRole('link', { name: 'Executive cockpit', exact: true })).toHaveCount(0);
-      await page.goto(financePath('/executive'));
+      await page.goto('/executive');
       await expect(page).not.toHaveURL(/\/executive$/);
-      const response = await page.request.get(financePath('/api/bff/api/v1/executive'));
+      const response = await page.request.get('/api/bff/api/v1/executive');
       expect(response.status()).toBe(403);
     }
     await context.close();

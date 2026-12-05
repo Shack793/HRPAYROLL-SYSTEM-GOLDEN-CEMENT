@@ -12,7 +12,6 @@ import { useRouter } from "next/navigation";
 import * as React from "react";
 import { api, useAction, useApi } from "@/lib/api";
 import { useCan } from "@/lib/me";
-import { financePath } from "@/lib/paths";
 import { Facts, MiniTable, MoneyInput, Section } from "./toolbar";
 import { ReceiptDialog } from "./receipt-dialog";
 
@@ -49,13 +48,13 @@ export function InvoiceSheet({ id, onClose }: { id: string | null; onClose: () =
     success: "PDF created", invalidate: ["/api/v1/billing/invoices"],
   });
 
-  const open = (docId: string, download = false) => window.open(financePath(`/api/bff/api/v1/documents/${docId}/pdf${download ? "?download=true" : ""}`), "_blank", "noopener");
+  const open = (docId: string, download = false) => window.open(`/api/bff/api/v1/documents/${docId}/pdf${download ? "?download=true" : ""}`, "_blank", "noopener");
   const isOpen = inv && (inv.status === "ISSUED" || inv.status === "PART_PAID");
 
   return (
     <Sheet open={!!id} onOpenChange={(o) => !o && onClose()} width="max-w-3xl" className="document-sheet"
       title={inv ? <DocumentHeading kind="Invoice" reference={inv.invoiceNo ?? "Draft invoice"} status={inv.status} /> : "Invoice"}
-      subtitle={inv ? <Link textOnly href={`/customers/${inv.customerId}`} className="hover:text-accent hover:underline">{inv.customerCode} · {inv.customerName}</Link> : null}
+      subtitle={inv ? <Link textOnly href={`/finance/customers/${inv.customerId}`} className="hover:text-accent hover:underline">{inv.customerCode} · {inv.customerName}</Link> : null}
       actions={inv ? (
         <>
           {inv.status === "DRAFT" && can("INVOICE_ISSUE") ? <Button variant="primary" size="sm" loading={issue.isPending} onClick={() => issue.mutate(undefined)}><Send />Issue</Button> : null}
@@ -63,7 +62,7 @@ export function InvoiceSheet({ id, onClose }: { id: string | null; onClose: () =
           {inv.documentId ? <Button size="sm" onClick={() => open(inv.documentId!)}><FileText />PDF</Button>
             : inv.status !== "DRAFT" && can("INVOICE_ISSUE") ? <Button size="sm" loading={render.isPending} onClick={() => render.mutate(undefined)}><FileText />Create PDF</Button> : null}
           <Menu trigger={<Button size="icon-sm" variant="ghost" aria-label="More actions"><Ellipsis /></Button>} items={[
-            ...(isOpen && can("RECEIPTS_RECORD") ? [{ label: "Record a receipt", icon: <Receipt />, onSelect: () => router.push(`/receivables/receipts?new=1&customer=${inv.customerId}&invoice=${inv.id}`) }] : []),
+            ...(isOpen && can("RECEIPTS_RECORD") ? [{ label: "Record a receipt", icon: <Receipt />, onSelect: () => router.push(`/finance/receivables/receipts?new=1&customer=${inv.customerId}&invoice=${inv.id}`) }] : []),
             ...(isOpen && can("CREDIT_NOTE_REQUEST") ? [{ label: "Request a credit note", icon: <Undo2 />, onSelect: () => setDialog("credit") }] : []),
             ...(isOpen && can("WRITE_OFF_REQUEST") ? [{ label: "Request a write-off", icon: <RotateCcw />, onSelect: () => setDialog("writeoff") }] : []),
             ...(inv.documentId ? [{ label: "Download PDF", icon: <Download />, onSelect: () => open(inv.documentId!, true) }] : []),
@@ -81,7 +80,7 @@ export function InvoiceSheet({ id, onClose }: { id: string | null; onClose: () =
             ["Due", <span key="d" className={inv.daysOverdue > 0 ? "text-bad" : undefined}>{date(inv.dueDate)}{inv.daysOverdue > 0 ? ` · ${inv.daysOverdue} days late` : ""}</span>],
             ["Account", humanize(inv.accountType)],
             ["Order", inv.orderRef ?? "—"],
-            ["Billing run", data.details.billing_run_no ? <Link textOnly key="r" href={`/billing/runs?open=${data.details.billing_run_id}`} className="text-accent hover:underline">{String(data.details.billing_run_no)}</Link> : "—"],
+            ["Billing run", data.details.billing_run_no ? <Link textOnly key="r" href={`/finance/billing/runs?open=${data.details.billing_run_id}`} className="text-accent hover:underline">{String(data.details.billing_run_no)}</Link> : "—"],
             ["GRA E-VAT", <EvatBadge key="e" status={inv.evatStatus} reference={data.details.evat_reference as string | null} error={data.details.evat_error as string | null} />],
           ]} />
 
@@ -103,7 +102,7 @@ export function InvoiceSheet({ id, onClose }: { id: string | null; onClose: () =
 
           <Section title="Payments and credits">
             <MiniTable empty="Nothing has been paid or credited against this invoice yet." rows={[
-              ...data.allocations.map((a) => ({ kind: a.kind === "DEPOSIT" ? "Prepaid wallet" : a.receipt_no ? `Receipt ${a.receipt_no}` : humanize(String(a.kind)), detail: a.method ? paymentMethod(String(a.method)) : "", at: (a.received_at ?? a.created_at) as string, amount: a.amount, href: a.receipt_id ? `/receivables/receipts?open=${a.receipt_id}` : null })),
+              ...data.allocations.map((a) => ({ kind: a.kind === "DEPOSIT" ? "Prepaid wallet" : a.receipt_no ? `Receipt ${a.receipt_no}` : humanize(String(a.kind)), detail: a.method ? paymentMethod(String(a.method)) : "", at: (a.received_at ?? a.created_at) as string, amount: a.amount, href: a.receipt_id ? `/finance/receivables/receipts?open=${a.receipt_id}` : null })),
               ...data.creditNotes.map((c) => ({ kind: `Credit note ${c.cn_no ?? ""}`, detail: `${humanize(String(c.status))} · ${c.reason ?? ""}`, at: c.created_at as string ?? c.requested_at as string, amount: c.total, href: null })),
               ...data.writeOffs.map((w) => ({ kind: "Write-off", detail: `${humanize(String(w.status))} · ${w.reason ?? ""}`, at: w.created_at as string, amount: w.amount, href: null })),
             ]} cols={[

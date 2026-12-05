@@ -133,7 +133,7 @@ class PortalRouter
 
     public static function plantUrl(): string
     {
-        $url = (string) config('services.plant.url', '/finance/plant');
+        $url = (string) config('services.plant.url', '/operations');
 
         if (app()->environment('local') && str_starts_with($url, '/')) {
             $url = (string) config('services.plant.local_url', $url);

@@ -1,7 +1,6 @@
-import { financePath } from "@/lib/paths";
 
 /** Changed whenever a file in public/operations changes: every address in the scene carries it, so browsers can keep them a week. */
-const SCENE = financePath("/operations/index.html?v=20261204");
+const SCENE = "/plant-scene/index.html?v=20261204";
 
 /**
  * The animated plant scene beside the public pages (welcome, unavailable, registration), on wide screens only, where the

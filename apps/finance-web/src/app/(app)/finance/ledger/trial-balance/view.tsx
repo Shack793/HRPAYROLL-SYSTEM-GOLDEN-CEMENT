@@ -55,7 +55,7 @@ export default function TrialBalancePage() {
                     {group.map((r) => (
                       <tr key={r.code} className="hover:bg-surface-2">
                         <td className="px-5 py-1.5 font-mono text-[12.5px] text-muted">{r.code}</td>
-                        <td className="px-3 py-1.5"><Link textOnly href={`/ledger/accounts?open=${r.code}`} className="text-fg hover:text-accent">{r.name}</Link></td>
+                        <td className="px-3 py-1.5"><Link textOnly href={`/finance/ledger/accounts?open=${r.code}`} className="text-fg hover:text-accent">{r.name}</Link></td>
                         <td className="px-3 py-1.5 text-right tabular">{toNumber(r.debit) ? money(r.debit, { symbol: false }) : ""}</td>
                         <td className="px-5 py-1.5 text-right tabular">{toNumber(r.credit) ? money(r.credit, { symbol: false }) : ""}</td>
                       </tr>

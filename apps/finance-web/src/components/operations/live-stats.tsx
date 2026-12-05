@@ -44,18 +44,18 @@ export function WeighbridgeStats({ summary }: { summary: WeighbridgeSummary | un
       <StatCard label="Tickets today" icon={<Scale />} value={toNumber(t.tickets)}
         delta={pctChange(t.tickets, y.tickets)} deltaLabel="vs this time yesterday"
         trend={hours.map((h) => toNumber(h.tickets))} trendLabels={labels} trendFormat={(v) => `${v} ticket${v === 1 ? "" : "s"}`}
-        href="/plant/weighbridge" onNavigate={go} />
+        href="/operations/weighbridge" onNavigate={go} />
       <StatCard label="Cement out" icon={<ArrowUpFromLine />} value={outT} decimals={1} suffix="t"
         delta={pctChange(t.dispatched_kg, y.dispatched_kg)} deltaLabel="vs this time yesterday"
         trend={hours.map((h) => toNumber(h.dispatched_kg) / 1000)} trendLabels={labels} trendFormat={(v) => `${v.toFixed(1)} t`}
-        href="/plant/register" onNavigate={go} />
+        href="/operations/register" onNavigate={go} />
       <StatCard label="Material in" icon={<ArrowDownToLine />} value={inT} decimals={1} suffix="t"
         delta={pctChange(t.received_kg, y.received_kg)} deltaLabel="vs this time yesterday"
         trend={hours.map((h) => toNumber(h.received_kg) / 1000)} trendLabels={labels} trendFormat={(v) => `${v.toFixed(1)} t`}
-        href="/plant/register" onNavigate={go} />
+        href="/operations/register" onNavigate={go} />
       <StatCard label="Awaiting review" icon={<ClipboardCheck />} value={toNumber(w.review)} upIsGood={false}
         trend={hours.map((h) => toNumber(h.manual))} trendLabels={labels} trendFormat={(v) => `${v} manual`}
-        href="/plant/manual-records?review=PENDING" onNavigate={go} />
+        href="/operations/manual-records?review=PENDING" onNavigate={go} />
     </div>
   );
 }

@@ -24,7 +24,7 @@ test('other modules the person may open are shared with the front end', function
             ->where('modules.0.label', 'Finance & Billing')
             ->where('modules.0.url', '/finance')
             ->where('modules.1.label', 'Plant Operations')
-            ->where('modules.1.url', '/finance/plant')
+            ->where('modules.1.url', '/operations')
             ->where('sso.enabled', true)
             ->where('sso.accountUrl', 'https://auth.example.com/realms/pms/account'));
 });

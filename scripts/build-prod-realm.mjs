@@ -54,13 +54,13 @@ function build() {
     }
     if (c.clientId === "finance-web") {
       c.rootUrl = "${APP_URL}";
-      c.baseUrl = "/finance";
-      c.redirectUris = ["${APP_URL}/finance/api/auth/callback"];
+      c.baseUrl = "/";
+      c.redirectUris = ["${APP_URL}/api/auth/callback"];
       c.webOrigins = ["${APP_URL}"];
       c.attributes = {
         ...c.attributes,
         "post.logout.redirect.uris": "${APP_URL}/",
-        "backchannel.logout.url": "${APP_URL}/finance/api/auth/backchannel-logout",
+        "backchannel.logout.url": "${APP_URL}/api/auth/backchannel-logout",
       };
     }
   }

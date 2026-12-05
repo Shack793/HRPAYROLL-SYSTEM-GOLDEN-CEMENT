@@ -1,4 +1,3 @@
-import { financePath } from "../src/lib/paths";
 import { expect, test, type Page } from "@playwright/test";
 
 /**
@@ -7,7 +6,7 @@ import { expect, test, type Page } from "@playwright/test";
  */
 
 async function login(page: Page, user: string, path: string) {
-  await page.goto(financePath(`/api/auth/login?returnTo=${encodeURIComponent(path)}`), { waitUntil: "domcontentloaded" });
+  await page.goto(`/api/auth/login?returnTo=${encodeURIComponent(path)}`, { waitUntil: "domcontentloaded" });
   await page.locator("#username").fill(user);
   await page.locator("#password").fill(process.env.E2E_PASSWORD ?? "Cement@2026!");
   await page.locator("#kc-login").click();
@@ -30,7 +29,7 @@ function ticket(over: Record<string, unknown> = {}) {
 }
 
 test("the operator's dashboard leads with the Command-centre hero and live cards", async ({ page }) => {
-  await login(page, "weighbridge", "/plant/dashboard");
+  await login(page, "weighbridge", "/operations/dashboard");
   await expect(page.getByRole("heading", { name: "Weighbridge", exact: true })).toBeVisible();
   await expect(page.getByText("Ghana time", { exact: false }).first()).toBeVisible();
   for (const card of ["Tickets today", "Cement out", "Material in", "Awaiting review"]) await expect(page.getByText(card, { exact: true }).first()).toBeVisible();
@@ -51,7 +50,7 @@ test("manual entry warns of a possible duplicate and logs the ticket once acknow
       vehicleReg: "GN 7731-21", grossKg: "43800.0", tareKg: "14200.0", netKg: "29600.0", outcome: "RECEIVED", supplierName: "Clinker Imports", reviewStatus: "PENDING",
       reason: "Weighbridge software offline", operatorName: "Yaw Mensah" }) });
   });
-  await login(page, "weighbridge", "/plant/manual-entry");
+  await login(page, "weighbridge", "/operations/manual-entry");
   await page.getByLabel("Vehicle registration").fill("GN 7731-21");
   await page.getByText("Bringing material in").click();
   await expect(page.getByLabel("Tare, empty (kg)")).toHaveValue("14200");
@@ -92,7 +91,7 @@ test("manual entry shows the slip's payment and won't log a truck that isn't pai
       awaitingCount: paid ? 0 : 1, creditLimit: null, creditAvailable: null, message: paid ? null : short,
       receipts: [{ receiptNo: "RCT-2026-000912", amount: "20000.00", method: "MOMO", paidOn: now.slice(0, 10) }] },
   } } }));
-  await login(page, "weighbridge", "/plant/manual-entry");
+  await login(page, "weighbridge", "/operations/manual-entry");
   await page.getByLabel("Vehicle registration").fill("GR 4521-22");
   await expect(page.getByLabel("Loading slip", { exact: true })).toHaveValue("LS-2026-000777");
   await page.getByLabel("Gross, loaded (kg)").fill("45030");
@@ -126,7 +125,7 @@ test("manual entry finds the loading slip as the operator types, whether the tru
   await page.route("**/api/bff/api/v1/operations/weighbridge/slip?*", (r) => r.fulfill({ json: { cementSlip: slip(), tickets: [], gate: { slip: slip(), mayEnter: true, problems: [],
     payment: { method: "MOMO", status: "PAID", cleared: true, orderTotal: "54720.00", truckValue: "54720.00", needed: "54720.00", available: "54720.00", shortfall: "0",
       verified: "54720.00", awaiting: "0", awaitingCount: 0, creditLimit: null, creditAvailable: null, message: null, receipts: [] } } } }));
-  await login(page, "weighbridge", "/plant/manual-entry");
+  await login(page, "weighbridge", "/operations/manual-entry");
 
   const field = page.getByRole("combobox", { name: "Loading slip" });
   await field.click();
@@ -156,7 +155,7 @@ test("the ticket sheet shows the journey, the tolerance gauge and moves through 
     { id: 1, action: "create", actor_name: "Weighbridge software", message: "From the weighbridge software", before_json: null, after_json: null, at: now },
     { id: 2, action: "dispatch", actor_name: "Weighbridge software", message: "Dispatched on slip LS-2026-000001 and billed", before_json: null, after_json: null, at: now }] } }));
   await page.route("**/api/bff/api/v1/operations/weighbridge/tickets/4444*", (r) => r.fulfill({ json: { ticket: second, history: [] } }));
-  await login(page, "weighbridge", "/plant/weighbridge");
+  await login(page, "weighbridge", "/operations/weighbridge");
   await page.getByText("TSP-E2E-1", { exact: true }).click();
   const sheet = page.getByRole("dialog");
   await expect(sheet.getByLabel("Where the truck is")).toContainText("Invoiced");
@@ -187,7 +186,7 @@ test("the waybill takes the seals and driver's licence, then prints four copies 
     }
     return r.fulfill({ json: { ticket: tanker, history: [] } });
   });
-  await login(page, "weighbridge", "/plant/weighbridge");
+  await login(page, "weighbridge", "/operations/weighbridge");
   await page.getByText("TSP-E2E-6", { exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Waybill" }).click();
   const dialog = page.getByRole("dialog", { name: "Waybill for GT 3039-20" });

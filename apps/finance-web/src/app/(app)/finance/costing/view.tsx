@@ -67,7 +67,7 @@ export default function CostingPage() {
               ]} />
             ) : (
               <MiniTable rows={m.byCustomer.filter((c) => matchesQuery(q, c.name, c.code, c.segment))} cols={[
-                { h: "Customer", c: (c) => <Link textOnly href={`/customers/${c.id}`} className="font-medium hover:text-accent">{c.name}</Link> },
+                { h: "Customer", c: (c) => <Link textOnly href={`/finance/customers/${c.id}`} className="font-medium hover:text-accent">{c.name}</Link> },
                 { h: "Segment", c: (c) => <span className="text-muted">{humanize(c.segment)}</span> },
                 { h: "Tonnes", right: true, c: (c) => tonnes(c.tonnes) },
                 { h: "Revenue", right: true, c: (c) => compactMoney(c.revenue) },

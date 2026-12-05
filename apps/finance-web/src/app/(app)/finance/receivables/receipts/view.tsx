@@ -16,7 +16,6 @@ import { DateRange, Facts, MiniTable, SearchBox, Section, Toolbar } from "@/comp
 import { api, useAction, useApi } from "@/lib/api";
 import { parseAsFlag } from "@/lib/flags";
 import { useCan } from "@/lib/me";
-import { financePath } from "@/lib/paths";
 
 type Detail = {
   receipt: Receipt & { documentId: string | null };
@@ -92,9 +91,9 @@ function ReceiptSheet({ id, onClose }: { id: string | null; onClose: () => void 
   return (
     <Sheet open={!!id} onOpenChange={(o) => !o && onClose()} width="max-w-3xl" className="document-sheet"
       title={r ? <DocumentHeading kind="Receipt" reference={r.receiptNo ?? "Receipt"} status={r.status} /> : "Receipt"}
-      subtitle={r ? <Link textOnly href={`/customers/${r.customerId}`} className="hover:text-accent hover:underline">{r.customerCode} · {r.customerName}</Link> : null}
+      subtitle={r ? <Link textOnly href={`/finance/customers/${r.customerId}`} className="hover:text-accent hover:underline">{r.customerCode} · {r.customerName}</Link> : null}
       actions={r ? <>
-        {r.documentId ? <Button size="sm" onClick={() => window.open(financePath(`/api/bff/api/v1/documents/${r.documentId}/pdf`), "_blank", "noopener")}><FileText />PDF</Button>
+        {r.documentId ? <Button size="sm" onClick={() => window.open(`/api/bff/api/v1/documents/${r.documentId}/pdf`, "_blank", "noopener")}><FileText />PDF</Button>
           : can("RECEIPTS_RECORD") ? <Button size="sm" loading={render.isPending} onClick={() => render.mutate(undefined)}><FileText />Create PDF</Button> : null}
         {r.status === "POSTED" && (can("RECEIPTS_RECORD") || can("RECEIPTS_REVERSE")) ? <Button size="sm" variant="ghost" onClick={() => setReversing(true)}><Undo2 />Reverse</Button> : null}
       </> : null}>
@@ -123,7 +122,7 @@ function ReceiptSheet({ id, onClose }: { id: string | null; onClose: () => void 
           ]} />
           <Section title="Invoice allocations">
             {data.allocations.length ? <MiniTable rows={data.allocations} empty="Held on the account as credit." cols={[
-              { h: "Invoice", c: (a) => <Link textOnly href={`/billing/invoices?open=${a.invoice_id}`} className="font-mono text-[12.5px] text-accent hover:underline">{a.invoice_no}</Link> },
+              { h: "Invoice", c: (a) => <Link textOnly href={`/finance/billing/invoices?open=${a.invoice_id}`} className="font-mono text-[12.5px] text-accent hover:underline">{a.invoice_no}</Link> },
               { h: "Invoice date", c: (a) => <span className="text-muted">{date(a.invoice_date)}</span> },
               { h: "", c: (a) => a.reversed_at ? <StatusBadge status="REVERSED" /> : null },
               { h: "Amount", right: true, c: (a) => money(a.amount) },
@@ -131,7 +130,7 @@ function ReceiptSheet({ id, onClose }: { id: string | null; onClose: () => void 
             {r.status !== "REVERSED" && toNumber(r.settledAmount) - toNumber(r.applied) > 0.004 ? <div className="document-credit">
               <span className="document-credit-icon" aria-hidden="true"><Wallet className="size-5" /></span>
               <div className="min-w-0 flex-1"><p className="text-[13px] font-medium text-ink">Credit on account</p><p className="mt-1 font-semibold text-accent tabular">{money(toNumber(r.settledAmount) - toNumber(r.applied))}</p></div>
-              <Link href="/receivables/allocation" className="text-[12px] font-semibold text-accent hover:underline">Allocate credit →</Link>
+              <Link href="/finance/receivables/allocation" className="text-[12px] font-semibold text-accent hover:underline">Allocate credit →</Link>
             </div> : !data.allocations.length ? <p className="text-[13px] text-muted">No invoice allocations.</p> : null}
           </Section>
           <Section title="Ledger">

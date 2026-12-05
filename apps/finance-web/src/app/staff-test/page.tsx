@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { BrandLockup } from "@/components/brand";
-import { financePath } from "@/lib/paths";
 import { SITE } from "@/lib/site";
 
 export const metadata: Metadata = { title: "Staff test sign-ins", robots: { index: false, follow: false } };
@@ -14,15 +13,15 @@ const GROUPS: [string, Account[]][] = [
     ["portal", "Distributor", "Order, pay, name trucks and pickup times, see the collection deadline", "/portal"],
     ["salesofficer", "Sales officer", "Amend truck plates, schedule pickup and release loading", "/sales/day"],
     ["salesmanager", "Sales manager", "Approve orders and review held loads", "/sales/approvals"],
-    ["cashier", "Cashier", "Verify payments and review receipts", "/receivables/notices"],
+    ["cashier", "Cashier", "Verify payments and review receipts", "/finance/receivables/notices"],
   ]],
   ["Plant operations", [
-    ["appointments", "Appointment officer", "Book a date and time for each truck, print gate passes", "/plant/appointments"],
-    ["gate", "Gate officer", "Check trucks and use the incoming and outgoing passes", "/plant/gate"],
-    ["weighbridge", "Weighbridge operator", "Weigh trucks and print waybills", "/plant/dashboard"],
-    ["finishedgoods", "Finished goods officer", "Confirm the bags loaded", "/plant/loading"],
+    ["appointments", "Appointment officer", "Book a date and time for each truck, print gate passes", "/operations/appointments"],
+    ["gate", "Gate officer", "Check trucks and use the incoming and outgoing passes", "/operations/gate"],
+    ["weighbridge", "Weighbridge operator", "Weigh trucks and print waybills", "/operations/dashboard"],
+    ["finishedgoods", "Finished goods officer", "Confirm the bags loaded", "/operations/loading"],
     ["rawmaterials", "Raw-material officer", "Receive materials into the store", "/"],
-    ["opsupervisor", "Operations supervisor", "Approve typed weights and exceptions", "/plant/manual-records"],
+    ["opsupervisor", "Operations supervisor", "Approve typed weights and exceptions", "/operations/manual-records"],
     ["opsviewer", "Operations viewer", "See the plant without changing anything", "/"],
   ]],
   ["Finance", [
@@ -54,7 +53,7 @@ export default async function StaffTestSite() {
           <h2 className="text-[13px] font-semibold uppercase tracking-[0.08em] text-faint">{group}</h2>
           <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {accounts.map(([username, role, what, path]) => (
-              <a key={username} href={financePath(`/api/auth/login?retry=1&login_hint=${username}&returnTo=${encodeURIComponent(path)}`)}
+              <a key={username} href={`/api/auth/login?retry=1&login_hint=${username}&returnTo=${encodeURIComponent(path)}`}
                 className="rounded-2xl border border-border bg-surface p-5 shadow-card transition hover:border-accent">
                 <h3 className="font-semibold text-ink">{role}</h3>
                 <p className="mt-2 text-sm text-muted">{what}</p>
@@ -64,7 +63,7 @@ export default async function StaffTestSite() {
           </div>
         </section>
       ))}
-      <a className="mt-10 inline-block text-sm text-accent-ink hover:underline" href={financePath("/welcome")}>Back to sign in</a>
+      <a className="mt-10 inline-block text-sm text-accent-ink hover:underline" href="/">Back to sign in</a>
     </main>
   );
 }

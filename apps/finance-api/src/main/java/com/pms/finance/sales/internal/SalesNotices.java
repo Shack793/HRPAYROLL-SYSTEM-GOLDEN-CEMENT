@@ -245,7 +245,7 @@ class SalesNotices {
             for (String to : emailsOf(Roles.FINANCE_SUPERVISOR)) {
                 email(to, "Credit note needed: claim " + claimNo, "Sales accepted claim " + claimNo + " from " + o.customerName()
                         + " on order " + o.orderNo() + ".\n\n" + (resolution == null ? "" : resolution + "\n\n")
-                        + "Raise the credit note against the invoice for this order: " + link("/billing/invoices?q=" + o.orderNo()),
+                        + "Raise the credit note against the invoice for this order: " + link("/finance/billing/invoices?q=" + o.orderNo()),
                         o, "claim-cn:" + claimNo);
             }
         }
@@ -280,7 +280,7 @@ class SalesNotices {
     void paymentNotice(OrderView o, BigDecimal amount, String method, String reference) {
         String body = o.customerName() + " says they paid GHS " + money(amount) + " by " + method.toLowerCase().replace('_', ' ')
                 + " for order " + o.orderNo() + " (reference " + reference + ").\n\nFind the money and post the receipt: "
-                + link("/receivables/receipts");
+                + link("/finance/receivables/receipts");
         for (String to : emailsOf(Roles.CASHIER)) {
             email(to, "Payment to check: " + o.customerName() + ", GHS " + money(amount), body, o, "notice:" + reference);
         }
