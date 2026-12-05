@@ -59,7 +59,7 @@ class StaffApiAdapter implements StaffApi {
     }
 
     @Override
-    public PortalLogin createDistributorLogin(UUID customerId, String firstName, String lastName, String email) {
+    public PortalLogin createDistributorLogin(UUID customerId, String firstName, String lastName, String email, String password) {
         CustomerView c = customers.find(customerId).orElseThrow(() -> NotFoundException.of("Distributor", customerId));
         if (!c.active()) {
             throw new BusinessRuleException("CUSTOMER_NOT_ACTIVE", c.name() + " is " + c.status().toLowerCase(Locale.ROOT) + ".");
@@ -73,10 +73,20 @@ class StaffApiAdapter implements StaffApi {
         if (!EMAIL.matcher(mail).matches()) {
             throw new BusinessRuleException("EMAIL_INVALID", "Enter a valid email address; it is how they sign in.");
         }
+        boolean given = password != null && !password.isEmpty();
+        if (given) {
+            Passwords.requireStrong(password, mail);
+        }
         Map<String, List<String>> attributes = new LinkedHashMap<>();
         attributes.put(StaffService.CUSTOMER_ATTRIBUTE, List.of(customerId.toString()));
-        String id = directory.create(new NewPerson(mail, first, last, mail, true, List.of("UPDATE_PASSWORD"), attributes, null, false));
+        String id = directory.create(new NewPerson(mail, first, last, mail, true, List.of("UPDATE_PASSWORD"), attributes,
+                given ? password : null, given));
         directory.grant(id, List.of(Roles.DISTRIBUTOR));
+        if (given) {
+            audit.record("staff.distributor_login_created", "user", id, null,
+                    Map.of("username", mail, "distributor", c.code(), "invitationEmailed", false, "passwordSetBy", "distributor owner"));
+            return new PortalLogin(id, mail, null, false);
+        }
         String temporary = null;
         boolean sent;
         try {
@@ -91,6 +101,19 @@ class StaffApiAdapter implements StaffApi {
         audit.record("staff.distributor_login_created", "user", id, null,
                 Map.of("username", mail, "distributor", c.code(), "invitationEmailed", sent));
         return new PortalLogin(id, mail, temporary, sent);
+    }
+
+    @Override
+    public void setDistributorPassword(String id, String password) {
+        Person p = distributorLogin(id);
+        Passwords.requireStrong(password, p.username());
+        if (p.email() != null) {
+            Passwords.requireStrong(password, p.email());
+        }
+        directory.setPassword(id, password, true);
+        directory.signOut(id);
+        audit.record("staff.password_reset", "user", id, null,
+                Map.of("username", p.username(), "temporary", true, "sessionsEnded", true, "by", "distributor owner"));
     }
 
     @Override

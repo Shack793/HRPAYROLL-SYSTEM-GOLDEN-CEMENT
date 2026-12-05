@@ -251,7 +251,7 @@ public class PortalSalesController {
         return Map.of("access", access.portalAccess(), "me", access.user().id(), "people", distributors.team());
     }
 
-    @Operation(summary = "Add someone from your business; they get an email to choose a password")
+    @Operation(summary = "Add someone from your business: with a password they choose their own at first sign-in; without one they get an email link")
     @PostMapping("/team")
     public Map<String, Object> invite(@RequestBody TeamInput in) {
         return distributors.invite(in);
@@ -260,6 +260,12 @@ public class PortalSalesController {
     @PutMapping("/team/{userId}/access")
     public Map<String, Object> changeAccess(@PathVariable String userId, @RequestBody Access in) {
         return distributors.changeAccess(userId, in.access());
+    }
+
+    @Operation(summary = "Give someone on your team a new password; they choose their own at next sign-in")
+    @PostMapping("/team/{userId}/password")
+    public void setPassword(@PathVariable String userId, @RequestBody NewPassword in) {
+        distributors.setTeamPassword(userId, in.password());
     }
 
     @PostMapping("/team/{userId}/remove")
@@ -273,5 +279,12 @@ public class PortalSalesController {
     }
 
     public record Access(String access) {
+    }
+
+    public record NewPassword(String password) {
+        @Override
+        public String toString() {
+            return "NewPassword[password=***]";
+        }
     }
 }

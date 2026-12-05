@@ -434,21 +434,42 @@ public class DistributorService {
         if (count >= 20) {
             throw new BusinessRuleException("TEAM_FULL", "An account can have up to 20 people. Remove someone first.");
         }
-        StaffApi.PortalLogin login = staff.createDistributorLogin(c, in.firstName(), in.lastName(), email);
+        String password = in.password() == null || in.password().isEmpty() ? null : in.password();
+        StaffApi.PortalLogin login = staff.createDistributorLogin(c, in.firstName(), in.lastName(), email, password);
         String name = (Objects.toString(in.firstName(), "").trim() + " " + Objects.toString(in.lastName(), "").trim()).trim();
         jdbc.sql("""
                 INSERT INTO sales.distributor_users (user_id, customer_id, name, email, access, invited_by)
                 VALUES (:u, :c, :n, :e, :a, :by)
                 """).param("u", login.id()).param("c", c).param("n", name).param("e", email).param("a", level)
                 .param("by", access.user().id()).update();
-        audit.record("sales.team_invited", "user", login.id(), null, Map.of("email", email, "access", level));
+        audit.record("sales.team_invited", "user", login.id(), null, Map.of("email", email, "access", level, "passwordSet", password != null));
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("userId", login.id());
         out.put("email", email);
         out.put("access", level);
+        out.put("passwordSet", password != null);
         out.put("invitationSent", login.invitationSent());
         out.put("temporaryPassword", login.temporaryPassword());
         return out;
+    }
+
+    /**
+     * The owner gives someone on their team a new password (while e-mail isn't available to reset it).
+     * They choose their own at next sign-in and are signed out everywhere now.
+     */
+    public void setTeamPassword(String userId, String password) {
+        access.requirePortal(Set.of("OWNER"), "set passwords for your team");
+        UUID c = access.portalCustomer();
+        if (userId.equals(access.user().id())) {
+            throw new BusinessRuleException("SELF", "Change your own password from your profile.");
+        }
+        Boolean active = jdbc.sql("SELECT active FROM sales.distributor_users WHERE user_id = :u AND customer_id = :c")
+                .param("u", userId).param("c", c).query(Boolean.class).optional().orElseThrow(() -> NotFoundException.of("Person", userId));
+        if (!active) {
+            throw new BusinessRuleException("REMOVED", "Restore them first; removed people can't sign in.");
+        }
+        staff.setDistributorPassword(userId, password);
+        audit.record("sales.team_password_set", "user", userId, null, Map.of("by", access.user().id()));
     }
 
     public Map<String, Object> changeAccess(String userId, String newAccess) {
@@ -481,9 +502,13 @@ public class DistributorService {
     }
 
     private static String level(String a) {
+        // "Retailer" is what people see; the stored code stays BUYER.
         String level = Objects.toString(a, "BUYER").toUpperCase(Locale.ROOT);
+        if (level.equals("RETAILER")) {
+            level = "BUYER";
+        }
         if (!Set.of("OWNER", "BUYER", "ACCOUNTS", "VIEWER").contains(level)) {
-            throw new BusinessRuleException("BAD_ACCESS", "Choose owner, buyer, accounts or viewer.");
+            throw new BusinessRuleException("BAD_ACCESS", "Choose owner, retailer, accounts or viewer.");
         }
         return level;
     }
@@ -982,7 +1007,12 @@ public class DistributorService {
     public record TruckInput(String regNo, String kind, BigDecimal capacityT, String driverName, String driverPhone) {
     }
 
-    public record TeamInput(String firstName, String lastName, String email, String access) {
+    /** {@code password} is optional: without it they're e-mailed a link to choose one. */
+    public record TeamInput(String firstName, String lastName, String email, String access, String password) {
+        @Override
+        public String toString() {
+            return "TeamInput[" + email + ", " + access + ", password=" + (password == null ? "none" : "***") + "]";
+        }
     }
 
     public record ClaimInput(UUID slipId, String kind, BigDecimal quantity, String description) {

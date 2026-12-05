@@ -19,7 +19,18 @@ public interface StaffApi {
      * A distributor-portal sign-in for someone at a distributor. Keycloak e-mails them a link to choose
      * their password; if that e-mail can't be sent, a temporary password is returned once instead.
      */
-    PortalLogin createDistributorLogin(UUID customerId, String firstName, String lastName, String email);
+    default PortalLogin createDistributorLogin(UUID customerId, String firstName, String lastName, String email) {
+        return createDistributorLogin(customerId, firstName, lastName, email, null);
+    }
+
+    /**
+     * As above, but when {@code password} is given the sign-in starts with that password (no e-mail is sent),
+     * and they choose their own the first time they sign in.
+     */
+    PortalLogin createDistributorLogin(UUID customerId, String firstName, String lastName, String email, String password);
+
+    /** Gives a distributor sign-in (never a staff one) a new password, to change at next sign-in, and ends their sessions. */
+    void setDistributorPassword(String id, String password);
 
     /** Suspends or restores a distributor sign-in (never a staff one). */
     void setDistributorLoginEnabled(String id, boolean enabled);

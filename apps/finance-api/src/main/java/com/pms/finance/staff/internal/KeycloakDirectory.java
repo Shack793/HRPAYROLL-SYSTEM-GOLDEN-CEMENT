@@ -329,6 +329,9 @@ class KeycloakDirectory implements IdentityDirectory {
         if (m.contains("same email")) {
             return "Someone already uses that email address.";
         }
+        if (m.toLowerCase().contains("password is not allowed") || m.contains("invalidPasswordBlacklistedMessage")) {
+            return "That password is too common and easy to guess. Choose another.";
+        }
         if (m.toLowerCase().contains("password")) {
             return m.replace("Invalid password: ", "The password does not meet the policy: ");
         }

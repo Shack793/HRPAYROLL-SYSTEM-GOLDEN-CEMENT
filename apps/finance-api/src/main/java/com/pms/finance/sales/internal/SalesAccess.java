@@ -16,7 +16,7 @@ import org.springframework.stereotype.Component;
  * Who is acting on sales data, and what they may touch:
  * <ul>
  *   <li>a distributor's people act only on their own account, with the access the owner gave them
- *       (owner, buyer, accounts or viewer; someone with no entry is treated as the owner);</li>
+ *       (owner, retailer (stored as BUYER), accounts or viewer; someone with no entry is treated as the owner);</li>
  *   <li>sales officers act on the distributors assigned to them;</li>
  *   <li>the sales manager, and their stand-in on the days named, act on every distributor and decide orders.</li>
  * </ul>

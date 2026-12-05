@@ -285,6 +285,7 @@ class StaffServiceTest {
 
         final Map<String, Entry> entries = new LinkedHashMap<>();
         final List<String> signedOut = new ArrayList<>();
+        final List<String> emailed = new ArrayList<>();
 
         String add(String username, Set<String> roles, boolean enabled) {
             String id = UUID.randomUUID().toString();
@@ -322,7 +323,7 @@ class StaffServiceTest {
         @Override public void deleteCredential(String id, String credentialId) { }
         @Override public List<Session> sessions(String id) { return List.of(); }
         @Override public void signOut(String id) { signedOut.add(id); }
-        @Override public void sendActionsEmail(String id, List<String> actions, int lifespanSeconds) { }
+        @Override public void sendActionsEmail(String id, List<String> actions, int lifespanSeconds) { emailed.add(id); }
         @Override public Lockout lockout(String id) { return new Lockout(false, 0, null, null); }
         @Override public void unlock(String id) { }
         @Override public List<SignInEvent> events(Collection<String> types, Instant since, int max) { return List.of(); }
