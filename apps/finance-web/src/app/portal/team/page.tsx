@@ -1,7 +1,7 @@
 "use client";
 
-import { Button, Card, cn, compactMoney, EmptyState, LiveDot, Menu, NativeSelect, PageHeader, Segmented, Skeleton, StatCard, StatGrid, toNumber } from "@pms/ui";
-import { Check, CheckCheck, ClipboardList, Eye, EyeOff, LayoutGrid, LayoutList, LogOut, PauseCircle, PlayCircle, RefreshCw, SearchX, Send, ShieldCheck, Store, UserPlus, X } from "lucide-react";
+import { Button, Card, cn, compactMoney, EmptyState, LiveDot, NativeSelect, PageHeader, Segmented, Skeleton, StatCard, StatGrid, toNumber } from "@pms/ui";
+import { Check, ClipboardList, Eye, EyeOff, LayoutGrid, LayoutList, LogOut, PauseCircle, PlayCircle, RefreshCw, SearchX, ShieldCheck, Store, UserPlus, X } from "lucide-react";
 import Link from "next/link";
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
@@ -14,12 +14,12 @@ import { changeable, isRetailer, OWNER_ONLY, RETAILER_CAN, SHOW, SORTS, trimNumb
 import { MemberSheet } from "@/components/portal/team/sheet";
 import { api, useAction, useApi } from "@/lib/api";
 
-const RULE_FILTERS = ["approval", "direct", "limited"] as const;
+const QUICK_FILTERS = ["ordered", "limited"] as const;
 
 /**
  * The account owner's retailers: the shops and builders who order cement through this account. Orders waiting for
- * the owner's approval come first; then each retailer with their rules (approval, monthly limit), this month and
- * their sign-in. Owners add retailers, change their rules, set passwords, suspend, resume, sign out and delete them,
+ * the owner's approval come first (every retailer order waits for it; Golden Cement never sees one before); then
+ * each retailer with their monthly limit, this month and their sign-in. Owners add retailers, change their limits, set passwords, suspend, resume, sign out and delete them,
  * and choose whether retailers see prices.
  */
 export default function PortalRetailers() {
@@ -32,7 +32,7 @@ export default function PortalRetailers() {
 }
 
 function RetailersPage({ team, loading, error, refresh, refreshing }: { team?: Team; loading: boolean; error?: string; refresh: () => void; refreshing: boolean }) {
-  const { ask, setApproval, busy } = useTeamActions();
+  const { ask, busy } = useTeamActions();
   const [q, setQ] = useQueryState("q", parseAsString.withDefault(""));
   const [rawShow, setShow] = useQueryState("show", parseAsString.withDefault(""));
   const [rawSort, setSort] = useQueryState("sort", parseAsString.withDefault("name"));
@@ -99,7 +99,7 @@ function RetailersPage({ team, loading, error, refresh, refreshing }: { team?: T
   return (
     <div className={cn("min-w-0", chosen.length && "pb-44 md:pb-24")}>
       <PageHeader eyebrow="Your business" title="Your retailers"
-        description="The shops and builders who order cement through your account. You choose whether each order waits for you, and how much they may order a month. They never see your balance, invoices or payments."
+        description="The shops and builders who order cement through your account. Every order of theirs waits for your approval before Golden Cement sees it, and you can cap how much they order a month. They never see your balance, invoices or payments."
         actions={
           <>
             <Button asChild><Link href="/portal/team/orders"><ClipboardList />Retailer orders</Link></Button>
@@ -134,11 +134,10 @@ function RetailersPage({ team, loading, error, refresh, refreshing }: { team?: T
       <div className="mb-4 flex flex-wrap items-center gap-2.5">
         <SearchBox value={q} onChange={(v) => setQ(v || null)} placeholder="Name or email" />
         <div className="-mx-1 max-w-full overflow-x-auto px-1 scrollbar-thin">
-          <Segmented value={(RULE_FILTERS as readonly string[]).includes(show) ? show : "ALL"} onChange={(v) => setShow(v === "ALL" ? null : v)}
+          <Segmented value={(QUICK_FILTERS as readonly string[]).includes(show) ? show : "ALL"} onChange={(v) => setShow(v === "ALL" ? null : v)}
             options={[
               { value: "ALL", label: <span className="whitespace-nowrap">All</span>, count: retailers.length },
-              { value: "approval", label: <span className="whitespace-nowrap">You approve</span>, count: count("approval") },
-              { value: "direct", label: <span className="whitespace-nowrap">Straight to plant</span>, count: count("direct") },
+              { value: "ordered", label: <span className="whitespace-nowrap">Ordered this month</span>, count: count("ordered") },
               { value: "limited", label: <span className="whitespace-nowrap">With a limit</span>, count: count("limited") },
             ]} />
         </div>
@@ -214,11 +213,6 @@ function RetailersPage({ team, loading, error, refresh, refreshing }: { team?: T
           className="fixed inset-x-3 bottom-[calc(80px+env(safe-area-inset-bottom))] z-40 md:bottom-4 mx-auto flex max-w-3xl flex-wrap items-center gap-2 rounded-2xl border border-border bg-surface/95 px-3 py-2.5 shadow-pop backdrop-blur animate-in fade-in-0 slide-in-from-bottom-3">
           <span className="px-1 text-[13px] font-semibold text-ink">{chosen.length} picked</span>
           <div className="ml-auto flex flex-wrap items-center gap-1.5">
-            <Menu trigger={<Button size="sm" disabled={busy}>Their orders…</Button>}
-              items={[
-                { label: "Wait for my approval", icon: <CheckCheck />, onSelect: () => setApproval(chosen, true) },
-                { label: "Go straight to Golden Cement", icon: <Send />, onSelect: () => setApproval(chosen, false) },
-              ]} />
             {chosen.some((p) => p.active) ? <Button size="sm" disabled={busy} onClick={() => ask("suspend", chosen.filter((p) => p.active))}><PauseCircle />Suspend</Button> : null}
             {chosen.some((p) => !p.active) ? <Button size="sm" disabled={busy} onClick={() => ask("resume", chosen.filter((p) => !p.active))}><PlayCircle />Resume</Button> : null}
             {chosen.some((p) => p.active) ? <Button size="sm" disabled={busy} aria-label="Sign out everywhere" onClick={() => ask("signout", chosen.filter((p) => p.active))}><LogOut /><span className="hidden sm:inline">Sign out</span></Button> : null}

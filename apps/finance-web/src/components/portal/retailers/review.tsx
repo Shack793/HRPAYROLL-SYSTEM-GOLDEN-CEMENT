@@ -14,7 +14,7 @@ export type Approval = {
 };
 
 export type Standing = {
-  needsApproval: boolean; limitUnit: "TONNES" | "GHS" | null; monthlyLimit: string | null; tonnes: string; value: string | null;
+  limitUnit: "TONNES" | "GHS" | null; monthlyLimit: string | null; tonnes: string; value: string | null;
   orders: number; percent: number | null; remaining: string | null;
 };
 

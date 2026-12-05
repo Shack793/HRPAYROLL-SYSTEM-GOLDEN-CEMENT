@@ -207,7 +207,7 @@ public class OrderService {
         if (!EDITABLE.contains(o.status())) {
             throw new BusinessRuleException("NOT_EDITABLE", "This order can't be changed now: it is " + label(o.status()) + ".");
         }
-        if (access.isRetailer() && !Set.of("DRAFT", "RETURNED").contains(o.status()) && retailers.rules().needsApproval()) {
+        if (access.isRetailer() && !Set.of("DRAFT", "RETURNED").contains(o.status())) {
             throw new BusinessRuleException("NOT_EDITABLE", o.customerName() + " has already approved this order, so ask them to change it.");
         }
         if ("CONFIRMED".equals(o.status()) && slipsBeyond(id, "ISSUED") > 0) {
@@ -257,11 +257,9 @@ public class OrderService {
                     + " date has passed. Choose a new date.");
         }
         if (access.isRetailer()) {
-            RetailerRules.Rules rules = retailers.rules();
-            retailers.requireWithinLimit(o, rules);
-            if (rules.needsApproval()) {
-                return sendForReview(o);
-            }
+            // Always to the distributor first: Golden Cement sees it only once they approve it.
+            retailers.requireWithinLimit(o, retailers.rules());
+            return sendForReview(o);
         }
         return resubmit(o, null);
     }
@@ -852,6 +850,7 @@ public class OrderService {
         if (access.isPortal() && !o.customerId().equals(access.portalCustomer())) {
             throw NotFoundException.of("Order", id);
         }
+        access.requireSent(o);
         return o;
     }
 

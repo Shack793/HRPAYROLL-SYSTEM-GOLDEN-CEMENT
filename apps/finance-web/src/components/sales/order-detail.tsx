@@ -28,7 +28,7 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
   const base = mode === "portal" ? "/api/v1/portal" : "/api/v1/sales";
   const q = useApi<Detail>(`${base}/orders/${id}`, undefined, { refetchInterval: 30_000 });
   const canOrder = useCan();
-  const portalHome = useApi<{access:string; needsApproval?: boolean}>(mode === "portal" ? "/api/v1/portal/home" : null);
+  const portalHome = useApi<{access:string}>(mode === "portal" ? "/api/v1/portal/home" : null);
   const retailer = useRetailer() && mode === "portal";
   const portalMayOrder = ["OWNER","BUYER"].includes(portalHome.data?.access ?? "");
   const [receivedReview, setReceivedReview] = React.useState(false);
@@ -49,7 +49,7 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
   const againHref = portal ? `/portal/order?from=${o.id}` : `/sales/orders/new?from=${o.id}`;
   // Retailers see prices only when their distributor shows them (the API leaves them out otherwise).
   const showMoney = !portal || priced(o);
-  const toDistributor = retailer && portalHome.data?.needsApproval !== false;
+  const toDistributor = retailer; // a retailer's order always goes to their distributor first
 
   return (
     <div className="grid gap-6">

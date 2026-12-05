@@ -14,11 +14,13 @@ import com.pms.finance.platform.security.Permission;
 import com.pms.finance.platform.security.RoleGrants;
 import com.pms.finance.platform.security.Roles;
 import com.pms.finance.pricing.internal.PricingService;
+import com.pms.finance.sales.internal.DistributorService;
 import com.pms.finance.sales.internal.OrderReads;
 import com.pms.finance.sales.internal.OrderService;
 import com.pms.finance.sales.internal.PortalExperience;
 import com.pms.finance.sales.internal.Retailers;
 import com.pms.finance.sales.internal.Sales;
+import com.pms.finance.sales.internal.SalesIntelligence;
 import com.pms.finance.staff.StaffApi;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -36,8 +38,9 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
- * Retailers order through their distributor's account: their orders wait for the distributor's approval (unless
- * switched off), stay within a monthly limit, are visible only to them and the owner, and never reach the account's money.
+ * Retailers order through their distributor's account: every order waits for the distributor's approval (Golden
+ * Cement never sees it before), stays within a monthly limit, is visible only to them and the owner, and never
+ * reaches the account's money.
  */
 @SpringBootTest
 @ActiveProfiles("test")
@@ -53,6 +56,8 @@ class RetailerIntegrationTest {
     @Autowired OrderReads reads;
     @Autowired Retailers retailers;
     @Autowired PortalExperience experience;
+    @Autowired DistributorService distributors;
+    @Autowired SalesIntelligence intelligence;
     @MockitoBean StaffApi staff;
 
     UUID priceList;
@@ -80,7 +85,7 @@ class RetailerIntegrationTest {
     void aRetailersOrderWaitsForTheDistributorWhoApprovesOrDeclinesIt() {
         CustomerView c = distributor();
         CurrentUser owner = owner(c), ama = retailer(c, "Ama Retail");
-        addRetailer(c, ama, true, null, null);
+        addRetailer(c, ama, null, null);
 
         Sales.OrderView o = as(ama, () -> orders.create(order(c, 600, true)));
         assertThat(o.status()).isEqualTo("DRAFT");
@@ -124,16 +129,17 @@ class RetailerIntegrationTest {
     void retailersStayWithinTheirMonthlyLimitAndSeeOnlyTheirOwnOrders() {
         CustomerView c = distributor();
         CurrentUser owner = owner(c), yaw = retailer(c, "Yaw Retail"), esi = retailer(c, "Esi Retail");
-        addRetailer(c, yaw, false, new BigDecimal("20"), "TONNES");
-        addRetailer(c, esi, true, null, null);
+        addRetailer(c, yaw, new BigDecimal("20"), "TONNES");
+        addRetailer(c, esi, null, null);
 
         assertRule(() -> as(yaw, () -> orders.create(order(c, 600, true))), "RETAILER_LIMIT"); // 30 t over 20 t
-        Sales.OrderView y = as(yaw, () -> orders.create(order(c, 300, true)));               // 15 t, no approval needed
-        assertThat(y.status()).isEqualTo("SUBMITTED");
-        assertThat(y.reviewStatus()).isNull();
-        assertRule(() -> as(yaw, () -> orders.create(order(c, 200, true))), "RETAILER_LIMIT"); // 15 + 10 t
+        Sales.OrderView y = as(yaw, () -> orders.create(order(c, 300, true)));               // 15 t, waiting for the owner
+        assertThat(y.status()).isEqualTo("DRAFT");
+        assertThat(y.reviewStatus()).isEqualTo("PENDING");
+        assertRule(() -> as(yaw, () -> orders.create(order(c, 200, true))), "RETAILER_LIMIT"); // 15 (waiting counts) + 10 t
         Sales.OrderView small = as(yaw, () -> orders.create(order(c, 100, true)));              // 15 + 5 t: exactly the limit
-        assertThat(small.status()).isEqualTo("SUBMITTED");
+        assertThat(as(owner, () -> retailers.approve(y.id())).status()).isEqualTo("SUBMITTED");
+        assertThat(as(owner, () -> retailers.approve(small.id())).status()).isEqualTo("SUBMITTED");
 
         Sales.OrderView e = as(esi, () -> orders.create(order(c, 100, false)));
         Sales.OrderView mine = as(owner, () -> orders.create(order(c, 100, true)));
@@ -177,6 +183,52 @@ class RetailerIntegrationTest {
     }
 
     @Test
+    void goldenCementNeverSeesARetailersOrderBeforeTheDistributorApprovesIt() {
+        CustomerView c = distributor();
+        CurrentUser owner = owner(c), kojo = retailer(c, "Kojo Retail");
+        addRetailer(c, kojo, null, null);
+        Sales.OrderView o = as(kojo, () -> orders.create(order(c, 200, true)));
+        Sales.OrderView ownersDraft = as(owner, () -> orders.create(order(c, 100, false))); // the distributor's own, unsent
+        Set<UUID> hidden = Set.of(o.id(), ownersDraft.id());
+
+        // waiting, then declined: nowhere on the sales side, and nothing a sales person can do to it
+        for (int round = 0; round < 2; round++) {
+            for (String status : new String[] {null, "ALL", "DRAFT", "ACTIVE", "OPEN"}) {
+                assertThat(as(MANAGER, () -> reads.list(status, c.id(), null, null, null, "ALL", 0, 100)).items())
+                        .extracting(Sales.OrderView::id).doesNotContainAnyElementsOf(hidden);
+            }
+            assertThat(as(MANAGER, () -> reads.list(null, null, o.orderNo(), null, null, "ALL", 0, 100)).items()).isEmpty();
+            assertThat(as(MANAGER, reads::queue)).noneMatch(q -> hidden.contains(q.order().id()));
+            assertThat((List<?>) as(MANAGER, () -> distributors.distributor(c.id())).get("orders"))
+                    .noneMatch(x -> hidden.contains(((Sales.OrderView) x).id()));
+            assertThat(as(MANAGER, () -> intelligence.timeline(c.id())))
+                    .noneMatch(t -> o.id().toString().equals(t.get("order_id")) || ownersDraft.id().toString().equals(t.get("order_id")));
+            for (UUID id : hidden) {
+                assertThatThrownBy(() -> as(MANAGER, () -> reads.detail(id))).isInstanceOf(NotFoundException.class);
+                assertThatThrownBy(() -> as(MANAGER, () -> orders.cancel(id, "Not wanted"))).isInstanceOf(NotFoundException.class);
+                assertThatThrownBy(() -> as(MANAGER, () -> orders.submit(id))).isInstanceOf(NotFoundException.class);
+                assertThatThrownBy(() -> as(MANAGER, () -> orders.update(id, order(c, 50, false)))).isInstanceOf(NotFoundException.class);
+            }
+            if (round == 0) {
+                as(owner, () -> retailers.decline(o.id(), "Not this week"));
+            }
+        }
+
+        // the retailer sends it again and the distributor approves: now Golden Cement has it, without the back-and-forth
+        as(kojo, () -> orders.submit(o.id()));
+        as(owner, () -> retailers.approve(o.id()));
+        assertThat(as(MANAGER, () -> reads.list("ALL", c.id(), null, null, null, "ALL", 0, 100)).items())
+                .extracting(Sales.OrderView::id).contains(o.id()).doesNotContain(ownersDraft.id());
+        assertThat(as(MANAGER, reads::queue)).anyMatch(q -> q.order().id().equals(o.id()));
+        Sales.OrderDetail seen = as(MANAGER, () -> reads.detail(o.id()));
+        assertThat(seen.order().status()).isEqualTo("SUBMITTED");
+        assertThat(seen.events()).extracting(Sales.EventView::kind).doesNotContain("SENT_FOR_REVIEW", "REVIEW_DECLINED").contains("REVIEW_APPROVED", "SUBMITTED");
+        assertThat(as(owner, () -> reads.detail(o.id())).events()).extracting(Sales.EventView::kind).contains("SENT_FOR_REVIEW", "REVIEW_DECLINED");
+        assertThat((List<?>) as(MANAGER, () -> distributors.distributor(c.id())).get("orders"))
+                .anyMatch(x -> o.id().equals(((Sales.OrderView) x).id()));
+    }
+
+    @Test
     void retailerSignInsGetTheRetailerRoleWithoutTheAccountsMoney() {
         Set<Permission> retailer = RoleGrants.permissionsFor(Set.of(Roles.RETAILER));
         assertThat(retailer).containsExactly(Permission.PORTAL_SELF);
@@ -187,12 +239,12 @@ class RetailerIntegrationTest {
 
     /* ------------------------------------------------------------ helpers */
 
-    private void addRetailer(CustomerView c, CurrentUser u, boolean approval, BigDecimal limit, String unit) {
+    private void addRetailer(CustomerView c, CurrentUser u, BigDecimal limit, String unit) {
         jdbc.sql("""
-                INSERT INTO sales.distributor_users (user_id, customer_id, name, email, access, needs_approval, monthly_limit, limit_unit, retailer_role_at)
-                VALUES (:u, :c, :n, :e, 'BUYER', :a, :l, :unit, now())
+                INSERT INTO sales.distributor_users (user_id, customer_id, name, email, access, monthly_limit, limit_unit, retailer_role_at)
+                VALUES (:u, :c, :n, :e, 'BUYER', :l, :unit, now())
                 """).param("u", u.id()).param("c", c.id()).param("n", u.displayName()).param("e", u.id() + "@test.invalid")
-                .param("a", approval).param("l", limit).param("unit", unit).update();
+                .param("l", limit).param("unit", unit).update();
     }
 
     private CustomerView distributor() {

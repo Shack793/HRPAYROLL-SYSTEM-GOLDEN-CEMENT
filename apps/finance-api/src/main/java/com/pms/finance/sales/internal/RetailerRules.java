@@ -13,9 +13,9 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * What a distributor set for each retailer: whether their orders wait for the distributor's approval, and an
- * optional monthly limit in tonnes or cedis (a calendar month, Accra time). Orders count against the month
- * they were placed in once sent (waiting for approval included), unless cancelled or rejected.
+ * What a distributor set for each retailer: an optional monthly limit in tonnes or cedis (a calendar month, Accra
+ * time). Every retailer's order waits for the distributor's approval; Golden Cement never sees it before. Orders
+ * count against the month they were placed in once sent (waiting for approval included), unless cancelled or rejected.
  */
 @Component
 class RetailerRules {
@@ -32,22 +32,22 @@ class RetailerRules {
         this.clock = clock;
     }
 
-    record Rules(boolean needsApproval, BigDecimal monthlyLimit, String limitUnit) {
+    record Rules(BigDecimal monthlyLimit, String limitUnit) {
         boolean limited() {
             return monthlyLimit != null && limitUnit != null;
         }
     }
 
-    /** The signed-in retailer's rules. Someone without a row (a retailer made outside the team page) needs approval. */
+    /** The signed-in retailer's rules. Someone without a row (a retailer made outside the team page) has no limit. */
     Rules rules() {
         return rulesOf(access.user().id(), access.portalCustomer());
     }
 
     Rules rulesOf(String userId, UUID customer) {
-        return jdbc.sql("SELECT needs_approval, monthly_limit, limit_unit FROM sales.distributor_users WHERE user_id = :u AND customer_id = :c")
+        return jdbc.sql("SELECT monthly_limit, limit_unit FROM sales.distributor_users WHERE user_id = :u AND customer_id = :c")
                 .param("u", userId).param("c", customer)
-                .query((rs, i) -> new Rules(rs.getBoolean(1), rs.getBigDecimal(2), rs.getString(3))).optional()
-                .orElse(new Rules(true, null, null));
+                .query((rs, i) -> new Rules(rs.getBigDecimal(1), rs.getString(2))).optional()
+                .orElse(new Rules(null, null));
     }
 
     /** What a retailer has ordered this month (tonnes, value, orders), leaving one order out. */
@@ -71,7 +71,6 @@ class RetailerRules {
         BigDecimal tonnes = (BigDecimal) used.get("tonnes");
         BigDecimal value = (BigDecimal) used.get("value");
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("needsApproval", r.needsApproval());
         out.put("limitUnit", r.limitUnit());
         boolean hideLimit = "GHS".equals(r.limitUnit()) && !showValue;
         out.put("monthlyLimit", hideLimit ? null : r.monthlyLimit());

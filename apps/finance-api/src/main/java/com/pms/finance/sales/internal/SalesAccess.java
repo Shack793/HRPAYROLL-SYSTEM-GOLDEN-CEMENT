@@ -122,6 +122,13 @@ class SalesAccess {
         return user().has(Permission.PORTAL_SELF) && user().customerId() != null;
     }
 
+    /** Sales staff: an order the distributor hasn't sent to Golden Cement yet doesn't exist for them. */
+    void requireSent(Sales.OrderView o) {
+        if (!isPortal() && !user().isSystem() && !Sales.sent(o)) {
+            throw NotFoundException.of("Order", o.id());
+        }
+    }
+
     /* ------------------------------------------------------------ sales staff */
 
     boolean isManager() {

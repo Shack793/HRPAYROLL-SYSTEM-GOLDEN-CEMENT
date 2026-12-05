@@ -116,9 +116,10 @@ public class SalesIntelligence {
     (SELECT x.id::text FROM sales.activity_attachments x WHERE x.activity_id=t.id LIMIT 1) AS attachment,t.latitude,t.longitude
    FROM sales.activities t WHERE t.customer_id=:c
    UNION ALL SELECT 'event-'||e.id,e.at,e.kind,coalesce(e.note,o.order_no),e.actor_name,o.id::text,NULL,NULL,NULL
-   FROM sales.order_events e JOIN sales.orders o ON o.id=e.order_id WHERE o.customer_id=:c
+   FROM sales.order_events e JOIN sales.orders o ON o.id=e.order_id WHERE o.customer_id=:c AND """+Sales.SENT+"""
+    AND e.kind NOT IN (:hidden)
    ORDER BY at DESC LIMIT 100
-   """).param("c",customer).query().listOfRows();
+   """).param("c",customer).param("hidden",Sales.DISTRIBUTOR_ONLY_EVENTS).query().listOfRows();
  }
  public Map<String,Object> attachment(UUID id){
   Map<String,Object> row=db.sql("SELECT a.*,t.customer_id FROM sales.activity_attachments a JOIN sales.activities t ON t.id=a.activity_id WHERE a.id=:id").param("id",id).query().listOfRows().stream().findFirst()

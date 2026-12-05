@@ -9,7 +9,7 @@ export type Person = {
   user_id: string; name: string; email: string; access: Access; active: boolean; primary_owner: boolean; created_at: string;
   last_seen_at: string | null; suspended_at: string | null; suspend_reason: string | null; suspended_by_name: string | null;
   invited_by_name: string | null; added_by_golden_cement: boolean;
-  needs_approval: boolean; monthly_limit: string | number | null; limit_unit: LimitUnit | null;
+  monthly_limit: string | number | null; limit_unit: LimitUnit | null;
   orders_month: number; tonnes_month: string | number; value_month: string | number; pending: number;
   orders_total: number; orders_30d: number; value_30d: string | number; last_order_at: string | null;
   notices_30d: number; last_notice_at: string | null;
@@ -27,7 +27,7 @@ export type Detail = {
   notices: { id: string; order_id: string; order_no: string; amount: string; status: string; method: string; created_at: string }[];
   history: {
     at: string; actor_name: string | null; action: string; before_access: string | null; after_access: string | null; reason: string | null; name: string | null;
-    needs_approval: string | null; monthly_limit: string | null; limit_unit: string | null;
+    monthly_limit: string | null; limit_unit: string | null;
   }[];
 };
 
@@ -41,7 +41,7 @@ export const ACCESS: Record<Access, { label: string; icon: LucideIcon }> = {
 
 /** What a retailer can do, and what stays with the account's owners. Mirrors the server's rules. */
 export const RETAILER_CAN = [
-  "Order cement through your account",
+  "Send you orders to approve: Golden Cement sees each one only once you do",
   "Arrange their trucks and delivery sites",
   "Follow their own orders and deliveries",
   "Report problems with their deliveries",
@@ -50,6 +50,7 @@ export const OWNER_ONLY = [
   "Your balance, credit and statements",
   "Invoices, payments and expenses",
   "Other retailers' orders",
+  "Approving or declining what they order",
   "Adding, suspending and deleting retailers",
 ];
 
@@ -96,8 +97,6 @@ export function tint(id: string) {
 /** Filters behind the figure cards and the chips. */
 export const SHOW: Record<string, { label: string; test: (p: Person) => boolean }> = {
   waiting: { label: "with orders waiting for you", test: (p) => p.pending > 0 },
-  approval: { label: "whose orders need your approval", test: (p) => p.active && p.needs_approval },
-  direct: { label: "who order straight to Golden Cement", test: (p) => p.active && !p.needs_approval },
   limited: { label: "with a monthly limit", test: (p) => p.monthly_limit != null },
   invited: { label: "waiting for their first sign-in", test: (p) => p.status === "INVITED" },
   suspended: { label: "suspended", test: (p) => p.status === "SUSPENDED" },

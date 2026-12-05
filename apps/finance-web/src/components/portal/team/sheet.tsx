@@ -1,7 +1,7 @@
 "use client";
 
 import { Badge, Button, cn, compactMoney, dateTime, money, relative, Sheet, Skeleton, toNumber } from "@pms/ui";
-import { ArrowRight, CheckCheck, Crown, Gauge, History, KeyRound, LogOut, Mail, PauseCircle, Pencil, PlayCircle, ReceiptText, Send, ShieldCheck, SlidersHorizontal, Trash2, UserPlus, UserRoundCheck } from "lucide-react";
+import { ArrowRight, CheckCheck, Crown, Gauge, History, KeyRound, LogOut, Mail, PauseCircle, Pencil, PlayCircle, ReceiptText, ShieldCheck, Trash2, UserPlus, UserRoundCheck } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
 import { OrderBadge } from "@/components/sales/bits";
@@ -63,14 +63,14 @@ export function MemberSheet({ team, id, onClose }: { team: Team; id: string | nu
           ) : (
             <section>
               <div className="mb-2 flex items-center justify-between">
-                <h3 className="text-[13px] font-semibold text-ink">Ordering rules</h3>
-                {can ? <Button size="sm" variant="ghost" onClick={() => ask("rules", [p])}><SlidersHorizontal />Change</Button> : null}
+                <h3 className="text-[13px] font-semibold text-ink">Their orders</h3>
+                {can ? <Button size="sm" variant="ghost" onClick={() => ask("rules", [p])}><Gauge />Change limit</Button> : null}
               </div>
               <div className="grid gap-2 sm:grid-cols-2">
                 <div className="flex items-start gap-2.5 rounded-xl border border-border p-3">
-                  {p.needs_approval ? <CheckCheck className="mt-0.5 size-4 shrink-0 text-accent" /> : <Send className="mt-0.5 size-4 shrink-0 text-faint" />}
-                  <div className="min-w-0"><p className="text-[13px] font-semibold text-fg">{p.needs_approval ? "You approve each order" : "Straight to Golden Cement"}</p>
-                    <p className="text-[12px] text-muted">{p.needs_approval ? "Golden Cement sees it once you approve." : "Their orders don't wait for you."}</p></div>
+                  <CheckCheck className="mt-0.5 size-4 shrink-0 text-accent" />
+                  <div className="min-w-0"><p className="text-[13px] font-semibold text-fg">You approve each order</p>
+                    <p className="text-[12px] text-muted">Golden Cement sees it only once you approve.</p></div>
                 </div>
                 <div className="flex items-start gap-2.5 rounded-xl border border-border p-3">
                   <Gauge className="mt-0.5 size-4 shrink-0 text-faint" />
@@ -170,8 +170,8 @@ export function MemberSheet({ team, id, onClose }: { team: Team; id: string | nu
 function describe(h: Detail["history"][number]): { text: string; icon: React.ReactNode; tone?: string } {
   const label = (a: string | null) => (a && ACCESS[a as Access]?.label) ?? a ?? "";
   switch (h.action) {
-    case "sales.team_invited": return { text: `Added as ${label(h.after_access)}${h.needs_approval === "false" ? ", ordering straight to Golden Cement" : ""}${rulesLimit(h)}`, icon: <UserPlus />, tone: "text-good" };
-    case "sales.team_rules": return { text: `Rules changed: ${h.needs_approval === "true" ? "you approve each order" : "orders go straight to Golden Cement"}${rulesLimit(h) || ", no monthly limit"}`, icon: <SlidersHorizontal /> };
+    case "sales.team_invited": return { text: `Added as ${label(h.after_access)}${rulesLimit(h)}`, icon: <UserPlus />, tone: "text-good" };
+    case "sales.team_rules": return { text: limitOf(h) ? `Monthly limit set to ${limitOf(h)}` : "Monthly limit removed", icon: <Gauge /> };
     case "sales.team_access": return h.after_access === "OWNER"
       ? { text: `Made an owner (was ${label(h.before_access)})`, icon: <Crown />, tone: "text-violet" }
       : h.after_access === "BUYER" && h.before_access === "OWNER" ? { text: "Made a retailer (was an owner)", icon: <UserRoundCheck /> }
@@ -185,9 +185,14 @@ function describe(h: Detail["history"][number]): { text: string; icon: React.Rea
   }
 }
 
+function limitOf(h: Detail["history"][number]) {
+  if (!h.monthly_limit || !h.limit_unit) return null;
+  return h.limit_unit === "GHS" ? `${compactMoney(h.monthly_limit)} a month` : `${trimNumber(h.monthly_limit)} t a month`;
+}
+
 function rulesLimit(h: Detail["history"][number]) {
-  if (!h.monthly_limit || !h.limit_unit) return "";
-  return h.limit_unit === "GHS" ? `, limit ${compactMoney(h.monthly_limit)} a month` : `, limit ${trimNumber(h.monthly_limit)} t a month`;
+  const l = limitOf(h);
+  return l ? `, limit ${l}` : "";
 }
 
 function Tile({ label, value, sub }: { label: string; value: string; sub: string }) {

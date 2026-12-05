@@ -12,14 +12,14 @@ export default function PortalOrder() {
   const params = useSearchParams();
   const edit = params.get("edit");
   const from = params.get("from");
-  const home = useApi<{ position: Position | null; access: string; retailer?: boolean; needsApproval?: boolean; distributor?: string; pricesVisible?: boolean }>("/api/v1/portal/home");
+  const home = useApi<{ position: Position | null; access: string; retailer?: boolean; distributor?: string; pricesVisible?: boolean }>("/api/v1/portal/home");
   const editing = useApi<OrderDetail>(edit ? `/api/v1/portal/orders/${edit}` : null);
   const copying = useApi<OrderDetail>(from ? `/api/v1/portal/orders/${from}` : null);
   const me = useMe();
   const waiting = !home.data || (edit && !editing.data) || (from && !copying.data);
   if (home.data && !["OWNER", "BUYER"].includes(home.data.access)) return <EmptyState title="Ordering is managed by your buying team" />;
   const retailer = home.data?.retailer
-    ? { needsApproval: home.data.needsApproval !== false, distributor: home.data.distributor ?? "your distributor", pricesVisible: !!home.data.pricesVisible }
+    ? { distributor: home.data.distributor ?? "your distributor", pricesVisible: !!home.data.pricesVisible }
     : null;
   return (
     <>

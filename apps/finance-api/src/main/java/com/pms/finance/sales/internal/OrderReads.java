@@ -52,11 +52,9 @@ public class OrderReads {
     private final SettingsService settings;
     private final FinanceClock clock;
     private final com.pms.finance.receivables.ReceivablesApi receipts;
-    private final RetailerRules rules;
 
     public OrderReads(JdbcClient jdbc, OrderService orders, LoadingService loading, SalesAccess access, CreditControlApi credit,
-                      BillingApi billing, SettingsService settings, FinanceClock clock,com.pms.finance.receivables.ReceivablesApi receipts,OrderTruckPlans truckPlans,
-                      RetailerRules rules) {
+                      BillingApi billing, SettingsService settings, FinanceClock clock,com.pms.finance.receivables.ReceivablesApi receipts,OrderTruckPlans truckPlans) {
         this.jdbc = jdbc;
         this.orders = orders;
         this.loading = loading;
@@ -67,7 +65,6 @@ public class OrderReads {
         this.clock = clock;
         this.receipts=receipts;
         this.truckPlans=truckPlans;
-        this.rules = rules;
     }
 
     /* ================================================================ lists */
@@ -87,9 +84,12 @@ public class OrderReads {
             p.put("portal", access.portalCustomer());
             p.put("owner", "OWNER".equals(access.portalAccess()));
             p.put("me", access.user().id());
-        } else if ("MINE".equalsIgnoreCase(scope) || (!access.isManager() && !access.canDecide() && access.isOfficer())) {
-            where.append(" AND a.officer_id = :me");
-            p.put("me", access.user().id());
+        } else {
+            where.append(" AND ").append(Sales.SENT);
+            if ("MINE".equalsIgnoreCase(scope) || (!access.isManager() && !access.canDecide() && access.isOfficer())) {
+                where.append(" AND a.officer_id = :me");
+                p.put("me", access.user().id());
+            }
         }
         if (status != null && !status.isBlank() && !"ALL".equalsIgnoreCase(status)) {
             switch (status.toUpperCase(Locale.ROOT)) {
@@ -142,13 +142,16 @@ public class OrderReads {
             access.requirePortal(Set.of("OWNER", "BUYER", "ACCOUNTS", "VIEWER"), "view orders");
             access.requireOwnOrder(id, o.createdBy());
         } else {
+            access.requireSent(o);
             access.requireCustomer(o.customerId());
         }
         List<LineView> lines = orders.lines(id);
         List<SlipView> slips = loading.forOrder(id);
         List<EventView> events = jdbc.sql("""
-                SELECT id, at, actor_name, kind, from_status, to_status, note FROM sales.order_events WHERE order_id = :o ORDER BY id
-                """).param("o", id).query(EventView.class).list();
+                SELECT id, at, actor_name, kind, from_status, to_status, note FROM sales.order_events
+                WHERE order_id = :o AND (:portal OR kind NOT IN (:hidden)) ORDER BY id
+                """).param("o", id).param("portal", access.isPortal()).param("hidden", Sales.DISTRIBUTOR_ONLY_EVENTS)
+                .query(EventView.class).list();
         List<Check> checks = !access.isPortal() && Set.of("SUBMITTED", "CREDIT_HOLD").contains(o.status()) ? checks(o) : List.of();
         List<Map<String, Object>> invoices = billing.invoicesForOrder(o.orderNo()).stream().map(i -> {
             Map<String, Object> m = new LinkedHashMap<>();
@@ -196,8 +199,8 @@ public class OrderReads {
             boolean orders = SalesAccess.ORDERING.contains(a);
             boolean pays = SalesAccess.PAYING.contains(a);
             boolean pending = "PENDING".equals(o.reviewStatus()) && Set.of("DRAFT", "RETURNED").contains(s);
-            // A retailer whose orders need approval changes only what the distributor hasn't approved yet.
-            boolean retailerLocked = access.isRetailer() && !Set.of("DRAFT", "RETURNED").contains(s) && rules.rules().needsApproval();
+            // A retailer changes only what the distributor hasn't approved yet.
+            boolean retailerLocked = access.isRetailer() && !Set.of("DRAFT", "RETURNED").contains(s);
             return new Actions(
                     orders && EDITABLE.contains(s) && !started && !retailerLocked,
                     orders && Set.of("DRAFT", "RETURNED").contains(s) && !(pending && access.isRetailer()),
@@ -399,7 +402,6 @@ public class OrderReads {
             out.put("retailer", true);
             out.put("teamMember", true);
             out.put("position", null);
-            out.put("needsApproval", rules.rules().needsApproval());
             out.put("pricesVisible", access.seesPrices());
             out.put("distributor", jdbc.sql("SELECT name FROM customers.customers WHERE id = :c").param("c", c).query(String.class).single());
             out.put("counts", jdbc.sql("""

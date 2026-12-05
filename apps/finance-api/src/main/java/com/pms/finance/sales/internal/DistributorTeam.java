@@ -100,7 +100,7 @@ public class DistributorTeam {
         out.put("history", jdbc.sql("""
                 SELECT at, actor_name, action, before_state ->> 'access' AS before_access, after_state ->> 'access' AS after_access,
                        after_state ->> 'reason' AS reason, after_state ->> 'name' AS name,
-                       after_state ->> 'needsApproval' AS needs_approval, after_state ->> 'monthlyLimit' AS monthly_limit,
+                       after_state ->> 'monthlyLimit' AS monthly_limit,
                        after_state ->> 'limitUnit' AS limit_unit
                 FROM platform.audit_log
                 WHERE entity_type = 'user' AND entity_id = :u AND action LIKE 'sales.team\\_%'
@@ -122,14 +122,13 @@ public class DistributorTeam {
 
     /* ================================================================ changes */
 
-    /** The account owner adds a retailer, with whether their orders need approval and an optional monthly limit. */
+    /** The account owner adds a retailer, with an optional monthly limit. Every order of theirs waits for the owner's approval. */
     public Map<String, Object> invite(TeamInput in) {
         access.requireOwner("add retailers");
         UUID c = access.portalCustomer();
         claim(c, access.user());
         String level = level(in.access());
         Limit limit = limit(in.monthlyLimit(), in.limitUnit());
-        boolean approval = in.needsApproval() == null || in.needsApproval();
         String email = Objects.toString(in.email(), "").trim().toLowerCase(Locale.ROOT);
         if (!DistributorService.EMAIL.matcher(email).matches()) {
             throw new BusinessRuleException("EMAIL_INVALID", "Enter their email address: it is how they sign in.");
@@ -149,16 +148,15 @@ public class DistributorTeam {
         jdbc.sql("""
                 INSERT INTO sales.distributor_users (user_id, customer_id, name, email, access, invited_by, needs_approval,
                     monthly_limit, limit_unit, retailer_role_at)
-                VALUES (:u, :c, :n, :e, :a, :by, :approval, :limit, :unit, now())
+                VALUES (:u, :c, :n, :e, :a, :by, true, :limit, :unit, now())
                 """).param("u", login.id()).param("c", c).param("n", name).param("e", email).param("a", level)
-                .param("by", access.user().id()).param("approval", approval).param("limit", limit.amount()).param("unit", limit.unit())
+                .param("by", access.user().id()).param("limit", limit.amount()).param("unit", limit.unit())
                 .update();
         Map<String, Object> after = new LinkedHashMap<>();
         after.put("email", email);
         after.put("access", level);
         after.put("name", name);
         after.put("passwordSet", password != null);
-        after.put("needsApproval", approval);
         if (limit.amount() != null) {
             after.put("monthlyLimit", limit.amount());
             after.put("limitUnit", limit.unit());
@@ -282,28 +280,22 @@ public class DistributorTeam {
         audit.record("sales.team_password_set", "user", userId, null, Map.of("by", access.user().id()));
     }
 
-    /** Whether a retailer's orders wait for the owner's approval, and their monthly limit (none, or tonnes or cedis). */
+    /** A retailer's monthly limit: none, or tonnes or cedis. (Their orders always wait for the owner's approval.) */
     public Map<String, Object> rules(String userId, RulesInput in) {
         Map<String, Object> t = target(userId, "set your retailers' rules");
-        if (in == null || in.needsApproval() == null) {
-            throw new BusinessRuleException("NEEDS_APPROVAL", "Choose whether their orders need your approval.");
-        }
-        Limit limit = limit(in.monthlyLimit(), in.limitUnit());
-        Map<String, Object> before = jdbc.sql("SELECT needs_approval, monthly_limit, limit_unit FROM sales.distributor_users WHERE user_id = :u")
+        Limit limit = in == null ? limit(null, null) : limit(in.monthlyLimit(), in.limitUnit());
+        Map<String, Object> before = jdbc.sql("SELECT monthly_limit, limit_unit FROM sales.distributor_users WHERE user_id = :u")
                 .param("u", userId).query().singleRow();
         jdbc.sql("""
-                UPDATE sales.distributor_users SET needs_approval = :a, monthly_limit = :l, limit_unit = :unit, updated_at = now() WHERE user_id = :u
-                """).param("a", in.needsApproval()).param("l", limit.amount()).param("unit", limit.unit()).param("u", userId).update();
+                UPDATE sales.distributor_users SET needs_approval = true, monthly_limit = :l, limit_unit = :unit, updated_at = now() WHERE user_id = :u
+                """).param("l", limit.amount()).param("unit", limit.unit()).param("u", userId).update();
         Map<String, Object> was = new LinkedHashMap<>();
-        was.put("needsApproval", before.get("needs_approval"));
         was.put("monthlyLimit", before.get("monthly_limit"));
         was.put("limitUnit", before.get("limit_unit"));
         Map<String, Object> now = new LinkedHashMap<>();
-        now.put("needsApproval", in.needsApproval());
         now.put("monthlyLimit", limit.amount());
         now.put("limitUnit", limit.unit());
-        if (!Objects.equals(was.get("needsApproval"), in.needsApproval()) || !sameAmount(was.get("monthlyLimit"), limit.amount())
-                || !Objects.equals(was.get("limitUnit"), limit.unit())) {
+        if (!sameAmount(was.get("monthlyLimit"), limit.amount()) || !Objects.equals(was.get("limitUnit"), limit.unit())) {
             audit.record("sales.team_rules", "user", userId, was, now);
         }
         Map<String, Object> out = new LinkedHashMap<>(now);
@@ -390,7 +382,7 @@ public class DistributorTeam {
     private List<Map<String, Object>> rows(UUID c, String onlyUser) {
         return new ArrayList<>(jdbc.sql("""
                 SELECT u.user_id, u.name, u.email, u.access, u.active, u.primary_owner, u.created_at, u.last_seen_at,
-                       u.needs_approval, u.monthly_limit, u.limit_unit,
+                       u.monthly_limit, u.limit_unit,
                        coalesce(m.orders_month, 0) AS orders_month, coalesce(m.tonnes_month, 0) AS tonnes_month,
                        coalesce(m.value_month, 0) AS value_month, coalesce(m.pending, 0) AS pending,
                        u.suspended_at, u.suspend_reason, s.name AS suspended_by_name, i.name AS invited_by_name,
@@ -471,13 +463,13 @@ public class DistributorTeam {
     }
 
     /**
-     * {@code password} is optional: without it they're e-mailed a link to choose one. Orders need approval unless
-     * {@code needsApproval} is false; the monthly limit is optional (TONNES or GHS).
+     * {@code password} is optional: without it they're e-mailed a link to choose one. The monthly limit is optional
+     * (TONNES or GHS).
      */
     public record TeamInput(String firstName, String lastName, String email, String access, String password,
-                            Boolean needsApproval, java.math.BigDecimal monthlyLimit, String limitUnit) {
+                            java.math.BigDecimal monthlyLimit, String limitUnit) {
         public TeamInput(String firstName, String lastName, String email, String access, String password) {
-            this(firstName, lastName, email, access, password, null, null, null);
+            this(firstName, lastName, email, access, password, null, null);
         }
 
         @Override
@@ -486,6 +478,6 @@ public class DistributorTeam {
         }
     }
 
-    public record RulesInput(Boolean needsApproval, java.math.BigDecimal monthlyLimit, String limitUnit) {
+    public record RulesInput(java.math.BigDecimal monthlyLimit, String limitUnit) {
     }
 }

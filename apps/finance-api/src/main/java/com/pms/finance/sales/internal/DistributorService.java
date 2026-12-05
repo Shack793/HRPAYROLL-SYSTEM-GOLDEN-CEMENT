@@ -111,7 +111,7 @@ public class DistributorService {
         out.put("trucks", trucks(customerId));
         out.put("team", teamOf(customerId));
         out.put("activities", activities(customerId));
-        out.put("orders", jdbc.sql(OrderService.SELECT + " WHERE o.customer_id = :c ORDER BY o.created_at DESC, o.id DESC LIMIT 100")
+        out.put("orders", jdbc.sql(OrderService.SELECT + " WHERE o.customer_id = :c AND " + Sales.SENT + " ORDER BY o.created_at DESC, o.id DESC LIMIT 100")
                 .param("c", customerId).query(OrderView.class).list());
         out.put("monthly", jdbc.sql("""
                 SELECT to_char(date_trunc('month', coalesce(scheduled_date, requested_date)), 'YYYY-MM') AS month,
@@ -122,7 +122,8 @@ public class DistributorService {
                 """).param("c", customerId).param("sold", Sales.SOLD).query().listOfRows());
         out.put("stages", jdbc.sql("""
                 SELECT status, count(*) AS orders, coalesce(sum(tonnes), 0) AS tonnes, coalesce(sum(total), 0) AS value
-                FROM sales.orders WHERE customer_id = :c AND status <> 'DRAFT' GROUP BY status
+                FROM sales.orders o WHERE customer_id = :c AND status <> 'DRAFT' AND """ + Sales.SENT + """
+                GROUP BY status
                 """).param("c", customerId).query().listOfRows());
         // Last month up to this day, so a month just started is compared like for like.
         out.put("lastMonthToDateTonnes", jdbc.sql("""

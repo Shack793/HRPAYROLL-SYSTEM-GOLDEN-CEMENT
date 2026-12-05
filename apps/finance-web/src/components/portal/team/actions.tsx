@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, cn, Dialog, Field, Input, Segmented, Textarea, toast } from "@pms/ui";
-import { CheckCheck, Copy, KeyRound, LogOut, PauseCircle, Send, Store, Trash2, UserPlus, UserRoundCheck } from "lucide-react";
+import { CheckCheck, Copy, Gauge, KeyRound, LogOut, PauseCircle, Trash2, UserPlus, UserRoundCheck } from "lucide-react";
 import * as React from "react";
 import { PasswordField, passwordOk } from "@/components/portal/password-field";
 import { api, useAction } from "@/lib/api";
@@ -12,18 +12,16 @@ const INVALIDATE = [TEAM, "/api/v1/portal/retailers", "/api/v1/portal/home"];
 
 export type Kind = "password" | "suspend" | "resume" | "delete" | "rename" | "signout" | "invite" | "rules" | "demote";
 type Ask = (kind: Kind, people?: Person[]) => void;
-type Ctx = { ask: Ask; setApproval: (people: Person[], needsApproval: boolean) => void; busy: boolean };
+type Ctx = { ask: Ask; busy: boolean };
 
-/** A retailer's ordering rules as the forms hold them. */
-export type Rules = { needsApproval: boolean; unit: "NONE" | LimitUnit; amount: string };
+/** A retailer's monthly limit as the forms hold it. (Every order of theirs waits for the owner's approval.) */
+export type Rules = { unit: "NONE" | LimitUnit; amount: string };
 const rulesOf = (p?: Person | null): Rules => ({
-  needsApproval: p ? p.needs_approval : true,
   unit: p?.limit_unit ?? "NONE",
   amount: p?.monthly_limit != null ? String(Number(p.monthly_limit)) : "",
 });
 const rulesOk = (r: Rules) => r.unit === "NONE" || (/^\d+(\.\d{1,2})?$/.test(r.amount.trim()) && Number(r.amount) > 0);
 const rulesBody = (r: Rules) => ({
-  needsApproval: r.needsApproval,
   monthlyLimit: r.unit === "NONE" ? null : r.amount.trim(),
   limitUnit: r.unit === "NONE" ? null : r.unit,
 });
@@ -73,17 +71,6 @@ export function TeamActionsProvider({ team, children }: { team: Team | undefined
   const [legacy, setLegacy] = React.useState<Added | null>(null);
   const close = () => setPending(null);
 
-  // Approval on or off for several retailers at once; each keeps their monthly limit. Undo puts each back.
-  const approval = useAction(async (a: { people: Person[]; on: boolean; quiet?: boolean }) =>
-    ({ o: await each(a.people, (p) => api(`${TEAM}/${p.user_id}/rules`, { method: "PUT", body: { ...rulesBody(rulesOf(p)), needsApproval: a.on } })), a }), {
-    invalidate: INVALIDATE,
-    onSuccess: ({ o, a }) => {
-      if (a.quiet) return;
-      report(o, a.on ? "sending you their orders to approve" : "ordering straight to Golden Cement", () => {
-        for (const p of o.done) approval.mutate({ people: [p], on: p.needs_approval, quiet: true });
-      });
-    },
-  });
   const demote = useAction(async (people: Person[]) => each(people, (p) => api(`${TEAM}/${p.user_id}/access`, { method: "PUT", body: { access: "RETAILER" } })), {
     invalidate: INVALIDATE, onSuccess: (o) => { close(); report(o, "now a retailer"); },
   });
@@ -101,16 +88,12 @@ export function TeamActionsProvider({ team, children }: { team: Team | undefined
     if (kind === "resume") { resume.mutate(people); return; }
     setPending({ kind, people });
   };
-  const setApproval = (people: Person[], on: boolean) => {
-    const moving = people.filter((p) => p.access !== "OWNER" && p.needs_approval !== on);
-    if (moving.length) approval.mutate({ people: moving, on });
-  };
-  const busy = approval.isPending || demote.isPending || suspend.isPending || resume.isPending || signOut.isPending;
+  const busy = demote.isPending || suspend.isPending || resume.isPending || signOut.isPending;
   const k = pending?.kind;
   const people = pending?.people ?? [];
 
   return (
-    <TeamActionsContext.Provider value={{ ask, setApproval, busy }}>
+    <TeamActionsContext.Provider value={{ ask, busy }}>
       {children}
       <InviteDialog open={k === "invite"} onClose={close} full={!!team?.seats && team.seats.used >= team.seats.limit}
         onDone={(r, h) => { close(); if (r.passwordSet) setHandover(h); else setLegacy(r); }} />
@@ -178,36 +161,22 @@ function InviteDialog({ open, full, onClose, onDone }: { open: boolean; full: bo
   );
 }
 
-/** Whether a retailer's orders wait for the owner, and how much they may order in a month. */
+/** How much a retailer may order in a month. Every order still waits for the owner, which this says plainly. */
 export function RulesFields({ value, onChange, name }: { value: Rules; onChange: (r: Rules) => void; name?: string }) {
-  const who = name ? firstName(name) : "they";
   const bad = value.unit !== "NONE" && value.amount.trim() !== "" && !rulesOk(value);
   return (
     <div className="grid gap-4">
-      <fieldset className="grid gap-1.5">
-        <legend className="mb-1.5 text-[13px] font-medium text-fg">When {who} {name ? "sends" : "send"} an order</legend>
-        <div className="grid gap-2 sm:grid-cols-2" role="radiogroup">
-          {[
-            { on: true, icon: CheckCheck, title: "I approve it first", text: "It waits for you. Golden Cement sees it once you approve. Recommended." },
-            { on: false, icon: Send, title: "Straight to Golden Cement", text: "It goes to the plant on your account without waiting for you." },
-          ].map((o) => {
-            const on = value.needsApproval === o.on;
-            return (
-              <label key={o.title} className={cn("flex cursor-pointer gap-2.5 rounded-xl border p-2.5 transition-colors", on ? "border-accent bg-accent-soft/60" : "border-border hover:border-border-strong")}>
-                <input type="radio" name="needsApproval" checked={on} onChange={() => onChange({ ...value, needsApproval: o.on })} className="sr-only" />
-                <o.icon className={cn("mt-0.5 size-4 shrink-0", on ? "text-accent" : "text-faint")} />
-                <span className="min-w-0"><span className="block text-[13px] font-semibold text-fg">{o.title}</span><span className="block text-[12px] leading-snug text-muted">{o.text}</span></span>
-              </label>
-            );
-          })}
-        </div>
-      </fieldset>
+      <p className="flex items-start gap-2.5 rounded-xl border border-accent/30 bg-accent-soft/60 p-2.5">
+        <CheckCheck className="mt-0.5 size-4 shrink-0 text-accent" />
+        <span className="min-w-0"><span className="block text-[13px] font-semibold text-fg">You approve every order</span>
+          <span className="block text-[12px] leading-snug text-muted">{name ? `${firstName(name)}'s orders wait` : "Their orders wait"} for you. Golden Cement sees an order only once you approve it.</span></span>
+      </p>
       <div className="grid gap-2">
         <p className="text-[13px] font-medium text-fg">Monthly limit</p>
         <Segmented value={value.unit} onChange={(unit) => onChange({ ...value, unit })}
           options={[{ value: "NONE", label: "No limit" }, { value: "TONNES", label: "Tonnes" }, { value: "GHS", label: "Cedis" }]} />
         {value.unit === "NONE" ? (
-          <p className="text-[12px] text-muted">{name ? `${firstName(name)} can` : "They can"} order any amount. {value.needsApproval ? "You still approve each order." : ""}</p>
+          <p className="text-[12px] text-muted">{name ? `${firstName(name)} can` : "They can"} order any amount.</p>
         ) : (
           <Field label={value.unit === "TONNES" ? "Tonnes a month" : "Cedis a month (including tax)"} error={bad ? "Enter an amount above zero, with at most two decimals." : undefined}
             hint={`Counted from the 1st of each month. Orders that would go over are stopped${value.unit === "GHS" ? "; they never see the amount" : ""}.`}>
@@ -220,19 +189,19 @@ export function RulesFields({ value, onChange, name }: { value: Rules; onChange:
   );
 }
 
-/** One retailer's ordering rules, from their card, menu or drawer. */
+/** One retailer's monthly limit, from their card, menu or drawer. */
 function RulesDialog({ person, onClose }: { person: Person | null; onClose: () => void }) {
   const [rules, setRules] = React.useState<Rules>(rulesOf());
   React.useEffect(() => { if (person) setRules(rulesOf(person)); }, [person]);
   const save = useAction(() => api(`${TEAM}/${person?.user_id}/rules`, { method: "PUT", body: rulesBody(rules) }), {
-    invalidate: INVALIDATE, success: () => `${person ? firstName(person.name) : "Their"}'s rules saved`, onSuccess: onClose,
+    invalidate: INVALIDATE, success: () => `${person ? firstName(person.name) : "Their"}'s limit saved`, onSuccess: onClose,
   });
   const before = rulesOf(person);
-  const changed = rules.needsApproval !== before.needsApproval || rules.unit !== before.unit || (rules.unit !== "NONE" && Number(rules.amount) !== Number(before.amount));
+  const changed = rules.unit !== before.unit || (rules.unit !== "NONE" && Number(rules.amount) !== Number(before.amount));
   return (
-    <Dialog open={!!person} onOpenChange={(o) => !o && onClose()} title={`Ordering rules for ${person?.name ?? ""}`}
+    <Dialog open={!!person} onOpenChange={(o) => !o && onClose()} title={`Monthly limit for ${person?.name ?? ""}`}
       description="Changes apply to their next order. Orders already waiting for you stay waiting."
-      footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" disabled={!changed || !rulesOk(rules)} loading={save.isPending} onClick={() => save.mutate(undefined)}><Store />Save rules</Button></>}>
+      footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" disabled={!changed || !rulesOk(rules)} loading={save.isPending} onClick={() => save.mutate(undefined)}><Gauge />Save limit</Button></>}>
       <RulesFields value={rules} onChange={setRules} name={person?.name} />
     </Dialog>
   );

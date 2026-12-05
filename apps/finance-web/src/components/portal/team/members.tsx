@@ -1,7 +1,7 @@
 "use client";
 
 import { Badge, Button, cn, compactMoney, LiveDot, Menu, relative, toNumber, Tooltip } from "@pms/ui";
-import { ArrowRight, CheckCheck, Clock3, Crown, Eye, Gauge, KeyRound, LogOut, MoreHorizontal, PauseCircle, Pencil, PlayCircle, Send, SlidersHorizontal, Trash2, UserRoundCheck } from "lucide-react";
+import { ArrowRight, Clock3, Crown, Eye, Gauge, KeyRound, LogOut, MoreHorizontal, PauseCircle, Pencil, PlayCircle, Trash2, UserRoundCheck } from "lucide-react";
 import * as React from "react";
 import { useTeamActions } from "./actions";
 import { changeable, firstName, initials, limitLabel, limitUse, tint, trimNumber, type Person, type Team } from "./model";
@@ -48,27 +48,23 @@ export function Chips({ team, p }: { team: Team; p: Person }) {
   );
 }
 
-/** How their orders go (approved by the owner or straight to the plant) and their monthly limit; opens the rules for an owner. */
+/** A retailer's monthly limit (their orders always wait for the owner); opens the limit for an owner. */
 export function RulesPill({ team, p }: { team: Team; p: Person }) {
   const { ask } = useTeamActions();
   if (p.access === "OWNER") {
     return <span className="inline-flex h-6 items-center gap-1.5 rounded-full border border-violet/30 bg-violet-soft px-2.5 text-[12px] font-medium text-violet"><Crown className="size-3.5" />Owner</span>;
   }
   const limit = limitLabel(p, (v) => compactMoney(v));
-  const look = "inline-flex h-6 max-w-full items-center gap-1.5 rounded-full border px-2.5 text-[12px] font-medium";
   const body = (
-    <>
-      <span className={cn(look, p.needs_approval ? "border-accent/30 bg-accent-soft text-accent-ink" : "border-border bg-surface-2 text-fg")}>
-        {p.needs_approval ? <CheckCheck className="size-3.5 shrink-0" /> : <Send className="size-3.5 shrink-0" />}
-        <span className="truncate">{p.needs_approval ? "You approve" : "Straight to plant"}</span>
-      </span>
-      {limit ? <span className={cn(look, "border-border bg-surface text-muted")}><Gauge className="size-3.5 shrink-0" /><span className="truncate">{limit}</span></span> : null}
-    </>
+    <span className={cn("inline-flex h-6 max-w-full items-center gap-1.5 rounded-full border px-2.5 text-[12px] font-medium",
+      limit ? "border-border bg-surface-2 text-fg" : "border-border bg-surface text-muted")}>
+      <Gauge className="size-3.5 shrink-0" /><span className="truncate">{limit ?? "No limit"}</span>
+    </span>
   );
   if (!changeable(team, p)) return body;
   return (
-    <button type="button" onClick={() => ask("rules", [p])} className="flex min-w-0 flex-wrap items-center gap-1.5 rounded-full transition-opacity hover:opacity-80"
-      aria-label={`${p.name}'s ordering rules: ${p.needs_approval ? "you approve each order" : "orders go straight to Golden Cement"}${limit ? `, ${limit}` : ", no limit"}. Change`}>
+    <button type="button" onClick={() => ask("rules", [p])} className="flex min-w-0 items-center rounded-full transition-opacity hover:opacity-80"
+      aria-label={`${p.name}'s monthly limit: ${limit ?? "no limit"}. Change`}>
       {body}
     </button>
   );
@@ -82,7 +78,7 @@ export function PersonMenu({ team, p, onOpen, size = "icon-sm" }: { team: Team; 
   const can = changeable(team, p);
   const items: Parameters<typeof Menu>[0]["items"] = [];
   if (onOpen && (owner || self)) items.push({ label: "View activity", icon: <Eye />, onSelect: onOpen });
-  if (can && p.access !== "OWNER") items.push({ label: "Ordering rules…", icon: <SlidersHorizontal />, onSelect: () => ask("rules", [p]) });
+  if (can && p.access !== "OWNER") items.push({ label: "Monthly limit…", icon: <Gauge />, onSelect: () => ask("rules", [p]) });
   if (owner && (can || self)) items.push({ label: self ? "Change my name" : "Change name", icon: <Pencil />, onSelect: () => ask("rename", [p]) });
   if (can) {
     if (p.active) {

@@ -16,7 +16,7 @@ async function signIn(page: Page, username: string, password: string, returnTo: 
   await page.locator("#kc-login").click();
 }
 
-/** The owner signs in and makes sure the e2e retailer exists, is active, approves each order, and has the handed-over password. */
+/** The owner signs in and makes sure the e2e retailer exists, is active, has no limit, and has the handed-over password. */
 async function ownerWithRetailer(browser: Browser): Promise<Page> {
   handed = `Retail#Hand${Date.now()}x`;
   const owner = await browser.newPage();
@@ -26,15 +26,29 @@ async function ownerWithRetailer(browser: Browser): Promise<Page> {
   const found = team.people.find((p: { email: string }) => p.email === EMAIL);
   if (!found) {
     const added = await owner.request.post("/api/bff/api/v1/portal/team", { headers: CSRF,
-      data: { firstName: "Efua", lastName: "Retail", email: EMAIL, password: handed, access: "RETAILER", needsApproval: true } });
+      data: { firstName: "Efua", lastName: "Retail", email: EMAIL, password: handed, access: "RETAILER" } });
     expect(added.ok(), await added.text()).toBeTruthy();
   } else {
     if (!found.active) expect((await owner.request.post(`/api/bff/api/v1/portal/team/${found.user_id}/resume`, { headers: CSRF, data: {} })).ok()).toBeTruthy();
-    expect((await owner.request.put(`/api/bff/api/v1/portal/team/${found.user_id}/rules`, { headers: CSRF, data: { needsApproval: true, monthlyLimit: null, limitUnit: null } })).ok()).toBeTruthy();
+    expect((await owner.request.put(`/api/bff/api/v1/portal/team/${found.user_id}/rules`, { headers: CSRF, data: { monthlyLimit: null, limitUnit: null } })).ok()).toBeTruthy();
     const reset = await owner.request.post(`/api/bff/api/v1/portal/team/${found.user_id}/password`, { headers: CSRF, data: { password: handed } });
     expect(reset.ok(), await reset.text()).toBeTruthy();
   }
   return owner;
+}
+
+/** Golden Cement's sales manager can neither find nor open the order: it is still the distributor's business. */
+async function salesCantSee(browser: Browser, orderId: string, orderNo: string) {
+  const sales = await browser.newPage();
+  await signIn(sales, "salesmanager", OWNER_PASSWORD, "/sales");
+  await sales.waitForURL("**/sales**");
+  expect((await (await sales.request.get("/api/bff/api/v1/sales/orders?status=ALL")).json()).total).toBeGreaterThan(0); // they do see orders
+  for (const status of ["ALL", "DRAFT", "ACTIVE"]) {
+    const found = await (await sales.request.get(`/api/bff/api/v1/sales/orders?status=${status}&q=${orderNo}`)).json();
+    expect(found.items, status).toHaveLength(0);
+  }
+  expect((await sales.request.get(`/api/bff/api/v1/sales/orders/${orderId}`)).status()).toBe(404);
+  await sales.close();
 }
 
 /** First sign-in with the handed-over password, then their own (a new one each run). */
@@ -76,7 +90,7 @@ test("a retailer lands on their own home and never reaches the account's money",
   await page.close();
 });
 
-test("a retailer orders without prices, it waits for the owner, and the owner's decline comes back", async ({ browser }) => {
+test("a retailer orders without prices, it waits for the owner unseen by sales, and the owner's decline comes back", async ({ browser }) => {
   const owner = await ownerWithRetailer(browser);
   // prices stay hidden unless the owner shows them
   expect((await owner.request.put("/api/bff/api/v1/portal/retailers/settings", { headers: CSRF, data: { showPrices: false } })).ok()).toBeTruthy();
@@ -101,6 +115,7 @@ test("a retailer orders without prices, it waits for the owner, and the owner's 
   await expect(page.getByText(/^Waiting for /).first()).toBeVisible();
   await expect(page.locator("main")).not.toContainText("GH₵");
   const orderNo = (await (await page.request.get(`/api/bff/api/v1/portal/orders/${orderId}`)).json()).order.orderNo as string;
+  await salesCantSee(browser, orderId, orderNo);
 
   await owner.goto("/portal/team?show=approvals");
   const approvals = owner.locator("#approvals");
@@ -111,6 +126,7 @@ test("a retailer orders without prices, it waits for the owner, and the owner's 
   await decline.getByRole("button", { name: "Talk to me first" }).click();
   await decline.getByRole("button", { name: "Decline" }).click();
   await expect(row.getByRole("button", { name: "Approve" })).toHaveCount(0); // it moves to "decided"
+  await salesCantSee(browser, orderId, orderNo); // declined: still never reached Golden Cement
 
   await page.reload();
   await expect(page.getByText(/Declined by /).first()).toBeVisible();

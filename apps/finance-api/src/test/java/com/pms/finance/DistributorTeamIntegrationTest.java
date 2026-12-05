@@ -65,15 +65,15 @@ class DistributorTeamIntegrationTest {
         });
         assertThat(as(main, reads::portalHome).get("teamMember")).isEqualTo(false); // owners keep the owner's home
 
-        // everyone added is a retailer, with a retailer's sign-in; approval is on unless switched off
+        // everyone added is a retailer, with a retailer's sign-in, and every order of theirs waits for approval
         String kofi = (String) as(main, () -> team.invite(new DistributorTeam.TeamInput("Kofi", "Boateng", "kofi-" + c.code() + "@test.invalid", "RETAILER", "Cement#Kofi2026"))).get("userId");
         String esi = (String) as(main, () -> team.invite(new DistributorTeam.TeamInput("Esi", "Mensah", "esi-" + c.code() + "@test.invalid", null, "Cement#Esi20266",
-                false, new BigDecimal("40"), "tonnes"))).get("userId");
+                new BigDecimal("40"), "tonnes"))).get("userId");
         verify(staff, org.mockito.Mockito.never()).createDistributorLogin(any(), anyString(), anyString(), anyString(), any());
         assertThat(jdbc.sql("SELECT access || ' ' || needs_approval FROM sales.distributor_users WHERE user_id = :u").param("u", kofi).query(String.class).single())
                 .isEqualTo("BUYER true");
         assertThat(jdbc.sql("SELECT needs_approval::text || ' ' || monthly_limit::text || ' ' || limit_unit || ' ' || (retailer_role_at IS NOT NULL)::text FROM sales.distributor_users WHERE user_id = :u")
-                .param("u", esi).query(String.class).single()).isEqualTo("false 40.00 TONNES true");
+                .param("u", esi).query(String.class).single()).isEqualTo("true 40.00 TONNES true");
         assertRule(() -> as(main, () -> team.invite(new DistributorTeam.TeamInput("O", "W", "owner2-" + c.code() + "@test.invalid", "OWNER", "Cement#Own2026"))), "RETAILERS_ONLY");
         assertRule(() -> as(main, () -> team.invite(new DistributorTeam.TeamInput("V", "W", "viewer-" + c.code() + "@test.invalid", "VIEWER", "Cement#View2026"))), "RETAILERS_ONLY");
         assertRule(() -> as(main, () -> team.invite(new DistributorTeam.TeamInput("K", "B", "KOFI-" + c.code() + "@test.invalid", "RETAILER", "Cement#Kofi2027"))), "ALREADY_ON_TEAM");
@@ -86,20 +86,22 @@ class DistributorTeamIntegrationTest {
         assertThat(people(listed)).filteredOn(p -> esi.equals(p.get("user_id"))).singleElement().satisfies(p -> {
             assertThat(p.get("status")).isEqualTo("INVITED");
             assertThat(p.get("limit_unit")).isEqualTo("TONNES");
-            assertThat(p.get("needs_approval")).isEqualTo(false);
+            assertThat(p).doesNotContainKey("needs_approval"); // no longer a choice
         });
 
-        // rules: approval and a monthly limit in tonnes or cedis, or none
-        as(main, () -> team.rules(kofi, new DistributorTeam.RulesInput(false, new BigDecimal("250000"), "GHS")));
-        assertRule(() -> as(main, () -> team.rules(kofi, new DistributorTeam.RulesInput(true, new BigDecimal("-1"), "TONNES"))), "LIMIT_AMOUNT");
-        assertRule(() -> as(main, () -> team.rules(kofi, new DistributorTeam.RulesInput(true, new BigDecimal("5"), "BAGS"))), "LIMIT_UNIT");
-        assertRule(() -> as(main, () -> team.rules(kofi, new DistributorTeam.RulesInput(null, null, null))), "NEEDS_APPROVAL");
-        assertRule(() -> as(main, () -> team.rules(main.id(), new DistributorTeam.RulesInput(true, null, null))), "SELF");
-        as(main, () -> team.rules(kofi, new DistributorTeam.RulesInput(true, null, "NONE")));
-        assertThat(people(as(main, team::overview))).filteredOn(p -> kofi.equals(p.get("user_id"))).singleElement().satisfies(p -> {
-            assertThat(p.get("needs_approval")).isEqualTo(true);
-            assertThat(p.get("monthly_limit")).isNull();
-        });
+        // rules: a monthly limit in tonnes or cedis, or none (approval is never switched off)
+        as(main, () -> team.rules(kofi, new DistributorTeam.RulesInput(new BigDecimal("250000"), "GHS")));
+        assertThat(people(as(main, team::overview))).filteredOn(p -> kofi.equals(p.get("user_id"))).singleElement()
+                .satisfies(p -> assertThat(p.get("limit_unit")).isEqualTo("GHS"));
+        assertRule(() -> as(main, () -> team.rules(kofi, new DistributorTeam.RulesInput(new BigDecimal("-1"), "TONNES"))), "LIMIT_AMOUNT");
+        assertRule(() -> as(main, () -> team.rules(kofi, new DistributorTeam.RulesInput(new BigDecimal("5"), "BAGS"))), "LIMIT_UNIT");
+        assertRule(() -> as(main, () -> team.rules(main.id(), new DistributorTeam.RulesInput(null, null))), "SELF");
+        as(main, () -> team.rules(kofi, new DistributorTeam.RulesInput(null, "NONE")));
+        assertThat(people(as(main, team::overview))).filteredOn(p -> kofi.equals(p.get("user_id"))).singleElement()
+                .satisfies(p -> assertThat(p.get("monthly_limit")).isNull());
+        assertThat(jdbc.sql("SELECT needs_approval FROM sales.distributor_users WHERE user_id = :u").param("u", kofi).query(Boolean.class).single()).isTrue();
+        assertThatThrownBy(() -> jdbc.sql("UPDATE sales.distributor_users SET needs_approval = false WHERE user_id = :u").param("u", kofi).update())
+                .hasMessageContaining("ck_distributor_users_approval");
 
         // retailers don't see or run the team
         CurrentUser kofiUser = retailerUser(c, "Kofi Boateng", kofi);
@@ -162,7 +164,7 @@ class DistributorTeamIntegrationTest {
         String later = "t-co-" + Ids.newToken().substring(0, 8);
         for (String id : List.of(co, later)) {
             jdbc.sql("""
-                    INSERT INTO sales.distributor_users (user_id, customer_id, name, email, access, needs_approval) VALUES (:u, :c, 'Co Owner', :e, 'OWNER', false)
+                    INSERT INTO sales.distributor_users (user_id, customer_id, name, email, access) VALUES (:u, :c, 'Co Owner', :e, 'OWNER')
                     """).param("u", id).param("c", c.id()).param("e", id + "@test.invalid").update();
         }
         when(staff.makeRetailer(co)).thenReturn(true);

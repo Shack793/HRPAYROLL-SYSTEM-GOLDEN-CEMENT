@@ -65,9 +65,7 @@ export default function RetailerHome() {
       <div className="portal-enter flex flex-wrap items-start gap-3 rounded-2xl border border-accent/20 bg-accent-soft/60 p-4 text-[13px]">
         <ShieldCheck className="mt-0.5 size-4 shrink-0 text-accent" />
         <p className="min-w-0 flex-1 text-muted">
-          {s.needsApproval
-            ? <>Your orders go to <strong className="text-ink">{d}</strong> first. Once they approve, Golden Cement prepares them and you follow every truck here.</>
-            : <>Your orders go straight to Golden Cement on <strong className="text-ink">{d}</strong>’s account. You follow every truck here.</>}
+          Your orders go to <strong className="text-ink">{d}</strong> first. Once they approve, Golden Cement prepares them and you follow every truck here.
           {!h.pricesVisible ? " Prices are agreed with your distributor." : null}
         </p>
         {limited ? <span className="shrink-0 rounded-full bg-surface px-2.5 py-1 text-[12px] font-semibold text-ink">{limitText(s, (v) => money(v, { decimals: false }))}</span> : null}
@@ -75,7 +73,7 @@ export default function RetailerHome() {
 
       <StatGrid className="portal-enter grid-cols-2 gap-3 sm:gap-4">
         <StatCard label={`Waiting for ${short(d)}`} value={h.counts.waiting} tone={h.counts.waiting ? "warn" : undefined}
-          sub={h.counts.waiting ? "They approve before Golden Cement sees it" : s.needsApproval ? "Nothing waiting" : "Your orders don't need approval"}
+          sub={h.counts.waiting ? "They approve before Golden Cement sees it" : "Nothing waiting"}
           href="/portal/orders?status=DRAFT" onNavigate={router.push} />
         <StatCard label="On the way" value={h.counts.in_progress + h.counts.on_the_way}
           sub={h.counts.on_the_way ? `${h.counts.on_the_way} left the plant` : "Approved and being prepared"} href="/portal/orders?status=ACTIVE" onNavigate={router.push} />
@@ -139,7 +137,7 @@ export default function RetailerHome() {
         <section className="portal-panel" aria-label="Your orders on the way">
           <div className="portal-section-head"><div><p className="portal-eyebrow">On the way</p><h2>Your next collections & deliveries</h2></div><Link href="/portal/orders" className="text-xs text-accent-ink">All my orders →</Link></div>
           {!h.active.length ? (
-            <EmptyState icon={<CalendarDays />} title="Nothing on the way yet" description={s.needsApproval ? `Order cement and ${d} approves it.` : "Order cement and Golden Cement prepares it."}
+            <EmptyState icon={<CalendarDays />} title="Nothing on the way yet" description={`Order cement and ${d} approves it.`}
               action={<Button asChild variant="primary"><Link href="/portal/order"><PackagePlus />Order cement</Link></Button>} />
           ) : h.active.map((o) => (
             <Link className="portal-order-card" key={o.id} href={`/portal/orders/${o.id}`}>

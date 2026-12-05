@@ -34,7 +34,7 @@ export function OrderForm({ mode, customerId, edit, from, accountType, position,
   onCustomerChange?: (id: string) => void;
   customers?: { id: string; name: string; code: string }[];
   /** Portal: a retailer ordering through their distributor (no prices unless shown, no payment step). */
-  retailer?: { needsApproval: boolean; distributor: string; pricesVisible: boolean } | null;
+  retailer?: { distributor: string; pricesVisible: boolean } | null;
 }) {
   const router = useRouter();
   const me = useMe();
@@ -164,7 +164,8 @@ export function OrderForm({ mode, customerId, edit, from, accountType, position,
   const editingAfterApproval = edit && ["CONFIRMED", "CREDIT_HOLD"].includes(edit.order.status);
   // Prices come back empty for a retailer whose distributor keeps them hidden.
   const priced = !retailer || (quote.data ? quote.data.total != null : retailer.pricesVisible);
-  const toDistributor = !!retailer && retailer.needsApproval;
+  // A retailer's order always goes to their distributor first; Golden Cement sees it once they approve.
+  const toDistributor = !!retailer;
   const sendLabel = toDistributor ? `Send to ${retailer!.distributor}` : "Send for approval";
 
   if (mode === "staff" && !customerId) {
@@ -359,7 +360,6 @@ export function OrderForm({ mode, customerId, edit, from, accountType, position,
 
             <p className="flex items-start gap-2 text-[12px] text-faint"><ShieldCheck className="mt-0.5 size-3.5 shrink-0" />
               {toDistributor ? `${retailer!.distributor} checks it first. Golden Cement sees it once they approve.`
-                : retailer ? `It goes straight to Golden Cement on ${retailer.distributor}'s account.`
                 : editingAfterApproval ? "Changing an approved order sends it back to the sales manager, and its loading slips are replaced." : "Prices are held for 7 days from when you send the order."}</p>
 
             <div className="grid gap-2">

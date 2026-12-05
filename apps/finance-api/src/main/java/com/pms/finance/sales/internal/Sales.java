@@ -34,6 +34,19 @@ public final class Sales {
     /** Statuses that count as sold (approved and not cancelled). */
     static final List<String> SOLD = List.of("CONFIRMED", "LOADING", "DISPATCHED", "DELIVERED", "CLOSED");
 
+    /**
+     * Sales staff see a distributor's order only once it has been sent to Golden Cement. Until then (a draft, or a
+     * retailer's order waiting for, or declined by, the distributor) it is the distributor's business alone. SQL over
+     * {@code sales.orders o}.
+     */
+    static final String SENT = "(o.channel <> 'PORTAL' OR o.submitted_at IS NOT NULL)";
+    /** The distributor's own steps with a retailer's order, never shown to Golden Cement. */
+    static final List<String> DISTRIBUTOR_ONLY_EVENTS = List.of("SENT_FOR_REVIEW", "REVIEW_DECLINED");
+
+    static boolean sent(OrderView o) {
+        return !"PORTAL".equals(o.channel()) || o.submittedAt() != null;
+    }
+
     public record OrderView(UUID id, String orderNo, UUID customerId, String customerName, String customerCode, String accountType,
                      String channel, String status, String collection, UUID siteId, String siteName, String siteAddress,
                      LocalDate requestedDate, LocalDate scheduledDate, Integer loadingPoint, String paymentMethod,
