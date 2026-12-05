@@ -18,7 +18,7 @@ export async function homeAddress(): Promise<string> {
   const me = await currentViewer();
   const permissions = me.permissions ?? [];
   if (permissions.some((p) => p === "FINANCE_VIEW" || p === "OPERATIONS_VIEW")) return homeFor(me);
-  if (permissions.includes("PORTAL_SELF")) return "/portal";
+  if (permissions.includes("PORTAL_SELF")) return permissions.includes("PORTAL_ACCOUNT") ? "/portal" : "/portal/retailer";
   if ((me.roles ?? []).some((role) => HR_ROLES.includes(role))) return new URL("hr/portal/login", env.moduleChooserUrl).toString();
   return "/unavailable?reason=no-access";
 }

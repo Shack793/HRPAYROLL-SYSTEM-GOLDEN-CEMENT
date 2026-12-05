@@ -12,7 +12,7 @@ import { HR_ROLES } from "@/lib/modules";
 import { useTheme } from "@/components/providers";
 import { api, markSigningOut, signOut, useApi } from "@/lib/api";
 import { LiveProvider, useLive } from "@/lib/live";
-import { MeProvider } from "@/lib/me";
+import { isRetailer, MeProvider } from "@/lib/me";
 import { canAccessPage, hasAnyPermission } from "@/lib/access";
 import { IdleGuard } from "./idle-guard";
 import { NAV, type NavGroup } from "./nav";
@@ -69,7 +69,8 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
   const cc = useApi<{ attention?: { bank_lines?: number } }>(!portal && perms.has("COMMAND_CENTRE") ? "/api/v1/command-centre" : null);
   const sales = useApi<{ waiting: number; held: number; claims: number; applications: number; notices: number }>(
     !portal && (perms.has("SALES_VIEW") || perms.has("RECEIPTS_RECORD")) ? "/api/v1/sales/counts" : null, undefined, { refetchInterval: 60_000 });
-  const portalHome = useApi<{ needsYou: unknown[]; access?: string; teamMember?: boolean }>(portal ? "/api/v1/portal/home" : null, undefined, { refetchInterval: 120_000 });
+  const portalHome = useApi<{ needsYou?: unknown[]; access?: string; retailer?: boolean; approvals?: number; counts?: Record<string, number> }>(portal ? "/api/v1/portal/home" : null, undefined, { refetchInterval: 120_000 });
+  const retailer = portal && isRetailer(me);
   const badges: Record<string, number | undefined> = {
     approvals: counts.data?.awaitingMe,
     unbilled: unbilled.data?.unbilled,
@@ -79,7 +80,9 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
     claims: perms.has("SALES_VIEW") ? sales.data?.claims : undefined,
     applications: sales.data?.applications,
     notices: sales.data?.notices,
-    needs: portalHome.data?.needsYou.length,
+    needs: retailer ? (portalHome.data?.counts ? (portalHome.data.counts.declined ?? 0) + (portalHome.data.counts.returned ?? 0) + (portalHome.data.counts.on_the_way ?? 0) : undefined)
+      : portalHome.data?.needsYou?.length,
+    retailerOrders: portalHome.data?.approvals,
   };
 
   const toggle = () => {
@@ -88,9 +91,19 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
     try { localStorage.setItem("pms-nav", next ? "collapsed" : "open"); } catch { /* Keep the current choice in memory. */ }
   };
 
-  const portalNav: NavGroup[] = [
+  // A retailer orders and follows their own orders; the account's money and its retailers are the distributor's.
+  const portalNav: NavGroup[] = retailer ? [
     { label: "Ordering", items: [
-      { href: portalHome.data?.teamMember || ["BUYER","ACCOUNTS","VIEWER"].includes(portalHome.data?.access??"") ? "/portal/team/dashboard" : "/portal", label: "Home", icon: <LayoutDashboard />, badge: "needs" },
+      { href: "/portal/retailer", label: "Home", icon: <LayoutDashboard />, badge: "needs" },
+      { href: "/portal/order", label: "Order cement", icon: <PackagePlus /> },
+      { href: "/portal/orders", label: "My orders", icon: <ClipboardList /> },
+      { href: "/portal/tracking", label: "Deliveries", icon: <Truck /> },
+      { href: "/portal/saved", label: "Saved orders", icon: <PackagePlus /> },
+      { href: "/portal/trucks", label: "Trucks and sites", icon: <Truck /> },
+    ] },
+  ] : [
+    { label: "Ordering", items: [
+      { href: "/portal", label: "Home", icon: <LayoutDashboard />, badge: "needs" },
       { href: "/portal/order", label: "Place an order", icon: <PackagePlus /> },
       { href: "/portal/orders", label: "Orders", icon: <ClipboardList /> },
       { href: "/portal/tracking", label: "Truck board", icon: <Truck /> },
@@ -102,7 +115,7 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
       { href: "/portal/account?tab=payments", label: "Payments", icon: <Receipt /> },
       { href: "/portal/account?tab=statement", label: "Statement", icon: <FileText /> },
     ] },
-    { label: "Your business", items: [{ href: "/portal/team", label: "Team", icon: <Users /> }] },
+    { label: "Your business", items: [{ href: "/portal/team", label: "Retailers", icon: <Users />, badge: "retailerOrders" }] },
   ];
   const portalAccess = useApi<{ access: string }>(portal ? "/api/v1/portal/home" : null);
   const groups = portal ? portalNav.map(g => ({ ...g, items: g.items.filter(i => !["/portal/order", "/portal/saved"].includes(i.href) || ["OWNER", "BUYER"].includes(portalAccess.data?.access ?? "")) })) : NAV.map((g) => ({ ...g, items: g.items.filter((i) => canAccessPage(me, i.href)

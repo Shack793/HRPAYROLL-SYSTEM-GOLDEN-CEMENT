@@ -10,10 +10,10 @@ import { OrderBadge, Progress } from "@/components/sales/bits";
 import { AnimatedValue, CreditPanel, TruckBoard } from "@/components/portal/widgets";
 import { PortalInsights } from "@/components/portal/insights";
 import { useApi } from "@/lib/api";
-import { useMe } from "@/lib/me";
+import { useMe, useRetailer } from "@/lib/me";
+import { RetailerActivity } from "@/components/portal/retailers/activity";
 import { type OrderView, type Position, shortDay, truckCount } from "@/lib/sales";
 type Home = {
-  teamMember?: boolean;
   position: Position;
   access: "OWNER" | "BUYER" | "ACCOUNTS" | "VIEWER";
   counts: { waiting: number; returned: number; payment_needed: number; confirmed: number; on_the_way: number; drafts: number };
@@ -29,13 +29,14 @@ type Home = {
 export default function PortalHome() {
   const me=useMe();
   const router=useRouter();
-  const home=useApi<Home>('/api/v1/portal/home',undefined,{refetchInterval:15000});
-  const isMember=!!home.data && (home.data.teamMember === true || ["BUYER","ACCOUNTS","VIEWER"].includes(home.data.access));
-  React.useEffect(()=>{if(isMember) router.replace("/portal/team/dashboard");},[isMember,router]);
-  const summary=useApi<AccountSummary>('/api/v1/portal/summary',undefined,{refetchInterval:30000});
+  // Retailers have their own home; this one is the distributor's (their account, credit and retailers).
+  const retailer=useRetailer();
+  React.useEffect(()=>{if(retailer) router.replace("/portal/retailer");},[retailer,router]);
+  const home=useApi<Home>(retailer?null:'/api/v1/portal/home',undefined,{refetchInterval:15000});
+  const summary=useApi<AccountSummary>(retailer?null:'/api/v1/portal/summary',undefined,{refetchInterval:30000});
   const [greeting,setGreeting]=React.useState('Welcome back');
   React.useEffect(()=>{const update=()=>{const h=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Accra',hour:'numeric',hourCycle:'h23'}).format(new Date()));setGreeting(h<12?'Good morning':h<17?'Good afternoon':'Good evening');};update();const id=setInterval(update,60000);return()=>clearInterval(id);},[]);
-  if(isMember) return <Skeleton className="h-72 rounded-2xl"/>;
+  if(retailer) return <Skeleton className="h-72 rounded-2xl"/>;
   if(home.error || summary.error) return <EmptyState title="Your dashboard is temporarily unavailable" action={<Button onClick={()=>{home.refetch();summary.refetch();}}>Try again</Button>} />;
   if(!home.data || !summary.data) return <div className="portal-lounge"><Skeleton className="h-56 rounded-3xl" /><div className="portal-metrics">{[1,2,3,4].map(i=><Skeleton key={i} className="h-36 rounded-2xl" />)}</div><Skeleton className="h-80" /></div>;
   const h=home.data,s=summary.data;
@@ -57,6 +58,7 @@ export default function PortalHome() {
       {label:'Orders in progress',value:active,kind:'number' as const,sub:`${h.counts.drafts} drafts ready to resume`,href:'/portal/orders'},
     ].map(m=><Link key={m.label} className="portal-metric" href={m.href}><span className="flex justify-between">{m.label}<ArrowRight className="size-3" /></span><strong><AnimatedValue value={m.value} kind={m.kind} /></strong><small>{m.sub}</small></Link>)}</section>
     {h.needsYou.length ? <section className="portal-enter"><div className="portal-section-head"><div><h2>Your next move</h2><p>Keep your orders moving</p></div></div><div className="portal-attention">{h.needsYou.map(o=><Link key={o.id} href={`/portal/orders/${o.id}`}>{o.status==='CREDIT_HOLD'?<HandCoins />:o.status==='RETURNED'?<Pencil />:o.status==='DISPATCHED'?<PackageCheck />:<Truck />}<span><strong>{o.status==='CREDIT_HOLD'?'Payment needed':o.status==='RETURNED'?'Changes requested':o.status==='DISPATCHED'?'Confirm your delivery':'Assign your trucks'}</strong><small>{o.orderNo} · {money(o.total)}</small></span><ArrowRight className="ml-auto" /></Link>)}</div></section>:null}
+    <div className="portal-enter"><RetailerActivity /></div>
     <div className="portal-enter"><TruckBoard compact /></div>
     <div className="portal-two-column portal-enter"><section className="portal-panel"><div className="portal-section-head"><div><p className="portal-eyebrow">Plan ahead</p><h2>Your next collections & deliveries</h2></div><Link href="/portal/orders" className="text-xs text-accent-ink">All orders →</Link></div>{!h.upcoming.length?<EmptyState icon={<CalendarDays />} title="Your next load starts here" action={canOrder?<Button asChild><Link href="/portal/order">Place an order</Link></Button>:undefined} />:h.upcoming.map(o=><Link className="portal-order-card" key={o.id} href={`/portal/orders/${o.id}`}><div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm text-ink">{shortDay(o.scheduledDate??o.requestedDate)}</strong><OrderBadge status={o.status} portal /></div><p className="mt-2 text-xs text-muted">{o.orderNo} · {truckCount(o.trucks)} · {o.collection==='DELIVERY'?o.siteName:'Collect at Tsopoli'}</p><div className="mt-4"><Progress status={o.status} /></div></Link>)}</section><CreditPanel position={h.position} overdue={toNumber(s.balances.overdue)} /></div>
     <div id="purchase-insights" className="portal-two-column portal-enter"><PortalInsights monthly={h.monthly} /><section className="portal-panel"><div className="portal-section-head"><div><h2>Your shortcuts</h2><p>Less admin, more business</p></div></div><div className="portal-attention">{canOrder?<Link href="/portal/saved"><Bookmark /><span><strong>Your favourite orders</strong><small>Reuse a regular order in a few taps</small></span></Link>:null}<Link href="/portal/account?tab=statement"><HandCoins /><span><strong>Account statement</strong><small>Review and download your statement</small></span></Link><Link href="/portal/trucks"><Truck /><span><strong>Trucks and delivery sites</strong><small>Keep your collection details ready</small></span></Link>{h.officer?<div className="flex gap-3 p-4"><UserRound className="size-5 text-accent-ink" /><div><strong className="block text-sm text-ink">{h.officer.officer_name}</strong><p className="text-xs text-muted">Your sales officer{h.officer.territory?` · ${h.officer.territory}`:''}</p></div></div>:null}</div></section></div>

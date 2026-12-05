@@ -93,7 +93,8 @@ class PortalWebTest {
     private static RequestPostProcessor customerUser(CustomerView c) {
         return jwt().jwt(j -> j.subject("portal-" + c.code()).claim("preferred_username", "portal-" + c.code())
                         .claim("customer_id", c.id().toString()).claim("realm_access", Map.of("roles", List.of(Roles.CUSTOMER))))
-                .authorities(new SimpleGrantedAuthority("PERM_PORTAL_SELF"), new SimpleGrantedAuthority("ROLE_customer"));
+                .authorities(new SimpleGrantedAuthority("PERM_PORTAL_SELF"), new SimpleGrantedAuthority("PERM_PORTAL_ACCOUNT"),
+                        new SimpleGrantedAuthority("ROLE_customer"));
     }
 
     private static CurrentUser officer() {

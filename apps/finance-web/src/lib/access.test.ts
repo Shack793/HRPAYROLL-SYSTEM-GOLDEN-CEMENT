@@ -24,9 +24,18 @@ describe("role-scoped workspace access", () => {
     expect(canAccessPage(auditor, "/finance/reports/income-statement")).toBe(true);
     expect(canAccessPage(auditor, "/finance/audit")).toBe(true);
     expect(canAccessPage(auditor, "/finance/settings")).toBe(false);
-    expect(homeFor(viewer(["PORTAL_SELF"]))).toBe("/portal");
+    expect(homeFor(viewer(["PORTAL_SELF", "PORTAL_ACCOUNT"]))).toBe("/portal");
     expect(canAccessPage(viewer(["PORTAL_SELF"]), "/finance/customers")).toBe(false);
     expect(homeFor(viewer([]))).toBe("/unavailable?reason=no-access");
+  });
+  it("keeps a distributor's account and retailers away from the retailers it adds", () => {
+    const distributor = viewer(["PORTAL_SELF", "PORTAL_ACCOUNT"]), retailer = viewer(["PORTAL_SELF"]);
+    expect(homeFor(retailer)).toBe("/portal/retailer");
+    for (const page of ["/portal/account", "/portal/account?tab=statement", "/portal/team", "/portal/team/orders"]) {
+      expect(canAccessPage(retailer, page)).toBe(false);
+      expect(canAccessPage(distributor, page)).toBe(true);
+    }
+    for (const page of ["/portal/retailer", "/portal/orders", "/portal/order", "/portal/tracking"]) expect(canAccessPage(retailer, page)).toBe(true);
   });
   it("lets every staff member and customer open their own profile without making it a landing page", () => {
     expect(canAccessPage(viewer(["FINANCE_VIEW", "RECEIPTS_RECORD"]), "/profile?account=success")).toBe(true);

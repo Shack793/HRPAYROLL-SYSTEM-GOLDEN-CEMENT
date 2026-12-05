@@ -169,6 +169,10 @@ public class PortalSalesController {
     @GetMapping("/orders/{id}/pdf")
     public ResponseEntity<byte[]> orderPdf(@PathVariable UUID id) {
         reads.detail(id);
+        if (!access.seesPrices()) {
+            throw new com.pms.finance.platform.error.BusinessRuleException("PRICES_HIDDEN",
+                    "The order document shows prices, which your distributor keeps private. Ask them for a copy.");
+        }
         return SalesController.pdf(docs, documents.order(id));
     }
 
@@ -249,7 +253,7 @@ public class PortalSalesController {
 
     /* ================================================================ the distributor's people */
 
-    @Operation(summary = "Your team: what each person may do, whether they can sign in, and their last 30 days")
+    @Operation(summary = "Your retailers: their rules, whether they can sign in, this month and their last 30 days")
     @GetMapping("/team")
     public Map<String, Object> team() {
         return team.overview();
@@ -261,13 +265,19 @@ public class PortalSalesController {
         return team.member(userId);
     }
 
-    @Operation(summary = "Add someone from your business: with a password they choose their own at first sign-in; without one they get an email link")
+    @Operation(summary = "Add a retailer: with a password they choose their own at first sign-in; without one they get an email link")
     @PostMapping("/team")
     public Map<String, Object> invite(@RequestBody TeamInput in) {
         return team.invite(in);
     }
 
-    @Operation(summary = "Change what someone may do: OWNER, RETAILER (or BUYER), ACCOUNTS or VIEWER")
+    @Operation(summary = "Whether a retailer's orders wait for your approval, and their monthly limit (TONNES or GHS, or none)")
+    @PutMapping("/team/{userId}/rules")
+    public Map<String, Object> rules(@PathVariable String userId, @RequestBody DistributorTeam.RulesInput in) {
+        return team.rules(userId, in);
+    }
+
+    @Operation(summary = "Everyone on your team is a retailer: the only access you can give is RETAILER")
     @PutMapping("/team/{userId}/access")
     public Map<String, Object> changeAccess(@PathVariable String userId, @RequestBody Access in) {
         return team.changeAccess(userId, in.access());

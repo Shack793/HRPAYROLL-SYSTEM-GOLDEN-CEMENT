@@ -63,6 +63,42 @@ class StaffApiAdapter implements StaffApi {
 
     @Override
     public PortalLogin createDistributorLogin(UUID customerId, String firstName, String lastName, String email, String password) {
+        return createPortalLogin(customerId, firstName, lastName, email, password, Roles.DISTRIBUTOR);
+    }
+
+    @Override
+    public PortalLogin createRetailerLogin(UUID customerId, String firstName, String lastName, String email, String password) {
+        return createPortalLogin(customerId, firstName, lastName, email, password, Roles.RETAILER);
+    }
+
+    @Override
+    public boolean makeRetailer(String id) {
+        Set<String> roles;
+        try {
+            roles = directory.rolesOf(id);
+        } catch (NotFoundException e) {
+            return false;
+        }
+        if (roles.stream().noneMatch(Roles::isPortal)) {
+            throw new BusinessRuleException("NOT_DISTRIBUTOR_LOGIN", "Only distributor sign-ins can be made retailers.");
+        }
+        List<String> distributor = roles.stream().filter(Roles::isDistributor).toList();
+        if (roles.contains(Roles.RETAILER) && distributor.isEmpty()) {
+            return false;
+        }
+        if (!roles.contains(Roles.RETAILER)) {
+            directory.grant(id, List.of(Roles.RETAILER));
+        }
+        if (!distributor.isEmpty()) {
+            directory.revoke(id, distributor);
+        }
+        directory.signOut(id);
+        audit.record("staff.role_changed", "user", id, Map.of("roles", roles.stream().filter(Roles::isPortal).sorted().toList()),
+                Map.of("roles", List.of(Roles.RETAILER), "why", "team members of a distributor are retailers"));
+        return true;
+    }
+
+    private PortalLogin createPortalLogin(UUID customerId, String firstName, String lastName, String email, String password, String role) {
         CustomerView c = customers.find(customerId).orElseThrow(() -> NotFoundException.of("Distributor", customerId));
         if (!c.active()) {
             throw new BusinessRuleException("CUSTOMER_NOT_ACTIVE", c.name() + " is " + c.status().toLowerCase(Locale.ROOT) + ".");
@@ -84,10 +120,10 @@ class StaffApiAdapter implements StaffApi {
         attributes.put(StaffService.CUSTOMER_ATTRIBUTE, List.of(customerId.toString()));
         String id = directory.create(new NewPerson(mail, first, last, mail, true, List.of("UPDATE_PASSWORD"), attributes,
                 given ? password : null, given));
-        directory.grant(id, List.of(Roles.DISTRIBUTOR));
+        directory.grant(id, List.of(role));
         if (given) {
             audit.record("staff.distributor_login_created", "user", id, null,
-                    Map.of("username", mail, "distributor", c.code(), "invitationEmailed", false, "passwordSetBy", "distributor owner"));
+                    Map.of("username", mail, "distributor", c.code(), "role", role, "invitationEmailed", false, "passwordSetBy", "distributor owner"));
             return new PortalLogin(id, mail, null, false);
         }
         String temporary = null;
@@ -102,7 +138,7 @@ class StaffApiAdapter implements StaffApi {
             sent = false;
         }
         audit.record("staff.distributor_login_created", "user", id, null,
-                Map.of("username", mail, "distributor", c.code(), "invitationEmailed", sent));
+                Map.of("username", mail, "distributor", c.code(), "role", role, "invitationEmailed", sent));
         return new PortalLogin(id, mail, temporary, sent);
     }
 
@@ -178,7 +214,7 @@ class StaffApiAdapter implements StaffApi {
 
     private Person distributorLogin(String id) {
         Person p = directory.person(id).orElseThrow(() -> NotFoundException.of("Person", id));
-        if (directory.rolesOf(id).stream().noneMatch(Roles::isDistributor)) {
+        if (directory.rolesOf(id).stream().noneMatch(Roles::isPortal)) {
             throw new BusinessRuleException("NOT_DISTRIBUTOR_LOGIN", "Only distributor sign-ins can be changed here.");
         }
         return p;

@@ -15,6 +15,20 @@ export function useMe(): Me {
   return me;
 }
 
+/**
+ * A retailer: signs in to the portal to order through a distributor's account, without the account's money
+ * (invoices, statement, credit, the team). Distributors hold PORTAL_ACCOUNT; retailers don't.
+ */
+export function useRetailer(): boolean {
+  const me = React.useContext(MeContext);
+  return isRetailer(me);
+}
+
+export function isRetailer(me: Pick<Me, "permissions"> | null | undefined): boolean {
+  const p = me?.permissions ?? [];
+  return p.includes("PORTAL_SELF") && !p.includes("PORTAL_ACCOUNT");
+}
+
 /** True when the signed-in person has the permission (PERMISSION names from the API). */
 export function useCan() {
   const me = React.useContext(MeContext);

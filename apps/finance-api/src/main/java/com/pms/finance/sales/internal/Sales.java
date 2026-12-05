@@ -42,7 +42,8 @@ public final class Sales {
                      OffsetDateTime submittedAt, String decidedBy, String decidedName, OffsetDateTime decidedAt,
                      UUID reservationId, String creditReasons, String creditMessage, UUID proformaDocId,
                      OffsetDateTime deliveredAt, String officerId, String officerName, int version,
-                     OffsetDateTime createdAt, OffsetDateTime updatedAt, OffsetDateTime fullyPaidAt, OffsetDateTime pickupDeadline, OffsetDateTime pickupExpiredAt) {
+                     OffsetDateTime createdAt, OffsetDateTime updatedAt, OffsetDateTime fullyPaidAt, OffsetDateTime pickupDeadline, OffsetDateTime pickupExpiredAt,
+                     String reviewStatus, OffsetDateTime reviewRequestedAt, String reviewedName, OffsetDateTime reviewedAt, String reviewNote) {
     }
 
     public record LineView(UUID id, int lineNo, String sku, String description, BigDecimal quantity, String uom,

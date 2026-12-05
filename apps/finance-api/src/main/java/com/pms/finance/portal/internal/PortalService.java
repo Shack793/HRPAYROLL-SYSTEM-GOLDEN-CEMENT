@@ -253,9 +253,10 @@ public class PortalService {
         return id;
     }
 
+    /** The account's money (invoices, receipts, statement): the distributor's owner only, never the retailers they add. */
     @Tag(name = "Distributor portal")
     @RestController
-    @PreAuthorize("hasAuthority('PERM_PORTAL_SELF')")
+    @PreAuthorize("hasAuthority('PERM_PORTAL_ACCOUNT')")
     static class PortalController {
 
         private final PortalService s;

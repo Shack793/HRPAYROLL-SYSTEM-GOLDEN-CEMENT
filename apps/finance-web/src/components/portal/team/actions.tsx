@@ -1,17 +1,32 @@
 "use client";
 
-import { Button, cn, Dialog, Field, Input, Textarea, toast } from "@pms/ui";
-import { Check, Copy, Crown, KeyRound, LogOut, PauseCircle, Trash2, UserPlus } from "lucide-react";
+import { Button, cn, Dialog, Field, Input, Segmented, Textarea, toast } from "@pms/ui";
+import { CheckCheck, Copy, KeyRound, LogOut, PauseCircle, Send, Store, Trash2, UserPlus, UserRoundCheck } from "lucide-react";
 import * as React from "react";
 import { PasswordField, passwordOk } from "@/components/portal/password-field";
 import { api, useAction } from "@/lib/api";
-import { ACCESS, firstName, LEVELS, type Access, type Person, type Team } from "./model";
+import { firstName, type LimitUnit, type Person, type Team } from "./model";
 
 const TEAM = "/api/v1/portal/team";
+const INVALIDATE = [TEAM, "/api/v1/portal/retailers", "/api/v1/portal/home"];
 
-export type Kind = "password" | "suspend" | "resume" | "delete" | "rename" | "promote" | "signout" | "invite";
+export type Kind = "password" | "suspend" | "resume" | "delete" | "rename" | "signout" | "invite" | "rules" | "demote";
 type Ask = (kind: Kind, people?: Person[]) => void;
-type Ctx = { ask: Ask; setAccess: (people: Person[], access: Access) => void; busy: boolean };
+type Ctx = { ask: Ask; setApproval: (people: Person[], needsApproval: boolean) => void; busy: boolean };
+
+/** A retailer's ordering rules as the forms hold them. */
+export type Rules = { needsApproval: boolean; unit: "NONE" | LimitUnit; amount: string };
+const rulesOf = (p?: Person | null): Rules => ({
+  needsApproval: p ? p.needs_approval : true,
+  unit: p?.limit_unit ?? "NONE",
+  amount: p?.monthly_limit != null ? String(Number(p.monthly_limit)) : "",
+});
+const rulesOk = (r: Rules) => r.unit === "NONE" || (/^\d+(\.\d{1,2})?$/.test(r.amount.trim()) && Number(r.amount) > 0);
+const rulesBody = (r: Rules) => ({
+  needsApproval: r.needsApproval,
+  monthlyLimit: r.unit === "NONE" ? null : r.amount.trim(),
+  limitUnit: r.unit === "NONE" ? null : r.unit,
+});
 
 const TeamActionsContext = React.createContext<Ctx | null>(null);
 export function useTeamActions() {
@@ -58,24 +73,25 @@ export function TeamActionsProvider({ team, children }: { team: Team | undefined
   const [legacy, setLegacy] = React.useState<Added | null>(null);
   const close = () => setPending(null);
 
-  const access = useAction(async (a: { people: Person[]; access: Access; quiet?: boolean }) =>
-    ({ o: await each(a.people, (p) => api(`${TEAM}/${p.user_id}/access`, { method: "PUT", body: { access: a.access } })), a }), {
-    invalidate: [TEAM],
+  // Approval on or off for several retailers at once; each keeps their monthly limit. Undo puts each back.
+  const approval = useAction(async (a: { people: Person[]; on: boolean; quiet?: boolean }) =>
+    ({ o: await each(a.people, (p) => api(`${TEAM}/${p.user_id}/rules`, { method: "PUT", body: { ...rulesBody(rulesOf(p)), needsApproval: a.on } })), a }), {
+    invalidate: INVALIDATE,
     onSuccess: ({ o, a }) => {
-      close();
       if (a.quiet) return;
-      // Undo puts each person back where they were.
-      const before = new Map(a.people.map((p) => [p.user_id, p.access]));
-      report(o, `now ${a.access === "OWNER" ? "an owner" : ACCESS[a.access].label.toLowerCase()}`, () => {
-        for (const p of o.done) access.mutate({ people: [p], access: before.get(p.user_id)!, quiet: true });
+      report(o, a.on ? "sending you their orders to approve" : "ordering straight to Golden Cement", () => {
+        for (const p of o.done) approval.mutate({ people: [p], on: p.needs_approval, quiet: true });
       });
     },
   });
+  const demote = useAction(async (people: Person[]) => each(people, (p) => api(`${TEAM}/${p.user_id}/access`, { method: "PUT", body: { access: "RETAILER" } })), {
+    invalidate: INVALIDATE, onSuccess: (o) => { close(); report(o, "now a retailer"); },
+  });
   const suspend = useAction(async (a: { people: Person[]; reason: string }) => each(a.people, (p) => api(`${TEAM}/${p.user_id}/suspend`, { body: { reason: a.reason } })), {
-    invalidate: [TEAM], onSuccess: (o) => { close(); report(o, "suspended and signed out", () => resume.mutate(o.done)); },
+    invalidate: INVALIDATE, onSuccess: (o) => { close(); report(o, "suspended and signed out", () => resume.mutate(o.done)); },
   });
   const resume = useAction(async (people: Person[]) => each(people, (p) => api(`${TEAM}/${p.user_id}/resume`, { body: {} })), {
-    invalidate: [TEAM], onSuccess: (o) => { close(); report(o, "back: they can sign in again"); },
+    invalidate: INVALIDATE, onSuccess: (o) => { close(); report(o, "back: they can sign in again"); },
   });
   const signOut = useAction(async (people: Person[]) => each(people, (p) => api(`${TEAM}/${p.user_id}/sign-out`, { body: {} })), {
     invalidate: [TEAM], onSuccess: (o) => { close(); report(o, "signed out on every device"); },
@@ -85,18 +101,16 @@ export function TeamActionsProvider({ team, children }: { team: Team | undefined
     if (kind === "resume") { resume.mutate(people); return; }
     setPending({ kind, people });
   };
-  const setAccess = (people: Person[], to: Access) => {
-    const moving = people.filter((p) => p.access !== to);
-    if (!moving.length) return;
-    if (to === "OWNER") setPending({ kind: "promote", people: moving });
-    else access.mutate({ people: moving, access: to });
+  const setApproval = (people: Person[], on: boolean) => {
+    const moving = people.filter((p) => p.access !== "OWNER" && p.needs_approval !== on);
+    if (moving.length) approval.mutate({ people: moving, on });
   };
-  const busy = access.isPending || suspend.isPending || resume.isPending || signOut.isPending;
+  const busy = approval.isPending || demote.isPending || suspend.isPending || resume.isPending || signOut.isPending;
   const k = pending?.kind;
   const people = pending?.people ?? [];
 
   return (
-    <TeamActionsContext.Provider value={{ ask, setAccess, busy }}>
+    <TeamActionsContext.Provider value={{ ask, setApproval, busy }}>
       {children}
       <InviteDialog open={k === "invite"} onClose={close} full={!!team?.seats && team.seats.used >= team.seats.limit}
         onDone={(r, h) => { close(); if (r.passwordSet) setHandover(h); else setLegacy(r); }} />
@@ -104,17 +118,13 @@ export function TeamActionsProvider({ team, children }: { team: Team | undefined
       <SuspendDialog people={k === "suspend" ? people : []} onClose={close} busy={suspend.isPending} onConfirm={(reason) => suspend.mutate({ people, reason })} />
       <DeleteDialog person={k === "delete" ? people[0] : null} onClose={close} onSuspendInstead={(p) => setPending({ kind: "suspend", people: [p] })} />
       <RenameDialog person={k === "rename" ? people[0] : null} onClose={close} />
-      <Dialog open={k === "promote"} onOpenChange={(o) => !o && close()} title={`Make ${who(people)} ${people.length === 1 ? "an owner" : "owners"}?`}
-        description="Owners run the account with you."
+      <RulesDialog person={k === "rules" ? people[0] : null} onClose={close} />
+      <Dialog open={k === "demote"} onOpenChange={(o) => !o && close()} title={`Make ${who(people)} a retailer?`}
+        description="They keep their sign-in and their orders, and from now on order through your account like your other retailers."
         footer={<><Button variant="ghost" onClick={close}>Back</Button>
-          <Button variant="primary" loading={access.isPending} onClick={() => access.mutate({ people, access: "OWNER" })}><Crown />Make owner</Button></>}>
-        <ul className="grid gap-2 text-[13.5px] text-fg">
-          {["Add people, set their passwords, suspend and delete them", "Place orders and arrange trucks, like a retailer", "Tell us about payments and record expenses, like accounts"].map((t) => (
-            <li key={t} className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-good" />{t}</li>
-          ))}
-        </ul>
-        <p className="mt-3 rounded-lg bg-surface-2 px-3 py-2 text-[12.5px] text-muted">
-          {team?.mainOwner ? "You stay the main owner: other owners can't suspend, delete or change you." : "The main owner stays out of every other owner's reach."}
+          <Button variant="primary" loading={demote.isPending} onClick={() => demote.mutate(people)}><UserRoundCheck />Make retailer</Button></>}>
+        <p className="rounded-lg bg-surface-2 px-3 py-2 text-[12.5px] text-muted">
+          They stop seeing your balance, invoices, payments and other retailers' orders, and their orders wait for your approval. They're signed out so the change takes effect.
         </p>
       </Dialog>
       <Dialog open={k === "signout"} onOpenChange={(o) => !o && close()} title={`Sign ${who(people)} out everywhere?`}
@@ -140,44 +150,90 @@ export function TeamActionsProvider({ team, children }: { team: Team | undefined
 /* ------------------------------------------------------------------ the dialogs */
 
 function InviteDialog({ open, full, onClose, onDone }: { open: boolean; full: boolean; onClose: () => void; onDone: (r: Added, h: Handover) => void }) {
-  const blank = { firstName: "", lastName: "", email: "", access: "BUYER" as Access, password: "" };
+  const blank = { firstName: "", lastName: "", email: "", password: "" };
   const [f, setF] = React.useState(blank);
+  const [rules, setRules] = React.useState<Rules>(rulesOf());
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  React.useEffect(() => { if (open) setF(blank); }, [open]);
-  const save = useAction(() => api<Added>(TEAM, { body: f }), {
-    invalidate: [TEAM],
+  React.useEffect(() => { if (open) { setF(blank); setRules(rulesOf()); } }, [open]);
+  const save = useAction(() => api<Added>(TEAM, { body: { ...f, access: "RETAILER", ...rulesBody(rules) } }), {
+    invalidate: INVALIDATE,
     onSuccess: (r) => onDone(r, { name: `${f.firstName.trim()} ${f.lastName.trim()}`, email: r.email, password: f.password, reset: false }),
   });
-  const ready = !full && !!f.firstName.trim() && !!f.lastName.trim() && f.email.includes("@") && passwordOk(f.password, f.email);
+  const ready = !full && !!f.firstName.trim() && !!f.lastName.trim() && f.email.includes("@") && passwordOk(f.password, f.email) && rulesOk(rules);
   const submit = () => { if (ready && !save.isPending) save.mutate(undefined); };
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()} title="Add someone from your business"
-      description="Set the password they'll sign in with. They choose their own the first time they sign in."
-      footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" disabled={!ready} loading={save.isPending} onClick={submit}><UserPlus />Add</Button></>}>
-      {full ? <p className="mb-3 rounded-lg bg-warn-soft px-3 py-2 text-[12.5px] text-warn">Your team is full. Delete someone to make room.</p> : null}
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()} title="Add a retailer"
+      description="A shop or builder who buys cement through your account. Set the password they'll sign in with; they choose their own the first time."
+      footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" disabled={!ready} loading={save.isPending} onClick={submit}><UserPlus />Add retailer</Button></>}>
+      {full ? <p className="mb-3 rounded-lg bg-warn-soft px-3 py-2 text-[12.5px] text-warn">You've reached the most retailers an account can have. Delete one to make room.</p> : null}
       <form className="grid gap-3 sm:grid-cols-2" autoComplete="off" onSubmit={(e) => { e.preventDefault(); submit(); }}>
         <Field label="First name"><Input autoFocus autoComplete="off" value={f.firstName} onChange={(e) => setF({ ...f, firstName: e.target.value })} /></Field>
         <Field label="Last name"><Input autoComplete="off" value={f.lastName} onChange={(e) => setF({ ...f, lastName: e.target.value })} /></Field>
         <Field label="Email" className="sm:col-span-2" hint="They sign in with this address."><Input type="email" autoComplete="off" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
         <div className="sm:col-span-2"><PasswordField value={f.password} onChange={(password) => setF({ ...f, password })} email={f.email} /></div>
-        <fieldset className="grid gap-1.5 sm:col-span-2">
-          <legend className="mb-1.5 text-[13px] font-medium text-fg">What they may do</legend>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {LEVELS.map((a) => {
-              const m = ACCESS[a];
-              const on = f.access === a;
-              return (
-                <label key={a} className={cn("flex cursor-pointer gap-2.5 rounded-xl border p-2.5 transition-colors", on ? "border-accent bg-accent-soft/60" : "border-border hover:border-border-strong")}>
-                  <input type="radio" name="access" value={a} checked={on} onChange={() => setF({ ...f, access: a })} className="sr-only" />
-                  <m.icon className={cn("mt-0.5 size-4 shrink-0", on ? "text-accent" : "text-faint")} />
-                  <span className="min-w-0"><span className="block text-[13px] font-semibold text-fg">{m.label}</span><span className="block text-[12px] leading-snug text-muted">{m.what}</span></span>
-                </label>
-              );
-            })}
-          </div>
-        </fieldset>
+        <div className="sm:col-span-2"><RulesFields value={rules} onChange={setRules} /></div>
         <button type="submit" hidden aria-hidden tabIndex={-1} />
       </form>
+    </Dialog>
+  );
+}
+
+/** Whether a retailer's orders wait for the owner, and how much they may order in a month. */
+export function RulesFields({ value, onChange, name }: { value: Rules; onChange: (r: Rules) => void; name?: string }) {
+  const who = name ? firstName(name) : "they";
+  const bad = value.unit !== "NONE" && value.amount.trim() !== "" && !rulesOk(value);
+  return (
+    <div className="grid gap-4">
+      <fieldset className="grid gap-1.5">
+        <legend className="mb-1.5 text-[13px] font-medium text-fg">When {who} {name ? "sends" : "send"} an order</legend>
+        <div className="grid gap-2 sm:grid-cols-2" role="radiogroup">
+          {[
+            { on: true, icon: CheckCheck, title: "I approve it first", text: "It waits for you. Golden Cement sees it once you approve. Recommended." },
+            { on: false, icon: Send, title: "Straight to Golden Cement", text: "It goes to the plant on your account without waiting for you." },
+          ].map((o) => {
+            const on = value.needsApproval === o.on;
+            return (
+              <label key={o.title} className={cn("flex cursor-pointer gap-2.5 rounded-xl border p-2.5 transition-colors", on ? "border-accent bg-accent-soft/60" : "border-border hover:border-border-strong")}>
+                <input type="radio" name="needsApproval" checked={on} onChange={() => onChange({ ...value, needsApproval: o.on })} className="sr-only" />
+                <o.icon className={cn("mt-0.5 size-4 shrink-0", on ? "text-accent" : "text-faint")} />
+                <span className="min-w-0"><span className="block text-[13px] font-semibold text-fg">{o.title}</span><span className="block text-[12px] leading-snug text-muted">{o.text}</span></span>
+              </label>
+            );
+          })}
+        </div>
+      </fieldset>
+      <div className="grid gap-2">
+        <p className="text-[13px] font-medium text-fg">Monthly limit</p>
+        <Segmented value={value.unit} onChange={(unit) => onChange({ ...value, unit })}
+          options={[{ value: "NONE", label: "No limit" }, { value: "TONNES", label: "Tonnes" }, { value: "GHS", label: "Cedis" }]} />
+        {value.unit === "NONE" ? (
+          <p className="text-[12px] text-muted">{name ? `${firstName(name)} can` : "They can"} order any amount. {value.needsApproval ? "You still approve each order." : ""}</p>
+        ) : (
+          <Field label={value.unit === "TONNES" ? "Tonnes a month" : "Cedis a month (including tax)"} error={bad ? "Enter an amount above zero, with at most two decimals." : undefined}
+            hint={`Counted from the 1st of each month. Orders that would go over are stopped${value.unit === "GHS" ? "; they never see the amount" : ""}.`}>
+            <Input inputMode="decimal" value={value.amount} placeholder={value.unit === "TONNES" ? "e.g. 60" : "e.g. 50000"} aria-invalid={bad}
+              onChange={(e) => onChange({ ...value, amount: e.target.value.replace(/[^\d.]/g, "") })} />
+          </Field>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** One retailer's ordering rules, from their card, menu or drawer. */
+function RulesDialog({ person, onClose }: { person: Person | null; onClose: () => void }) {
+  const [rules, setRules] = React.useState<Rules>(rulesOf());
+  React.useEffect(() => { if (person) setRules(rulesOf(person)); }, [person]);
+  const save = useAction(() => api(`${TEAM}/${person?.user_id}/rules`, { method: "PUT", body: rulesBody(rules) }), {
+    invalidate: INVALIDATE, success: () => `${person ? firstName(person.name) : "Their"}'s rules saved`, onSuccess: onClose,
+  });
+  const before = rulesOf(person);
+  const changed = rules.needsApproval !== before.needsApproval || rules.unit !== before.unit || (rules.unit !== "NONE" && Number(rules.amount) !== Number(before.amount));
+  return (
+    <Dialog open={!!person} onOpenChange={(o) => !o && onClose()} title={`Ordering rules for ${person?.name ?? ""}`}
+      description="Changes apply to their next order. Orders already waiting for you stay waiting."
+      footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" disabled={!changed || !rulesOk(rules)} loading={save.isPending} onClick={() => save.mutate(undefined)}><Store />Save rules</Button></>}>
+      <RulesFields value={rules} onChange={setRules} name={person?.name} />
     </Dialog>
   );
 }
@@ -303,24 +359,3 @@ function HandoverDialog({ handover, onClose }: { handover: Handover | null; onCl
     </Dialog>
   );
 }
-
-/** Pick a level for one or more people: a menu of the four, each with what it allows. */
-export function AccessChoices({ value, onPick, className }: { value?: Access; onPick: (a: Access) => void; className?: string }) {
-  return (
-    <div className={cn("grid gap-1.5", className)} role="radiogroup" aria-label="What they may do">
-      {LEVELS.map((a) => {
-        const m = ACCESS[a];
-        const on = value === a;
-        return (
-          <button key={a} type="button" role="radio" aria-checked={on} onClick={() => onPick(a)}
-            className={cn("flex items-start gap-2.5 rounded-xl border p-2.5 text-left transition-colors", on ? "border-accent bg-accent-soft/60" : "border-border hover:border-border-strong hover:bg-surface-2")}>
-            <m.icon className={cn("mt-0.5 size-4 shrink-0", on ? "text-accent" : "text-faint")} />
-            <span className="min-w-0 flex-1"><span className="block text-[13px] font-semibold text-fg">{m.label}</span><span className="block text-[12px] leading-snug text-muted">{m.what}</span></span>
-            {on ? <Check className="mt-0.5 size-4 text-accent" /> : null}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-

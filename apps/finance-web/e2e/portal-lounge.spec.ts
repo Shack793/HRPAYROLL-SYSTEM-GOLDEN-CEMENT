@@ -6,7 +6,7 @@ async function login(page: Page) {
   await page.locator('#username').fill('portal');
   await page.locator('#password').fill(process.env.E2E_PASSWORD ?? 'Cement@2026!');
   await page.locator('#kc-login').click();
-  // Owners open the Business lounge; team members open their Team dashboard. Both start with the dashboard hero.
+  // Owners open the Business lounge; retailers open their own home. Both start with the dashboard hero.
   await expect(page.locator('.overview-hero')).toBeVisible();
 }
 async function preference(page:Page,key:string,value:unknown) {
@@ -117,11 +117,6 @@ test('viewer sees no ordering actions and reduced motion is honored',async({page
   await page.route('**/api/bff/api/v1/portal/home',async route=>{
     const response=await route.fetch();const home=await response.json();
     await route.fulfill({response,json:{...home,access:'VIEWER'}});
-  });
-  // A viewer opens the team dashboard, which reads its own access.
-  await page.route('**/api/bff/api/v1/portal/team/orders/dashboard',async route=>{
-    const response=await route.fetch();const dashboard=await response.json();
-    await route.fulfill({response,json:{...dashboard,access:'VIEWER'}});
   });
   await login(page);
   await expect(page.getByRole('link',{name:'Place an order',exact:true})).toHaveCount(0);

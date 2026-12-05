@@ -47,7 +47,7 @@ class StaffRoleGrantHandler implements ApprovalHandler {
             throw new BusinessRuleException("PERSON_SUSPENDED", p.username() + " is suspended. Reactivate the account first, or reject the request.");
         }
         Set<String> current = directory.rolesOf(id);
-        if (current.stream().anyMatch(Roles::isDistributor)) {
+        if (current.stream().anyMatch(Roles::isPortal)) {
             throw new BusinessRuleException("CUSTOMER_ONLY", "A distributor login can't hold staff roles.");
         }
         directory.grant(id, roles);

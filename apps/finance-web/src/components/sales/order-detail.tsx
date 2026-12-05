@@ -5,15 +5,16 @@ import {
 } from "@pms/ui";
 import {
   ArrowLeft, Ban, CalendarClock, CheckCheck, CircleAlert, Copy, FileText, HandCoins, MessageSquareWarning, PackageCheck, Pencil, RefreshCw, Send,
-  ShieldQuestion, Truck, Undo2, X, Factory,
+  ShieldQuestion, Truck, Undo2, X, Factory, Clock3, Store,
 } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
 import { MiniTable, Section, today } from "@/components/toolbar";
 import { api, useAction, useApi } from "@/lib/api";
-import { useCan } from "@/lib/me";
+import { useCan, useRetailer } from "@/lib/me";
+import { ReviewActions } from "@/components/portal/retailers/review";
 import {
-  type Decision, EVENT_LABEL, longDay, type OrderDetail as Detail, PAYMENT_LABEL, qty, shortDay, SLIP_META, type SlipView, type Truck as TruckRow, truckCount,
+  type Decision, EVENT_LABEL, longDay, type OrderDetail as Detail, PAYMENT_LABEL, priced, qty, shortDay, SLIP_META, type SlipView, type Truck as TruckRow, truckCount,
 } from "@/lib/sales";
 import { Checks, OrderBadge, Progress, SlipBadge } from "./bits";
 import { OrderJourney, SaveOrder } from "@/components/portal/widgets";
@@ -27,7 +28,8 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
   const base = mode === "portal" ? "/api/v1/portal" : "/api/v1/sales";
   const q = useApi<Detail>(`${base}/orders/${id}`, undefined, { refetchInterval: 30_000 });
   const canOrder = useCan();
-  const portalHome = useApi<{access:string}>(mode === "portal" ? "/api/v1/portal/home" : null);
+  const portalHome = useApi<{access:string; needsApproval?: boolean}>(mode === "portal" ? "/api/v1/portal/home" : null);
+  const retailer = useRetailer() && mode === "portal";
   const portalMayOrder = ["OWNER","BUYER"].includes(portalHome.data?.access ?? "");
   const [receivedReview, setReceivedReview] = React.useState(false);
   const [dialog, setDialog] = React.useState<null | "approve" | "return" | "reject" | "cancel" | "reschedule" | "trucks" | "claim" | "pay" | "override" | "send" | "loaded">(null);
@@ -45,16 +47,20 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
   const openSlips = slips.filter((s) => s.status !== "CANCELLED");
   const editHref = portal ? `/portal/order?edit=${o.id}` : `/sales/orders/new?edit=${o.id}`;
   const againHref = portal ? `/portal/order?from=${o.id}` : `/sales/orders/new?from=${o.id}`;
+  // Retailers see prices only when their distributor shows them (the API leaves them out otherwise).
+  const showMoney = !portal || priced(o);
+  const toDistributor = retailer && portalHome.data?.needsApproval !== false;
 
   return (
     <div className="grid gap-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <Link href={backHref} className="mb-2 inline-flex items-center gap-1.5 text-[12.5px] font-medium text-muted hover:text-fg"><ArrowLeft className="size-3.5" />{backHref === "/portal/team/dashboard" ? "Dashboard" : backHref === "/portal/team/orders" ? "Team Orders" : "Orders"}</Link>
+          <Link href={backHref} className="mb-2 inline-flex items-center gap-1.5 text-[12.5px] font-medium text-muted hover:text-fg"><ArrowLeft className="size-3.5" />{backHref === "/portal/team/dashboard" ? "Dashboard" : backHref === "/portal/team/orders" ? "Retailer orders" : "Orders"}</Link>
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="font-mono text-[24px] font-semibold tracking-tight text-ink">{o.orderNo}</h1>
-            <OrderBadge status={o.status} portal={portal} />
+            <OrderBadge status={o.status} review={o.reviewStatus} portal={portal} />
             {o.channel === "OFFICER" ? <Badge tone="neutral" dot={false}>Taken by {o.createdName}</Badge> : null}
+            {portal && !retailer && o.reviewStatus ? <Badge tone="accent" dot={false}>Retailer · {o.createdName}</Badge> : null}
           </div>
           <p className="mt-1 text-[13.5px] text-muted">
             {!portal ? <><Link href={`/sales/distributors/${o.customerId}`} className="font-medium text-fg hover:text-accent">{o.customerName}</Link> · </> : null}
@@ -64,12 +70,12 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {portal && portalMayOrder ? <SaveOrder orderId={o.id} /> : null}
-          <a href={`/api/bff${base}/orders/${o.id}/pdf`} target="_blank" rel="noopener" className="inline-flex h-9 items-center gap-2 rounded-lg border border-border-strong bg-surface px-3.5 text-sm font-medium text-fg hover:bg-surface-3"><FileText className="size-4" />{o.status === "DRAFT" ? "Order PDF" : "Pro-forma invoice"}</a>
+          {showMoney ? <a href={`/api/bff${base}/orders/${o.id}/pdf`} target="_blank" rel="noopener" className="inline-flex h-9 items-center gap-2 rounded-lg border border-border-strong bg-surface px-3.5 text-sm font-medium text-fg hover:bg-surface-3"><FileText className="size-4" />{o.status === "DRAFT" ? "Order PDF" : "Pro-forma invoice"}</a> : null}
           {["DELIVERED", "CLOSED", "DISPATCHED"].includes(o.status) && ((portal && portalMayOrder) || (!portal && canOrder("SALES_ORDERS"))) ? <Button asChild><Link href={againHref}><Copy />Order again</Link></Button> : null}
           {can.reschedule ? <Button variant="ghost" onClick={() => setDialog("reschedule")}><CalendarClock />Move day</Button> : null}
           {can.edit ? <Button asChild><Link href={editHref}><Pencil />Change</Link></Button> : null}
           {can.cancel ? <Button variant="ghost" onClick={() => setDialog("cancel")}><Ban />Cancel</Button> : null}
-          {can.submit ? <Button variant="primary" loading={act.isPending} onClick={() => act.mutate({ path: "submit", ok: "Sent for approval" })}><Send />Send for approval</Button> : null}
+          {can.submit ? <Button variant="primary" loading={act.isPending} onClick={() => act.mutate({ path: "submit", ok: toDistributor ? `Sent to ${o.customerName} for approval` : "Sent for approval" })}><Send />{toDistributor ? `Send to ${o.customerName}` : "Send for approval"}</Button> : null}
           {can.sendForLoading ? <Button variant="primary" onClick={() => setDialog("send")}><Factory />Send for loading</Button> : null}
           {can.markLoaded ? <Button variant="primary" onClick={() => setDialog("loaded")}><PackageCheck />Mark as loaded</Button> : null}
           {can.approve ? (
@@ -86,11 +92,11 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
       {!portal ? <Card className="p-5"><Progress status={o.status} /></Card> : null}
 
       {portal && can.payNotice && o.status !== "CREDIT_HOLD" ? <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-accent/20 bg-accent/5 p-4"><div><p className="font-semibold">Your pro-forma invoice is ready</p><p className="text-sm text-muted">Paid already? Send the transaction reference for cashier verification.</p></div><Button variant="primary" onClick={()=>setDialog("pay")}><HandCoins />I've paid</Button></div> : null}
-      <Banners detail={q.data} portal={portal} onPay={() => setDialog("pay")} onRecheck={() => act.mutate({ path: "recheck", ok: "Checked again" })}
+      <Banners detail={q.data} portal={portal} retailer={retailer} onPay={() => setDialog("pay")} onRecheck={() => act.mutate({ path: "recheck", ok: "Checked again" })}
         onReceived={() => setReceivedReview(true)} onOverride={() => setDialog("override")}
         onTrucks={() => setDialog("trucks")} onClaim={() => setDialog("claim")} onSend={() => setDialog("send")} onLoaded={() => setDialog("loaded")} busy={act.isPending} />
 
-      {portal ? <OrderJourney status={o.status} events={events} /> : null}
+      {portal ? <OrderJourney status={o.status} events={events} review={o.reviewStatus} /> : null}
       {o.pickupDeadline ? <div className="mb-5 rounded-xl border border-warn/25 bg-warn-soft p-4 text-sm text-warn"><strong>{o.pickupExpiredAt ? "Collection window expired" : "Collect within 48 hours of full payment"}</strong><p className="mt-1">Pickup deadline: {dateTime(o.pickupDeadline)}. Uncollected quantities will be cancelled; unused funds remain account credit for another order.</p></div> : null}
       {portal && can.confirmReceipt ? <div className="portal-panel mb-6 flex flex-wrap items-center justify-between gap-4"><div><p className="text-lg font-semibold text-ink">Has your delivery arrived?</p><p className="mt-1 text-xs text-muted">Confirm receipt or tell us about missing or damaged bags.</p></div><div className="flex flex-wrap gap-2"><Button variant="primary" loading={act.isPending} onClick={() => setReceivedReview(true)}><PackageCheck />Confirm receipt</Button>{can.claim ? <Button onClick={() => setDialog('claim')}>Report an issue</Button> : null}</div></div> : null}
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
@@ -99,10 +105,12 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
             <MiniTable rows={lines} cols={[
               { h: "Product", c: (l) => <div><p className="font-medium">{l.description}</p>{l.kind === "PRODUCT" && l.perTruck ? <p className="text-[11.5px] text-faint">{truckCount(Math.ceil(toNumber(l.quantity) / toNumber(l.perTruck)))}</p> : null}</div> },
               { h: "Quantity", right: true, c: (l) => l.kind === "DELIVERY" ? qty(l.quantity, "TONNE") : qty(l.quantity, l.uom) },
-              { h: "Price", right: true, c: (l) => <span>{money(l.unitPrice)}<span className="text-faint"> /{l.uom === "BAG" ? "bag" : "t"}</span></span> },
-              { h: "Amount", right: true, c: (l) => money(l.net) },
-            ]} foot={["Total with VAT and levies", "", money(o.tax) + " tax", money(o.total)]} />
-            {o.priceValidUntil && ["DRAFT", "SUBMITTED", "RETURNED"].includes(o.status) ? <p className="text-[12px] text-faint">Prices held until {date(o.priceValidUntil)}.</p> : null}
+              ...(showMoney ? [
+                { h: "Price", right: true, c: (l: Detail["lines"][number]) => <span>{money(l.unitPrice)}<span className="text-faint"> /{l.uom === "BAG" ? "bag" : "t"}</span></span> },
+                { h: "Amount", right: true, c: (l: Detail["lines"][number]) => money(l.net) },
+              ] : [{ h: "Weight", right: true, c: (l: Detail["lines"][number]) => l.kind === "PRODUCT" ? `${toNumber(l.tonnes).toLocaleString("en-GH")} t` : "" }]),
+            ]} foot={showMoney ? ["Total with VAT and levies", "", money(o.tax) + " tax", money(o.total)] : undefined} />
+            {showMoney && o.priceValidUntil && ["DRAFT", "SUBMITTED", "RETURNED"].includes(o.status) ? <p className="text-[12px] text-faint">Prices held until {date(o.priceValidUntil)}.</p> : null}
           </Section>
 
           <Section title={`Trucks · ${openSlips.length || o.trucks}`} actions={can.assignTrucks ? <Button size="sm" onClick={() => setDialog("trucks")}><Truck />Add trucks and drivers</Button> : null}>
@@ -160,15 +168,17 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
           ) : null}
           <Card className="p-5">
             <dl className="grid gap-3.5 text-[13px]">
-              <Fact k="Total">{<span className="text-[18px] font-semibold tabular text-ink">{money(o.total)}</span>}</Fact>
+              {showMoney ? <Fact k="Total">{<span className="text-[18px] font-semibold tabular text-ink">{money(o.total)}</span>}</Fact> : null}
               <Fact k="Load">{toNumber(o.tonnes).toLocaleString("en-GH")} t · {truckCount(o.trucks)}</Fact>
               <Fact k={o.collection === "DELIVERY" ? "Deliver to" : "Collect from"}>{o.collection === "DELIVERY" ? <>{o.siteName}<span className="block text-[12px] text-muted">{o.siteAddress}</span></> : "Golden Cement plant, Tsopoli"}</Fact>
               {o.loadingPoint ? <Fact k="Loading point">{o.loadingPoint}</Fact> : null}
-              <Fact k="Payment">{PAYMENT_LABEL[o.paymentMethod] ?? o.paymentMethod}</Fact>
+              {retailer ? <Fact k="Paid by">{o.customerName}</Fact> : <Fact k="Payment">{PAYMENT_LABEL[o.paymentMethod] ?? o.paymentMethod}</Fact>}
               {!portal && o.officerName ? <Fact k="Sales officer">{o.officerName}</Fact> : null}
               {o.notes ? <Fact k="Notes">{o.notes}</Fact> : null}
               {o.decisionNote ? <Fact k={o.status === "RETURNED" ? "What to change" : "Sales manager's note"}>{o.decisionNote}</Fact> : null}
-              {products.length && delivery ? <Fact k="Delivery charge">{money(delivery.net)}</Fact> : null}
+              {showMoney && products.length && delivery ? <Fact k="Delivery charge">{money(delivery.net)}</Fact> : null}
+              {portal && o.reviewStatus === "APPROVED" ? <Fact k="Approved by">{o.reviewedName}{o.reviewedAt ? <span className="block text-[12px] text-muted">{relative(o.reviewedAt)}</span> : null}</Fact> : null}
+              {portal && o.reviewStatus && !retailer ? <Fact k="Ordered by">{o.createdName}<span className="block text-[12px] text-muted">One of your retailers</span></Fact> : null}
             </dl>
           </Card>
           {notices.length ? (
@@ -233,8 +243,8 @@ function Fact({ k, children }: { k: string; children: React.ReactNode }) {
 }
 
 /** The one thing that needs doing now, in plain words. */
-function Banners({ detail, portal, onPay, onRecheck, onReceived, onOverride, onTrucks, onClaim, onSend, onLoaded, busy }: {
-  detail: Detail; portal: boolean; onPay: () => void; onRecheck: () => void; onReceived: () => void; onOverride: () => void; onTrucks: () => void;
+function Banners({ detail, portal, retailer = false, onPay, onRecheck, onReceived, onOverride, onTrucks, onClaim, onSend, onLoaded, busy }: {
+  detail: Detail; portal: boolean; retailer?: boolean; onPay: () => void; onRecheck: () => void; onReceived: () => void; onOverride: () => void; onTrucks: () => void;
   onClaim: () => void; onSend: () => void; onLoaded: () => void; busy: boolean;
 }) {
   const { order: o, can, slips } = detail;
@@ -249,7 +259,24 @@ function Banners({ detail, portal, onPay, onRecheck, onReceived, onOverride, onT
     </div>
   );
   const out: React.ReactNode[] = [];
-  if (o.status === "CREDIT_HOLD") {
+  // A retailer's order and its distributor's answer.
+  if (portal && o.reviewStatus === "PENDING" && ["DRAFT", "RETURNED"].includes(o.status)) {
+    out.push(retailer
+      ? box("warn", <Clock3 />, `Waiting for ${o.customerName}`,
+        <>Sent {relative(o.reviewRequestedAt ?? o.updatedAt)}. They approve it before Golden Cement sees it. You can still change it.</>)
+      : box("warn", <Store />, `${o.createdName} is waiting for your approval`,
+        <>Approve it and it goes to Golden Cement as your order. Decline it with a reason and it goes back to {o.createdName.split(" ")[0]}.</>,
+        <ReviewActions order={o} />));
+  }
+  if (portal && o.reviewStatus === "DECLINED" && o.status === "DRAFT") {
+    out.push(retailer
+      ? box("bad", <Undo2 />, `Declined by ${o.reviewedName ?? o.customerName}`, o.reviewNote ? <>“{o.reviewNote}”. Change it and send it again, or cancel it.</> : "Change it and send it again, or cancel it.",
+        can.edit ? <Button size="sm" variant="primary" asChild><Link href={`/portal/order?edit=${o.id}`}><Pencil />Change and send again</Link></Button> : null)
+      : box("bad", <Undo2 />, "You declined this order", o.reviewNote ? <>“{o.reviewNote}”. {o.createdName.split(" ")[0]} can change it and send it again.</> : `${o.createdName.split(" ")[0]} can change it and send it again.`));
+  }
+  if (o.status === "CREDIT_HOLD" && retailer) {
+    out.push(box("warn", <HandCoins />, `Approved: waiting for ${o.customerName}`, `Golden Cement loads it once ${o.customerName}'s account covers it. Nothing for you to do.`));
+  } else if (o.status === "CREDIT_HOLD") {
     out.push(box("bad", <HandCoins />, portal ? "Approved: payment needed before loading" : "Approved, waiting for payment or credit",
       <>{o.creditMessage}{portal ? " As soon as the money arrives we confirm the order and send your loading slips." : ""}</>,
       <>
@@ -262,7 +289,9 @@ function Banners({ detail, portal, onPay, onRecheck, onReceived, onOverride, onT
     out.push(box("violet", <Undo2 />, portal ? "Please change this order" : "Returned to the distributor", o.decisionNote ?? "", can.edit ? <Button size="sm" variant="primary" asChild><Link href={portal ? `/portal/order?edit=${o.id}` : `/sales/orders/new?edit=${o.id}`}><Pencil />Change and send again</Link></Button> : null));
   }
   if (o.status === "SUBMITTED" && portal) {
-    out.push(box("accent", <Send />, "With our sales manager", "We'll tell you by email as soon as it's approved. You can still change it."));
+    out.push(box("accent", <Send />, "With our sales manager", retailer
+      ? `${o.reviewedName ? `${o.reviewedName} approved it. ` : ""}Golden Cement's sales team confirms it next.${can.edit ? " You can still change it." : ""}`
+      : "We'll tell you by email as soon as it's approved. You can still change it."));
   }
   if (unassigned && can.assignTrucks) {
     out.push(box("accent", <Truck />, `Add ${unassigned === 1 ? "the truck" : `${unassigned} trucks`} and driver${unassigned === 1 ? "" : "s"}`,

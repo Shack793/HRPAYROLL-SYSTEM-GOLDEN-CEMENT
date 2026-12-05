@@ -7,7 +7,7 @@ import type * as React from "react";
 
 export type NavItem = {
   href: string; label: string; icon: React.ReactNode;
-  badge?: "approvals" | "unbilled" | "bank" | "orders" | "held" | "claims" | "applications" | "notices" | "needs";
+  badge?: "approvals" | "unbilled" | "bank" | "orders" | "held" | "claims" | "applications" | "notices" | "needs" | "retailerOrders";
   /** Shown in the menu only to people with one of these permissions (the page itself may admit more). */
   menuFor?: string[];
   /** Hidden from the menu for people with one of these permissions. */

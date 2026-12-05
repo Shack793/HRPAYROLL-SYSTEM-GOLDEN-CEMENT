@@ -81,22 +81,26 @@ public class PortalExperience {
         return jdbc.sql("""
             SELECT 'event-' || e.id AS id, e.order_id, o.order_no, e.kind, e.at, e.note, e.actor_name
             FROM sales.order_events e JOIN sales.orders o ON o.id = e.order_id
-            WHERE o.customer_id = :c AND e.kind <> 'CHANGED' AND (o.status <> 'DRAFT' OR o.created_by = :u)
+            WHERE o.customer_id = :c AND e.kind <> 'CHANGED'
+              AND (o.created_by = :u OR (:owner AND (o.status <> 'DRAFT' OR o.review_status IS NOT NULL)))
             ORDER BY e.at DESC, e.id DESC LIMIT 60
-            """).param("c", access.portalCustomer()).param("u", access.user().id()).query().listOfRows();
+            """).param("c", access.portalCustomer()).param("u", access.user().id()).param("owner", !access.isRetailer())
+                .query().listOfRows();
     }
 
     @Transactional(readOnly = true)
     public List<Sales.SlipView> trucks() {
         return jdbc.sql(LoadingService.SLIP_SELECT + """
-            WHERE o.customer_id = :c AND l.status <> 'CANCELLED'
+            WHERE o.customer_id = :c AND l.status <> 'CANCELLED' AND (NOT :retailer OR o.created_by = :u)
               AND (o.status IN ('CONFIRMED','LOADING','DISPATCHED') OR o.delivered_at >= now() - interval '3 days')
             ORDER BY coalesce(l.dispatched_at, l.weighed_in_at, l.created_at) DESC LIMIT 40
-            """).param("c", access.portalCustomer()).query(Sales.SlipView.class).list();
+            """).param("c", access.portalCustomer()).param("retailer", access.isRetailer()).param("u", access.user().id())
+                .query(Sales.SlipView.class).list();
     }
 
     @Transactional(readOnly = true)
     public Map<String, Object> insights() {
+        access.requireOwner("see the account's insights");
         UUID c = access.portalCustomer();
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("products", jdbc.sql("""
@@ -112,6 +116,7 @@ public class PortalExperience {
 
     @Transactional(readOnly = true)
     public List<Sales.OrderView> productOrders(String sku) {
+        access.requireOwner("see the account's insights");
         return jdbc.sql(OrderService.SELECT + """
             WHERE o.customer_id = :c AND o.status IN ('CONFIRMED','LOADING','DISPATCHED','DELIVERED','CLOSED')
               AND coalesce(o.scheduled_date, o.requested_date) >= date_trunc('month', CURRENT_DATE) - interval '5 months'

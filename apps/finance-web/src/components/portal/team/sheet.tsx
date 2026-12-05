@@ -1,30 +1,30 @@
 "use client";
 
 import { Badge, Button, cn, compactMoney, dateTime, money, relative, Sheet, Skeleton, toNumber } from "@pms/ui";
-import { ArrowRight, Crown, History, KeyRound, LogOut, Mail, PauseCircle, Pencil, PlayCircle, ReceiptText, ShieldCheck, Trash2, UserPlus } from "lucide-react";
+import { ArrowRight, CheckCheck, Crown, Gauge, History, KeyRound, LogOut, Mail, PauseCircle, Pencil, PlayCircle, ReceiptText, Send, ShieldCheck, SlidersHorizontal, Trash2, UserPlus, UserRoundCheck } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
 import { OrderBadge } from "@/components/sales/bits";
 import { useApi } from "@/lib/api";
 import type { OrderStatus } from "@/lib/sales";
-import { AccessChoices, useTeamActions } from "./actions";
-import { Avatar, Chips, PersonMenu, Presence } from "./members";
-import { ACCESS, changeable, firstName, type Access, type Detail, type Person, type Team } from "./model";
+import { useTeamActions } from "./actions";
+import { Avatar, Chips, LimitMeter, PersonMenu, Presence } from "./members";
+import { ACCESS, changeable, firstName, limitLabel, trimNumber, type Access, type Detail, type Team } from "./model";
 
 const NOTICE: Record<string, { label: string; tone: "warn" | "good" | "bad" }> = {
   NEW: { label: "Being checked", tone: "warn" }, CONFIRMED: { label: "Confirmed", tone: "good" }, NOT_FOUND: { label: "Not found", tone: "bad" },
 };
 
-/** One person, opened from their card: what they may do, their last 30 days, and everything changed about them. */
+/** One retailer, opened from their card: their ordering rules, this month, their orders, and everything changed about them. */
 export function MemberSheet({ team, id, onClose }: { team: Team; id: string | null; onClose: () => void }) {
   const fromList = team.people.find((p) => p.user_id === id) ?? null;
   const detail = useApi<Detail>(id ? `/api/v1/portal/team/${id}` : null);
   const p = detail.data?.person ?? fromList;
-  const { ask, setAccess } = useTeamActions();
+  const { ask } = useTeamActions();
   const can = !!p && changeable(team, p);
   return (
     <Sheet open={!!id} onOpenChange={(o) => !o && onClose()} width="max-w-xl"
-      title={p?.name ?? "Team member"} subtitle={p ? <span className="flex items-center gap-1.5"><Mail className="size-3.5" />{p.email}</span> : null}
+      title={p?.name ?? "Retailer"} subtitle={p ? <span className="flex items-center gap-1.5"><Mail className="size-3.5" />{p.email}</span> : null}
       actions={p ? <PersonMenu team={team} p={p} /> : null}>
       {!p ? <Skeleton className="h-60" /> : (
         <div className="grid gap-6">
@@ -50,30 +50,50 @@ export function MemberSheet({ team, id, onClose }: { team: Team; id: string | nu
               action={can ? <Button size="sm" variant="primary" onClick={() => ask("password", [p])}><KeyRound />New password</Button> : null} />
           ) : null}
 
-          <section>
-            <h3 className="mb-2 text-[13px] font-semibold text-ink">What they may do</h3>
-            {can ? <AccessChoices value={p.access} onPick={(a: Access) => setAccess([p], a)} /> : (
-              <div className="flex items-start gap-2.5 rounded-xl border border-border p-3">
-                {React.createElement(ACCESS[p.access].icon, { className: "mt-0.5 size-4 text-accent" })}
-                <div><p className="text-[13px] font-semibold text-fg">{ACCESS[p.access].label}</p><p className="text-[12.5px] text-muted">{ACCESS[p.access].what}</p>
-                  {p.primary_owner && p.user_id !== team.me ? <p className="mt-1.5 text-[12px] text-faint">The main owner can only be changed by Golden Cement's sales team.</p> : null}</div>
+          {p.access === "OWNER" ? (
+            <section className="flex items-start gap-2.5 rounded-xl border border-border p-3">
+              <Crown className="mt-0.5 size-4 text-violet" />
+              <div className="min-w-0 flex-1">
+                <p className="text-[13px] font-semibold text-fg">Owner</p>
+                <p className="text-[12.5px] text-muted">Runs the account with you: money, invoices, payments and retailers.</p>
+                {p.primary_owner && p.user_id !== team.me ? <p className="mt-1.5 text-[12px] text-faint">The main owner can only be changed by Golden Cement's sales team.</p> : null}
               </div>
-            )}
-          </section>
+              {can ? <Button size="sm" onClick={() => ask("demote", [p])}><UserRoundCheck />Make retailer</Button> : null}
+            </section>
+          ) : (
+            <section>
+              <div className="mb-2 flex items-center justify-between">
+                <h3 className="text-[13px] font-semibold text-ink">Ordering rules</h3>
+                {can ? <Button size="sm" variant="ghost" onClick={() => ask("rules", [p])}><SlidersHorizontal />Change</Button> : null}
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <div className="flex items-start gap-2.5 rounded-xl border border-border p-3">
+                  {p.needs_approval ? <CheckCheck className="mt-0.5 size-4 shrink-0 text-accent" /> : <Send className="mt-0.5 size-4 shrink-0 text-faint" />}
+                  <div className="min-w-0"><p className="text-[13px] font-semibold text-fg">{p.needs_approval ? "You approve each order" : "Straight to Golden Cement"}</p>
+                    <p className="text-[12px] text-muted">{p.needs_approval ? "Golden Cement sees it once you approve." : "Their orders don't wait for you."}</p></div>
+                </div>
+                <div className="flex items-start gap-2.5 rounded-xl border border-border p-3">
+                  <Gauge className="mt-0.5 size-4 shrink-0 text-faint" />
+                  <div className="min-w-0 flex-1"><p className="text-[13px] font-semibold text-fg">{limitLabel(p, (v) => compactMoney(v)) ?? "No monthly limit"}</p>
+                    {p.monthly_limit != null ? <LimitMeter p={p} className="mt-1.5" /> : <p className="text-[12px] text-muted">They can order any amount.</p>}</div>
+                </div>
+              </div>
+            </section>
+          )}
 
           <section>
-            <h3 className="mb-2 text-[13px] font-semibold text-ink">Last 30 days</h3>
+            <h3 className="mb-2 text-[13px] font-semibold text-ink">This month</h3>
             <dl className="grid grid-cols-3 gap-2">
-              <Tile label="Orders placed" value={String(p.orders_30d)} sub={`${p.orders_total} in all`} />
-              <Tile label="Order value" value={toNumber(p.value_30d) ? compactMoney(p.value_30d) : "—"} sub={toNumber(p.value_30d) ? money(p.value_30d) : "No orders"} />
-              <Tile label="Payments told" value={String(p.notices_30d)} sub={p.last_notice_at ? `last ${relative(p.last_notice_at)}` : "None yet"} />
+              <Tile label="Orders" value={String(p.orders_month)} sub={p.pending ? `${p.pending} waiting for you` : `${p.orders_total} in all`} />
+              <Tile label="Tonnes" value={toNumber(p.tonnes_month) ? `${trimNumber(p.tonnes_month)} t` : "—"} sub="sent or approved" />
+              <Tile label="Value" value={toNumber(p.value_month) ? compactMoney(p.value_month) : "—"} sub={toNumber(p.value_month) ? money(p.value_month) : "No orders yet"} />
             </dl>
           </section>
 
           <section>
             <div className="mb-2 flex items-center justify-between">
               <h3 className="text-[13px] font-semibold text-ink">Their orders</h3>
-              {p.orders_total ? <Link href={`/portal/team/orders?creator=${p.user_id}`} className="text-[12.5px] font-semibold text-accent hover:underline">All their orders →</Link> : null}
+              {p.orders_total || p.pending ? <Link href={`/portal/team/orders?creator=${p.user_id}`} className="text-[12.5px] font-semibold text-accent hover:underline">All their orders →</Link> : null}
             </div>
             {!detail.data ? <Skeleton className="h-24" /> : !detail.data.orders.length ? <Empty text={`${firstName(p.name)} hasn't placed an order yet.`} /> : (
               <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border">
@@ -81,8 +101,9 @@ export function MemberSheet({ team, id, onClose }: { team: Team; id: string | nu
                   <li key={o.id}>
                     <Link href={`/portal/orders/${o.id}`} className="flex items-center gap-3 px-3 py-2.5 text-[13px] hover:bg-surface-2">
                       <span className="font-mono text-[12.5px] text-fg">{o.order_no}</span>
-                      <OrderBadge status={o.status as OrderStatus} portal />
-                      <span className="ml-auto font-medium tabular text-fg">{money(o.total)}</span>
+                      <OrderBadge status={o.status as OrderStatus} review={o.review_status} portal />
+                      <span className="ml-auto text-[12.5px] tabular text-muted">{trimNumber(o.tonnes)} t</span>
+                      <span className="font-medium tabular text-fg">{money(o.total)}</span>
                       <span className="hidden w-20 text-right text-[12px] text-faint sm:block">{relative(o.created_at)}</span>
                       <ArrowRight className="size-3.5 text-faint" />
                     </Link>
@@ -149,9 +170,11 @@ export function MemberSheet({ team, id, onClose }: { team: Team; id: string | nu
 function describe(h: Detail["history"][number]): { text: string; icon: React.ReactNode; tone?: string } {
   const label = (a: string | null) => (a && ACCESS[a as Access]?.label) ?? a ?? "";
   switch (h.action) {
-    case "sales.team_invited": return { text: `Added as ${label(h.after_access)}`, icon: <UserPlus />, tone: "text-good" };
+    case "sales.team_invited": return { text: `Added as ${label(h.after_access)}${h.needs_approval === "false" ? ", ordering straight to Golden Cement" : ""}${rulesLimit(h)}`, icon: <UserPlus />, tone: "text-good" };
+    case "sales.team_rules": return { text: `Rules changed: ${h.needs_approval === "true" ? "you approve each order" : "orders go straight to Golden Cement"}${rulesLimit(h) || ", no monthly limit"}`, icon: <SlidersHorizontal /> };
     case "sales.team_access": return h.after_access === "OWNER"
       ? { text: `Made an owner (was ${label(h.before_access)})`, icon: <Crown />, tone: "text-violet" }
+      : h.after_access === "BUYER" && h.before_access === "OWNER" ? { text: "Made a retailer (was an owner)", icon: <UserRoundCheck /> }
       : { text: `Access changed from ${label(h.before_access)} to ${label(h.after_access)}`, icon: <ShieldCheck /> };
     case "sales.team_suspended": case "sales.team_removed": return { text: "Suspended", icon: <PauseCircle />, tone: "text-warn" };
     case "sales.team_resumed": case "sales.team_restored": return { text: "Resumed", icon: <PlayCircle />, tone: "text-good" };
@@ -160,6 +183,11 @@ function describe(h: Detail["history"][number]): { text: string; icon: React.Rea
     case "sales.team_renamed": return { text: `Name changed to ${h.name ?? "—"}`, icon: <Pencil /> };
     default: return { text: h.action.replace("sales.team_", "").replace(/_/g, " "), icon: <History /> };
   }
+}
+
+function rulesLimit(h: Detail["history"][number]) {
+  if (!h.monthly_limit || !h.limit_unit) return "";
+  return h.limit_unit === "GHS" ? `, limit ${compactMoney(h.monthly_limit)} a month` : `, limit ${trimNumber(h.monthly_limit)} t a month`;
 }
 
 function Tile({ label, value, sub }: { label: string; value: string; sub: string }) {

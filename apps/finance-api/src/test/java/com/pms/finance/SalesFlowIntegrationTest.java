@@ -108,7 +108,8 @@ class SalesFlowIntegrationTest {
         assertThat(as(viewer,()->teamOrders.orders("ALL",null,null,0,12)).items()).extracting(Sales.OrderView::id).doesNotContain(draft.id());
         assertThat(as(outsider,()->teamOrders.orders("ALL",buyer.id(),null,0,12)).items()).isEmpty();
         as(owner,()->orders.submit(draft.id()));
-        assertThat(as(viewer,()->teamOrders.orders("ALL",null,null,0,12)).items()).extracting(Sales.OrderView::id).contains(draft.id());
+        // retailers see only their own orders, sent or not
+        assertThat(as(viewer,()->teamOrders.orders("ALL",null,null,0,12)).items()).extracting(Sales.OrderView::id).doesNotContain(draft.id());
         assertRule(()->as(viewer,()->orders.create(order(c,600,true))),"PORTAL_ACCESS");
         as(owner,()->orders.cancel(draft.id(),"Owner cancelled team order"));
         assertThat(orders.get(draft.id()).status()).isEqualTo("CANCELLED");
@@ -181,7 +182,7 @@ class SalesFlowIntegrationTest {
     @Autowired com.pms.finance.sales.internal.DistributorExpenses expenses;
 
     @Test
-    @org.springframework.security.test.context.support.WithMockUser(authorities = "PERM_PORTAL_SELF")
+    @org.springframework.security.test.context.support.WithMockUser(authorities = {"PERM_PORTAL_SELF", "PERM_PORTAL_ACCOUNT"})
     void distributorExpensesArePrivateAndPersistPaymentReferences() {
         CustomerView first = distributor("ACCOUNT"), second = distributor("ACCOUNT");
         var input = new com.pms.finance.sales.internal.DistributorExpenses.Expense("FUEL", "Diesel", new BigDecimal("350.00"),

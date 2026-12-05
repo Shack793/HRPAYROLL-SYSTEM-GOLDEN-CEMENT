@@ -5,7 +5,10 @@ import { Check as CheckIcon, CircleAlert, OctagonX } from "lucide-react";
 import * as React from "react";
 import { type Check, CHECK_LABEL, type OrderStatus, SLIP_META, type SlipStatus, STATUS_META, STEPS, stepOf } from "@/lib/sales";
 
-export function OrderBadge({ status, portal = false, className }: { status: OrderStatus; portal?: boolean; className?: string }) {
+export function OrderBadge({ status, portal = false, className, review }: { status: OrderStatus; portal?: boolean; className?: string; review?: string | null }) {
+  // A retailer's order the distributor hasn't approved yet is a draft to everyone else; say where it is.
+  if (portal && ["DRAFT", "RETURNED"].includes(status) && review === "PENDING") return <Badge tone="warn" className={className}>Waiting for approval</Badge>;
+  if (portal && status === "DRAFT" && review === "DECLINED") return <Badge tone="bad" className={className}>Declined</Badge>;
   const m = STATUS_META[status] ?? { label: status, tone: "neutral" as const };
   return <Badge tone={m.tone} className={className}>{portal && m.portal ? m.portal : m.label}</Badge>;
 }

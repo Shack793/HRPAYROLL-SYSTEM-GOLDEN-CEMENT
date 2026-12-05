@@ -322,6 +322,10 @@
         "description": "Distributor: orders, pays and follows deliveries for their own account in the distributor portal"
       },
       {
+        "name": "retailer",
+        "description": "Retailer: orders cement through a distributor's account, added by that distributor; sees only their own orders"
+      },
+      {
         "name": "sales_manager",
         "description": "Sales manager: approves distributor orders, assigns distributors, sets targets"
       },
@@ -834,6 +838,7 @@
         "customer",
         "system_admin",
         "distributor",
+        "retailer",
         "sales_manager",
         "sales_officer",
         "appointment_officer",
@@ -862,6 +867,7 @@
         "customer",
         "system_admin",
         "distributor",
+        "retailer",
         "sales_manager",
         "sales_officer",
         "appointment_officer",

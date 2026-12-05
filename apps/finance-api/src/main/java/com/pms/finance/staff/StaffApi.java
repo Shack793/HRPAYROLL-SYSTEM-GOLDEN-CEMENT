@@ -32,6 +32,18 @@ public interface StaffApi {
      */
     PortalLogin createDistributorLogin(UUID customerId, String firstName, String lastName, String email, String password);
 
+    /**
+     * A retailer's sign-in, made by a distributor owner: the portal for ordering through that distributor's account,
+     * without its invoices, statement or credit. With {@code password} they start with it; without, they get an e-mail link.
+     */
+    PortalLogin createRetailerLogin(UUID customerId, String firstName, String lastName, String email, String password);
+
+    /**
+     * Makes an existing distributor sign-in a retailer one (the role a team member should have) and ends their
+     * sessions so the change takes effect. Returns false when it already was, or the sign-in no longer exists.
+     */
+    boolean makeRetailer(String id);
+
     /** Gives a distributor sign-in (never a staff one) a new password, to change at next sign-in, and ends their sessions. */
     void setDistributorPassword(String id, String password);
 

@@ -30,11 +30,12 @@ export async function GET(request: NextRequest) {
     const session = sessionFromTokens(id, tokens);
     await store.set(session);
     if (previous) await store.delete(previous.id);
-    // Distributor sign-ins go to the portal. "customer" is the role's former name and is still honoured.
-    const portalRoles = ["distributor", "customer"];
+    // Distributor sign-ins go to the portal, retailers to their own home in it. "customer" is the distributor role's former name.
+    const portalRoles = ["distributor", "customer", "retailer"];
     const isDistributorOnly = session.roles.some((r) => portalRoles.includes(r))
       && !session.roles.some((r) => !portalRoles.includes(r) && !r.startsWith("default-roles") && r !== "offline_access" && r !== "uma_authorization");
-    const target = isDistributorOnly && !tx.returnTo.startsWith("/portal") ? "/portal" : tx.returnTo;
+    const retailerOnly = session.roles.includes("retailer") && !session.roles.some((r) => r === "distributor" || r === "customer");
+    const target = isDistributorOnly && !tx.returnTo.startsWith("/portal") ? (retailerOnly ? "/portal/retailer" : "/portal") : tx.returnTo;
     const res = NextResponse.redirect(`${env.appUrl}${withStatus(target)}`);
     res.cookies.set(sessionCookie(id));
     res.cookies.delete({ name: "pms_auth", path: "/api/auth" });

@@ -1,38 +1,6 @@
-"use client";
-import * as React from "react";
-import Link from "next/link";
-import {ArrowLeft,ArrowRight,ChevronRight,ClipboardList,Clock3,CreditCard,FileText,PackagePlus,RefreshCw,ShieldCheck,Truck,Users} from "lucide-react";
-import {Badge,Button,Card,EmptyState,money,Skeleton} from "@pms/ui";
-import {DashboardHero,HeroLink} from "@/components/dashboard-hero";
-import {useApi} from "@/lib/api";
-import {OrderBadge} from "@/components/sales/bits";
-import {type OrderView,shortDay} from "@/lib/sales";
-type Dashboard={access:string;name:string;business:string;mine:{total:number;drafts:number;active:number;dispatched:number};recent:OrderView[];tasks:OrderView[]};
-const BASE="/api/v1/portal/team/orders";
-export default function TeamDashboard(){
- const q=useApi<Dashboard>(`${BASE}/dashboard`,undefined,{refetchInterval:30_000});
- const refresh=()=>void q.refetch();
- if(q.error)return <EmptyState title="Your team dashboard is unavailable" description={q.error.message} action={<Button onClick={refresh}>Try again</Button>}/>;
- if(!q.data)return <div className="grid gap-4" aria-label="Loading team dashboard"><Skeleton className="h-40"/><div className="grid grid-cols-2 gap-4">{[1,2,3,4].map(n=><Skeleton key={n} className="h-28"/>)}</div><Skeleton className="h-60"/></div>;
- const d=q.data,canOrder=["OWNER","BUYER"].includes(d.access),canPay=["OWNER","ACCOUNTS"].includes(d.access);
- const role={OWNER:"Account owner",BUYER:"Retailer",ACCOUNTS:"Accounts",VIEWER:"Viewer"}[d.access]??"Team member";
- const tools=[...(canOrder?[{title:"Place an order",body:"Choose cement, bags or truckloads and send for approval.",href:"/portal/order",icon:PackagePlus}]:[]),{title:"Team Orders",body:"See your team's shared orders and the next step for each one.",href:"/portal/team/orders",icon:Users},{title:"Track deliveries",body:"Follow loading slips, assigned trucks and dispatch progress.",href:"/portal/tracking",icon:Truck},{title:canPay?"Payments & account":"Account documents",body:canPay?"Review receipts and statements. Open an order to report a payment.":"View invoices, payments and the distributor's statement.",href:"/portal/account",icon:CreditCard},{title:"Trucks & sites",body:canOrder?"Manage pickup trucks, driver details and delivery locations.":"View the distributor's trucks and delivery locations.",href:"/portal/trucks",icon:ClipboardList}];
- const link=(o:OrderView)=>`/portal/orders/${o.id}?from=dashboard`;
- const action=(o:OrderView)=>canOrder&&o.status==="DRAFT"?"Finish draft":canOrder&&o.status==="RETURNED"?"Review changes":canPay&&o.status==="CREDIT_HOLD"?"Review payment":canOrder&&o.status==="CONFIRMED"?"Arrange pickup":"View order";
- return <div className="min-w-0 space-y-5 pb-8">
-  <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-muted"><Link href="/portal/team" className="inline-flex items-center gap-1 hover:text-accent"><ArrowLeft className="size-3"/>Team</Link><ChevronRight className="size-3"/><span aria-current="page">Dashboard</span></nav>
-  <DashboardHero title="Team dashboard" description={<>Welcome, {d.name.split(" ")[0] || "team member"} · <strong className="font-semibold text-ink">{d.business}</strong> · {role}. Your orders, daily tasks and delivery updates, all in one place.</>}>
-   <HeroLink href="/portal/tracking">Track deliveries</HeroLink>
-   {canOrder?<Button variant="primary" asChild><Link href="/portal/order"><PackagePlus className="size-4"/>Place an order</Link></Button>:null}
-   <Button size="sm" onClick={refresh} disabled={q.isFetching} aria-label="Refresh dashboard"><RefreshCw className="size-4"/>Refresh</Button>
-  </DashboardHero>
-  <div className="flex items-start gap-3 rounded-xl border border-accent/20 bg-accent-soft p-4 text-xs leading-5 text-muted"><ShieldCheck className="mt-0.5 size-4 shrink-0 text-accent"/><p>You are working on <strong className="text-ink">{d.business}</strong>’s account. Submitted orders are visible to the distributor and team. Your access controls which actions you can take; your own drafts are also visible to the account owner.</p></div>
-  <section aria-label="My order summary" className="grid grid-cols-2 gap-3 xl:grid-cols-4">{[{label:"My orders",value:d.mine.total,icon:ClipboardList,status:"ALL"},{label:"My drafts",value:d.mine.drafts,icon:FileText,status:"DRAFT"},{label:"In progress",value:d.mine.active,icon:Clock3,status:"ACTIVE"},{label:"On the way",value:d.mine.dispatched,icon:Truck,status:"DISPATCHED"}].map(m=><Link key={m.label} href={`/portal/team/orders?creator=ME&status=${m.status}`} className="rounded-2xl border border-border bg-surface p-4 shadow-card transition hover:border-accent"><div className="flex justify-between gap-2 text-xs text-muted"><span>{m.label}</span><m.icon className="size-4 text-accent"/></div><p className="mt-3 text-2xl font-semibold tabular text-ink">{m.value}</p><p className="mt-2 text-[11px] text-muted">View my orders →</p></Link>)}</section>
-  <section aria-label="Workspace shortcuts"><h2 className="mb-3 text-sm font-semibold">What would you like to do?</h2><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{tools.map(t=><Link key={t.title} href={t.href} className="group flex gap-3 rounded-xl border border-border bg-surface p-4 transition hover:border-accent/50"><span className="h-fit rounded-xl bg-accent-soft p-2.5 text-accent"><t.icon className="size-5"/></span><div className="min-w-0"><h3 className="text-sm font-semibold">{t.title}</h3><p className="mt-1 text-xs leading-5 text-muted">{t.body}</p></div><ArrowRight className="ml-auto mt-1 size-3.5 shrink-0 text-muted"/></Link>)}</div></section>
-  <div className="grid items-start gap-5 xl:grid-cols-2">
-   <Card className="overflow-hidden"><div className="flex justify-between gap-3 border-b border-border p-4"><h2 className="text-sm font-semibold">{canPay&&!canOrder?"Payments needing attention":"Your next steps"}</h2><Badge dot={false} tone="neutral">{d.tasks.length}{d.tasks.length===8?"+":""}</Badge></div>{!d.tasks.length?<div className="p-6"><EmptyState icon={<ShieldCheck/>} title="You're up to date" description="Orders needing your attention will appear here."/></div>:<div className="divide-y divide-border">{d.tasks.map(o=><div key={o.id} className="flex flex-wrap items-center justify-between gap-3 p-4"><div className="min-w-0"><p className="font-mono text-xs font-semibold text-accent">{o.orderNo}</p><div className="mt-2"><OrderBadge status={o.status} portal/></div><p className="mt-2 text-xs text-muted">{shortDay(o.scheduledDate??o.requestedDate)} · {o.createdName}</p></div><Button asChild size="sm"><Link href={link(o)}>{action(o)}<ArrowRight className="size-3.5"/></Link></Button></div>)}</div>}</Card>
-   <Card className="overflow-hidden"><div className="flex justify-between gap-3 border-b border-border p-4"><h2 className="text-sm font-semibold">My recent orders</h2><Link className="text-xs font-medium text-accent" href="/portal/team/orders?creator=ME">View all →</Link></div>{!d.recent.length?<div className="p-6"><EmptyState icon={<ClipboardList/>} title="Your first order starts here" description={canOrder?"Place an order and the distributor can follow it from Team Orders.":"Browse Team Orders to follow your distributor's activity."} action={<Button asChild variant={canOrder?"primary":"secondary"}><Link href={canOrder?"/portal/order":"/portal/team/orders"}>{canOrder?"Place an order":"Browse team orders"}</Link></Button>}/></div>:<div className="divide-y divide-border">{d.recent.map(o=><Link key={o.id} href={link(o)} className="flex flex-wrap items-center justify-between gap-3 p-4 transition hover:bg-surface-2"><div><p className="font-mono text-xs font-semibold text-accent">{o.orderNo}</p><p className="mt-1 text-xs text-muted">{shortDay(o.scheduledDate??o.requestedDate)}</p></div><div className="grid justify-items-end gap-2"><p className="text-sm font-semibold tabular">{money(o.total)}</p><OrderBadge status={o.status} portal/></div></Link>)}</div>}</Card>
-  </div>
-  <Link href="/portal/team" className="inline-flex items-center gap-2 text-xs font-medium text-accent"><Users className="size-4"/>View your team and access</Link>
- </div>;
+import { redirect } from "next/navigation";
+
+/** Team members are retailers now, with their own home; owners have theirs. Old links land on the portal's front door. */
+export default function TeamDashboard() {
+  redirect("/portal");
 }

@@ -9,7 +9,7 @@ import java.util.Set;
 /**
  * The permission matrix. Segregation of duties: administrators manage people, settings and policies
  * but do not post money; executives manage settings and read financial data; sales approves orders but not credit or prices;
- * distributors see only their own account.
+ * distributors see only their own account, and the retailers they add see only their own orders.
  */
 public final class RoleGrants {
 
@@ -32,8 +32,9 @@ public final class RoleGrants {
             Map.entry(Roles.FINANCE_MANAGER, union(SUPERVISOR, EnumSet.of(APPROVAL_POLICIES_EDIT, LEDGER_ADMIN))),
             Map.entry(Roles.AUDITOR, EnumSet.of(FINANCE_VIEW, REPORTS_VIEW, EXPORTS, AUDIT_VIEW)),
             Map.entry(Roles.EXECUTIVE, EnumSet.of(FINANCE_VIEW, REPORTS_VIEW, COMMAND_CENTRE, EXECUTIVE_VIEW, SETTINGS_EDIT, SALES_VIEW)),
-            Map.entry(Roles.DISTRIBUTOR, EnumSet.of(PORTAL_SELF)),
-            Map.entry(Roles.CUSTOMER, EnumSet.of(PORTAL_SELF)),
+            Map.entry(Roles.DISTRIBUTOR, EnumSet.of(PORTAL_SELF, PORTAL_ACCOUNT)),
+            Map.entry(Roles.CUSTOMER, EnumSet.of(PORTAL_SELF, PORTAL_ACCOUNT)),
+            Map.entry(Roles.RETAILER, EnumSet.of(PORTAL_SELF)),
             Map.entry(Roles.SYSTEM_ADMIN, EnumSet.of(FINANCE_VIEW, SETTINGS_EDIT, APPROVAL_POLICIES_EDIT, LEDGER_ADMIN, AUDIT_VIEW, STAFF_MANAGE)),
             Map.entry(Roles.SALES_MANAGER, EnumSet.of(FINANCE_VIEW, SALES_VIEW, SALES_ORDERS, SALES_APPROVE, REPORTS_VIEW)),
             Map.entry(Roles.SALES_OFFICER, EnumSet.of(FINANCE_VIEW, SALES_VIEW, SALES_ORDERS)),

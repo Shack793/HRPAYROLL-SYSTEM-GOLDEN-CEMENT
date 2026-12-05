@@ -63,7 +63,8 @@ public class OrderService {
                    o.net, o.tax, o.total, o.tonnes, o.trucks, o.notes, o.decision_note, o.created_by, o.created_name,
                    o.submitted_at, o.decided_by, o.decided_name, o.decided_at, o.reservation_id, o.credit_reasons,
                    o.credit_message, o.proforma_doc_id, o.delivered_at, a.officer_id, a.officer_name, o.version,
-                   o.created_at, o.updated_at, o.fully_paid_at, o.pickup_deadline, o.pickup_expired_at
+                   o.created_at, o.updated_at, o.fully_paid_at, o.pickup_deadline, o.pickup_expired_at,
+                   o.review_status, o.review_requested_at, o.reviewed_name, o.reviewed_at, o.review_note
             FROM sales.orders o
             JOIN customers.customers c ON c.id = o.customer_id
             LEFT JOIN sales.delivery_sites s ON s.id = o.site_id
@@ -89,10 +90,12 @@ public class OrderService {
     private final Json json;
     private final org.springframework.beans.factory.ObjectProvider<SalesDocuments> documents;
     private final com.pms.finance.receivables.ReceivablesApi receipts;
+    private final RetailerRules retailers;
 
     public OrderService(JdbcClient jdbc, SalesAccess access, CustomersApi customers, PricingApi pricing, CreditControlApi credit,
                         NumberSeries numbers, AuditService audit, SettingsService settings, FinanceClock clock,
-                        ApplicationEventPublisher events, SalesNotices notices, Json json, org.springframework.beans.factory.ObjectProvider<SalesDocuments> documents, com.pms.finance.receivables.ReceivablesApi receipts,OrderTruckPlans truckPlans) {
+                        ApplicationEventPublisher events, SalesNotices notices, Json json, org.springframework.beans.factory.ObjectProvider<SalesDocuments> documents, com.pms.finance.receivables.ReceivablesApi receipts,OrderTruckPlans truckPlans,
+                        RetailerRules retailers) {
         this.jdbc = jdbc;
         this.access = access;
         this.customers = customers;
@@ -108,6 +111,7 @@ public class OrderService {
         this.documents = documents;
         this.receipts=receipts;
         this.truckPlans=truckPlans;
+        this.retailers = retailers;
     }
 
     /* ================================================================ reading */
@@ -203,6 +207,9 @@ public class OrderService {
         if (!EDITABLE.contains(o.status())) {
             throw new BusinessRuleException("NOT_EDITABLE", "This order can't be changed now: it is " + label(o.status()) + ".");
         }
+        if (access.isRetailer() && !Set.of("DRAFT", "RETURNED").contains(o.status()) && retailers.rules().needsApproval()) {
+            throw new BusinessRuleException("NOT_EDITABLE", o.customerName() + " has already approved this order, so ask them to change it.");
+        }
         if ("CONFIRMED".equals(o.status()) && slipsBeyond(id, "ISSUED") > 0) {
             throw new BusinessRuleException("LOADING_STARTED", "A truck for this order is already at the plant, so it can't be changed.");
         }
@@ -249,7 +256,62 @@ public class OrderService {
             throw new BusinessRuleException("DATE_PASSED", "The " + (Objects.equals(o.collection(), "DELIVERY") ? "delivery" : "pickup")
                     + " date has passed. Choose a new date.");
         }
+        if (access.isRetailer()) {
+            RetailerRules.Rules rules = retailers.rules();
+            retailers.requireWithinLimit(o, rules);
+            if (rules.needsApproval()) {
+                return sendForReview(o);
+            }
+        }
         return resubmit(o, null);
+    }
+
+    /** A retailer's order goes to their distributor first; it stays a draft until the distributor approves it. */
+    private OrderView sendForReview(OrderView o) {
+        if ("PENDING".equals(o.reviewStatus())) {
+            return o;
+        }
+        jdbc.sql("""
+                UPDATE sales.orders SET review_status = 'PENDING', review_requested_at = now(), reviewed_by = NULL, reviewed_name = NULL,
+                    reviewed_at = NULL, review_note = NULL, updated_at = now() WHERE id = :id
+                """).param("id", o.id()).update();
+        event(o.id(), "SENT_FOR_REVIEW", o.status(), o.status(), "Sent to " + o.customerName() + " for approval", Map.of());
+        audit.record("order.sent_for_review", "order", o.id(), null, Map.of("orderNo", o.orderNo(), "by", access.user().label()));
+        return get(o.id());
+    }
+
+    /** The distributor approves a retailer's order: it goes to Golden Cement as the distributor's order. */
+    OrderView approveReview(UUID id) {
+        OrderView o = lock(id);
+        if (!o.customerId().equals(access.portalCustomer()) || !"PENDING".equals(o.reviewStatus())
+                || !Set.of("DRAFT", "RETURNED").contains(o.status())) {
+            throw new BusinessRuleException("NOT_WAITING", "This order isn't waiting for your approval.");
+        }
+        CurrentUser u = access.user();
+        jdbc.sql("""
+                UPDATE sales.orders SET review_status = 'APPROVED', reviewed_by = :by, reviewed_name = :name, reviewed_at = now(), review_note = NULL
+                WHERE id = :id
+                """).param("by", u.id()).param("name", u.label()).param("id", id).update();
+        event(id, "REVIEW_APPROVED", o.status(), o.status(), "Approved by " + u.label(), Map.of());
+        audit.record("order.review_approved", "order", id, Map.of("review", "PENDING"), Map.of("review", "APPROVED", "orderNo", o.orderNo()));
+        return submit(id);
+    }
+
+    /** The distributor declines a retailer's order: it goes back to the retailer as a draft, with the reason. */
+    OrderView declineReview(UUID id, String note) {
+        OrderView o = lock(id);
+        if (!o.customerId().equals(access.portalCustomer()) || !"PENDING".equals(o.reviewStatus())) {
+            throw new BusinessRuleException("NOT_WAITING", "This order isn't waiting for your approval.");
+        }
+        requireNote(note, "Tell the retailer why, so they can change it.");
+        CurrentUser u = access.user();
+        jdbc.sql("""
+                UPDATE sales.orders SET review_status = 'DECLINED', reviewed_by = :by, reviewed_name = :name, reviewed_at = now(), review_note = :note,
+                    updated_at = now() WHERE id = :id
+                """).param("by", u.id()).param("name", u.label()).param("note", note.trim()).param("id", id).update();
+        event(id, "REVIEW_DECLINED", o.status(), o.status(), note.trim(), Map.of());
+        audit.record("order.review_declined", "order", id, Map.of("review", "PENDING"), Map.of("review", "DECLINED", "orderNo", o.orderNo(), "note", note.trim()));
+        return get(id);
     }
 
     /** Fixes prices for the hold period and puts the order in the sales manager's queue. */
@@ -360,6 +422,8 @@ public class OrderService {
             access.requireCustomer(o.customerId());
         } else if (!o.customerId().equals(access.portalCustomer())) {
             throw NotFoundException.of("Order", id);
+        } else {
+            access.requireOwnOrder(id, o.createdBy());
         }
         if (!"CREDIT_HOLD".equals(o.status())) {
             throw new BusinessRuleException("NOT_ON_HOLD", "This order isn't waiting for payment or credit.");
@@ -578,6 +642,7 @@ public class OrderService {
                 throw NotFoundException.of("Order", id);
             }
             access.requirePortal(SalesAccess.ORDERING, "cancel orders");
+            access.requireOwnOrder(id, o.createdBy());
             if ("LOADING".equals(o.status())) {
                 throw new BusinessRuleException("NOT_CANCELLABLE", "This order has been sent for loading. Ask your sales officer to cancel it.");
             }
@@ -633,6 +698,7 @@ public class OrderService {
                 throw NotFoundException.of("Order", id);
             }
             access.requirePortal(SalesAccess.ORDERING, "assign trucks");
+            access.requireOwnOrder(id, o.createdBy());
         } else {
             access.requireCustomer(o.customerId());
         }
@@ -687,6 +753,7 @@ public class OrderService {
         if (!access.isPortal() || !o.customerId().equals(access.portalCustomer())) {
             throw NotFoundException.of("Order", id);
         }
+        access.requireOwnOrder(id, o.createdBy());
         if (!"DISPATCHED".equals(o.status())) {
             throw new BusinessRuleException("NOT_DISPATCHED", "Receipt is confirmed once every truck has left the plant.");
         }
@@ -976,6 +1043,7 @@ public class OrderService {
             if ("DRAFT".equals(o.status()) && !o.createdBy().equals(access.user().id()) && !"OWNER".equals(access.portalAccess()))
                 throw NotFoundException.of("Order", o.id());
             access.requirePortal(SalesAccess.ORDERING, "change orders");
+            access.requireOwnOrder(o.id(), o.createdBy());
         } else {
             access.requireCustomer(o.customerId());
         }

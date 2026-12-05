@@ -62,14 +62,14 @@ export function TruckBoard({ compact = false }: { compact?: boolean }) {
   </section>;
 }
 
-export function OrderJourney({ status, events }: { status: OrderStatus; events: EventView[] }) {
+export function OrderJourney({ status, events, review }: { status: OrderStatus; events: EventView[]; review?: string | null }) {
   const at = stepOf(status);
   const [selected, setSelected] = React.useState<number | null>(null);
   const active = selected ?? Math.max(0,at ?? 0);
   const step = STEPS[active];
   const matching = events.filter(e => step.status.includes(e.toStatus as OrderStatus));
   return <section className="portal-journey" aria-label="Interactive order journey">
-    <div className="portal-section-head"><div><p className="portal-eyebrow">From our plant to your business</p><h2>Your order journey</h2></div><OrderBadge status={status} portal /></div>
+    <div className="portal-section-head"><div><p className="portal-eyebrow">From our plant to your business</p><h2>Your order journey</h2></div><OrderBadge status={status} review={review} portal /></div>
     <div className="portal-journey-steps">{STEPS.map((s,i) => <button type="button" key={s.label} aria-pressed={i===active} onClick={() => setSelected(i)}><span className={`portal-journey-node ${at !== null && i < at ? 'is-done' : i === at ? 'is-current' : ''}`}>{at !== null && i < at ? <Check className="size-4" /> : i+1}</span><span>{s.label}</span></button>)}</div>
     <div className="mt-4 rounded-xl border border-border bg-surface-2 p-4" aria-live="polite"><p className="text-sm font-semibold text-ink">{step.label}</p>{matching.length ? matching.map(e => <div key={e.id} className="mt-2 text-xs text-muted"><p>{EVENT_LABEL[e.kind] ?? step.label} · {dateTime(e.at)}</p>{e.note ? <p className="mt-1">{e.note}</p> : null}</div>) : <p className="mt-1 text-xs text-muted">{at === null ? 'This order left the delivery journey. See its history below.' : active > at ? 'This stage has not been recorded yet.' : 'See the order history for recorded updates.'}</p>}</div>
   </section>;

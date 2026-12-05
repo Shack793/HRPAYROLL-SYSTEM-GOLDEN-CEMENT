@@ -14,7 +14,13 @@ export type OrderView = {
   decidedBy: string | null; decidedName: string | null; decidedAt: string | null; reservationId: string | null; creditReasons: string | null;
   creditMessage: string | null; proformaDocId: string | null; deliveredAt: string | null; officerId: string | null; officerName: string | null;
   version: number; createdAt: string; updatedAt: string; fullyPaidAt?: string | null; pickupDeadline?: string | null; pickupExpiredAt?: string | null;
+  /** A retailer's order and its distributor's decision: PENDING (waiting), APPROVED or DECLINED. */
+  reviewStatus?: "PENDING" | "APPROVED" | "DECLINED" | null; reviewRequestedAt?: string | null; reviewedName?: string | null;
+  reviewedAt?: string | null; reviewNote?: string | null;
 };
+
+/** Retailers see prices only when their distributor shows them; the API then sends money as null. */
+export const priced = (o: { total?: string | null } | null | undefined) => o?.total != null;
 
 export type LineView = {
   id: string; lineNo: number; sku: string; description: string; quantity: string; uom: string; unitPrice: string; listPrice: string;
@@ -138,6 +144,7 @@ export const EVENT_LABEL: Record<string, string> = {
   CLOSED: "Closed: delivered and paid", CANCELLED: "Cancelled", INVOICED: "Invoiced", CLAIM_RAISED: "Problem reported", CLAIM_ACCEPTED: "Claim accepted",
   CLAIM_REJECTED: "Claim not accepted", PAYMENT_NOTICE: "Payment reported", PAYMENT_CONFIRMED: "Accounts found the payment",
   PAYMENT_NOT_FOUND: "Accounts could not find the payment",
+  SENT_FOR_REVIEW: "Sent to the distributor for approval", REVIEW_APPROVED: "Approved by the distributor", REVIEW_DECLINED: "Declined by the distributor",
 };
 
 export const CHECK_LABEL: Record<string, string> = {

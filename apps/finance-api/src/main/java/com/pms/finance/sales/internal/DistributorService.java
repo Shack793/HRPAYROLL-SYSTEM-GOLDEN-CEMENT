@@ -306,6 +306,9 @@ public class DistributorService {
 
     public Map<String, Object> saveSite(UUID customerId, UUID siteId, SiteInput in) {
         UUID c = own(customerId, true);
+        if (siteId != null && access.isRetailer()) {
+            access.requireOwner("change the account's saved sites"); // retailers add their own; changing others' is the owner's
+        }
         if (in.name() == null || in.name().isBlank() || in.address() == null || in.address().isBlank()) {
             throw new BusinessRuleException("SITE_DETAILS", "Give the site a name and an address.");
         }
@@ -345,6 +348,9 @@ public class DistributorService {
 
     public void removeSite(UUID customerId, UUID siteId) {
         UUID c = own(customerId, true);
+        if (siteId != null && access.isRetailer()) {
+            access.requireOwner("change the account's saved sites"); // retailers add their own; changing others' is the owner's
+        }
         if (jdbc.sql("UPDATE sales.delivery_sites SET active = false WHERE id = :id AND customer_id = :c").param("id", siteId).param("c", c).update() == 0) {
             throw NotFoundException.of("Site", siteId);
         }
@@ -362,6 +368,9 @@ public class DistributorService {
 
     public Map<String, Object> saveTruck(UUID customerId, UUID truckId, TruckInput in) {
         UUID c = own(customerId, true);
+        if (truckId != null && access.isRetailer()) {
+            access.requireOwner("change the account's saved trucks"); // retailers add their own; changing others' is the owner's
+        }
         String reg = blank(in.regNo());
         if (reg == null) {
             throw new BusinessRuleException("REG_REQUIRED", "Enter the registration number, for example GR 4521-22.");
@@ -402,6 +411,9 @@ public class DistributorService {
 
     public void removeTruck(UUID customerId, UUID truckId) {
         UUID c = own(customerId, true);
+        if (truckId != null && access.isRetailer()) {
+            access.requireOwner("change the account's saved trucks"); // retailers add their own; changing others' is the owner's
+        }
         if (jdbc.sql("UPDATE sales.trucks SET active = false WHERE id = :id AND customer_id = :c").param("id", truckId).param("c", c).update() == 0) {
             throw NotFoundException.of("Truck", truckId);
         }
@@ -422,8 +434,9 @@ public class DistributorService {
     @Transactional(readOnly = true)
     public List<ClaimView> claims(String status) {
         if (access.isPortal()) {
-            return jdbc.sql(OrderReads.CLAIM_SELECT + " WHERE o.customer_id = :c ORDER BY k.created_at DESC")
-                    .param("c", access.portalCustomer()).query(ClaimView.class).list();
+            return jdbc.sql(OrderReads.CLAIM_SELECT + " WHERE o.customer_id = :c AND (NOT :retailer OR o.created_by = :me) ORDER BY k.created_at DESC")
+                    .param("c", access.portalCustomer()).param("retailer", access.isRetailer()).param("me", access.user().id())
+                    .query(ClaimView.class).list();
         }
         boolean mine = !access.canDecide() && access.isOfficer();
         return jdbc.sql(OrderReads.CLAIM_SELECT + """
@@ -440,6 +453,7 @@ public class DistributorService {
             throw NotFoundException.of("Order", orderId);
         }
         access.requirePortal(SalesAccess.ORDERING, "report problems with deliveries");
+        access.requireOwnOrder(orderId, o.createdBy());
         boolean recent = o.deliveredAt() == null || o.deliveredAt().isAfter(clock.now().minusDays(14));
         if (!(Set.of("DISPATCHED", "DELIVERED").contains(o.status()) || ("CLOSED".equals(o.status()) && recent))) {
             throw new BusinessRuleException("NOT_DELIVERED", "Claims are raised once the cement has left the plant, within 14 days of delivery.");
@@ -472,7 +486,8 @@ public class DistributorService {
     public Map<String, Object> addClaimPhoto(UUID claimId, String filename, String contentType, byte[] bytes) {
         ClaimView k = claim(claimId);
         OrderView o = orders.get(k.orderId());
-        if (!access.isPortal() || !o.customerId().equals(access.portalCustomer())) {
+        if (!access.isPortal() || !o.customerId().equals(access.portalCustomer())
+                || (access.isRetailer() && !access.user().id().equals(o.createdBy()))) {
             throw NotFoundException.of("Claim", claimId);
         }
         if (!"OPEN".equals(k.status())) {
@@ -538,7 +553,7 @@ public class DistributorService {
     private void guardClaim(ClaimView k) {
         OrderView o = orders.get(k.orderId());
         if (access.isPortal()) {
-            if (!o.customerId().equals(access.portalCustomer())) {
+            if (!o.customerId().equals(access.portalCustomer()) || (access.isRetailer() && !access.user().id().equals(o.createdBy()))) {
                 throw NotFoundException.of("Claim", k.id());
             }
         } else {
@@ -624,7 +639,7 @@ public class DistributorService {
                 .stream().findFirst().orElseThrow(() -> NotFoundException.of("Payment notice", id));
         OrderView o = orders.get((UUID) r.get("order_id"));
         if (access.isPortal()) {
-            if (!o.customerId().equals(access.portalCustomer())) {
+            if (!o.customerId().equals(access.portalCustomer()) || access.isRetailer()) {
                 throw NotFoundException.of("Payment notice", id);
             }
         } else if (!access.user().has(Permission.RECEIPTS_RECORD)) {

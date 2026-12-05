@@ -48,6 +48,9 @@ export const PAGE_ACCESS: Record<string, readonly string[]> = {
   "/finance/settings": ["SETTINGS_EDIT"],
   "/finance/audit": ["AUDIT_VIEW"],
   "/portal": ["PORTAL_SELF"],
+  // The distributor's account and its retailers: the owner's, never a retailer's.
+  "/portal/account": ["PORTAL_ACCOUNT"],
+  "/portal/team": ["PORTAL_ACCOUNT"],
   // Plant: each role opens only its own stage of the line; supervisor and viewer see every stage.
   "/operations": ["OPERATIONS_OVERSIGHT"],
   "/operations/approvals": ["OPERATIONS_APPROVE"],
@@ -101,6 +104,7 @@ export function canAccessPage(me: Viewer, href: string): boolean {
   return hasAnyPermission(me, PAGE_ACCESS[route]);
 }
 export function homeFor(me: Viewer): string {
+  if (me.permissions?.includes("PORTAL_SELF") && !me.permissions.includes("PORTAL_ACCOUNT")) return "/portal/retailer";
   if (me.roles?.includes("executive") && canAccessPage(me, "/executive")) return "/executive";
   if (me.roles?.includes("sales_manager") && canAccessPage(me, "/sales/approvals")) return "/sales/approvals";
   if (me.roles?.includes("sales_officer") && canAccessPage(me, "/sales/day")) return "/sales/day";
