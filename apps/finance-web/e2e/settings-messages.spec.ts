@@ -7,7 +7,7 @@ test('messages open fully, preserve text and fit both themes on mobile', async (
   await page.locator('#password').fill(process.env.E2E_PASSWORD ?? 'Cement@2026!');
   await page.locator('#kc-login').click();
   await expect(page.locator('.workspace-header')).toBeVisible();
-  const response = await page.request.get('/api/bff/api/v1/notifications/outbox?size=100');
+  const response = await page.request.get(financePath('/api/bff/api/v1/notifications/outbox?size=100'));
   expect(response.ok()).toBeTruthy();
   const { items } = await response.json();
   expect(items.length).toBeGreaterThan(0);

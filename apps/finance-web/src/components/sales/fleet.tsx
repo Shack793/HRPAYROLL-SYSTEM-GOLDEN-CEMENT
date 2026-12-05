@@ -28,7 +28,7 @@ export function FleetAndSites({ base, canEdit }: { base: string; canEdit: boolea
       </div>
       <Input className="mb-4 max-w-md" aria-label="Search trucks and sites" placeholder="Find a registration, driver, site or address" value={search} onChange={e=>setSearch(e.target.value)} />
       {tab === "trucks" ? (!trucks.data ? <Skeleton className="h-48" /> : !trucks.data.length ? (
-        <EmptyState icon={<TruckIcon />} title="No trucks yet" description="Add the trucks you send to the plant. Pick them when you add drivers to an order, and the gate checks each against its slip." />
+        <EmptyState icon={<TruckIcon />} title="No trucks yet" />
       ) : (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {trucks.data.filter(t=>[t.reg_no,t.driver_name,t.driver_phone].join(' ').toLowerCase().includes(search.toLowerCase())).map((t) => (
@@ -45,7 +45,7 @@ export function FleetAndSites({ base, canEdit }: { base: string; canEdit: boolea
           ))}
         </div>
       )) : (!sites.data ? <Skeleton className="h-48" /> : !sites.data.length ? (
-        <EmptyState icon={<MapPin />} title="No delivery sites yet" description="Add the stores and sites we deliver to. The zone sets the delivery charge." />
+        <EmptyState icon={<MapPin />} title="No delivery sites yet" />
       ) : (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {sites.data.filter(s=>[s.name,s.address,s.digital_address].join(' ').toLowerCase().includes(search.toLowerCase())).map((s) => (

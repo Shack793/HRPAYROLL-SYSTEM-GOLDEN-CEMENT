@@ -46,7 +46,7 @@ export default function LoadingPlan() {
 
   return (
     <>
-      <PageHeader eyebrow="Sales" title="Loading plan" description={`${longDay(day)} · four loading points and the bulk spouts at Tsopoli`}
+      <PageHeader eyebrow="Sales" title="Loading plan"
         actions={<div className="flex items-center gap-1.5">
           <Button size="icon" aria-label="Day before" onClick={() => setDay(shift(day, -1))}><ChevronLeft /></Button>
           <Input type="date" className="w-40" value={day} onChange={(e) => e.target.value && setDay(e.target.value)} aria-label="Day" />

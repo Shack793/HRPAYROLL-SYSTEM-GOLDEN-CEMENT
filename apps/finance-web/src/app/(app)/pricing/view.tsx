@@ -60,7 +60,6 @@ export default function PricingPage() {
             { h: "Owned by", c: (p) => <span className="text-[12px] text-faint">{p.source === "PRODUCTS" ? "Products module" : humanize(p.source)}</span> },
             { h: "", c: (p) => <StatusBadge status={p.active ? "ACTIVE" : "CLOSED"} /> },
           ]} />
-          <p className="mt-3 text-[12.5px] text-muted">The product list is kept by the products module and synchronised here. Prices belong to finance.</p>
         </Card>
       ) : null}
       {tab === "tax" ? <TaxTab codes={taxes.data} /> : null}

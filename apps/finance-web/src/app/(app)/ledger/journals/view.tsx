@@ -76,7 +76,7 @@ export default function JournalsPage() {
           { accessorKey: "requestedName", header: "Prepared by", cell: ({ row: { original: m } }) => <div><p>{m.requestedName}</p><p className="text-[11.5px] text-faint">{dateTime(m.createdAt)}</p></div> },
           { accessorKey: "status", header: "Status", cell: ({ row: { original: m } }) => <div className="flex items-center gap-1.5"><StatusBadge status={m.status} />{m.postedEntryNo ? <span className="font-mono text-[11.5px] text-muted">{m.postedEntryNo}</span> : null}</div> },
           { accessorKey: "total", header: "Amount", meta: { align: "right" }, cell: ({ row: { original: m } }) => <span className="font-semibold tabular">{money(m.total)}</span> },
-        ] as ColumnDef<ManualJournal, unknown>[]} empty={<EmptyState icon={<BookOpen />} title="No manual journals" description="Accruals, reclassifications and opening balances go here, with approval." />} />
+        ] as ColumnDef<ManualJournal, unknown>[]} empty={<EmptyState icon={<BookOpen />} title="No manual journals" />} />
       )}
       <EntrySheet id={open} onClose={() => setOpen(null)} />
       <Can any={["MANUAL_JOURNAL"]}><ManualJournalDialog open={creating} onClose={() => setCreating(false)} onDone={() => setTab("manual")} /></Can>

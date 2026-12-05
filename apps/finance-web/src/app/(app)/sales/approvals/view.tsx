@@ -44,7 +44,6 @@ export default function ApprovalsView() {
   return (
     <>
       <PageHeader eyebrow="Sales" title="Order approvals"
-        description="Distributor orders waiting for a decision, newest first. Approving reserves their credit or prepaid funds and issues the loading slips."
         actions={clear.length ? (
           <Button variant="primary" loading={many.isPending} disabled={!selected.size} onClick={() => many.mutate([...selected])}>
             <CheckCheck />Approve {selected.size ? selected.size : ""} selected
@@ -75,7 +74,7 @@ export default function ApprovalsView() {
       ) : null}
 
       {queue.isLoading ? <div className="grid gap-3"><Skeleton className="h-44" /><Skeleton className="h-44" /></div> : !items.length ? (
-        <Card><EmptyState icon={<ClipboardCheck />} title="Nothing waiting" description="New orders from distributors and officers appear here the moment they're sent." /></Card>
+        <Card><EmptyState icon={<ClipboardCheck />} title="Nothing waiting" /></Card>
       ) : (
         <div className="grid gap-3">
           {items.map((i) => (

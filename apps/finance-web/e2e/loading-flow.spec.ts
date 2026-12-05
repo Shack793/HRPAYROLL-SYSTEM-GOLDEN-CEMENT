@@ -13,10 +13,11 @@ test('the sales officer sends a confirmed order for loading, then marks it loade
  const keyWarnings:string[]=[];
  page.on('console',m=>{if(m.text().includes('unique "key"'))keyWarnings.push(m.text());});
  await login(page,'salesofficer','/sales/day');
- const orders=await(await page.request.get('/api/bff/api/v1/sales/orders?status=ALL&size=20')).json();
- const real=await(await page.request.get(`/api/bff/api/v1/sales/orders/${orders.items[0].id}`)).json();
+ const orders=await(await page.request.get(financePath('/api/bff/api/v1/sales/orders?status=ALL&size=20'))).json();
+ const real=await(await page.request.get(financePath(`/api/bff/api/v1/sales/orders/${orders.items[0].id}`))).json();
  const slip={...(real.slips[0]??{}),id:'44444444-4444-4444-8444-444444444444',slipNo:'LS-BROWSER-1',truckSeq:1,sku:'CEM-BROWSER',quantity:'600',uom:'BAG',status:'ISSUED',vehicleReg:'GR 4521-22',driverName:'Kofi Asante',holdReason:null,netKg:null};
- let detail={...real,order:{...real.order,status:'CONFIRMED'},slips:[slip],checks:[],claims:[],notices:[],invoices:[],
+ // Before the weighbridge dispatches trucks: marking the order loaded sends them.
+ let detail={...real,weighbridgeDispatch:false,order:{...real.order,status:'CONFIRMED'},slips:[slip],checks:[],claims:[],notices:[],invoices:[],
   can:{...real.can,edit:false,cancel:false,approve:false,submit:false,reschedule:false,assignTrucks:true,sendForLoading:true,markLoaded:false}};
  const calls:string[]=[];
  await page.route(`**/api/bff/api/v1/sales/orders/${real.order.id}`,r=>r.fulfill({json:detail}));
@@ -44,6 +45,7 @@ test('the sales officer sends a confirmed order for loading, then marks it loade
  const loaded=page.getByRole('dialog');
  await expect(loaded.getByText('GR 4521-22')).toBeVisible();
  await expect(loaded.getByText('600 bags')).toBeVisible();
+ await loaded.getByRole('radio',{name:'GR 4521-22'}).check();
  await loaded.getByRole('button',{name:'Mark as loaded'}).click();
  await expect(page.getByText('Every truck has left the plant',{exact:false})).toBeVisible();
  expect(calls).toEqual(['send','loaded']);

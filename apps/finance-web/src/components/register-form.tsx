@@ -90,6 +90,7 @@ export function RegisterForm() {
       <Steps at={1} />
       <h1 className="font-semibold text-ink" style={{ fontSize: 24, letterSpacing: "-0.02em" }}>Register as a distributor</h1>
       <p className="mt-1.5 text-[13.5px] text-muted">For businesses that want to buy cement from Golden Cement Ghana Ltd. New accounts start on prepaid terms.</p>
+      <section className="mt-6 rounded-xl border border-border p-4" aria-label="Distributor qualifications"><h2 className="font-semibold">Distributor application requirements</h2><ul className="mt-2 list-disc pl-5 text-sm text-muted"><li>A registered business and its registration certificate.</li><li>The owner's Ghana Card and complete contact and business address details.</li><li>An email address you can verify using the confirmation link.</li><li>Sales management review and approval before the distributor account is activated.</li></ul><p className="mt-2 text-sm text-muted">A TIN certificate can be supplied where available. Credit terms require separate approval. Contact sales for commercial terms and any minimum purchase requirements.</p></section>
       <form onSubmit={submit} className="mt-6 grid gap-6" noValidate>
         <Section icon={<Building2 />} title="Business" hint="As registered with the Registrar-General's Department">
           <Field className="content-start sm:col-span-2" label="Business name" error={errors.businessName}><Input name="businessName" maxLength={160} autoComplete="organization" /></Field>
@@ -145,7 +146,7 @@ function DocumentTile({ name, label, required, file, onChange }: { name: string;
   const input = React.useRef<HTMLInputElement>(null);
   const size = file ? (file.size >= 1024 * 1024 ? `${(file.size / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(file.size / 1024))} KB`) : "";
   return (
-    <div className={`flex items-center gap-3 rounded-xl border px-3.5 py-3 transition-colors ${file ? "border-border bg-surface" : "border-dashed border-border-strong bg-surface-2"}`}>
+    <div className={`relative flex items-center gap-3 rounded-xl border px-3.5 py-3 transition-colors ${file ? "border-border bg-surface" : "border-dashed border-border-strong bg-surface-2"}`}>
       <span className={`grid size-9 shrink-0 place-items-center rounded-lg ${file ? "bg-good-soft text-good" : "bg-surface-3 text-faint"}`}>
         {file ? <FileCheck2 className="size-4" /> : <FileUp className="size-4" />}
       </span>

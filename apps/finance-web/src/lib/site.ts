@@ -5,11 +5,11 @@
 export const SITE = {
   name: "Golden Cement Ghana Ltd.",
   product: "Finance, Billing & Sales",
-  title: "Finance, Billing & Sales · Golden Cement Ghana Ltd.",
+  title: "Golden Cement SmartProSys",
   description:
-    "Golden Cement Ghana Ltd.'s Finance, Billing & Sales system: distributors order cement by the truckload, sales approves, trucks load and invoices follow.",
+    "Golden Cement Ghana Ltd.'s one system for plant operations, sales, finance and HR: trucks are booked, weighed and loaded, distributors order and pay, and invoices and payroll follow.",
   shareDescription:
-    "Distributor portal, sales manager and sales officer workspaces, and finance in one system: order by the truckload, approve with credit and capacity checks, a QR loading slip for every truck, then invoices and payments.",
-  image: { url: "/share/golden-cement-preview.jpg?v=20261129", width: 1200, height: 630, alt: "Golden Cement: Finance, Billing & Sales. Distributor portal, sales manager and officers, finance and credit control." },
+    "Plant operations, sales, finance and HR & payroll in one system. Distributors order and pay online, every truck is booked, weighed and loaded with a waybill, and finance invoices and reconciles.",
+  image: { url: "/share/golden-cement-preview.jpg?v=20261204", width: 1200, height: 630, alt: "Golden Cement SmartProSys: plant operations, sales and distributors, finance and billing, HR and payroll." },
   label: process.env.SITE_LABEL?.trim() || null,
 };

@@ -46,9 +46,9 @@ export default function WalletsPage() {
         <SearchBox value={q} onChange={(v) => setQ(v || null)} placeholder="Distributor, code or phone" />
         <Segmented value={only} onChange={(v) => setOnly(v || null)} options={[{ value: "", label: "All wallets" }, { value: "low", label: "Running low", count: low.length }]} />
       </Toolbar>
-      {!isLoading && rows.length > 0 && !shown.length ? <EmptyState icon={<Wallet />} title="No wallet matches" description="Change the search or filter." /> : null}
+      {!isLoading && rows.length > 0 && !shown.length ? <EmptyState icon={<Wallet />} title="No wallet matches" /> : null}
       {isLoading ? <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-48" />)}</div> : null}
-      {!isLoading && !rows.length ? <EmptyState icon={<Wallet />} title="No prepaid distributors yet" description="Open a distributor account with the Prepaid account type." /> : null}
+      {!isLoading && !rows.length ? <EmptyState icon={<Wallet />} title="No prepaid distributors yet" /> : null}
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {shown.map((w) => <WalletCard key={w.id} w={w} onOpen={() => setOpen(w.id)} />)}
       </div>

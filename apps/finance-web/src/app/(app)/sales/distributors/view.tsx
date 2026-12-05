@@ -44,7 +44,7 @@ export default function Distributors() {
   ], [manager, staff.data, assign]);
   return (
     <>
-      <PageHeader eyebrow="Sales" title="Distributors" description={manager ? "Every distributor, who looks after them and how they're ordering." : "The distributors you look after."} />
+      <PageHeader eyebrow="Sales" title="Distributors" />
       <div className="mb-4 flex flex-wrap items-center gap-2.5">
         <SearchBox value={q} onChange={(v) => setQ(v || null)} placeholder="Name, code or region" />
         {manager ? <Segmented value={scope} onChange={setScope} options={[{ value: "ALL", label: "All" }, { value: "MINE", label: "Mine" }]} /> : null}

@@ -25,6 +25,8 @@
   <strong>Not yet sent for loading.</strong> The gate admits this truck once the sales officer sends the order for loading.
 </div>
 
+<div class="clearance wait" th:if="${pickupDeadline != null}"><strong>Collect within 48 hours of full payment.</strong> Deadline: <span th:text="${pickupDeadline}"></span>. Uncollected quantities expire; unused funds remain account credit.</div>
+<div th:if="${pickupAt != null}" style="margin-bottom:10pt">This truck's pickup appointment: <strong th:text="${pickupAt}"></strong></div>
 <div class="gate">
   <table style="width: 100%; border-collapse: collapse;">
     <tr>

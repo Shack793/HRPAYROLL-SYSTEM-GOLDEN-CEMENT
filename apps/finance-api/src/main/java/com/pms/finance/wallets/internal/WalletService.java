@@ -108,7 +108,7 @@ public class WalletService {
 
     @Transactional
     public void lowBalanceCheck(CustomerView c) {
-        BigDecimal balance = receivables.depositBalance(c.id()).subtract(credit.reserved(c.id()));
+        BigDecimal balance = receivables.depositBalance(c.id()).subtract(credit.reservedDeposits(c.id()));
         BigDecimal threshold = c.walletLowThreshold() != null ? c.walletLowThreshold() : settings.decimal(SettingKey.WALLET_LOW_BALANCE);
         if (threshold.signum() <= 0 || balance.compareTo(threshold) >= 0) {
             return;
@@ -142,7 +142,7 @@ public class WalletService {
                              WHERE account_code = (SELECT code FROM ledger.accounts WHERE purpose = 'customer_deposits')
                                AND customer_id IS NOT NULL GROUP BY customer_id),
                      res AS (SELECT customer_id, sum(remaining) AS reserved FROM creditcontrol.reservations
-                             WHERE status = 'ACTIVE' AND expires_at > now() GROUP BY customer_id),
+                             WHERE status = 'ACTIVE' AND expires_at > now() AND funding = 'DEPOSIT' GROUP BY customer_id),
                      top AS (SELECT DISTINCT ON (customer_id) customer_id, amount, received_at FROM receivables.receipts
                              WHERE status = 'POSTED' ORDER BY customer_id, received_at DESC),
                      use AS (SELECT customer_id, sum(total) AS used_30d FROM billing.invoices
@@ -192,7 +192,7 @@ public class WalletService {
             lines.add(m);
             return null;
         }).list();
-        BigDecimal reserved = credit.reserved(customerId);
+        BigDecimal reserved = credit.reservedDeposits(customerId);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("customer", c);
         out.put("balance", Amounts.money(running[0]));

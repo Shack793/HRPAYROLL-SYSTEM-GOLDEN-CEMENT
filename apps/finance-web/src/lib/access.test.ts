@@ -35,14 +35,17 @@ describe("role-scoped workspace access", () => {
     expect(homeFor(viewer(["FINANCE_VIEW"]))).toBe("/unavailable?reason=no-access");
   });
   it("gives each plant role only its own stage of the line, and keeps it out of finance", () => {
-    const PLANT = ["/plant", "/plant/approvals", "/plant/appointments", "/plant/weighbridge", "/plant/warehouse", "/plant/production", "/plant/fleet"];
+    const PLANT = ["/plant", "/plant/dashboard", "/plant/approvals", "/plant/appointments", "/plant/gate", "/plant/weighbridge", "/plant/manual-entry",
+      "/plant/manual-records", "/plant/loading", "/plant/register", "/plant/warehouse", "/plant/production", "/plant/fleet"];
     const roles: [string, string[], string, string[]][] = [
       ["appointment_officer", ["FLEET_MANAGE", "APPOINTMENTS_MANAGE"], "/plant/appointments", ["/plant/appointments", "/plant/fleet"]],
-      ["weighbridge_operator", ["WEIGHBRIDGE_RECORD"], "/plant/weighbridge", ["/plant/weighbridge"]],
+      ["gate_officer", ["GATE_RECORD"], "/plant/gate", ["/plant/gate", "/plant/appointments"]],
+      ["weighbridge_operator", ["WEIGHBRIDGE_RECORD"], "/plant/dashboard",
+        ["/plant/appointments", "/plant/dashboard", "/plant/weighbridge", "/plant/manual-entry", "/plant/manual-records", "/plant/loading", "/plant/register"]],
       ["raw_material_officer", ["RAW_MATERIALS_MANAGE"], "/plant/warehouse", ["/plant/warehouse", "/plant/production"]],
-      ["finished_goods_officer", ["FINISHED_GOODS_MANAGE", "BOQ_EDIT"], "/plant/production", ["/plant/warehouse", "/plant/production"]],
-      ["operations_supervisor", ["OPERATIONS_OVERSIGHT", "OPERATIONS_APPROVE"], "/plant/approvals", PLANT],
-      ["operations_viewer", ["OPERATIONS_OVERSIGHT"], "/plant", PLANT.filter((p) => p !== "/plant/approvals")],
+      ["finished_goods_officer", ["FINISHED_GOODS_MANAGE", "BOQ_EDIT"], "/plant/production", ["/plant/loading", "/plant/warehouse", "/plant/production"]],
+      ["operations_supervisor", ["OPERATIONS_OVERSIGHT", "OPERATIONS_APPROVE"], "/plant/approvals", PLANT.filter((p) => p !== "/plant/manual-entry")],
+      ["operations_viewer", ["OPERATIONS_OVERSIGHT"], "/plant", PLANT.filter((p) => p !== "/plant/approvals" && p !== "/plant/manual-entry")],
     ];
     for (const [role, permissions, home, pages] of roles) {
       const me = viewer(["OPERATIONS_VIEW", ...permissions], [role]);
@@ -55,6 +58,8 @@ describe("role-scoped workspace access", () => {
     expect(PLANT.some((p) => canAccessPage(viewer(["OPERATIONS_VIEW"], []), p))).toBe(false);
     expect(canAccessPage(viewer(["OPERATIONS_VIEW", "OPERATIONS_OVERSIGHT"], ["operations_viewer"]), "/plant/weighbridge?status=HELD")).toBe(true);
     expect(canAccessPage(viewer(["FINANCE_VIEW", "RECEIPTS_RECORD"]), "/plant")).toBe(false);
+    // Finance staff with reports open nothing in the plant.
+    expect(PLANT.filter((p) => canAccessPage(viewer(["FINANCE_VIEW", "REPORTS_VIEW"]), p))).toEqual([]);
   });
   it("matches approver seniority without granting approval powers to administrators", () => {
     expect(canReviewRequest(viewer([], ["finance_manager"]), "finance_supervisor")).toBe(true);

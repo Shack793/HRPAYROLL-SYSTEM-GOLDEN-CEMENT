@@ -8,6 +8,7 @@ import { type OrderView } from "@/lib/sales";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { type AccountInvoice, type AccountReceipt, type AccountStatement, type AccountSummary, AccountView } from "@/components/account-view";
 import { MiniTable } from "@/components/toolbar";
+import { DistributorExpenses } from "@/components/portal/expenses";
 import { PortalInsights } from "@/components/portal/insights";
 import { useApi } from "@/lib/api";
 import { financePath } from "@/lib/paths";
@@ -48,6 +49,7 @@ export default function PortalAccount() {
       </Card>:null}
       <AccountView showPurchasesChart={false} summary={summary.data} invoices={invoices.data ?? []} receipts={receipts.data ?? []} statement={statement.data}
         activeTab={tab} onTabChange={setTab} docBase={financePath("/api/bff/api/v1/portal/documents/")} statementPdf={financePath("/api/bff/api/v1/portal/statement.pdf")} onInvoice={setOpen} />
+      <DistributorExpenses />
       <InvoiceDetail id={open} onClose={() => setOpen(null)} />
     </>
   );

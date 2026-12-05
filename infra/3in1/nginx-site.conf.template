@@ -17,14 +17,19 @@ server {
 }
 
 server {
-    listen 443 ssl;
-    listen [::]:443 ssl;
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
     server_name __PORTAL_HOST__;
     client_max_body_size 25m;
 
     ssl_certificate /etc/letsencrypt/live/__PORTAL_HOST__/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/__PORTAL_HOST__/privkey.pem;
     ssl_protocols TLSv1.2 TLSv1.3;
+
+    # The front door is the welcome page; signing out comes back here too. Link previews follow it to the welcome page's tags.
+    location = / {
+        return 302 /finance/welcome;
+    }
 
     location = /finance/api/bff/api/v1/live/stream {
         proxy_pass http://127.0.0.1:__FINANCE_PORT__;
@@ -49,6 +54,8 @@ server {
 
     location / {
         proxy_pass http://127.0.0.1:__HR_PORT__;
+        # HR's web server sees plain HTTP behind this proxy; keep its own redirects (such as /hr/ to /hr) on HTTPS.
+        proxy_redirect http://$host/ https://$host/;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
@@ -61,8 +68,8 @@ server {
 }
 
 server {
-    listen 443 ssl;
-    listen [::]:443 ssl;
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
     server_name __ID_HOST__;
 
     ssl_certificate /etc/letsencrypt/live/__PORTAL_HOST__/fullchain.pem;
@@ -85,8 +92,8 @@ server {
 }
 
 server {
-    listen 443 ssl;
-    listen [::]:443 ssl;
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
     server_name __MAIL_HOST__;
 
     ssl_certificate /etc/letsencrypt/live/__PORTAL_HOST__/fullchain.pem;

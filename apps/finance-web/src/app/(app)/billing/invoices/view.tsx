@@ -109,7 +109,7 @@ export default function InvoicesPage() {
         selectable={can("INVOICE_ISSUE")} selected={selected} onSelectedChange={setSelected} getRowId={(r) => r.id!}
         rowClassName={(r) => (r.id === open ? "bg-accent-soft/50" : undefined)}
         page={page} pageSize={size} onPageSizeChange={(s) => { setSize(s === 25 ? null : s); setPage(0); }} total={list.data?.total} onPageChange={setPage}
-        empty={<EmptyState icon={<FileText />} title="No invoices match" description="Change the filters, or bill this week's deliveries." />}
+        empty={<EmptyState icon={<FileText />} title="No invoices match" />}
         footer={list.data ? (
           <div className="flex justify-end gap-8 text-[13px]">
             <span className="text-muted">{list.data.total} invoices</span>

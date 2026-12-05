@@ -116,8 +116,11 @@ public class ReportingController {
                 """).param("c", id).query(BigDecimal.class).single();
         BigDecimal unbilled = jdbc.sql("SELECT coalesce(sum(estimated_total), 0) FROM billing.billable_items WHERE customer_id = :c AND status IN ('UNBILLED','ON_DRAFT')")
                 .param("c", id).query(BigDecimal.class).single();
-        BigDecimal reserved = jdbc.sql("SELECT coalesce(sum(remaining), 0) FROM creditcontrol.reservations WHERE customer_id = :c AND status = 'ACTIVE' AND expires_at > now()")
-                .param("c", id).query(BigDecimal.class).single();
+        BigDecimal reserved = jdbc.sql("""
+                SELECT coalesce(sum(remaining), 0) FROM creditcontrol.reservations WHERE customer_id = :c AND status = 'ACTIVE' AND expires_at > now()
+                  AND funding = CASE WHEN CAST(:t AS text) IN ('PREPAID','CASH') THEN 'DEPOSIT' ELSE 'CREDIT' END
+                """)
+                .param("c", id).param("t", c.get("account_type")).query(BigDecimal.class).single();
         BigDecimal limit = (BigDecimal) c.get("credit_limit");
         BigDecimal owed = (BigDecimal) bal.get("owed");
         BigDecimal exposure = owed.add(unbilled).add(reserved);

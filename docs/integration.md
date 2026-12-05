@@ -136,7 +136,8 @@ Finance also consumes `payment.confirmed` from the exchange `payments.events` (q
 
 ## Weighbridge and site operations
 
-The source-scoped cement ticket inbox, supplier/company trip API, provisional/confirmed material receipts, supervisor approvals, checked gate exits and persistent on-site polling outbox are documented in [weighbridge.md](weighbridge.md). Explicit movement classification prevents raw-material receipts from entering sales billing. Existing loading-slip weigh-in/loaded/weigh-out calls remain supported.
+Every weighing is one ticket, SmartPort-style: the weighbridge software posts it to `POST /api/v1/integration/weighbridge/tickets` under its own number (once with the first weight, again with the second), and Manual entry covers the times it can't. A cement ticket weighs its loading slip in and out, which dispatches and bills the truck or holds it for the sales manager; a receipt puts the net into the raw-material store. Recorded weights never change. The API, the site bridge, the heartbeat and commissioning are in [weighbridge.md](weighbridge.md).
+
 
 ## The order flow, from order to delivery
 
@@ -144,10 +145,10 @@ The source-scoped cement ticket inbox, supplier/company trip API, provisional/co
 2. **The distributor pays and reports it**; the cashier verifies the payment and posts the receipt.
 3. **The sales manager approves** the order. With credit or cleared funds in place it is `CONFIRMED` and one loading slip is issued per truck.
 4. **The sales officer sends it for loading** (`POST /api/v1/sales/orders/{id}/send-for-loading`) once every slip has a truck. The order is `LOADING` and the gate admits its trucks from now on.
-5. **The sales officer marks it loaded** (`POST /api/v1/sales/orders/{id}/mark-loaded`). Every remaining truck leaves for delivery and is billed; the order is `DISPATCHED`.
+5. **Plant operations process each truck**: gate admission, tare weighing, loading and gross weighing. Nobody marks a truck loaded: the gross weighing records it loaded, then dispatches and bills it once the checks pass, and the distributor gets a text for each truck that leaves. Exceptions remain on hold for sales follow-up. The order becomes `DISPATCHED` when all its loads are dispatched.
 6. **The distributor confirms receipt** in the portal. The order is `DELIVERED`.
 
-For the weighbridge this means a slip for an order that is still `CONFIRMED` is refused at weigh-in with `NOT_SENT_FOR_LOADING`, and a cement ticket for it is kept as `AWAITING_RELEASE`; retry it once sales sends the order. Trucks already weighed in or out keep their measured weights when the officer marks the order loaded.
+The gate and scale require a released loading slip that is paid for: credit orders need an open account, and other orders need cleared payment covering every truck still to leave. Each slip check (`GET /api/v1/integration/loading-slips/{ref}`, and the gate and Manual Entry screens) returns `payment`: method, status (`PAID`, `ON_CREDIT`, `NOT_PAID`, `ON_HOLD`), order total, this truck's value, verified payments and their receipts, payments waiting for the cashier, and any shortfall. The bridge parks a refused weighing with the rejection reason for investigation; operators should resolve the clearance issue before retrying it. Original measured weights remain immutable.
 
 ## Distributor order payments
 

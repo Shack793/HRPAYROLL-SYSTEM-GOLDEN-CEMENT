@@ -14,7 +14,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** Tells the operations supervisors about trucks on site, or company trips out, longer than the plant allows. Once per ticket. */
+/** Tells the operations supervisors about a ticket with one weight for longer than the plant allows: a truck that may have left unweighed. Once per ticket. */
 @Component
 class WeighbridgeJobs {
 
@@ -51,13 +51,14 @@ class WeighbridgeJobs {
                 return;
             }
             for (TicketView t : overdue) {
-                String what = "SUPPLIER_DELIVERY".equals(t.kind())
-                        ? t.vehicleReg() + " (" + t.supplierName() + ") has been on site since " + t.firstAt().toLocalTime().withNano(0)
-                        : t.vehicleReg() + " has been out on trip " + t.apptNo() + " since " + t.firstAt().toLocalDateTime().withNano(0);
+                boolean dispatch = Tickets.DISPATCH.equals(t.operation());
+                String what = t.vehicleReg() + " (" + (dispatch ? t.customerName() + ", slip " + t.slipNo() : t.supplierName() != null ? t.supplierName() : "receipt")
+                        + ") has had only its " + (t.tareKg() != null ? "empty" : "loaded") + " weight since "
+                        + t.weighedAt().atZoneSameInstant(java.time.ZoneId.of("Africa/Accra")).toLocalTime().withNano(0);
                 for (String email : to) {
-                    notifications.queue(NotificationsApi.Message.email(email, "Weighbridge ticket " + t.ticketNo() + " is still open",
-                            "Hello,\n\n" + what + ". Ticket " + t.ticketNo() + " is " + Tickets.label(t.status())
-                                    + ". Please check it on the weighbridge screen.\n\nGolden Cement plant operations",
+                    notifications.queue(NotificationsApi.Message.email(email, "Weighbridge ticket " + t.ticketNo() + " has one weight",
+                            "Hello,\n\n" + what + ". The truck may have left without its second weighing. Please check ticket " + t.ticketNo()
+                                    + " on the weighbridge screen.\n\nGolden Cement plant operations",
                             "weighbridge_ticket", t.id(), "ticket-open:" + t.id() + ":" + email));
                 }
                 tickets.alerted(t.id());

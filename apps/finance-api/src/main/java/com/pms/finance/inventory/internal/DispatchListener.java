@@ -77,17 +77,6 @@ class DispatchListener {
 
     /** A product sold before it was set up in the store: set it up from the price list so the dispatch is never lost. */
     private InventoryApi.Item create(String sku, String uom) {
-        Map<String, Object> p = jdbc.sql("SELECT name, category, kg_per_unit FROM pricing.products WHERE sku = :s").param("s", sku)
-                .query().listOfRows().stream().findFirst().orElse(null);
-        if (p == null || !String.valueOf(p.get("category")).startsWith("CEMENT") || !sku.matches("^[A-Z0-9][A-Z0-9.-]{1,39}$")) {
-            return null;
-        }
-        boolean bulk = "TONNE".equals(uom);
-        jdbc.sql("""
-                INSERT INTO inventory.items (id, code, name, kind, uom, sku, kg_per_unit)
-                VALUES (:id, :code, :name, 'FINISHED_GOOD', :uom, :sku, :kg) ON CONFLICT DO NOTHING
-                """).param("id", Ids.newId()).param("code", sku).param("name", p.get("name")).param("uom", bulk ? "TONNE" : "BAG")
-                .param("sku", sku).param("kg", bulk ? null : p.get("kg_per_unit")).update();
-        return ledger.finishedGood(sku).orElse(null);
+        return ledger.finishedGoodFor(sku, uom).orElse(null);
     }
 }

@@ -374,7 +374,7 @@ class EmployeeController extends Controller
                             $extension = $file->getClientOriginalExtension();
                             $fileNameToStore = 'document_' . time() . '_' . $index . '.' . $extension;
 
-                            $upload = upload_file($request, "documents.$index.file", $fileNameToStore, 'employee_document');
+                            $upload = upload_file($request, "documents.$index.file", $fileNameToStore, 'employee_document', ['mimes:jpeg,png,jpg,pdf,doc,docx', 'max:5120']);
 
                             if ($upload['status'] == true) {
                                 EmployeeDocument::create([
@@ -654,7 +654,7 @@ class EmployeeController extends Controller
                             $extension = $file->getClientOriginalExtension();
                             $fileNameToStore = 'document_' . time() . '_' . $index . '.' . $extension;
 
-                            $upload = upload_file($request, "documents.$index.file", $fileNameToStore, 'employee_document');
+                            $upload = upload_file($request, "documents.$index.file", $fileNameToStore, 'employee_document', ['mimes:jpeg,png,jpg,pdf,doc,docx', 'max:5120']);
 
                             if ($upload['status'] == true) {
                                 EmployeeDocument::create([

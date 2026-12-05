@@ -32,14 +32,13 @@ export default function Production() {
   return (
     <>
       <PageHeader eyebrow="Plant operations" title="Production"
-        description={planner ? "Planned from confirmed orders and the approved bill of quantities for each cement." : "Issue material to production orders, and take back what is left unused."}
         actions={can("FINISHED_GOODS_MANAGE") ? <Button variant="primary" onClick={() => setPlan({})}><Plus />Plan production</Button> : null} />
       <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Tile label="In production" value={s?.in_progress ?? "—"} sub={`${s?.planned ?? 0} planned`} />
-        <Tile label="Made today" value={tonnesOf(madeTonnes)} sub={s?.madeToday.map((m) => `${m.name.replace(/^Cement /, "")}: ${qty(m.quantity, m.uom)}`).join(" · ") || "Nothing recorded yet"} />
+        <Tile label="In production" value={s?.in_progress ?? "—"} />
+        <Tile label="Made today" value={tonnesOf(madeTonnes)} />
         {planner ? <Tile label="Confirmed orders to plan" value={tonnesOf(s?.toPlanTonnes ?? 0)} tone={toNumber(s?.toPlanTonnes) > 0 ? "warn" : undefined} />
-          : <Tile label="Waiting for material" value={s?.planned ?? "—"} tone={s?.planned ? "warn" : undefined} sub="Planned orders not yet issued" />}
-        <Tile label="Waiting for the supervisor" value={(s?.closing ?? 0) + (s?.pendingBoqs ?? 0)} sub={`${s?.closing ?? 0} losses · ${s?.pendingBoqs ?? 0} bills of quantities`} />
+          : <Tile label="Waiting for material" value={s?.planned ?? "—"} tone={s?.planned ? "warn" : undefined} />}
+        <Tile label="Waiting for the supervisor" value={(s?.closing ?? 0) + (s?.pendingBoqs ?? 0)} />
       </div>
       {tabs.length > 1 ? <Segmented className="mb-4" value={tab} onChange={(v) => setTab(v === "orders" ? null : v)} options={tabs} /> : null}
       {tab === "orders" ? <Orders onOpen={setOpen} /> : tab === "demand" ? <DemandList onPlan={(sku) => setPlan({ sku })} /> : <Boqs />}
@@ -73,7 +72,7 @@ function DemandList({ onPlan }: { onPlan: (sku: string) => void }) {
   const can = useCan();
   const demand = useApi<Demand[]>(`${OPS}/production/demand`);
   if (!demand.data) return <Skeleton className="h-48" />;
-  if (!demand.data.length) return <Card><EmptyState icon={<ClipboardList />} title="Every confirmed order is planned" description="Confirmed sales orders appear here until production is planned for them." /></Card>;
+  if (!demand.data.length) return <Card><EmptyState icon={<ClipboardList />} title="Every confirmed order is planned" /></Card>;
   return (
     <Card>
       <div className="overflow-x-auto">

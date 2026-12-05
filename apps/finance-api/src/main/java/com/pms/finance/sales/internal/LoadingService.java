@@ -44,7 +44,7 @@ public class LoadingService {
             SELECT l.id, l.slip_no, l.token, l.order_id, o.order_no, l.truck_seq, l.sku, l.quantity, l.uom, l.tonnes, l.status,
                    l.truck_id, l.vehicle_reg, l.driver_name, l.driver_phone, l.loading_point, l.tare_kg, l.gross_kg, l.net_kg,
                    l.bags_loaded, l.weighbridge_ticket, l.hold_reason, l.weighed_in_at, l.loaded_at, l.dispatched_at,
-                   l.received_at, l.invoice_id, l.invoice_no, o.scheduled_date, c.name AS customer_name
+                   l.received_at, l.invoice_id, l.invoice_no, o.scheduled_date, c.name AS customer_name, l.pickup_at
             FROM sales.loading_slips l
             JOIN sales.orders o ON o.id = l.order_id
             JOIN customers.customers c ON c.id = o.customer_id
@@ -97,6 +97,9 @@ public class LoadingService {
         SlipView s = find(ref);
         OrderView o = orders.get(s.orderId());
         List<String> problems = new ArrayList<>();
+        if (o.pickupDeadline() != null && !o.pickupDeadline().isAfter(clock.now()) && "ISSUED".equals(s.status())) {
+            problems.add("The 48-hour collection deadline has expired. Unused payment remains account credit.");
+        }
         if ("CANCELLED".equals(s.status())) {
             problems.add("This slip was cancelled.");
         } else if ("DISPATCHED".equals(s.status())) {
@@ -111,10 +114,12 @@ public class LoadingService {
         if (o.scheduledDate() != null && o.scheduledDate().isAfter(clock.today())) {
             problems.add("Booked for " + o.scheduledDate() + ", not today.");
         }
-        String funding=orders.fundingProblem(o);
-        if(funding!=null)problems.add(funding);
+        com.pms.finance.sales.LoadingApi.Payment payment = orders.payment(o, s.tonnes());
+        if (!payment.cleared()) {
+            problems.add(payment.message());
+        }
         return new GateCheck(s, o.orderNo(), o.customerName(), o.customerCode(), o.scheduledDate(), o.loadingPoint(),
-                problems.isEmpty(), problems);
+                problems.isEmpty(), problems, payment);
     }
 
     /* ================================================================ weighbridge and packing */
@@ -135,6 +140,8 @@ public class LoadingService {
         if ("CONFIRMED".equals(o.status())) {
             throw new BusinessRuleException("NOT_SENT_FOR_LOADING", "Order " + o.orderNo() + " hasn't been sent for loading yet: the sales officer sends it first.");
         }
+        if (o.pickupDeadline() != null && !o.pickupDeadline().isAfter(clock.now()) && "ISSUED".equals(s.status()))
+            throw new BusinessRuleException("PICKUP_EXPIRED", "The 48-hour pickup deadline has expired.");
         orders.requireFunding(o);
         String reg = norm(in.vehicleReg());
         if (s.vehicleReg() != null && reg != null && !norm(s.vehicleReg()).equals(reg)) {
@@ -215,11 +222,15 @@ public class LoadingService {
     /* ================================================================ the sales officer, at the plant */
 
     /**
-     * The sales officer marks an order loaded: every truck still at the plant is recorded as loaded
-     * with what its slip says (or what the weighbridge measured), leaves for delivery and is billed.
-     * The distributor is then asked to confirm receipt.
+     * Before the weighbridge dispatches, the sales officer marks an order loaded: every truck still at the plant is recorded
+     * as loaded with what its slip says, leaves for delivery and is billed, and the distributor is asked to confirm receipt.
+     * Once the weighbridge dispatches, this step is automatic at each truck's weigh-out.
      */
     public OrderView markLoaded(UUID orderId, String note) {
+        return markLoaded(orderId, note, null);
+    }
+
+    public OrderView markLoaded(UUID orderId, String note, UUID slipId) {
         OrderView o = orders.lock(orderId);
         if (access.isPortal() || (!access.isOfficer() && !access.canDecide())) {
             throw new BusinessRuleException("FORBIDDEN", "Only sales staff mark orders as loaded.");
@@ -230,6 +241,17 @@ public class LoadingService {
                     + ": only an order sent for loading can be marked as loaded.");
         }
         List<SlipView> slips = forOrder(orderId);
+        String text = note == null || note.isBlank() ? null : note.trim();
+        if (settings.flag(SettingKey.SALES_WEIGHBRIDGE_DISPATCH)) {
+            // Nothing to mark: the weighbridge records each truck loaded at its weigh-out, then dispatches and bills it.
+            throw new BusinessRuleException("LOADED_AT_WEIGHBRIDGE", "The weighbridge marks each truck of " + o.orderNo()
+                    + " loaded when it is weighed out, then dispatches and bills it.");
+        }
+        if (slipId == null) {
+            throw new BusinessRuleException("TRUCK_REQUIRED", "Select one truck to mark as loaded.");
+        }
+        slips = slips.stream().filter(s -> s.id().equals(slipId)).toList();
+        if (slips.isEmpty()) throw NotFoundException.of("Loading slip", slipId);
         List<String> held = slips.stream().filter(x -> "HELD".equals(x.status())).map(SlipView::slipNo).toList();
         if (!held.isEmpty()) {
             throw new BusinessRuleException("TRUCK_HELD", String.join(", ", held) + (held.size() == 1 ? " is" : " are")
@@ -243,12 +265,13 @@ public class LoadingService {
         if (unnamed > 0) {
             throw new BusinessRuleException("TRUCKS_MISSING", "Add the truck for every loading slip before marking it loaded.");
         }
-        String text = note == null || note.isBlank() ? null : note.trim();
         orders.event(orderId, "MARKED_LOADED", o.status(), o.status(), text != null ? text
                 : open.size() + (open.size() == 1 ? " truck loaded" : " trucks loaded"), Map.of("trucks", open.size()));
         audit.record("order.marked_loaded", "order", orderId, Map.of("status", "LOADING"),
                 Map.of("slips", open.stream().map(SlipView::slipNo).toList()));
         for (SlipView x : open) {
+            if (o.pickupDeadline() != null && !o.pickupDeadline().isAfter(clock.now()) && "ISSUED".equals(x.status()))
+                throw new BusinessRuleException("PICKUP_EXPIRED", "The 48-hour pickup deadline has expired.");
             lockSlip(x.id());
             jdbc.sql("""
                     UPDATE sales.loading_slips SET status = 'LOADED', bags_loaded = coalesce(bags_loaded, CASE WHEN uom = 'BAG' THEN quantity END),
@@ -328,6 +351,7 @@ public class LoadingService {
                     invoice_id = coalesce(:inv, invoice_id), invoice_no = coalesce(:no, invoice_no) WHERE id = :id
                 """).param("at", at).param("inv", r.invoiceId()).param("no", r.invoiceNo()).param("id", s.id()).update();
         orders.slipChanged(s.id());
+        notices.truckLeft(o, get(s.id()));
         OrderView now = orders.get(o.id());
         long open = jdbc.sql("SELECT count(*) FROM sales.loading_slips WHERE order_id = :o AND status NOT IN ('DISPATCHED','CANCELLED')")
                 .param("o", o.id()).query(Long.class).single();
@@ -412,6 +436,6 @@ public class LoadingService {
     }
 
     public record GateCheck(SlipView slip, String orderNo, String customerName, String customerCode, java.time.LocalDate scheduledDate,
-                            Integer loadingPoint, boolean mayEnter, List<String> problems) {
+                            Integer loadingPoint, boolean mayEnter, List<String> problems, com.pms.finance.sales.LoadingApi.Payment payment) {
     }
 }

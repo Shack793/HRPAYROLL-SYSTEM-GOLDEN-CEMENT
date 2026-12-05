@@ -11,8 +11,8 @@ async function login(page:Page,user:string,path:string){
 test('distributor sees the pro-forma before approval and can report a payment',async({page})=>{
  test.setTimeout(120000);
  await login(page,'portal','/portal');
- const orders=await(await page.request.get('/api/bff/api/v1/portal/orders?status=ALL&size=10')).json();
- const detail=await(await page.request.get(`/api/bff/api/v1/portal/orders/${orders.items[0].id}`)).json();
+ const orders=await(await page.request.get(financePath('/api/bff/api/v1/portal/orders?status=ALL&size=10'))).json();
+ const detail=await(await page.request.get(financePath(`/api/bff/api/v1/portal/orders/${orders.items[0].id}`))).json();
  detail.order={...detail.order,status:'SUBMITTED',paymentMethod:'BANK_TRANSFER'};detail.slips=[];detail.invoices=[];detail.notices=[];detail.can={...detail.can,approve:false,payNotice:true,cancel:false,edit:false};
  await page.route(`**/api/bff/api/v1/portal/orders/${detail.order.id}`,r=>r.fulfill({json:detail}));
  await page.route('**/api/bff/api/v1/portal/proformas',r=>r.fulfill({json:[detail.order]}));
@@ -31,7 +31,7 @@ test('distributor sees the pro-forma before approval and can report a payment',a
  for(const width of [1440,390,320]){await page.setViewportSize({width,height:1000});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);}
 });
 
-test('cashier reviews actual received amount before Found posts a receipt',async({page})=>{
+test('cashier reviews actual received amount before confirmation posts a receipt',async({page})=>{
  test.setTimeout(120000);
  await login(page,'cashier','/receivables/notices');
  const notice={id:'11111111-1111-4111-8111-111111111111',order_id:'22222222-2222-4222-8222-222222222222',order_no:'SO-BROWSER-VERIFY',customer_id:'33333333-3333-4333-8333-333333333333',customer_name:'Payment flow browser test',customer_code:'CUS-BROWSER',amount:'54000.00',method:'BANK_TRANSFER',reference:'BROWSER-BANK-001',paid_on:'2026-11-29',status:'NEW',raised_name:'Distributor',has_slip:false,created_at:'2026-11-29T10:00:00Z',receipt_id:null,receipt_no:null,verified_amount:null};
@@ -39,11 +39,12 @@ test('cashier reviews actual received amount before Found posts a receipt',async
  await page.route('**/api/bff/api/v1/sales/payment-notices?*',r=>r.fulfill({json:body?[]:[notice]}));
  await page.route(`**/api/bff/api/v1/sales/payment-notices/${notice.id}`,async r=>{body=r.request().postDataJSON();await r.fulfill({json:{status:'CONFIRMED',receipt_no:'RCT-BROWSER',order_status:'CONFIRMED'}});});
  await page.goto(financePath('/receivables/notices'),{waitUntil:'domcontentloaded'});
- await page.getByRole('button',{name:'Found',exact:true}).click();
- const dialog=page.getByRole('dialog',{name:'Verify payment'});await expect(dialog).toBeVisible();expect(body).toBeNull();
- await expect(dialog.getByLabel('Amount received')).toHaveValue('54000.00');
+ await page.getByRole('button',{name:'Review',exact:true}).click();
+ const dialog=page.getByRole('dialog',{name:'Review payment'});await expect(dialog).toBeVisible();expect(body).toBeNull();
+ await expect(dialog.getByLabel('Amount received (GHS)')).toHaveValue('54000.00');
  await page.setViewportSize({width:390,height:900});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
- await dialog.getByRole('button',{name:'Verify & post receipt'}).click();
+ await dialog.getByRole('checkbox').check();
+ await dialog.getByRole('button',{name:'Confirm & post receipt'}).click();
  await expect(dialog).not.toBeVisible();expect(body).toMatchObject({status:'CONFIRMED',verifiedAmount:'54000.00',receiptMethod:'BANK_TRANSFER'});
 });
 

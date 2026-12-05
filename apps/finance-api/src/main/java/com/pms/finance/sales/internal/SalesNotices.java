@@ -121,9 +121,22 @@ class SalesNotices {
         officer(o, "Order " + o.orderNo() + " is waiting for payment or credit", o.customerName() + ": " + msg, "credit-hold");
     }
 
+    void pickupDeadline(OrderView o) {
+        toDistributor(o, "Collect " + o.orderNo() + " within 48 hours",
+                "Full payment has been verified. Collect by " + o.pickupDeadline() + ". Uncollected quantities will be cancelled after this deadline."
+                + " Unused payment stays on your account as credit for another order; it is not refunded.\n" + portal(o), "pickup-deadline");
+    }
+
+    void pickupExpired(OrderView o) {
+        String body="The 48-hour collection deadline for " + o.orderNo() + " has passed. Uncollected truck quantities are cancelled."
+                + " Loads already collected remain on record. Unused payment remains account credit for another order; no automatic refund is made.\n" + portal(o);
+        toDistributor(o,"Collection deadline expired: " + o.orderNo(),body,"pickup-expired");
+        officer(o,"Uncollected quantities cancelled: " + o.orderNo(),body,"pickup-expired");
+    }
+
     void cancelled(OrderView o) {
         toDistributor(o, "Order " + o.orderNo() + " cancelled", "Order " + o.orderNo() + " has been cancelled.\n\n" + summary(o)
-                + "\nAny amount set aside for it is free to use again.", "cancelled");
+                + "\nUnused payment remains available on your account as credit for another order. No automatic refund is made.", "cancelled");
         officer(o, "Order " + o.orderNo() + " cancelled", o.customerName() + ": " + summaryLine(o), "cancelled");
     }
 
@@ -150,6 +163,16 @@ class SalesNotices {
         toDistributor(o, "Order " + o.orderNo() + " is being loaded", "Order " + o.orderNo() + " has been sent for loading" + when + where + ".\n\n"
                 + "Trucks:\n" + trucks(o) + "\nEach driver brings their loading slip (printed or on a phone) to the Tsopoli gate. "
                 + "Your loading slips are here: " + portal(o), "sent-for-loading");
+        for (String to : emailsOf(Roles.WEIGHBRIDGE_OPERATOR)) {
+            email(to, "Ready for loading: " + o.orderNo(), "Order released for loading. Check each truck's cleared payment at the gate.\n" + trucks(o), o, "loading-plant");
+        }
+        jdbc.sql("SELECT id, driver_phone FROM sales.loading_slips WHERE order_id = :o AND status = 'ISSUED'")
+                .param("o", o.id()).query().listOfRows().forEach(s -> {
+                    String phone = (String) s.get("driver_phone");
+                    if (phone != null && !phone.isBlank()) send(Message.sms(phone,
+                            "Golden Cement: " + o.orderNo() + " is cleared and released for loading" + when + where + ". Bring your loading slip to the gate.",
+                            "loading-slip", (UUID) s.get("id"), "loading-driver:" + s.get("id")));
+                });
         sms(o, "Golden Cement: order " + o.orderNo() + " has been sent for loading" + when + where + ". Drivers bring their loading slip to the gate.",
                 "sent-for-loading");
     }
@@ -181,7 +204,15 @@ class SalesNotices {
         send(Message.sms(phone, "Golden Cement loading slip " + s.get("slip_no") + " for " + s.get("vehicle_reg") + ": "
                 + qty((BigDecimal) s.get("quantity"), (String) s.get("uom")) + ", " + when
                 + (point == null ? "" : ", loading point " + point) + ". Show this at the Tsopoli gate: "
-                + link("/verify/" + s.get("token")), "loading-slip", slipId, "slip:" + slipId + ":" + phone));
+                + link("/verify/" + s.get("token")), "loading-slip", slipId, "slip:" + slipId + ":" + phone + ":" + s.get("token")));
+    }
+
+    /** One truck left the plant, weighed and billed: the distributor hears it by text as it happens. */
+    void truckLeft(OrderView o, Sales.SlipView s) {
+        String net = s.netKg() == null ? "" : " (" + new DecimalFormat("#,##0.00").format(s.netKg().divide(new BigDecimal("1000"), 2, java.math.RoundingMode.HALF_UP)) + " t net)";
+        sms(o, "Golden Cement: truck " + (s.vehicleReg() != null ? s.vehicleReg() : s.slipNo()) + " left the plant with "
+                + qty(s.bagsLoaded() != null && "BAG".equals(s.uom()) ? s.bagsLoaded() : s.quantity(), s.uom()) + net + " for order " + o.orderNo()
+                + (s.invoiceNo() != null ? ". Invoice " + s.invoiceNo() : "") + ". Track it: " + portal(o), "truck-left:" + s.slipNo());
     }
 
     void held(OrderView o, String slipNo, String reason) {
@@ -231,6 +262,19 @@ class SalesNotices {
         String body=found?"Accounts verified GHS "+money(amount)+". Receipt "+receiptNo+".\n\n"+("CONFIRMED".equals(o.status())?"Your order is confirmed and loading slips are ready.":"SUBMITTED".equals(o.status())?"Payment is recorded. Your order is awaiting the sales manager's approval.":"Your payment is recorded. "+(o.creditMessage()==null?"Check your order for the next step.":o.creditMessage())):"Accounts could not find the payment.\n\n"+note;
         toDistributor(o,subject,body+"\n\nView order: "+portal(o),"payment-check:"+noticeId+":"+found);
         officer(o,subject,body,"payment-check:"+noticeId+":"+found);
+        if (found && Set.of("CONFIRMED", "LOADING").contains(o.status())) {
+            String instruction = "Payment confirmed for " + o.orderNo() + ". Receipt " + receiptNo
+                    + ". " + ("LOADING".equals(o.status()) ? "Proceed for loading with your slip." : "Loading slips are ready. Await release by sales before entering for loading.");
+            for (String to : emailsOf(Roles.WEIGHBRIDGE_OPERATOR)) {
+                email(to, subject, instruction + "\n" + trucks(o), o, "payment-plant:" + noticeId);
+            }
+            jdbc.sql("SELECT id, driver_phone FROM sales.loading_slips WHERE order_id = :o AND status = 'ISSUED'")
+                    .param("o", o.id()).query().listOfRows().forEach(s -> {
+                        String phone = (String) s.get("driver_phone");
+                        if (phone != null && !phone.isBlank()) send(Message.sms(phone, instruction,
+                                "loading-slip", (UUID) s.get("id"), "payment-driver:" + noticeId + ":" + s.get("id")));
+                    });
+        }
     }
 
     void paymentNotice(OrderView o, BigDecimal amount, String method, String reference) {

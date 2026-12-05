@@ -102,7 +102,7 @@ public class ExecutiveService {
                 coalesce(sum(total-paid_total-credited_total-written_off_total) FILTER (WHERE due_date<:today),0) AS overdue
               FROM billing.invoices WHERE status IN ('ISSUED','PART_PAID') AND kind IN ('INVOICE','DEBIT_NOTE') GROUP BY customer_id),
             u AS (SELECT customer_id,sum(estimated_total) AS unbilled FROM billing.billable_items WHERE status IN ('UNBILLED','ON_DRAFT') GROUP BY customer_id),
-            r AS (SELECT customer_id,sum(remaining) AS reserved FROM creditcontrol.reservations WHERE status='ACTIVE' AND expires_at>now() GROUP BY customer_id),
+            r AS (SELECT customer_id,sum(remaining) AS reserved FROM creditcontrol.reservations WHERE status='ACTIVE' AND expires_at>now() AND funding='CREDIT' GROUP BY customer_id),
             p AS (SELECT a.customer_id,round(sum(a.amount*((r.received_at AT TIME ZONE 'Africa/Accra')::date-i.invoice_date))/nullif(sum(a.amount),0),1) AS days_to_pay
               FROM receivables.allocations a JOIN receivables.receipts r ON r.id=a.receipt_id JOIN billing.invoices i ON i.id=a.invoice_id
               WHERE a.reversed_at IS NULL AND r.status='POSTED' AND a.kind='RECEIPT' GROUP BY a.customer_id),

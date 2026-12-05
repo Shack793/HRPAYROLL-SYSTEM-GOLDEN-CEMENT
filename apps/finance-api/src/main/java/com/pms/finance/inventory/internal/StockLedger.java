@@ -75,6 +75,27 @@ public class StockLedger implements InventoryApi {
     }
 
     @Override
+    @Transactional
+    public Optional<Item> finishedGoodFor(String sku, String uom) {
+        Optional<Item> found = finishedGood(sku);
+        if (found.isPresent() || sku == null) {
+            return found;
+        }
+        Map<String, Object> p = jdbc.sql("SELECT name, category, kg_per_unit FROM pricing.products WHERE sku = :s").param("s", sku)
+                .query().listOfRows().stream().findFirst().orElse(null);
+        if (p == null || !String.valueOf(p.get("category")).startsWith("CEMENT") || !sku.matches("^[A-Z0-9][A-Z0-9.-]{1,39}$")) {
+            return Optional.empty();
+        }
+        boolean bulk = "TONNE".equals(uom);
+        jdbc.sql("""
+                INSERT INTO inventory.items (id, code, name, kind, uom, sku, kg_per_unit)
+                VALUES (:id, :code, :name, 'FINISHED_GOOD', :uom, :sku, :kg) ON CONFLICT DO NOTHING
+                """).param("id", Ids.newId()).param("code", sku).param("name", p.get("name")).param("uom", bulk ? "TONNE" : "BAG")
+                .param("sku", sku).param("kg", bulk ? null : p.get("kg_per_unit")).update();
+        return finishedGood(sku);
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public List<Item> rawMaterials() {
         return jdbc.sql(ITEM + " WHERE kind = 'RAW_MATERIAL' AND active ORDER BY name").query(Item.class).list();

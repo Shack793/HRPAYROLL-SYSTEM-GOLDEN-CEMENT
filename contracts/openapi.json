@@ -18,12 +18,16 @@
   ],
   "tags": [
     {
+      "name": "Loading bay",
+      "description": "Cement trucks at the loading points and bulk spouts"
+    },
+    {
       "name": "Distributor registration",
       "description": "Public sign-up for new distributors, confirmed by an e-mailed link"
     },
     {
-      "name": "Weighbridge",
-      "description": "Raw-material tickets: weighing, offload, holds and corrections"
+      "name": "Gate",
+      "description": "Trucks in and out of the plant"
     },
     {
       "name": "Warehouse and stock",
@@ -32,6 +36,10 @@
     {
       "name": "Staff",
       "description": "Sign-ins for staff and customer portal users (Keycloak)"
+    },
+    {
+      "name": "Weighbridge",
+      "description": "Weighbridge tickets: from the weighbridge software and by Manual Entry"
     },
     {
       "name": "Fleet and appointments",
@@ -851,6 +859,78 @@
         }
       }
     },
+    "/api/v1/operations/weighbridge/tickets/{id}/waybill": {
+      "get": {
+        "tags": [
+          "Weighbridge"
+        ],
+        "summary": "Whether the truck's waybill can be printed, and the seals and licence it carries",
+        "operationId": "waybillState",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaybillState"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Weighbridge"
+        ],
+        "summary": "Record the seals and the driver's licence before the waybill is first printed",
+        "operationId": "waybillDetails",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WaybillDetails"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaybillState"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/operations/production/boqs/{id}": {
       "get": {
         "tags": [
@@ -939,56 +1019,6 @@
         "responses": {
           "204": {
             "description": "No Content"
-          }
-        }
-      }
-    },
-    "/api/v1/integration/weighbridge/site-policy": {
-      "get": {
-        "tags": [
-          "Weighbridge site operations"
-        ],
-        "operationId": "policy",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": {}
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "tags": [
-          "Weighbridge site operations"
-        ],
-        "operationId": "policy_1",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/WeighbridgePolicy"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": {}
-                }
-              }
-            }
           }
         }
       }
@@ -2111,7 +2141,7 @@
         "tags": [
           "Sales"
         ],
-        "summary": "Mark an order loaded: its trucks leave for delivery, are billed, and the distributor is asked to confirm receipt",
+        "summary": "Mark one selected truck loaded and dispatch it",
         "operationId": "markLoaded",
         "parameters": [
           {
@@ -2128,10 +2158,11 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Note"
+                "$ref": "#/components/schemas/LoadedTruck"
               }
             }
-          }
+          },
+          "required": true
         },
         "responses": {
           "200": {
@@ -4333,6 +4364,91 @@
         }
       }
     },
+    "/api/v1/portal/expenses": {
+      "get": {
+        "tags": [
+          "distributor-expenses"
+        ],
+        "operationId": "list_3",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "distributor-expenses"
+        ],
+        "operationId": "create_4",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Expense"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/expenses/{id}/paid": {
+      "post": {
+        "tags": [
+          "distributor-expenses"
+        ],
+        "operationId": "paid",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/portal/claims/{id}/photos": {
       "get": {
         "tags": [
@@ -4808,84 +4924,101 @@
         }
       }
     },
-    "/api/v1/operations/weighbridge/tickets": {
-      "get": {
+    "/api/v1/operations/weighbridge/tickets/{id}/void": {
+      "post": {
         "tags": [
           "Weighbridge"
         ],
-        "summary": "Tickets by first weighing date; status IN_PROGRESS lists every ticket not yet finished",
-        "operationId": "list_3",
+        "summary": "Void a manual entry, with the reason (its operator while it awaits review, otherwise the supervisor)",
+        "operationId": "voidTicket",
         "parameters": [
           {
-            "name": "status",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "kind",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "from",
-            "in": "query",
-            "required": false,
+            "name": "id",
+            "in": "path",
+            "required": true,
             "schema": {
               "type": "string",
-              "format": "date"
-            }
-          },
-          {
-            "name": "to",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "format": "date"
-            }
-          },
-          {
-            "name": "q",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
+              "format": "uuid"
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoidInput"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/TicketView"
-                  }
+                  "$ref": "#/components/schemas/TicketView"
                 }
               }
             }
           }
         }
-      },
+      }
+    },
+    "/api/v1/operations/weighbridge/tickets/{id}/match": {
       "post": {
         "tags": [
           "Weighbridge"
         ],
-        "summary": "First weighing (typed): opens a ticket",
-        "operationId": "open",
+        "summary": "Name a ticket's loading slip or supplier and material, or retry one sales hadn't cleared",
+        "operationId": "match",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/FirstWeighing"
+                "$ref": "#/components/schemas/Match"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/weighbridge/manual": {
+      "post": {
+        "tags": [
+          "Weighbridge"
+        ],
+        "summary": "Log a ticket by hand (scale down, camera failure, the weighbridge software offline)",
+        "operationId": "manual",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManualEntry"
               }
             }
           },
@@ -4905,29 +5038,18 @@
         }
       }
     },
-    "/api/v1/operations/weighbridge/tickets/{id}/second": {
+    "/api/v1/operations/weighbridge/manual/review": {
       "post": {
         "tags": [
           "Weighbridge"
         ],
-        "summary": "Second weighing (typed)",
-        "operationId": "second",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
+        "summary": "The supervisor approves or rejects manual entries, one or many",
+        "operationId": "review",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Weight"
+                "$ref": "#/components/schemas/Review"
               }
             }
           },
@@ -4939,253 +5061,8 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TicketView"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/operations/weighbridge/tickets/{id}/offload": {
-      "post": {
-        "tags": [
-          "Weighbridge"
-        ],
-        "summary": "The warehouse confirms the material is offloaded (not by whoever weighed the truck)",
-        "operationId": "offload",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Note"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TicketView"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/operations/weighbridge/tickets/{id}/flag/close": {
-      "post": {
-        "tags": [
-          "Weighbridge"
-        ],
-        "operationId": "closeFlag",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Note"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TicketView"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/operations/weighbridge/tickets/{id}/corrections": {
-      "post": {
-        "tags": [
-          "Weighbridge"
-        ],
-        "operationId": "requestCorrection",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CorrectionInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CorrectionView"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/operations/weighbridge/tickets/{id}/cancel": {
-      "post": {
-        "tags": [
-          "Weighbridge"
-        ],
-        "operationId": "cancel_2",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Note"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TicketView"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/operations/weighbridge/tickets/{id}/approve": {
-      "post": {
-        "tags": [
-          "Weighbridge"
-        ],
-        "summary": "The supervisor accepts a held ticket (typed weight or stored empty weight)",
-        "operationId": "approve_1",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Note"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TicketView"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/operations/weighbridge/corrections/{id}/decide": {
-      "post": {
-        "tags": [
-          "Weighbridge"
-        ],
-        "operationId": "decide",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PlantDecision"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CorrectionView"
+                  "type": "object",
+                  "additionalProperties": {}
                 }
               }
             }
@@ -5502,7 +5379,7 @@
         "tags": [
           "Production"
         ],
-        "operationId": "cancel_3",
+        "operationId": "cancel_2",
         "parameters": [
           {
             "name": "id",
@@ -5635,7 +5512,7 @@
         "tags": [
           "Production"
         ],
-        "operationId": "decide_1",
+        "operationId": "decide",
         "parameters": [
           {
             "name": "id",
@@ -5664,6 +5541,47 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/BoqView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/loading-bay/slips/{id}/loaded": {
+      "post": {
+        "tags": [
+          "Loading bay"
+        ],
+        "summary": "Packing confirms the bags on a truck that is weighed in (bags: up to the slip; left out, the slip's count)",
+        "operationId": "loaded",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Bags"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Slip"
                 }
               }
             }
@@ -5958,6 +5876,109 @@
         }
       }
     },
+    "/api/v1/operations/gate/passes/{id}/exit": {
+      "post": {
+        "tags": [
+          "Gate"
+        ],
+        "summary": "Let a truck out (a cement truck once dispatched, with its document checked)",
+        "operationId": "exit",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Exit"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/gate/other": {
+      "post": {
+        "tags": [
+          "Gate"
+        ],
+        "summary": "Let another truck in: a supplier delivery, or a visitor, fuel or repairs",
+        "operationId": "other",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OtherEntry"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/gate/cement": {
+      "post": {
+        "tags": [
+          "Gate"
+        ],
+        "summary": "Let a cement truck in on its loading slip",
+        "operationId": "cement",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SlipRef"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/operations/fleet/vehicles": {
       "get": {
         "tags": [
@@ -6185,7 +6206,7 @@
         "tags": [
           "Fleet and appointments"
         ],
-        "operationId": "cancel_4",
+        "operationId": "cancel_3",
         "parameters": [
           {
             "name": "id",
@@ -6249,6 +6270,69 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AppointmentView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/appointments/scan": {
+      "get": {
+        "tags": [
+          "appointment-passes"
+        ],
+        "operationId": "check",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "appointment-passes"
+        ],
+        "operationId": "use",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
                 }
               }
             }
@@ -6569,573 +6653,19 @@
         }
       }
     },
-    "/api/v1/integration/weighbridge/{source}/trips": {
-      "get": {
-        "tags": [
-          "Weighbridge site operations"
-        ],
-        "operationId": "list_5",
-        "parameters": [
-          {
-            "name": "source",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "overdue",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "boolean",
-              "default": false
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "additionalProperties": {}
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Weighbridge site operations"
-        ],
-        "operationId": "open_1",
-        "parameters": [
-          {
-            "name": "source",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/WeighbridgeOpenTrip"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": {}
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/integration/weighbridge/{source}/trips/{trip}/events": {
-      "post": {
-        "tags": [
-          "Weighbridge site operations"
-        ],
-        "operationId": "receive_1",
-        "parameters": [
-          {
-            "name": "source",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "trip",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/WeighbridgeWeightEvent"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": {}
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/integration/weighbridge/{source}/trips/{trip}/events/{event}/approve": {
-      "post": {
-        "tags": [
-          "Weighbridge site operations"
-        ],
-        "operationId": "approve_2",
-        "parameters": [
-          {
-            "name": "source",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "trip",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "event",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/WeighbridgeApproval"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": {}
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/integration/weighbridge/{source}/trips/{trip}/confirm-offload": {
-      "post": {
-        "tags": [
-          "Weighbridge site operations"
-        ],
-        "operationId": "confirm_1",
-        "parameters": [
-          {
-            "name": "source",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "trip",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/WeighbridgeConfirmation"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": {}
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/integration/weighbridge/{source}/trips/{trip}/close": {
-      "post": {
-        "tags": [
-          "Weighbridge site operations"
-        ],
-        "operationId": "close_2",
-        "parameters": [
-          {
-            "name": "source",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "trip",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/WeighbridgeConfirmation"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": {}
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/integration/weighbridge/{source}/trips/{trip}/adjustments": {
-      "post": {
-        "tags": [
-          "Weighbridge site operations"
-        ],
-        "operationId": "adjust",
-        "parameters": [
-          {
-            "name": "source",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "trip",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/WeighbridgeAdjustment"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": {}
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/integration/weighbridge/{source}/tickets": {
-      "get": {
-        "tags": [
-          "Weighbridge tickets"
-        ],
-        "operationId": "list_6",
-        "parameters": [
-          {
-            "name": "source",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "status",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "additionalProperties": {}
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Weighbridge tickets"
-        ],
-        "operationId": "receive_2",
-        "parameters": [
-          {
-            "name": "source",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Intake"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Result"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/integration/weighbridge/{source}/tickets/{ticket}/retry": {
-      "post": {
-        "tags": [
-          "Weighbridge tickets"
-        ],
-        "operationId": "retry_1",
-        "parameters": [
-          {
-            "name": "source",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "ticket",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Result"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/integration/weighbridge/{source}/tickets/{ticket}/link": {
-      "post": {
-        "tags": [
-          "Weighbridge tickets"
-        ],
-        "operationId": "link",
-        "parameters": [
-          {
-            "name": "source",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "ticket",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "additionalProperties": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Result"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/integration/weighbridge/{source}/tickets/{ticket}/gate-exit": {
-      "post": {
-        "tags": [
-          "Weighbridge tickets"
-        ],
-        "operationId": "gate",
-        "parameters": [
-          {
-            "name": "source",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "ticket",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/WeighbridgeConfirmation"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": {}
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/integration/weighbridge/weighings": {
+    "/api/v1/integration/weighbridge/tickets": {
       "post": {
         "tags": [
           "Integration"
         ],
-        "summary": "A weight from the scale (raw-material trucks and company trips)",
-        "description": "Opens a ticket, or completes the truck's open one. Supplier trucks need supplierCode and itemCode on arrival; company trucks need a raw-material pickup booked (or appointmentNo).",
-        "operationId": "weighing",
+        "summary": "A ticket from the weighbridge software (cement dispatch or material receipt)",
+        "description": "ticketNo is the software's own number. operation is DISPATCH (cement out; send loadingSlipRef, the slip number or QR token, or the registration on a released slip is used) or RECEIPT (material in; send supplierCode and itemCode, or the company truck's booked pickup is used). Send gross and tare in kg as they are taken; date is the software's weighing time. A ticket that can't do its job yet is still recorded and says why (outcome).",
+        "operationId": "ticket",
         "parameters": [
           {
             "name": "Idempotency-Key",
             "in": "header",
-            "required": true,
+            "required": false,
             "schema": {
               "type": "string"
             }
@@ -7145,7 +6675,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/GatewayWeighing"
+                "$ref": "#/components/schemas/ScaleTicket"
               }
             }
           },
@@ -7161,6 +6691,30 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/weighbridge/heartbeat": {
+      "post": {
+        "tags": [
+          "Integration"
+        ],
+        "summary": "Gateway heartbeat: source connectivity and durable queue health",
+        "operationId": "heartbeat",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Heartbeat"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
           }
         }
       }
@@ -7376,7 +6930,7 @@
           "Integration"
         ],
         "summary": "Packing put the bags on the truck (optional; bulk tankers skip it)",
-        "operationId": "loaded",
+        "operationId": "loaded_1",
         "parameters": [
           {
             "name": "ref",
@@ -7620,7 +7174,7 @@
         "tags": [
           "Customers"
         ],
-        "operationId": "create_4",
+        "operationId": "create_5",
         "requestBody": {
           "content": {
             "application/json": {
@@ -7650,7 +7204,7 @@
         "tags": [
           "Distributor portal"
         ],
-        "operationId": "list_7",
+        "operationId": "list_5",
         "parameters": [
           {
             "name": "id",
@@ -7683,7 +7237,7 @@
         "tags": [
           "Distributor portal"
         ],
-        "operationId": "create_5",
+        "operationId": "create_6",
         "parameters": [
           {
             "name": "id",
@@ -8090,7 +7644,7 @@
         "tags": [
           "Credit control"
         ],
-        "operationId": "check",
+        "operationId": "check_1",
         "requestBody": {
           "content": {
             "application/json": {
@@ -8304,7 +7858,7 @@
         "tags": [
           "Budgets"
         ],
-        "operationId": "list_8",
+        "operationId": "list_6",
         "responses": {
           "200": {
             "description": "OK",
@@ -8326,7 +7880,7 @@
         "tags": [
           "Budgets"
         ],
-        "operationId": "create_6",
+        "operationId": "create_7",
         "requestBody": {
           "content": {
             "application/json": {
@@ -8772,7 +8326,7 @@
         "tags": [
           "Banking"
         ],
-        "operationId": "confirm_2",
+        "operationId": "confirm_1",
         "parameters": [
           {
             "name": "id",
@@ -9079,7 +8633,7 @@
         "tags": [
           "Approvals"
         ],
-        "operationId": "approve_3",
+        "operationId": "approve_1",
         "parameters": [
           {
             "name": "id",
@@ -9675,7 +9229,7 @@
         "tags": [
           "Prepaid wallets"
         ],
-        "operationId": "list_9",
+        "operationId": "list_7",
         "responses": {
           "200": {
             "description": "OK",
@@ -11226,6 +10780,114 @@
         }
       }
     },
+    "/api/v1/portal/team/orders": {
+      "get": {
+        "tags": [
+          "team-orders"
+        ],
+        "operationId": "orders",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "ALL"
+            }
+          },
+          {
+            "name": "creator",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResultOrderView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/team/orders/overview": {
+      "get": {
+        "tags": [
+          "team-orders"
+        ],
+        "operationId": "overview_1",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/team/orders/dashboard": {
+      "get": {
+        "tags": [
+          "team-orders"
+        ],
+        "operationId": "dashboard",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/portal/summary": {
       "get": {
         "tags": [
@@ -11878,13 +11540,13 @@
         }
       }
     },
-    "/api/v1/operations/weighbridge/vehicle": {
+    "/api/v1/operations/weighbridge/truck": {
       "get": {
         "tags": [
           "Weighbridge"
         ],
-        "summary": "On typing a registration: a company truck? a pickup due? a ticket in progress?",
-        "operationId": "lookup",
+        "summary": "Manual Entry on typing a registration: the truck's last weights, a released slip, a possible duplicate",
+        "operationId": "truck",
         "parameters": [
           {
             "name": "reg",
@@ -11910,11 +11572,104 @@
         }
       }
     },
+    "/api/v1/operations/weighbridge/tickets": {
+      "get": {
+        "tags": [
+          "Weighbridge"
+        ],
+        "summary": "Tickets by weighing date. outcome ATTENTION lists tickets that couldn't do their job yet",
+        "operationId": "list_8",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "operation",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "outcome",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "review",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "voided",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TicketView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/operations/weighbridge/tickets/{id}": {
       "get": {
         "tags": [
           "Weighbridge"
         ],
+        "summary": "A ticket with its history and any ticket it corrects or was corrected by",
         "operationId": "detail_3",
         "parameters": [
           {
@@ -11942,12 +11697,77 @@
         }
       }
     },
+    "/api/v1/operations/weighbridge/tickets/{id}/waybill.pdf": {
+      "get": {
+        "tags": [
+          "Weighbridge"
+        ],
+        "operationId": "waybill",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/weighbridge/tickets/{id}/photo": {
+      "get": {
+        "tags": [
+          "Weighbridge"
+        ],
+        "summary": "A manual entry's evidence photo",
+        "operationId": "photo_1",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/operations/weighbridge/suppliers": {
       "get": {
         "tags": [
           "Weighbridge"
         ],
-        "summary": "Raw-material suppliers a delivery can be weighed in from",
+        "summary": "Raw-material suppliers a receipt can name",
         "operationId": "suppliers_1",
         "responses": {
           "200": {
@@ -11972,6 +11792,7 @@
         "tags": [
           "Weighbridge"
         ],
+        "summary": "Live figures: today against the same time yesterday, hour by hour, and what is waiting",
         "operationId": "summary_2",
         "responses": {
           "200": {
@@ -11988,12 +11809,215 @@
         }
       }
     },
-    "/api/v1/operations/weighbridge/corrections": {
+    "/api/v1/operations/weighbridge/slips": {
       "get": {
         "tags": [
           "Weighbridge"
         ],
-        "operationId": "pendingCorrections",
+        "summary": "Manual Entry's loading-slip search: slips still to leave first, then those already dispatched",
+        "operationId": "slips",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SlipMatch"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/weighbridge/slip": {
+      "get": {
+        "tags": [
+          "Weighbridge"
+        ],
+        "summary": "On scanning a loading slip: the slip, whether its truck may be dispatched, and its tickets",
+        "operationId": "slip",
+        "parameters": [
+          {
+            "name": "ref",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/weighbridge/register": {
+      "get": {
+        "tags": [
+          "Weighbridge"
+        ],
+        "summary": "The day's weighbridge register: every ticket, cement out, material in, time on site, dispatches against billing",
+        "operationId": "register_1",
+        "parameters": [
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/weighbridge/register.csv": {
+      "get": {
+        "tags": [
+          "Weighbridge"
+        ],
+        "summary": "The day's tickets as a CSV file",
+        "operationId": "registerCsv",
+        "parameters": [
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/weighbridge/manual/stats": {
+      "get": {
+        "tags": [
+          "Weighbridge"
+        ],
+        "summary": "Manual records: headline figures for a period",
+        "operationId": "manualStats",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/weighbridge/manual/duplicates": {
+      "get": {
+        "tags": [
+          "Weighbridge"
+        ],
+        "summary": "Manual entries that look like another ticket for the same truck, ranked for a person to resolve",
+        "operationId": "duplicates",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "windowMinutes",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -12005,6 +12029,28 @@
                     "type": "object",
                     "additionalProperties": {}
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/weighbridge/connection": {
+      "get": {
+        "tags": [
+          "Weighbridge"
+        ],
+        "summary": "Is the weighbridge software connected: the gateway's heartbeat and the latest tickets it sent",
+        "operationId": "connection",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
                 }
               }
             }
@@ -12082,6 +12128,39 @@
                   "items": {
                     "$ref": "#/components/schemas/DemandView"
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/loading-bay": {
+      "get": {
+        "tags": [
+          "Loading bay"
+        ],
+        "summary": "The day's cement trucks by loading point and bulk spout, with their weighbridge tickets",
+        "operationId": "board",
+        "parameters": [
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
                 }
               }
             }
@@ -12226,6 +12305,97 @@
         }
       }
     },
+    "/api/v1/operations/gate/passes": {
+      "get": {
+        "tags": [
+          "Gate"
+        ],
+        "summary": "Trucks that came in on a day",
+        "operationId": "passes",
+        "parameters": [
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PassView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/gate/on-site": {
+      "get": {
+        "tags": [
+          "Gate"
+        ],
+        "summary": "Trucks on site now",
+        "operationId": "onSite",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PassView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/gate/check": {
+      "get": {
+        "tags": [
+          "Gate"
+        ],
+        "summary": "On scanning a loading slip: may this truck come in, and is it already in?",
+        "operationId": "check_2",
+        "parameters": [
+          {
+            "name": "ref",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/operations/fleet/summary": {
       "get": {
         "tags": [
@@ -12240,6 +12410,38 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Summary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/appointments/{id}/pass.pdf": {
+      "get": {
+        "tags": [
+          "appointment-passes"
+        ],
+        "operationId": "pass",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
                 }
               }
             }
@@ -12667,123 +12869,12 @@
         }
       }
     },
-    "/api/v1/integration/weighbridge/{source}/trips/{trip}": {
-      "get": {
-        "tags": [
-          "Weighbridge site operations"
-        ],
-        "operationId": "get_1",
-        "parameters": [
-          {
-            "name": "source",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "trip",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": {}
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/integration/weighbridge/{source}/tickets/{ticket}": {
-      "get": {
-        "tags": [
-          "Weighbridge tickets"
-        ],
-        "operationId": "get_2",
-        "parameters": [
-          {
-            "name": "source",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "ticket",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Result"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/integration/weighbridge/{source}/receipts/summary": {
-      "get": {
-        "tags": [
-          "Weighbridge site operations"
-        ],
-        "operationId": "summary_6",
-        "parameters": [
-          {
-            "name": "source",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "additionalProperties": {}
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/integration/weighbridge/vehicles/{reg}": {
       "get": {
         "tags": [
           "Integration"
         ],
-        "summary": "What the scale screen shows for a registration: company truck, pickup due, ticket in progress",
+        "summary": "What the plant knows about a registration: last weights, a company truck, a released loading slip",
         "operationId": "vehicle_1",
         "parameters": [
           {
@@ -12803,6 +12894,37 @@
                 "schema": {
                   "type": "object",
                   "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/weighbridge/tickets/{ticketNo}": {
+      "get": {
+        "tags": [
+          "Integration"
+        ],
+        "summary": "A ticket as recorded, by the weighbridge software's number",
+        "operationId": "get_1",
+        "parameters": [
+          {
+            "name": "ticketNo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketView"
                 }
               }
             }
@@ -12859,7 +12981,7 @@
           "Integration"
         ],
         "summary": "Look up a loading slip at the gate: may this truck come in?",
-        "operationId": "gate_1",
+        "operationId": "gate",
         "parameters": [
           {
             "name": "ref",
@@ -13266,7 +13388,7 @@
         "tags": [
           "Reporting"
         ],
-        "operationId": "overview_1",
+        "operationId": "overview_2",
         "parameters": [
           {
             "name": "id",
@@ -14261,7 +14383,7 @@
         "tags": [
           "Approvals"
         ],
-        "operationId": "list_10",
+        "operationId": "list_9",
         "parameters": [
           {
             "name": "status",
@@ -14335,7 +14457,7 @@
         "tags": [
           "Approvals"
         ],
-        "operationId": "get_3",
+        "operationId": "get_2",
         "parameters": [
           {
             "name": "id",
@@ -14724,6 +14846,18 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "fullyPaidAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "pickupDeadline": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "pickupExpiredAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -14891,6 +15025,41 @@
           }
         }
       },
+      "WaybillDetails": {
+        "type": "object",
+        "properties": {
+          "sealNos": {
+            "type": "string"
+          },
+          "driverLicence": {
+            "type": "string"
+          }
+        }
+      },
+      "WaybillState": {
+        "type": "object",
+        "properties": {
+          "ready": {
+            "type": "boolean"
+          },
+          "printed": {
+            "type": "boolean"
+          },
+          "printedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "bulk": {
+            "type": "boolean"
+          },
+          "sealNos": {
+            "type": "string"
+          },
+          "driverLicence": {
+            "type": "string"
+          }
+        }
+      },
       "BoqInput": {
         "type": "object",
         "properties": {
@@ -15006,21 +15175,6 @@
             "items": {
               "$ref": "#/components/schemas/BoqLineView"
             }
-          }
-        }
-      },
-      "WeighbridgePolicy": {
-        "type": "object",
-        "properties": {
-          "openTripHours": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "tareAlertKg": {
-            "type": "number"
-          },
-          "requireLoaderConfirmation": {
-            "type": "boolean"
           }
         }
       },
@@ -15368,6 +15522,10 @@
           },
           "customerName": {
             "type": "string"
+          },
+          "pickupAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -15499,6 +15657,10 @@
           },
           "driverPhone": {
             "type": "string"
+          },
+          "pickupAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -15515,6 +15677,18 @@
           "loadingPoint": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "LoadedTruck": {
+        "type": "object",
+        "properties": {
+          "slipId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "note": {
+            "type": "string"
           }
         }
       },
@@ -16113,6 +16287,37 @@
           }
         }
       },
+      "Expense": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "expenseDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "vehicleReg": {
+            "type": "string"
+          },
+          "paid": {
+            "type": "boolean"
+          }
+        }
+      },
       "SupplierInput": {
         "type": "object",
         "properties": {
@@ -16301,50 +16506,11 @@
           }
         }
       },
-      "FirstWeighing": {
+      "VoidInput": {
         "type": "object",
         "properties": {
-          "kind": {
+          "reason": {
             "type": "string"
-          },
-          "vehicleReg": {
-            "type": "string"
-          },
-          "appointmentId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "supplierId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "itemCode": {
-            "type": "string"
-          },
-          "waybillNo": {
-            "type": "string"
-          },
-          "waybillKg": {
-            "type": "number"
-          },
-          "driverName": {
-            "type": "string"
-          },
-          "driverPhone": {
-            "type": "string"
-          },
-          "weightKg": {
-            "type": "number"
-          },
-          "at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "clientRef": {
-            "type": "string"
-          },
-          "loadedArrival": {
-            "type": "boolean"
           }
         }
       },
@@ -16358,11 +16524,15 @@
           "ticketNo": {
             "type": "string"
           },
-          "kind": {
+          "source": {
             "type": "string"
           },
-          "status": {
+          "operation": {
             "type": "string"
+          },
+          "weighedAt": {
+            "type": "string",
+            "format": "date-time"
           },
           "vehicleReg": {
             "type": "string"
@@ -16370,77 +16540,6 @@
           "vehicleId": {
             "type": "string",
             "format": "uuid"
-          },
-          "appointmentId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "apptNo": {
-            "type": "string"
-          },
-          "itemId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "itemCode": {
-            "type": "string"
-          },
-          "itemName": {
-            "type": "string"
-          },
-          "supplierId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "supplierName": {
-            "type": "string"
-          },
-          "waybillNo": {
-            "type": "string"
-          },
-          "waybillKg": {
-            "type": "number"
-          },
-          "driverName": {
-            "type": "string"
-          },
-          "driverPhone": {
-            "type": "string"
-          },
-          "firstKg": {
-            "type": "number"
-          },
-          "firstAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "firstSource": {
-            "type": "string"
-          },
-          "firstBy": {
-            "type": "string"
-          },
-          "firstName": {
-            "type": "string"
-          },
-          "secondKg": {
-            "type": "number"
-          },
-          "secondAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "secondSource": {
-            "type": "string"
-          },
-          "secondBy": {
-            "type": "string"
-          },
-          "secondName": {
-            "type": "string"
-          },
-          "tareSource": {
-            "type": "string"
           },
           "grossKg": {
             "type": "number"
@@ -16451,63 +16550,138 @@
           "netKg": {
             "type": "number"
           },
+          "status": {
+            "type": "string"
+          },
+          "scaleName": {
+            "type": "string"
+          },
+          "slipId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "slipNo": {
+            "type": "string"
+          },
+          "orderNo": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "product": {
+            "type": "string"
+          },
+          "expectedKg": {
+            "type": "number"
+          },
+          "supplierId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "supplierName": {
+            "type": "string"
+          },
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "material": {
+            "type": "string"
+          },
+          "waybillNo": {
+            "type": "string"
+          },
+          "waybillKg": {
+            "type": "number"
+          },
+          "appointmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "apptNo": {
+            "type": "string"
+          },
+          "driverName": {
+            "type": "string"
+          },
+          "driverPhone": {
+            "type": "string"
+          },
+          "trailerNo": {
+            "type": "string"
+          },
+          "sealNos": {
+            "type": "string"
+          },
+          "driverLicence": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "outcomeNote": {
+            "type": "string"
+          },
+          "dispatchedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "invoiceNo": {
+            "type": "string"
+          },
           "receivedKg": {
             "type": "number"
           },
-          "waybillDiffKg": {
-            "type": "number"
+          "operatorId": {
+            "type": "string"
           },
-          "waybillDiffPct": {
-            "type": "number"
+          "operatorName": {
+            "type": "string"
           },
-          "waybillAlert": {
+          "reason": {
+            "type": "string"
+          },
+          "supervisor": {
+            "type": "string"
+          },
+          "duplicateAck": {
             "type": "boolean"
           },
-          "holdReason": {
+          "hasPhoto": {
+            "type": "boolean"
+          },
+          "reviewStatus": {
             "type": "string"
           },
-          "approvedName": {
+          "reviewedName": {
             "type": "string"
           },
-          "approvedAt": {
+          "reviewedAt": {
             "type": "string",
             "format": "date-time"
           },
-          "offloadBy": {
+          "reviewNote": {
             "type": "string"
           },
-          "offloadName": {
-            "type": "string"
-          },
-          "offloadAt": {
+          "voidedAt": {
             "type": "string",
             "format": "date-time"
           },
-          "offloadNote": {
+          "voidedName": {
             "type": "string"
           },
-          "flag": {
+          "voidReason": {
             "type": "string"
           },
-          "flagClosedName": {
+          "correctsTicketNo": {
             "type": "string"
           },
-          "flagClosedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "flagNote": {
+          "correctedBy": {
             "type": "string"
           },
-          "cancelledName": {
-            "type": "string"
-          },
-          "cancelledAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "cancelReason": {
-            "type": "string"
+          "waybillDiffKg": {
+            "type": "number"
           },
           "version": {
             "type": "integer",
@@ -16523,71 +16697,100 @@
           }
         }
       },
-      "Weight": {
+      "Match": {
         "type": "object",
         "properties": {
-          "weightKg": {
-            "type": "number"
-          }
-        }
-      },
-      "CorrectionInput": {
-        "type": "object",
-        "properties": {
-          "toKg": {
-            "type": "number"
-          },
-          "reason": {
+          "loadingSlipRef": {
             "type": "string"
-          }
-        }
-      },
-      "CorrectionView": {
-        "type": "object",
-        "properties": {
-          "id": {
+          },
+          "supplierId": {
             "type": "string",
             "format": "uuid"
           },
-          "fromKg": {
-            "type": "number"
-          },
-          "toKg": {
-            "type": "number"
-          },
-          "reason": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string"
-          },
-          "requestedBy": {
-            "type": "string"
-          },
-          "requestedName": {
-            "type": "string"
-          },
-          "requestedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "decidedName": {
-            "type": "string"
-          },
-          "decidedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "decisionNote": {
+          "itemCode": {
             "type": "string"
           }
         }
       },
-      "PlantDecision": {
+      "ManualEntry": {
         "type": "object",
         "properties": {
-          "approve": {
+          "vehicleReg": {
+            "type": "string"
+          },
+          "operation": {
+            "type": "string"
+          },
+          "grossKg": {
+            "type": "number"
+          },
+          "tareKg": {
+            "type": "number"
+          },
+          "loadingSlipRef": {
+            "type": "string"
+          },
+          "supplierId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "itemCode": {
+            "type": "string"
+          },
+          "waybillNo": {
+            "type": "string"
+          },
+          "waybillKg": {
+            "type": "number"
+          },
+          "driverName": {
+            "type": "string"
+          },
+          "driverPhone": {
+            "type": "string"
+          },
+          "trailerNo": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "supervisor": {
+            "type": "string"
+          },
+          "photoBase64": {
+            "type": "string"
+          },
+          "photoName": {
+            "type": "string"
+          },
+          "correctsTicketNo": {
+            "type": "string"
+          },
+          "duplicateAck": {
             "type": "boolean"
+          },
+          "clientRef": {
+            "type": "string"
+          },
+          "capturedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Review": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "decision": {
+            "type": "string"
           },
           "note": {
             "type": "string"
@@ -16753,6 +16956,135 @@
             "type": "number"
           },
           "note": {
+            "type": "string"
+          }
+        }
+      },
+      "PlantDecision": {
+        "type": "object",
+        "properties": {
+          "approve": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      },
+      "Bags": {
+        "type": "object",
+        "properties": {
+          "bags": {
+            "type": "number"
+          }
+        }
+      },
+      "Slip": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "slipNo": {
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderNo": {
+            "type": "string"
+          },
+          "orderStatus": {
+            "type": "string"
+          },
+          "collection": {
+            "type": "string"
+          },
+          "customerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "customerCode": {
+            "type": "string"
+          },
+          "truckSeq": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "product": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "uom": {
+            "type": "string"
+          },
+          "tonnes": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string"
+          },
+          "vehicleReg": {
+            "type": "string"
+          },
+          "driverName": {
+            "type": "string"
+          },
+          "driverPhone": {
+            "type": "string"
+          },
+          "loadingPoint": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "scheduledDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "tareKg": {
+            "type": "number"
+          },
+          "grossKg": {
+            "type": "number"
+          },
+          "netKg": {
+            "type": "number"
+          },
+          "bagsLoaded": {
+            "type": "number"
+          },
+          "weighbridgeTicket": {
+            "type": "string"
+          },
+          "holdReason": {
+            "type": "string"
+          },
+          "weighedInAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "loadedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "dispatchedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "invoiceNo": {
             "type": "string"
           }
         }
@@ -17037,6 +17369,112 @@
             "format": "date-time"
           },
           "decisionNote": {
+            "type": "string"
+          }
+        }
+      },
+      "Exit": {
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string"
+          }
+        }
+      },
+      "PassView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "passNo": {
+            "type": "string"
+          },
+          "purpose": {
+            "type": "string"
+          },
+          "vehicleReg": {
+            "type": "string"
+          },
+          "slipId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "slipNo": {
+            "type": "string"
+          },
+          "orderNo": {
+            "type": "string"
+          },
+          "party": {
+            "type": "string"
+          },
+          "driverName": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "enteredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "enteredName": {
+            "type": "string"
+          },
+          "exitedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "exitedName": {
+            "type": "string"
+          },
+          "exitRef": {
+            "type": "string"
+          },
+          "ticketNo": {
+            "type": "string"
+          },
+          "ticketStatus": {
+            "type": "string"
+          },
+          "slipStatus": {
+            "type": "string"
+          },
+          "minutesOnSite": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "OtherEntry": {
+        "type": "object",
+        "properties": {
+          "purpose": {
+            "type": "string"
+          },
+          "vehicleReg": {
+            "type": "string"
+          },
+          "party": {
+            "type": "string"
+          },
+          "driverName": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      },
+      "SlipRef": {
+        "type": "object",
+        "properties": {
+          "ref": {
             "type": "string"
           }
         }
@@ -17629,178 +18067,32 @@
           }
         }
       },
-      "WeighbridgeOpenTrip": {
+      "ScaleTicket": {
         "type": "object",
         "properties": {
-          "tripNo": {
+          "ticketNo": {
             "type": "string"
           },
-          "movement": {
-            "type": "string"
-          },
-          "vehicle": {
-            "type": "string"
-          },
-          "material": {
-            "type": "string"
-          },
-          "counterparty": {
-            "type": "string"
-          },
-          "purpose": {
-            "type": "string"
-          },
-          "supplierWaybillRef": {
-            "type": "string"
-          },
-          "supplierNetKg": {
-            "type": "number"
-          },
-          "metadata": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "string"
-            }
-          }
-        }
-      },
-      "WeighbridgeWeightEvent": {
-        "type": "object",
-        "properties": {
-          "eventKey": {
-            "type": "string"
-          },
-          "type": {
-            "type": "string"
-          },
-          "weightKg": {
-            "type": "number"
-          },
-          "at": {
+          "date": {
             "type": "string",
             "format": "date-time"
           },
-          "operator": {
+          "vehicleReg": {
             "type": "string"
           },
-          "captureMethod": {
+          "operation": {
             "type": "string"
           },
-          "evidenceRef": {
-            "type": "string"
-          }
-        }
-      },
-      "WeighbridgeApproval": {
-        "type": "object",
-        "properties": {
-          "reason": {
-            "type": "string"
-          },
-          "storedTareKg": {
-            "type": "number"
-          }
-        }
-      },
-      "WeighbridgeConfirmation": {
-        "type": "object",
-        "properties": {
-          "reference": {
-            "type": "string"
-          }
-        }
-      },
-      "WeighbridgeAdjustment": {
-        "type": "object",
-        "properties": {
-          "entryKey": {
-            "type": "string"
-          },
-          "deltaKg": {
+          "gross": {
             "type": "number"
           },
-          "reason": {
-            "type": "string"
-          }
-        }
-      },
-      "Intake": {
-        "type": "object",
-        "properties": {
-          "phase": {
-            "type": "string"
-          },
-          "loadingSlipRef": {
-            "type": "string"
-          },
-          "ticket": {
-            "type": "object",
-            "additionalProperties": {}
-          }
-        }
-      },
-      "Result": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "source": {
-            "type": "string"
-          },
-          "ticketNo": {
-            "type": "string"
+          "tare": {
+            "type": "number"
           },
           "status": {
             "type": "string"
           },
-          "message": {
-            "type": "string"
-          },
-          "slipRef": {
-            "type": "string"
-          },
-          "slipId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "duplicate": {
-            "type": "boolean"
-          },
-          "ticket": {
-            "type": "object",
-            "additionalProperties": {}
-          },
-          "latestTicket": {
-            "type": "object",
-            "additionalProperties": {}
-          },
-          "currentSlipStatus": {
-            "type": "string"
-          }
-        }
-      },
-      "GatewayWeighing": {
-        "type": "object",
-        "properties": {
-          "vehicleReg": {
-            "type": "string"
-          },
-          "weightKg": {
-            "type": "number"
-          },
-          "at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "clientRef": {
-            "type": "string"
-          },
-          "kind": {
-            "type": "string"
-          },
-          "appointmentNo": {
+          "loadingSlipRef": {
             "type": "string"
           },
           "supplierCode": {
@@ -17809,20 +18101,55 @@
           "itemCode": {
             "type": "string"
           },
+          "material": {
+            "type": "string"
+          },
           "waybillNo": {
             "type": "string"
           },
           "waybillKg": {
             "type": "number"
           },
-          "driverName": {
+          "appointmentNo": {
+            "type": "string"
+          },
+          "driver": {
             "type": "string"
           },
           "driverPhone": {
             "type": "string"
           },
-          "loadedArrival": {
+          "trailerNo": {
+            "type": "string"
+          },
+          "scaleName": {
+            "type": "string"
+          },
+          "operator": {
+            "type": "string"
+          }
+        }
+      },
+      "Heartbeat": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "sourceReachable": {
             "type": "boolean"
+          },
+          "pending": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "parked": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "scanErrors": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -18020,24 +18347,6 @@
             "type": "string"
           },
           "reason": {
-            "type": "string"
-          }
-        }
-      },
-      "Review": {
-        "type": "object",
-        "properties": {
-          "key": {
-            "type": "string"
-          },
-          "dueDate": {
-            "type": "string",
-            "format": "date"
-          },
-          "nextAction": {
-            "type": "string"
-          },
-          "status": {
             "type": "string"
           }
         }
@@ -19483,6 +19792,9 @@
             "items": {
               "$ref": "#/components/schemas/PlannedOrderTruck"
             }
+          },
+          "weighbridgeDispatch": {
+            "type": "boolean"
           }
         }
       },
@@ -20031,6 +20343,23 @@
             "items": {
               "$ref": "#/components/schemas/PriceChange"
             }
+          }
+        }
+      },
+      "SlipMatch": {
+        "type": "object",
+        "properties": {
+          "slip": {
+            "$ref": "#/components/schemas/Slip"
+          },
+          "ready": {
+            "type": "boolean"
+          },
+          "payment": {
+            "type": "string"
+          },
+          "problem": {
+            "type": "string"
           }
         }
       },
@@ -20666,6 +20995,63 @@
             "items": {
               "type": "string"
             }
+          },
+          "payment": {
+            "$ref": "#/components/schemas/Payment"
+          }
+        }
+      },
+      "Payment": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "cleared": {
+            "type": "boolean"
+          },
+          "orderTotal": {
+            "type": "number"
+          },
+          "truckValue": {
+            "type": "number"
+          },
+          "needed": {
+            "type": "number"
+          },
+          "available": {
+            "type": "number"
+          },
+          "shortfall": {
+            "type": "number"
+          },
+          "verified": {
+            "type": "number"
+          },
+          "awaiting": {
+            "type": "number"
+          },
+          "awaitingCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "creditLimit": {
+            "type": "number"
+          },
+          "creditAvailable": {
+            "type": "number"
+          },
+          "receipts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Receipt"
+            }
+          },
+          "message": {
+            "type": "string"
           }
         }
       },

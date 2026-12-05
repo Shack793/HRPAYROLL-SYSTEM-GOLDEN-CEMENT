@@ -27,6 +27,27 @@ const config: NextConfig = {
                 ],
             },
             {
+                // The plant scene beside the registration form: framed by this app only, sandboxed without same-origin
+                // access, so its own files must be loadable from the frame's opaque origin.
+                source: '/operations/:path*',
+                headers: [
+                    { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+                    { key: 'Cross-Origin-Resource-Policy', value: 'cross-origin' },
+                    {
+                        key: 'Content-Security-Policy',
+                        value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'self'; base-uri 'none'; object-src 'none'; form-action 'none'",
+                    },
+                    // Every address in the scene carries ?v=<date> (plant-scene.tsx, index.html, scene.js), changed whenever
+                    // a file changes, so browsers keep the files for a week instead of asking again on every visit.
+                    { key: 'Cache-Control', value: 'public, max-age=604800, stale-while-revalidate=2592000' },
+                ],
+            },
+            {
+                // The logo and the link-preview image: kept a day, then refreshed in the background.
+                source: '/:dir(brand|share)/:path*',
+                headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=2592000' }],
+            },
+            {
                 source: '/api/:path*',
                 headers: [{ key: 'Cache-Control', value: 'no-store' }],
             },

@@ -123,6 +123,24 @@ class HrAccountSync
             }
         }
 
+        // Keep `type` aligned with the strongest shared role so the dashboard and
+        // data scoping match the permissions. The company owner is never rewritten.
+        $typeByRealmRole = [
+            'hr_admin' => 'company',
+            'hr_officer' => 'hr',
+            'hr_manager' => 'manager',
+            'employee' => 'employee',
+        ];
+        foreach ($typeByRealmRole as $realmRole => $type) {
+            if (in_array($realmRole, $realmRoles, true)) {
+                if ($user->id !== $company->id && $user->type !== $type) {
+                    $user->type = $type;
+                    $user->save();
+                }
+                break;
+            }
+        }
+
         app(PermissionRegistrar::class)->forgetCachedPermissions();
     }
 }

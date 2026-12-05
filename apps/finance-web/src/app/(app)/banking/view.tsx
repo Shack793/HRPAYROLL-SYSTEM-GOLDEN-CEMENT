@@ -106,7 +106,7 @@ export default function BankingPage() {
       </div>
       <DataTable columns={columns} data={lines.data?.items} loading={lines.isLoading} getRowId={(l) => l.id}
         page={page} pageSize={size} onPageSizeChange={(s) => { setSize(s === 25 ? null : s); setPage(0); }} total={lines.data?.total} onPageChange={setPage}
-        empty={<EmptyState icon={<Landmark />} title={status === "SUGGESTED" ? "No suggestions waiting" : "Nothing here"} description="Import a CSV statement from the bank or the MoMo merchant portal." />} />
+        empty={<EmptyState icon={<Landmark />} title={status === "SUGGESTED" ? "No suggestions waiting" : "Nothing here"} />} />
 
       <ImportDialog open={importing} onClose={() => setImporting(false)} accounts={accounts.data ?? []} />
       <MatchDialog line={match} onClose={() => setMatch(null)} />

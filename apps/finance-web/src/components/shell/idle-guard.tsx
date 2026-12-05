@@ -3,7 +3,7 @@
 import { Button, Dialog } from "@pms/ui";
 import { Clock } from "lucide-react";
 import * as React from "react";
-import { financePath } from "@/lib/paths";
+import { signOut } from "@/lib/api";
 
 /**
  * Signs people out after 30 minutes without touching the app (the same limit as Keycloak's idle
@@ -43,7 +43,7 @@ export function IdleGuard({ idleMs = IDLE_MS, warnMs = WARN_MS }: { idleMs?: num
       const idle = Date.now() - lastActivity(local.current);
       if (idle >= idleMs) {
         window.clearInterval(tick);
-        window.location.href = financePath("/api/auth/logout");
+        signOut();
       } else if (idle >= idleMs - warnMs) {
         setLeft(idleMs - idle);
       } else {
@@ -68,7 +68,7 @@ export function IdleGuard({ idleMs = IDLE_MS, warnMs = WARN_MS }: { idleMs?: num
     <Dialog open={left !== null} onOpenChange={(o) => { if (!o) stay(); }} title="Are you still there?"
       description="For security, your session ends after 30 minutes without activity."
       footer={<>
-        <Button variant="ghost" onClick={() => { window.location.href = financePath("/api/auth/logout"); }}>Sign out now</Button>
+        <Button variant="ghost" onClick={signOut}>Sign out now</Button>
         <Button variant="primary" onClick={stay}>Stay signed in</Button>
       </>}>
       <div className="flex items-center gap-3 text-[14px] text-fg" role="timer" aria-live="polite">

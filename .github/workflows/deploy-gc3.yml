@@ -1,0 +1,122 @@
+name: Deploy GC3 test HR
+
+# Publishing code must not deploy to the server automatically.
+# Run this workflow explicitly when a server deployment is authorised.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gc3-test-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      DEPLOY_SHA: ${{ github.sha }}
+    steps:
+      - name: Check out the tested commit
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Configure SSH
+        env:
+          SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
+          SERVER_KNOWN_HOSTS: ${{ secrets.SERVER_KNOWN_HOSTS }}
+        run: |
+          test -n "$SERVER_SSH_KEY"
+          test -n "$SERVER_KNOWN_HOSTS"
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s\n' "$SERVER_SSH_KEY" > "$HOME/.ssh/deploy_key"
+          printf '%s\n' "$SERVER_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/deploy_key" "$HOME/.ssh/known_hosts"
+
+      - name: Package HR source
+        run: |
+          mkdir "$RUNNER_TEMP/hr-release"
+          tar \
+            --exclude=.git \
+            --exclude=.github \
+            --exclude=.env \
+            --exclude='.env.*' \
+            --exclude=storage \
+            --exclude=node_modules \
+            --exclude=vendor \
+            --exclude=public/build \
+            --exclude=public/storage \
+            --exclude=public/uploads \
+            --exclude='bootstrap/cache/*.php' \
+            --exclude=.phpunit.result.cache \
+            -czf "$RUNNER_TEMP/hr-release.tar.gz" \
+            -C apps/hr .
+          tar -xzf "$RUNNER_TEMP/hr-release.tar.gz" -C "$RUNNER_TEMP/hr-release"
+
+      - name: Deploy HR to the active GC3 release
+        env:
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+          SERVER_PORT: ${{ secrets.SERVER_PORT }}
+          SERVER_USER: ${{ secrets.SERVER_USER }}
+          SERVER_DEPLOY_PATH: /opt/golden-cement-3in1/current/src/hr
+          SERVER_COMPOSE_PATH: /opt/golden-cement-3in1/current/src/infra/3in1
+        run: |
+          set -euo pipefail
+          test -n "$SERVER_HOST"
+          test -n "$SERVER_PORT"
+          test -n "$SERVER_USER"
+          [[ "$SERVER_DEPLOY_PATH" == /opt/golden-cement-3in1/current/src/hr ]]
+          [[ "$SERVER_COMPOSE_PATH" == /opt/golden-cement-3in1/current/src/infra/3in1 ]]
+
+          ssh_gc3() {
+            ssh -p "$SERVER_PORT" -i "$HOME/.ssh/deploy_key" \
+              -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+              -o StrictHostKeyChecking=yes \
+              "$SERVER_USER@$SERVER_HOST" "$@"
+          }
+
+          ssh_gc3 \
+            "test -f '$SERVER_DEPLOY_PATH/artisan' && test -f '$SERVER_COMPOSE_PATH/docker-compose.yml'"
+
+          ssh_gc3 \
+            "mkdir -p /opt/golden-cement-3in1/backups && tar --exclude=storage --exclude=public/storage --exclude=public/build --exclude=public/uploads -czf /opt/golden-cement-3in1/backups/hr-prev-$DEPLOY_SHA.tgz -C '$SERVER_DEPLOY_PATH/..' hr"
+
+          rsync -rlptz --delete --no-owner --no-group \
+            -e "ssh -p $SERVER_PORT -i $HOME/.ssh/deploy_key -o UserKnownHostsFile=$HOME/.ssh/known_hosts -o StrictHostKeyChecking=yes" \
+            --exclude='.env' \
+            --exclude='.env.*' \
+            --exclude='storage/***' \
+            --exclude='public/storage' \
+            --exclude='public/build' \
+            --exclude='public/uploads' \
+            --exclude='config/app.php' \
+            --exclude='config/verification.php' \
+            "$RUNNER_TEMP/hr-release/" \
+            "$SERVER_USER@$SERVER_HOST:$SERVER_DEPLOY_PATH/"
+
+          ssh_gc3 \
+            "cd '$SERVER_COMPOSE_PATH' && docker compose up -d --build --no-deps hr && docker compose logs --tail=80 hr"
+
+          ssh_gc3 \
+            "curl -fsS --retry 15 --retry-delay 2 --retry-all-errors -o /dev/null -w 'server HR HTTP %{http_code}\n' http://127.0.0.1:3320/"
+
+      - name: Verify the shared sign-in entry for all three modules
+        run: |
+          check_keycloak_redirect() {
+            url="$1"
+            final_url="$(curl --silent --show-error --location --max-redirs 10 --output /dev/null --write-out '%{url_effective}' "$url")"
+            case "$final_url" in
+              https://id.gc3.169-58-166-26.sslip.io/realms/pms/protocol/openid-connect/auth\?*) ;;
+              *)
+                printf 'Expected shared Keycloak redirect for %s\n' "$url" >&2
+                return 1
+                ;;
+            esac
+            printf 'Shared sign-in verified: %s\n' "$url"
+          }
+
+          check_keycloak_redirect https://gc3.169-58-166-26.sslip.io/
+          check_keycloak_redirect https://gc3.169-58-166-26.sslip.io/finance/
+          check_keycloak_redirect https://gc3.169-58-166-26.sslip.io/finance/plant

@@ -228,6 +228,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operations/weighbridge/tickets/{id}/waybill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether the truck's waybill can be printed, and the seals and licence it carries */
+        get: operations["waybillState"];
+        /** Record the seals and the driver's licence before the waybill is first printed */
+        put: operations["waybillDetails"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/operations/production/boqs/{id}": {
         parameters: {
             query?: never;
@@ -239,22 +257,6 @@ export interface paths {
         put: operations["update_2"];
         post?: never;
         delete: operations["discard"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/integration/weighbridge/site-policy": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["policy"];
-        put: operations["policy_1"];
-        post?: never;
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -713,7 +715,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Mark an order loaded: its trucks leave for delivery, are billed, and the distributor is asked to confirm receipt */
+        /** Mark one selected truck loaded and dispatch it */
         post: operations["markLoaded"];
         delete?: never;
         options?: never;
@@ -1470,6 +1472,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/portal/expenses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_3"];
+        put?: never;
+        post: operations["create_4"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/expenses/{id}/paid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["paid"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/portal/claims/{id}/photos": {
         parameters: {
             query?: never;
@@ -1614,25 +1648,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/operations/weighbridge/tickets": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Tickets by first weighing date; status IN_PROGRESS lists every ticket not yet finished */
-        get: operations["list_3"];
-        put?: never;
-        /** First weighing (typed): opens a ticket */
-        post: operations["open"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/weighbridge/tickets/{id}/second": {
+    "/api/v1/operations/weighbridge/tickets/{id}/void": {
         parameters: {
             query?: never;
             header?: never;
@@ -1641,15 +1657,15 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Second weighing (typed) */
-        post: operations["second"];
+        /** Void a manual entry, with the reason (its operator while it awaits review, otherwise the supervisor) */
+        post: operations["voidTicket"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/operations/weighbridge/tickets/{id}/offload": {
+    "/api/v1/operations/weighbridge/tickets/{id}/match": {
         parameters: {
             query?: never;
             header?: never;
@@ -1658,15 +1674,15 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** The warehouse confirms the material is offloaded (not by whoever weighed the truck) */
-        post: operations["offload"];
+        /** Name a ticket's loading slip or supplier and material, or retry one sales hadn't cleared */
+        post: operations["match"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/operations/weighbridge/tickets/{id}/flag/close": {
+    "/api/v1/operations/weighbridge/manual": {
         parameters: {
             query?: never;
             header?: never;
@@ -1675,14 +1691,15 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["closeFlag"];
+        /** Log a ticket by hand (scale down, camera failure, the weighbridge software offline) */
+        post: operations["manual"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/operations/weighbridge/tickets/{id}/corrections": {
+    "/api/v1/operations/weighbridge/manual/review": {
         parameters: {
             query?: never;
             header?: never;
@@ -1691,56 +1708,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["requestCorrection"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/weighbridge/tickets/{id}/cancel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["cancel_2"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/weighbridge/tickets/{id}/approve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** The supervisor accepts a held ticket (typed weight or stored empty weight) */
-        post: operations["approve_1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/weighbridge/corrections/{id}/decide": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["decide"];
+        /** The supervisor approves or rejects manual entries, one or many */
+        post: operations["review"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1873,7 +1842,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["cancel_3"];
+        post: operations["cancel_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1921,7 +1890,24 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["decide_1"];
+        post: operations["decide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/loading-bay/slips/{id}/loaded": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Packing confirms the bags on a truck that is weighed in (bags: up to the slip; left out, the slip's count) */
+        post: operations["loaded"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2025,6 +2011,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operations/gate/passes/{id}/exit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Let a truck out (a cement truck once dispatched, with its document checked) */
+        post: operations["exit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/gate/other": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Let another truck in: a supplier delivery, or a visitor, fuel or repairs */
+        post: operations["other"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/gate/cement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Let a cement truck in on its loading slip */
+        post: operations["cement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/operations/fleet/vehicles": {
         parameters: {
             query?: never;
@@ -2100,7 +2137,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["cancel_4"];
+        post: operations["cancel_3"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2118,6 +2155,22 @@ export interface paths {
         put?: never;
         /** The gate records the truck back */
         post: operations["arrive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/appointments/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["check"];
+        put?: never;
+        post: operations["use"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2236,167 +2289,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/integration/weighbridge/{source}/trips": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["list_5"];
-        put?: never;
-        post: operations["open_1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/integration/weighbridge/{source}/trips/{trip}/events": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["receive_1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/integration/weighbridge/{source}/trips/{trip}/events/{event}/approve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["approve_2"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/integration/weighbridge/{source}/trips/{trip}/confirm-offload": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["confirm_1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/integration/weighbridge/{source}/trips/{trip}/close": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["close_2"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/integration/weighbridge/{source}/trips/{trip}/adjustments": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["adjust"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/integration/weighbridge/{source}/tickets": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["list_6"];
-        put?: never;
-        post: operations["receive_2"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/integration/weighbridge/{source}/tickets/{ticket}/retry": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["retry_1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/integration/weighbridge/{source}/tickets/{ticket}/link": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["link"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/integration/weighbridge/{source}/tickets/{ticket}/gate-exit": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["gate"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/integration/weighbridge/weighings": {
+    "/api/v1/integration/weighbridge/tickets": {
         parameters: {
             query?: never;
             header?: never;
@@ -2406,10 +2299,27 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * A weight from the scale (raw-material trucks and company trips)
-         * @description Opens a ticket, or completes the truck's open one. Supplier trucks need supplierCode and itemCode on arrival; company trucks need a raw-material pickup booked (or appointmentNo).
+         * A ticket from the weighbridge software (cement dispatch or material receipt)
+         * @description ticketNo is the software's own number. operation is DISPATCH (cement out; send loadingSlipRef, the slip number or QR token, or the registration on a released slip is used) or RECEIPT (material in; send supplierCode and itemCode, or the company truck's booked pickup is used). Send gross and tare in kg as they are taken; date is the software's weighing time. A ticket that can't do its job yet is still recorded and says why (outcome).
          */
-        post: operations["weighing"];
+        post: operations["ticket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integration/weighbridge/heartbeat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Gateway heartbeat: source connectivity and durable queue health */
+        post: operations["heartbeat"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2517,7 +2427,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** Packing put the bags on the truck (optional; bulk tankers skip it) */
-        post: operations["loaded"];
+        post: operations["loaded_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2599,7 +2509,7 @@ export interface paths {
         };
         get: operations["search"];
         put?: never;
-        post: operations["create_4"];
+        post: operations["create_5"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2613,9 +2523,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_7"];
+        get: operations["list_5"];
         put?: never;
-        post: operations["create_5"];
+        post: operations["create_6"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2743,7 +2653,7 @@ export interface paths {
         };
         get: operations["checks"];
         put?: never;
-        post: operations["check"];
+        post: operations["check_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2838,9 +2748,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_8"];
+        get: operations["list_6"];
         put?: never;
-        post: operations["create_6"];
+        post: operations["create_7"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3052,7 +2962,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["confirm_2"];
+        post: operations["confirm_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3148,7 +3058,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["approve_3"];
+        post: operations["approve_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3307,7 +3217,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_9"];
+        get: operations["list_7"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4060,6 +3970,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/portal/team/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["orders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/team/orders/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["overview_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/team/orders/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["dashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/portal/summary": {
         parameters: {
             query?: never;
@@ -4414,15 +4372,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/operations/weighbridge/vehicle": {
+    "/api/v1/operations/weighbridge/truck": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** On typing a registration: a company truck? a pickup due? a ticket in progress? */
-        get: operations["lookup"];
+        /** Manual Entry on typing a registration: the truck's last weights, a released slip, a possible duplicate */
+        get: operations["truck"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/weighbridge/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tickets by weighing date. outcome ATTENTION lists tickets that couldn't do their job yet */
+        get: operations["list_8"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4438,7 +4413,41 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** A ticket with its history and any ticket it corrects or was corrected by */
         get: operations["detail_3"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/weighbridge/tickets/{id}/waybill.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["waybill"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/weighbridge/tickets/{id}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A manual entry's evidence photo */
+        get: operations["photo_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4454,7 +4463,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Raw-material suppliers a delivery can be weighed in from */
+        /** Raw-material suppliers a receipt can name */
         get: operations["suppliers_1"];
         put?: never;
         post?: never;
@@ -4471,6 +4480,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Live figures: today against the same time yesterday, hour by hour, and what is waiting */
         get: operations["summary_2"];
         put?: never;
         post?: never;
@@ -4480,14 +4490,117 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/operations/weighbridge/corrections": {
+    "/api/v1/operations/weighbridge/slips": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["pendingCorrections"];
+        /** Manual Entry's loading-slip search: slips still to leave first, then those already dispatched */
+        get: operations["slips"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/weighbridge/slip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** On scanning a loading slip: the slip, whether its truck may be dispatched, and its tickets */
+        get: operations["slip"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/weighbridge/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The day's weighbridge register: every ticket, cement out, material in, time on site, dispatches against billing */
+        get: operations["register_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/weighbridge/register.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The day's tickets as a CSV file */
+        get: operations["registerCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/weighbridge/manual/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Manual records: headline figures for a period */
+        get: operations["manualStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/weighbridge/manual/duplicates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Manual entries that look like another ticket for the same truck, ranked for a person to resolve */
+        get: operations["duplicates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/weighbridge/connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Is the weighbridge software connected: the gateway's heartbeat and the latest tickets it sent */
+        get: operations["connection"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4537,6 +4650,23 @@ export interface paths {
         };
         /** Confirmed sales orders with tonnes still to plan for production */
         get: operations["demand"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/loading-bay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The day's cement trucks by loading point and bulk spout, with their weighbridge tickets */
+        get: operations["board"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4595,6 +4725,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operations/gate/passes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Trucks that came in on a day */
+        get: operations["passes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/gate/on-site": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Trucks on site now */
+        get: operations["onSite"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/gate/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** On scanning a loading slip: may this truck come in, and is it already in? */
+        get: operations["check_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/operations/fleet/summary": {
         parameters: {
             query?: never;
@@ -4604,6 +4785,22 @@ export interface paths {
         };
         /** Trucks available, in maintenance and out; papers and licences running out */
         get: operations["summary_5"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/appointments/{id}/pass.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["pass"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4805,54 +5002,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/integration/weighbridge/{source}/trips/{trip}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["get_1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/integration/weighbridge/{source}/tickets/{ticket}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["get_2"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/integration/weighbridge/{source}/receipts/summary": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["summary_6"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/integration/weighbridge/vehicles/{reg}": {
         parameters: {
             query?: never;
@@ -4860,8 +5009,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** What the scale screen shows for a registration: company truck, pickup due, ticket in progress */
+        /** What the plant knows about a registration: last weights, a company truck, a released loading slip */
         get: operations["vehicle_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integration/weighbridge/tickets/{ticketNo}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A ticket as recorded, by the weighbridge software's number */
+        get: operations["get_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4895,7 +5061,7 @@ export interface paths {
             cookie?: never;
         };
         /** Look up a loading slip at the gate: may this truck come in? */
-        get: operations["gate_1"];
+        get: operations["gate"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5041,7 +5207,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["overview_1"];
+        get: operations["overview_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5409,7 +5575,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_10"];
+        get: operations["list_9"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5425,7 +5591,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get_3"];
+        get: operations["get_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5590,6 +5756,12 @@ export interface components {
             createdAt?: string;
             /** Format: date-time */
             updatedAt?: string;
+            /** Format: date-time */
+            fullyPaidAt?: string;
+            /** Format: date-time */
+            pickupDeadline?: string;
+            /** Format: date-time */
+            pickupExpiredAt?: string;
         };
         TruckInput: {
             regNo?: string;
@@ -5648,6 +5820,19 @@ export interface components {
         Access: {
             access?: string;
         };
+        WaybillDetails: {
+            sealNos?: string;
+            driverLicence?: string;
+        };
+        WaybillState: {
+            ready?: boolean;
+            printed?: boolean;
+            /** Format: date-time */
+            printedAt?: string;
+            bulk?: boolean;
+            sealNos?: string;
+            driverLicence?: string;
+        };
         BoqInput: {
             productSku?: string;
             note?: string;
@@ -5691,12 +5876,6 @@ export interface components {
             /** Format: date-time */
             retiredAt?: string;
             lines?: components["schemas"]["BoqLineView"][];
-        };
-        WeighbridgePolicy: {
-            /** Format: int32 */
-            openTripHours?: number;
-            tareAlertKg?: number;
-            requireLoaderConfirmation?: boolean;
         };
         ProductMessage: {
             name?: string;
@@ -5826,6 +6005,8 @@ export interface components {
             /** Format: date */
             scheduledDate?: string;
             customerName?: string;
+            /** Format: date-time */
+            pickupAt?: string;
         };
         WeighOutResult: {
             slip?: components["schemas"]["SlipView"];
@@ -5872,6 +6053,8 @@ export interface components {
             vehicleReg?: string;
             driverName?: string;
             driverPhone?: string;
+            /** Format: date-time */
+            pickupAt?: string;
         };
         DecisionInput: {
             note?: string;
@@ -5879,6 +6062,11 @@ export interface components {
             scheduledDate?: string;
             /** Format: int32 */
             loadingPoint?: number;
+        };
+        LoadedTruck: {
+            /** Format: uuid */
+            slipId?: string;
+            note?: string;
         };
         Decision: {
             order?: components["schemas"]["OrderView"];
@@ -6104,6 +6292,18 @@ export interface components {
             quantity?: number;
             description?: string;
         };
+        Expense: {
+            category?: string;
+            description?: string;
+            amount?: number;
+            /** Format: date */
+            expenseDate?: string;
+            /** Format: date */
+            dueDate?: string;
+            reference?: string;
+            vehicleReg?: string;
+            paid?: boolean;
+        };
         SupplierInput: {
             name?: string;
             tin?: string;
@@ -6170,85 +6370,72 @@ export interface components {
             unitPrice?: number;
             taxCode?: string;
         };
-        FirstWeighing: {
-            kind?: string;
-            vehicleReg?: string;
-            /** Format: uuid */
-            appointmentId?: string;
-            /** Format: uuid */
-            supplierId?: string;
-            itemCode?: string;
-            waybillNo?: string;
-            waybillKg?: number;
-            driverName?: string;
-            driverPhone?: string;
-            weightKg?: number;
-            /** Format: date-time */
-            at?: string;
-            clientRef?: string;
-            loadedArrival?: boolean;
+        VoidInput: {
+            reason?: string;
         };
         TicketView: {
             /** Format: uuid */
             id?: string;
             ticketNo?: string;
-            kind?: string;
-            status?: string;
+            source?: string;
+            operation?: string;
+            /** Format: date-time */
+            weighedAt?: string;
             vehicleReg?: string;
             /** Format: uuid */
             vehicleId?: string;
-            /** Format: uuid */
-            appointmentId?: string;
-            apptNo?: string;
-            /** Format: uuid */
-            itemId?: string;
-            itemCode?: string;
-            itemName?: string;
-            /** Format: uuid */
-            supplierId?: string;
-            supplierName?: string;
-            waybillNo?: string;
-            waybillKg?: number;
-            driverName?: string;
-            driverPhone?: string;
-            firstKg?: number;
-            /** Format: date-time */
-            firstAt?: string;
-            firstSource?: string;
-            firstBy?: string;
-            firstName?: string;
-            secondKg?: number;
-            /** Format: date-time */
-            secondAt?: string;
-            secondSource?: string;
-            secondBy?: string;
-            secondName?: string;
-            tareSource?: string;
             grossKg?: number;
             tareKg?: number;
             netKg?: number;
+            status?: string;
+            scaleName?: string;
+            /** Format: uuid */
+            slipId?: string;
+            slipNo?: string;
+            orderNo?: string;
+            customerName?: string;
+            product?: string;
+            expectedKg?: number;
+            /** Format: uuid */
+            supplierId?: string;
+            supplierName?: string;
+            /** Format: uuid */
+            itemId?: string;
+            material?: string;
+            waybillNo?: string;
+            waybillKg?: number;
+            /** Format: uuid */
+            appointmentId?: string;
+            apptNo?: string;
+            driverName?: string;
+            driverPhone?: string;
+            trailerNo?: string;
+            sealNos?: string;
+            driverLicence?: string;
+            outcome?: string;
+            outcomeNote?: string;
+            /** Format: date-time */
+            dispatchedAt?: string;
+            invoiceNo?: string;
             receivedKg?: number;
+            operatorId?: string;
+            operatorName?: string;
+            reason?: string;
+            supervisor?: string;
+            duplicateAck?: boolean;
+            hasPhoto?: boolean;
+            reviewStatus?: string;
+            reviewedName?: string;
+            /** Format: date-time */
+            reviewedAt?: string;
+            reviewNote?: string;
+            /** Format: date-time */
+            voidedAt?: string;
+            voidedName?: string;
+            voidReason?: string;
+            correctsTicketNo?: string;
+            correctedBy?: string;
             waybillDiffKg?: number;
-            waybillDiffPct?: number;
-            waybillAlert?: boolean;
-            holdReason?: string;
-            approvedName?: string;
-            /** Format: date-time */
-            approvedAt?: string;
-            offloadBy?: string;
-            offloadName?: string;
-            /** Format: date-time */
-            offloadAt?: string;
-            offloadNote?: string;
-            flag?: string;
-            flagClosedName?: string;
-            /** Format: date-time */
-            flagClosedAt?: string;
-            flagNote?: string;
-            cancelledName?: string;
-            /** Format: date-time */
-            cancelledAt?: string;
-            cancelReason?: string;
             /** Format: int32 */
             version?: number;
             /** Format: date-time */
@@ -6256,31 +6443,39 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
         };
-        Weight: {
-            weightKg?: number;
-        };
-        CorrectionInput: {
-            toKg?: number;
-            reason?: string;
-        };
-        CorrectionView: {
+        Match: {
+            loadingSlipRef?: string;
             /** Format: uuid */
-            id?: string;
-            fromKg?: number;
-            toKg?: number;
-            reason?: string;
-            status?: string;
-            requestedBy?: string;
-            requestedName?: string;
-            /** Format: date-time */
-            requestedAt?: string;
-            decidedName?: string;
-            /** Format: date-time */
-            decidedAt?: string;
-            decisionNote?: string;
+            supplierId?: string;
+            itemCode?: string;
         };
-        PlantDecision: {
-            approve?: boolean;
+        ManualEntry: {
+            vehicleReg?: string;
+            operation?: string;
+            grossKg?: number;
+            tareKg?: number;
+            loadingSlipRef?: string;
+            /** Format: uuid */
+            supplierId?: string;
+            itemCode?: string;
+            waybillNo?: string;
+            waybillKg?: number;
+            driverName?: string;
+            driverPhone?: string;
+            trailerNo?: string;
+            reason?: string;
+            supervisor?: string;
+            photoBase64?: string;
+            photoName?: string;
+            correctsTicketNo?: string;
+            duplicateAck?: boolean;
+            clientRef?: string;
+            /** Format: date-time */
+            capturedAt?: string;
+        };
+        Review: {
+            ids?: string[];
+            decision?: string;
             note?: string;
         };
         Demand: {
@@ -6345,6 +6540,56 @@ export interface components {
         OutputInput: {
             quantity?: number;
             note?: string;
+        };
+        PlantDecision: {
+            approve?: boolean;
+            note?: string;
+        };
+        Bags: {
+            bags?: number;
+        };
+        Slip: {
+            /** Format: uuid */
+            id?: string;
+            slipNo?: string;
+            token?: string;
+            /** Format: uuid */
+            orderId?: string;
+            orderNo?: string;
+            orderStatus?: string;
+            collection?: string;
+            /** Format: uuid */
+            customerId?: string;
+            customerName?: string;
+            customerCode?: string;
+            /** Format: int32 */
+            truckSeq?: number;
+            sku?: string;
+            product?: string;
+            quantity?: number;
+            uom?: string;
+            tonnes?: number;
+            status?: string;
+            vehicleReg?: string;
+            driverName?: string;
+            driverPhone?: string;
+            /** Format: int32 */
+            loadingPoint?: number;
+            /** Format: date */
+            scheduledDate?: string;
+            tareKg?: number;
+            grossKg?: number;
+            netKg?: number;
+            bagsLoaded?: number;
+            weighbridgeTicket?: string;
+            holdReason?: string;
+            /** Format: date-time */
+            weighedInAt?: string;
+            /** Format: date-time */
+            loadedAt?: string;
+            /** Format: date-time */
+            dispatchedAt?: string;
+            invoiceNo?: string;
         };
         PackagingReceipt: {
             /** Format: uuid */
@@ -6450,6 +6695,46 @@ export interface components {
             /** Format: date-time */
             decidedAt?: string;
             decisionNote?: string;
+        };
+        Exit: {
+            reference?: string;
+        };
+        PassView: {
+            /** Format: uuid */
+            id?: string;
+            passNo?: string;
+            purpose?: string;
+            vehicleReg?: string;
+            /** Format: uuid */
+            slipId?: string;
+            slipNo?: string;
+            orderNo?: string;
+            party?: string;
+            driverName?: string;
+            note?: string;
+            status?: string;
+            /** Format: date-time */
+            enteredAt?: string;
+            enteredName?: string;
+            /** Format: date-time */
+            exitedAt?: string;
+            exitedName?: string;
+            exitRef?: string;
+            ticketNo?: string;
+            ticketStatus?: string;
+            slipStatus?: string;
+            /** Format: int32 */
+            minutesOnSite?: number;
+        };
+        OtherEntry: {
+            purpose?: string;
+            vehicleReg?: string;
+            party?: string;
+            driverName?: string;
+            note?: string;
+        };
+        SlipRef: {
+            ref?: string;
         };
         VehicleInput: {
             regNo?: string;
@@ -6686,82 +6971,37 @@ export interface components {
             description?: string;
             balance?: number;
         };
-        WeighbridgeOpenTrip: {
-            tripNo?: string;
-            movement?: string;
-            vehicle?: string;
-            material?: string;
-            counterparty?: string;
-            purpose?: string;
-            supplierWaybillRef?: string;
-            supplierNetKg?: number;
-            metadata?: {
-                [key: string]: string;
-            };
-        };
-        WeighbridgeWeightEvent: {
-            eventKey?: string;
-            type?: string;
-            weightKg?: number;
-            /** Format: date-time */
-            at?: string;
-            operator?: string;
-            captureMethod?: string;
-            evidenceRef?: string;
-        };
-        WeighbridgeApproval: {
-            reason?: string;
-            storedTareKg?: number;
-        };
-        WeighbridgeConfirmation: {
-            reference?: string;
-        };
-        WeighbridgeAdjustment: {
-            entryKey?: string;
-            deltaKg?: number;
-            reason?: string;
-        };
-        Intake: {
-            phase?: string;
-            loadingSlipRef?: string;
-            ticket?: {
-                [key: string]: unknown;
-            };
-        };
-        Result: {
-            /** Format: uuid */
-            id?: string;
-            source?: string;
+        ScaleTicket: {
             ticketNo?: string;
-            status?: string;
-            message?: string;
-            slipRef?: string;
-            /** Format: uuid */
-            slipId?: string;
-            duplicate?: boolean;
-            ticket?: {
-                [key: string]: unknown;
-            };
-            latestTicket?: {
-                [key: string]: unknown;
-            };
-            currentSlipStatus?: string;
-        };
-        GatewayWeighing: {
-            vehicleReg?: string;
-            weightKg?: number;
             /** Format: date-time */
-            at?: string;
-            clientRef?: string;
-            kind?: string;
-            appointmentNo?: string;
+            date?: string;
+            vehicleReg?: string;
+            operation?: string;
+            gross?: number;
+            tare?: number;
+            status?: string;
+            loadingSlipRef?: string;
             supplierCode?: string;
             itemCode?: string;
+            material?: string;
             waybillNo?: string;
             waybillKg?: number;
-            driverName?: string;
+            appointmentNo?: string;
+            driver?: string;
             driverPhone?: string;
-            loadedArrival?: boolean;
+            trailerNo?: string;
+            scaleName?: string;
+            operator?: string;
+        };
+        Heartbeat: {
+            source?: string;
+            sourceReachable?: boolean;
+            /** Format: int32 */
+            pending?: number;
+            /** Format: int32 */
+            parked?: number;
+            /** Format: int32 */
+            scanErrors?: number;
         };
         Input: {
             type?: string;
@@ -6830,13 +7070,6 @@ export interface components {
             type?: string;
             ref?: string;
             reason?: string;
-        };
-        Review: {
-            key?: string;
-            /** Format: date */
-            dueDate?: string;
-            nextAction?: string;
-            status?: string;
         };
         Question: {
             question?: string;
@@ -7361,6 +7594,7 @@ export interface components {
             notices?: components["schemas"]["NoticeView"][];
             can?: components["schemas"]["Actions"];
             plannedTrucks?: components["schemas"]["PlannedOrderTruck"][];
+            weighbridgeDispatch?: boolean;
         };
         PlannedOrderTruck: {
             sku?: string;
@@ -7560,6 +7794,12 @@ export interface components {
             list?: components["schemas"]["PriceList"];
             items?: components["schemas"]["PriceItem"][];
             changes?: components["schemas"]["PriceChange"][];
+        };
+        SlipMatch: {
+            slip?: components["schemas"]["Slip"];
+            ready?: boolean;
+            payment?: string;
+            problem?: string;
         };
         DemandView: {
             /** Format: uuid */
@@ -7797,6 +8037,25 @@ export interface components {
             loadingPoint?: number;
             mayEnter?: boolean;
             problems?: string[];
+            payment?: components["schemas"]["Payment"];
+        };
+        Payment: {
+            method?: string;
+            status?: string;
+            cleared?: boolean;
+            orderTotal?: number;
+            truckValue?: number;
+            needed?: number;
+            available?: number;
+            shortfall?: number;
+            verified?: number;
+            awaiting?: number;
+            /** Format: int32 */
+            awaitingCount?: number;
+            creditLimit?: number;
+            creditAvailable?: number;
+            receipts?: components["schemas"]["Receipt"][];
+            message?: string;
         };
         StoredDocument: {
             /** Format: uuid */
@@ -8506,6 +8765,54 @@ export interface operations {
             };
         };
     };
+    waybillState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaybillState"];
+                };
+            };
+        };
+    };
+    waybillDetails: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WaybillDetails"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaybillState"];
+                };
+            };
+        };
+    };
     boq: {
         parameters: {
             query?: never;
@@ -8571,54 +8878,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-        };
-    };
-    policy: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    policy_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WeighbridgePolicy"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
             };
         };
     };
@@ -9370,9 +9629,9 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": components["schemas"]["Note"];
+                "application/json": components["schemas"]["LoadedTruck"];
             };
         };
         responses: {
@@ -10850,6 +11109,78 @@ export interface operations {
             };
         };
     };
+    list_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
+                };
+            };
+        };
+    };
+    create_4: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Expense"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    paid: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
     claimPhotos: {
         parameters: {
             query?: never;
@@ -11203,20 +11534,20 @@ export interface operations {
             };
         };
     };
-    list_3: {
+    voidTicket: {
         parameters: {
-            query?: {
-                status?: string;
-                kind?: string;
-                from?: string;
-                to?: string;
-                q?: string;
-            };
+            query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoidInput"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -11224,12 +11555,38 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TicketView"][];
+                    "application/json": components["schemas"]["TicketView"];
                 };
             };
         };
     };
-    open: {
+    match: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["Match"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketView"];
+                };
+            };
+        };
+    };
+    manual: {
         parameters: {
             query?: never;
             header?: never;
@@ -11238,7 +11595,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["FirstWeighing"];
+                "application/json": components["schemas"]["ManualEntry"];
             };
         };
         responses: {
@@ -11253,18 +11610,16 @@ export interface operations {
             };
         };
     };
-    second: {
+    review: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                id: string;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Weight"];
+                "application/json": components["schemas"]["Review"];
             };
         };
         responses: {
@@ -11274,163 +11629,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TicketView"];
-                };
-            };
-        };
-    };
-    offload: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["Note"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TicketView"];
-                };
-            };
-        };
-    };
-    closeFlag: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Note"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TicketView"];
-                };
-            };
-        };
-    };
-    requestCorrection: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CorrectionInput"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CorrectionView"];
-                };
-            };
-        };
-    };
-    cancel_2: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Note"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TicketView"];
-                };
-            };
-        };
-    };
-    approve_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["Note"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TicketView"];
-                };
-            };
-        };
-    };
-    decide: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PlantDecision"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CorrectionView"];
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };
@@ -11639,7 +11840,7 @@ export interface operations {
             };
         };
     };
-    cancel_3: {
+    cancel_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -11733,7 +11934,7 @@ export interface operations {
             };
         };
     };
-    decide_1: {
+    decide: {
         parameters: {
             query?: never;
             header?: never;
@@ -11755,6 +11956,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BoqView"];
+                };
+            };
+        };
+    };
+    loaded: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["Bags"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Slip"];
                 };
             };
         };
@@ -11973,6 +12200,80 @@ export interface operations {
             };
         };
     };
+    exit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["Exit"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PassView"];
+                };
+            };
+        };
+    };
+    other: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OtherEntry"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PassView"];
+                };
+            };
+        };
+    };
+    cement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SlipRef"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PassView"];
+                };
+            };
+        };
+    };
     vehicles: {
         parameters: {
             query?: never;
@@ -12132,7 +12433,7 @@ export interface operations {
             };
         };
     };
-    cancel_4: {
+    cancel_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -12178,6 +12479,58 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppointmentView"];
+                };
+            };
+        };
+    };
+    check: {
+        parameters: {
+            query: {
+                code: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    use: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };
@@ -12416,351 +12769,18 @@ export interface operations {
             };
         };
     };
-    list_5: {
-        parameters: {
-            query?: {
-                overdue?: boolean;
-            };
-            header?: never;
-            path: {
-                source: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    }[];
-                };
-            };
-        };
-    };
-    open_1: {
+    ticket: {
         parameters: {
             query?: never;
-            header?: never;
-            path: {
-                source: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WeighbridgeOpenTrip"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    receive_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                source: string;
-                trip: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WeighbridgeWeightEvent"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    approve_2: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                source: string;
-                trip: string;
-                event: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WeighbridgeApproval"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    confirm_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                source: string;
-                trip: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WeighbridgeConfirmation"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    close_2: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                source: string;
-                trip: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WeighbridgeConfirmation"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    adjust: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                source: string;
-                trip: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WeighbridgeAdjustment"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    list_6: {
-        parameters: {
-            query?: {
-                status?: string;
-            };
-            header?: never;
-            path: {
-                source: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    }[];
-                };
-            };
-        };
-    };
-    receive_2: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                source: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Intake"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Result"];
-                };
-            };
-        };
-    };
-    retry_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                source: string;
-                ticket: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Result"];
-                };
-            };
-        };
-    };
-    link: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                source: string;
-                ticket: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: string;
-                };
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Result"];
-                };
-            };
-        };
-    };
-    gate: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                source: string;
-                ticket: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WeighbridgeConfirmation"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    weighing: {
-        parameters: {
-            query?: never;
-            header: {
-                "Idempotency-Key": string;
+            header?: {
+                "Idempotency-Key"?: string;
             };
             path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["GatewayWeighing"];
+                "application/json": components["schemas"]["ScaleTicket"];
             };
         };
         responses: {
@@ -12772,6 +12792,28 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TicketView"];
                 };
+            };
+        };
+    };
+    heartbeat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Heartbeat"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -12909,7 +12951,7 @@ export interface operations {
             };
         };
     };
-    loaded: {
+    loaded_1: {
         parameters: {
             query?: never;
             header?: {
@@ -13068,7 +13110,7 @@ export interface operations {
             };
         };
     };
-    create_4: {
+    create_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -13092,7 +13134,7 @@ export interface operations {
             };
         };
     };
-    list_7: {
+    list_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -13116,7 +13158,7 @@ export interface operations {
             };
         };
     };
-    create_5: {
+    create_6: {
         parameters: {
             query?: never;
             header?: never;
@@ -13410,7 +13452,7 @@ export interface operations {
             };
         };
     };
-    check: {
+    check_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -13578,7 +13620,7 @@ export interface operations {
             };
         };
     };
-    list_8: {
+    list_6: {
         parameters: {
             query?: never;
             header?: never;
@@ -13600,7 +13642,7 @@ export interface operations {
             };
         };
     };
-    create_6: {
+    create_7: {
         parameters: {
             query?: never;
             header?: never;
@@ -13934,7 +13976,7 @@ export interface operations {
             };
         };
     };
-    confirm_2: {
+    confirm_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -14152,7 +14194,7 @@ export interface operations {
             };
         };
     };
-    approve_3: {
+    approve_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -14568,7 +14610,7 @@ export interface operations {
             };
         };
     };
-    list_9: {
+    list_7: {
         parameters: {
             query?: never;
             header?: never;
@@ -15638,6 +15680,76 @@ export interface operations {
             };
         };
     };
+    orders: {
+        parameters: {
+            query?: {
+                status?: string;
+                creator?: string;
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageResultOrderView"];
+                };
+            };
+        };
+    };
+    overview_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    dashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
     summary_1: {
         parameters: {
             query?: never;
@@ -16129,7 +16241,7 @@ export interface operations {
             };
         };
     };
-    lookup: {
+    truck: {
         parameters: {
             query: {
                 reg: string;
@@ -16149,6 +16261,35 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    list_8: {
+        parameters: {
+            query?: {
+                q?: string;
+                operation?: string;
+                source?: string;
+                outcome?: string;
+                review?: string;
+                from?: string;
+                to?: string;
+                voided?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketView"][];
                 };
             };
         };
@@ -16173,6 +16314,50 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    waybill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+        };
+    };
+    photo_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
                 };
             };
         };
@@ -16221,7 +16406,150 @@ export interface operations {
             };
         };
     };
-    pendingCorrections: {
+    slips: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlipMatch"][];
+                };
+            };
+        };
+    };
+    slip: {
+        parameters: {
+            query: {
+                ref: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    register_1: {
+        parameters: {
+            query?: {
+                date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    registerCsv: {
+        parameters: {
+            query?: {
+                date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+        };
+    };
+    manualStats: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    duplicates: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                windowMinutes?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
+                };
+            };
+        };
+    };
+    connection: {
         parameters: {
             query?: never;
             header?: never;
@@ -16238,7 +16566,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         [key: string]: unknown;
-                    }[];
+                    };
                 };
             };
         };
@@ -16305,6 +16633,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DemandView"][];
+                };
+            };
+        };
+    };
+    board: {
+        parameters: {
+            query?: {
+                date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };
@@ -16381,6 +16733,72 @@ export interface operations {
             };
         };
     };
+    passes: {
+        parameters: {
+            query?: {
+                date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PassView"][];
+                };
+            };
+        };
+    };
+    onSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PassView"][];
+                };
+            };
+        };
+    };
+    check_2: {
+        parameters: {
+            query: {
+                ref: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
     summary_5: {
         parameters: {
             query?: never;
@@ -16397,6 +16815,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Summary"];
+                };
+            };
+        };
+    };
+    pass: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
                 };
             };
         };
@@ -16670,78 +17110,6 @@ export interface operations {
             };
         };
     };
-    get_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                source: string;
-                trip: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    get_2: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                source: string;
-                ticket: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Result"];
-                };
-            };
-        };
-    };
-    summary_6: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                source: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    }[];
-                };
-            };
-        };
-    };
     vehicle_1: {
         parameters: {
             query?: never;
@@ -16762,6 +17130,28 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    get_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticketNo: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketView"];
                 };
             };
         };
@@ -16789,7 +17179,7 @@ export interface operations {
             };
         };
     };
-    gate_1: {
+    gate: {
         parameters: {
             query?: never;
             header?: never;
@@ -17007,7 +17397,7 @@ export interface operations {
             };
         };
     };
-    overview_1: {
+    overview_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -17572,7 +17962,7 @@ export interface operations {
             };
         };
     };
-    list_10: {
+    list_9: {
         parameters: {
             query?: {
                 status?: string;
@@ -17599,7 +17989,7 @@ export interface operations {
             };
         };
     };
-    get_3: {
+    get_2: {
         parameters: {
             query?: never;
             header?: never;

@@ -28,17 +28,17 @@ export function PortalTools() {
     </div>
     <Sheet open={open} onOpenChange={setOpen} title="Your updates" subtitle="Order, truck and payment activity" className="portal-notifications" onCloseAutoFocus={event=>{event.preventDefault();trigger.current?.focus();}}>
       <div className="mb-5 flex items-center justify-between gap-3"><span className="text-[13px] text-muted">{unread.length} unread</span><Button size="sm" disabled={!unread.length || prefs.save.isPending} onClick={() => read(unread.map(e => e.id))}><CheckCheck />Mark all read</Button></div>
-      {events.error ? <EmptyState title="Updates are unavailable" action={<Button onClick={() => events.refetch()}>Try again</Button>} /> : !events.data?.length ? <EmptyState icon={<Bell />} title="You're all caught up" description="Your order updates will appear here." /> : <ol className="grid gap-3">{events.data.map(e => <li key={e.id}><Link href={`/portal/orders/${e.order_id}`} onClick={() => { read([e.id]); setOpen(false); }} className={`portal-notification ${prefs.data?.readIds?.includes(e.id) ? '' : 'is-unread'}`}><span className="portal-update-dot" /><div className="min-w-0"><p className="font-semibold text-ink">{EVENT_LABEL[e.kind] ?? e.kind.replaceAll('_', ' ').toLowerCase()}</p><p className="mt-1 font-mono text-xs text-accent-ink">{e.order_no}</p>{e.note ? <p className="mt-1 text-sm text-muted break-words">{e.note}</p> : null}<p className="mt-2 text-xs text-faint">{relative(e.at)}</p></div></Link></li>)}</ol>}
+      {events.error ? <EmptyState title="Updates are unavailable" action={<Button onClick={() => events.refetch()}>Try again</Button>} /> : !events.data?.length ? <EmptyState icon={<Bell />} title="You're all caught up" /> : <ol className="grid gap-3">{events.data.map(e => <li key={e.id}><Link href={`/portal/orders/${e.order_id}`} onClick={() => { read([e.id]); setOpen(false); }} className={`portal-notification ${prefs.data?.readIds?.includes(e.id) ? '' : 'is-unread'}`}><span className="portal-update-dot" /><div className="min-w-0"><p className="font-semibold text-ink">{EVENT_LABEL[e.kind] ?? e.kind.replaceAll('_', ' ').toLowerCase()}</p><p className="mt-1 font-mono text-xs text-accent-ink">{e.order_no}</p>{e.note ? <p className="mt-1 text-sm text-muted break-words">{e.note}</p> : null}<p className="mt-2 text-xs text-faint">{relative(e.at)}</p></div></Link></li>)}</ol>}
     </Sheet>
   </>;
 }
 
 export function PortalMobileNav() {
   const path = usePathname();
-  const home = useApi<{ access: string }>("/api/v1/portal/home");
+  const home = useApi<{ access: string; teamMember?: boolean }>("/api/v1/portal/home");
   const canOrder = ['OWNER', 'BUYER'].includes(home.data?.access ?? '');
   const links = [
-    { href: '/portal', label: 'Home', Icon: Home },
+    { href: home.data?.teamMember || ['BUYER','ACCOUNTS','VIEWER'].includes(home.data?.access??'') ? '/portal/team/dashboard' : '/portal', label: 'Home', Icon: Home },
     { href: '/portal/orders', label: 'Orders', Icon: PackageSearch },
     ...(canOrder ? [{ href: '/portal/order', label: 'Order', Icon: PackagePlus }] : []),
     { href: '/portal/tracking', label: 'Trucks', Icon: Truck },

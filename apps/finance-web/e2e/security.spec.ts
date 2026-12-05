@@ -201,8 +201,8 @@ test("pages carry a nonce-based CSP, and writes from elsewhere are refused", asy
   expect(csp).toContain("frame-ancestors 'none'");
   expect(res?.headers()["cross-origin-opener-policy"]).toBe("same-origin");
   const statuses = await page.evaluate(async () => {
-    const bare = await fetch("/api/bff/api/v1/approvals/00000000-0000-0000-0000-000000000000/withdraw", { method: "POST" });
-    const marked = await fetch("/api/bff/api/v1/approvals/00000000-0000-0000-0000-000000000000/withdraw", { method: "POST", headers: { "x-pms-csrf": "1" } });
+    const bare = await fetch("/finance/api/bff/api/v1/approvals/00000000-0000-0000-0000-000000000000/withdraw", { method: "POST" });
+    const marked = await fetch("/finance/api/bff/api/v1/approvals/00000000-0000-0000-0000-000000000000/withdraw", { method: "POST", headers: { "x-pms-csrf": "1" } });
     return [bare.status, marked.status];
   });
   expect(statuses[0]).toBe(403); // no anti-forgery header

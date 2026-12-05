@@ -10,7 +10,7 @@ import { Dialog as NavigationDialog } from "radix-ui";
 import { BrandLockup, Emblem } from "@/components/brand";
 import { HR_ROLES } from "@/lib/modules";
 import { useTheme } from "@/components/providers";
-import { api, useApi } from "@/lib/api";
+import { api, markSigningOut, signOut, useApi } from "@/lib/api";
 import { LiveProvider, useLive } from "@/lib/live";
 import { MeProvider } from "@/lib/me";
 import { canAccessPage, hasAnyPermission } from "@/lib/access";
@@ -70,7 +70,7 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
   const cc = useApi<{ attention?: { bank_lines?: number } }>(!portal && perms.has("COMMAND_CENTRE") ? "/api/v1/command-centre" : null);
   const sales = useApi<{ waiting: number; held: number; claims: number; applications: number; notices: number }>(
     !portal && (perms.has("SALES_VIEW") || perms.has("RECEIPTS_RECORD")) ? "/api/v1/sales/counts" : null, undefined, { refetchInterval: 60_000 });
-  const portalHome = useApi<{ needsYou: unknown[] }>(portal ? "/api/v1/portal/home" : null, undefined, { refetchInterval: 120_000 });
+  const portalHome = useApi<{ needsYou: unknown[]; access?: string; teamMember?: boolean }>(portal ? "/api/v1/portal/home" : null, undefined, { refetchInterval: 120_000 });
   const badges: Record<string, number | undefined> = {
     approvals: counts.data?.awaitingMe,
     unbilled: unbilled.data?.unbilled,
@@ -91,7 +91,7 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
 
   const portalNav: NavGroup[] = [
     { label: "Ordering", items: [
-      { href: "/portal", label: "Home", icon: <LayoutDashboard />, badge: "needs" },
+      { href: portalHome.data?.teamMember || ["BUYER","ACCOUNTS","VIEWER"].includes(portalHome.data?.access??"") ? "/portal/team/dashboard" : "/portal", label: "Home", icon: <LayoutDashboard />, badge: "needs" },
       { href: "/portal/order", label: "Place an order", icon: <PackagePlus /> },
       { href: "/portal/orders", label: "Orders", icon: <ClipboardList /> },
       { href: "/portal/tracking", label: "Truck board", icon: <Truck /> },
@@ -136,7 +136,7 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
   const tab = params.get("tab");
   const currentHref = portal && tab && tab !== "invoices" ? `${pathname}?tab=${tab}` : pathname;
   const isActive = (href: string) => portal
-    ? href === currentHref || (!href.includes("?") && href !== "/portal" && currentHref.startsWith(`${href}/`))
+    ? href === currentHref || (!href.includes("?") && href !== "/portal" && !(href === "/portal/team" && currentHref === "/portal/team/dashboard") && currentHref.startsWith(`${href}/`))
     : href === "/" ? pathname === "/" : href === "/sales" || href === "/plant" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
   const plant = pathname.startsWith("/plant") || (perms.has("OPERATIONS_VIEW") && !perms.has("FINANCE_VIEW"));
   const currentPage = groups.flatMap((g) => g.items).find((i) => isActive(i.href))?.label ?? (pathname.endsWith("/profile") ? "Profile" : portal ? "Distributor portal" : "Finance workspace");
@@ -227,7 +227,7 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
             {!portal && perms.has("FINANCE_VIEW") ? <LiveStatus /> : null}
             {portal ? <PortalTools /> : null}
             <ThemeButton />
-            <a href={financePath("/api/auth/logout")}
+            <a href={financePath("/api/auth/logout")} onClick={markSigningOut}
               className="group inline-flex h-10 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-border bg-surface px-2 text-xs font-semibold text-ink shadow-sm transition-[background-color,border-color,box-shadow,transform] duration-200 hover:border-border-strong hover:bg-surface-3 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:scale-[.97] sm:px-3 sm:text-[13px]">
               <LogOut aria-hidden="true" className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" />
               <span>Sign Out</span>
@@ -281,7 +281,7 @@ function SidebarFooter({ me, collapsed, portal = false }: { me: Me; collapsed: b
           "separator",
           ...(portal ? [{ label: "Privacy notice", icon: <FileText />, onSelect: () => router.push("/privacy") }] : []),
           { label: "Profile", icon: <UserRound />, onSelect: () => router.push(portal ? "/portal/profile" : "/profile") },
-          { label: "Sign out", icon: <LogOut />, onSelect: () => (window.location.href = financePath("/api/auth/logout")) },
+          { label: "Sign out", icon: <LogOut />, onSelect: signOut },
         ]}
       />
     </div>

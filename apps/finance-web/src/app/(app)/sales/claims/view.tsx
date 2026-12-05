@@ -20,10 +20,10 @@ export default function Claims() {
   const [deciding, setDeciding] = React.useState<{ claim: ClaimView; status: "ACCEPTED" | "REJECTED" } | null>(null);
   return (
     <>
-      <PageHeader eyebrow="Sales" title="Claims" description="Problems distributors report with deliveries. Accepted claims go to finance for a credit note." />
+      <PageHeader eyebrow="Sales" title="Claims" />
       <Segmented className="mb-4" value={status} onChange={setStatus} options={[{ value: "OPEN", label: "Open" }, { value: "ACCEPTED", label: "Accepted" }, { value: "REJECTED", label: "Not accepted" }, { value: "ALL", label: "All" }]} />
       {!claims.data ? <Skeleton className="h-48" /> : !claims.data.length ? (
-        <Card><EmptyState icon={<MessageSquareWarning />} title={status === "OPEN" ? "No open claims" : "Nothing here"} description="Distributors report short or broken bags from their order page." /></Card>
+        <Card><EmptyState icon={<MessageSquareWarning />} title={status === "OPEN" ? "No open claims" : "Nothing here"} /></Card>
       ) : (
         <div className="grid gap-3 lg:grid-cols-2">
           {claims.data.map((c) => <ClaimCard key={c.id} c={c} canDecide={can("SALES_APPROVE")} onDecide={(s) => setDeciding({ claim: c, status: s })} />)}

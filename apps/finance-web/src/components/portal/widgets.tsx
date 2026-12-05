@@ -1,5 +1,6 @@
 "use client";
 import * as React from "react";
+import { financePath } from "@/lib/paths";
 import Link from "next/link";
 import { ArrowRight, Bookmark, Check, CircleAlert, Copy, FileText, PackageCheck, RefreshCw, Trash2, Truck } from "lucide-react";
 import { Button, compactMoney, Dialog, EmptyState, Field, Input, money, relative, Skeleton, toNumber, dateTime } from "@pms/ui";
@@ -7,13 +8,12 @@ import { useApi } from "@/lib/api";
 import { usePortalPreferences } from "@/lib/portal";
 import { EVENT_LABEL, type EventView, type OrderStatus, type Position, type SlipView, STEPS, stepOf, shortDay, qty } from "@/lib/sales";
 import { OrderBadge, SlipBadge } from "@/components/sales/bits";
-import { financePath } from "@/lib/paths";
 
 export function TruckArt({ bulk = false }: { bulk?: boolean }) {
   return <svg viewBox="0 0 240 100" aria-hidden="true"><ellipse cx="124" cy="84" rx="100" ry="5" fill="currentColor" opacity=".09" />
-    <path d="M19 62h168v13H19z" fill="#6c7971" /><path d="M187 38h22l15 21v17h-39V42z" fill={bulk ? '#4d6b87' : '#6b4a14'} /><path d="M195 43h12l11 16h-23z" fill="#b5d2d5" /><path d="M217 67h7v5h-7z" fill="#e6ce80" />
-    {bulk ? <><rect x="26" y="31" width="150" height="33" rx="16" fill="#b6bfc0" /><path d="M40 35h121" stroke="#e1e6df" strokeWidth="3" /><path d="M54 64l9 10 10-10m60 0 9 10 10-10" fill="#879390" /></> : <><path d="M23 44h156v20H23z" fill="#7a5a24" />{[0,1,2,3,4,5].map(i => <g key={i}><rect x={27+i*24} y="32" width="22" height="13" rx="2" fill="#d7c99e" stroke="#a79d7e" /><rect x={27+i*24} y="19" width="22" height="12" rx="2" fill="#e4d8b7" stroke="#b3a686" /></g>)}<path d="M35 18v45m65-45v45m65-45v45" stroke="#7d765e" strokeWidth="2" /></>}
-    <text x="78" y={bulk ? 52 : 59} fill={bulk ? '#3d2c12' : '#e5d59e'} fontSize="8" fontWeight="700" letterSpacing="1">GOLDEN CEMENT</text>
+    <path d="M19 62h168v13H19z" fill="#6c7971" /><path d="M187 38h22l15 21v17h-39V42z" fill={bulk ? '#4d6b87' : '#28543e'} /><path d="M195 43h12l11 16h-23z" fill="#b5d2d5" /><path d="M217 67h7v5h-7z" fill="#e6ce80" />
+    {bulk ? <><rect x="26" y="31" width="150" height="33" rx="16" fill="#b6bfc0" /><path d="M40 35h121" stroke="#e1e6df" strokeWidth="3" /><path d="M54 64l9 10 10-10m60 0 9 10 10-10" fill="#879390" /></> : <><path d="M23 44h156v20H23z" fill="#45664a" />{[0,1,2,3,4,5].map(i => <g key={i}><rect x={27+i*24} y="32" width="22" height="13" rx="2" fill="#d7c99e" stroke="#a79d7e" /><rect x={27+i*24} y="19" width="22" height="12" rx="2" fill="#e4d8b7" stroke="#b3a686" /></g>)}<path d="M35 18v45m65-45v45m65-45v45" stroke="#7d765e" strokeWidth="2" /></>}
+    <text x="78" y={bulk ? 52 : 59} fill={bulk ? '#31483e' : '#e5d59e'} fontSize="8" fontWeight="700" letterSpacing="1">GOLDEN CEMENT</text>
     {[40,66,155,205].map(x => <g key={x}><circle cx={x} cy="76" r="10" fill="#242b2a" /><circle cx={x} cy="76" r="5" fill="#a7aeaa" /><circle cx={x} cy="76" r="2" fill="#66716b" /></g>)}</svg>;
 }
 
@@ -47,16 +47,17 @@ export function TruckBoard({ compact = false }: { compact?: boolean }) {
     <div className="portal-section-head"><div><h2>{compact ? 'Your trucks, in focus' : 'Your truck board'}</h2><p>Recorded plant stages · refreshed every 15 seconds{!compact ? ' · latest 40 active/recent trucks' : ''}</p></div>{compact ? <Link href="/portal/tracking" className="text-xs font-semibold text-accent-ink">View all trucks →</Link> : <Button size="sm" loading={q.isFetching} onClick={() => q.refetch()}><RefreshCw />Refresh</Button>}</div>
     {!compact ? <Input className="mb-4 max-w-md" aria-label="Find a truck" placeholder="Registration, driver, order or slip" value={search} onChange={e=>setSearch(e.target.value)} /> : null}
     {!compact ? <div className="mb-5 flex flex-wrap gap-2">{[['ALL','All trucks'],['PLANT','At the plant'],['ROAD','Dispatched']].map(([value,label]) => <Button key={value} size="sm" variant={filter===value ? 'primary' : 'secondary'} onClick={() => setFilter(value)}>{label}</Button>)}</div> : null}
-    {q.error ? <EmptyState title="Truck updates are unavailable" action={<Button onClick={() => q.refetch()}>Try again</Button>} /> : !q.data ? <Skeleton className="h-52" /> : !rows.length ? <EmptyState icon={<Truck />} title="No trucks in this view" description="Confirmed orders and recent dispatched trucks appear here." /> : <div className="portal-truck-grid">{rows.map(s => {
-      const stage = ['ISSUED','WEIGHED_IN','LOADED','DISPATCHED'].indexOf(s.status);
+    {q.error ? <EmptyState title="Truck updates are unavailable" action={<Button onClick={() => q.refetch()}>Try again</Button>} /> : !q.data ? <Skeleton className="h-52" /> : !rows.length ? <EmptyState icon={<Truck />} title="No trucks in this view" /> : <div className="portal-truck-grid">{rows.map(s => {
+      const stage = s.status === 'HELD' ? 2 : ['ISSUED','WEIGHED_IN','LOADED','DISPATCHED'].indexOf(s.status);
+      const gone = s.status === 'DISPATCHED';
       return <article className="portal-truck" key={s.id}>
         <div className="flex flex-wrap justify-between items-center gap-2"><strong className="text-sm text-ink">{s.vehicleReg || 'Truck not assigned'}</strong><SlipBadge status={s.status} /></div>
-        <div className={`portal-truck-scene ${s.status === 'LOADED' ? 'is-moving' : ''}`}><TruckArt bulk={s.uom === 'TONNE'} /></div>
+        <div className={`portal-truck-scene ${['WEIGHED_IN','LOADED','DISPATCHED'].includes(s.status) ? 'is-moving' : ''}`}><TruckArt bulk={s.uom === 'TONNE'} /></div>
         <div className="portal-truck-stage" aria-hidden="true">{[0,1,2,3].map(i => <span key={i} className={i <= stage ? 'is-done' : ''} />)}</div>
-        <dl className="portal-facts"><div><dt>Driver</dt><dd>{s.driverName || 'Awaiting assignment'}</dd></div><div><dt>Load</dt><dd>{qty(s.quantity,s.uom)}</dd></div><div><dt>Loading point</dt><dd>{s.loadingPoint || 'Not assigned'}</dd></div><div><dt>Scheduled</dt><dd>{shortDay(s.scheduledDate)}</dd></div></dl>
+        <dl className="portal-facts"><div><dt>Driver</dt><dd>{s.driverName || 'Awaiting assignment'}</dd></div><div><dt>Load</dt><dd>{qty(gone && s.bagsLoaded && s.uom === 'BAG' ? s.bagsLoaded : s.quantity,s.uom)}</dd></div>{gone && s.netKg ? <><div><dt>Weighed</dt><dd className="tabular">{(Number(s.netKg)/1000).toLocaleString('en-GH',{maximumFractionDigits:2})} t net</dd></div><div><dt>Invoice</dt><dd className="font-mono">{s.invoiceNo ?? 'Being issued'}</dd></div></> : <><div><dt>Loading point</dt><dd>{s.loadingPoint || 'Not assigned'}</dd></div><div><dt>Scheduled</dt><dd>{shortDay(s.scheduledDate)}</dd></div></>}</dl>
         {s.holdReason ? <p className="rounded-lg bg-warn-soft p-3 text-xs text-warn">{s.holdReason}</p> : null}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3"><Link className="text-xs font-medium text-accent-ink" href={`/portal/orders/${s.orderId}`}>{s.orderNo} →</Link><a className="text-xs text-muted hover:text-ink" href={financePath(`/api/bff/api/v1/portal/slips/${s.id}/pdf`)} target="_blank" rel="noopener"><FileText className="inline size-3 mr-1" />Loading slip</a></div>
-        <p className="text-[10px] text-faint">{s.dispatchedAt ? `Dispatched ${dateTime(s.dispatchedAt)}` : s.loadedAt ? `Loaded ${dateTime(s.loadedAt)}` : s.weighedInAt ? `Weighed in ${dateTime(s.weighedInAt)}` : 'Awaiting weigh-in'} · Stage tracking</p>
+        <p className="text-[10px] text-faint">{s.dispatchedAt ? `Left the plant ${dateTime(s.dispatchedAt)}${s.weighbridgeTicket ? ` · ticket ${s.weighbridgeTicket}` : ''}` : s.weighedInAt ? `Loading since ${dateTime(s.weighedInAt)}` : 'Awaiting weigh-in'}</p>
       </article>;
     })}</div>}
   </section>;
@@ -91,7 +92,7 @@ export function SavedOrders() {
   if(!home.data || !prefs.data) return <Skeleton className="h-56" />;
   if(!['OWNER','BUYER'].includes(home.data.access)) return <EmptyState title="Ordering is managed by your buying team" />;
   const rows=prefs.data.templates ?? [];
-  return <section className="portal-panel"><div className="portal-section-head"><div><h2>Your favourite orders</h2><p>Saved across devices · always repriced before sending</p></div><Link href="/portal/orders" className="text-xs font-medium text-accent-ink">Choose an order to save →</Link></div>{!rows.length ? <EmptyState icon={<Bookmark />} title="Make your next order quicker" description="Open an order and save it as a favourite, then reuse it here." /> : <div className="portal-saved-grid">{rows.map((t,i)=><article className="portal-truck" key={`${t.orderId}-${i}`}><SavedOrderPreview orderId={t.orderId} /><h3 className="text-lg font-semibold text-ink break-words">{t.name}</h3><p className="text-xs text-muted">Products, site and payment method from your saved order.</p><div className="flex items-center justify-between gap-3"><Button variant="primary" asChild><Link href={`/portal/order?from=${t.orderId}`}><Copy />Use this order</Link></Button><Button size="icon-sm" aria-label={`Remove ${t.name}`} disabled={prefs.save.isPending} onClick={()=>prefs.save.mutate({key:'templates',value:rows.filter((_,index)=>i!==index)})}><Trash2 /></Button></div></article>)}</div>}</section>;
+  return <section className="portal-panel"><div className="portal-section-head"><div><h2>Your favourite orders</h2><p>Saved across devices · always repriced before sending</p></div><Link href="/portal/orders" className="text-xs font-medium text-accent-ink">Choose an order to save →</Link></div>{!rows.length ? <EmptyState icon={<Bookmark />} title="Make your next order quicker" /> : <div className="portal-saved-grid">{rows.map((t,i)=><article className="portal-truck" key={`${t.orderId}-${i}`}><SavedOrderPreview orderId={t.orderId} /><h3 className="text-lg font-semibold text-ink break-words">{t.name}</h3><p className="text-xs text-muted">Products, site and payment method from your saved order.</p><div className="flex items-center justify-between gap-3"><Button variant="primary" asChild><Link href={`/portal/order?from=${t.orderId}`}><Copy />Use this order</Link></Button><Button size="icon-sm" aria-label={`Remove ${t.name}`} disabled={prefs.save.isPending} onClick={()=>prefs.save.mutate({key:'templates',value:rows.filter((_,index)=>i!==index)})}><Trash2 /></Button></div></article>)}</div>}</section>;
 }
 
 export function AnimatedValue({ value, kind = 'money' }: { value:number; kind?:'money'|'tonnes'|'number' }) {

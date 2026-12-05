@@ -77,7 +77,7 @@ export default function CostingPage() {
           </div>
         </Card>
         <Card>
-          <CardHeader title="Standard cost per tonne" description={period ? `From production reports for ${period}` : "No production reported yet"} />
+          <CardHeader title="Standard cost per tonne" />
           <div className="grid gap-4 px-5 pb-5">
             {latest.map((s) => {
               const comps = Object.entries(JSON.parse(s.components || "{}") as Record<string, string>).map(([k, v]) => ({ k, v: toNumber(v) }));

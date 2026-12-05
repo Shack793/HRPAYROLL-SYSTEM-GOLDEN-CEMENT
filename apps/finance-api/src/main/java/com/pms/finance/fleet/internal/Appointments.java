@@ -26,8 +26,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Appointments for company trucks going out. A raw-material pickup leaves and returns through the
- * weighbridge (its trip ticket moves the booking along); a delivery or another errand is recorded at the gate.
+ * Appointments for company trucks going out. Trucks leave at the gate; a raw-material pickup comes back
+ * over the weighbridge, whose receipt ticket closes the trip; a delivery leaves on its loading slip.
  */
 @Service
 @Transactional
@@ -54,8 +54,11 @@ public class Appointments implements FleetApi {
     private final FinanceClock clock;
     private final OperationsAccess access;
 
+    private final com.pms.finance.sales.LoadingApi loading;
+
     public Appointments(JdbcClient jdbc, InventoryApi inventory, NumberSeries numbers, AuditService audit, FinanceClock clock,
-                        OperationsAccess access) {
+                        OperationsAccess access, com.pms.finance.sales.LoadingApi loading) {
+        this.loading = loading;
         this.jdbc = jdbc;
         this.inventory = inventory;
         this.numbers = numbers;
@@ -139,6 +142,7 @@ public class Appointments implements FleetApi {
                 .param("tonnes", b.expectedTonnes()).param("pickup", b.pickupLocation()).param("order", b.orderId())
                 .param("orderNo", b.orderNo()).param("customer", b.customerName()).param("destination", b.destination())
                 .param("note", b.note()).param("by", u.id()).param("byName", u.label()).update();
+        nameOnSlip(id);
         AppointmentView created = get(id);
         audit.record("fleet.appointment_booked", "appointment", id, null, created);
         return created;
@@ -165,6 +169,8 @@ public class Appointments implements FleetApi {
         if (n == 0) {
             throw new ConflictException("Someone else changed this appointment at the same time. Open it again.");
         }
+        takeOffSlip(before);
+        nameOnSlip(id);
         AppointmentView after = get(id);
         audit.record("fleet.appointment_changed", "appointment", id, before, after);
         return after;
@@ -181,15 +187,20 @@ public class Appointments implements FleetApi {
                 UPDATE fleet.appointments SET status = 'CANCELLED', cancelled_at = now(), cancel_reason = :r, version = version + 1,
                     updated_at = now() WHERE id = :id
                 """).param("r", why).param("id", id).update();
+        takeOffSlip(a);
         audit.record("fleet.appointment_cancelled", "appointment", id, Map.of("status", a.status()), Map.of("status", "CANCELLED", "reason", why));
         return get(id);
     }
 
-    /** The gate lets a delivery or errand out. Raw-material pickups leave through the weighbridge instead. */
+    /**
+     * The gate lets a truck out on its trip: a raw-material pickup or an errand. A raw-material pickup comes back over the
+     * weighbridge, whose receipt ticket closes the trip; a delivery truck leaves on its loading slip.
+     */
     public AppointmentView depart(UUID id) {
         AppointmentView a = lock(id);
-        if ("RAW_MATERIAL_PICKUP".equals(a.purpose())) {
-            throw new BusinessRuleException("WEIGHBRIDGE_TRIP", "A raw-material pickup leaves through the weighbridge: weigh the truck empty there.");
+        if ("FINISHED_PRODUCT_DELIVERY".equals(a.purpose())) {
+            throw new BusinessRuleException("WEIGHBRIDGE_TRIP", "A delivery truck is weighed loaded and let out at the gate"
+                    + (a.tripRef() != null ? " on slip " + a.tripRef() : "") + ": its departure is recorded there.");
         }
         if (!"SCHEDULED".equals(a.status())) {
             throw new BusinessRuleException("NOT_SCHEDULED", a.apptNo() + " is " + label(a.status()) + ".");
@@ -218,6 +229,38 @@ public class Appointments implements FleetApi {
                 """).param("at", now).param("id", id).update();
         audit.record("fleet.trip_completed", "appointment", id, Map.of("status", "DEPARTED"), Map.of("status", "COMPLETED", "at", now.toString()));
         return get(id);
+    }
+
+    /** A delivery booking puts its truck and driver on the order's next loading slip without a truck. */
+    private void nameOnSlip(UUID id) {
+        AppointmentView a = get(id);
+        if (!"FINISHED_PRODUCT_DELIVERY".equals(a.purpose()) || a.orderId() == null) {
+            jdbc.sql("UPDATE fleet.appointments SET trip_ref = NULL WHERE id = :id AND purpose <> 'RAW_MATERIAL_PICKUP'").param("id", id).update();
+            return;
+        }
+        com.pms.finance.sales.LoadingApi.Slip slip = loading.assignCompanyTruck(a.orderId(), a.vehicleReg(), a.driverName(), a.driverPhone());
+        loading.schedulePickup(slip.id(), a.departAt());
+        jdbc.sql("UPDATE fleet.appointments SET trip_ref = :slip WHERE id = :id").param("slip", slip.slipNo()).param("id", id).update();
+    }
+
+    /** The booking changed or was cancelled: the truck comes off the slip it was named on, if that slip hasn't been used. */
+    private void takeOffSlip(AppointmentView before) {
+        if ("FINISHED_PRODUCT_DELIVERY".equals(before.purpose()) && before.tripRef() != null) {
+            loading.find(before.tripRef()).ifPresent(slip -> loading.releaseCompanyTruck(slip.id(), before.vehicleReg()));
+        }
+    }
+
+    @Override
+    public void deliveryLeft(String slipNo, String vehicleReg, OffsetDateTime at) {
+        jdbc.sql("""
+                SELECT id, appt_no FROM fleet.appointments WHERE purpose = 'FINISHED_PRODUCT_DELIVERY' AND trip_ref = :slip AND status = 'SCHEDULED'
+                FOR UPDATE
+                """).param("slip", slipNo).query().listOfRows().forEach(r -> {
+            jdbc.sql("UPDATE fleet.appointments SET status = 'DEPARTED', departed_at = :at, version = version + 1, updated_at = now() WHERE id = :id")
+                    .param("at", at).param("id", r.get("id")).update();
+            audit.record("fleet.trip_departed", "appointment", r.get("id"), Map.of("status", "SCHEDULED"),
+                    Map.of("status", "DEPARTED", "at", at.toString(), "slip", slipNo, "truck", String.valueOf(vehicleReg)));
+        });
     }
 
     /* ================================================================ for the weighbridge */
@@ -249,6 +292,26 @@ public class Appointments implements FleetApi {
                    AND a.depart_at <= :latest AND a.return_by >= :at
                  ORDER BY a.depart_at LIMIT 1""")
                 .param("v", vehicleId).param("latest", at.plusHours(6)).param("at", at).query(Appointment.class).optional();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<Appointment> pickupOut(UUID vehicleId) {
+        return jdbc.sql(API_SELECT + " WHERE a.vehicle_id = :v AND a.purpose = 'RAW_MATERIAL_PICKUP' AND a.status = 'DEPARTED' ORDER BY a.departed_at DESC LIMIT 1")
+                .param("v", vehicleId).query(Appointment.class).optional();
+    }
+
+    @Override
+    public void pickupReceived(UUID appointmentId, String ticketNo, OffsetDateTime at) {
+        AppointmentView a = lock(appointmentId);
+        if (!"RAW_MATERIAL_PICKUP".equals(a.purpose()) || !Set.of("SCHEDULED", "DEPARTED", "RETURNED").contains(a.status())) {
+            return;
+        }
+        jdbc.sql("""
+                UPDATE fleet.appointments SET status = 'COMPLETED', departed_at = coalesce(departed_at, :at), returned_at = coalesce(returned_at, :at),
+                    completed_at = :at, trip_ref = coalesce(trip_ref, :t), version = version + 1, updated_at = now() WHERE id = :id
+                """).param("at", at).param("t", ticketNo).param("id", appointmentId).update();
+        audit.record("fleet.trip_completed", "appointment", appointmentId, Map.of("status", a.status()), Map.of("status", "COMPLETED", "ticket", ticketNo));
     }
 
     @Override

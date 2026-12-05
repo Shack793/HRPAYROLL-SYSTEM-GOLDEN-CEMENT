@@ -1289,6 +1289,26 @@
         "employee",
         "default-roles-pms"
       ]
+    },
+    {
+      "id": "5b8e2f40-9c1d-4a7e-b3f6-2d9a7c4e8f15",
+      "username": "gate",
+      "email": "gate@pms.local",
+      "emailVerified": true,
+      "firstName": "Kofi",
+      "lastName": "Boakye",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Cement@2026!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "gate_officer",
+        "default-roles-pms"
+      ]
     }
   ],
   "components": {
@@ -1329,7 +1349,8 @@
         "hr_admin",
         "hr_officer",
         "hr_manager",
-        "employee"
+        "employee",
+        "gate_officer"
       ]
     },
     {
@@ -1383,7 +1404,8 @@
         "hr_admin",
         "hr_officer",
         "hr_manager",
-        "employee"
+        "employee",
+        "gate_officer"
       ]
     }
   ],

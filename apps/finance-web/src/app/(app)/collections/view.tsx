@@ -93,7 +93,7 @@ export default function CollectionsPage() {
 
       {tab === "worklist" ? (
         <DataTable columns={columns} data={rows.filter((r) => matchesQuery(q, r.name, r.code, r.phone, r.email, r.collector_name, r.last_note))} loading={work.isLoading} getRowId={(r) => r.id} onRowClick={setHistory}
-          empty={<EmptyState icon={<Coins />} title="Nothing overdue" description="Every distributor is within terms." />} />
+          empty={<EmptyState icon={<Coins />} title="Nothing overdue" />} />
       ) : null}
       {tab === "promises" ? (
         <DataTable data={(promises.data ?? []).filter((p) => (!promiseStatus || p.status === promiseStatus) && matchesQuery(q, p.customer_name, p.invoice_no, p.note, p.created_name))} loading={promises.isLoading} getRowId={(r) => r.id} columns={[

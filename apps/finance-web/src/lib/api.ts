@@ -13,6 +13,24 @@ export class ApiError extends Error {
 
 type Query = Record<string, string | number | boolean | null | undefined | string[]>;
 
+/**
+ * Set once this page starts signing out. Sign-out ends the session at once, but the page stays up until the welcome
+ * page arrives (seconds on a slow line), and a request still queued then finds itself signed out: it must not send
+ * the page to sign-in instead, which would cut the sign-out short.
+ */
+let signingOut = false;
+
+/** Marks the page as leaving through sign-out; for links that go to the sign-out address themselves. */
+export function markSigningOut() {
+  signingOut = true;
+}
+
+/** Signs out here and in Keycloak, then shows the welcome page. */
+export function signOut() {
+  signingOut = true;
+  window.location.href = financePath("/api/auth/logout");
+}
+
 export function url(path: string, query?: Query): string {
   const qs = new URLSearchParams();
   for (const [k, v] of Object.entries(query ?? {})) {
@@ -42,8 +60,10 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
     body: opts.body === undefined ? undefined : isForm ? (opts.body as FormData) : JSON.stringify(opts.body),
   });
   if (res.status === 401) {
-    const back = window.location.pathname + window.location.search;
-    window.location.href = `${financePath("/api/auth/login")}?returnTo=${encodeURIComponent(back)}`;
+    if (!signingOut) {
+      const back = window.location.pathname + window.location.search;
+      window.location.href = `${financePath("/api/auth/login")}?returnTo=${encodeURIComponent(back)}`;
+    }
     throw new ApiError(401, { title: "Signed out" });
   }
   if (!res.ok) {
@@ -53,7 +73,7 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
     } catch {
       // not JSON
     }
-    if (res.status === 403 && problem.code === "MFA_REQUIRED") {
+    if (res.status === 403 && problem.code === "MFA_REQUIRED" && !signingOut) {
       const back = window.location.pathname + window.location.search;
       window.location.href = `${financePath("/api/auth/login")}?mfa=1&returnTo=${encodeURIComponent(back)}`;
     }

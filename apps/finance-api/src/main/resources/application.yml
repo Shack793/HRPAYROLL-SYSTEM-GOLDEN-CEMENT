@@ -78,7 +78,7 @@ springdoc:
 finance:
   base-currency: GHS
   time-zone: Africa/Accra
-  public-base-url: ${FINANCE_PUBLIC_URL:http://localhost:3000}
+  public-base-url: ${FINANCE_PUBLIC_URL:http://localhost:3000/finance}
   security:
     require-step-up: ${FINANCE_REQUIRE_STEP_UP:false}
     require-mfa: ${FINANCE_REQUIRE_MFA:false}

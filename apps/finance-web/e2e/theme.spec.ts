@@ -94,12 +94,12 @@ test("light and dark palettes keep text, statuses and action labels readable", a
     for (const check of contrast) expect(check.ratio, `${mode}: ${check.pair}`).toBeGreaterThanOrEqual(4.5);
     await expect(page.locator(".premium-card").first()).toBeVisible();
     const backgrounds = await page.locator(".premium-card").evaluateAll(elements => elements.map(element => getComputedStyle(element).backgroundColor));
-    expect(new Set(backgrounds)).toEqual(new Set([mode === "dark" ? "rgb(19, 34, 26)" : "rgb(255, 255, 255)"]));
+    expect(new Set(backgrounds)).toEqual(new Set([mode === "dark" ? "rgb(27, 23, 17)" : "rgb(255, 255, 255)"]));
     await page.screenshot({ path: `/private/tmp/theme-${mode}-verified.png` });
     await page.goto(financePath("/customers"));
     await expect(page.locator("thead")).toBeVisible();
     await page.goto(financePath("/customers?new=1"));
-    await expect(page.getByRole("dialog", { name: "Open a customer account" })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Open a distributor account" })).toBeVisible();
     await page.screenshot({ path: `/private/tmp/theme-${mode}-dialog.png` });
     await page.goto(financePath("/settings"));
   }

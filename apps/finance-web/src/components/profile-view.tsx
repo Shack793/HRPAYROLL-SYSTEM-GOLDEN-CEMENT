@@ -10,7 +10,7 @@ import { AccessLink as Link } from "@/components/access-link";
 import { useTheme } from "@/components/providers";
 import { NAV } from "@/components/shell/nav";
 import { canAccessPage } from "@/lib/access";
-import { useApi } from "@/lib/api";
+import { signOut, useApi } from "@/lib/api";
 import { useMe } from "@/lib/me";
 import { financePath } from "@/lib/paths";
 
@@ -155,7 +155,7 @@ export function ProfileView({ signedInAt, sessionEndsAt, accountUrl, portal = fa
               <p className="flex justify-between gap-3"><span className="text-muted">Signed in</span><span className="font-medium text-fg">{dateTime(new Date(signedInAt))}</span></p>
               <p className="flex justify-between gap-3"><span className="text-muted">Ends by</span><span className="font-medium text-fg">{time(new Date(sessionEndsAt))}</span></p>
               <p className="text-[12.5px] text-muted">For security you are signed out after 30 minutes without activity.</p>
-              <Button className="justify-self-start" size="sm" onClick={() => (window.location.href = financePath("/api/auth/logout"))}><LogOut />Sign out</Button>
+              <Button className="justify-self-start" size="sm" onClick={signOut}><LogOut />Sign out</Button>
             </div>
           </Card>
           <Card>

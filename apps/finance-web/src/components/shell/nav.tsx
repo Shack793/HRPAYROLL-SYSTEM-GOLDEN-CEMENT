@@ -1,6 +1,6 @@
 import {
-  BellRing, BookOpen, Building, CalendarCheck, ChartColumn, ClipboardCheck, Coins, Factory, FileText, Gauge, HandCoins, Inbox, Landmark,
-  LayoutDashboard, ListChecks, MessageSquareWarning, PackageSearch, PiggyBank, Receipt, Scale, ScrollText, Settings, ShieldCheck, Store, Sun,
+  BellRing, BookCheck, BookOpen, Building, CalendarCheck, ChartColumn, ClipboardCheck, Coins, DoorOpen, Factory, FileText, Gauge, HandCoins, Inbox,
+  Landmark, LayoutDashboard, ListChecks, MessageSquareWarning, PackageCheck, PackageSearch, PencilLine, PiggyBank, Receipt, Scale, ScrollText, Settings, ShieldCheck, Store, Sun,
   Tags, Target, Truck, Undo2, UserCog, UserPlus, Users, Wallet, Warehouse,
 } from "lucide-react";
 import type * as React from "react";
@@ -43,11 +43,17 @@ export const NAV: NavGroup[] = [
   {
     label: "Plant operations",
     items: [
-      // In the order material moves: trucks booked, weighed, received into the warehouse, made into cement.
+      // In the order trucks move: booked, in at the gate, weighed, loaded or offloaded, weighed again, out.
+      { href: "/plant/dashboard", label: "Dashboard", icon: <LayoutDashboard />, menuFor: ["WEIGHBRIDGE_RECORD"] },
       { href: "/plant", label: "Operations overview", icon: <Gauge /> },
       { href: "/plant/approvals", label: "Operations approvals", icon: <ClipboardCheck /> },
       { href: "/plant/appointments", label: "Truck appointments", icon: <CalendarCheck /> },
+      { href: "/plant/gate", label: "Gate", icon: <DoorOpen /> },
       { href: "/plant/weighbridge", label: "Weighbridge", icon: <Scale /> },
+      { href: "/plant/manual-entry", label: "Manual entry", icon: <PencilLine /> },
+      { href: "/plant/manual-records", label: "Manual records", icon: <ListChecks /> },
+      { href: "/plant/loading", label: "Loading bay", icon: <PackageCheck /> },
+      { href: "/plant/register", label: "Weighbridge register", icon: <BookCheck /> },
       { href: "/plant/warehouse", label: "Warehouse", icon: <Warehouse /> },
       { href: "/plant/production", label: "Production", icon: <Factory /> },
       { href: "/plant/fleet", label: "Fleet register", icon: <Truck /> },

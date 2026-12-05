@@ -13,7 +13,7 @@ export type OrderView = {
   notes: string | null; decisionNote: string | null; createdBy: string; createdName: string; submittedAt: string | null;
   decidedBy: string | null; decidedName: string | null; decidedAt: string | null; reservationId: string | null; creditReasons: string | null;
   creditMessage: string | null; proformaDocId: string | null; deliveredAt: string | null; officerId: string | null; officerName: string | null;
-  version: number; createdAt: string; updatedAt: string;
+  version: number; createdAt: string; updatedAt: string; fullyPaidAt?: string | null; pickupDeadline?: string | null; pickupExpiredAt?: string | null;
 };
 
 export type LineView = {
@@ -23,6 +23,7 @@ export type LineView = {
 
 export type SlipStatus = "ISSUED" | "WEIGHED_IN" | "LOADED" | "HELD" | "DISPATCHED" | "CANCELLED";
 export type SlipView = {
+  pickupAt?: string | null;
   id: string; slipNo: string; token: string; orderId: string; orderNo: string; truckSeq: number; sku: string; quantity: string; uom: string;
   tonnes: string; status: SlipStatus; truckId: string | null; vehicleReg: string | null; driverName: string | null; driverPhone: string | null;
   loadingPoint: number | null; tareKg: string | null; grossKg: string | null; netKg: string | null; bagsLoaded: string | null;
@@ -50,6 +51,8 @@ export type OrderInvoice = { id: string; invoiceNo: string; kind: string; invoic
 export type OrderDetail = {
   order: OrderView; lines: LineView[]; slips: SlipView[]; events: EventView[]; checks: Check[]; invoices: OrderInvoice[];
   claims: ClaimView[]; notices: NoticeView[]; can: Actions; plannedTrucks?: PlannedTruck[];
+  /** On: loading is automatic; each truck is marked loaded, dispatched and billed at its weigh-out. Off: sales marks orders loaded. */
+  weighbridgeDispatch?: boolean;
 };
 export type QueueItem = {
   order: OrderView; lines: { sku: string; description: string; quantity: string; uom: string; kind: string; net: string }[];

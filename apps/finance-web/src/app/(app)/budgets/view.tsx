@@ -55,7 +55,7 @@ export default function BudgetsPage() {
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <Card>
-          <CardHeader title="Budget against actual" description={v ? `January to ${v.through}` : undefined}
+          <CardHeader title="Budget against actual"
             actions={<Segmented value={kind} onChange={setKind} options={[{ value: "", label: "All" }, { value: "REVENUE", label: "Revenue" }, { value: "EXPENSE", label: "Costs" }]} />} />
           <div className="px-5 pb-3"><SearchBox value={q} onChange={setQ} placeholder="Account code or name" className="sm:w-full" /></div>
           <div className="grid gap-4 px-5 pb-5">

@@ -8,7 +8,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 public record FinanceProperties(
         @DefaultValue("GHS") String baseCurrency,
         @DefaultValue("Africa/Accra") String timeZone,
-        @DefaultValue("http://localhost:3000") String publicBaseUrl,
+        @DefaultValue("http://localhost:3000/finance") String publicBaseUrl,
         @DefaultValue Security security,
         @DefaultValue Documents documents,
         @DefaultValue Jobs jobs,

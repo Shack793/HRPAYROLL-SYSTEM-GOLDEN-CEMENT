@@ -22,7 +22,7 @@ for (const account of accounts) {
     await page.locator("#username").fill(account.user);
     await page.locator("#password").fill(process.env.E2E_PASSWORD ?? "Cement@2026!");
     await page.locator("#kc-login").click();
-    await page.waitForURL(url => url.origin === "http://localhost:3000" && url.pathname === financePath(account.home));
+    await page.waitForURL(url => url.origin === "http://localhost:3000" && url.pathname.replace(/\/$/, "") === financePath(account.home).replace(/\/$/, ""));
     await page.waitForLoadState("networkidle");
     const links = await page.locator("#desktop-sidebar nav a").evaluateAll(elements => elements.map(element => {
       const href = element.getAttribute("href") ?? "";

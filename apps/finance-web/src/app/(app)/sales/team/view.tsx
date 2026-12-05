@@ -38,7 +38,7 @@ export default function Team() {
 
   return (
     <>
-      <PageHeader eyebrow="Sales" title="Team and targets" description={`${label}: tonnes sold by each officer's distributors against their target.`}
+      <PageHeader eyebrow="Sales" title="Team and targets"
         actions={<div className="flex items-center gap-1.5">
           <Button size="icon" aria-label="Month before" onClick={() => setMonth(shiftMonth(month, -1))}><ChevronLeft /></Button>
           <span className="min-w-36 text-center text-[13.5px] font-medium text-fg">{label}</span>
@@ -46,7 +46,7 @@ export default function Team() {
         </div>} />
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
         <Card className="overflow-hidden">
-          <CardHeader title="Officers" description={`${totalT.toLocaleString("en-GH", { maximumFractionDigits: 0 })} t of ${totalTarget.toLocaleString("en-GH")} t together`} />
+          <CardHeader title="Officers" />
           {!team.data ? <Skeleton className="m-5 h-40" /> : !rows.length ? <EmptyState icon={<Target />} title="No sales officers yet" /> : (
             <div className="overflow-x-auto">
               <table className="w-full text-[13px]">
@@ -85,7 +85,7 @@ export default function Team() {
           )}
         </Card>
         <Card>
-          <CardHeader title="Stand-in" description="Who decides orders while the sales manager is away" actions={manager ? <Button size="sm" onClick={() => setNaming(true)}><UserRoundCheck />Name one</Button> : null} />
+          <CardHeader title="Stand-in" actions={manager ? <Button size="sm" onClick={() => setNaming(true)}><UserRoundCheck />Name one</Button> : null} />
           <ul className="grid gap-2 px-5 pb-5">
             {(standIns.data ?? []).map((s) => (
               <li key={s.id} className="flex items-center gap-3 rounded-lg border border-border p-3">
@@ -95,7 +95,7 @@ export default function Team() {
                 {manager && s.until_date >= today() ? <Button size="sm" variant="ghost" onClick={() => end.mutate(s.id)}>End</Button> : null}
               </li>
             ))}
-            {!standIns.data?.length ? <p className="text-[13px] text-muted">No stand-in named. While named, they see the approvals queue and decide orders (but never ones they took).</p> : null}
+            {!standIns.data?.length ? <p className="text-[13px] text-muted">No stand-in named.</p> : null}
           </ul>
         </Card>
       </div>

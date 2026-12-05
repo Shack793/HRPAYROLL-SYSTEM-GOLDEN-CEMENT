@@ -30,9 +30,10 @@ import com.pms.finance.production.internal.ProductionOrders.MaterialView;
 import com.pms.finance.production.internal.ProductionOrders.MaterialsInput;
 import com.pms.finance.production.internal.ProductionOrders.OutputInput;
 import com.pms.finance.production.internal.ProductionOrders.PlanInput;
+import com.pms.finance.weighbridge.internal.Gate;
 import com.pms.finance.weighbridge.internal.Tickets;
-import com.pms.finance.weighbridge.internal.Tickets.FirstWeighing;
-import com.pms.finance.weighbridge.internal.Tickets.SecondWeighing;
+import com.pms.finance.weighbridge.internal.Tickets.ManualEntry;
+import com.pms.finance.weighbridge.internal.Tickets.Review;
 import com.pms.finance.weighbridge.internal.Tickets.TicketView;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -77,6 +78,7 @@ public class PlantDemoSeeder {
             Roles.FINISHED_GOODS_OFFICER);
     static final CurrentUser SUPERVISOR = SalesDemoSeeder.staff("7d2c4e81-3a5f-4b9e-8c10-4f6a2b9d1e05", "opsupervisor", "Adwoa Frimpong",
             Roles.OPERATIONS_SUPERVISOR);
+    static final CurrentUser GATE = SalesDemoSeeder.staff("5b8e2f40-9c1d-4a7e-b3f6-2d9a7c4e8f15", "gate", "Kofi Boakye", Roles.GATE_OFFICER);
 
     private static final String BAG_42 = "CEM-II-42.5R-50KG";
     private static final String BAG_32 = "CEM-II-32.5R-50KG";
@@ -89,6 +91,8 @@ public class PlantDemoSeeder {
     private final FleetRegister register;
     private final Appointments appointments;
     private final Tickets tickets;
+    private final ScaleSoftware scale;
+    private final Gate gate;
     private final BillsOfQuantities boqs;
     private final ProductionOrders production;
     private final FinanceClock clock;
@@ -99,13 +103,16 @@ public class PlantDemoSeeder {
     private UUID gypsumSupplier;
 
     public PlantDemoSeeder(JdbcClient jdbc, StockLedger ledger, StockControl control, FleetRegister register, Appointments appointments,
-                           Tickets tickets, BillsOfQuantities boqs, ProductionOrders production, FinanceClock clock) {
+                           Tickets tickets, ScaleSoftware scale, Gate gate, BillsOfQuantities boqs, ProductionOrders production,
+                           FinanceClock clock) {
         this.jdbc = jdbc;
         this.ledger = ledger;
         this.control = control;
         this.register = register;
         this.appointments = appointments;
         this.tickets = tickets;
+        this.scale = scale;
+        this.gate = gate;
         this.boqs = boqs;
         this.production = production;
         this.clock = clock;
@@ -120,7 +127,8 @@ public class PlantDemoSeeder {
                 while (System.currentTimeMillis() < until && (SeedFlag.active() || count("sales.orders") == 0)) {
                     Thread.sleep(2_000);
                 }
-                if (count("inventory.items") > 0 || count("sales.orders") == 0) {
+                // Cement weighed today already added finished goods to the stock list; the fleet register says whether this ran.
+                if (count("fleet.vehicles") > 0 || count("sales.orders") == 0) {
                     return;
                 }
                 long started = System.currentTimeMillis();
@@ -287,39 +295,34 @@ public class PlantDemoSeeder {
         }
     }
 
-    /** A supplier truck: gross on arrival, tare on the way out, then the store confirms the offload unless {@code offloaded} is false. */
+    /** A supplier truck through the weighbridge software: loaded on arrival, empty on the way out unless {@code complete} is false. */
     private TicketView delivery(String reg, UUID supplier, String item, String waybillNo, int waybillKg, OffsetDateTime arrived, int seq,
-                                boolean offloaded) {
+                                boolean complete) {
         int tare = 14_300 + (seq * 137) % 800;
         int net = waybillKg - 110 + (seq * 53) % 220;
-        TicketView t = as(WEIGHBRIDGE, () -> tickets.open(new FirstWeighing("SUPPLIER_DELIVERY", reg, null, supplier, item, waybillNo,
-                new BigDecimal(waybillKg), null, null, new BigDecimal(tare + net), arrived, ref(), false), "SCALE"));
-        as(WEIGHBRIDGE, () -> tickets.second(t.id(), new SecondWeighing(new BigDecimal(tare), arrived.plusMinutes(35 + seq % 15), ref()), "SCALE"));
-        if (offloaded) {
-            as(RAW, () -> tickets.confirmOffload(t.id(), null));
-        }
-        return t;
+        TicketView t = scale.receiptIn(reg, supplierCode(supplier), item, waybillNo, new BigDecimal(waybillKg), new BigDecimal(tare + net), arrived, null);
+        return complete ? scale.second(t, new BigDecimal(tare), arrived.plusMinutes(35 + seq % 15)) : t;
     }
 
     private void companyTrips() {
         OffsetDateTime now = clock.now();
         LocalDate tomorrow = clock.today().plusDays(1);
         if (gypsumSupplier != null) {
-            // Back from the gypsum depot, weighed loaded and offloaded.
+            // Out through the gate to the gypsum depot, back loaded: its receipt ticket puts the gypsum in the store and closes the trip.
             AppointmentView trip = as(APPOINTMENTS, () -> appointments.book(pickup("GT 4410-24", "Kwabena Darko", now.minusMinutes(55),
                     now.plusHours(5), gypsumSupplier, "GYPSUM", "28", "Gypsum depot, Tema Free Zone")));
-            TicketView t = as(WEIGHBRIDGE, () -> tickets.open(company("GT 4410-24", trip.id(), "14820", now.minusMinutes(50)), "SCALE"));
-            as(WEIGHBRIDGE, () -> tickets.second(t.id(), new SecondWeighing(new BigDecimal("42870"), now.minusMinutes(12), ref()), "SCALE"));
-            as(RAW, () -> tickets.confirmOffload(t.id(), "Offloaded at the gypsum bay"));
+            as(GATE, () -> appointments.depart(trip.id()));
+            TicketView back = scale.receiptIn("GT 4410-24", null, null, null, null, new BigDecimal("42870"), now.minusMinutes(14), "Kwabena Darko");
+            scale.second(back, new BigDecimal("14820"), now.minusMinutes(4));
             // Tomorrow's run.
             as(APPOINTMENTS, () -> appointments.book(pickup("GT 4410-24", "Kwabena Darko", at(tomorrow, 7, 0), at(tomorrow, 13, 0),
                     gypsumSupplier, "GYPSUM", "28", "Gypsum depot, Tema Free Zone")));
         }
         if (clinkerSupplier != null) {
-            // Out to the port for clinker: weighed empty on the way out.
+            // Out to the port for clinker, let out at the gate.
             AppointmentView trip = as(APPOINTMENTS, () -> appointments.book(pickup("GT 4411-24", "Samuel Tetteh", now.minusMinutes(40),
                     now.plusHours(6), clinkerSupplier, "CLINKER", "29", "Tema Port, clinker berth")));
-            as(WEIGHBRIDGE, () -> tickets.open(company("GT 4411-24", trip.id(), "14640", now.minusMinutes(35)), "SCALE"));
+            as(GATE, () -> appointments.depart(trip.id()));
         }
         // A confirmed order to deliver tomorrow.
         as(APPOINTMENTS, () -> appointments.deliverableOrders().stream()
@@ -335,10 +338,6 @@ public class PlantDemoSeeder {
                                 String place) {
         return new BookingInput("RAW_MATERIAL_PICKUP", trucks.get(reg), drivers.get(driver), depart, back, supplier, item, new BigDecimal(tonnes),
                 place, null, null, null, null);
-    }
-
-    private static FirstWeighing company(String reg, UUID appointment, String kg, OffsetDateTime at) {
-        return new FirstWeighing("FLEET_PICKUP", reg, appointment, null, null, null, null, null, null, new BigDecimal(kg), at, ref(), false);
     }
 
     /* ================================================================ production */
@@ -414,19 +413,28 @@ public class PlantDemoSeeder {
     private void supervisorDesk() {
         OffsetDateTime now = clock.now();
         if (gypsumSupplier != null) {
-            // Weighed out, waiting for the store to confirm the offload.
+            // On site offloading: weighed loaded, the empty weight comes on the way out.
+            arrive(HAULIERS[1], gypsumSupplier, "Yaw Darko");
             delivery(HAULIERS[1], gypsumSupplier, "GYPSUM", "GSC-7731", 25_000, now.minusMinutes(75), 40, false);
-            // The scale was down: both weights typed in, so the ticket waits for the supervisor.
-            TicketView typed = as(WEIGHBRIDGE, () -> tickets.open(new FirstWeighing("SUPPLIER_DELIVERY", "GC 3345-22", null, gypsumSupplier,
-                    "GYPSUM", "GSC-7735", new BigDecimal("24000"), "Yakubu Issah", "024 771 0042", new BigDecimal("38560"), null, null, false),
-                    "MANUAL"));
-            as(RAW, () -> tickets.confirmOffload(typed.id(), "Offloaded at the gypsum bay"));
-            as(WEIGHBRIDGE, () -> tickets.second(typed.id(), new SecondWeighing(new BigDecimal("14530"), null, null), "MANUAL"));
+            // The weighbridge software was offline this morning: logged by hand, waiting for the supervisor's review.
+            as(WEIGHBRIDGE, () -> tickets.manual(manual("GC 3345-22", gypsumSupplier, "GYPSUM", "GSC-7735", "24000", "38560", "14530",
+                    "Weighbridge software offline", null, "Yakubu Issah", now.minusMinutes(50))));
+            // Typed with the wrong empty weight, then corrected by its operator: both stay, the first struck through.
+            TicketView wrong = as(WEIGHBRIDGE, () -> tickets.manual(manual(HAULIERS[3], gypsumSupplier, "GYPSUM", "GSC-7728", "25000", "39800", "15800",
+                    "Other: indicator display froze", null, "Kofi Mensah", now.minusMinutes(140))));
+            as(WEIGHBRIDGE, () -> tickets.manual(new ManualEntry(HAULIERS[3], "RECEIPT", new BigDecimal("39800"), new BigDecimal("14800"), null,
+                    gypsumSupplier, "GYPSUM", "GSC-7728", new BigDecimal("25000"), "Kofi Mensah", null, null, "Other: indicator display froze",
+                    null, null, null, wrong.ticketNo(), null, ref(), now.minusMinutes(130))));
         }
         if (clinkerSupplier != null) {
-            // On the bridge now, weighed in loaded.
-            as(WEIGHBRIDGE, () -> tickets.open(new FirstWeighing("SUPPLIER_DELIVERY", HAULIERS[4], null, clinkerSupplier, "CLINKER", "CI-20960",
-                    new BigDecimal("30000"), null, null, new BigDecimal("44910"), now.minusMinutes(20), ref(), false), "SCALE"));
+            // The scale was down at dawn: logged by hand with the supervisor's name, and since approved.
+            TicketView early = as(WEIGHBRIDGE, () -> tickets.manual(manual(HAULIERS[2], clinkerSupplier, "CLINKER", "CI-20958", "30000", "44120", "14260",
+                    "Scale down", "Adwoa Frimpong", "Musah Ibrahim", now.minusHours(4))));
+            as(SUPERVISOR, () -> tickets.review(new Review(java.util.List.of(early.id()), "APPROVED", "Checked against the port's weight note")));
+            // On the bridge now, weighed loaded.
+            arrive(HAULIERS[4], clinkerSupplier, null);
+            scale.receiptIn(HAULIERS[4], supplierCode(clinkerSupplier), "CLINKER", "CI-20960", new BigDecimal("30000"), new BigDecimal("44910"),
+                    now.minusMinutes(20), null);
         }
         UUID gypsum = items.get("GYPSUM");
         if (gypsum != null) {
@@ -441,6 +449,22 @@ public class PlantDemoSeeder {
     }
 
     /* ================================================================ helpers */
+
+    private static ManualEntry manual(String reg, UUID supplier, String item, String waybill, String waybillKg, String gross, String tare,
+                                      String reason, String supervisor, String driver, OffsetDateTime at) {
+        return new ManualEntry(reg, "RECEIPT", new BigDecimal(gross), new BigDecimal(tare), null, supplier, item, waybill, new BigDecimal(waybillKg),
+                driver, null, null, reason, supervisor, null, null, null, null, ref(), at);
+    }
+
+    private String supplierCode(UUID supplier) {
+        return jdbc.sql("SELECT code FROM payables.suppliers WHERE id = :id").param("id", supplier).query(String.class).single();
+    }
+
+    /** A supplier's truck in at the gate. */
+    private void arrive(String reg, UUID supplier, String driver) {
+        String name = jdbc.sql("SELECT name FROM payables.suppliers WHERE id = :id").param("id", supplier).query(String.class).single();
+        as(GATE, () -> gate.admitOther(new Gate.OtherEntry("SUPPLIER_DELIVERY", reg, name, driver, null)));
+    }
 
     private UUID supplier(String namePattern) {
         return jdbc.sql("""

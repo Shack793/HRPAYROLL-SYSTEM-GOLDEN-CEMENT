@@ -13,8 +13,14 @@ public interface CreditControlApi {
 
     CreditDecision check(CheckRequest request);
 
-    /** Total of active, unexpired reservations for a customer. */
+    /** Total of active, unexpired reservations for a customer, credit and deposits together. */
     BigDecimal reserved(UUID customerId);
+
+    /**
+     * What active reservations hold of the money the customer has paid in. Subtract this, never {@link #reserved}, from the
+     * deposit balance: a credit account's on-credit orders hold credit, not cash.
+     */
+    BigDecimal reservedDeposits(UUID customerId);
 
     /** Where an account stands now, without recording a check: for dashboards and order screens. */
     Position position(UUID customerId);
@@ -37,8 +43,8 @@ public interface CreditControlApi {
     }
 
     /**
-     * @param reserve hold the amount against the customer's credit until the delivery is billed or
-     *                {@code ttlHours} pass (default from Settings)
+     * @param reserve    hold the amount until the delivery is billed or {@code ttlHours} pass (default from Settings)
+     * @param prepayment the order is paid upfront: check and hold the customer's deposits, not their credit limit
      */
     record CheckRequest(@NotBlank String customerRef, @NotNull @Positive BigDecimal amount, String orderRef,
                         boolean reserve, Integer ttlHours, boolean prepayment) {

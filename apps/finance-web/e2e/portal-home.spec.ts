@@ -15,7 +15,7 @@ test('distributor home loads its order summary without server errors', async ({ 
   expect(home).toHaveProperty('position.customerId');
   for (const key of ['needsYou', 'upcoming', 'recent', 'monthly']) expect(Array.isArray(home[key])).toBe(true);
   await expect(page.getByRole('heading', { level: 1 })).toContainText(/morning|afternoon|evening/i);
-  const refresh = await page.request.get('/api/bff/api/v1/portal/home');
+  const refresh = await page.request.get(financePath('/api/bff/api/v1/portal/home'));
   expect(refresh.status()).toBe(200);
   expect(errors).toEqual([]);
 });

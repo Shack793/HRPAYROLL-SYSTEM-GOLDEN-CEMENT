@@ -110,6 +110,7 @@ services:
       SESSION_SECRET: ${SESSION_SECRET}
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
       SITE_LABEL: ${SITE_LABEL:-Golden Cement 3-in-1 test}
+      STAFF_TEST_SITE: "true"
     ports: ["127.0.0.1:${FINANCE_PORT:-3323}:3000"]
     depends_on: [finance-api, redis]
     restart: unless-stopped
@@ -160,6 +161,8 @@ services:
     ports: ["127.0.0.1:${HR_PORT:-3320}:80"]
     volumes:
       - ./hr/bootstrap-demo-users.php:/opt/3in1/bootstrap-demo-users.php:ro
+      # Uploaded documents, photos and exports outlive rebuilds.
+      - hr-storage:/var/www/html/storage/app
     depends_on:
       hr-db-setup: { condition: service_completed_successfully }
       keycloak: { condition: service_started }
@@ -167,5 +170,6 @@ services:
 
 volumes:
   pg-data:
+  hr-storage:
   redis-data:
   documents:

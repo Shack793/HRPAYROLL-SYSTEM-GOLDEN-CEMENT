@@ -1,0 +1,9 @@
+<!DOCTYPE html><html xmlns:th="http://www.thymeleaf.org"><head><meta charset="UTF-8"/><title>Truck appointment</title><style th:replace="~{documents/_parts :: styles}"></style></head><body>
+<div th:replace="~{documents/_parts :: header(${title}, ${appointment.apptNo})}"></div>
+<h2 th:text="${appointment.vehicleReg + ' / ' + appointment.driverName}"></h2>
+<p th:text="${#strings.capitalize(#strings.toLowerCase(#strings.replace(appointment.purpose, '_', ' '))) + ' · ' + #strings.capitalize(#strings.toLowerCase(appointment.status))}"></p>
+<p>Individual truck pickup / departure: <strong th:text="${#temporals.format(appointment.departAt, 'EEE d MMM yyyy, HH:mm') + ' GMT'}"></strong></p><p>Expected return: <span th:text="${#temporals.format(appointment.returnBy, 'EEE d MMM yyyy, HH:mm') + ' GMT'}"></span></p>
+<p th:text="${appointment.destination ?: appointment.pickupLocation}"></p>
+<table class="boxes"><tr><td><div class="box"><h3>OUTGOING — one use</h3><img width="160" height="160" th:src="${outboundQr}"/><p th:text="${tokens.outbound_used_at != null ? 'USED / INVALID' : 'Valid only while scheduled'}"></p></div></td><td><div class="box"><h3>INCOMING — one use</h3><img width="160" height="160" th:src="${inboundQr}"/><p th:text="${tokens.inbound_used_at != null ? 'USED / INVALID' : 'Valid only after departure'}"></p></div></td></tr></table>
+<p>Staff sign-in is required to check these codes. Each direction is used once. Departure invalidates the outgoing code; return or cancellation invalidates both. A copied printout cannot reset a used code. Weight, payment and gate clearance checks still apply.</p>
+</body></html>

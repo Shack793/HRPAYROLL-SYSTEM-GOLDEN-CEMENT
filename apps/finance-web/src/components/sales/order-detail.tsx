@@ -14,7 +14,7 @@ import { api, useAction, useApi } from "@/lib/api";
 import { useCan } from "@/lib/me";
 import { financePath } from "@/lib/paths";
 import {
-  type Decision, EVENT_LABEL, longDay, type OrderDetail as Detail, PAYMENT_LABEL, qty, shortDay, type SlipView, type Truck as TruckRow, truckCount,
+  type Decision, EVENT_LABEL, longDay, type OrderDetail as Detail, PAYMENT_LABEL, qty, shortDay, SLIP_META, type SlipView, type Truck as TruckRow, truckCount,
 } from "@/lib/sales";
 import { Checks, OrderBadge, Progress, SlipBadge } from "./bits";
 import { OrderJourney, SaveOrder } from "@/components/portal/widgets";
@@ -37,7 +37,7 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
     success: (_o, a) => a.ok, invalidate,
   });
 
-  if (q.error) return <EmptyState icon={<CircleAlert />} title="This order can't be shown" description={q.error.problem.detail ?? "It may belong to another account."} action={<Button asChild><Link href={backHref}>Back to orders</Link></Button>} />;
+  if (q.error) return <EmptyState icon={<CircleAlert />} title="This order can't be shown" action={<Button asChild><Link href={backHref}>Back to orders</Link></Button>} />;
   if (!q.data) return <div className="grid gap-4"><Skeleton className="h-28" /><Skeleton className="h-64" /><Skeleton className="h-48" /></div>;
   const { order: o, lines, slips, events, checks, invoices, claims, notices, can } = q.data;
   const portal = mode === "portal";
@@ -51,7 +51,7 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
     <div className="grid gap-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <Link href={backHref} className="mb-2 inline-flex items-center gap-1.5 text-[12.5px] font-medium text-muted hover:text-fg"><ArrowLeft className="size-3.5" />Orders</Link>
+          <Link href={backHref} className="mb-2 inline-flex items-center gap-1.5 text-[12.5px] font-medium text-muted hover:text-fg"><ArrowLeft className="size-3.5" />{backHref === "/portal/team/dashboard" ? "Dashboard" : backHref === "/portal/team/orders" ? "Team Orders" : "Orders"}</Link>
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="font-mono text-[24px] font-semibold tracking-tight text-ink">{o.orderNo}</h1>
             <OrderBadge status={o.status} portal={portal} />
@@ -92,6 +92,7 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
         onTrucks={() => setDialog("trucks")} onClaim={() => setDialog("claim")} onSend={() => setDialog("send")} onLoaded={() => setDialog("loaded")} busy={act.isPending} />
 
       {portal ? <OrderJourney status={o.status} events={events} /> : null}
+      {o.pickupDeadline ? <div className="mb-5 rounded-xl border border-warn/25 bg-warn-soft p-4 text-sm text-warn"><strong>{o.pickupExpiredAt ? "Collection window expired" : "Collect within 48 hours of full payment"}</strong><p className="mt-1">Pickup deadline: {dateTime(o.pickupDeadline)}. Uncollected quantities will be cancelled; unused funds remain account credit for another order.</p></div> : null}
       {portal && can.confirmReceipt ? <div className="portal-panel mb-6 flex flex-wrap items-center justify-between gap-4"><div><p className="text-lg font-semibold text-ink">Has your delivery arrived?</p><p className="mt-1 text-xs text-muted">Confirm receipt or tell us about missing or damaged bags.</p></div><div className="flex flex-wrap gap-2"><Button variant="primary" loading={act.isPending} onClick={() => setReceivedReview(true)}><PackageCheck />Confirm receipt</Button>{can.claim ? <Button onClick={() => setDialog('claim')}>Report an issue</Button> : null}</div></div> : null}
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="grid gap-6">
@@ -219,7 +220,7 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
         label="Note for the plant (optional)" action="Send for loading" placeholder="For example: both trucks are at the gate"
         onSubmit={(note) => act.mutateAsync({ path: "send-for-loading", body: { note: note || null }, ok: `${o.orderNo} sent for loading` })} />
       <LoadedDialog open={dialog === "loaded"} onClose={() => setDialog(null)} detail={q.data}
-        onSubmit={() => act.mutateAsync({ path: "mark-loaded", body: {}, ok: `${o.orderNo} loaded: on its way, and the distributor has been asked to confirm receipt` })} />
+        onSubmit={(slipId) => act.mutateAsync({ path: "mark-loaded", body: { slipId }, ok: "Truck marked as loaded and dispatched" })} />
       <RescheduleDialog open={dialog === "reschedule"} onClose={() => setDialog(null)} base={base} detail={q.data} />
       <TrucksDialog open={dialog === "trucks"} onClose={() => setDialog(null)} base={base} detail={q.data} portal={portal} />
       <ClaimDialog open={dialog === "claim"} onClose={() => setDialog(null)} detail={q.data} />
@@ -276,14 +277,21 @@ function Banners({ detail, portal, onPay, onRecheck, onReceived, onOverride, onT
   if (o.status === "CONFIRMED" && portal && !(unassigned && can.assignTrucks)) {
     out.push(box("good", <CheckCheck />, "Confirmed", "Your sales officer sends it for loading on the day. We'll tell you when it's on its way."));
   }
-  if (o.status === "LOADING" && !portal) {
+  if (o.status === "LOADING" && (detail.weighbridgeDispatch || portal)) {
+    // Loading is automatic: each truck is marked loaded, dispatched and billed at its weigh-out.
+    const trucks = slips.filter((s) => s.status !== "CANCELLED");
+    const gone = trucks.filter((s) => s.status === "DISPATCHED").length;
+    const now = trucks.filter((s) => s.status === "WEIGHED_IN" || s.status === "LOADED").length;
+    out.push(box("accent", <Factory />, gone ? `${gone} of ${trucks.length} ${trucks.length === 1 ? "truck" : "trucks"} gone` : "Loading at the plant",
+      <div className="grid gap-2">
+        <span>{now ? `${now} loading now · ` : ""}{portal ? "Each truck leaves as soon as it is weighed out." : "Loaded, dispatched and billed at each weigh-out."}</span>
+        <TruckTrack slips={trucks} />
+      </div>));
+  } else if (o.status === "LOADING" && !portal) {
     out.push(box("accent", <PackageCheck />, "Sent for loading",
       can.markLoaded ? "Mark it loaded once the trucks are loaded. They leave for delivery and are billed, and the distributor is asked to confirm receipt."
         : "The trucks are being loaded at the plant.",
       can.markLoaded ? <Button size="sm" variant="primary" onClick={onLoaded}><PackageCheck />Mark as loaded</Button> : undefined));
-  }
-  if (o.status === "LOADING" && portal) {
-    out.push(box("accent", <Factory />, "Loading at the plant", "Your order has been sent for loading. Each driver brings their loading slip to the Tsopoli gate."));
   }
   if (o.status === "DISPATCHED" && !portal) {
     out.push(box("good", <Truck />, "On the way", "Every truck has left the plant. The distributor confirms receipt when it arrives."));
@@ -301,6 +309,22 @@ function Banners({ detail, portal, onPay, onRecheck, onReceived, onOverride, onT
   }
   // Each notice is built in order above; its position is a stable key for this render.
   return out.length ? <div className="grid gap-3">{out.map((n, i) => <React.Fragment key={i}>{n}</React.Fragment>)}</div> : null;
+}
+
+/** One segment per truck: gone, loading now, held, or still to come. */
+function TruckTrack({ slips }: { slips: SlipView[] }) {
+  const tone = (st: string) => st === "DISPATCHED" ? "bg-good" : st === "HELD" ? "bg-bad" : st === "WEIGHED_IN" || st === "LOADED" ? "bg-accent truck-track-live" : "bg-ink/15";
+  return (
+    <div className="flex flex-wrap gap-1.5" role="list" aria-label="Trucks">
+      {slips.map((s) => (
+        <span key={s.id} role="listitem" title={`${s.vehicleReg ?? s.slipNo}: ${SLIP_META[s.status]?.label ?? s.status}`}
+          className="grid min-w-[92px] flex-1 gap-1 text-[11px]">
+          <span className={cn("h-1.5 rounded-full", tone(s.status))} />
+          <span className="truncate font-mono text-fg/80">{s.vehicleReg ?? s.slipNo}</span>
+        </span>
+      ))}
+    </div>
+  );
 }
 
 function SlipCard({ s, base, canRelease }: { s: SlipView; base: string; canRelease: boolean }) {
@@ -394,22 +418,24 @@ function ApproveDialog({ open, onClose, base, detail }: { open: boolean; onClose
   );
 }
 
-/** Confirms the trucks that are loaded: they leave for delivery and are billed. */
-function LoadedDialog({ open, onClose, detail, onSubmit }: { open: boolean; onClose: () => void; detail: Detail; onSubmit: () => Promise<unknown> }) {
+/** Before the weighbridge dispatches: confirms the trucks that are loaded, which leave for delivery and are billed. */
+function LoadedDialog({ open, onClose, detail, onSubmit }: { open: boolean; onClose: () => void; detail: Detail; onSubmit: (slipId: string) => Promise<unknown> }) {
+  const [selected, setSelected] = React.useState("");
+  React.useEffect(() => { if (open) setSelected(""); }, [open]);
   const [busy, setBusy] = React.useState(false);
   const trucks = detail.slips.filter((s) => ["ISSUED", "WEIGHED_IN", "LOADED"].includes(s.status));
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()} title={`Mark ${detail.order.orderNo} as loaded`}
-      description="These trucks leave for delivery and are billed, and the distributor is asked to confirm receipt."
+      description="Select the truck that has loaded. Other trucks stay available for later pickup."
       footer={<><Button variant="ghost" onClick={onClose}>Back</Button>
-        <Button variant="primary" loading={busy} onClick={async () => {
+        <Button variant="primary" disabled={!selected} loading={busy} onClick={async () => {
           setBusy(true);
-          try { await onSubmit(); onClose(); } catch { /* the toast says why */ } finally { setBusy(false); }
+          try { await onSubmit(selected); onClose(); } catch { /* the toast says why */ } finally { setBusy(false); }
         }}><PackageCheck />Mark as loaded</Button></>}>
       <ul className="grid gap-2">
         {trucks.map((s) => (
           <li key={s.id} className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-2 px-3.5 py-2.5">
-            <span><span className="block font-mono text-[14px] font-semibold text-ink">{s.vehicleReg ?? "No truck"}</span>
+            <input type="radio" name="loaded-truck" aria-label={s.vehicleReg ?? s.slipNo} checked={selected === s.id} onChange={() => setSelected(s.id)} disabled={!s.vehicleReg || s.status === "HELD"} /><span><span className="block font-mono text-[14px] font-semibold text-ink">{s.vehicleReg ?? "No truck"}</span>
               <span className="text-[12px] text-muted">{s.driverName ?? "Driver not named"} · <span className="font-mono">{s.slipNo}</span></span></span>
             <span className="text-[13px] font-medium tabular text-fg">{qty(s.quantity, s.uom)}</span>
           </li>
@@ -445,26 +471,26 @@ function TrucksDialog({ open, onClose, base, detail, portal }: { open: boolean; 
   const preferences = useApi<PortalPreferences>(portal ? '/api/v1/portal/preferences' : null);
   const remember = useAction((ids:string[]) => api('/api/v1/portal/preferences/preferredTrucks',{method:'PUT',body:{value:ids}}),{invalidate:['/api/v1/portal/preferences']});
   const fleet = useApi<TruckRow[]>(open ? (portal ? "/api/v1/portal/trucks" : `/api/v1/sales/distributors/${o.customerId}/trucks`) : null);
-  const [rows, setRows] = React.useState<Record<string, { truckId: string; reg: string; driver: string; phone: string }>>({});
+  const [rows, setRows] = React.useState<Record<string, { truckId: string; reg: string; driver: string; phone: string; pickup: string }>>({});
   React.useEffect(() => {
     if (!open) return;
-    setRows(Object.fromEntries(slips.map((s) => [s.id, { truckId: s.truckId ?? "", reg: s.vehicleReg ?? "", driver: s.driverName ?? "", phone: s.driverPhone ?? "" }])));
+    setRows(Object.fromEntries(slips.map((s) => [s.id, { truckId: s.truckId ?? "", reg: s.vehicleReg ?? "", driver: s.driverName ?? "", phone: s.driverPhone ?? "", pickup:s.pickupAt?.slice(0,16) ?? "" }])));
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const save = useAction(() => api(`${base}/orders/${o.id}/trucks`, {
-    body: slips.map((s) => ({ slipId: s.id, truckId: rows[s.id]?.truckId || null, vehicleReg: rows[s.id]?.reg || null, driverName: rows[s.id]?.driver || null, driverPhone: rows[s.id]?.phone || null }))
+    body: slips.map((s) => ({ slipId: s.id, truckId: rows[s.id]?.truckId || null, vehicleReg: rows[s.id]?.reg || null, driverName: rows[s.id]?.driver || null, driverPhone: rows[s.id]?.phone || null, pickupAt:rows[s.id]?.pickup ? new Date(`${rows[s.id].pickup}:00Z`).toISOString() : null }))
       .filter((r) => r.truckId || r.vehicleReg),
   }), { success: "Trucks saved: drivers get their slips by text", invalidate: [base, "/api/v1/sales", "/api/v1/portal"], onSuccess: onClose });
   const pick = (slip: string, truckId: string) => {
     const t = fleet.data?.find((x) => x.id === truckId);
-    setRows((r) => ({ ...r, [slip]: { truckId, reg: t?.reg_no ?? "", driver: t?.driver_name ?? "", phone: t?.driver_phone ?? "" } }));
+    setRows((r) => ({ ...r, [slip]: { truckId, reg: t?.reg_no ?? "", driver: t?.driver_name ?? "", phone: t?.driver_phone ?? "", pickup:r[slip]?.pickup ?? "" } }));
   };
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()} title="Trucks and drivers" className="max-w-2xl"
-      description="Pick a truck from your list, or type a new one. Each driver is texted their loading slip."
+      description="Set each truck’s pickup time and registration. Plates may be amended until gate entry; changed plates receive a new loading QR."
       footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" loading={save.isPending} onClick={() => save.mutate(undefined)}><Truck />Save trucks</Button></>}>
       <div className="grid gap-4">
         {slips.map((s) => {
-          const r = rows[s.id] ?? { truckId: "", reg: "", driver: "", phone: "" };
+          const r = rows[s.id] ?? { truckId: "", reg: "", driver: "", phone: "", pickup:"" };
           return (
             <div key={s.id} className="grid gap-2.5 rounded-xl border border-border p-3.5">
               {portal && r.truckId ? <button type="button" className="justify-self-start text-xs text-accent-ink" disabled={remember.isPending} onClick={()=>remember.mutate([...new Set([...(preferences.data?.preferredTrucks ?? []),r.truckId])].slice(-12))}>{preferences.data?.preferredTrucks?.includes(r.truckId) ? '★ Preferred truck' : '☆ Remember this truck'}</button>:null}
@@ -476,6 +502,7 @@ function TrucksDialog({ open, onClose, base, detail, portal }: { open: boolean; 
                     {[...(fleet.data ?? [])].sort((a,b)=>Number(preferences.data?.preferredTrucks?.includes(b.id) ?? false)-Number(preferences.data?.preferredTrucks?.includes(a.id) ?? false)).map((t) => <option key={t.id} value={t.id}>{t.reg_no}{t.driver_name ? ` · ${t.driver_name}` : ""}</option>)}
                   </NativeSelect>
                 </Field>
+                <Field label="Pickup date & time (GMT)" hint="For this truck only"><Input type="datetime-local" value={r.pickup} onChange={e=>setRows(x=>({...x,[s.id]:{...r,pickup:e.target.value}}))}/></Field>
                 <Field label="Registration"><Input value={r.reg} placeholder="GR 4521-22" onChange={(e) => setRows((x) => ({ ...x, [s.id]: { ...r, truckId: "", reg: e.target.value } }))} /></Field>
                 <Field label="Driver"><Input value={r.driver} onChange={(e) => setRows((x) => ({ ...x, [s.id]: { ...r, driver: e.target.value } }))} /></Field>
                 <Field label="Driver's phone"><Input value={r.phone} inputMode="tel" placeholder="+233 24 000 0000" onChange={(e) => setRows((x) => ({ ...x, [s.id]: { ...r, phone: e.target.value } }))} /></Field>
@@ -528,14 +555,18 @@ function ClaimDialog({ open, onClose, detail }: { open: boolean; onClose: () => 
 
 function PayDialog({ open, onClose, detail }: { open: boolean; onClose: () => void; detail: Detail }) {
   const o = detail.order;
-  const [amount, setAmount] = React.useState(o.total);
+  // Start from what is still owed: payments the cashier verified, or that are waiting for the cashier, already count.
+  const reported = detail.notices.reduce((sum, n) => sum + (n.status === "CONFIRMED" && n.receiptId ? toNumber(n.verifiedAmount ?? n.amount) : n.status === "NEW" ? toNumber(n.amount) : 0), 0);
+  const owed = Math.max(0, toNumber(o.total) - reported);
+  const suggested = owed > 0 ? owed.toFixed(2) : "";
+  const [amount, setAmount] = React.useState(suggested);
   const [method, setMethod] = React.useState("BANK_TRANSFER");
   const [ref, setRef] = React.useState("");
   const [paidOn, setPaidOn] = React.useState(today());
   const [file, setFile] = React.useState<File | null>(null);
   const [paymentProgress,setPaymentProgress]=React.useState(0);
   const paymentFiles=React.useMemo(()=>file?[file]:[],[file]);
-  React.useEffect(() => { if (open) { setAmount(o.total); setRef(""); setFile(null); setPaidOn(today()); } }, [open, o.total]);
+  React.useEffect(() => { if (open) { setAmount(suggested); setRef(""); setFile(null); setPaidOn(today()); } }, [open, suggested]);
   const save = useAction(() => {
     const fd = new FormData();
     fd.append("amount", String(toNumber(amount)));
@@ -549,7 +580,7 @@ function PayDialog({ open, onClose, detail }: { open: boolean; onClose: () => vo
     <Dialog open={open} onOpenChange={(v) => !v && onClose()} title="Tell us about your payment" description="The cashier verifies your payment and records a receipt. Loading follows sales approval and sufficient cleared funds."
       footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" disabled={!ref.trim() || toNumber(amount) <= 0} loading={save.isPending} onClick={() => save.mutate(undefined)}><HandCoins />Send</Button></>}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Amount paid (GH₵)"><Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
+        <Field label="Amount paid (GH₵)" hint={reported > 0 ? (owed > 0 ? `${money(owed)} still to pay on this order` : "Your payments already cover this order") : "The amount on your bank slip or MoMo message"}><Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
         <Field label="How"><NativeSelect value={method} onChange={(e) => setMethod(e.target.value)}><option value="BANK_TRANSFER">Bank transfer</option><option value="BANK_DEPOSIT">Bank deposit</option><option value="MOMO">Mobile money</option></NativeSelect></Field>
         <Field label="Reference" hint="From the bank slip or the MoMo message"><Input value={ref} onChange={(e) => setRef(e.target.value)} /></Field>
         <Field label="Paid on"><Input type="date" value={paidOn} max={today()} onChange={(e) => setPaidOn(e.target.value)} /></Field>

@@ -66,6 +66,8 @@ public enum Permission {
     BOQ_EDIT,
     /** Approve plant exceptions; never one's own request. */
     OPERATIONS_APPROVE,
+    /** The gate: let trucks in (a cement truck on its loading slip) and out once their documents are checked. */
+    GATE_RECORD,
     WEIGHBRIDGE_VIEW,
     WEIGHBRIDGE_APPROVE,
     WAREHOUSE_RECEIVE,

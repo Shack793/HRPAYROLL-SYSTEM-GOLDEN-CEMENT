@@ -138,6 +138,14 @@ class SalesJobs {
                 .forEach(this::recheck);
     }
 
+    @Scheduled(cron = "0 * * * * *", zone = "Africa/Accra")
+    @SchedulerLock(name = "sales.pickup-expiry")
+    public void expirePickups() {
+        if (!properties.jobs().enabled()) return;
+        jdbc.sql("SELECT id FROM sales.orders WHERE pickup_deadline <= now() AND pickup_expired_at IS NULL AND status IN ('SUBMITTED','CREDIT_HOLD','CONFIRMED','LOADING') LIMIT 200")
+                .query(UUID.class).list().forEach(id -> run(() -> orders.expirePickup(id), id));
+    }
+
     /* ------------------------------------------------------------ delivered and closed */
 
     @Scheduled(cron = "0 20 * * * *", zone = "Africa/Accra")

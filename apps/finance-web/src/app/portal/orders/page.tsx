@@ -30,7 +30,7 @@ export default function PortalOrders() {
   ], []);
   return (
     <>
-      <PageHeader title="Orders" description="Everything you've ordered, and where it is now."
+      <PageHeader title="Orders"
         actions={canOrder ? <Button variant="primary" asChild><Link href="/portal/order"><PackagePlus />Place an order</Link></Button> : null} />
       <div className="mb-4 flex flex-wrap items-center gap-2.5">
         <SearchBox value={q} onChange={(v) => { setQ(v || null); setPage(null); }} placeholder="Order number" />

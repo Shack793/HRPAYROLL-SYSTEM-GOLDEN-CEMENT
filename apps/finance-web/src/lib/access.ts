@@ -50,8 +50,15 @@ export const PAGE_ACCESS: Record<string, readonly string[]> = {
   // Plant: each role opens only its own stage of the line; supervisor and viewer see every stage.
   "/plant": ["OPERATIONS_OVERSIGHT"],
   "/plant/approvals": ["OPERATIONS_APPROVE"],
-  "/plant/appointments": ["APPOINTMENTS_MANAGE", "OPERATIONS_OVERSIGHT"],
+  "/plant/appointments": ["APPOINTMENTS_MANAGE", "OPERATIONS_OVERSIGHT", "GATE_RECORD", "WEIGHBRIDGE_RECORD"],
+  "/plant/gate": ["GATE_RECORD", "OPERATIONS_OVERSIGHT"],
+  "/plant/dashboard": ["WEIGHBRIDGE_RECORD", "OPERATIONS_OVERSIGHT"],
   "/plant/weighbridge": ["WEIGHBRIDGE_RECORD", "OPERATIONS_OVERSIGHT"],
+  "/plant/manual-entry": ["WEIGHBRIDGE_RECORD"],
+  "/plant/manual-records": ["WEIGHBRIDGE_RECORD", "OPERATIONS_APPROVE", "OPERATIONS_OVERSIGHT"],
+  "/plant/loading": ["FINISHED_GOODS_MANAGE", "WEIGHBRIDGE_RECORD", "OPERATIONS_OVERSIGHT"],
+  // The day's weighings against billing, kept by the weighbridge and the operations supervisor.
+  "/plant/register": ["WEIGHBRIDGE_RECORD", "OPERATIONS_OVERSIGHT"],
   "/plant/warehouse": ["RAW_MATERIALS_MANAGE", "FINISHED_GOODS_MANAGE", "OPERATIONS_OVERSIGHT"],
   "/plant/production": ["FINISHED_GOODS_MANAGE", "RAW_MATERIALS_MANAGE", "OPERATIONS_OVERSIGHT"],
   "/plant/fleet": ["FLEET_MANAGE", "OPERATIONS_OVERSIGHT"],
@@ -60,9 +67,9 @@ export const PAGE_ACCESS: Record<string, readonly string[]> = {
 };
 /** Where each plant role starts its day. */
 const PLANT_HOME: [string, string][] = [
-  ["operations_supervisor", "/plant/approvals"], ["weighbridge_operator", "/plant/weighbridge"],
+  ["operations_supervisor", "/plant/approvals"], ["weighbridge_operator", "/plant/dashboard"],
   ["raw_material_officer", "/plant/warehouse"], ["finished_goods_officer", "/plant/production"],
-  ["appointment_officer", "/plant/appointments"], ["operations_viewer", "/plant"],
+  ["appointment_officer", "/plant/appointments"], ["gate_officer", "/plant/gate"], ["operations_viewer", "/plant"],
 ];
 /** Pages that belong to the person rather than to a job: reachable, but never anyone's landing page. */
 const PERSONAL_PAGES = ["/profile"];

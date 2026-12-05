@@ -50,8 +50,11 @@ public class CreditControlController {
                   GROUP BY customer_id),
                 unb AS (SELECT customer_id, sum(estimated_total) AS unbilled FROM billing.billable_items
                         WHERE status IN ('UNBILLED','ON_DRAFT') GROUP BY customer_id),
-                res AS (SELECT customer_id, sum(remaining) AS reserved FROM creditcontrol.reservations
-                        WHERE status = 'ACTIVE' AND expires_at > now() GROUP BY customer_id),
+                res AS (SELECT r.customer_id, sum(r.remaining) AS reserved FROM creditcontrol.reservations r
+                        JOIN customers.customers rc ON rc.id = r.customer_id
+                        WHERE r.status = 'ACTIVE' AND r.expires_at > now()
+                          AND r.funding = CASE WHEN rc.account_type IN ('PREPAID','CASH') THEN 'DEPOSIT' ELSE 'CREDIT' END
+                        GROUP BY r.customer_id),
                 dep AS (SELECT customer_id, sum(credit) - sum(debit) AS deposits FROM ledger.journal_lines
                         WHERE account_code = (SELECT code FROM ledger.accounts WHERE purpose = 'customer_deposits') AND customer_id IS NOT NULL
                         GROUP BY customer_id),
@@ -107,7 +110,7 @@ public class CreditControlController {
     public List<Map<String, Object>> reservations(@RequestParam(required = false) UUID customerId) {
         return jdbc.sql("""
                 SELECT r.id, r.customer_id, c.name AS customer_name, r.order_ref, r.amount, r.remaining, r.status, r.expires_at,
-                       r.created_at, r.consumed_at
+                       r.created_at, r.consumed_at, r.funding
                 FROM creditcontrol.reservations r JOIN customers.customers c ON c.id = r.customer_id
                 WHERE (CAST(:c AS uuid) IS NULL OR r.customer_id = :c)
                 ORDER BY (r.status = 'ACTIVE') DESC, r.created_at DESC LIMIT 200

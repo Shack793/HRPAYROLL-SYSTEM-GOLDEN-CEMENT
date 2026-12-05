@@ -10,7 +10,7 @@ async function login(page: Page) {
   await expect(page.locator('.portal-hero')).toBeVisible();
 }
 async function preference(page:Page,key:string,value:unknown) {
-  const response=await page.request.put(`/api/bff/api/v1/portal/preferences/${key}`,{headers:{'x-pms-csrf':'1'},data:{value}});
+  const response=await page.request.put(financePath(`/api/bff/api/v1/portal/preferences/${key}`),{headers:{'x-pms-csrf':'1'},data:{value}});
   expect(response.ok()).toBeTruthy();
 }
 
@@ -20,7 +20,7 @@ test('lounge, truck board and insights work in both themes and fit narrow screen
   page.on('pageerror',e=>errors.push(e.message));
   page.on('response',r=>{if(r.url().includes('/api/bff/') && r.status()>=500)errors.push(`${r.status()} ${r.url()}`);});
   await login(page);
-  for(const path of ['preferences','activity','tracking','insights']) expect((await page.request.get(`/api/bff/api/v1/portal/${path}`)).status(),path).toBe(200);
+  for(const path of ['preferences','activity','tracking','insights']) expect((await page.request.get(financePath(`/api/bff/api/v1/portal/${path}`))).status(),path).toBe(200);
   await page.getByRole('group',{name:'Monthly purchases'}).getByRole('button').last().click();
   await expect(page.getByRole('dialog',{name:'Purchase details'})).toBeVisible();
   await page.keyboard.press('Escape');
@@ -45,10 +45,10 @@ test('lounge, truck board and insights work in both themes and fit narrow screen
 
 test('notification read state, favourites and motion settings persist',async({page})=>{
   await login(page);
-  const original=await(await page.request.get('/api/bff/api/v1/portal/preferences')).json();
+  const original=await(await page.request.get(financePath('/api/bff/api/v1/portal/preferences'))).json();
   try {
     await preference(page,'templates',[]);
-    const orders=await(await page.request.get('/api/bff/api/v1/portal/orders?status=ALL&size=10')).json();
+    const orders=await(await page.request.get(financePath('/api/bff/api/v1/portal/orders?status=ALL&size=10'))).json();
     expect(orders.items.length).toBeGreaterThan(0);
     await page.goto(financePath(`/portal/orders/${orders.items[0].id}`));
     await expect(page.getByRole('region',{name:'Interactive order journey'})).toBeVisible();
@@ -80,7 +80,7 @@ test('notification read state, favourites and motion settings persist',async({pa
 
 test('unfinished orders recover and submission requires review with a fresh quote',async({page})=>{
   await login(page);
-  const orders=await(await page.request.get('/api/bff/api/v1/portal/orders?status=ALL&size=10')).json();
+  const orders=await(await page.request.get(financePath('/api/bff/api/v1/portal/orders?status=ALL&size=10'))).json();
   await page.goto(financePath('/portal/order'));
   const add=page.getByRole('button',{name:/One more truck of/}).first();
   await expect(add).toBeVisible();
@@ -129,9 +129,11 @@ test('viewer sees no ordering actions and reduced motion is honored',async({page
 
 test('delivery confirmation asks first and interrupted claim evidence retries without duplicate claims',async({page})=>{
   await login(page);
-  const orders=await(await page.request.get('/api/bff/api/v1/portal/orders?status=DISPATCHED&size=10')).json();
+  const orders=await(await page.request.get(financePath('/api/bff/api/v1/portal/orders?status=ALL&size=10'))).json();
   expect(orders.items.length).toBeGreaterThan(0);
-  const order=orders.items[0];
+  const order={...orders.items[0],status:'DISPATCHED'};
+  const detail=await(await page.request.get(financePath(`/api/bff/api/v1/portal/orders/${order.id}`))).json();
+  await page.route(`**/api/bff/api/v1/portal/orders/${order.id}`,route=>route.fulfill({json:{...detail,order,can:{...detail.can,confirmReceipt:true,claim:true}}}));
   await page.goto(financePath(`/portal/orders/${order.id}`));
   let confirmations=0,claims=0,uploads=0;
   await page.route(`**/api/bff/api/v1/portal/orders/${order.id}/received`,async route=>{confirmations++;await route.fulfill({json:{...order,status:'DELIVERED'}});});

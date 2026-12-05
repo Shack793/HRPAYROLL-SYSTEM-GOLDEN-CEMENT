@@ -76,15 +76,15 @@ export default function MyDay() {
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <div className="grid gap-6">
           <Card>
-            <CardHeader title="Needs you" description="Payment to chase, orders sent back, orders to send for loading or mark loaded" />
-            {!data.needsYou.length ? <EmptyState icon={<Check />} title="All clear" description="Nothing is waiting on you right now." className="py-10" /> : (
+            <CardHeader title="Needs you" />
+            {!data.needsYou.length ? <EmptyState icon={<Check />} title="All clear" className="py-10" /> : (
               <ul className="divide-y divide-border border-t border-border">
                 {data.needsYou.map((o) => (
                   <li key={o.id}>
                     <Link href={`/sales/orders/${o.id}`} className="flex flex-wrap items-center gap-3 px-5 py-3.5 hover:bg-surface-2">
                       <div className="min-w-0 flex-1">
                         <p className="truncate font-medium text-fg">{o.customerName}</p>
-                        <p className="truncate text-[12.5px] text-muted">{o.status === "CREDIT_HOLD" ? o.creditMessage : o.status === "RETURNED" ? o.decisionNote : o.status === "DRAFT" ? "Your draft: finish and send it" : o.status === "CONFIRMED" ? `Send for loading · ${shortDay(o.scheduledDate)}` : o.status === "LOADING" ? "Mark as loaded once the trucks are loaded" : `Add trucks for ${shortDay(o.scheduledDate)}`}</p>
+                        <p className="truncate text-[12.5px] text-muted">{o.status === "CREDIT_HOLD" ? o.creditMessage : o.status === "RETURNED" ? o.decisionNote : o.status === "DRAFT" ? "Your draft: finish and send it" : o.status === "CONFIRMED" ? `Send for loading · ${shortDay(o.scheduledDate)}` : o.status === "LOADING" ? "Loading at the plant" : `Add trucks for ${shortDay(o.scheduledDate)}`}</p>
                       </div>
                       <span className="text-right"><OrderBadge status={o.status} /><span className="mt-1 block font-mono text-[11.5px] text-faint">{o.orderNo} · {compactMoney(o.total)}</span></span>
                     </Link>
@@ -95,7 +95,7 @@ export default function MyDay() {
           </Card>
 
           <Card>
-            <CardHeader title="Loading today" description="Your distributors' trucks at the plant" actions={<Link href="/sales/plan" className="text-[13px] font-medium text-accent hover:underline">Loading plan</Link>} />
+            <CardHeader title="Loading today" actions={<Link href="/sales/plan" className="text-[13px] font-medium text-accent hover:underline">Loading plan</Link>} />
             {!data.loadingToday.length ? <EmptyState icon={<Truck />} title="No trucks today" className="py-10" /> : (
               <ul className="divide-y divide-border border-t border-border">
                 {data.loadingToday.map((s) => (
@@ -131,8 +131,8 @@ export default function MyDay() {
             <MiniBars data={data.daily.map((d) => toNumber(d.tonnes))} labels={data.daily.map((d) => shortDay(d.day))} format={(v) => `${v.toLocaleString("en-GH", { maximumFractionDigits: 0 })} t`} height={120} />
           </Card>
           <Card>
-            <CardHeader title="Follow-ups" description="Calls and visits you planned" />
-            {!data.followUps.length ? <p className="px-5 pb-5 text-[13px] text-muted">Nothing planned. Log a call with a due date to be reminded.</p> : (
+            <CardHeader title="Follow-ups" />
+            {!data.followUps.length ? <p className="px-5 pb-5 text-[13px] text-muted">Nothing planned.</p> : (
               <ul className="grid gap-2 px-5 pb-5">
                 {data.followUps.map((f) => (
                   <li key={f.id} className="flex items-start gap-3 rounded-lg border border-border p-3">
@@ -148,7 +148,7 @@ export default function MyDay() {
             )}
           </Card>
           <Card>
-            <CardHeader title="Worth a call" description="Your distributors who haven't ordered in 3 weeks" />
+            <CardHeader title="Worth a call" />
             {!data.callList.length ? <p className="px-5 pb-5 text-[13px] text-muted">Everyone has ordered recently.</p> : (
               <ul className="grid gap-1 px-3 pb-4">
                 {data.callList.map((c) => (

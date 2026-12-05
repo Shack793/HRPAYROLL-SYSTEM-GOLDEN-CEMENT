@@ -16,4 +16,4 @@ for(const user of ['salesmanager','salesofficer'])test(`${user} intelligence sec
  await page.getByRole('textbox',{name:'What was discussed and agreed'}).fill('');
  expect(errors).toEqual([]);
 });
-test('cashiers cannot access sales intelligence API',async({page})=>{await login(page,'cashier');await expect(page).not.toHaveURL(/\/sales\/intelligence$/);const r=await page.request.get('/api/bff/api/v1/sales/intelligence');expect(r.status()).toBe(403);});
+test('cashiers cannot access sales intelligence API',async({page})=>{await login(page,'cashier');await expect(page).not.toHaveURL(/\/sales\/intelligence$/);const r=await page.request.get(financePath('/api/bff/api/v1/sales/intelligence'));expect(r.status()).toBe(403);});

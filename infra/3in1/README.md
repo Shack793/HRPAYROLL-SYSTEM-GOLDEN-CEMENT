@@ -5,17 +5,33 @@ test stack. It does not replace the existing Finance test stack or SmartPort. Th
 default test host is `gc3.169-58-166-26.sslip.io`; it is not the production
 `goldencementhrpayroll.jesghana.com` hostname.
 
+## Day to day on gc3
+
+gc3 (`https://gc3.169-58-166-26.sslip.io/`) is the team's live test site. Its own settings (`.env`, Keycloak realm,
+compose) exist only on the server, under `/opt/golden-cement-3in1/current/src/infra/3in1`, and carry over from
+release to release. From the admin's machine:
+
+```sh
+scripts/gc3.sh status                                   # live release, containers, main pages
+scripts/gc3.sh release HEAD <label> finance-web hr      # build beside the live release, then switch
+scripts/gc3.sh rollback <release-id>                    # back to the release it replaced
+scripts/gc3.sh reset-finance --yes                      # fresh Finance & Plant demo data; HR is kept
+```
+
+HR & Payroll runs from `apps/hr` on the shared PostgreSQL database (login and schema `hr` in database `finance`)
+since 4 Dec 2026; its uploaded files live on the `hr-storage` volume. Because HR shares the database, never drop
+the `finance` database to reset Finance: `reset-finance` drops only Finance's own schemas. Releases always start
+services with `--no-deps` from `current`, so PostgreSQL and Keycloak are never recreated by accident.
+
 ## Prepare a release
 
 Run `scripts/package-3in1.sh` from the published Finance/Plant release checkout.
-By default, the script packages the current Finance/Plant branch and the published
-HR `origin/deploy/3in1-trusted-proxy` revision. It stores generated secrets and the generated Keycloak
+The script packages this repository alone: Finance/Plant and HR (`apps/hr`). It stores generated secrets and the generated Keycloak
 realm under the ignored `.local/3in1/` directory, then creates
 `.local/3in1/golden-cement-3in1.tar.gz`. Do not commit or share the generated `.env`
 or realm file.
 
-The package includes the published HR source plus the HR Docker configuration. On
-first start, the HR container runs migrations and demo seeders, then links the seeded
+HR builds from `apps/hr`. On first start, the HR container runs migrations and demo seeders, then links the seeded
 manager and employee to their Keycloak subjects. Seeders run only when the HR users
 table is empty. Startup fails visibly if migrations, seeding, or identity linking
 fail.
@@ -37,8 +53,8 @@ sudo bash /home/gnsw/install-3in1-release.sh \
 The Compose project and named volumes are dedicated to this stack. Only loopback
 ports 3320–3323 are published. The release installer builds images sequentially,
 starts the services, then installs the HTTPS vhost and obtains the TLS certificate.
-Before face clocking can succeed, a company administrator must enable IP Restriction
-in HR settings and add the factory's public egress IP/CIDR. The HR app trusts proxy
+Face clocking works without a configured work-area network; to limit it to the factory, a company
+administrator enables IP Restriction in HR settings and adds the factory's public egress IP/CIDR. The HR app trusts proxy
 headers only because Nginx is the sole public entry point and overwrites the forwarded
 client-IP header; the Compose app ports remain loopback-only.
 
