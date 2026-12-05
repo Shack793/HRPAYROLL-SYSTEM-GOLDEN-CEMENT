@@ -27,6 +27,7 @@ const TYPE: Record<string, { label: string; icon: React.ReactNode; href?: (r: Re
   PRICE_LIST: { label: "Price change", icon: <Tags />, href: () => "/finance/pricing" },
   BUDGET: { label: "Budget", icon: <PiggyBank />, href: () => "/finance/budgets" },
   RECEIPT_REVERSAL: { label: "Receipt reversal", icon: <Receipt />, href: (r) => `/finance/receivables/receipts?open=${r.subjectId}` },
+  CREDIT_UNAPPLY: { label: "Undo credit applied", icon: <Undo2 />, href: () => "/finance/receivables/allocation?tab=log" },
   PERIOD_REOPEN: { label: "Reopen month", icon: <CalendarCheck />, href: () => "/finance/ledger/close" },
   STAFF_ROLE_GRANT: { label: "Staff role", icon: <UserCog />, href: () => "/finance/staff" },
 };

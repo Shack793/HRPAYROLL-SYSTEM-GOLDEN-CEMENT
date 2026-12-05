@@ -10,8 +10,8 @@ export const dynamic = "force-dynamic";
 
 type Verified = { valid: boolean; docType: string; docNo: string; docDate: string; partyName: string; amount: string | null; currency: string; status: string; issuedBy: string; sha256: string };
 
-const TYPE: Record<string, string> = { INVOICE: "Tax invoice", RECEIPT: "Official receipt", CREDIT_NOTE: "Credit note", STATEMENT: "Statement of account", DEBIT_NOTE: "Debit note", PROFORMA: "Pro-forma invoice" };
-const STATUS: Record<string, string> = { ISSUED: "Issued, not yet paid", PART_PAID: "Part paid", PAID: "Paid in full", VOID: "Cancelled (void)", CREDITED: "Credited", POSTED: "Valid", REVERSED: "Reversed: no longer valid", APPROVED: "Valid", ON_RECORD: "On record" };
+const TYPE: Record<string, string> = { INVOICE: "Tax invoice", RECEIPT: "Official receipt", CREDIT_NOTE: "Credit note", STATEMENT: "Statement of account", DEBIT_NOTE: "Debit note", PROFORMA: "Pro-forma invoice", REMITTANCE: "Payment advice" };
+const STATUS: Record<string, string> = { ISSUED: "Issued, not yet paid", PART_PAID: "Part paid", PAID: "Paid in full", VOID: "Cancelled (void)", CREDITED: "Credited", POSTED: "Valid", REVERSED: "Reversed: no longer valid", APPROVED: "Valid", APPLIED: "Valid", UNDONE: "Withdrawn: no longer valid", ON_RECORD: "On record" };
 
 /** What anyone gets on scanning the QR code on an invoice, receipt or credit note: proof it is genuine and its current state. */
 export default async function VerifyPage({ params }: { params: Promise<{ token: string }> }) {
@@ -23,7 +23,7 @@ export default async function VerifyPage({ params }: { params: Promise<{ token: 
     }).catch(() => null);
     if (res?.ok) doc = (await res.json()) as Verified;
   }
-  const bad = doc && ["VOID", "REVERSED"].includes(doc.status);
+  const bad = doc && ["VOID", "REVERSED", "UNDONE"].includes(doc.status);
   const amount = doc?.amount ? new Intl.NumberFormat("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(doc.amount)) : null;
 
   return (

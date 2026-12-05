@@ -1,7 +1,7 @@
 "use client";
 
 import { Badge, Card, CardHeader, compactMoney, date, humanize, money, Sheet, Skeleton, StatCard, StatGrid, StatusBadge, toNumber, tonnes } from "@pms/ui";
-import { Banknote, Download, FileText } from "lucide-react";
+import { Banknote, Download, FileText, Layers } from "lucide-react";
 import * as React from "react";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { type AccountInvoice, AccountRecords, type AccountReceipt, type AccountStatement, type AccountSummary } from "@/components/account-view";
@@ -21,7 +21,7 @@ type Overview = {
   ageing: { current: string; d1_30: string; d31_60: string; d61_plus: string; oldest_days: number };
   monthly: { month: string; billed: string; paid: string; tonnes: string }[];
   averageDaysToPay: string | null;
-  timeline: { type: "INVOICE" | "RECEIPT"; at: string; ref: string; amount: string | null; detail: string | null; id: string }[];
+  timeline: { type: "INVOICE" | "RECEIPT" | "APPLIED"; at: string; ref: string; amount: string | null; detail: string | null; id: string; doc?: string | null }[];
 };
 
 const doc = (id: string) => `/api/bff/api/v1/portal/documents/${id}`;
@@ -74,6 +74,15 @@ export default function PortalAccount() {
     test: (i: AccountInvoice) => (!age || AGE[age].test(i)) && (!month || i.invoice_date.slice(0, 7) === month),
   } : null;
   const activity: ActivityItem[] = (o?.timeline ?? []).map((t, i) => {
+    if (t.type === "APPLIED") {
+      const withdrawn = t.detail === "withdrawn";
+      return {
+        key: `${t.type}-${t.id}-${i}`, at: t.at, icon: <Layers />, tone: withdrawn ? "bad" : "good",
+        title: <><span className="font-mono text-[12px]">{t.ref}</span> <span className="text-muted">{withdrawn ? "Credit applied, then withdrawn" : `Credit applied · ${t.detail ?? ""}`}</span></>,
+        amount: t.amount ? money(t.amount) : null,
+        onClick: t.doc ? () => window.open(doc(t.doc!), "_blank", "noopener") : undefined,
+      };
+    }
     const reversed = t.type === "RECEIPT" && t.detail === "reversed";
     return {
     key: `${t.type}-${t.id}-${i}`, at: t.at,

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test('Mark as Paid records only the selected invoice and keeps the detail panel open', async ({ page }) => {
-  await page.goto('/api/auth/login?returnTo=/billing/invoices');
+  await page.goto('/api/auth/login?returnTo=/finance/billing/invoices');
   await page.locator('#username').fill('officer');
   await page.locator('#password').fill(process.env.E2E_PASSWORD ?? 'Cement@2026!');
   await page.locator('#kc-login').click();

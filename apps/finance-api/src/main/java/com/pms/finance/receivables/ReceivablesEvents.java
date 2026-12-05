@@ -34,6 +34,14 @@ public final class ReceivablesEvents {
     }
 
     /** Customer credit changed (receipt, application, refund): wallets re-check balances. */
+    /** Credit on account was applied to invoices as one batch (the desk, or the nightly auto-apply). */
+    public record CreditApplied(UUID eventId, UUID batchId, String batchNo, UUID customerId, BigDecimal amount, boolean auto) {
+    }
+
+    public record CreditApplicationUndone(UUID eventId, UUID batchId, String batchNo, UUID customerId, BigDecimal amount,
+                                          String reason) {
+    }
+
     public record DepositsChanged(UUID customerId) {
     }
 }

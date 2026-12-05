@@ -26,6 +26,10 @@ public enum SettingKey {
             "0 turns automatic holds off."),
     CREDIT_RESERVATION_TTL_HOURS("credit", "Credit reservation lifetime (hours)", Type.INTEGER, "24", ""),
     WALLET_LOW_BALANCE("credit", "Prepaid low-balance alert (GHS)", Type.DECIMAL, "20000.00", ""),
+    ALLOCATION_DIFFERENCE_TOLERANCE("credit", "Small differences the allocation desk offers to write off (GHS)", Type.DECIMAL, "5.00",
+            "A balance this small left on an invoice after applying credit can be written off (still approved in Approvals)."),
+    ALLOCATION_NOTIFY_DISTRIBUTOR("credit", "Send the distributor a remittance advice when credit is applied", Type.BOOLEAN, "true",
+            "By e-mail and SMS, with the PDF in their portal."),
 
     TAX_WHT_GOODS_RATE("tax", "Withholding tax on goods (%)", Type.DECIMAL, "3.00", "Deducted by customers who are withholding agents."),
     TAX_WHT_SERVICES_RATE("tax", "Withholding tax on services (%)", Type.DECIMAL, "7.50", ""),

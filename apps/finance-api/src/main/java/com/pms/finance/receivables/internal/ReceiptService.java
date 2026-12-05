@@ -45,7 +45,9 @@ public class ReceiptService implements ReceivablesApi, ApprovalHandler {
             "MTN_MOMO", AccountPurpose.MOMO_MTN,
             "TELECEL_CASH", AccountPurpose.MOMO_TELECEL,
             "AT_MONEY", AccountPurpose.MOMO_AT,
-            "CARD", AccountPurpose.CARD_CLEARING);
+            "CARD", AccountPurpose.CARD_CLEARING,
+            // a withholding certificate received on its own: no money moves (amount 0), the amount withheld settles
+            "WITHHOLDING", AccountPurpose.WHT_RECEIVABLE);
 
     private final JdbcClient jdbc;
     private final BillingApi billing;
@@ -56,10 +58,12 @@ public class ReceiptService implements ReceivablesApi, ApprovalHandler {
     private final AuditService audit;
     private final FinanceClock clock;
     private final ApplicationEventPublisher events;
+    private final CreditApplications credit;
 
     public ReceiptService(JdbcClient jdbc, BillingApi billing, CustomersApi customers, LedgerApi ledger,
                           ApprovalsApi approvals, NumberSeries numbers, AuditService audit, FinanceClock clock,
-                          ApplicationEventPublisher events) {
+                          ApplicationEventPublisher events, CreditApplications credit) {
+        this.credit = credit;
         this.jdbc = jdbc;
         this.billing = billing;
         this.customers = customers;
@@ -90,6 +94,9 @@ public class ReceiptService implements ReceivablesApi, ApprovalHandler {
         BigDecimal settled = amount.add(wht).add(vatwh);
         if (settled.signum() <= 0) {
             throw new BusinessRuleException("AMOUNT_REQUIRED", "Enter the amount received.");
+        }
+        if ("WITHHOLDING".equals(method) && (amount.signum() != 0 || wht.add(vatwh).signum() <= 0)) {
+            throw new BusinessRuleException("WITHHOLDING_ONLY", "A withholding certificate settles only the amount withheld: no money is received with it.");
         }
         String reference = c.reference() == null || c.reference().isBlank() ? null : c.reference().trim();
         if (!"CASH".equals(method) && reference == null) {
@@ -261,6 +268,21 @@ public class ReceiptService implements ReceivablesApi, ApprovalHandler {
     @Override
     public BigDecimal depositBalance(UUID customerId) {
         return ledger.balance(AccountPurpose.CUSTOMER_DEPOSITS, customerId, null, null);
+    }
+
+    @Override
+    public AppliedBatch applyCredit(UUID customerId, List<CreditLine> lines, BigDecimal cap, String strategy, boolean auto) {
+        return credit.apply(customerId, lines, cap, strategy, auto);
+    }
+
+    @Override
+    public void undoCreditBatch(UUID batchId, String reason) {
+        credit.undo(batchId, reason);
+    }
+
+    @Override
+    public List<CreditSource> creditSources(UUID customerId) {
+        return credit.sources(customerId);
     }
 
     /* ================================================================ reversal (dishonoured cheque, wrong receipt) */

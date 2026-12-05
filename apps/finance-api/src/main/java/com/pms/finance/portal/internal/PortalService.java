@@ -145,11 +145,14 @@ public class PortalService {
                 WHERE a.customer_id = :c AND a.kind = 'RECEIPT' AND a.reversed_at IS NULL AND r.received_at > now() - interval '365 days'
                 """).param("c", customerId).query(BigDecimal.class).optional().orElse(null));
         out.put("timeline", jdbc.sql("""
-                (SELECT 'INVOICE' AS type, issued_at AS at, invoice_no AS ref, total AS amount, status AS detail, id
+                (SELECT 'INVOICE' AS type, issued_at AS at, invoice_no AS ref, total AS amount, status AS detail, id, document_id AS doc
                  FROM billing.invoices WHERE customer_id = :c AND issued_at IS NOT NULL AND invoice_no IS NOT NULL ORDER BY issued_at DESC LIMIT 15)
                 UNION ALL
-                (SELECT 'RECEIPT', received_at, receipt_no, settled_amount, CASE WHEN status = 'REVERSED' THEN 'reversed' ELSE replace(lower(method), '_', ' ') END, id
+                (SELECT 'RECEIPT', received_at, receipt_no, settled_amount, CASE WHEN status = 'REVERSED' THEN 'reversed' ELSE replace(lower(method), '_', ' ') END, id, document_id
                  FROM receivables.receipts WHERE customer_id = :c AND status IN ('POSTED','REVERSED') ORDER BY created_at DESC, id DESC LIMIT 15)
+                UNION ALL
+                (SELECT 'APPLIED', created_at, batch_no, amount, CASE WHEN undone_at IS NULL THEN invoices || CASE WHEN invoices = 1 THEN ' invoice' ELSE ' invoices' END ELSE 'withdrawn' END, id, document_id
+                 FROM receivables.allocation_batches WHERE customer_id = :c ORDER BY created_at DESC LIMIT 15)
                 ORDER BY at DESC LIMIT 20
                 """).param("c", customerId).query().listOfRows());
         return out;
