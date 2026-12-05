@@ -6,6 +6,7 @@ import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
 import { financePath } from "@/lib/paths";
 import { ConfirmDialog, OpsBadge } from "@/components/operations/bits";
+import { ReplaceTruckDialog } from "@/components/operations/breakdowns";
 import { DateRange, Facts, Toolbar, today } from "@/components/toolbar";
 import { api, useAction, useApi } from "@/lib/api";
 import { useCan } from "@/lib/me";
@@ -52,7 +53,7 @@ export default function Appointments() {
         </NativeSelect>
         <NativeSelect value={status} onChange={(e) => setStatus(e.target.value || null)} className="h-9 w-44" aria-label="Status">
           <option value="">Every status</option>
-          {["SCHEDULED", "DEPARTED", "RETURNED", "COMPLETED", "CANCELLED"].map((s) => <option key={s} value={s}>{{ SCHEDULED: "Booked", DEPARTED: "Out", RETURNED: "Back", COMPLETED: "Completed", CANCELLED: "Cancelled" }[s]}</option>)}
+          {["SCHEDULED", "DEPARTED", "RETURNED", "COMPLETED", "REPLACED", "CANCELLED"].map((s) => <option key={s} value={s}>{{ SCHEDULED: "Booked", DEPARTED: "Out", RETURNED: "Back", COMPLETED: "Completed", REPLACED: "Taken over", CANCELLED: "Cancelled" }[s]}</option>)}
         </NativeSelect>
       </Toolbar>
       <Card>
@@ -71,14 +72,17 @@ function AppointmentSheet({ appointment: a, onClose, onChange }: { appointment: 
   const pass = useApi<{appointment:Appointment;direction:string;valid:boolean;message:string}>(scan ? `${OPS}/appointments/scan` : null, {code:scan}, {refetchInterval:5_000});
   const usePass = useAction(() => api(`${OPS}/appointments/scan`,{body:{code:scan}}), {success:"Appointment QR consumed",invalidate});
   const [pick, setPick] = React.useState<null | "cancel" | "depart" | "arrive">(null);
+  const [replace, setReplace] = React.useState<Appointment | null>(null);
   const base = `${OPS}/appointments/${a?.id}`;
   const cancel = useAction((reason: string) => api(`${base}/cancel`, { body: { reason } }), { success: "Booking cancelled", invalidate });
   const depart = useAction(() => api(`${base}/depart`, { body: {} }), { success: "Truck has left", invalidate });
   const arrive = useAction(() => api(`${base}/arrive`, { body: {} }), { success: "Truck is back", invalidate });
   const manage = can("APPOINTMENTS_MANAGE");
   // Pickups and errands are let out here; a delivery leaves on its loading slip, and a pickup comes back on its weighbridge receipt.
-  const leaves = !!a && a.purpose !== "FINISHED_PRODUCT_DELIVERY";
-  const returns = !!a && a.purpose === "OTHER";
+  // A relief truck for a delivery leaves empty to meet the broken-down truck, so it goes out and comes back here.
+  const relief = !!a?.replacesId;
+  const leaves = !!a && (a.purpose !== "FINISHED_PRODUCT_DELIVERY" || relief);
+  const returns = !!a && (a.purpose === "OTHER" || (relief && a.purpose === "FINISHED_PRODUCT_DELIVERY"));
   return (
     <><Dialog open={!!scan} onOpenChange={o=>!o&&setScan(null)} title="Appointment gate pass" footer={<><Button onClick={()=>setScan(null)}>Close</Button>{(can("GATE_RECORD") || can("APPOINTMENTS_MANAGE")) ? <Button variant="primary" disabled={!pass.data?.valid || usePass.isPending} onClick={()=>usePass.mutate(undefined)}>Confirm truck and use QR</Button>:null}</>}>{pass.data ? <div className="grid gap-3"><p className="font-semibold">{pass.data.appointment.vehicleReg} · {pass.data.direction}</p><p>{pass.data.appointment.driverName} · {pass.data.appointment.apptNo}</p><p>{pass.data.message}</p></div>:<p>{pass.error?.message ?? "Checking appointment…"}</p>}</Dialog>
     <Sheet open={!!a} onOpenChange={(o) => !o && onClose()} title={a ? <span className="font-mono">{a.apptNo}</span> : "Booking"}
@@ -94,6 +98,8 @@ function AppointmentSheet({ appointment: a, onClose, onChange }: { appointment: 
                 ? [["Order", `${a.orderNo} · ${a.customerName}`], ["Deliver to", a.destination]] as [string, React.ReactNode][]
                 : [["Going to", a.destination]] as [string, React.ReactNode][]),
             ["Left", a.departedAt ? dateTime(a.departedAt) : null], ["Back", a.returnedAt ? dateTime(a.returnedAt) : null],
+            ...(a.replacesNo ? [["Takes over", `${a.replacesNo} (broken down)`]] as [string, React.ReactNode][] : []),
+            ...(a.relievedBy ? [["Taken over by", `${a.relievedBy}${a.replacedAt ? `, ${dateTime(a.replacedAt)}` : ""}`]] as [string, React.ReactNode][] : []),
           ]} />
           {a.note ? <p className="text-[13px] text-fg">{a.note}</p> : null}
           {a.cancelReason ? <p className="text-[12.5px] text-muted">Cancelled {dateTime(a.cancelledAt)}: {a.cancelReason}</p> : null}
@@ -102,7 +108,8 @@ function AppointmentSheet({ appointment: a, onClose, onChange }: { appointment: 
             <div className="flex flex-wrap gap-2 border-t border-border pt-4">
               {leaves && a.status === "SCHEDULED" ? <Button variant="primary" onClick={() => setPick("depart")}>Truck has left</Button> : null}
               {returns && a.status === "DEPARTED" ? <Button variant="primary" onClick={() => setPick("arrive")}>Truck is back</Button> : null}
-              {a.status === "SCHEDULED" ? <Button onClick={() => onChange(a)}>Change</Button> : null}
+              {a.status === "SCHEDULED" && !relief ? <Button onClick={() => onChange(a)}>Change</Button> : null}
+              {a.status === "SCHEDULED" ? <Button onClick={() => setReplace(a)}>Replace truck</Button> : null}
               {a.status === "SCHEDULED" ? <Button variant="ghost" className="text-bad hover:text-bad" onClick={() => setPick("cancel")}>Cancel booking</Button> : null}
             </div>
           ) : null}
@@ -112,6 +119,7 @@ function AppointmentSheet({ appointment: a, onClose, onChange }: { appointment: 
         <ConfirmDialog open={pick === "cancel"} onClose={() => setPick(null)} title={`Cancel ${a.apptNo}`} action="Cancel booking" danger note="required" noteLabel="Reason" onConfirm={(r) => cancel.mutateAsync(r)} />
         <ConfirmDialog open={pick === "depart"} onClose={() => setPick(null)} title={`${a.vehicleReg} has left`} figures={[["Truck", a.vehicleReg], ["Driver", a.driverName], ["Back by", dateTime(a.returnBy)]]} action="Mark as left" onConfirm={() => depart.mutateAsync(undefined)} />
         <ConfirmDialog open={pick === "arrive"} onClose={() => setPick(null)} title={`${a.vehicleReg} is back`} action="Mark as back" onConfirm={() => arrive.mutateAsync(undefined)} />
+        <ReplaceTruckDialog appointment={replace} onClose={() => setReplace(null)} />
       </> : null}
     </Sheet></>
   );

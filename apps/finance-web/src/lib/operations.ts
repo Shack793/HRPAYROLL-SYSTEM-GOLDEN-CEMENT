@@ -211,6 +211,7 @@ export type Vehicle = {
   id: string; fleetNo: string; regNo: string; kind: "TIPPER" | "FLATBED" | "TANKER"; makeModel: string | null; capacityT: string; status: string;
   roadworthyUntil: string | null; insuranceUntil: string | null; storedTareKg: string | null; storedTareAt: string | null; notes: string | null;
   version: number; updatedAt: string; onTrip: string | null; nextBooking: string | null;
+  openBreakdownId: string | null; openBreakdown: string | null; serviceDue: string | null;
 };
 
 export type Driver = {
@@ -219,7 +220,7 @@ export type Driver = {
 };
 
 export type FleetSummary = {
-  available: number; maintenance: number; onTrip: number; bookedToday: number; warningDays: number;
+  available: number; maintenance: number; onTrip: number; bookedToday: number; warningDays: number; brokenDown: number;
   expiring: { kind: "TRUCK" | "DRIVER"; id: string; label: string; document: string; expires: string }[];
 };
 
@@ -232,7 +233,40 @@ export type Appointment = {
   orderId: string | null; orderNo: string | null; customerName: string | null; destination: string | null; note: string | null;
   tripRef: string | null; departedAt: string | null; returnedAt: string | null; completedAt: string | null; cancelledAt: string | null;
   cancelReason: string | null; createdName: string; createdAt: string; version: number;
+  replacesId: string | null; replacesNo: string | null; replacedAt: string | null; relievedBy: string | null;
 };
+
+/** A truck or driver that could take over a booking or a trip out on the road; reason says why not when it can't. */
+export type Candidate = { id: string; label: string; detail: string; kind: string | null; capacityT: string | null; fits: boolean; reason: string | null };
+
+export type ReplacementOptions = {
+  mode: "REPLACE" | "RELIEF" | "NONE"; departAt: string | null; returnBy: string | null; loadTonnes: string | null; kindNeeded: string | null;
+  trucks: Candidate[]; drivers: Candidate[];
+};
+
+export type Breakdown = {
+  id: string; breakdownNo: string; status: "OPEN" | "RESOLVED"; vehicleId: string; vehicleReg: string; fleetNo: string; vehicleKind: string;
+  appointmentId: string | null; tripNo: string | null; tripPurpose: Purpose | null; tripStatus: string | null; tripOrderNo: string | null;
+  tripCustomer: string | null; tripDestination: string | null; tripRef: string | null; reliefAppointmentId: string | null; reliefNo: string | null;
+  reliefStatus: string | null; reliefReg: string | null; occurredAt: string; location: string; description: string; odometerKm: number | null;
+  resolution: string | null; repairCost: string | null; returnedStatus: string | null; resolvedAt: string | null; resolvedName: string | null;
+  reportedName: string; createdAt: string; version: number; bookings: number;
+};
+
+export type BreakdownDetail = { breakdown: Breakdown; bookings: Appointment[] };
+
+export type ServiceKind = "SERVICE" | "REPAIR" | "TYRES" | "INSPECTION" | "OTHER";
+
+export const SERVICE_KIND: Record<ServiceKind, string> = {
+  SERVICE: "Service", REPAIR: "Repair", TYRES: "Tyres", INSPECTION: "Inspection", OTHER: "Other",
+};
+
+export type ServiceRecord = {
+  id: string; vehicleId: string; kind: ServiceKind; doneOn: string; odometerKm: number | null; workshop: string | null; cost: string | null;
+  description: string; nextDueOn: string | null; breakdownId: string | null; breakdownNo: string | null; recordedName: string; createdAt: string;
+};
+
+export type TruckHistory = { breakdowns: Breakdown[]; services: ServiceRecord[] };
 
 export type DeliverableOrder = {
   id: string; order_no: string; status: string; scheduled_date: string | null; tonnes: string; trucks: number; customer_name: string;
@@ -312,7 +346,7 @@ const STATUS: Record<string, [string, Tone]> = {
   // gate passes
   ON_SITE: ["On site", "accent"], LEFT: ["Left", "neutral"],
   // appointments
-  SCHEDULED: ["Booked", "accent"], DEPARTED: ["Out", "violet"], RETURNED: ["Back at the plant", "warn"],
+  SCHEDULED: ["Booked", "accent"], DEPARTED: ["Out", "violet"], RETURNED: ["Back at the plant", "warn"], REPLACED: ["Taken over", "neutral"],
   // production orders
   PLANNED: ["Planned", "neutral"], IN_PROGRESS: ["In production", "accent"], CLOSING: ["Loss to approve", "warn"], CLOSED: ["Closed", "good"],
   // bills of quantities
@@ -321,8 +355,11 @@ const STATUS: Record<string, [string, Tone]> = {
   // adjustments, counts, corrections
   PENDING: ["Waiting for approval", "warn"], APPROVED: ["Approved", "good"],
   // trucks
-  AVAILABLE: ["Available", "good"], MAINTENANCE: ["In maintenance", "warn"],
+  AVAILABLE: ["Available", "good"], MAINTENANCE: ["In maintenance", "warn"], BROKEN_DOWN: ["Broken down", "bad"],
 };
+
+/** A breakdown: open until the truck is repaired or written off. */
+const BREAKDOWN: Record<string, [string, Tone]> = { OPEN: ["Open", "bad"], RESOLVED: ["Resolved", "good"] };
 
 /** Where a truck's loading slip is, from sales' side. */
 const SLIP: Record<string, [string, Tone]> = {
@@ -330,8 +367,9 @@ const SLIP: Record<string, [string, Tone]> = {
   HELD: ["Held for the sales manager", "bad"], DISPATCHED: ["Dispatched", "good"], CANCELLED: ["Cancelled", "neutral"],
 };
 
-export function statusMeta(status: string, context?: "count" | "trip" | "slip"): [string, Tone] {
+export function statusMeta(status: string, context?: "count" | "trip" | "slip" | "breakdown"): [string, Tone] {
   if (context === "slip") return SLIP[status] ?? [status, "neutral"];
+  if (context === "breakdown") return BREAKDOWN[status] ?? [status, "neutral"];
   if (context === "count" && status === "SUBMITTED") return ["Waiting for approval", "warn"];
   if (context === "trip" && status === "OPEN") return ["Out collecting", "violet"];
   return STATUS[status] ?? [status.replace(/_/g, " ").toLowerCase().replace(/^./, (c) => c.toUpperCase()), "neutral"];

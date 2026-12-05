@@ -4,7 +4,7 @@ import { Badge, Button, cn, Dialog, Field, Textarea } from "@pms/ui";
 import * as React from "react";
 import { statusMeta } from "@/lib/operations";
 
-export function OpsBadge({ status, context, className }: { status: string; context?: "count" | "trip" | "slip"; className?: string }) {
+export function OpsBadge({ status, context, className }: { status: string; context?: "count" | "trip" | "slip" | "breakdown"; className?: string }) {
   const [label, tone] = statusMeta(status, context);
   return <Badge tone={tone} className={className}>{label}</Badge>;
 }
