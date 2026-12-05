@@ -7,8 +7,9 @@
  *   - replaces every client secret;
  *   - removes the password-grant developer client;
  *   - points both web clients (hr-web and finance-web) at the 3-in-1 public URLs;
- *   - adds an HR-only demo sign-in (`employee`);
- *   - gives `manager` the plant supervisor role so one login opens all three workspaces.
+ *   - adds an HR-only demo sign-in (`employee`).
+ *
+ * Every demo sign-in keeps only its own job's roles: `manager` is the finance manager and nothing else.
  *
  * Output contains secrets. Write it outside the repository.
  *
@@ -84,11 +85,6 @@ for (const u of realm.users) {
   if (u.username.startsWith('service-account-')) continue;
   u.credentials = [{ type: 'password', value: password, temporary: false }];
   u.requiredActions = [];
-}
-
-const manager = realm.users.find((u) => u.username === 'manager');
-if (manager) {
-  manager.realmRoles = Array.from(new Set([...(manager.realmRoles ?? []), 'operations_supervisor', 'hr_manager', 'employee']));
 }
 
 const employeeId = '9f1c2b3a-4d5e-4f60-8a71-2b3c4d5e6f70';
