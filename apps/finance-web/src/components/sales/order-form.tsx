@@ -12,7 +12,7 @@ import { type PortalPreferences } from "@/lib/portal";
 import { api, ApiError, useAction, useApi } from "@/lib/api";
 import {
   type CatalogItem, type Day, type OrderDetail, type OrderInput, type OrderView, PAYMENT_BY_TYPE, PAYMENT_LABEL, type Position, type Priced,
-  qty, shortDay, type Site, type Truck as SavedTruck, truckCount,
+  qty, shortDay, type Site, STOCK_LEVEL, type Truck as SavedTruck, truckCount,
 } from "@/lib/sales";
 
 type Mode = "portal" | "staff";
@@ -403,6 +403,7 @@ function ProductCard({ item, trucks, onChange }: { item: CatalogItem; trucks: nu
         <span className="text-muted"><span className="font-semibold text-fg tabular">{money(item.unitPrice)}</span> per {bulk ? "tonne" : "bag"}</span>
         <span className="text-[12px] text-faint">{qty(per, item.uom)} a truck</span>
       </div>
+      <StockNote item={item} ordered={trucks * per} />
       <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
         <div className="flex items-center gap-1">
           <Button size="icon-sm" variant="secondary" aria-label={`One truck fewer of ${item.name}`} disabled={trucks === 0} onClick={() => onChange(trucks - 1)}><Minus /></Button>
@@ -412,6 +413,27 @@ function ProductCard({ item, trucks, onChange }: { item: CatalogItem; trucks: nu
         </div>
         <span className="text-right text-[12px] text-muted">{trucks ? <><span className="block font-medium text-fg">{qty(trucks * per, item.uom)}</span>≈ {money(perTruckValue * trucks, { decimals: false })}</> : <>≈ {money(perTruckValue, { decimals: false })} a truck</>}</span>
       </div>
+    </div>
+  );
+}
+
+/** How much cement is free: staff see the quantity, distributors only whether there is stock. Ordering more is allowed. */
+function StockNote({ item, ordered }: { item: CatalogItem; ordered: number }) {
+  if (!item.stock) return null;
+  const level = STOCK_LEVEL[item.stock];
+  const free = item.freeQuantity == null ? null : toNumber(item.freeQuantity);
+  const over = free != null ? ordered > Math.max(0, free) : item.stock === "OUT" && ordered > 0;
+  return (
+    <div className="grid gap-1 text-[12px]">
+      <span className="flex flex-wrap items-center gap-2">
+        <span className={cn("rounded-full border px-2 py-0.5 font-medium", level.tone)}>{level.label}</span>
+        {free != null ? <span className="text-muted">{free > 0 ? `${qty(free, item.uom)} free to promise` : "Nothing free: approved orders hold it all"}</span> : null}
+      </span>
+      {over ? (
+        <span className="text-amber-800">
+          {free != null ? "More than is free: it can still be sent; the sales manager approves it with a reason." : "You can still order; we'll confirm when it can be collected."}
+        </span>
+      ) : null}
     </div>
   );
 }

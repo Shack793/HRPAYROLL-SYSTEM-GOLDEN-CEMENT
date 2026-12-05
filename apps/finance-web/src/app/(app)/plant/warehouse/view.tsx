@@ -117,6 +117,7 @@ function Receiving() {
 function Stock({ summary, raw, fg }: { summary: InventorySummary | undefined; raw: boolean; fg: boolean }) {
   if (!summary) return <Skeleton className="h-72" />;
   const below = new Set(summary.belowReorder);
+  const sales = new Map((summary.finishedGoods ?? []).map((p) => [p.sku, p]));
   const groups: { title: string; kinds: ItemKind[] }[] = [
     ...(raw ? [{ title: "Raw materials and packaging", kinds: ["RAW_MATERIAL", "PACKAGING"] as ItemKind[] }] : []),
     ...(fg ? [{ title: "Finished goods", kinds: ["FINISHED_GOOD"] as ItemKind[] }] : []),
@@ -134,7 +135,7 @@ function Stock({ summary, raw, fg }: { summary: InventorySummary | undefined; ra
                 <thead className="border-y border-border bg-surface-2 text-left text-[12px] text-muted">
                   <tr>
                     <th className="px-5 py-2 font-medium">Material</th>
-                    {fg ? <th className="px-3 py-2 text-right font-medium">In the store</th> : <><th className="px-3 py-2 text-right font-medium">In the store</th><th className="px-3 py-2 text-right font-medium">In production</th></>}
+                    {fg ? <><th className="px-3 py-2 text-right font-medium">In the store</th><th className="px-3 py-2 text-right font-medium">Held by orders</th><th className="px-3 py-2 text-right font-medium">Free for sales</th></> : <><th className="px-3 py-2 text-right font-medium">In the store</th><th className="px-3 py-2 text-right font-medium">In production</th></>}
                     <th className="px-3 py-2 text-right font-medium">Reorder level</th><th className="px-5 py-2 font-medium">Last movement</th>
                   </tr>
                 </thead>
@@ -142,9 +143,17 @@ function Stock({ summary, raw, fg }: { summary: InventorySummary | undefined; ra
                   {rows.map((i) => (
                     <tr key={i.id}>
                       <td className="px-5 py-2.5"><p className="font-medium text-ink">{i.name}</p><p className="font-mono text-[11.5px] text-faint">{i.code}</p></td>
-                      {fg ? (
-                        <td className={`px-3 py-2.5 text-right font-semibold tabular ${toNumber(i.inStore) < 0 ? "text-bad" : "text-ink"}`}>{qty(i.inStore, i.uom)}</td>
-                      ) : <>
+                      {fg ? (() => {
+                        // What approved sales orders hold of it: a free figure below zero is cement still to produce.
+                        const p = i.sku ? sales.get(i.sku) : undefined;
+                        return <>
+                          <td className={`px-3 py-2.5 text-right font-semibold tabular ${toNumber(i.inStore) < 0 ? "text-bad" : "text-ink"}`}>{qty(i.inStore, i.uom)}</td>
+                          <td className="px-3 py-2.5 text-right tabular text-muted">{p ? qty(p.held, i.uom) : "—"}</td>
+                          <td className={`px-3 py-2.5 text-right tabular font-medium ${p && toNumber(p.free) < 0 ? "text-bad" : p?.level === "LIMITED" ? "text-warn" : "text-fg"}`}>
+                            {p ? (toNumber(p.free) < 0 ? `${qty(-toNumber(p.free), i.uom)} short` : qty(p.free, i.uom)) : "—"}
+                          </td>
+                        </>;
+                      })() : <>
                         <td className="px-3 py-2.5 text-right font-semibold tabular text-ink">{qty(i.inWarehouse, i.uom)}{below.has(i.code) ? <Badge tone="warn" className="ml-2">Reorder</Badge> : null}</td>
                         <td className="px-3 py-2.5 text-right tabular text-muted">{qty(i.inProduction, i.uom)}</td>
                       </>}
@@ -152,7 +161,7 @@ function Stock({ summary, raw, fg }: { summary: InventorySummary | undefined; ra
                       <td className="px-5 py-2.5 text-muted">{relative(i.lastMovement)}</td>
                     </tr>
                   ))}
-                  {!rows.length ? <tr><td colSpan={5} className="px-5 py-8 text-center text-muted">No materials set up.</td></tr> : null}
+                  {!rows.length ? <tr><td colSpan={7} className="px-5 py-8 text-center text-muted">No materials set up.</td></tr> : null}
                 </tbody>
               </table>
             </div>

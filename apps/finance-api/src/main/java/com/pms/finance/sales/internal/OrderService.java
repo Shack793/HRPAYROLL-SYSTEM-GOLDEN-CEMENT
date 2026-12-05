@@ -21,6 +21,7 @@ import com.pms.finance.pricing.PricingApi.Product;
 import com.pms.finance.pricing.PricingApi.Quote;
 import com.pms.finance.sales.LoadingApi;
 import com.pms.finance.sales.SalesEvents;
+import com.pms.finance.sales.StockPosition;
 import com.pms.finance.sales.internal.Sales.CatalogItem;
 import com.pms.finance.sales.internal.Sales.DecisionInput;
 import com.pms.finance.sales.internal.Sales.LineInput;
@@ -28,16 +29,20 @@ import com.pms.finance.sales.internal.Sales.OrderInput;
 import com.pms.finance.sales.internal.Sales.OrderView;
 import com.pms.finance.sales.internal.Sales.Priced;
 import com.pms.finance.sales.internal.Sales.PricedLine;
+import com.pms.finance.sales.internal.Sales.StockLine;
 import com.pms.finance.sales.internal.Sales.TruckAssignment;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.security.SecureRandom;
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -89,10 +94,12 @@ public class OrderService {
     private final Json json;
     private final org.springframework.beans.factory.ObjectProvider<SalesDocuments> documents;
     private final com.pms.finance.receivables.ReceivablesApi receipts;
+    private final StockPosition stock;
 
     public OrderService(JdbcClient jdbc, SalesAccess access, CustomersApi customers, PricingApi pricing, CreditControlApi credit,
                         NumberSeries numbers, AuditService audit, SettingsService settings, FinanceClock clock,
-                        ApplicationEventPublisher events, SalesNotices notices, Json json, org.springframework.beans.factory.ObjectProvider<SalesDocuments> documents, com.pms.finance.receivables.ReceivablesApi receipts,OrderTruckPlans truckPlans) {
+                        ApplicationEventPublisher events, SalesNotices notices, Json json, org.springframework.beans.factory.ObjectProvider<SalesDocuments> documents, com.pms.finance.receivables.ReceivablesApi receipts,OrderTruckPlans truckPlans,
+                        StockPosition stock) {
         this.jdbc = jdbc;
         this.access = access;
         this.customers = customers;
@@ -108,6 +115,7 @@ public class OrderService {
         this.documents = documents;
         this.receipts=receipts;
         this.truckPlans=truckPlans;
+        this.stock = stock;
     }
 
     /* ================================================================ reading */
@@ -128,14 +136,20 @@ public class OrderService {
     public List<CatalogItem> catalog(UUID customerId) {
         LocalDate today = clock.today();
         List<CatalogItem> out = new ArrayList<>();
+        // Distributors see only whether a product is in stock; staff also see how much is free.
+        boolean portal = access.isPortal();
+        Map<String, StockPosition.Stock> stockBySku = new LinkedHashMap<>();
+        stock.all().forEach(st -> stockBySku.put(st.sku(), st));
         for (Product p : pricing.products()) {
             if (!p.active() || !orderable(p)) {
                 continue;
             }
             pricing.tryQuote(customerId, p.sku(), p.baseUom(), BigDecimal.ONE, today).ifPresent(q -> {
                 BigDecimal rate = pricing.tax(q.taxCode(), new BigDecimal("100.00")).totalTax().divide(new BigDecimal("100"), 4, RoundingMode.HALF_UP);
+                StockPosition.Stock st = stockBySku.get(p.sku());
                 out.add(new CatalogItem(p.sku(), p.name(), p.category(), p.baseUom(), p.kgPerUnit(), q.unitPrice(), q.taxCode(), rate,
-                        perTruck(p), q.priceListCode()));
+                        perTruck(p), q.priceListCode(), st == null ? null : st.level(), st == null || portal ? null : st.free(),
+                        st == null || portal ? null : st.freeTonnes()));
             });
         }
         return out;
@@ -302,6 +316,14 @@ public class OrderService {
         if (point != null && (point < 1 || point > points)) {
             throw new BusinessRuleException("NO_SUCH_POINT", "Loading points are numbered 1 to " + points + ".");
         }
+        // Free stock should cover the order; the manager may still approve short, saying why.
+        List<StockLine> shortLines = com.pms.finance.platform.SeedFlag.active() ? List.of()
+                : stockLines(id).stream().filter(StockLine::isShort).toList();
+        String stockReason = in == null ? null : trim(in.stockReason());
+        if (!shortLines.isEmpty() && (stockReason == null || stockReason.length() < 5)) {
+            throw new BusinessRuleException("STOCK_SHORT", String.join(" ", shortLines.stream().map(OrderService::stockText).toList())
+                    + " Give a reason to approve it anyway.");
+        }
         CurrentUser u = access.user();
         jdbc.sql("""
                 UPDATE sales.orders SET scheduled_date = :d, loading_point = :p, decided_by = :by, decided_name = :name,
@@ -318,6 +340,17 @@ public class OrderService {
         }
         OrderView approved = move(get(id), "APPROVED", "APPROVED", in == null ? null : trim(in.note()), data);
         audit.record("order.approved", "order", id, Map.of("status", "SUBMITTED"), Map.of("status", "APPROVED", "scheduledDate", date.toString()));
+        if (!shortLines.isEmpty()) {
+            List<Map<String, Object>> shortfall = shortLines.stream().map(l -> {
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("sku", l.sku());
+                m.put("neededTonnes", l.neededTonnes());
+                m.put("freeTonnes", l.stock().freeTonnes());
+                return m;
+            }).toList();
+            event(id, "STOCK_SHORT_ACCEPTED", "APPROVED", "APPROVED", "Approved short of free stock: " + stockReason, Map.of("lines", shortfall));
+            audit.record("order.stock_shortfall_accepted", "order", id, null, Map.of("reason", stockReason, "lines", shortfall));
+        }
         return new Decision(reserve(approved), false, null);
     }
 
@@ -1028,6 +1061,56 @@ public class OrderService {
 
     static String label(String code) {
         return code == null ? "" : code.toLowerCase().replace('_', ' ');
+    }
+
+    /**
+     * Each product of the order against free stock, its own hold counted as free for it. A product the store doesn't
+     * track has no stock and is never short.
+     */
+    @Transactional(readOnly = true)
+    List<StockLine> stockLines(UUID orderId) {
+        Map<String, List<Sales.LineView>> bySku = new LinkedHashMap<>();
+        for (Sales.LineView l : lines(orderId)) {
+            if ("PRODUCT".equals(l.kind())) {
+                bySku.computeIfAbsent(l.sku(), k -> new ArrayList<>()).add(l);
+            }
+        }
+        List<StockLine> out = new ArrayList<>();
+        bySku.forEach((sku, ls) -> {
+            BigDecimal tonnes = ls.stream().map(Sales.LineView::tonnes).reduce(BigDecimal.ZERO, BigDecimal::add);
+            StockPosition.Stock st = stock.forSku(sku, orderId).orElse(null);
+            BigDecimal needed = null;
+            if (st != null) {
+                boolean sameUnit = ls.stream().allMatch(l -> st.uom().equals(l.uom()));
+                needed = sameUnit ? ls.stream().map(Sales.LineView::quantity).reduce(BigDecimal.ZERO, BigDecimal::add)
+                        : "BAG".equals(st.uom()) && st.kgPerUnit() != null
+                        ? tonnes.multiply(new BigDecimal("1000")).divide(st.kgPerUnit(), 0, RoundingMode.HALF_UP) : tonnes;
+            }
+            out.add(new StockLine(sku, ls.getFirst().description(), tonnes, needed, st));
+        });
+        return out;
+    }
+
+    /** What the manager reads about one product: needed, free, in the store and held by other orders. */
+    static String stockText(StockLine l) {
+        StockPosition.Stock st = l.stock();
+        String uom = st.uom();
+        String detail = amount(st.onHand(), uom) + " in the store, " + amount(st.held(), uom) + " held by other approved orders";
+        if (l.isShort()) {
+            BigDecimal shortBy = l.needed().subtract(st.free().max(BigDecimal.ZERO)).max(BigDecimal.ZERO);
+            return "Short of " + l.description() + " by " + amount(shortBy, uom) + ": needs " + amount(l.needed(), uom) + ", "
+                    + (st.free().signum() > 0 ? "only " + amount(st.free(), uom) + " free" : "nothing free") + " (" + detail + ").";
+        }
+        return l.description() + ": needs " + amount(l.needed(), uom) + ", " + amount(st.free(), uom) + " free (" + detail + ").";
+    }
+
+    /** "1,200 bags" or "35.5 t". */
+    static String amount(BigDecimal q, String uom) {
+        if ("BAG".equals(uom)) {
+            long n = q.setScale(0, RoundingMode.HALF_UP).longValue();
+            return String.format(Locale.UK, "%,d bag%s", n, Math.abs(n) == 1 ? "" : "s");
+        }
+        return new DecimalFormat("#,##0.###", DecimalFormatSymbols.getInstance(Locale.UK)).format(q) + " t";
     }
 
     private static String trim(String s) {

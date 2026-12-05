@@ -10,6 +10,7 @@ import { today } from "@/components/toolbar";
 import { api, useAction, useApi } from "@/lib/api";
 import { useMe } from "@/lib/me";
 import { type OrderView, qty, shortDay, type SlipView, truckCount } from "@/lib/sales";
+import { CementStockCard } from "@/components/sales/stock-card";
 
 type Day = {
   today: string; name: string;
@@ -108,6 +109,8 @@ export default function MyDay() {
               </ul>
             )}
           </Card>
+
+          <CementStockCard />
 
           <Card>
             <CardHeader title="Recent orders" />

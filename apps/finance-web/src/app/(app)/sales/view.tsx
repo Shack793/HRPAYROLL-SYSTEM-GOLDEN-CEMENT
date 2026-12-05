@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useApi } from "@/lib/api";
 import { type OrderStatus, type QueueItem, shortDay, STATUS_META, waited } from "@/lib/sales";
+import { CementStockCard } from "@/components/sales/stock-card";
 
 type Overview = {
   today: string;
@@ -90,6 +91,8 @@ export default function SalesOverview() {
           </div>
         </Card>
       </div>
+
+      <CementStockCard holds className="mb-6" />
 
       <div className="mb-6 grid items-start gap-6 xl:grid-cols-2">
         <Card>

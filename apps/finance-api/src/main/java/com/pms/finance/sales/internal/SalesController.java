@@ -59,9 +59,11 @@ public class SalesController {
     private final SalesDashboards dashboards;
     private final SalesDocuments documents;
     private final DocumentsApi docs;
+    private final com.pms.finance.sales.StockPosition stock;
 
     public SalesController(OrderService orders, OrderReads reads, LoadingService loading, DistributorService distributors,
-                           SalesDashboards dashboards, SalesDocuments documents, DocumentsApi docs) {
+                           SalesDashboards dashboards, SalesDocuments documents, DocumentsApi docs,
+                           com.pms.finance.sales.StockPosition stock) {
         this.orders = orders;
         this.reads = reads;
         this.loading = loading;
@@ -69,6 +71,22 @@ public class SalesController {
         this.dashboards = dashboards;
         this.documents = documents;
         this.docs = docs;
+        this.stock = stock;
+    }
+
+    /* ================================================================ stock */
+
+    @Operation(summary = "Finished cement per product: in the store, held by approved orders and free to promise")
+    @GetMapping("/stock")
+    public List<com.pms.finance.sales.StockPosition.Stock> stock() {
+        return stock.all();
+    }
+
+    @Operation(summary = "The approved orders holding a product's stock, oldest scheduled first")
+    @GetMapping("/stock/{sku}/holds")
+    @PreAuthorize("hasAuthority('PERM_SALES_APPROVE') or hasAuthority('PERM_EXECUTIVE_VIEW')")
+    public List<com.pms.finance.sales.StockPosition.Hold> stockHolds(@PathVariable String sku) {
+        return stock.holds(sku);
     }
 
     /* ================================================================ dashboards */

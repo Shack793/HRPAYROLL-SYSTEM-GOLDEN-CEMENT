@@ -95,7 +95,11 @@ public final class Sales {
         public OrderInput(UUID customerId,List<LineInput> lines,String collection,UUID siteId,LocalDate requestedDate,String paymentMethod,String notes,Boolean submit){this(customerId,lines,collection,siteId,requestedDate,paymentMethod,notes,submit,null);}
     }
 
-    public record DecisionInput(String note, LocalDate scheduledDate, Integer loadingPoint) {
+    /** {@code stockReason}: why the manager approves although free stock doesn't cover the order. */
+    public record DecisionInput(String note, LocalDate scheduledDate, Integer loadingPoint, String stockReason) {
+        public DecisionInput(String note, LocalDate scheduledDate, Integer loadingPoint) {
+            this(note, scheduledDate, loadingPoint, null);
+        }
     }
 
     public record TruckAssignment(UUID slipId, UUID truckId, String vehicleReg, String driverName, String driverPhone, OffsetDateTime pickupAt) {
@@ -112,8 +116,27 @@ public final class Sales {
                       String taxCode, BigDecimal tax, BigDecimal tonnes, BigDecimal perTruck, String kind) {
     }
 
-    /** A product a distributor can order, with their price. */
+    /**
+     * A product a distributor can order, with their price and how much is in stock: {@code stock} is IN_STOCK, LIMITED or
+     * OUT (null when the store doesn't track it); staff also see the free quantity, in the product's unit and in tonnes.
+     */
     public record CatalogItem(String sku, String name, String category, String uom, BigDecimal kgPerUnit, BigDecimal unitPrice,
-                       String taxCode, BigDecimal taxRate, BigDecimal perTruck, String priceList) {
+                       String taxCode, BigDecimal taxRate, BigDecimal perTruck, String priceList, String stock, BigDecimal freeQuantity,
+                       BigDecimal freeTonnes) {
+        public CatalogItem(String sku, String name, String category, String uom, BigDecimal kgPerUnit, BigDecimal unitPrice,
+                           String taxCode, BigDecimal taxRate, BigDecimal perTruck, String priceList) {
+            this(sku, name, category, uom, kgPerUnit, unitPrice, taxCode, taxRate, perTruck, priceList, null, null, null);
+        }
+    }
+
+    /**
+     * One product of an order against the store: what the order needs and what is free for it (its own hold counts as
+     * free). {@code stock} is null when the store doesn't track the product.
+     */
+    public record StockLine(String sku, String description, BigDecimal neededTonnes, BigDecimal needed,
+                            com.pms.finance.sales.StockPosition.Stock stock) {
+        public boolean isShort() {
+            return stock != null && neededTonnes.compareTo(stock.freeTonnes()) > 0;
+        }
     }
 }

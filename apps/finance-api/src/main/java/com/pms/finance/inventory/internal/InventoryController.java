@@ -37,16 +37,21 @@ class InventoryController {
 
     private final StockLedger ledger;
     private final StockControl control;
+    private final SalesStockPosition position;
 
-    InventoryController(StockLedger ledger, StockControl control) {
+    InventoryController(StockLedger ledger, StockControl control, SalesStockPosition position) {
         this.ledger = ledger;
         this.control = control;
+        this.position = position;
     }
 
-    @Operation(summary = "Stock by material and place, today's receipts and dispatches, and what needs attention")
+    @Operation(summary = "Stock by material and place, today's receipts and dispatches, and what needs attention; "
+            + "finished cement also shows what approved orders hold and what is free")
     @GetMapping("/summary")
     Map<String, Object> summary() {
-        return ledger.summary();
+        Map<String, Object> out = new java.util.LinkedHashMap<>(ledger.summary());
+        out.put("finishedGoods", position.all());
+        return out;
     }
 
     @GetMapping("/items")

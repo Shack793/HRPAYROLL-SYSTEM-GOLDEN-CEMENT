@@ -171,16 +171,19 @@ function QuickApprove({ item, onClose }: { item: QueueItem | null; onClose: () =
   const [point, setPoint] = React.useState("");
   const [note, setNote] = React.useState("");
   const [repriced, setRepriced] = React.useState<string | null>(null);
-  React.useEffect(() => { if (o) { setDay(o.requestedDate < today() ? today() : o.requestedDate); setPoint(""); setNote(""); setRepriced(null); } }, [o]);
+  const [stockReason, setStockReason] = React.useState("");
+  React.useEffect(() => { if (o) { setDay(o.requestedDate < today() ? today() : o.requestedDate); setPoint(""); setNote(""); setStockReason(""); setRepriced(null); } }, [o]);
   const bagged = item?.lines.some((l) => l.kind === "PRODUCT" && l.uom === "BAG");
-  const approve = useAction(() => api<Decision>(`/api/v1/sales/orders/${o!.id}/approve`, { body: { note: note || null, scheduledDate: day, loadingPoint: point ? Number(point) : null } }), {
+  // Free stock doesn't cover the order: approving short needs a reason, kept on the order's history.
+  const short = !!item?.checks.some((c) => c.key === "stock" && c.level === "warn");
+  const approve = useAction(() => api<Decision>(`/api/v1/sales/orders/${o!.id}/approve`, { body: { note: note || null, scheduledDate: day, loadingPoint: point ? Number(point) : null, stockReason: short ? stockReason.trim() : null } }), {
     success: (d) => d.repriced ? "Prices changed: check the new total" : d.order.status === "CONFIRMED" ? `${d.order.orderNo} confirmed: loading slips issued` : `${d.order.orderNo} approved: waiting for payment or credit`,
     invalidate: ["/api/v1/sales"],
     onSuccess: (d) => { if (d.repriced) setRepriced(d.message); else onClose(); },
   });
   return (
     <Dialog open={!!item} onOpenChange={(v) => !v && onClose()} title={o ? `Approve ${o.orderNo}` : "Approve"} description={o ? `${o.customerName} · ${money(o.total)} · ${truckCount(o.trucks)}` : undefined}
-      footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" loading={approve.isPending} onClick={() => approve.mutate(undefined)}><CheckCheck />{repriced ? "Approve at the new price" : "Approve"}</Button></>}>
+      footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" loading={approve.isPending} disabled={short && stockReason.trim().length < 5} onClick={() => approve.mutate(undefined)}><CheckCheck />{repriced ? "Approve at the new price" : short ? "Approve short of stock" : "Approve"}</Button></>}>
       {o && item ? (
         <div className="grid gap-4">
           {repriced ? <p className="rounded-lg bg-warn-soft px-3 py-2 text-[13px] text-warn">{repriced}</p> : null}
@@ -195,6 +198,11 @@ function QuickApprove({ item, onClose }: { item: QueueItem | null; onClose: () =
             ) : null}
           </div>
           <Checks checks={item.checks} compact />
+          {short ? (
+            <Field label="Why approve although free stock doesn't cover it?" hint="Kept on the order's history; production sees the shortfall">
+              <Textarea rows={2} value={stockReason} onChange={(e) => setStockReason(e.target.value)} placeholder="For example: kiln 2 output covers it before the pickup day" />
+            </Field>
+          ) : null}
           <Field label="Note to the distributor (optional)"><Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
         </div>
       ) : null}
