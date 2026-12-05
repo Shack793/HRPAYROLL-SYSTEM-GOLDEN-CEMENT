@@ -51,7 +51,7 @@ export default function RetailerHome() {
     <div className="portal-lounge">
       <div className="portal-enter">
         <DashboardHero title="Your orders"
-          description={<>{greeting}, {first} · ordering through <strong className="font-semibold text-ink">{d}</strong> · {h.counts.in_progress + h.counts.on_the_way ? `${h.counts.in_progress + h.counts.on_the_way} order${h.counts.in_progress + h.counts.on_the_way === 1 ? "" : "s"} on the way to you` : "nothing on the way yet"}{h.counts.waiting ? ` · ${h.counts.waiting} waiting for ${d}` : ""}</>}>
+          description={<>{greeting}, {first} · ordering through <strong className="font-semibold text-ink">{d}</strong>{h.counts.in_progress + h.counts.on_the_way ? ` · ${h.counts.in_progress + h.counts.on_the_way} order${h.counts.in_progress + h.counts.on_the_way === 1 ? "" : "s"} on the way to you` : ""}{h.counts.waiting ? ` · ${h.counts.waiting} waiting for ${d}` : ""}</>}>
           <HeroLink href="/portal/tracking">Your deliveries</HeroLink>
           {h.lastOrder ? <HeroLink href={`/portal/order?from=${h.lastOrder.id}`}>Order again</HeroLink> : null}
           <Button variant="primary" asChild><Link href="/portal/order"><PackagePlus />Order cement</Link></Button>
