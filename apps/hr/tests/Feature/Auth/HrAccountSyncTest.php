@@ -21,7 +21,7 @@ test('an HR role creates the HR user, linked to the subject and owned by the com
 
     expect($user->email)->toBe('new.person@example.com')
         ->and($user->name)->toBe('New Person')
-        ->and($user->type)->toBe('employee')
+        ->and($user->type)->toBe('hr')
         ->and($user->created_by)->toBe($this->company->id)
         ->and($user->status)->toBe('active')
         ->and($user->email_verified_at)->not->toBeNull()
@@ -87,7 +87,16 @@ test('an HR administrator created from the token works inside the company', func
     signInWith(['hr_admin']);
     $user = User::where('keycloak_subject', 'kc-subject-1')->firstOrFail();
 
-    expect(getCompanyId($user->id))->toBe($this->company->id);
+    // creatorId() scopes HR's lists (employees, payroll, settings): it must be the company's, not the login's own.
+    expect($user->type)->toBe('company')
+        ->and(getCompanyId($user->id))->toBe($this->company->id)
+        ->and($user->creatorId())->toBe($this->company->id)
+        ->and(getCompanyAndUsersId())->toContain($this->company->id);
+});
+
+test('the company itself stays the top of its own data', function () {
+    expect($this->company->creatorId())->toBe($this->company->id)
+        ->and(getCompanyId($this->company->id))->toBe($this->company->id);
 });
 
 test('a token without any HR role gives no HR session and creates no user', function () {

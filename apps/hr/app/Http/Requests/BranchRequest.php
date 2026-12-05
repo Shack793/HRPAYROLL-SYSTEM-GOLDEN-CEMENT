@@ -34,7 +34,7 @@ class BranchRequest extends FormRequest
     public function rules(): array
     {
         $user = Auth::user();
-        $createdBy = $user->type === 'company' ? $user->id : $user->created_by;
+        $createdBy = $user->type === 'company' ? ($user->parentCompanyId() ?? $user->id) : $user->created_by;
         
         $rules = [
             'name' => 'required|string|max:255',

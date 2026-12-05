@@ -58,9 +58,9 @@ if (!function_exists('settings')) {
                         $user_id = auth()->id();
                     }
                 } else {
-                    // Non-SaaS: Company is top level
+                    // Non-SaaS: Company is top level (an HR administrator's company login reads its company's settings)
                     if (auth()->user()->type === 'company') {
-                        $user_id = auth()->id();
+                        $user_id = auth()->user()->parentCompanyId() ?? auth()->id();
                     } else {
                         $createdBy = getCompanyId(auth()->id());
                         $user_id = $createdBy;
@@ -144,9 +144,9 @@ if (!function_exists('updateSetting')) {
                         $user_id = auth()->id();
                     }
                 } else {
-                    // Non-SaaS: Company is top level
+                    // Non-SaaS: Company is top level (an HR administrator's company login saves to its company)
                     if (auth()->user()->hasRole('company')) {
-                        $user_id = auth()->id();
+                        $user_id = auth()->user()->parentCompanyId() ?? auth()->id();
                     } else {
                         $user_id = auth()->user()->created_by;
                     }
@@ -1462,11 +1462,11 @@ if (!function_exists('getCompanyId')) {
             return null;
         }
         if ($user->type === 'company') {
-            return $user->id;
+            // A company-type login that a company created (a shared-sign-in HR administrator) works inside that company.
+            return $user->parentCompanyId() ?? $user->id;
         }
 
-        // A login with the company role that a company created (a shared-sign-in HR administrator)
-        // works inside that company, not as a company of its own.
+        // Any other login with the company role that a company created works inside that company too.
         if ($user->created_by) {
             $companyId = getCompanyId($user->created_by);
 
