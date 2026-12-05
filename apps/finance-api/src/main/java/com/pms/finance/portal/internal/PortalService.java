@@ -148,7 +148,7 @@ public class PortalService {
                 (SELECT 'INVOICE' AS type, issued_at AS at, invoice_no AS ref, total AS amount, status AS detail, id
                  FROM billing.invoices WHERE customer_id = :c AND issued_at IS NOT NULL AND invoice_no IS NOT NULL ORDER BY issued_at DESC LIMIT 15)
                 UNION ALL
-                (SELECT 'RECEIPT', received_at, receipt_no, settled_amount, replace(lower(method), '_', ' '), id
+                (SELECT 'RECEIPT', received_at, receipt_no, settled_amount, CASE WHEN status = 'REVERSED' THEN 'reversed' ELSE replace(lower(method), '_', ' ') END, id
                  FROM receivables.receipts WHERE customer_id = :c AND status IN ('POSTED','REVERSED') ORDER BY created_at DESC, id DESC LIMIT 15)
                 ORDER BY at DESC LIMIT 20
                 """).param("c", customerId).query().listOfRows());

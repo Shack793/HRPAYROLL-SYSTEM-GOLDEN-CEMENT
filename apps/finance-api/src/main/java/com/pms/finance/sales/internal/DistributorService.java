@@ -124,6 +124,12 @@ public class DistributorService {
                 SELECT status, count(*) AS orders, coalesce(sum(tonnes), 0) AS tonnes, coalesce(sum(total), 0) AS value
                 FROM sales.orders WHERE customer_id = :c AND status <> 'DRAFT' GROUP BY status
                 """).param("c", customerId).query().listOfRows());
+        // Last month up to this day, so a month just started is compared like for like.
+        out.put("lastMonthToDateTonnes", jdbc.sql("""
+                SELECT coalesce(sum(tonnes), 0) FROM sales.orders WHERE customer_id = :c AND status IN (:sold)
+                  AND coalesce(scheduled_date, requested_date) >= date_trunc('month', current_date) - interval '1 month'
+                  AND coalesce(scheduled_date, requested_date) <= current_date - interval '1 month'
+                """).param("c", customerId).param("sold", Sales.SOLD).query(BigDecimal.class).single());
         return out;
     }
 

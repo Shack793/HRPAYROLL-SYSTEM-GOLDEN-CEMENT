@@ -62,7 +62,10 @@ export default function Weighbridge() {
         </>} />
       <div className="mb-5"><WeighbridgeStats summary={summary.data} active={outcome || source || from !== today() || to !== today() ? undefined : operation}
         onPick={(o) => { setOperation(o === "ALL" || operation === o ? null : o); setOutcome(null); setSource(null); setFrom(null); setTo(null); }} /></div>
-      {summary.data ? <Waiting w={summary.data.waiting} outcome={outcome} onPick={(o) => setOutcome(outcome === o ? null : o)} /> : null}
+      {summary.data ? <Waiting w={summary.data.waiting} outcome={outcome} onPick={(o) => {
+        // Trucks can be waiting since an earlier day: look back a month while a pill is picked.
+        const on = outcome !== o; setOutcome(on ? o : null); setFrom(on ? daysBefore(today(), 30) : null); setTo(null);
+      }} /> : null}
       <Toolbar>
         <SearchBox value={q} onChange={(v) => setQ(v || null)} placeholder="Ticket, truck, customer, slip, supplier, driver" />
         <Segmented value={operation} onChange={(v) => setOperation(v === "ALL" ? null : v)}
@@ -71,7 +74,7 @@ export default function Weighbridge() {
           <option value="">Scale and manual</option><option value="SCALE">From the scale</option><option value="MANUAL">Manual entries</option>
         </NativeSelect>
         <NativeSelect value={outcome} onChange={(e) => setOutcome(e.target.value || null)} className="h-9 w-48" aria-label="Outcome">
-          <option value="">Any outcome</option><option value="ATTENTION">Needs a hand</option><option value="WEIGHED_IN">Weighed in, loading</option>
+          <option value="">Any outcome</option><option value="ATTENTION">Needs a hand</option><option value="UNRESOLVED">Not matched or not cleared</option><option value="WEIGHED_IN">Weighed in, loading</option>
           <option value="DISPATCHED">Dispatched</option><option value="SALES_HOLD">Held for the sales manager</option><option value="RECEIVED">Received</option>
           <option value="RECORDED">Recorded only</option>
         </NativeSelect>
@@ -88,11 +91,13 @@ export default function Weighbridge() {
 }
 
 /** What is waiting at the weighbridge right now, each a filter for the tickets below. */
+const daysBefore = (day: string, n: number) => new Date(Date.parse(`${day}T12:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
+
 function Waiting({ w, outcome, onPick }: { w: WeighbridgeSummary["waiting"]; outcome: string; onPick: (outcome: string) => void }) {
   const items = [
     { key: "WEIGHED_IN", label: "weighed in, loading", n: w.weighed_in, tone: "accent" },
     { key: "SALES_HOLD", label: "held for the sales manager", n: w.sales_hold, tone: "warn" },
-    { key: "ATTENTION", label: "need a hand", n: w.unmatched + w.one_weight, tone: "bad" },
+    { key: "UNRESOLVED", label: "not matched or not cleared", n: w.unmatched, tone: "bad" },
   ].filter((i) => i.n > 0);
   if (!items.length) return null;
   return (

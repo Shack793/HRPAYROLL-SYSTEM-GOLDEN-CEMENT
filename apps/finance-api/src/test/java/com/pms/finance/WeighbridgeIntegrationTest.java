@@ -229,6 +229,9 @@ class WeighbridgeIntegrationTest {
         // A ticket the scale couldn't place waits for the operator to match it.
         TicketView lost = scale(scaleNo(), reg("GX"), "DISPATCH", null, "14800", null);
         assertThat(lost.outcome()).isEqualTo("UNMATCHED");
+        // The queue's "not matched or not cleared" pill lists it.
+        assertThat(as(OPERATOR, () -> tickets.list(new Tickets.Filter(null, null, null, "UNRESOLVED", null, null, null, null))))
+                .extracting(TicketView::id).contains(lost.id()).doesNotContain(t.id());
     }
 
     @Test

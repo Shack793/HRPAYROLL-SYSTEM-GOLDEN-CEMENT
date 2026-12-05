@@ -112,6 +112,7 @@ class SalesFlowIntegrationTest {
         assertRule(()->as(viewer,()->orders.create(order(c,600,true))),"PORTAL_ACCESS");
         as(owner,()->orders.cancel(draft.id(),"Owner cancelled team order"));
         assertThat(orders.get(draft.id()).status()).isEqualTo("CANCELLED");
+        assertThat(as(MANAGER,()->distributors.distributor(c.id()))).containsKey("lastMonthToDateTonnes");
         assertThat((List<?>)as(MANAGER,()->distributors.distributor(c.id())).get("stages")).singleElement()
                 .satisfies(s->{assertThat(((Map<?,?>)s).get("status")).isEqualTo("CANCELLED");assertThat(((Number)((Map<?,?>)s).get("orders")).intValue()).isEqualTo(1);});
         assertThat(((Number)as(owner,teamOrders::overview).get("total")).intValue()).isEqualTo(1);

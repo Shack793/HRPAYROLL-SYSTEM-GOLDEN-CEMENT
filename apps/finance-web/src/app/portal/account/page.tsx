@@ -73,13 +73,15 @@ export default function PortalAccount() {
     label: `Invoices${age ? ` ${AGE[age].label}` : ""}${month ? ` from ${monthName(month, true)}` : ""}`,
     test: (i: AccountInvoice) => (!age || AGE[age].test(i)) && (!month || i.invoice_date.slice(0, 7) === month),
   } : null;
-  const activity: ActivityItem[] = (o?.timeline ?? []).map((t, i) => ({
+  const activity: ActivityItem[] = (o?.timeline ?? []).map((t, i) => {
+    const reversed = t.type === "RECEIPT" && t.detail === "reversed";
+    return {
     key: `${t.type}-${t.id}-${i}`, at: t.at,
-    icon: t.type === "RECEIPT" ? <Banknote /> : <FileText />, tone: t.type === "RECEIPT" ? "good" : "accent",
-    title: <><span className="font-mono text-[12px]">{t.ref}</span> <span className="text-muted">{t.type === "RECEIPT" ? `Payment · ${t.detail ?? ""}` : humanize(t.detail)}</span></>,
+    icon: t.type === "RECEIPT" ? <Banknote /> : <FileText />, tone: reversed ? "bad" : t.type === "RECEIPT" ? "good" : "accent",
+    title: <><span className="font-mono text-[12px]">{t.ref}</span> <span className="text-muted">{reversed ? "Payment reversed" : t.type === "RECEIPT" ? `Payment · ${t.detail ?? ""}` : humanize(t.detail)}</span></>,
     amount: t.amount ? money(t.amount) : null,
     onClick: t.type === "INVOICE" ? () => setOpen(t.id) : () => setTab("payments"),
-  }));
+  }; });
 
   return (
     <div className="grid gap-6">

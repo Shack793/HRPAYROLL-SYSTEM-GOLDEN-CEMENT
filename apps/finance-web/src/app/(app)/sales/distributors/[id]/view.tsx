@@ -23,6 +23,7 @@ type Profile = {
   orders: OrderView[];
   monthly: { month: string; tonnes: string; value: string; orders: number }[];
   stages?: { status: OrderStatus; orders: number; tonnes: string; value: string }[];
+  lastMonthToDateTonnes?: string | number;
 };
 
 /** Where an order is, grouped the way a sales officer talks about it. */
@@ -64,6 +65,7 @@ export default function DistributorPage() {
   });
   const thisMonth = months[11];
   const lastMonth = months[10];
+  const soFarLastMonth = data.lastMonthToDateTonnes != null ? toNumber(data.lastMonthToDateTonnes) : lastMonth.tonnes;
   const stages = data.stages ?? [];
   const count = (list: OrderStatus[]) => stages.filter((s) => list.includes(s.status)).reduce((n, s) => n + Number(s.orders), 0);
   const openValue = stages.filter((s) => OPEN.includes(s.status)).reduce((n, s) => n + toNumber(s.value), 0);
@@ -101,7 +103,7 @@ export default function DistributorPage() {
         <StatCard label="Overdue" value={toNumber(p.overdue)} money tone={toNumber(p.overdue) > 0 ? "bad" : undefined}
           sub={toNumber(p.overdue) > 0 ? <span className="text-bad">oldest {p.oldestOverdueDays} day{p.oldestOverdueDays === 1 ? "" : "s"} past due</span> : "Nothing overdue"} />
         <StatCard label="Tonnes this month" value={thisMonth.tonnes} suffix="t" decimals={thisMonth.tonnes % 1 ? 1 : 0}
-          delta={lastMonth.tonnes > 0 ? pctChange(thisMonth.tonnes, lastMonth.tonnes) : null}
+          delta={soFarLastMonth > 0 ? pctChange(thisMonth.tonnes, soFarLastMonth) : null} deltaLabel="vs this point last month"
           sub={`${compactMoney(thisMonth.value)} so far · last month ${lastMonth.tonnes.toLocaleString("en-GH", { maximumFractionDigits: 0 })} t`} />
         <StatCard label="Open orders" value={count(OPEN)} onClick={count(OPEN) ? () => pick(stage === "open" ? null : "open") : undefined} active={stage === "open"}
           sub={count(OPEN) ? `${money(openValue, { decimals: false })} in progress` : "Nothing in progress"} />

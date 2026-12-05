@@ -125,7 +125,8 @@ public class Tickets {
                    AND (CAST(:operation AS text) IS NULL OR t.operation = :operation)
                    AND (CAST(:source AS text) IS NULL OR t.source = :source)
                    AND (CAST(:outcome AS text) IS NULL OR t.outcome = :outcome
-                        OR (:outcome = 'ATTENTION' AND t.outcome IN ('UNMATCHED', 'NOT_CLEARED', 'SALES_HOLD')))
+                        OR (:outcome = 'ATTENTION' AND t.outcome IN ('UNMATCHED', 'NOT_CLEARED', 'SALES_HOLD'))
+                        OR (:outcome = 'UNRESOLVED' AND t.outcome IN ('UNMATCHED', 'NOT_CLEARED')))
                    AND (CAST(:review AS text) IS NULL OR t.review_status = :review)
                    AND (:voided OR t.voided_at IS NULL)
                    AND (CAST(:q AS text) IS NULL OR t.ticket_no ILIKE :q OR t.vehicle_reg ILIKE :q OR t.slip_no ILIKE :q
