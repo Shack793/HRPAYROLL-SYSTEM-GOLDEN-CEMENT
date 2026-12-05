@@ -196,6 +196,13 @@ class LoadingApiAdapter implements LoadingApi {
         orders.slipChanged(slipId);
     }
 
+    @Override
+    public void loadTransferred(String slipNo, String fromReg, String toReg, String reason) {
+        find(slipNo).ifPresent(s -> orders.event(s.orderId(), "TRUCK_REPLACED", s.orderStatus(), s.orderStatus(),
+                "Slip " + s.slipNo() + ": company truck " + fromReg + " replaced by " + toReg + (reason == null ? "" : ", " + reason),
+                Map.of("slip", s.slipNo(), "from", String.valueOf(fromReg), "to", String.valueOf(toReg))));
+    }
+
     static String key(String reg) {
         return reg == null ? null : reg.replaceAll("[\\s-]", "").toUpperCase();
     }

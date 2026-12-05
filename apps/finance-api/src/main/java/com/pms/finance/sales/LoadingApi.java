@@ -53,6 +53,12 @@ public interface LoadingApi {
     /** The booking was cancelled: the truck comes off its slip if the slip hasn't been used. */
     void releaseCompanyTruck(UUID slipId, String vehicleReg);
 
+    /**
+     * A company truck carrying (or booked to carry) this slip's load can't go on, usually a breakdown: another truck takes
+     * the load. Noted on the order's timeline; the slip, its weights and waybill stay as they were.
+     */
+    void loadTransferred(String slipNo, String fromReg, String toReg, String reason);
+
     record Slip(UUID id, String slipNo, String token, UUID orderId, String orderNo, String orderStatus, String collection, UUID customerId,
                 String customerName, String customerCode, int truckSeq, String sku, String product, BigDecimal quantity, String uom,
                 BigDecimal tonnes, String status, String vehicleReg, String driverName, String driverPhone, Integer loadingPoint,

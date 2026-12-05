@@ -36,7 +36,11 @@ public class FleetRegister {
             SELECT v.id, v.fleet_no, v.reg_no, v.kind, v.make_model, v.capacity_t, v.status, v.roadworthy_until, v.insurance_until,
                    v.stored_tare_kg, v.stored_tare_at, v.notes, v.version, v.updated_at,
                    (SELECT a.appt_no FROM fleet.appointments a WHERE a.vehicle_id = v.id AND a.status IN ('DEPARTED','RETURNED') LIMIT 1) AS on_trip,
-                   (SELECT min(a.depart_at) FROM fleet.appointments a WHERE a.vehicle_id = v.id AND a.status = 'SCHEDULED') AS next_booking
+                   (SELECT min(a.depart_at) FROM fleet.appointments a WHERE a.vehicle_id = v.id AND a.status = 'SCHEDULED') AS next_booking,
+                   (SELECT b.id FROM fleet.breakdowns b WHERE b.vehicle_id = v.id AND b.status = 'OPEN') AS open_breakdown_id,
+                   (SELECT b.breakdown_no FROM fleet.breakdowns b WHERE b.vehicle_id = v.id AND b.status = 'OPEN') AS open_breakdown,
+                   (SELECT s.next_due_on FROM fleet.service_records s WHERE s.vehicle_id = v.id
+                     ORDER BY s.done_on DESC, s.created_at DESC LIMIT 1) AS service_due
             FROM fleet.vehicles v
             """;
 
@@ -91,8 +95,12 @@ public class FleetRegister {
             throw new BusinessRuleException("BAD_TARE", "An empty truck weighs between 1,000 and 60,000 kg.");
         }
         String status = in.status() == null ? "AVAILABLE" : upper(in.status());
-        if (!STATUSES.contains(status)) {
-            throw new BusinessRuleException("BAD_STATUS", "Choose available, in maintenance or retired.");
+        // Broken down is set by reporting a breakdown and ends by resolving it, never by editing the truck.
+        boolean keepsBreakdown = "BROKEN_DOWN".equals(status) && id != null && "BROKEN_DOWN".equals(vehicle(id).status());
+        if (!STATUSES.contains(status) && !keepsBreakdown) {
+            throw new BusinessRuleException("BAD_STATUS", "BROKEN_DOWN".equals(status)
+                    ? "Report the breakdown from the truck instead: it records what happened and moves its bookings."
+                    : "Choose available, in maintenance or retired.");
         }
         String make = OperationsAccess.text(in.makeModel(), 80, "Make and model");
         String notes = OperationsAccess.text(in.notes(), 500, "Notes");
@@ -115,6 +123,10 @@ public class FleetRegister {
             return created;
         }
         VehicleView before = vehicle(id);
+        if ("BROKEN_DOWN".equals(before.status()) && !status.equals(before.status())) {
+            throw new BusinessRuleException("OPEN_BREAKDOWN", before.regNo() + " is broken down (" + before.openBreakdown()
+                    + "): put it back in service from the breakdown.");
+        }
         if (!"AVAILABLE".equals(status) && !status.equals(before.status())) {
             if (before.onTrip() != null) {
                 throw new BusinessRuleException("ON_TRIP", before.regNo() + " is out on " + before.onTrip() + ". Wait until it is back.");
@@ -221,6 +233,7 @@ public class FleetRegister {
         LocalDate warnBy = today.plusDays(Math.max(0, warnDays));
         long available = count("SELECT count(*) FROM fleet.vehicles WHERE status = 'AVAILABLE'");
         long maintenance = count("SELECT count(*) FROM fleet.vehicles WHERE status = 'MAINTENANCE'");
+        long brokenDown = count("SELECT count(*) FROM fleet.vehicles WHERE status = 'BROKEN_DOWN'");
         long onTrip = count("SELECT count(*) FROM fleet.appointments WHERE status IN ('DEPARTED','RETURNED')");
         long bookedToday = jdbc.sql("""
                 SELECT count(*) FROM fleet.appointments WHERE status <> 'CANCELLED' AND depart_at >= :from AND depart_at < :to
@@ -234,9 +247,14 @@ public class FleetRegister {
                   FROM fleet.vehicles WHERE status <> 'RETIRED' AND (insurance_until IS NULL OR insurance_until <= :by)
                 UNION ALL
                 SELECT 'DRIVER', id, name, 'Driving licence', licence_until FROM fleet.drivers WHERE active AND licence_until <= :by
+                UNION ALL
+                SELECT 'TRUCK', v.id, v.reg_no, 'Service', s.next_due_on FROM fleet.vehicles v
+                  JOIN LATERAL (SELECT next_due_on FROM fleet.service_records r WHERE r.vehicle_id = v.id
+                                ORDER BY r.done_on DESC, r.created_at DESC LIMIT 1) s ON true
+                  WHERE v.status <> 'RETIRED' AND s.next_due_on <= :by
                 ORDER BY expires NULLS FIRST
                 """).param("by", warnBy).query(Expiring.class).list();
-        return new Summary(available, maintenance, onTrip, bookedToday, warnDays, expiring);
+        return new Summary(available, maintenance, onTrip, bookedToday, warnDays, expiring, brokenDown);
     }
 
     private long count(String sql) {
@@ -251,7 +269,8 @@ public class FleetRegister {
 
     public record VehicleView(UUID id, String fleetNo, String regNo, String kind, String makeModel, BigDecimal capacityT, String status,
                               LocalDate roadworthyUntil, LocalDate insuranceUntil, BigDecimal storedTareKg, OffsetDateTime storedTareAt,
-                              String notes, int version, OffsetDateTime updatedAt, String onTrip, OffsetDateTime nextBooking) {
+                              String notes, int version, OffsetDateTime updatedAt, String onTrip, OffsetDateTime nextBooking,
+                              UUID openBreakdownId, String openBreakdown, LocalDate serviceDue) {
     }
 
     public record VehicleInput(String regNo, String kind, String makeModel, BigDecimal capacityT, String status, LocalDate roadworthyUntil,
@@ -269,6 +288,7 @@ public class FleetRegister {
     public record Expiring(String kind, UUID id, String label, String document, LocalDate expires) {
     }
 
-    public record Summary(long available, long maintenance, long onTrip, long bookedToday, int warningDays, List<Expiring> expiring) {
+    public record Summary(long available, long maintenance, long onTrip, long bookedToday, int warningDays, List<Expiring> expiring,
+                          long brokenDown) {
     }
 }
