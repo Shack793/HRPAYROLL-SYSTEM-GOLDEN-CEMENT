@@ -4,7 +4,7 @@ import type { InvoiceList, InvoiceRow } from "@pms/api-client";
 import {
   Badge, Button, type ColumnDef, compactMoney, DataTable, date, EmptyState, money, PageHeader, Segmented, StatCard, StatusBadge, toNumber,
 } from "@pms/ui";
-import { CircleAlert, FileText, Send, Truck } from "lucide-react";
+import { FileText, Send, Truck } from "lucide-react";
 import { AccessLink as Link } from "@/components/access-link";
 import { parseAsBoolean, parseAsInteger, parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
@@ -76,13 +76,13 @@ export default function InvoicesPage() {
         actions={can("BILLING_RUN") ? <Button asChild><Link href="/finance/billing/runs?new=1"><Truck />Bill deliveries</Link></Button> : null} />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Drafts to issue" icon={<FileText />} value={s?.drafts ?? 0} sub={s ? `${compactMoney(s.drafts_value)} waiting` : " "}
+        <StatCard label="Drafts to issue" value={s?.drafts ?? 0} sub={s ? `${compactMoney(s.drafts_value)} waiting` : " "}
           href="/finance/billing/invoices?status=DRAFT" onNavigate={() => { setStatus("DRAFT"); setPage(0); }} />
-        <StatCard label="Open" icon={<FileText />} prefix="GH₵" value={toNumber(s?.open_value)} sub={s ? `${s.open} invoices with something owed` : " "}
+        <StatCard label="Open" money value={toNumber(s?.open_value)} sub={s ? `${s.open} invoices with something owed` : " "}
           href="#" onNavigate={() => { setStatus(""); setOverdue(false); setPage(0); }} />
-        <StatCard label="Overdue" icon={<CircleAlert />} prefix="GH₵" value={toNumber(s?.overdue_value)} sub={s ? `${s.overdue} invoices past their due date` : " "}
+        <StatCard label="Overdue" money value={toNumber(s?.overdue_value)} sub={s ? `${s.overdue} invoices past their due date` : " "}
           href="#" onNavigate={() => { setOverdue(true); setStatus(""); setPage(0); }} />
-        <StatCard label="Paid this month" icon={<FileText />} value={s?.paid_this_month ?? 0} sub={s?.evat_failed ? <span className="text-bad">{s.evat_failed} not signed by GRA E-VAT</span> : "Settled in full"} />
+        <StatCard label="Paid this month" value={s?.paid_this_month ?? 0} sub={s?.evat_failed ? <span className="text-bad">{s.evat_failed} not signed by GRA E-VAT</span> : "Settled in full"} />
       </div>
 
       <Toolbar>

@@ -24,7 +24,7 @@ test('distributor sees the pro-forma before approval and can report a payment',a
  await dialog.getByLabel('Reference').fill('BROWSER-TRANSFER');
  await dialog.getByRole('button',{name:/Send/}).click();
  await expect(dialog).not.toBeVisible();expect(sent).toBe(true);
- await page.goto('/portal/account?tab=invoices',{waitUntil:'domcontentloaded'});
+ await page.goto('/portal/orders',{waitUntil:'domcontentloaded'});
  await expect(page.getByRole('heading',{name:'Order pro-forma invoices'})).toBeVisible({timeout:20000});
  await expect(page.getByRole('link',{name:'Pro-forma PDF',exact:true})).toBeVisible();
  for(const width of [1440,390,320]){await page.setViewportSize({width,height:1000});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);}

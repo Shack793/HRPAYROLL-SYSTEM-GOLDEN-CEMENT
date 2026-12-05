@@ -1,7 +1,7 @@
 "use client";
 
-import { Badge, Button, Card, type ColumnDef, DataTable, Dialog, EmptyState, Field, Input, NativeSelect, PageHeader, Segmented, Sheet, Skeleton, time, dateTime } from "@pms/ui";
-import { ArrowDownLeft, ArrowUpRight, CircleCheck, Clock3, DoorOpen, LogOut, Plus, ScanLine, Search, ShieldAlert, Truck } from "lucide-react";
+import { Badge, Button, Card, type ColumnDef, DataTable, Dialog, EmptyState, Field, Input, NativeSelect, Segmented, Sheet, Skeleton, time, dateTime } from "@pms/ui";
+import { CircleCheck, DoorOpen, LogOut, Plus, ScanLine, Search, ShieldAlert, Truck } from "lucide-react";
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
 import { Figures, OpsBadge } from "@/components/operations/bits";
@@ -104,10 +104,10 @@ export default function Gate() {
       </OperationsHero>
       <OperationsNav />
       <div className="ops-metrics">
-        <OperationsMetric icon={Truck} label="On site now" value={onSite.data ? here.length : "—"} onClick={() => { setView(null); setFocus("ALL"); }} />
-        <OperationsMetric icon={ArrowUpRight} label="Ready for exit" value={onSite.data ? ready : "—"} tone="good" onClick={() => { setView(null); setFocus("READY"); }} />
-        <OperationsMetric icon={ArrowDownLeft} label="Arrivals" value={day.data ? day.data.length : "—"} onClick={() => { setView("TODAY"); setFocus("ALL"); }} />
-        <OperationsMetric icon={Clock3} label="Long stays" value={onSite.data ? here.filter(p => p.minutesOnSite > 180).length : "—"} tone={here.some(p => p.minutesOnSite > 180) ? "warn" : "default"} onClick={() => { setView(null); setFocus("DELAYED"); }} />
+        <OperationsMetric label="On site now" value={onSite.data ? here.length : "—"} onClick={() => { setView(null); setFocus("ALL"); }} />
+        <OperationsMetric label="Ready for exit" value={onSite.data ? ready : "—"} tone="good" onClick={() => { setView(null); setFocus("READY"); }} />
+        <OperationsMetric label="Arrivals" value={day.data ? day.data.length : "—"} onClick={() => { setView("TODAY"); setFocus("ALL"); }} />
+        <OperationsMetric label="Long stays" value={onSite.data ? here.filter(p => p.minutesOnSite > 180).length : "—"} tone={here.some(p => p.minutesOnSite > 180) ? "warn" : "default"} onClick={() => { setView(null); setFocus("DELAYED"); }} />
       </div>
       {onSite.error ? <OperationsError message={onSite.error.message} retry={() => onSite.refetch()} /> : null}
       {record ? <SlipScanner onLetOut={setLeaving} /> : null}

@@ -172,7 +172,15 @@ export function longDay(d: string | null | undefined): string {
   if (!d) return "—";
   return new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "Africa/Accra" });
 }
-export function shortDay(d: string | null | undefined): string {
-  if (!d) return "—";
-  return new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "Africa/Accra" });
+/** A calendar day as "YYYY-MM-DD", whether the API sent "2026-12-04", a full timestamp or epoch milliseconds. */
+export function dayOf(d: string | number | null | undefined): string | null {
+  if (d === null || d === undefined || d === "") return null;
+  const day = typeof d === "number" ? new Date(d).toISOString().slice(0, 10) : String(d).slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : null;
+}
+
+export function shortDay(d: string | number | null | undefined): string {
+  const day = dayOf(d);
+  if (!day) return "—";
+  return new Date(`${day}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "Africa/Accra" });
 }

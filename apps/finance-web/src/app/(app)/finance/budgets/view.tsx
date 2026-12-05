@@ -6,7 +6,7 @@ import {
   Badge, Button, Card, CardHeader, cn, compactMoney, dateTime, Dialog, EmptyState, Field, humanize, Input, money, NativeSelect, PageHeader,
   Skeleton, StatCard, StatusBadge, toNumber, Segmented,
 } from "@pms/ui";
-import { PiggyBank, Plus, Save, Send, Target, TrendingDown, TrendingUp } from "lucide-react";
+import { Plus, Save, Send, Target } from "lucide-react";
 import { AccessLink as Link } from "@/components/access-link";
 import * as React from "react";
 import { api, useAction, useApi } from "@/lib/api";
@@ -44,12 +44,12 @@ export default function BudgetsPage() {
 
       {v ? (
         <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <StatCard label={`Revenue to ${v.through}`} icon={<TrendingUp />} prefix="GH₵" value={sum(revenue, "actual")} sub={`budget ${compactMoney(sum(revenue, "budget"))}`}
+          <StatCard label={`Revenue to ${v.through}`} money value={sum(revenue, "actual")} sub={`budget ${compactMoney(sum(revenue, "budget"))}`}
             delta={sum(revenue, "budget") ? ((sum(revenue, "actual") - sum(revenue, "budget")) / sum(revenue, "budget")) * 100 : null} deltaLabel="against budget" />
-          <StatCard label={`Costs to ${v.through}`} icon={<TrendingDown />} prefix="GH₵" value={sum(expense, "actual")} sub={`budget ${compactMoney(sum(expense, "budget"))}`} upIsGood={false}
+          <StatCard label={`Costs to ${v.through}`} money value={sum(expense, "actual")} sub={`budget ${compactMoney(sum(expense, "budget"))}`} upIsGood={false}
             delta={sum(expense, "budget") ? ((sum(expense, "actual") - sum(expense, "budget")) / sum(expense, "budget")) * 100 : null} deltaLabel="against budget" />
-          <StatCard label="Contribution" icon={<Target />} prefix="GH₵" value={sum(revenue, "actual") - sum(expense, "actual")} sub={`budget ${compactMoney(sum(revenue, "budget") - sum(expense, "budget"))}`} />
-          <StatCard label="Budget for the year" icon={<PiggyBank />} prefix="GH₵" value={toNumber((budgets.data ?? []).find((b) => b.id === v.budgetId)?.total)} sub={v.budgetId ? "approved" : "no approved budget"} />
+          <StatCard label="Contribution" money value={sum(revenue, "actual") - sum(expense, "actual")} sub={`budget ${compactMoney(sum(revenue, "budget") - sum(expense, "budget"))}`} />
+          <StatCard label="Budget for the year" money value={toNumber((budgets.data ?? []).find((b) => b.id === v.budgetId)?.total)} sub={v.budgetId ? "approved" : "no approved budget"} />
         </div>
       ) : null}
 

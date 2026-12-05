@@ -5,7 +5,7 @@ import {
   Badge, Button, Card, CardHeader, cn, compactMoney, Dialog, Field, humanize, Input, money, NativeSelect, PageHeader, Segmented, Skeleton,
   StatCard, tonnes, toNumber,
 } from "@pms/ui";
-import { Factory, Percent, Plus, Scale, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { AccessLink as Link } from "@/components/access-link";
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
@@ -45,10 +45,10 @@ export default function CostingPage() {
           {can("COSTING_EDIT") ? <Button variant="primary" onClick={() => setEntering(true)}><Plus />Production report</Button> : null}
         </div>} />
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Tonnes sold" icon={<Scale />} value={totals.t} decimals={1} suffix="t" sub={`${m?.byProduct.length ?? 0} products`} />
-        <StatCard label="Revenue" icon={<Factory />} prefix="GH₵" value={totals.r} sub={totals.t ? `${money(totals.r / totals.t)} per tonne` : " "} />
-        <StatCard label="Cost of sales" icon={<Factory />} prefix="GH₵" value={totals.c} sub={totals.t ? `${money(totals.c / totals.t)} per tonne` : " "} />
-        <StatCard label="Gross margin" icon={<Percent />} value={totals.r ? ((totals.r - totals.c) / totals.r) * 100 : 0} decimals={1} suffix="%"
+        <StatCard label="Tonnes sold" value={totals.t} decimals={1} suffix="t" sub={`${m?.byProduct.length ?? 0} products`} />
+        <StatCard label="Revenue" money value={totals.r} sub={totals.t ? `${money(totals.r / totals.t)} per tonne` : " "} />
+        <StatCard label="Cost of sales" money value={totals.c} sub={totals.t ? `${money(totals.c / totals.t)} per tonne` : " "} />
+        <StatCard label="Gross margin" value={totals.r ? ((totals.r - totals.c) / totals.r) * 100 : 0} decimals={1} suffix="%"
           sub={m?.invoicesMissingCosts ? <span className="text-warn">{m.invoicesMissingCosts} invoices have no standard cost yet</span> : `${compactMoney(totals.r - totals.c)} contribution`} />
       </div>
 

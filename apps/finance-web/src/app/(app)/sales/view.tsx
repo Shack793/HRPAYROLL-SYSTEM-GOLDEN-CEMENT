@@ -1,7 +1,7 @@
 "use client";
 
-import { Badge, Button, Card, CardHeader, cn, compactMoney, Meter, MiniBars, money, pctChange, relative, Ring, SegmentedBar, Skeleton, StatCard, toNumber } from "@pms/ui";
-import { ArrowRight, Ban, ClipboardCheck, Gauge, Phone, Scale, Truck } from "lucide-react";
+import { Badge, Button, Card, CardHeader, cn, compactMoney, Meter, MiniBars, money, relative, Ring, SegmentedBar, Skeleton, StatCard, toNumber } from "@pms/ui";
+import { ArrowRight, ClipboardCheck, Gauge, Phone, Scale } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { DashboardHero, HeroLink } from "@/components/dashboard-hero";
@@ -54,7 +54,7 @@ export default function SalesOverview() {
       </div>
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Waiting for you" icon={<ClipboardCheck />} value={k.waiting} href="/sales/approvals" onNavigate={router.push}
+        <StatCard label="Waiting for you" value={k.waiting} href="/sales/approvals" onNavigate={router.push}
           sub={k.waiting ? <span className={k.late ? "text-bad" : undefined}>{k.late ? `${k.late} over 2 hours · ` : ""}oldest {k.oldest_waiting ? relative(k.oldest_waiting) : "—"}</span> : "Queue is clear"} />
         <div className="premium-card flex items-center gap-4 rounded-xl border border-border bg-surface p-5 shadow-card">
           <Ring value={Math.min(100, pct)} size={74} tone={pct >= 100 ? "good" : pct >= 70 ? "accent" : "warn"}><span className="text-[15px] font-semibold tabular">{pct}%</span></Ring>
@@ -64,9 +64,9 @@ export default function SalesOverview() {
             <p className="text-[12px] text-faint">of {target.toLocaleString("en-GH")} t target · {compactMoney(k.month_value)}</p>
           </div>
         </div>
-        <StatCard label="Loading today" icon={<Truck />} value={k.today_trucks} suffix=" trucks" href="/sales/plan" onNavigate={router.push}
+        <StatCard label="Loading today" value={k.today_trucks} suffix=" trucks" href="/sales/plan" onNavigate={router.push}
           sub={`${toNumber(k.today_tonnes).toLocaleString("en-GH", { maximumFractionDigits: 0 })} t${k.held_trucks ? ` · ${k.held_trucks} held at the weighbridge` : ""}`} />
-        <StatCard label="Waiting for payment" icon={<Ban />} value={k.credit_holds} href="/sales/orders?status=CREDIT_HOLD" onNavigate={router.push}
+        <StatCard label="Waiting for payment" value={k.credit_holds} href="/sales/orders?status=CREDIT_HOLD" onNavigate={router.push}
           sub={k.credit_holds ? `${money(k.credit_hold_value, { decimals: false })} approved, not yet covered` : "No approved order is stuck"} />
       </div>
 

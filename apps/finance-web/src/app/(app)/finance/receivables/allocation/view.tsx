@@ -1,7 +1,7 @@
 "use client";
 
-import { Button, Card, cn, compactMoney, date, EmptyState, money, PageHeader, Skeleton, toNumber } from "@pms/ui";
-import { HandCoins, Sparkles, Wallet } from "lucide-react";
+import { Button, Card, cn, compactMoney, date, EmptyState, money, PageHeader, Skeleton, StatCard, StatGrid, toNumber } from "@pms/ui";
+import { HandCoins, Sparkles } from "lucide-react";
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
 import { CustomerPicker, type PickedCustomer } from "@/components/customer-picker";
@@ -24,6 +24,15 @@ export default function AllocationPage() {
   return (
     <>
       <PageHeader title="Cash allocation" />
+      <StatGrid cols={3} className="mb-5">
+        <StatCard label="Credit waiting to be applied" value={desk.data ? waiting.reduce((n, r) => n + toNumber(r.deposits), 0) : null} money tone="violet"
+          sub="Overpayments, unapplied receipts and deposits" />
+        <StatCard label="Owed by those distributors" value={desk.data ? waiting.reduce((n, r) => n + toNumber(r.open_balance), 0) : null} money
+          sub={desk.data ? (waiting.some((r) => toNumber(r.overdue) > 0) ? <span className="text-bad">{money(waiting.reduce((n, r) => n + toNumber(r.overdue), 0))} of it overdue</span> : "None of it overdue") : undefined} />
+        <StatCard label="Distributors to settle" value={desk.data ? waiting.length : null}
+          onClick={waiting.length ? () => setCustomerId(waiting[0].id) : undefined}
+          sub={waiting.length ? `Start with ${waiting[0].name}` : "Every credit is applied"} />
+      </StatGrid>
       <div className="grid gap-5 lg:grid-cols-[340px_minmax(0,1fr)]">
         <Card className="h-fit p-3">
           <p className="px-2 pb-2 pt-1 text-[12px] font-semibold uppercase tracking-[0.08em] text-faint">Credit waiting to be applied</p>
@@ -85,8 +94,8 @@ function Workbench({ customerId }: { customerId: string }) {
           <p className="text-[12px] text-muted">{data.customer.code}</p>
           <p className="text-[17px] font-semibold text-ink">{data.customer.name}</p>
         </div>
-        <Figure label="Credit on account" value={money(credit)} tone="violet" icon={<Wallet className="size-4" />} />
-        <Figure label="Owed on open invoices" value={money(data.openTotal)} />
+        <StatCard label="Credit on account" value={credit} money tone="violet" className="bg-surface-2 shadow-none" />
+        <StatCard label="Owed on open invoices" value={toNumber(data.openTotal)} money className="bg-surface-2 shadow-none" />
       </div>
       {!data.invoices.length ? <EmptyState icon={<HandCoins />} title="Nothing open" /> : (
         <>
@@ -124,14 +133,5 @@ function Workbench({ customerId }: { customerId: string }) {
         </>
       )}
     </Card>
-  );
-}
-
-function Figure({ label, value, tone, icon }: { label: string; value: string; tone?: "violet"; icon?: React.ReactNode }) {
-  return (
-    <div className="rounded-xl border border-border bg-surface-2 p-3">
-      <p className="flex items-center gap-1.5 text-[12px] text-muted">{icon}{label}</p>
-      <p className={cn("text-[19px] font-semibold tabular", tone === "violet" ? "text-violet" : "text-ink")}>{value}</p>
-    </div>
   );
 }

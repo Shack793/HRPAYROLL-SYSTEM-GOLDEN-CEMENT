@@ -5,7 +5,7 @@ import {
   Badge, Button, type ColumnDef, DataTable, date, dateTime, Dialog, EmptyState, Field, humanize, Input, money, NativeSelect, PageHeader,
   relative, Segmented, Sheet, StatCard, StatusBadge, Textarea, toNumber,
 } from "@pms/ui";
-import { BellRing, CalendarClock, Coins, Handshake, MessageSquare, Phone, UserCheck } from "lucide-react";
+import { BellRing, Coins, Handshake, Phone, UserCheck } from "lucide-react";
 import { AccessLink as Link } from "@/components/access-link";
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
@@ -79,10 +79,10 @@ export default function CollectionsPage() {
       <PageHeader title="Collections"
         actions={can("COLLECTIONS_WORK") ? <Button onClick={() => run.mutate(undefined)} loading={run.isPending}><BellRing />Send due reminders</Button> : null} />
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Overdue" icon={<Coins />} prefix="GH₵" value={overdue} sub={`${rows.length} customers`} />
-        <StatCard label="Promised" icon={<Handshake />} prefix="GH₵" value={open.reduce((s, p) => s + toNumber(p.amount), 0)} sub={`${open.length} open promises`} href="#" onNavigate={() => setTab("promises")} />
-        <StatCard label="Follow-ups due" icon={<CalendarClock />} value={dueToday} sub="today or earlier" />
-        <StatCard label="Not yet contacted" icon={<MessageSquare />} value={rows.filter((r) => !r.last_contact).length} sub="overdue with no note" />
+        <StatCard label="Overdue" money value={overdue} sub={`${rows.length} customers`} />
+        <StatCard label="Promised" money value={open.reduce((s, p) => s + toNumber(p.amount), 0)} sub={`${open.length} open promises`} href="#" onNavigate={() => setTab("promises")} />
+        <StatCard label="Follow-ups due" value={dueToday} sub="today or earlier" />
+        <StatCard label="Not yet contacted" value={rows.filter((r) => !r.last_contact).length} sub="overdue with no note" />
       </div>
       <div className="mb-4 flex flex-wrap items-center gap-2.5">
         {tab !== "reminders" ? <SearchBox value={q} onChange={(v) => setQ(v || null)} placeholder="Distributor, phone, collector or note" /> : null}

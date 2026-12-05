@@ -4,7 +4,7 @@ import NumberFlow from "@number-flow/react";
 import {
   Badge, Button, cn, compactMoney, date, EmptyState, money, PageHeader, relative, Sheet, Skeleton, Sparkline, StatCard, toNumber, Segmented,
 } from "@pms/ui";
-import { Plus, RefreshCw, TriangleExclamationPoint, Wallet } from "lucide-react";
+import { Plus, RefreshCw, Wallet } from "lucide-react";
 import { AccessLink as Link } from "@/components/access-link";
 import { useRouter } from "next/navigation";
 import { useQueryState, parseAsString } from "nuqs";
@@ -38,9 +38,9 @@ export default function WalletsPage() {
     <>
       <PageHeader title="Prepaid wallets" />
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
-        <StatCard label="Held in wallets" icon={<Wallet />} prefix="GH₵" value={total} sub={`${rows.length} prepaid customers`} />
-        <StatCard label="Running low" icon={<TriangleExclamationPoint />} value={low.length} sub={low.length ? low.map((w) => w.name).join(", ") : "Every wallet is above its warning level"} />
-        <StatCard label="Drawn in 30 days" icon={<RefreshCw />} prefix="GH₵" value={used} sub="Loads paid from wallets" />
+        <StatCard label="Held in wallets" money value={total} sub={`${rows.length} prepaid customers`} />
+        <StatCard label="Running low" value={low.length} sub={low.length ? low.map((w) => w.name).join(", ") : "Every wallet is above its warning level"} />
+        <StatCard label="Drawn in 30 days" money value={used} sub="Loads paid from wallets" />
       </div>
       <Toolbar>
         <SearchBox value={q} onChange={(v) => setQ(v || null)} placeholder="Distributor, code or phone" />

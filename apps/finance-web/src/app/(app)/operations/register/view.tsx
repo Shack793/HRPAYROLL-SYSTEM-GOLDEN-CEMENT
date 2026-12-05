@@ -5,7 +5,6 @@ import { CircleCheck, Download, Scale, TriangleAlert } from "lucide-react";
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
 import { OperationsNav, OperationsError, RefreshStatus } from "@/components/operations/workspace";
-import { OpsBadge, Tile } from "@/components/operations/bits";
 import { MiniTable, today } from "@/components/toolbar";
 import { download, useApi } from "@/lib/api";
 import { GATE_PURPOSE, kg, OPS, qty, RECONCILIATION, type RegisterDay, type RegisterTicket, OPERATION, OUTCOME, tonnesOf } from "@/lib/operations";
@@ -42,11 +41,11 @@ export default function Register() {
       <div className="ops-section-heading"><div><h2>Daily closeout</h2></div><div className="flex flex-wrap gap-2"><Input type="date" value={date} max={today()} onChange={e => setDate(e.target.value === today() ? null : e.target.value || null)} className="h-9 w-40" aria-label="Day" /><RefreshStatus updatedAt={day.dataUpdatedAt} refreshing={day.isFetching} onRefresh={() => day.refetch()} /></div></div>
       {day.error ? <OperationsError message={day.error.message} retry={() => day.refetch()} /> : null}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        <StatCard label="Tickets" icon={<Scale />} value={d ? d.tickets.length : 0} />
-        <StatCard label="Cement out" icon={<Download />} value={outKg / 1000} decimals={1} suffix="t" />
-        <StatCard label="Material in" icon={<Download />} value={inKg / 1000} decimals={1} suffix="t" />
-        <StatCard label="Cement truck time on site" icon={<Scale />} value={cementStay ? toNumber(cementStay.avg_minutes) : 0} suffix=" min" upIsGood={false} />
-        <StatCard label="Billing check" icon={<CircleCheck />} value={problems} upIsGood={false} />
+        <StatCard label="Tickets" value={d ? d.tickets.length : 0} />
+        <StatCard label="Cement out" value={outKg / 1000} decimals={1} suffix="t" />
+        <StatCard label="Material in" value={inKg / 1000} decimals={1} suffix="t" />
+        <StatCard label="Cement truck time on site" value={cementStay ? toNumber(cementStay.avg_minutes) : 0} suffix=" min" upIsGood={false} />
+        <StatCard label="Billing check" value={problems} upIsGood={false} />
       </div>
 
       <Card className="mb-5">

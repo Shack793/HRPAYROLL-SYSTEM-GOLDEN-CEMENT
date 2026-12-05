@@ -1,7 +1,7 @@
 "use client";
 
 import { Badge, Button, Card, CardHeader, type ColumnDef, DataTable, EmptyState, PageHeader, Segmented, Skeleton, StatCard, dateTime, time, toNumber } from "@pms/ui";
-import { Ban, Camera, Check, ClipboardCheck, Download, GitCompareArrows, ListChecks, PencilLine, Percent, X } from "lucide-react";
+import { Camera, Check, Download, GitCompareArrows, ListChecks, PencilLine, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
@@ -10,7 +10,7 @@ import { OutcomeBadge, party, TicketSheet } from "@/components/operations/ticket
 import { DateRange, SearchBox, Toolbar, today } from "@/components/toolbar";
 import { api, useAction, useApi } from "@/lib/api";
 import { useCan, useMe } from "@/lib/me";
-import { type DuplicatePair, kg, type ManualStats, OPERATION, OPS, REVIEW, type Ticket, tonnesOf } from "@/lib/operations";
+import { type DuplicatePair, kg, type ManualStats, OPERATION, OPS, REVIEW, type Ticket } from "@/lib/operations";
 
 const invalidate = ["/api/v1/operations"];
 
@@ -88,10 +88,10 @@ export default function ManualRecords() {
 
       {!s ? <div className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[150px] rounded-xl" />)}</div> : (
         <div className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <StatCard label="Manual entries" icon={<PencilLine />} value={toNumber(s.total)} />
-          <StatCard label="Share of all tickets" icon={<Percent />} value={toNumber(s.share_pct)} decimals={1} suffix="%" upIsGood={false} />
-          <StatCard label="Awaiting review" icon={<ClipboardCheck />} value={toNumber(s.pending_all)} upIsGood={false} onNavigate={() => { setTab(null); setReview("PENDING"); }} href="#review" />
-          <StatCard label="Voided" icon={<Ban />} value={toNumber(s.voided)} upIsGood={false} />
+          <StatCard label="Manual entries" value={toNumber(s.total)} />
+          <StatCard label="Share of all tickets" value={toNumber(s.share_pct)} decimals={1} suffix="%" upIsGood={false} />
+          <StatCard label="Awaiting review" value={toNumber(s.pending_all)} upIsGood={false} onNavigate={() => { setTab(null); setReview("PENDING"); }} href="#review" />
+          <StatCard label="Voided" value={toNumber(s.voided)} upIsGood={false} />
         </div>
       )}
 

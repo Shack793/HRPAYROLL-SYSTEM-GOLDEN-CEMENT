@@ -85,17 +85,17 @@ function Figures({ data, onNavigate }: { data: Snapshot; onNavigate: (href: stri
   const methods = data.collected.byMethod.slice(0, 3).map((m) => `${paymentMethod(m.method)} ${compactMoney(m.amount, false)}`).join(" · ");
   return (
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <StatCard label="Billed today" icon={<FileText />} prefix="GH₵" value={toNumber(data.billed.amount)}
+      <StatCard label="Billed today" money value={toNumber(data.billed.amount)}
         delta={pctChange(data.billed.amount, data.billed.yesterday)} deltaLabel="vs this time yesterday"
         sub={`${data.billed.count} invoice${data.billed.count === 1 ? "" : "s"} issued`}
         trend={nums(data.series.billed)} trendLabels={data.series.labels} trendFormat={(v) => money(v)}
         href="/finance/billing/invoices" onNavigate={onNavigate} />
-      <StatCard label="Collected today" icon={<Banknote />} prefix="GH₵" value={toNumber(data.collected.amount)}
+      <StatCard label="Collected today" money value={toNumber(data.collected.amount)}
         delta={pctChange(data.collected.amount, data.collected.yesterday)} deltaLabel="vs this time yesterday"
         sub={data.collected.count ? `${data.collected.count} receipts · ${methods}` : "No receipts yet today"}
         trend={nums(data.series.collected)} trendLabels={data.series.labels} trendFormat={(v) => money(v)}
         href="/finance/receivables/receipts" onNavigate={onNavigate} />
-      <StatCard label="Owed by distributors" icon={<Wallet />} prefix="GH₵" value={toNumber(r.total)}
+      <StatCard label="Owed by distributors" money value={toNumber(r.total)}
         delta={pctChange(r.total, r.lastWeek)} deltaLabel="vs a week ago" upIsGood={false}
         sub={<span><span className="font-medium text-bad">{compactMoney(r.overdue)}</span> overdue · {r.overdue_customers} customers</span>}
         href="/finance/reports/aged-receivables" onNavigate={onNavigate}
@@ -113,7 +113,7 @@ function Figures({ data, onNavigate }: { data: Snapshot; onNavigate: (href: stri
             </div>
           </div>
         } />
-      <StatCard label="Dispatched today" icon={<Truck />} value={toNumber(data.dispatched.tonnes)} decimals={1} suffix="t"
+      <StatCard label="Dispatched today" value={toNumber(data.dispatched.tonnes)} decimals={1} suffix="t"
         delta={pctChange(data.dispatched.tonnes, data.dispatched.yesterday)} deltaLabel="vs this time yesterday"
         sub={`${number(data.dispatched.bags)} bags · ${tonnes(data.dispatched.bulk_tonnes)} bulk · ${data.dispatched.deliveries} trucks`}
         trend={nums(data.series.tonnes)} trendLabels={data.series.labels} trendFormat={(v) => tonnes(v)}

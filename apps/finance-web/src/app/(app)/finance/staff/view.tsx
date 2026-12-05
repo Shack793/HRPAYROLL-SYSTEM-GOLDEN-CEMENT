@@ -5,7 +5,7 @@ import {
   relative, Segmented, Sheet, Skeleton, StatCard, toast, type Tone,
 } from "@pms/ui";
 import {
-  Ban, Copy, Ellipsis, Fingerprint, KeyRound, LockOpen, LogOut, MonitorSmartphone, Pencil, Plus, ShieldCheck, ShieldOff, Smartphone, Trash2,
+  Ban, Copy, Ellipsis, Fingerprint, KeyRound, LockOpen, LogOut, Pencil, ShieldCheck, ShieldOff, Smartphone, Trash2,
   Download, Hourglass, UserCheck, UserPlus, UserRound, Users,
 } from "lucide-react";
 import { parseAsString, useQueryState } from "nuqs";
@@ -109,12 +109,12 @@ export default function ManageStaffView() {
       </>} />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Staff" icon={<Users />} value={staff.length} sub={`${staff.filter((m) => m.status === "ACTIVE").length} active · ${all.length - staff.length} distributor login${all.length - staff.length === 1 ? "" : "s"}`} />
-        <StatCard label="Suspended" icon={<Ban />} value={all.filter((m) => !m.enabled).length} sub="Cannot sign in until reactivated"
+        <StatCard label="Staff" value={staff.length} sub={`${staff.filter((m) => m.status === "ACTIVE").length} active · ${all.length - staff.length} distributor login${all.length - staff.length === 1 ? "" : "s"}`} />
+        <StatCard label="Suspended" value={all.filter((m) => !m.enabled).length} sub="Cannot sign in until reactivated"
           href="#" onNavigate={() => { setStatus("SUSPENDED"); setType(null); }} />
-        <StatCard label="Without second factor" icon={<ShieldOff />} value={staff.filter((m) => !m.twoFactor).length} sub="Staff signing in with a password only"
+        <StatCard label="Without second factor" value={staff.filter((m) => !m.twoFactor).length} sub="Staff signing in with a password only"
           href="#" onNavigate={() => { setStatus(null); setType("STAFF"); }} />
-        <StatCard label="Signed in now" icon={<MonitorSmartphone />} value={all.filter((m) => m.activeSessions > 0).length}
+        <StatCard label="Signed in now" value={all.filter((m) => m.activeSessions > 0).length}
           sub={`${all.filter((m) => m.locked).length} locked out after failed attempts`} />
       </div>
 

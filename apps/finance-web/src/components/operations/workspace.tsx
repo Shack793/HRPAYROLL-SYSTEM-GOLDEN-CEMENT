@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, cn, relative, Skeleton, StatCard } from "@pms/ui";
-import { Check, ChevronRight, RefreshCw, type LucideIcon } from "lucide-react";
+import { Check, ChevronRight, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
@@ -31,12 +31,11 @@ export function OperationsNav() {
   return <nav className="ops-nav" aria-label="Plant workflow">{pages.map((p, i) => <Link key={p.href} href={p.href} aria-current={pathname === p.href ? "page" : undefined}><span>{String(i + 1).padStart(2, "0")}</span>{p.title}<ChevronRight /></Link>)}</nav>;
 }
 
-export function OperationsMetric({ label, value, icon: Icon, tone = "default", onClick }: {
-  label: string; value: ReactNode; detail?: string; icon: LucideIcon; tone?: "default" | "good" | "warn" | "bad"; onClick?: () => void;
+export function OperationsMetric({ label, value, tone = "default", onClick }: {
+  label: string; value: ReactNode; detail?: string; tone?: "default" | "good" | "warn" | "bad"; onClick?: () => void;
 }) {
-  if (typeof value !== "number") return <Skeleton className="min-h-32 rounded-[18px]" aria-label={`${label} loading`} />;
-  return <StatCard label={label} value={value} icon={<Icon />} className={`ops-stat-${tone}`}
-    href={onClick ? "#vehicle-control" : undefined} onNavigate={onClick ? () => onClick() : undefined} />;
+  if (typeof value !== "number") return <Skeleton className="min-h-28 rounded-xl" aria-label={`${label} loading`} />;
+  return <StatCard label={label} value={value} tone={tone === "default" ? undefined : tone} onClick={onClick} />;
 }
 
 export function OperationsError({ message, retry }: { message?: string; retry: () => void }) {

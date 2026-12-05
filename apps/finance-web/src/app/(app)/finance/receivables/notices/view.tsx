@@ -1,7 +1,7 @@
 "use client";
 
-import { Badge, Button, cn, date, Field, Input, money, NativeSelect, PageHeader, relative, Sheet, Skeleton, Textarea, toast } from "@pms/ui";
-import { ArrowDownLeft, ArrowRight, ArrowUpRight, Building2, Check, CheckCheck, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, Clock3, Copy, FileCheck2, Inbox, Paperclip, Receipt, RefreshCw, Search, ShieldCheck, SlidersHorizontal, Smartphone, X } from "lucide-react";
+import { Badge, Button, cn, date, Field, Input, money, NativeSelect, PageHeader, relative, Sheet, Skeleton, StatCard, StatGrid, Textarea, toast } from "@pms/ui";
+import { ArrowRight, ArrowUpRight, Building2, Check, CheckCheck, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, Copy, FileCheck2, Inbox, Paperclip, Receipt, RefreshCw, Search, ShieldCheck, SlidersHorizontal, Smartphone, X } from "lucide-react";
 import Link from "next/link";
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
@@ -45,12 +45,12 @@ export default function PaymentNotices() {
       actions={<><span className="mr-1 inline-flex items-center gap-1.5 text-xs text-muted"><span className="size-1.5 rounded-full bg-good"/>Updates every 30s</span><Button size="sm" onClick={refresh} disabled={list.isFetching} aria-label="Refresh payments"><RefreshCw className={cn("size-4",list.isFetching && "animate-spin motion-reduce:animate-none")}/>Refresh</Button></>}/>
 
     <section aria-label="Recent payment overview"><div className="mb-2 flex flex-wrap items-center justify-between gap-1"><p className="text-xs font-medium text-muted">Recent activity</p><p className="text-[11px] text-faint">Latest {overview.data?.length ?? "—"} notices · maximum 300</p></div>
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <Metric label="Awaiting verification" value={String(pending.length)} detail="Payments to review" icon={<Clock3/>} tone="warn" loading={!overview.data} onClick={() => void setStatus("NEW")}/>
-        <Metric label="Pending value" value={money(pending.reduce((sum,n) => sum+Number(n.amount),0))} detail="Reported, awaiting verification" icon={<ArrowDownLeft/>} tone="accent" loading={!overview.data} onClick={() => void setStatus("NEW")}/>
-        <Metric label="Verified value" value={money(confirmed.reduce((sum,n) => sum+Number(n.verified_amount ?? n.amount),0))} detail={`${confirmed.length} linked receipts`} icon={<CheckCheck/>} tone="good" loading={!overview.data} onClick={() => void setStatus("CONFIRMED")}/>
-        <Metric label="Needs attention" value={String(followup.length)} detail="Not found or reversed" icon={<CircleAlert/>} tone="bad" loading={!overview.data} onClick={() => void setStatus("ALL")}/>
-      </div>{overview.error ? <p className="mt-2 text-xs text-bad">Recent activity could not be refreshed. <button className="underline" onClick={() => void overview.refetch()}>Retry</button></p> : null}
+      <StatGrid className="gap-3">
+        <StatCard label="Awaiting verification" value={overview.data ? pending.length : null} sub="Payments to review" tone={pending.length ? "warn" : undefined} onClick={() => void setStatus("NEW")} active={status === "NEW"}/>
+        <StatCard label="Pending value" value={overview.data ? pending.reduce((sum,n) => sum+Number(n.amount),0) : null} money sub="Reported, awaiting verification" onClick={() => void setStatus("NEW")}/>
+        <StatCard label="Verified value" value={overview.data ? confirmed.reduce((sum,n) => sum+Number(n.verified_amount ?? n.amount),0) : null} money tone="good" sub={`${confirmed.length} linked receipts`} onClick={() => void setStatus("CONFIRMED")} active={status === "CONFIRMED"}/>
+        <StatCard label="Needs attention" value={overview.data ? followup.length : null} tone={followup.length ? "bad" : undefined} sub="Not found or reversed" onClick={() => void setStatus("NOT_FOUND")} active={status === "NOT_FOUND"}/>
+      </StatGrid>{overview.error ? <p className="mt-2 text-xs text-bad">Recent activity could not be refreshed. <button className="underline" onClick={() => void overview.refetch()}>Retry</button></p> : null}
     </section>
 
     {outcome ? <div role="status" className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-good/25 bg-good-soft p-4"><div className="flex gap-3"><CircleCheck className="mt-0.5 size-5 shrink-0 text-good"/><div><p className="text-sm font-semibold text-ink">{outcome.result.status === "NOT_FOUND" ? "Follow-up sent" : "Payment confirmed"} · {outcome.customer}</p><p className="mt-1 text-xs text-muted">{outcome.result.status === "NOT_FOUND" ? "The distributor has been notified of the reason." : `${outcome.result.receipt_no ?? "Receipt linked"}${outcome.result.order_status === "CONFIRMED" ? " · Order confirmed. Sales can release it for loading." : outcome.result.order_status === "LOADING" ? " · Order is in loading." : " · Payment recorded. Order approval and funding checks still apply."}`}</p></div></div><div className="flex gap-2">{next ? <Button size="sm" onClick={() => {setSelected(next);setOutcome(null);}}>Review next<ArrowRight className="size-3.5"/></Button> : null}<Button size="icon-sm" variant="ghost" aria-label="Dismiss payment result" onClick={() => setOutcome(null)}><X/></Button></div></div> : null}
@@ -81,9 +81,6 @@ export default function PaymentNotices() {
   </div>;
 }
 
-function Metric({label,value,detail,icon,tone,loading,onClick}:{label:string;value:string;detail:string;icon:React.ReactNode;tone:"warn"|"accent"|"good"|"bad";loading:boolean;onClick:()=>void}) {
-  return <button onClick={onClick} className="group min-w-0 rounded-xl border border-border bg-surface p-4 text-left shadow-card transition hover:-translate-y-0.5 hover:border-accent/30 motion-reduce:transform-none"><div className="mb-3 flex items-center justify-between gap-2"><span className="text-xs font-medium text-muted">{label}</span><span className={cn("grid size-7 shrink-0 place-items-center rounded-lg [&_svg]:size-3.5",tone === "warn" ? "bg-warn-soft text-warn" : tone === "good" ? "bg-good-soft text-good" : tone === "bad" ? "bg-bad-soft text-bad" : "bg-accent-soft text-accent-ink")}>{icon}</span></div>{loading ? <Skeleton className="h-8 w-24"/> : <p className="break-words text-lg font-semibold tabular tracking-tight text-ink sm:text-2xl">{value}</p>}<p className="mt-1.5 text-[11px] text-faint">{detail}</p></button>;
-}
 function NoticeStatus({notice:n}:{notice:Notice}) {
   return <Badge tone={n.status === "REVERSED" || n.status === "NOT_FOUND" ? "bad" : n.receipt_id ? "good" : "warn"}>{n.status === "REVERSED" ? "Reversed" : n.status === "NOT_FOUND" ? "Not found" : n.receipt_id ? "Confirmed" : n.status === "CONFIRMED" ? "Receipt needed" : "Awaiting review"}</Badge>;
 }

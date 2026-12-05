@@ -5,7 +5,7 @@ import {
   Badge, Button, type ColumnDef, DataTable, date, Dialog, EmptyState, Field, humanize, Input, money, NativeSelect, PageHeader, Sheet,
   StatCard, StatusBadge, toNumber,
 } from "@pms/ui";
-import { Building, Globe, Pencil, Plus, Truck } from "lucide-react";
+import { Building, Globe, Pencil, Plus } from "lucide-react";
 import { AccessLink as Link } from "@/components/access-link";
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
@@ -49,9 +49,9 @@ export default function SuppliersPage() {
       <PageHeader title="Suppliers"
         actions={can("PAYABLES_EDIT") ? <Button variant="primary" onClick={() => setForm({})}><Plus />New supplier</Button> : null} />
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
-        <StatCard label="Owed to suppliers" icon={<Building />} prefix="GH₵" value={rows.reduce((s, r) => s + toNumber(r.balance), 0)} sub={`${rows.filter((r) => toNumber(r.balance) > 0).length} suppliers with open bills`} />
-        <StatCard label="Overdue" icon={<Building />} prefix="GH₵" value={rows.reduce((s, r) => s + toNumber(r.overdue), 0)} sub="Past the agreed terms" />
-        <StatCard label="Foreign currency" icon={<Globe />} value={rows.filter((r) => r.currency !== "GHS").length} sub="suppliers billed in USD or EUR" />
+        <StatCard label="Owed to suppliers" money value={rows.reduce((s, r) => s + toNumber(r.balance), 0)} sub={`${rows.filter((r) => toNumber(r.balance) > 0).length} suppliers with open bills`} />
+        <StatCard label="Overdue" money value={rows.reduce((s, r) => s + toNumber(r.overdue), 0)} sub="Past the agreed terms" />
+        <StatCard label="Foreign currency" value={rows.filter((r) => r.currency !== "GHS").length} sub="suppliers billed in USD or EUR" />
       </div>
       <Toolbar><SearchBox value={q} onChange={(v) => setQ(v || null)} placeholder="Name, code or TIN" /></Toolbar>
       <DataTable columns={columns} data={rows} loading={list.isLoading} onRowClick={(s) => setOpen(s.id)} getRowId={(s) => s.id}

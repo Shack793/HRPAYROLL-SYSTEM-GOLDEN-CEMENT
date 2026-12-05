@@ -114,6 +114,47 @@ public class PortalService {
         return out;
     }
 
+    /**
+     * The distributor's own account at a glance: what they owe by age, twelve months of billing and payments,
+     * how quickly they usually pay, and their latest invoices and payments. Internal notes and holds stay out.
+     */
+    public Map<String, Object> overview(UUID customerId) {
+        LocalDate today = clock.today();
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("ageing", jdbc.sql("""
+                SELECT coalesce(sum(b) FILTER (WHERE d <= 0), 0) AS current, coalesce(sum(b) FILTER (WHERE d BETWEEN 1 AND 30), 0) AS d1_30,
+                       coalesce(sum(b) FILTER (WHERE d BETWEEN 31 AND 60), 0) AS d31_60, coalesce(sum(b) FILTER (WHERE d > 60), 0) AS d61_plus,
+                       coalesce(max(d), 0) AS oldest_days
+                FROM (SELECT total - paid_total - credited_total - written_off_total AS b, CAST(:today AS date) - due_date AS d
+                      FROM billing.invoices WHERE customer_id = :c AND status IN ('ISSUED','PART_PAID')) x
+                """).param("c", customerId).param("today", today).query().singleRow());
+        out.put("monthly", jdbc.sql("""
+                WITH m AS (SELECT to_char(d, 'YYYY-MM') AS month FROM generate_series(date_trunc('month', CAST(:today AS date)) - interval '11 months',
+                                  date_trunc('month', CAST(:today AS date)), interval '1 month') d),
+                     b AS (SELECT to_char(invoice_date, 'YYYY-MM') AS month, sum(total) AS billed, sum(
+                              (SELECT coalesce(sum(l.tonnes), 0) FROM billing.invoice_lines l WHERE l.invoice_id = i.id)) AS tonnes
+                           FROM billing.invoices i WHERE customer_id = :c AND kind = 'INVOICE' AND status NOT IN ('DRAFT','DISCARDED','VOID') GROUP BY 1),
+                     p AS (SELECT to_char((received_at AT TIME ZONE 'Africa/Accra')::date, 'YYYY-MM') AS month, sum(settled_amount) AS paid
+                           FROM receivables.receipts WHERE customer_id = :c AND status = 'POSTED' GROUP BY 1)
+                SELECT m.month, coalesce(b.billed, 0) AS billed, coalesce(p.paid, 0) AS paid, coalesce(b.tonnes, 0) AS tonnes
+                FROM m LEFT JOIN b ON b.month = m.month LEFT JOIN p ON p.month = m.month ORDER BY m.month
+                """).param("c", customerId).param("today", today).query().listOfRows());
+        out.put("averageDaysToPay", jdbc.sql("""
+                SELECT round(sum(a.amount * ((r.received_at AT TIME ZONE 'Africa/Accra')::date - i.invoice_date)) / nullif(sum(a.amount), 0), 1)
+                FROM receivables.allocations a JOIN receivables.receipts r ON r.id = a.receipt_id JOIN billing.invoices i ON i.id = a.invoice_id
+                WHERE a.customer_id = :c AND a.kind = 'RECEIPT' AND a.reversed_at IS NULL AND r.received_at > now() - interval '365 days'
+                """).param("c", customerId).query(BigDecimal.class).optional().orElse(null));
+        out.put("timeline", jdbc.sql("""
+                (SELECT 'INVOICE' AS type, issued_at AS at, invoice_no AS ref, total AS amount, status AS detail, id
+                 FROM billing.invoices WHERE customer_id = :c AND issued_at IS NOT NULL AND invoice_no IS NOT NULL ORDER BY issued_at DESC LIMIT 15)
+                UNION ALL
+                (SELECT 'RECEIPT', received_at, receipt_no, settled_amount, replace(lower(method), '_', ' '), id
+                 FROM receivables.receipts WHERE customer_id = :c AND status IN ('POSTED','REVERSED') ORDER BY created_at DESC, id DESC LIMIT 15)
+                ORDER BY at DESC LIMIT 20
+                """).param("c", customerId).query().listOfRows());
+        return out;
+    }
+
     public List<Map<String, Object>> invoices(UUID customerId, String status) {
         return jdbc.sql("""
                 SELECT id, invoice_no, kind, invoice_date, due_date, valid_until, total, paid_total + credited_total + written_off_total AS settled,
@@ -225,6 +266,11 @@ public class PortalService {
         @GetMapping("/api/v1/portal/summary")
         public Map<String, Object> summary() {
             return s.summary(me());
+        }
+
+        @GetMapping("/api/v1/portal/overview")
+        public Map<String, Object> overview() {
+            return s.overview(me());
         }
 
         @GetMapping("/api/v1/portal/invoices")

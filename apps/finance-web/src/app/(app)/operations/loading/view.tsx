@@ -1,10 +1,10 @@
 "use client";
 
-import { Button, Card, cn, Field, Input, PageHeader, relative, Skeleton, toNumber, StatCard } from "@pms/ui";
-import { Info, PackageCheck, Truck } from "lucide-react";
+import { Card, cn, Field, Input, PageHeader, relative, Skeleton, toNumber, StatCard } from "@pms/ui";
+import { Info, Truck } from "lucide-react";
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
-import { ConfirmDialog, OpsBadge, Tile } from "@/components/operations/bits";
+import { ConfirmDialog, OpsBadge } from "@/components/operations/bits";
 import { OperationsNav, OperationsError, RefreshStatus } from "@/components/operations/workspace";
 import { today } from "@/components/toolbar";
 import { api, useAction, useApi } from "@/lib/api";
@@ -39,10 +39,10 @@ export default function LoadingBay() {
         </p>
       ) : null}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Loading now" icon={<PackageCheck />} value={b ? count("WEIGHED_IN") + count("LOADED") : 0} />
-        <StatCard label="Still to come" icon={<Truck />} value={b ? count("ISSUED") : 0} />
-        <StatCard label="Held" icon={<Info />} value={b ? count("HELD") : 0} upIsGood={false} />
-        <StatCard label="Gone" icon={<PackageCheck />} value={b ? count("DISPATCHED") : 0} />
+        <StatCard label="Loading now" value={b ? count("WEIGHED_IN") + count("LOADED") : 0} />
+        <StatCard label="Still to come" value={b ? count("ISSUED") : 0} />
+        <StatCard label="Held" value={b ? count("HELD") : 0} upIsGood={false} />
+        <StatCard label="Gone" value={b ? count("DISPATCHED") : 0} />
       </div>
       {!b ? <div className="grid gap-4 lg:grid-cols-3"><Skeleton className="h-72" /><Skeleton className="h-72" /><Skeleton className="h-72" /></div> : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[repeat(auto-fit,minmax(250px,1fr))]">

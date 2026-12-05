@@ -52,6 +52,19 @@ class PortalWebTest {
     }
 
     @Test
+    void aCustomerSeesTwelveMonthsAndTheirAgeing() throws Exception {
+        CustomerView c = newCustomer();
+        mvc.perform(get("/api/v1/portal/overview").with(customerUser(c)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.monthly.length()").value(12))
+                .andExpect(jsonPath("$.monthly[0].billed").exists())
+                .andExpect(jsonPath("$.monthly[0].paid").exists())
+                .andExpect(jsonPath("$.ageing.current").exists())
+                .andExpect(jsonPath("$.ageing.oldest_days").value(0))
+                .andExpect(jsonPath("$.timeline.length()").value(0));
+    }
+
+    @Test
     void anotherCustomersDocumentIsNotFound() throws Exception {
         CustomerView c = newCustomer();
         mvc.perform(get("/api/v1/portal/documents/" + Ids.newId()).with(customerUser(c)))

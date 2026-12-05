@@ -3,17 +3,17 @@ import { Can } from "@/components/can";
 
 import type { CustomerView } from "@pms/api-client";
 import {
-  Badge, Button, Card, CardHeader, compactMoney, date, dateTime, Dialog, Field, humanize, Input, Menu, Meter, money, relative, SegmentedBar,
-  Skeleton, StatusBadge, Textarea, toNumber, tonnes,
+  Badge, Button, Card, CardHeader, compactMoney, date, Dialog, Field, humanize, Input, Menu, money, relative,
+  Skeleton, StatCard, StatGrid, StatusBadge, Textarea, toNumber, tonnes,
   Pagination, usePaged,
 } from "@pms/ui";
 import {
-  Ban, Banknote, ChevronLeft, Copy, Ellipsis, FileDown, FileText, Link2, Pencil, Plus, Receipt, ShieldCheck, Trash2, TrendingUp, Undo2, UserPlus,
+  Ban, Banknote, Copy, Ellipsis, FileDown, FileText, Link2, Pencil, Plus, Receipt, ShieldCheck, Trash2, TrendingUp, Undo2, UserPlus,
 } from "lucide-react";
-import { AccessLink as Link } from "@/components/access-link";
 import { useParams, useRouter } from "next/navigation";
 import * as React from "react";
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { AccessLink as Link } from "@/components/access-link";
+import { AccountHeader, ActivityList, type ActivityItem, Breakdown, FilterNote, MonthlyChart, monthName, SPLIT } from "@/components/account/parts";
 import { CustomerForm } from "@/components/customer-form";
 import { InvoiceSheet } from "@/components/invoice-sheet";
 import { MoneyInput } from "@/components/toolbar";
@@ -32,6 +32,15 @@ type Overview = {
 type Contact = { id: string; name: string; role: string | null; email: string | null; phone: string | null; receivesStatements: boolean };
 type PortalLink = { id: string; sent_to: string | null; created_name: string; created_at: string; expires_at: string; revoked_at: string | null; last_opened_at: string | null; open_count: number };
 
+/** Which open invoices a card, an ageing row or a month shows. */
+const AGE: Record<string, { label: string; test: (days: number) => boolean }> = {
+  overdue: { label: "overdue", test: (d) => d > 0 },
+  current: { label: "not yet due", test: (d) => d <= 0 },
+  d1_30: { label: "1–30 days late", test: (d) => d >= 1 && d <= 30 },
+  d31_60: { label: "31–60 days late", test: (d) => d >= 31 && d <= 60 },
+  d60: { label: "over 60 days late", test: (d) => d > 60 },
+};
+
 export default function CustomerPage() {
   const { id } = useParams<{ id: string }>();
   const can = useCan();
@@ -40,75 +49,79 @@ export default function CustomerPage() {
   const view = useApi<CustomerView>(`/api/v1/customers/${id}`);
   const [dialog, setDialog] = React.useState<null | "edit" | "limit" | "link" | "contact" | "hold">(null);
   const [invoice, setInvoice] = React.useState<string | null>(null);
-  const openInvoices = usePaged(data?.openInvoices, 10);
+  const [age, setAge] = React.useState<string | null>(null);
+  const [month, setMonth] = React.useState<string | null>(null);
+  const shown = React.useMemo(() => (data?.openInvoices ?? []).filter((i) =>
+    (!age || AGE[age].test(i.days_overdue)) && (!month || i.invoice_date.slice(0, 7) === month)), [data?.openInvoices, age, month]);
+  const openInvoices = usePaged(shown, 10);
+  const table = React.useRef<HTMLDivElement>(null);
+  const focus = () => requestAnimationFrame(() => table.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
 
   if (isLoading || !data) return <div className="grid gap-4"><Skeleton className="h-16 w-1/2" /><Skeleton className="h-32" /><Skeleton className="h-72" /></div>;
   const c = data.customer;
   const b = data.balances;
   const account = c.account_type === "ACCOUNT";
+  const overdue = toNumber(b.overdue);
   const ageing = [
-    { label: "Current", value: toNumber(b.current), color: "var(--accent)" },
-    { label: "1–30 days", value: toNumber(b.d1_30), color: "var(--age-1)" },
-    { label: "31–60 days", value: toNumber(b.d31_60), color: "var(--age-2)" },
-    { label: "Over 60", value: toNumber(b.d61_90) + toNumber(b.d90_plus), color: "var(--age-3)" },
+    { key: "current", label: "Current", value: toNumber(b.current), color: "var(--accent)" },
+    { key: "d1_30", label: "1–30 days", value: toNumber(b.d1_30), color: "var(--age-1)" },
+    { key: "d31_60", label: "31–60 days", value: toNumber(b.d31_60), color: "var(--age-2)" },
+    { key: "d60", label: "Over 60", value: toNumber(b.d61_90) + toNumber(b.d90_plus), color: "var(--age-3)" },
   ];
+  const pickAge = (k: string | null) => { setAge(k); if (k) focus(); };
+  const activity: ActivityItem[] = data.timeline.map((t, i) => ({
+    key: `${t.type}-${t.id}-${i}`, at: t.at, icon: ICON[t.type] ?? <FileText />,
+    tone: t.type === "RECEIPT" ? "good" : t.type === "INVOICE" ? "accent" : t.type === "HOLD" ? "warn" : "violet",
+    title: <><span className="font-mono text-[12px]">{t.ref}</span> <span className="text-muted">{humanize(t.detail)}</span></>,
+    amount: t.amount ? money(t.amount) : null,
+    onClick: t.type === "INVOICE" ? () => setInvoice(t.id) : undefined,
+  }));
 
   return (
     <div className="grid gap-6">
-      <div>
-        <Link href="/finance/customers" className="mb-3 inline-flex items-center gap-1 text-[13px] text-muted hover:text-fg"><ChevronLeft className="size-4" />Distributor accounts</Link>
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div className="min-w-0">
-            <p className="mb-1 font-mono text-[12px] text-faint">{c.code}{c.tin ? ` · TIN ${c.tin}` : ""}</p>
-            <h1 className="flex flex-wrap items-center gap-2.5 text-[26px] font-semibold leading-tight">
-              {c.name}
-              <Badge tone={account ? "accent" : "violet"} dot={false}>{account ? `On credit · ${c.terms_days} days` : humanize(c.account_type)}</Badge>
-              <StatusBadge status={c.status} />
-              {data.holds.length ? <Badge tone="warn">On credit hold</Badge> : null}
-            </h1>
-            <p className="mt-1 text-[13.5px] text-muted">{humanize(String(c.segment))} · {c.region ?? "—"} · billed {humanize(String(c.billing_policy)).toLowerCase()}</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {can("RECEIPTS_RECORD") ? <Button onClick={() => router.push(`/finance/receivables/receipts?new=1&customer=${id}`)}><Receipt />Record receipt</Button> : null}
-            <Button onClick={() => download(`/api/v1/receivables/customers/${id}/statement.pdf`)}><FileDown />Statement</Button>
-            <Menu trigger={<Button size="icon" aria-label="More"><Ellipsis /></Button>} items={[
-              ...(can("CUSTOMERS_EDIT") ? [{ label: "Edit details", icon: <Pencil />, onSelect: () => setDialog("edit") }] : []),
-              ...(account && can("CREDIT_LIMITS_EDIT") ? [{ label: "Change credit limit", icon: <TrendingUp />, onSelect: () => setDialog("limit") }] : []),
-              ...(can("CREDIT_CONTROL") && !data.holds.length ? [{ label: "Place on credit hold", icon: <Ban />, onSelect: () => setDialog("hold") }] : []),
-              ...(can("CUSTOMERS_EDIT") ? ["separator" as const, { label: "Send account link", icon: <Link2 />, onSelect: () => setDialog("link") }, { label: "Add contact", icon: <UserPlus />, onSelect: () => setDialog("contact") }] : []),
-            ]} />
-          </div>
-        </div>
-      </div>
+      <AccountHeader back={{ href: "/finance/customers", label: "Distributor accounts" }} code={`${c.code}${c.tin ? ` · TIN ${c.tin}` : ""}`} title={c.name}
+        badges={<>
+          <Badge tone={account ? "accent" : "violet"} dot={false}>{account ? `On credit · ${c.terms_days} days` : humanize(c.account_type)}</Badge>
+          <StatusBadge status={c.status} />
+          {data.holds.length ? <Badge tone="warn">On credit hold</Badge> : null}
+        </>}
+        subtitle={`${humanize(String(c.segment))} · ${c.region ?? "—"} · billed ${humanize(String(c.billing_policy)).toLowerCase()}`}>
+        {can("RECEIPTS_RECORD") ? <Button onClick={() => router.push(`/finance/receivables/receipts?new=1&customer=${id}`)}><Receipt />Record receipt</Button> : null}
+        <Button onClick={() => download(`/api/v1/receivables/customers/${id}/statement.pdf`)}><FileDown />Statement</Button>
+        <Menu trigger={<Button size="icon" aria-label="More"><Ellipsis /></Button>} items={[
+          ...(can("CUSTOMERS_EDIT") ? [{ label: "Edit details", icon: <Pencil />, onSelect: () => setDialog("edit") }] : []),
+          ...(account && can("CREDIT_LIMITS_EDIT") ? [{ label: "Change credit limit", icon: <TrendingUp />, onSelect: () => setDialog("limit") }] : []),
+          ...(can("CREDIT_CONTROL") && !data.holds.length ? [{ label: "Place on credit hold", icon: <Ban />, onSelect: () => setDialog("hold") }] : []),
+          ...(can("CUSTOMERS_EDIT") ? ["separator" as const, { label: "Send account link", icon: <Link2 />, onSelect: () => setDialog("link") }, { label: "Add contact", icon: <UserPlus />, onSelect: () => setDialog("contact") }] : []),
+        ]} />
+      </AccountHeader>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Figure label={account ? "Owes" : "Wallet balance"} value={money(account ? b.owed : b.credit)}
-          sub={account ? (toNumber(b.overdue) > 0 ? <span className="text-bad">{money(b.overdue)} overdue · oldest {b.oldest_days} day{Number(b.oldest_days) === 1 ? "" : "s"}</span> : `${b.open_invoices} open invoices, none overdue`) : "Available to load against"} />
+      <StatGrid>
+        <StatCard label={account ? "Owes" : "Wallet balance"} value={toNumber(account ? b.owed : b.credit)} money
+          onClick={account && overdue > 0 ? () => pickAge(age === "overdue" ? null : "overdue") : undefined} active={age === "overdue"}
+          sub={account ? (overdue > 0 ? <span className="text-bad">{money(b.overdue)} overdue · oldest {b.oldest_days} day{Number(b.oldest_days) === 1 ? "" : "s"}</span> : `${b.open_invoices} open invoices, none overdue`) : "Available to load against"} />
         {account ? (
-          <Figure label="Credit available" value={money(b.available)} tone={toNumber(b.available) < 0 ? "bad" : undefined}
-            sub={<div className="grid gap-1"><Meter value={b.utilisation == null ? null : toNumber(b.utilisation)} showLabel /><span>limit {money(String(c.credit_limit))} · includes {compactMoney(b.unbilled)} unbilled</span></div>} />
-        ) : <Figure label="Reserved for loads" value={money(b.reserved)} sub="Held for trucks being loaded" />}
-        <Figure label="Pays in" value={data.averageDaysToPay ? `${toNumber(data.averageDaysToPay).toFixed(0)} days` : "—"} sub="Average, invoice to payment, last 12 months" />
-        <Figure label="Credit on account" value={money(b.credit)} tone={toNumber(b.credit) > 0 ? "violet" : undefined}
-          sub={toNumber(b.credit) > 0 && account ? <Link href={`/finance/receivables/allocation?customer=${id}`} className="text-accent hover:underline">Apply it to invoices</Link> : "Unapplied payments and deposits"} />
-      </div>
+          <StatCard label="Credit available" value={toNumber(b.available)} money tone={toNumber(b.available) < 0 ? "bad" : undefined}
+            meter={b.utilisation == null ? null : toNumber(b.utilisation)}
+            sub={`limit ${money(String(c.credit_limit))} · includes ${compactMoney(b.unbilled)} unbilled`} />
+        ) : <StatCard label="Reserved for loads" value={toNumber(b.reserved)} money sub="Held for trucks being loaded" />}
+        <StatCard label="Pays in" value={data.averageDaysToPay ? Math.round(toNumber(data.averageDaysToPay)) : null} suffix="days" sub="Average, invoice to payment, last 12 months" />
+        <StatCard label="Credit on account" value={toNumber(b.credit)} money tone={toNumber(b.credit) > 0 ? "violet" : undefined}
+          href={toNumber(b.credit) > 0 && account ? `/finance/receivables/allocation?customer=${id}` : undefined} onNavigate={(h) => router.push(h)}
+          sub={toNumber(b.credit) > 0 && account ? <span className="text-accent">Apply it to invoices</span> : "Unapplied payments and deposits"} />
+      </StatGrid>
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+      <div className={SPLIT}>
         <Card>
-          <CardHeader title="Twelve months" />
-          <div className="h-[250px] px-3 pb-4"><Monthly data={data.monthly} /></div>
+          <CardHeader title="Twelve months" description="Billed and paid each month. Click a month to see its open invoices." />
+          <MonthlyChart rows={data.monthly.map((m) => ({ month: m.month, billed: toNumber(m.billed), paid: toNumber(m.paid), tonnes: toNumber(m.tonnes) }))}
+            series={[{ key: "billed", label: "Billed", color: "var(--chart-1)" }, { key: "paid", label: "Paid", color: "var(--chart-2)" }]}
+            format={(v) => money(v)} axisFormat={(v) => compactMoney(v, false)} extra={[{ key: "tonnes", label: "Tonnes", format: (v) => tonnes(v) }]}
+            onMonth={(m) => { setMonth(month === m ? null : m); focus(); }} picked={month} />
         </Card>
         <Card>
-          <CardHeader title="Ageing" />
-          <div className="grid gap-4 px-5 pb-5">
-            <SegmentedBar parts={ageing} height={10} />
-            {ageing.map((a) => (
-              <div key={a.label} className="flex items-center gap-3 text-[13.5px]">
-                <span className="size-2.5 rounded-[3px]" style={{ background: a.color }} />
-                <span className="flex-1 text-muted">{a.label}</span>
-                <span className="font-semibold tabular text-ink">{money(a.value)}</span>
-              </div>
-            ))}
+          <CardHeader title="Ageing" description="What is owed, by how late it is" />
+          <Breakdown parts={ageing} format={(v) => money(v)} onPick={pickAge} picked={age}>
             {data.holds.map((h) => (
               <div key={h.id} className="rounded-lg border border-warn/30 bg-warn-soft px-3 py-2.5 text-[13px]">
                 <p className="font-semibold text-warn">On hold: {humanize(h.reason)}</p>
@@ -116,13 +129,18 @@ export default function CustomerPage() {
                 <p className="text-[12px] text-muted">{h.placed_name} · {relative(h.placed_at)} · <Link href="/finance/credit" className="text-accent hover:underline">Credit desk</Link></p>
               </div>
             ))}
-          </div>
+          </Breakdown>
         </Card>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <Card>
+      <div className={SPLIT}>
+        <div ref={table} className="min-w-0 scroll-mt-20"><Card>
           <CardHeader title="Open invoices" actions={<Link href={`/finance/billing/invoices?q=${c.code}`} className="text-[12.5px] font-medium text-accent hover:underline">All invoices</Link>} />
+          {age || month ? (
+            <FilterNote onClear={() => { setAge(null); setMonth(null); }}>
+              {shown.length} invoice{shown.length === 1 ? "" : "s"}{age ? ` ${AGE[age].label}` : ""}{month ? ` from ${monthName(month, true)}` : ""} · {money(shown.reduce((s, i) => s + toNumber(i.balance), 0))}
+            </FilterNote>
+          ) : null}
           <div className="overflow-x-auto px-2 pb-2">
             <table className="w-full text-[13px]">
               <thead><tr className="text-left text-[11.5px] font-semibold uppercase tracking-[0.06em] text-faint">
@@ -139,14 +157,14 @@ export default function CustomerPage() {
                     <td className="px-3 py-2 text-right font-semibold tabular">{money(i.balance)}</td>
                   </tr>
                 ))}
-                {!data.openInvoices.length ? <tr><td colSpan={6} className="px-3 py-8 text-center text-muted">Nothing owed.</td></tr> : null}
+                {!shown.length ? <tr><td colSpan={6} className="px-3 py-8 text-center text-muted">{data.openInvoices.length ? "No open invoice matches." : "Nothing owed."}</td></tr> : null}
               </tbody>
             </table>
             <Pagination {...openInvoices.pager} />
           </div>
-        </Card>
+        </Card></div>
         <div className="grid h-fit gap-4">
-          <Activity items={data.timeline} onInvoice={setInvoice} />
+          <ActivityList items={activity} />
           <Contacts id={id} />
           {can("CUSTOMERS_EDIT") ? <PortalLinks id={id} onNew={() => setDialog("link")} /> : null}
         </div>
@@ -162,62 +180,7 @@ export default function CustomerPage() {
   );
 }
 
-function Figure({ label, value, sub, tone }: { label: string; value: string; sub?: React.ReactNode; tone?: "bad" | "violet" }) {
-  return (
-    <div className="grid gap-1.5 rounded-xl border border-border bg-surface p-4 shadow-card">
-      <p className="text-[13px] font-medium text-muted">{label}</p>
-      <p className={`text-[24px] font-semibold leading-none tracking-[-0.02em] tabular ${tone === "bad" ? "text-bad" : tone === "violet" ? "text-violet" : "text-ink"}`}>{value}</p>
-      {sub ? <div className="text-[12.5px] text-muted">{sub}</div> : null}
-    </div>
-  );
-}
-
-function Monthly({ data }: { data: Overview["monthly"] }) {
-  const rows = data.map((m) => ({ m: new Date(`${m.month}-15T12:00:00Z`).toLocaleDateString("en-GB", { month: "short" }), billed: toNumber(m.billed), paid: toNumber(m.paid), t: toNumber(m.tonnes) }));
-  return (
-    <ResponsiveContainer width="100%" height="100%">
-      <BarChart data={rows} barGap={2} margin={{ top: 8, right: 8, left: 4, bottom: 0 }}>
-        <CartesianGrid vertical={false} stroke="var(--border)" />
-        <XAxis dataKey="m" tickLine={false} axisLine={false} tick={{ fill: "var(--faint)", fontSize: 11 }} />
-        <YAxis tickLine={false} axisLine={false} width={52} tick={{ fill: "var(--faint)", fontSize: 11 }} tickFormatter={(v: number) => compactMoney(v, false)} />
-        <Tooltip cursor={{ fill: "var(--surface-3)", opacity: 0.6 }} content={({ active, payload, label }) => active && payload?.length ? (
-          <div className="rounded-lg border border-border bg-surface px-3 py-2 text-[12px] shadow-pop">
-            <p className="mb-1 font-semibold text-ink">{label}</p>
-            <p className="tabular text-muted">Billed <span className="font-medium text-fg">{money(payload[0]?.payload.billed)}</span></p>
-            <p className="tabular text-muted">Paid <span className="font-medium text-fg">{money(payload[0]?.payload.paid)}</span></p>
-            <p className="tabular text-muted">Tonnes <span className="font-medium text-fg">{tonnes(payload[0]?.payload.t)}</span></p>
-          </div>
-        ) : null} />
-        <Bar dataKey="billed" fill="var(--chart-1)" radius={[4, 4, 0, 0]} maxBarSize={18} />
-        <Bar dataKey="paid" fill="var(--chart-2)" radius={[4, 4, 0, 0]} maxBarSize={18} />
-      </BarChart>
-    </ResponsiveContainer>
-  );
-}
-
 const ICON: Record<string, React.ReactNode> = { INVOICE: <FileText />, RECEIPT: <Banknote />, CREDIT_NOTE: <Undo2 />, HOLD: <Ban /> };
-
-function Activity({ items, onInvoice }: { items: Overview["timeline"]; onInvoice: (id: string) => void }) {
-  return (
-    <Card>
-      <CardHeader title="Recent activity" />
-      <ol className="grid max-h-[340px] overflow-y-auto px-3 pb-3 scrollbar-thin">
-        {items.slice(0, 20).map((t, i) => (
-          <li key={i}>
-            <button type="button" onClick={() => t.type === "INVOICE" && onInvoice(t.id)} className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-surface-2">
-              <span className={`grid size-7 shrink-0 place-items-center rounded-lg [&_svg]:size-3.5 ${t.type === "RECEIPT" ? "bg-good-soft text-good" : t.type === "INVOICE" ? "bg-accent-soft text-accent-ink" : "bg-violet-soft text-violet"}`}>{ICON[t.type] ?? <FileText />}</span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[13px] text-fg"><span className="font-mono text-[12px]">{t.ref}</span> <span className="text-muted">{humanize(t.detail)}</span></span>
-                <span className="block text-[11.5px] text-faint">{dateTime(t.at)}</span>
-              </span>
-              {t.amount ? <span className="text-[13px] font-medium tabular">{money(t.amount)}</span> : null}
-            </button>
-          </li>
-        ))}
-      </ol>
-    </Card>
-  );
-}
 
 function Contacts({ id }: { id: string }) {
   const can = useCan();

@@ -5,7 +5,7 @@ import {
   Badge, Button, type ColumnDef, compactMoney, DataTable, date, EmptyState, humanize, money, PageHeader, relative, Segmented, StatCard,
   StatusBadge, tonnes, toNumber,
 } from "@pms/ui";
-import { Clock, ListChecks, Truck, TriangleExclamationPoint, Users } from "lucide-react";
+import { ListChecks, Truck } from "lucide-react";
 import { AccessLink as Link } from "@/components/access-link";
 import { parseAsBoolean, parseAsInteger, parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
@@ -53,11 +53,11 @@ export default function UnbilledPage() {
         actions={can("BILLING_RUN") ? <Button variant="primary" asChild><Link href="/finance/billing/runs?new=1"><ListChecks />Start billing run</Link></Button> : null} />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Waiting to be billed" icon={<Truck />} prefix="GH₵" value={toNumber(s?.unbilled_value)} sub={s ? `${s.unbilled} deliveries · ${tonnes(s.unbilled_tonnes)}` : " "} />
-        <StatCard label="Distributors" icon={<Users />} value={s?.customers ?? 0} sub="with deliveries to bill" />
-        <StatCard label="Oldest delivery" icon={<Clock />} value={s?.oldest ? Math.max(0, Math.floor((Date.now() - new Date(s.oldest).getTime()) / 86_400_000)) : 0} suffix="days"
+        <StatCard label="Waiting to be billed" money value={toNumber(s?.unbilled_value)} sub={s ? `${s.unbilled} deliveries · ${tonnes(s.unbilled_tonnes)}` : " "} />
+        <StatCard label="Distributors" value={s?.customers ?? 0} sub="with deliveries to bill" />
+        <StatCard label="Oldest delivery" value={s?.oldest ? Math.max(0, Math.floor((Date.now() - new Date(s.oldest).getTime()) / 86_400_000)) : 0} suffix="days"
           sub={s?.oldest ? `since ${date(s.oldest)}` : "Nothing waiting"} />
-        <StatCard label="Price problems" icon={<TriangleExclamationPoint />} value={s?.price_errors ?? 0}
+        <StatCard label="Price problems" value={s?.price_errors ?? 0}
           sub={s?.price_errors ? <span className="text-bad">No price in force; fix in Prices and tax</span> : "Every delivery has a price"}
           href="#" onNavigate={() => { setProblems(true); setPage(0); }} />
       </div>
