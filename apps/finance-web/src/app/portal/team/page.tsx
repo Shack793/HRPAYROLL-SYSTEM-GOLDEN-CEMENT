@@ -99,7 +99,6 @@ function RetailersPage({ team, loading, error, refresh, refreshing }: { team?: T
   return (
     <div className={cn("min-w-0", chosen.length && "pb-44 md:pb-24")}>
       <PageHeader eyebrow="Your business" title="Your retailers"
-        description="The shops and builders who order cement through your account. Every order of theirs waits for your approval before Golden Cement sees it, and you can cap how much they order a month. They never see your balance, invoices or payments."
         actions={
           <>
             <Button asChild><Link href="/portal/team/orders"><ClipboardList />Retailer orders</Link></Button>
