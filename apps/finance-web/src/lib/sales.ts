@@ -63,6 +63,20 @@ export type Decision = { order: OrderView; repriced: boolean; message: string | 
 export type CatalogItem = {
   sku: string; name: string; category: "CEMENT_BAGGED" | "CEMENT_BULK"; uom: string; kgPerUnit: string | null; unitPrice: string;
   taxCode: string; taxRate: string; perTruck: string; priceList: string | null;
+  /** Null when the store doesn't track the product. Staff also get the free quantity; distributors only the level. */
+  stock?: StockLevel | null; freeQuantity?: string | null; freeTonnes?: string | null;
+};
+export type StockLevel = "IN_STOCK" | "LIMITED" | "OUT";
+/** Finished cement per product: in the store, held by approved orders, free to promise (free is below zero when oversold). */
+export type StockPosition = {
+  sku: string; name: string; uom: string; kgPerUnit: string | null; onHand: string; held: string; free: string;
+  onHandTonnes: string; heldTonnes: string; freeTonnes: string; reorderLevel: string | null; level: StockLevel;
+};
+export type StockHold = { orderId: string; orderNo: string; customerName: string; status: string; scheduledDate: string | null; quantity: string; tonnes: string };
+export const STOCK_LEVEL: Record<StockLevel, { label: string; tone: string }> = {
+  IN_STOCK: { label: "In stock", tone: "text-emerald-700 bg-emerald-50 border-emerald-200" },
+  LIMITED: { label: "Limited stock", tone: "text-amber-800 bg-amber-50 border-amber-200" },
+  OUT: { label: "Out of stock", tone: "text-red-700 bg-red-50 border-red-200" },
 };
 export type PricedLine = { sku: string; description: string; quantity: string; uom: string; unitPrice: string; net: string; taxCode: string; tax: string; tonnes: string; perTruck: string | null; kind: string };
 export type Priced = { lines: PricedLine[]; net: string; tax: string; total: string; tonnes: string; trucks: number };

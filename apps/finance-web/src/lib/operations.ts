@@ -39,6 +39,8 @@ export type StockLine = { code: string; name: string; uom: Uom; quantity: string
 export type InventorySummary = {
   items: Item[]; belowReorder: string[]; unrecordedOutput: string[]; pendingAdjustments: number; pendingCounts: number;
   receivedToday: StockLine[]; dispatchedToday: StockLine[];
+  /** Finished cement against sales: what approved orders hold and what is free (below zero when oversold). */
+  finishedGoods?: { sku: string; held: string; free: string; heldTonnes: string; freeTonnes: string; level: "IN_STOCK" | "LIMITED" | "OUT" }[];
 };
 
 /* ------------------------------------------------------------------ weighbridge */

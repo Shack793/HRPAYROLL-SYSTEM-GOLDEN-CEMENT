@@ -326,6 +326,13 @@ public class OrderReads {
                 out.add(new Check("price", "ok", "Prices held until " + DAY.format(o.priceValidUntil()) + "."));
             }
         }
+        // Cement free in the store for each product; short is a warning the manager answers with a reason.
+        for (Sales.StockLine l : orders.stockLines(o.id())) {
+            if (l.stock() != null) {
+                out.add(new Check("stock", l.isShort() ? "warn" : "ok", OrderService.stockText(l)
+                        + (l.isShort() ? " Approving needs a reason; production sees the shortfall." : "")));
+            }
+        }
         return out;
     }
 
