@@ -56,7 +56,8 @@ test("a retailer lands on their own home and never reaches the account's money",
   await owner.close();
   const page = await browser.newPage();
   await retailerSignIn(page);
-  await expect(page.locator(".overview-hero")).toContainText("Your orders");
+  await expect(page.locator(".overview-hero h1, .overview-hero h2").first()).toHaveText(/^Good (morning|afternoon|evening), Efua$/);
+  await expect(page.locator(".overview-hero")).not.toContainText("ordering through");
   const nav = page.getByRole("navigation").first();
   await expect(page.getByRole("link", { name: "My orders" }).first()).toBeVisible();
   await expect(nav.getByRole("link", { name: "Retailers" })).toHaveCount(0);
