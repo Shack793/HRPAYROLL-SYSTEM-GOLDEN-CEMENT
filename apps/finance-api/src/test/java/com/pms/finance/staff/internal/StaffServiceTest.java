@@ -62,6 +62,17 @@ class StaffServiceTest {
     }
 
     @Test
+    void everyRoleIsListedWithItsOwnNameAndDescription() {
+        // The staff form builds its role choices from this list; one role without text once emptied it.
+        List<StaffService.RoleInfo> roles = staff.roles();
+        assertThat(roles).extracting(StaffService.RoleInfo::name).containsExactlyElementsOf(Roles.ALL);
+        assertThat(roles).allSatisfy(role -> {
+            assertThat(role.label()).as(role.name()).isNotBlank().isNotEqualTo(role.name());
+            assertThat(role.description()).as(role.name()).isNotBlank();
+        });
+    }
+
+    @Test
     void privilegedRolesWaitForTheFinanceManager() {
         directory.add("manager", Set.of(Roles.FINANCE_MANAGER), true);
         StaffService.Created created = asAdmin(() -> staff.create(input("efua.mensah", List.of(Roles.FINANCE_MANAGER, Roles.AUDITOR), null, false)));

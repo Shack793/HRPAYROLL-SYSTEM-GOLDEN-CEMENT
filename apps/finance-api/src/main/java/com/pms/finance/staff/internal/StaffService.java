@@ -75,6 +75,8 @@ public class StaffService {
             Map.entry(Roles.FINISHED_GOODS_OFFICER, new String[] {"Finished goods officer", "Plans production from confirmed orders, records the bags and tonnes made and keeps the finished goods."}),
             Map.entry(Roles.OPERATIONS_SUPERVISOR, new String[] {"Operations supervisor", "Approves typed weights, stored tares, stock adjustments, counts and bills of quantities; never their own."}),
             Map.entry(Roles.OPERATIONS_VIEWER, new String[] {"Operations viewer", "Sees plant operations; changes nothing."}),
+            Map.entry(Roles.WEIGHBRIDGE_SUPERVISOR, new String[] {"Weighbridge supervisor", "Reviews weighing exceptions at the weighbridge and approves receipt adjustments; never their own."}),
+            Map.entry(Roles.WAREHOUSE_OFFICER, new String[] {"Warehouse officer", "Confirms raw-material offloads into the warehouse."}),
             Map.entry(Roles.HR_ADMIN, new String[] {"HR administrator", "Runs HR & Payroll: employees, payroll, leave and HR settings."}),
             Map.entry(Roles.HR_OFFICER, new String[] {"HR officer", "Keeps employee records, attendance and leave, and prepares payroll."}),
             Map.entry(Roles.HR_MANAGER, new String[] {"HR manager", "Manages a team in HR & Payroll: their leave, attendance and performance."}),
@@ -106,9 +108,17 @@ public class StaffService {
     /* ------------------------------------------------------------------ reading */
 
     public List<RoleInfo> roles() {
-        return Roles.ALL.stream().map(r -> new RoleInfo(r, ROLE_TEXT.get(r)[0], ROLE_TEXT.get(r)[1],
-                Roles.DISTRIBUTOR.equals(r) ? "DISTRIBUTOR" : "STAFF",
-                RoleGrants.permissionsFor(Set.of(r)).stream().map(Enum::name).sorted().toList())).toList();
+        return Roles.ALL.stream().map(r -> {
+            // A role added without its text still shows (by its name), rather than emptying the whole list.
+            String[] text = ROLE_TEXT.getOrDefault(r, new String[] {humanize(r), ""});
+            return new RoleInfo(r, text[0], text[1], Roles.DISTRIBUTOR.equals(r) ? "DISTRIBUTOR" : "STAFF",
+                    RoleGrants.permissionsFor(Set.of(r)).stream().map(Enum::name).sorted().toList());
+        }).toList();
+    }
+
+    private static String humanize(String role) {
+        String words = role.replace('_', ' ');
+        return words.isEmpty() ? words : Character.toUpperCase(words.charAt(0)) + words.substring(1);
     }
 
     public List<StaffMember> list() {
