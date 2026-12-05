@@ -134,10 +134,19 @@ class FleetBreakdownIntegrationTest {
         assertRule(() -> as(APPOINTMENTS, () -> breakdowns.relieve(reported.breakdown().id(), new ReliefInput(spare, driver, null, null, null))),
                 "NO_TRIP");
 
+        // A tipper out now but back an hour before the booking leaves can still take it.
+        UUID busy = truck(reg("BZ"), "TIPPER", 32);
+        UUID busyDriver = driver();
+        OffsetDateTime soon = OffsetDateTime.now().plusMinutes(5);
+        AppointmentView errand = as(APPOINTMENTS, () -> appointments.book(new Appointments.BookingInput("OTHER", busy, busyDriver, soon,
+                soon.plusMinutes(50), null, null, null, null, null, "Tema", "Fuel and tyres", null)));
+        as(APPOINTMENTS, () -> appointments.depart(errand.id()));
+
         // The spare tipper fits; the tanker can't carry raw materials; the broken truck isn't offered.
         Appointments.ReplacementOptions options = as(APPOINTMENTS, () -> appointments.replacementOptions(booking.id()));
         assertThat(options.mode()).isEqualTo("REPLACE");
         assertThat(options.trucks()).extracting(Candidate::id).doesNotContain(broken);
+        assertThat(options.trucks()).filteredOn(c -> c.id().equals(busy)).singleElement().satisfies(c -> assertThat(c.fits()).isTrue());
         assertThat(options.trucks()).filteredOn(c -> c.id().equals(spare)).singleElement().satisfies(c -> assertThat(c.fits()).isTrue());
         assertThat(options.trucks()).filteredOn(c -> c.id().equals(tanker)).singleElement()
                 .satisfies(c -> assertThat(c.fits()).isFalse());

@@ -331,7 +331,9 @@ public class Appointments implements FleetApi {
                             : rw == null || ins == null ? "Papers not recorded"
                             : rw.isBefore(lastDay) ? "Roadworthy runs out " + rw
                             : ins.isBefore(lastDay) ? "Insurance runs out " + ins
-                            : r.get("out_on") != null ? "Out on " + r.get("out_on")
+                            // A truck out now can still take a later booking if it is back in time (the clash says if not);
+                            // a relief leaves now, so it must be at the plant.
+                            : "RELIEF".equals(mode) && r.get("out_on") != null ? "Out on " + r.get("out_on")
                             : r.get("clash") != null ? "Booked on " + r.get("clash") : null;
                     return new Candidate((UUID) r.get("id"), (String) r.get("reg_no"), r.get("fleet_no") + " · " + capital(label(kind)),
                             kind, cap, why == null, why);
