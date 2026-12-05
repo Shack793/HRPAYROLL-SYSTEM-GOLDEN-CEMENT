@@ -96,9 +96,10 @@ def healthy(url):
 
 
 def ensure(name, port, url, command, cwd, extra_env, timeout):
+    """Start the service unless it is already up; True when this call started it."""
     if healthy(url):
         print(f"{name}: ready", flush=True)
-        return
+        return False
     log_path = RUNTIME / f"dev-{name}.log"
     process = None
     if not listening(port):
@@ -113,7 +114,7 @@ def ensure(name, port, url, command, cwd, extra_env, timeout):
     while time.monotonic() < deadline:
         if healthy(url):
             print(f"{name}: ready", flush=True)
-            return
+            return process is not None
         if process is not None and process.poll() is not None:
             raise RuntimeError(f"{name} stopped during startup. Check {log_path}.")
         time.sleep(0.5)
@@ -213,8 +214,15 @@ def main():
                 stop(name, port)
         MODE_FILE.write_text(public)
     subprocess.run(["bash", "scripts/dev-postgres.sh"], cwd=ROOT, check=True)
+    by_name = {s[0]: s for s in services(public)}
     for service in services(public):
-        ensure(*service)
+        started = ensure(*service)
+        if service[0] == "web-tunnel" and started and listening(by_name["web"][1]):
+            # The tunnel copy's production build rewrites the web app's build folder under the running dev server,
+            # which then reloads every open page in a loop. A fresh start of the dev server clears it.
+            print("web: restarting after the tunnel copy's build", flush=True)
+            stop("web", by_name["web"][1])
+            ensure(*by_name["web"])
         if service[0] == "keycloak" and public:
             allow_public_address(public)
     if public:
