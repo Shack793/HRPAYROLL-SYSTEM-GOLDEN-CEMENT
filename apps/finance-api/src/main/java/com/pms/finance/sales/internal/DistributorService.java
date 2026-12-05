@@ -409,108 +409,12 @@ public class DistributorService {
 
     /* ================================================================ the distributor's own people */
 
-    @Transactional(readOnly = true)
-    public List<Map<String, Object>> team() {
-        return teamOf(access.portalCustomer());
-    }
-
     private List<Map<String, Object>> teamOf(UUID customerId) {
         return jdbc.sql("""
-                SELECT user_id, name, email, access, active, created_at FROM sales.distributor_users
-                WHERE customer_id = :c ORDER BY active DESC, name
+                SELECT user_id, name, email, access, active, primary_owner, suspended_at, last_seen_at, created_at
+                FROM sales.distributor_users
+                WHERE customer_id = :c AND deleted_at IS NULL ORDER BY primary_owner DESC, active DESC, name
                 """).param("c", customerId).query().listOfRows();
-    }
-
-    /** The account owner adds someone from their business, with what they may do. */
-    public Map<String, Object> invite(TeamInput in) {
-        access.requirePortal(Set.of("OWNER"), "add people");
-        UUID c = access.portalCustomer();
-        String level = level(in.access());
-        String email = Objects.toString(in.email(), "").trim().toLowerCase(Locale.ROOT);
-        if (!EMAIL.matcher(email).matches()) {
-            throw new BusinessRuleException("EMAIL_INVALID", "Enter their email address: it is how they sign in.");
-        }
-        long count = jdbc.sql("SELECT count(*) FROM sales.distributor_users WHERE customer_id = :c AND active").param("c", c).query(Long.class).single();
-        if (count >= 20) {
-            throw new BusinessRuleException("TEAM_FULL", "An account can have up to 20 people. Remove someone first.");
-        }
-        String password = in.password() == null || in.password().isEmpty() ? null : in.password();
-        StaffApi.PortalLogin login = staff.createDistributorLogin(c, in.firstName(), in.lastName(), email, password);
-        String name = (Objects.toString(in.firstName(), "").trim() + " " + Objects.toString(in.lastName(), "").trim()).trim();
-        jdbc.sql("""
-                INSERT INTO sales.distributor_users (user_id, customer_id, name, email, access, invited_by)
-                VALUES (:u, :c, :n, :e, :a, :by)
-                """).param("u", login.id()).param("c", c).param("n", name).param("e", email).param("a", level)
-                .param("by", access.user().id()).update();
-        audit.record("sales.team_invited", "user", login.id(), null, Map.of("email", email, "access", level, "passwordSet", password != null));
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("userId", login.id());
-        out.put("email", email);
-        out.put("access", level);
-        out.put("passwordSet", password != null);
-        out.put("invitationSent", login.invitationSent());
-        out.put("temporaryPassword", login.temporaryPassword());
-        return out;
-    }
-
-    /**
-     * The owner gives someone on their team a new password (while e-mail isn't available to reset it).
-     * They choose their own at next sign-in and are signed out everywhere now.
-     */
-    public void setTeamPassword(String userId, String password) {
-        access.requirePortal(Set.of("OWNER"), "set passwords for your team");
-        UUID c = access.portalCustomer();
-        if (userId.equals(access.user().id())) {
-            throw new BusinessRuleException("SELF", "Change your own password from your profile.");
-        }
-        Boolean active = jdbc.sql("SELECT active FROM sales.distributor_users WHERE user_id = :u AND customer_id = :c")
-                .param("u", userId).param("c", c).query(Boolean.class).optional().orElseThrow(() -> NotFoundException.of("Person", userId));
-        if (!active) {
-            throw new BusinessRuleException("REMOVED", "Restore them first; removed people can't sign in.");
-        }
-        staff.setDistributorPassword(userId, password);
-        audit.record("sales.team_password_set", "user", userId, null, Map.of("by", access.user().id()));
-    }
-
-    public Map<String, Object> changeAccess(String userId, String newAccess) {
-        access.requirePortal(Set.of("OWNER"), "change what people may do");
-        UUID c = access.portalCustomer();
-        if (userId.equals(access.user().id())) {
-            throw new BusinessRuleException("SELF", "You can't change your own access.");
-        }
-        String level = level(newAccess);
-        String before = jdbc.sql("SELECT access FROM sales.distributor_users WHERE user_id = :u AND customer_id = :c")
-                .param("u", userId).param("c", c).query(String.class).optional().orElseThrow(() -> NotFoundException.of("Person", userId));
-        jdbc.sql("UPDATE sales.distributor_users SET access = :a WHERE user_id = :u").param("a", level).param("u", userId).update();
-        audit.record("sales.team_access", "user", userId, Map.of("access", before), Map.of("access", level));
-        return Map.of("userId", userId, "access", level);
-    }
-
-    public void setActive(String userId, boolean active) {
-        access.requirePortal(Set.of("OWNER"), "remove people");
-        UUID c = access.portalCustomer();
-        if (userId.equals(access.user().id())) {
-            throw new BusinessRuleException("SELF", "You can't remove yourself.");
-        }
-        int n = jdbc.sql("UPDATE sales.distributor_users SET active = :a WHERE user_id = :u AND customer_id = :c")
-                .param("a", active).param("u", userId).param("c", c).update();
-        if (n == 0) {
-            throw NotFoundException.of("Person", userId);
-        }
-        staff.setDistributorLoginEnabled(userId, active);
-        audit.record(active ? "sales.team_restored" : "sales.team_removed", "user", userId, null, Map.of("active", active));
-    }
-
-    private static String level(String a) {
-        // "Retailer" is what people see; the stored code stays BUYER.
-        String level = Objects.toString(a, "BUYER").toUpperCase(Locale.ROOT);
-        if (level.equals("RETAILER")) {
-            level = "BUYER";
-        }
-        if (!Set.of("OWNER", "BUYER", "ACCOUNTS", "VIEWER").contains(level)) {
-            throw new BusinessRuleException("BAD_ACCESS", "Choose owner, retailer, accounts or viewer.");
-        }
-        return level;
     }
 
     /* ================================================================ claims */
@@ -912,7 +816,9 @@ public class DistributorService {
         StaffApi.PortalLogin login = staff.createDistributorLogin(c.id(), (String) a.get("contact_first"), (String) a.get("contact_last"),
                 (String) a.get("email"));
         jdbc.sql("""
-                INSERT INTO sales.distributor_users (user_id, customer_id, name, email, access, invited_by) VALUES (:u, :c, :n, :e, 'OWNER', :by)
+                INSERT INTO sales.distributor_users (user_id, customer_id, name, email, access, invited_by, primary_owner)
+                VALUES (:u, :c, :n, :e, 'OWNER', :by,
+                        NOT EXISTS (SELECT 1 FROM sales.distributor_users WHERE customer_id = :c AND primary_owner AND deleted_at IS NULL))
                 """).param("u", login.id()).param("c", c.id()).param("n", a.get("contact_first") + " " + a.get("contact_last"))
                 .param("e", a.get("email")).param("by", u.id()).update();
         jdbc.sql("""
@@ -1005,14 +911,6 @@ public class DistributorService {
     }
 
     public record TruckInput(String regNo, String kind, BigDecimal capacityT, String driverName, String driverPhone) {
-    }
-
-    /** {@code password} is optional: without it they're e-mailed a link to choose one. */
-    public record TeamInput(String firstName, String lastName, String email, String access, String password) {
-        @Override
-        public String toString() {
-            return "TeamInput[" + email + ", " + access + ", password=" + (password == null ? "none" : "***") + "]";
-        }
     }
 
     public record ClaimInput(UUID slipId, String kind, BigDecimal quantity, String description) {

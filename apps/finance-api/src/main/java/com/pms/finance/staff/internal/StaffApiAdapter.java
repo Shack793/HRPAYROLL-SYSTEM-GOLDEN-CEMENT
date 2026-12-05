@@ -9,7 +9,10 @@ import com.pms.finance.platform.security.Roles;
 import com.pms.finance.staff.StaffApi;
 import com.pms.finance.staff.internal.IdentityDirectory.NewPerson;
 import com.pms.finance.staff.internal.IdentityDirectory.Person;
+import java.time.Instant;
+import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -132,6 +135,45 @@ class StaffApiAdapter implements StaffApi {
         Person p = distributorLogin(id);
         directory.delete(id);
         audit.record("staff.deleted", "user", id, Map.of("username", p.username(), "by", "distributor owner"), null);
+    }
+
+    @Override
+    public void renameDistributorLogin(String id, String firstName, String lastName) {
+        Person p = distributorLogin(id);
+        String first = Objects.toString(firstName, "").trim();
+        String last = Objects.toString(lastName, "").trim();
+        if (first.isEmpty() || last.isEmpty()) {
+            throw new BusinessRuleException("NAME_REQUIRED", "Enter both a first and a last name.");
+        }
+        directory.update(p.with(first, last, p.email(), p.enabled(), p.requiredActions(), p.attributes()));
+        audit.record("staff.updated", "user", id, Map.of("firstName", Objects.toString(p.firstName(), ""), "lastName", Objects.toString(p.lastName(), "")),
+                Map.of("firstName", first, "lastName", last, "by", "distributor owner"));
+    }
+
+    @Override
+    public void signOutDistributor(String id) {
+        distributorLogin(id);
+        directory.signOut(id);
+        audit.record("staff.signed_out", "user", id, null, Map.of("by", "distributor owner"));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<String, LoginState> distributorLoginStates(Collection<String> ids) {
+        Map<String, LoginState> out = new HashMap<>();
+        for (String id : ids) {
+            try {
+                directory.person(id).ifPresent(p -> {
+                    List<IdentityDirectory.Session> sessions = p.enabled() ? directory.sessions(id) : List.of();
+                    Instant last = sessions.stream().map(IdentityDirectory.Session::lastAccess).filter(Objects::nonNull)
+                            .max(Comparator.naturalOrder()).orElse(null);
+                    out.put(id, new LoginState(p.enabled(), p.requiredActions().contains("UPDATE_PASSWORD"), sessions.size(), last));
+                });
+            } catch (RuntimeException e) {
+                log.debug("Sign-in state for {} unavailable: {}", id, e.getMessage());
+            }
+        }
+        return out;
     }
 
     private Person distributorLogin(String id) {

@@ -28,7 +28,7 @@ test('owners can discover team orders, filter by buyer, switch layouts and retur
  await expect(page.getByRole('link',{name:'SO-TEAM-101'})).toBeVisible();
  await page.getByRole('navigation',{name:'Breadcrumb'}).getByRole('link',{name:'Team',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Your team'})).toBeVisible();
- await page.getByRole('link',{name:/Shared ordering workspace/}).click();
+ await page.getByRole('link',{name:'Team orders',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Team Orders',exact:true})).toBeVisible();
 });
 test('viewer members can inspect team orders without ordering controls',async({page})=>{

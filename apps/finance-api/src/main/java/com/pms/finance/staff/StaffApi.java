@@ -1,6 +1,9 @@
 package com.pms.finance.staff;
 
+import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -36,6 +39,21 @@ public interface StaffApi {
     void setDistributorLoginEnabled(String id, boolean enabled);
 
     void deleteDistributorLogin(String id);
+
+    /** Corrects the name on a distributor sign-in. */
+    void renameDistributorLogin(String id, String firstName, String lastName);
+
+    /** Ends every session of a distributor sign-in (a lost phone, a shared computer). */
+    void signOutDistributor(String id);
+
+    /**
+     * What the sign-in service knows about these distributor sign-ins: whether they may sign in, whether they
+     * still have to choose their first password, and their live sessions. Ids it can't read are left out.
+     */
+    Map<String, LoginState> distributorLoginStates(Collection<String> ids);
+
+    record LoginState(boolean enabled, boolean waitingForFirstSignIn, int sessions, Instant lastAccess) {
+    }
 
     record Member(String id, String username, String name, String email, boolean enabled) {
     }

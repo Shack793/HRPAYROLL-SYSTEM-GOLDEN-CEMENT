@@ -5,7 +5,7 @@ import com.pms.finance.platform.PageResult;
 import com.pms.finance.sales.internal.DistributorService.ClaimInput;
 import com.pms.finance.sales.internal.DistributorService.NoticeInput;
 import com.pms.finance.sales.internal.DistributorService.SiteInput;
-import com.pms.finance.sales.internal.DistributorService.TeamInput;
+import com.pms.finance.sales.internal.DistributorTeam.TeamInput;
 import com.pms.finance.sales.internal.DistributorService.TruckInput;
 import com.pms.finance.sales.internal.Sales.CatalogItem;
 import com.pms.finance.sales.internal.Sales.ClaimView;
@@ -55,9 +55,10 @@ public class PortalSalesController {
     private final SalesDocuments documents;
     private final SalesAccess access;
     private final DocumentsApi docs;
+    private final DistributorTeam team;
 
     public PortalSalesController(OrderService orders, OrderReads reads, LoadingService loading, DistributorService distributors,
-                                 SalesDocuments documents, SalesAccess access, DocumentsApi docs) {
+                                 SalesDocuments documents, SalesAccess access, DocumentsApi docs, DistributorTeam team) {
         this.orders = orders;
         this.reads = reads;
         this.loading = loading;
@@ -65,11 +66,13 @@ public class PortalSalesController {
         this.documents = documents;
         this.access = access;
         this.docs = docs;
+        this.team = team;
     }
 
     @Operation(summary = "The distributor's home: money position, orders needing them, upcoming pickups")
     @GetMapping("/home")
     public Map<String, Object> home() {
+        team.seen();
         return reads.portalHome();
     }
 
@@ -246,39 +249,85 @@ public class PortalSalesController {
 
     /* ================================================================ the distributor's people */
 
+    @Operation(summary = "Your team: what each person may do, whether they can sign in, and their last 30 days")
     @GetMapping("/team")
     public Map<String, Object> team() {
-        return Map.of("access", access.portalAccess(), "me", access.user().id(), "people", distributors.team());
+        return team.overview();
+    }
+
+    @Operation(summary = "One person on your team: their orders, payment notices and what was changed about them")
+    @GetMapping("/team/{userId}")
+    public Map<String, Object> member(@PathVariable String userId) {
+        return team.member(userId);
     }
 
     @Operation(summary = "Add someone from your business: with a password they choose their own at first sign-in; without one they get an email link")
     @PostMapping("/team")
     public Map<String, Object> invite(@RequestBody TeamInput in) {
-        return distributors.invite(in);
+        return team.invite(in);
     }
 
+    @Operation(summary = "Change what someone may do: OWNER, RETAILER (or BUYER), ACCOUNTS or VIEWER")
     @PutMapping("/team/{userId}/access")
     public Map<String, Object> changeAccess(@PathVariable String userId, @RequestBody Access in) {
-        return distributors.changeAccess(userId, in.access());
+        return team.changeAccess(userId, in.access());
     }
 
     @Operation(summary = "Give someone on your team a new password; they choose their own at next sign-in")
     @PostMapping("/team/{userId}/password")
     public void setPassword(@PathVariable String userId, @RequestBody NewPassword in) {
-        distributors.setTeamPassword(userId, in.password());
+        team.setPassword(userId, in.password());
     }
 
+    @Operation(summary = "Suspend someone: they stay on the team but can't sign in, and are signed out now")
+    @PostMapping("/team/{userId}/suspend")
+    public void suspend(@PathVariable String userId, @RequestBody(required = false) Reason in) {
+        team.suspend(userId, in == null ? null : in.reason());
+    }
+
+    @PostMapping("/team/{userId}/resume")
+    public void resume(@PathVariable String userId) {
+        team.resume(userId);
+    }
+
+    /** The earlier names for suspend and resume. */
     @PostMapping("/team/{userId}/remove")
     public void remove(@PathVariable String userId) {
-        distributors.setActive(userId, false);
+        team.suspend(userId, null);
     }
 
     @PostMapping("/team/{userId}/restore")
     public void restore(@PathVariable String userId) {
-        distributors.setActive(userId, true);
+        team.resume(userId);
+    }
+
+    @Operation(summary = "Delete someone's sign-in for good; confirm with their email address. Their past orders keep their name")
+    @PostMapping("/team/{userId}/delete")
+    public void delete(@PathVariable String userId, @RequestBody Confirm in) {
+        team.delete(userId, in.confirm());
+    }
+
+    @PutMapping("/team/{userId}/name")
+    public void rename(@PathVariable String userId, @RequestBody Name in) {
+        team.rename(userId, in.firstName(), in.lastName());
+    }
+
+    @Operation(summary = "Sign someone out on every device")
+    @PostMapping("/team/{userId}/sign-out")
+    public void signOut(@PathVariable String userId) {
+        team.signOut(userId);
     }
 
     public record Access(String access) {
+    }
+
+    public record Reason(String reason) {
+    }
+
+    public record Confirm(String confirm) {
+    }
+
+    public record Name(String firstName, String lastName) {
     }
 
     public record NewPassword(String password) {

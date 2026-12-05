@@ -385,7 +385,7 @@ public class OrderReads {
         Position p = credit.position(c);
         out.put("position", p);
         out.put("access", access.portalAccess());
-        out.put("teamMember", jdbc.sql("SELECT count(*) FROM sales.distributor_users WHERE customer_id=:c AND user_id=:u AND active")
+        out.put("teamMember", jdbc.sql("SELECT count(*) FROM sales.distributor_users WHERE customer_id=:c AND user_id=:u AND active AND access <> 'OWNER'")
                 .param("c",c).param("u",access.user().id()).query(Long.class).single()>0);
         out.put("counts", jdbc.sql("""
                 SELECT count(*) FILTER (WHERE status = 'SUBMITTED') AS waiting,
