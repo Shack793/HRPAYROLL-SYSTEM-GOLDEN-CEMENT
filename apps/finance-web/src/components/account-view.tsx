@@ -147,19 +147,19 @@ export function AccountRecords({ invoices, receipts, statement, docBase, stateme
           {tab === "invoices" ? (
             <><table className="w-full text-[13.5px]">
               <thead><tr className="border-b border-border bg-surface-2 text-left text-[11.5px] font-semibold uppercase tracking-[0.06em] text-faint">
-                <th className="px-4 py-2.5">Invoice</th><th className="px-4 py-2.5">Date</th><th className="px-4 py-2.5">Status</th><th className="px-4 py-2.5 text-right">Total</th><th className="px-4 py-2.5 text-right">To pay</th><th />
+                <th className="px-3 py-2.5">Invoice</th><th className="px-3 py-2.5">Date</th><th className="px-3 py-2.5">Status</th><th className="px-3 py-2.5 text-right">Total</th><th className="px-3 py-2.5 text-right">To pay</th><th />
               </tr></thead>
               <tbody>
                 {inv.rows.map((i) => {
                   const late = toNumber(i.balance) > 0 && i.due_date && i.due_date.slice(0, 10) < new Date().toISOString().slice(0, 10);
                   return (
                     <tr key={i.id} className={cn("whitespace-nowrap border-b border-border last:border-0", onInvoice && "cursor-pointer hover:bg-surface-2")} onClick={() => onInvoice?.(i.id)}>
-                      <td className="px-4 py-2.5 font-mono text-[12.5px] text-ink">{i.invoice_no}</td>
-                      <td className="px-4 py-2 text-muted"><p>{date(i.invoice_date)}</p>{i.due_date ? <p className={cn("text-[11.5px]", late ? "font-medium text-bad" : "text-faint")}>Due {date(i.due_date)}</p> : null}</td>
-                      <td className="px-4 py-2.5"><StatusBadge status={i.status} /></td>
-                      <td className="px-4 py-2.5 text-right tabular">{money(i.total)}</td>
-                      <td className="px-4 py-2.5 text-right font-semibold tabular">{toNumber(i.balance) > 0 ? money(i.balance) : "—"}</td>
-                      <td className="px-3 py-2.5 text-right">{i.document_id ? <a href={docUrl(i.document_id)} target="_blank" rel="noopener" onClick={(e) => e.stopPropagation()} aria-label={`Download ${i.invoice_no}`} className="inline-grid size-8 place-items-center rounded-md text-muted hover:bg-surface-3 hover:text-fg"><FileText className="size-4" /></a> : null}</td>
+                      <td className="px-3 py-2.5 font-mono text-[12.5px] text-ink">{i.invoice_no}</td>
+                      <td className="px-3 py-2 text-muted"><p>{date(i.invoice_date)}</p>{i.due_date ? <p className={cn("text-[11.5px]", late ? "font-medium text-bad" : "text-faint")}>Due {date(i.due_date)}</p> : null}</td>
+                      <td className="px-3 py-2.5"><StatusBadge status={i.status} /></td>
+                      <td className="px-3 py-2.5 text-right tabular">{money(i.total)}</td>
+                      <td className="px-3 py-2.5 text-right font-semibold tabular">{toNumber(i.balance) > 0 ? money(i.balance) : "—"}</td>
+                      <td className="px-2 py-2.5 text-right">{i.document_id ? <a href={docUrl(i.document_id)} target="_blank" rel="noopener" onClick={(e) => e.stopPropagation()} aria-label={`Download ${i.invoice_no}`} className="inline-grid size-8 place-items-center rounded-md text-muted hover:bg-surface-3 hover:text-fg"><FileText className="size-4" /></a> : null}</td>
                     </tr>
                   );
                 })}
