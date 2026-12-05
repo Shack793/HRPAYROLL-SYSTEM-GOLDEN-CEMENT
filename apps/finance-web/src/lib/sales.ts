@@ -155,7 +155,7 @@ export const EVENT_LABEL: Record<string, string> = {
 };
 
 export const CHECK_LABEL: Record<string, string> = {
-  cover: "Money", overdue: "Overdue", account: "Account", hold: "Credit hold", size: "Order size", capacity: "Plant capacity", date: "Date", price: "Prices",
+  cover: "Money", overdue: "Overdue", account: "Account", hold: "Credit hold", size: "Order size", capacity: "Plant capacity", date: "Date", price: "Prices", stock: "Stock",
 };
 
 /** "1,200 bags" or "35 t". */
