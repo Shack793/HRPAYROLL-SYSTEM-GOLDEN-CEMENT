@@ -118,6 +118,11 @@ test('viewer sees no ordering actions and reduced motion is honored',async({page
     const response=await route.fetch();const home=await response.json();
     await route.fulfill({response,json:{...home,access:'VIEWER'}});
   });
+  // A viewer opens the team dashboard, which reads its own access.
+  await page.route('**/api/bff/api/v1/portal/team/orders/dashboard',async route=>{
+    const response=await route.fetch();const dashboard=await response.json();
+    await route.fulfill({response,json:{...dashboard,access:'VIEWER'}});
+  });
   await login(page);
   await expect(page.getByRole('link',{name:'Place an order',exact:true})).toHaveCount(0);
   await expect(page.getByRole('link',{name:'Saved orders',exact:true})).toHaveCount(0);

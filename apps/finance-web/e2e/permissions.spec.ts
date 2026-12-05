@@ -48,9 +48,9 @@ for (const account of accounts) {
     }
     if (account.user === "credit") {
       await page.goto("/finance/customers?new=1");
-      await expect(page.getByRole("heading", { name: "Customers", exact: true })).toBeVisible();
-      await expect(page.getByRole("button", { name: "New customer" })).toHaveCount(0);
-      await expect(page.getByRole("dialog", { name: "Open a customer account" })).toHaveCount(0);
+      await expect(page.getByRole("heading", { name: "Distributor accounts", exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: "New distributor" })).toHaveCount(0);
+      await expect(page.getByRole("dialog", { name: "Open a distributor account" })).toHaveCount(0);
     }
     if (account.user === "executive") {
       await page.goto("/finance/reports/income-statement");

@@ -107,7 +107,7 @@ test("an administrator creates, edits, suspends, reactivates, resets and deletes
   // The detail panel explains roles and offers security actions.
   await row(page, username).click();
   const sheet = page.getByRole("dialog");
-  await expect(sheet.getByText("Records customer payments and allocates them to invoices.")).toBeVisible();
+  await expect(sheet.getByText("Records distributor payments and allocates them to invoices.")).toBeVisible();
   await expect(sheet.getByRole("button", { name: "Reset password" })).toBeVisible();
   await page.keyboard.press("Escape");
 
@@ -133,7 +133,7 @@ test("administrators can't suspend or delete themselves, and customer logins lin
   await page.keyboard.press("Escape");
 
   const stamp = Date.now().toString(36);
-  await page.getByRole("button", { name: "Add customer login" }).click();
+  await page.getByRole("button", { name: "Add distributor login" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("First name").fill("Kojo");
   await dialog.getByLabel("Last name").fill(`Buyer${stamp}`);
@@ -142,7 +142,7 @@ test("administrators can't suspend or delete themselves, and customer logins lin
   await page.getByRole("option", { name: /Kumasi Building Supplies/ }).click();
   await dialog.getByRole("button", { name: "Create account" }).click();
   await page.getByRole("button", { name: "Done" }).click();
-  await page.getByRole("tab", { name: /Customer logins/ }).click();
+  await page.getByRole("tab", { name: /Distributor logins/ }).click();
   const created = row(page, `Buyer${stamp}`);
   await expect(created).toContainText("Kumasi Building Supplies");
   await rowAction(page, `Kojo Buyer${stamp}`, "Delete");
