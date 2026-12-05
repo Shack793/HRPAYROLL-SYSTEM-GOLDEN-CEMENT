@@ -117,26 +117,46 @@ public final class Sales {
     }
 
     /**
-     * A product a distributor can order, with their price and how much is in stock: {@code stock} is IN_STOCK, LIMITED or
-     * OUT (null when the store doesn't track it); staff also see the free quantity, in the product's unit and in tonnes.
+     * A product a distributor can order, with their price and how much is in stock: {@code stock} is IN_STOCK, LIMITED,
+     * IN_PRODUCTION or OUT (null when the store doesn't track it); staff also see the free quantity and what production in
+     * progress is still making, in the product's unit and in tonnes.
      */
     public record CatalogItem(String sku, String name, String category, String uom, BigDecimal kgPerUnit, BigDecimal unitPrice,
                        String taxCode, BigDecimal taxRate, BigDecimal perTruck, String priceList, String stock, BigDecimal freeQuantity,
-                       BigDecimal freeTonnes) {
+                       BigDecimal freeTonnes, BigDecimal inProduction, BigDecimal inProductionTonnes) {
         public CatalogItem(String sku, String name, String category, String uom, BigDecimal kgPerUnit, BigDecimal unitPrice,
                            String taxCode, BigDecimal taxRate, BigDecimal perTruck, String priceList) {
-            this(sku, name, category, uom, kgPerUnit, unitPrice, taxCode, taxRate, perTruck, priceList, null, null, null);
+            this(sku, name, category, uom, kgPerUnit, unitPrice, taxCode, taxRate, perTruck, priceList, null, null, null, null, null);
         }
     }
 
     /**
      * One product of an order against the store: what the order needs and what is free for it (its own hold counts as
-     * free). {@code stock} is null when the store doesn't track the product.
+     * free), and the production in progress due by the order's collection day {@code by}, which counts toward stock.
+     * {@code stock} is null when the store doesn't track the product.
      */
     public record StockLine(String sku, String description, BigDecimal neededTonnes, BigDecimal needed,
-                            com.pms.finance.sales.StockPosition.Stock stock) {
+                            com.pms.finance.sales.StockPosition.Stock stock, LocalDate by,
+                            List<com.pms.finance.sales.StockPosition.Run> dueRuns) {
+
+        /** More than is free in the store now. */
         public boolean isShort() {
             return stock != null && neededTonnes.compareTo(stock.freeTonnes()) > 0;
+        }
+
+        /** Production in progress planned for the collection day or before, in tonnes. */
+        public BigDecimal dueTonnes() {
+            return dueRuns.stream().map(com.pms.finance.sales.StockPosition.Run::remainingTonnes).reduce(BigDecimal.ZERO, BigDecimal::add);
+        }
+
+        /** Short now, but production in progress due by the collection day covers the rest. */
+        public boolean fromProduction() {
+            return isShort() && neededTonnes.compareTo(stock.freeTonnes().add(dueTonnes())) <= 0;
+        }
+
+        /** Short even counting production in progress due in time: approving needs a reason. */
+        public boolean uncovered() {
+            return isShort() && !fromProduction();
         }
     }
 }

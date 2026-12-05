@@ -25,6 +25,10 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>A product counts as tracked once the store has recorded it: an opening count, production output, a count or an
  * adjustment. One the store has only seen leave (set up by a dispatch, never counted) has no position: its balance is
  * just the dispatches and says nothing about what is really there.
+ *
+ * <p>Production still to come is what open production orders have yet to make: planned tonnes less the output already
+ * recorded, which is in the store by then. In-progress orders count toward stock (sales decides by date which orders
+ * they cover); planned ones that haven't started are reported apart and never counted.
  */
 @Service
 @Transactional(readOnly = true)
@@ -57,6 +61,17 @@ class SalesStockPosition implements StockPosition {
               LEFT JOIN slips s ON s.order_id = o.id AND s.sku = li.sku
               WHERE o.status IN ('APPROVED','CREDIT_HOLD','CONFIRMED','LOADING','DISPATCHED')
             )
+            """;
+
+    /** What open production orders still have to make, per finished good: in progress, planned and the earliest due day. */
+    static final String PRODUCTION = """
+            SELECT p.item_id,
+                   sum(p.planned_tonnes - p.output_tonnes) FILTER (WHERE p.status = 'IN_PROGRESS') AS in_production_tonnes,
+                   min(p.planned_for) FILTER (WHERE p.status = 'IN_PROGRESS') AS next_due,
+                   sum(p.planned_tonnes - p.output_tonnes) FILTER (WHERE p.status = 'PLANNED') AS planned_tonnes
+            FROM production.orders p
+            WHERE p.status IN ('PLANNED','IN_PROGRESS') AND p.planned_tonnes > p.output_tonnes
+            GROUP BY p.item_id
             """;
 
     private final JdbcClient jdbc;
@@ -93,13 +108,33 @@ class SalesStockPosition implements StockPosition {
                 }).toList();
     }
 
+    @Override
+    public List<Run> production(String sku) {
+        return jdbc.sql("""
+                SELECT p.id, p.prod_no, p.status, p.planned_for, p.planned_tonnes - p.output_tonnes AS remaining_tonnes, i.uom, i.kg_per_unit
+                FROM production.orders p JOIN inventory.items i ON i.id = p.item_id
+                WHERE i.sku = :sku AND i.kind = 'FINISHED_GOOD' AND p.status IN ('PLANNED','IN_PROGRESS')
+                  AND p.planned_tonnes > p.output_tonnes
+                ORDER BY p.status = 'PLANNED', p.planned_for, p.prod_no
+                """).param("sku", sku).query().listOfRows().stream()
+                .map(r -> {
+                    BigDecimal tonnes = ((BigDecimal) r.get("remaining_tonnes")).setScale(3, RoundingMode.HALF_UP);
+                    return new Run((UUID) r.get("id"), (String) r.get("prod_no"), (String) r.get("status"), day(r.get("planned_for")),
+                            plain(units(tonnes, (String) r.get("uom"), (BigDecimal) r.get("kg_per_unit"))), plain(tonnes));
+                }).toList();
+    }
+
     private List<Stock> stock(String sku, UUID excludingOrder) {
         List<Map<String, Object>> rows = jdbc.sql(HOLDS + """
                 SELECT i.sku, i.name, i.uom, i.kg_per_unit, i.reorder_level, coalesce(b.quantity, 0) AS on_hand,
                        coalesce((SELECT sum(h.tonnes) FROM holds h
-                                 WHERE h.sku = i.sku AND (CAST(:ex AS uuid) IS NULL OR h.order_id <> :ex)), 0) AS held_tonnes
+                                 WHERE h.sku = i.sku AND (CAST(:ex AS uuid) IS NULL OR h.order_id <> :ex)), 0) AS held_tonnes,
+                       coalesce(pr.in_production_tonnes, 0) AS in_production_tonnes, pr.next_due,
+                       coalesce(pr.planned_tonnes, 0) AS planned_tonnes
                 FROM inventory.items i
                 LEFT JOIN inventory.balances b ON b.item_id = i.id AND b.location = 'FINISHED_GOODS'
+                LEFT JOIN (""" + PRODUCTION + """
+                ) pr ON pr.item_id = i.id
                 WHERE i.kind = 'FINISHED_GOOD' AND i.active AND (CAST(:sku AS text) IS NULL OR i.sku = :sku)
                   AND EXISTS (SELECT 1 FROM inventory.movements m
                               WHERE m.item_id = i.id AND m.location = 'FINISHED_GOODS' AND m.kind <> 'DISPATCH')
@@ -119,9 +154,13 @@ class SalesStockPosition implements StockPosition {
         BigDecimal freeTonnes = onHandTonnes.subtract(heldTonnes);
         BigDecimal reorder = (BigDecimal) r.get("reorder_level");
         BigDecimal limit = reorder != null && reorder.signum() > 0 ? reorder : units(LIMITED_TONNES, uom, kg);
-        String level = free.signum() <= 0 ? OUT : free.compareTo(limit) < 0 ? LIMITED : IN_STOCK;
+        BigDecimal producingTonnes = ((BigDecimal) r.get("in_production_tonnes")).setScale(3, RoundingMode.HALF_UP);
+        BigDecimal producing = units(producingTonnes, uom, kg);
+        BigDecimal plannedTonnes = ((BigDecimal) r.get("planned_tonnes")).setScale(3, RoundingMode.HALF_UP);
+        String level = free.signum() <= 0 ? (producing.signum() > 0 ? IN_PRODUCTION : OUT) : free.compareTo(limit) < 0 ? LIMITED : IN_STOCK;
         return new Stock((String) r.get("sku"), (String) r.get("name"), uom, kg, plain(onHand), plain(held), plain(free),
-                plain(onHandTonnes), plain(heldTonnes), plain(freeTonnes), reorder == null ? null : plain(reorder), level);
+                plain(onHandTonnes), plain(heldTonnes), plain(freeTonnes), reorder == null ? null : plain(reorder), level,
+                plain(producing), plain(producingTonnes), day(r.get("next_due")), plain(units(plannedTonnes, uom, kg)), plain(plannedTonnes));
     }
 
     /** Tonnes from the store's unit: bags carry their weight; a tonne product is already in tonnes. */

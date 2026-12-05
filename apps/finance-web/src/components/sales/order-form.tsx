@@ -417,21 +417,30 @@ function ProductCard({ item, trucks, onChange }: { item: CatalogItem; trucks: nu
   );
 }
 
-/** How much cement is free: staff see the quantity, distributors only whether there is stock. Ordering more is allowed. */
+/**
+ * How much cement is free: staff see the quantity and what production in progress is still making, distributors only
+ * whether there is stock. Ordering more is allowed.
+ */
 function StockNote({ item, ordered }: { item: CatalogItem; ordered: number }) {
   if (!item.stock) return null;
   const level = STOCK_LEVEL[item.stock];
   const free = item.freeQuantity == null ? null : toNumber(item.freeQuantity);
-  const over = free != null ? ordered > Math.max(0, free) : item.stock === "OUT" && ordered > 0;
+  const producing = item.inProduction == null ? 0 : toNumber(item.inProduction);
+  const over = free != null ? ordered > Math.max(0, free) : (item.stock === "OUT" || item.stock === "IN_PRODUCTION") && ordered > 0;
   return (
     <div className="grid gap-1 text-[12px]">
       <span className="flex flex-wrap items-center gap-2">
         <span className={cn("rounded-full border px-2 py-0.5 font-medium", level.tone)}>{level.label}</span>
-        {free != null ? <span className="text-muted">{free > 0 ? `${qty(free, item.uom)} free to promise` : "Nothing free: approved orders hold it all"}</span> : null}
+        {free != null ? <span className="text-muted">{free > 0 ? `${qty(free, item.uom)} free to promise` : "Nothing free: approved orders hold it all"}
+          {producing > 0 ? ` · ${qty(producing, item.uom)} being produced` : ""}</span> : null}
       </span>
       {over ? (
         <span className="text-amber-800">
-          {free != null ? "More than is free: it can still be sent; the sales manager approves it with a reason." : "You can still order; we'll confirm when it can be collected."}
+          {free == null
+            ? item.stock === "IN_PRODUCTION" ? "Being produced: you can still order; we'll confirm when it can be collected." : "You can still order; we'll confirm when it can be collected."
+            : free + producing >= ordered
+              ? "More than is free now: production in progress covers it if it's planned for the collection day or before."
+              : "More than is free: it can still be sent; the sales manager approves it with a reason."}
         </span>
       ) : null}
     </div>

@@ -326,11 +326,17 @@ public class OrderReads {
                 out.add(new Check("price", "ok", "Prices held until " + DAY.format(o.priceValidUntil()) + "."));
             }
         }
-        // Cement free in the store for each product; short is a warning the manager answers with a reason.
-        for (Sales.StockLine l : orders.stockLines(o.id())) {
-            if (l.stock() != null) {
-                out.add(new Check("stock", l.isShort() ? "warn" : "ok", OrderService.stockText(l)
-                        + (l.isShort() ? " Approving needs a reason; production sees the shortfall." : "")));
+        // Cement free in the store for each product, with production in progress due by the collection day. Short even
+        // with that production is a warning the manager answers with a reason; covered by it is a warning without one.
+        for (Sales.StockLine l : orders.stockLines(o.id(), day)) {
+            if (l.stock() == null) {
+                continue;
+            }
+            if (l.fromProduction()) {
+                out.add(new Check("production", "warn", OrderService.stockText(l) + " The approval notes the production it relies on."));
+            } else {
+                out.add(new Check("stock", l.uncovered() ? "warn" : "ok", OrderService.stockText(l)
+                        + (l.uncovered() ? " Approving needs a reason; production sees the shortfall." : "")));
             }
         }
         return out;

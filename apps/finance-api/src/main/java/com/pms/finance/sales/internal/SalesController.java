@@ -89,6 +89,12 @@ public class SalesController {
         return stock.holds(sku);
     }
 
+    @Operation(summary = "Production still to come for a product: in progress (counts toward stock by its planned day) and planned")
+    @GetMapping("/stock/{sku}/production")
+    public List<com.pms.finance.sales.StockPosition.Run> stockProduction(@PathVariable String sku) {
+        return stock.production(sku);
+    }
+
     /* ================================================================ dashboards */
 
     @Operation(summary = "The sales manager's overview")

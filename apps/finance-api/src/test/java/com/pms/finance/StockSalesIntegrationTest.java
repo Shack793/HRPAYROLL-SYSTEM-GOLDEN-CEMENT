@@ -163,7 +163,112 @@ class StockSalesIntegrationTest {
         assertThat(stock.holds(sku)).isEmpty();
     }
 
+    @Test
+    void productionInProgressCountsTowardStockForOrdersCollectingOnOrAfterItsPlannedDay() {
+        CustomerView c = distributor();
+        CurrentUser portal = portalUser(c);
+        Sales.OrderView first = as(portal, () -> orders.create(order(c, 600)));
+        as(MANAGER, () -> orders.approve(first.id(), null));
+        assertPosition(1000, 600, 400);
+        Sales.OrderView second = as(portal, () -> orders.create(order(c, 600)));
+
+        // Planned production that hasn't started is shown but never counted.
+        production("PLANNED", 25, 0, LocalDate.now());
+        assertThat(position().planned()).isEqualByComparingTo("500");
+        assertThat(position().inProduction()).isEqualByComparingTo("0");
+        assertRule(() -> as(MANAGER, () -> orders.approve(second.id(), null)), "STOCK_SHORT");
+
+        // In progress but planned for after the collection: it doesn't count for this order.
+        UUID late = production("IN_PROGRESS", 15, 5, tomorrow.plusDays(2));
+        assertThat(position().inProduction()).isEqualByComparingTo("200");
+        assertThat(position().nextDue()).isEqualTo(tomorrow.plusDays(2));
+        assertThat(stockCheck(second).level()).isEqualTo("warn");
+        assertThat(stockCheck(second).text()).contains("by 200 bags").contains("planned after the collection");
+        assertRule(() -> as(MANAGER, () -> orders.approve(second.id(), null)), "STOCK_SHORT");
+
+        // In progress and planned for today: it covers the 200 bags free stock lacks, so no reason is needed.
+        UUID due = production("IN_PROGRESS", 20, 0, LocalDate.now());
+        String dueNo = prodNo(due);
+        List<Sales.Check> checks = as(MANAGER, () -> reads.detail(second.id())).checks();
+        assertThat(checks).noneMatch(ch -> "stock".equals(ch.key()));
+        Sales.Check fromProduction = checks.stream().filter(ch -> "production".equals(ch.key())).findFirst().orElseThrow();
+        assertThat(fromProduction.level()).isEqualTo("warn");
+        assertThat(fromProduction.text()).contains("only 400 bags free now").contains(dueNo + ": 400 bags due").doesNotContain(prodNo(late));
+        assertThat(as(MANAGER, () -> orders.approve(second.id(), null)).order().status()).isEqualTo("CONFIRMED");
+        assertThat(jdbc.sql("SELECT note FROM sales.order_events WHERE order_id = :o AND kind = 'STOCK_FROM_PRODUCTION'")
+                .param("o", second.id()).query(String.class).single()).contains(dueNo);
+        assertPosition(1000, 1200, -200);
+        assertThat(position().inProduction()).isEqualByComparingTo("600");
+        assertThat(position().nextDue()).isEqualTo(LocalDate.now());
+        assertThat(position().level()).isEqualTo(StockPosition.IN_PRODUCTION);
+
+        // The same production can't cover a third order: the second order's hold already takes most of it.
+        Sales.OrderView third = as(portal, () -> orders.create(order(c, 600)));
+        assertThat(stockCheck(third).level()).isEqualTo("warn");
+        assertThat(stockCheck(third).text()).contains("by 400 bags").contains("counting production in progress");
+        assertRule(() -> as(MANAGER, () -> orders.approve(third.id(), null)), "STOCK_SHORT");
+
+        // Distributors see it is being produced; staff see how much.
+        Sales.CatalogItem portalView = as(portal, () -> orders.catalog(c.id())).stream().filter(i -> sku.equals(i.sku())).findFirst().orElseThrow();
+        assertThat(portalView.stock()).isEqualTo(StockPosition.IN_PRODUCTION);
+        assertThat(portalView.inProduction()).isNull();
+        Sales.CatalogItem staffView = as(OFFICER, () -> orders.catalog(c.id())).stream().filter(i -> sku.equals(i.sku())).findFirst().orElseThrow();
+        assertThat(staffView.inProduction()).isEqualByComparingTo("600");
+        assertThat(stock.production(sku)).extracting(StockPosition.Run::prodNo).containsExactly(dueNo, prodNo(late),
+                stock.production(sku).get(2).prodNo());
+        assertThat(stock.production(sku).get(2).status()).isEqualTo("PLANNED");
+
+        // Output goes into the store and comes off what is in production: counted once.
+        output(due, 400);
+        assertPosition(1400, 1200, 200);
+        assertThat(position().inProduction()).isEqualByComparingTo("200");
+        assertThat(stock.production(sku)).extracting(StockPosition.Run::prodNo).doesNotContain(dueNo);
+    }
+
     /* ================================================================ helpers */
+
+    /** A production order for this test's product, as production records it: the status, tonnes planned and made so far. */
+    private UUID production(String status, int plannedTonnes, int madeTonnes, LocalDate plannedFor) {
+        UUID item = jdbc.sql("SELECT id FROM inventory.items WHERE sku = :sku").param("sku", sku).query(UUID.class).single();
+        UUID boq = jdbc.sql("SELECT id FROM production.boqs WHERE product_sku = :sku").param("sku", sku).query(UUID.class).optional()
+                .orElseGet(() -> {
+                    UUID id = Ids.newId();
+                    jdbc.sql("""
+                            INSERT INTO production.boqs (id, product_sku, version, status, created_by, created_name, decided_by, decided_name, decided_at)
+                            VALUES (:id, :sku, 1, 'ACTIVE', 't-boq-author', 'BOQ author', 't-boq-approver', 'BOQ approver', now())
+                            """).param("id", id).param("sku", sku).update();
+                    return id;
+                });
+        UUID id = Ids.newId();
+        jdbc.sql("""
+                INSERT INTO production.orders (id, prod_no, product_sku, item_id, boq_id, planned_tonnes, planned_for, status, output_qty,
+                    output_tonnes, created_by, created_name)
+                VALUES (:id, :no, :sku, :item, :boq, :planned, :day, :status, :qty, :made, 't-planner', 'Production planner')
+                """).param("id", id).param("no", "TPRD-" + UUID.randomUUID().toString().substring(24)).param("sku", sku).param("item", item)
+                .param("boq", boq).param("planned", plannedTonnes).param("day", plannedFor).param("status", status)
+                .param("qty", madeTonnes * 20).param("made", madeTonnes).update();
+        return id;
+    }
+
+    /** Bags made on a production order: into the store, and onto the order's output, as production records output. */
+    private void output(UUID productionOrder, int bags) {
+        UUID item = jdbc.sql("SELECT id FROM inventory.items WHERE sku = :sku").param("sku", sku).query(UUID.class).single();
+        as(FINANCE, () -> {
+            inventory.post(new InventoryApi.Posting("OUTPUT", "PRODUCTION", Ids.newId(), prodNo(productionOrder), OffsetDateTime.now(),
+                    "Made", List.of(new InventoryApi.Posting.Line(item, InventoryApi.FINISHED_GOODS, BigDecimal.valueOf(bags)))));
+            return null;
+        });
+        jdbc.sql("UPDATE production.orders SET output_qty = output_qty + :q, output_tonnes = output_tonnes + :t WHERE id = :id")
+                .param("q", bags).param("t", BigDecimal.valueOf(bags).divide(BigDecimal.valueOf(20))).param("id", productionOrder).update();
+    }
+
+    private String prodNo(UUID productionOrder) {
+        return jdbc.sql("SELECT prod_no FROM production.orders WHERE id = :id").param("id", productionOrder).query(String.class).single();
+    }
+
+    private Sales.Check stockCheck(Sales.OrderView o) {
+        return as(MANAGER, () -> reads.detail(o.id())).checks().stream().filter(ch -> "stock".equals(ch.key())).findFirst().orElseThrow();
+    }
 
     private StockPosition.Stock position() {
         return stock.forSku(sku, null).orElseThrow();

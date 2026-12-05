@@ -149,7 +149,8 @@ public class OrderService {
                 StockPosition.Stock st = stockBySku.get(p.sku());
                 out.add(new CatalogItem(p.sku(), p.name(), p.category(), p.baseUom(), p.kgPerUnit(), q.unitPrice(), q.taxCode(), rate,
                         perTruck(p), q.priceListCode(), st == null ? null : st.level(), st == null || portal ? null : st.free(),
-                        st == null || portal ? null : st.freeTonnes()));
+                        st == null || portal ? null : st.freeTonnes(), st == null || portal ? null : st.inProduction(),
+                        st == null || portal ? null : st.inProductionTonnes()));
             });
         }
         return out;
@@ -316,9 +317,11 @@ public class OrderService {
         if (point != null && (point < 1 || point > points)) {
             throw new BusinessRuleException("NO_SUCH_POINT", "Loading points are numbered 1 to " + points + ".");
         }
-        // Free stock should cover the order; the manager may still approve short, saying why.
-        List<StockLine> shortLines = com.pms.finance.platform.SeedFlag.active() ? List.of()
-                : stockLines(id).stream().filter(StockLine::isShort).toList();
+        // Free stock, with production in progress due by the collection day, should cover the order; the manager may
+        // still approve short, saying why.
+        List<StockLine> stockCheck = com.pms.finance.platform.SeedFlag.active() ? List.of() : stockLines(id, date);
+        List<StockLine> shortLines = stockCheck.stream().filter(StockLine::uncovered).toList();
+        List<StockLine> fromProduction = stockCheck.stream().filter(StockLine::fromProduction).toList();
         String stockReason = in == null ? null : trim(in.stockReason());
         if (!shortLines.isEmpty() && (stockReason == null || stockReason.length() < 5)) {
             throw new BusinessRuleException("STOCK_SHORT", String.join(" ", shortLines.stream().map(OrderService::stockText).toList())
@@ -350,6 +353,21 @@ public class OrderService {
             }).toList();
             event(id, "STOCK_SHORT_ACCEPTED", "APPROVED", "APPROVED", "Approved short of free stock: " + stockReason, Map.of("lines", shortfall));
             audit.record("order.stock_shortfall_accepted", "order", id, null, Map.of("reason", stockReason, "lines", shortfall));
+        }
+        if (!fromProduction.isEmpty()) {
+            // Covered by production in progress, not by the store yet: the order's history says which production it relies on.
+            List<Map<String, Object>> relied = fromProduction.stream().map(l -> {
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("sku", l.sku());
+                m.put("neededTonnes", l.neededTonnes());
+                m.put("freeTonnes", l.stock().freeTonnes());
+                m.put("production", l.dueRuns().stream().map(StockPosition.Run::prodNo).toList());
+                return m;
+            }).toList();
+            event(id, "STOCK_FROM_PRODUCTION", "APPROVED", "APPROVED", "Approved against production in progress: "
+                    + String.join("; ", fromProduction.stream().map(l -> l.description() + " from " + runs(l.dueRuns(), l.stock().uom())).toList()),
+                    Map.of("lines", relied));
+            audit.record("order.stock_from_production", "order", id, null, Map.of("lines", relied));
         }
         return new Decision(reserve(approved), false, null);
     }
@@ -1064,11 +1082,11 @@ public class OrderService {
     }
 
     /**
-     * Each product of the order against free stock, its own hold counted as free for it. A product the store doesn't
-     * track has no stock and is never short.
+     * Each product of the order against free stock, its own hold counted as free for it, with the production in progress
+     * planned for the collection day {@code by} or before. A product the store doesn't track has no stock and is never short.
      */
     @Transactional(readOnly = true)
-    List<StockLine> stockLines(UUID orderId) {
+    List<StockLine> stockLines(UUID orderId, LocalDate by) {
         Map<String, List<Sales.LineView>> bySku = new LinkedHashMap<>();
         for (Sales.LineView l : lines(orderId)) {
             if ("PRODUCT".equals(l.kind())) {
@@ -1086,23 +1104,48 @@ public class OrderService {
                         : "BAG".equals(st.uom()) && st.kgPerUnit() != null
                         ? tonnes.multiply(new BigDecimal("1000")).divide(st.kgPerUnit(), 0, RoundingMode.HALF_UP) : tonnes;
             }
-            out.add(new StockLine(sku, ls.getFirst().description(), tonnes, needed, st));
+            List<StockPosition.Run> due = st == null ? List.of()
+                    : stock.production(sku).stream().filter(r -> r.counts() && !r.plannedFor().isAfter(by)).toList();
+            out.add(new StockLine(sku, ls.getFirst().description(), tonnes, needed, st, by, due));
         });
         return out;
     }
 
-    /** What the manager reads about one product: needed, free, in the store and held by other orders. */
+    /**
+     * What the manager reads about one product: needed, free, in the store and held by other orders, and when free stock
+     * is short, the production in progress that covers it by the collection day or what is still missing.
+     */
     static String stockText(StockLine l) {
         StockPosition.Stock st = l.stock();
         String uom = st.uom();
         String detail = amount(st.onHand(), uom) + " in the store, " + amount(st.held(), uom) + " held by other approved orders";
-        if (l.isShort()) {
-            BigDecimal shortBy = l.needed().subtract(st.free().max(BigDecimal.ZERO)).max(BigDecimal.ZERO);
-            return "Short of " + l.description() + " by " + amount(shortBy, uom) + ": needs " + amount(l.needed(), uom) + ", "
-                    + (st.free().signum() > 0 ? "only " + amount(st.free(), uom) + " free" : "nothing free") + " (" + detail + ").";
+        if (!l.isShort()) {
+            return l.description() + ": needs " + amount(l.needed(), uom) + ", " + amount(st.free(), uom) + " free (" + detail + ").";
         }
-        return l.description() + ": needs " + amount(l.needed(), uom) + ", " + amount(st.free(), uom) + " free (" + detail + ").";
+        String freeNow = st.free().signum() > 0 ? "only " + amount(st.free(), uom) + " free" : "nothing free";
+        String day = STOCK_DAY.format(l.by());
+        if (l.fromProduction()) {
+            return l.description() + ": needs " + amount(l.needed(), uom) + ", " + freeNow + " now (" + detail
+                    + "). Production in progress covers the rest before the collection on " + day + ": " + runs(l.dueRuns(), uom) + ".";
+        }
+        BigDecimal due = l.dueRuns().stream().map(StockPosition.Run::remaining).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal shortBy = l.needed().subtract(st.free().add(due).max(BigDecimal.ZERO)).max(BigDecimal.ZERO);
+        String text = "Short of " + l.description() + " by " + amount(shortBy, uom) + ": needs " + amount(l.needed(), uom) + ", " + freeNow
+                + " (" + detail + ")";
+        if (!l.dueRuns().isEmpty()) {
+            text += ", counting production in progress due by " + day + " (" + runs(l.dueRuns(), uom) + ")";
+        } else if (st.inProduction().signum() > 0) {
+            text += "; the " + amount(st.inProduction(), uom) + " in production is planned after the collection on " + day;
+        }
+        return text + ".";
     }
+
+    /** "PRD-2026-000012: 1,000 bags due Sun 6 Dec; …" */
+    static String runs(List<StockPosition.Run> runs, String uom) {
+        return String.join("; ", runs.stream().map(r -> r.prodNo() + ": " + amount(r.remaining(), uom) + " due " + STOCK_DAY.format(r.plannedFor())).toList());
+    }
+
+    private static final java.time.format.DateTimeFormatter STOCK_DAY = java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", Locale.UK);
 
     /** "1,200 bags" or "35.5 t". */
     static String amount(BigDecimal q, String uom) {

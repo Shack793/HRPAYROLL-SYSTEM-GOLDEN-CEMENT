@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Badge, Button, Card, CardHeader, type ColumnDef, DataTable, dateTime, Dialog, EmptyState, Field, Input, NativeSelect, PageHeader, relative,
+  Badge, Button, Card, CardHeader, type ColumnDef, DataTable, date, dateTime, Dialog, EmptyState, Field, Input, NativeSelect, PageHeader, relative,
   Segmented, Skeleton, Textarea, toNumber,
 } from "@pms/ui";
 import { ClipboardList, PackagePlus, Pencil, Plus, SlidersHorizontal, Truck, Warehouse as WarehouseIcon } from "lucide-react";
@@ -135,7 +135,7 @@ function Stock({ summary, raw, fg }: { summary: InventorySummary | undefined; ra
                 <thead className="border-y border-border bg-surface-2 text-left text-[12px] text-muted">
                   <tr>
                     <th className="px-5 py-2 font-medium">Material</th>
-                    {fg ? <><th className="px-3 py-2 text-right font-medium">In the store</th><th className="px-3 py-2 text-right font-medium">Held by orders</th><th className="px-3 py-2 text-right font-medium">Free for sales</th></> : <><th className="px-3 py-2 text-right font-medium">In the store</th><th className="px-3 py-2 text-right font-medium">In production</th></>}
+                    {fg ? <><th className="px-3 py-2 text-right font-medium">In the store</th><th className="px-3 py-2 text-right font-medium">Held by orders</th><th className="px-3 py-2 text-right font-medium">Free for sales</th><th className="px-3 py-2 text-right font-medium">Being produced</th></> : <><th className="px-3 py-2 text-right font-medium">In the store</th><th className="px-3 py-2 text-right font-medium">In production</th></>}
                     <th className="px-3 py-2 text-right font-medium">Reorder level</th><th className="px-5 py-2 font-medium">Last movement</th>
                   </tr>
                 </thead>
@@ -152,6 +152,9 @@ function Stock({ summary, raw, fg }: { summary: InventorySummary | undefined; ra
                           <td className={`px-3 py-2.5 text-right tabular font-medium ${p && toNumber(p.free) < 0 ? "text-bad" : p?.level === "LIMITED" ? "text-warn" : "text-fg"}`}>
                             {p ? (toNumber(p.free) < 0 ? `${qty(-toNumber(p.free), i.uom)} short` : qty(p.free, i.uom)) : "—"}
                           </td>
+                          {/* Production in progress still to make: it counts for sales from its planned day. */}
+                          <td className="px-3 py-2.5 text-right tabular text-muted">{p && toNumber(p.inProduction) > 0
+                            ? <>{qty(p.inProduction, i.uom)}{p.nextDue ? <span className="block text-[11.5px] text-faint">from {date(p.nextDue)}</span> : null}</> : "—"}</td>
                         </>;
                       })() : <>
                         <td className="px-3 py-2.5 text-right font-semibold tabular text-ink">{qty(i.inWarehouse, i.uom)}{below.has(i.code) ? <Badge tone="warn" className="ml-2">Reorder</Badge> : null}</td>

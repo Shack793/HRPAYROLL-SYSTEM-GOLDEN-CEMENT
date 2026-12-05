@@ -40,7 +40,8 @@ export type InventorySummary = {
   items: Item[]; belowReorder: string[]; unrecordedOutput: string[]; pendingAdjustments: number; pendingCounts: number;
   receivedToday: StockLine[]; dispatchedToday: StockLine[];
   /** Finished cement against sales: what approved orders hold and what is free (below zero when oversold). */
-  finishedGoods?: { sku: string; held: string; free: string; heldTonnes: string; freeTonnes: string; level: "IN_STOCK" | "LIMITED" | "OUT" }[];
+  finishedGoods?: { sku: string; held: string; free: string; heldTonnes: string; freeTonnes: string; inProduction: string; nextDue: string | null;
+    planned: string; level: "IN_STOCK" | "LIMITED" | "IN_PRODUCTION" | "OUT" }[];
 };
 
 /* ------------------------------------------------------------------ weighbridge */

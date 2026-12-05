@@ -174,13 +174,17 @@ function QuickApprove({ item, onClose }: { item: QueueItem | null; onClose: () =
   const [stockReason, setStockReason] = React.useState("");
   React.useEffect(() => { if (o) { setDay(o.requestedDate < today() ? today() : o.requestedDate); setPoint(""); setNote(""); setStockReason(""); setRepriced(null); } }, [o]);
   const bagged = item?.lines.some((l) => l.kind === "PRODUCT" && l.uom === "BAG");
-  // Free stock doesn't cover the order: approving short needs a reason, kept on the order's history.
-  const short = !!item?.checks.some((c) => c.key === "stock" && c.level === "warn");
-  const approve = useAction(() => api<Decision>(`/api/v1/sales/orders/${o!.id}/approve`, { body: { note: note || null, scheduledDate: day, loadingPoint: point ? Number(point) : null, stockReason: short ? stockReason.trim() : null } }), {
+  // Free stock, with production in progress due in time, doesn't cover the order: approving needs a reason, kept on the
+  // order's history.
+  const stockShort = !!item?.checks.some((c) => c.key === "stock" && c.level === "warn");
+  const approve = useAction(() => api<Decision>(`/api/v1/sales/orders/${o!.id}/approve`, { body: { note: note || null, scheduledDate: day, loadingPoint: point ? Number(point) : null, stockReason: stockReason.trim() || null } }), {
     success: (d) => d.repriced ? "Prices changed: check the new total" : d.order.status === "CONFIRMED" ? `${d.order.orderNo} confirmed: loading slips issued` : `${d.order.orderNo} approved: waiting for payment or credit`,
     invalidate: ["/api/v1/sales"],
     onSuccess: (d) => { if (d.repriced) setRepriced(d.message); else onClose(); },
   });
+  // A collection day moved before the production that covered the order makes the API ask for the reason too.
+  const short = stockShort || approve.error?.problem.code === "STOCK_SHORT";
+  React.useEffect(() => { approve.reset(); }, [o?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Dialog open={!!item} onOpenChange={(v) => !v && onClose()} title={o ? `Approve ${o.orderNo}` : "Approve"} description={o ? `${o.customerName} · ${money(o.total)} · ${truckCount(o.trucks)}` : undefined}
       footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" loading={approve.isPending} disabled={short && stockReason.trim().length < 5} onClick={() => approve.mutate(undefined)}><CheckCheck />{repriced ? "Approve at the new price" : short ? "Approve short of stock" : "Approve"}</Button></>}>
