@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge, Button, Card, type ColumnDef, DataTable, EmptyState, NativeSelect, PageHeader, Segmented, time } from "@pms/ui";
+import { Badge, Button, Card, cn, type ColumnDef, DataTable, EmptyState, NativeSelect, PageHeader, Segmented, time } from "@pms/ui";
 import { BookCheck, PencilLine, Scale } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -11,7 +11,7 @@ import { OutcomeBadge, party, SourceBadge, TicketSheet } from "@/components/oper
 import { DateRange, SearchBox, Toolbar, today } from "@/components/toolbar";
 import { useApi } from "@/lib/api";
 import { useCan } from "@/lib/me";
-import { kg, OPERATION, OPS, REVIEW, type Ticket } from "@/lib/operations";
+import { kg, OPERATION, OPS, REVIEW, type Ticket, type WeighbridgeSummary } from "@/lib/operations";
 
 /**
  * The weighbridge's live feed, SmartPort-style: every ticket from the weighbridge software and Manual entry, with what
@@ -60,7 +60,9 @@ export default function Weighbridge() {
           <Button asChild><Link href="/operations/register"><BookCheck />Daily register</Link></Button>
           {can("WEIGHBRIDGE_RECORD") ? <Button variant="primary" onClick={() => router.push("/operations/manual-entry")}><PencilLine />Manual entry</Button> : null}
         </>} />
-      <div className="mb-5"><WeighbridgeStats summary={summary.data} /></div>
+      <div className="mb-5"><WeighbridgeStats summary={summary.data} active={outcome || source || from !== today() || to !== today() ? undefined : operation}
+        onPick={(o) => { setOperation(o === "ALL" || operation === o ? null : o); setOutcome(null); setSource(null); setFrom(null); setTo(null); }} /></div>
+      {summary.data ? <Waiting w={summary.data.waiting} outcome={outcome} onPick={(o) => setOutcome(outcome === o ? null : o)} /> : null}
       <Toolbar>
         <SearchBox value={q} onChange={(v) => setQ(v || null)} placeholder="Ticket, truck, customer, slip, supplier, driver" />
         <Segmented value={operation} onChange={(v) => setOperation(v === "ALL" ? null : v)}
@@ -82,5 +84,28 @@ export default function Weighbridge() {
       </Card>
       <TicketSheet id={open} onClose={() => setOpen(null)} siblings={list.data?.map((t) => t.id)} onNavigate={(id) => setOpen(id)} />
     </>
+  );
+}
+
+/** What is waiting at the weighbridge right now, each a filter for the tickets below. */
+function Waiting({ w, outcome, onPick }: { w: WeighbridgeSummary["waiting"]; outcome: string; onPick: (outcome: string) => void }) {
+  const items = [
+    { key: "WEIGHED_IN", label: "weighed in, loading", n: w.weighed_in, tone: "accent" },
+    { key: "SALES_HOLD", label: "held for the sales manager", n: w.sales_hold, tone: "warn" },
+    { key: "ATTENTION", label: "need a hand", n: w.unmatched + w.one_weight, tone: "bad" },
+  ].filter((i) => i.n > 0);
+  if (!items.length) return null;
+  return (
+    <div className="-mt-1 mb-4 flex flex-wrap items-center gap-2 text-[12.5px]">
+      <span className="text-muted">Right now:</span>
+      {items.map((i) => (
+        <button key={i.key} type="button" aria-pressed={outcome === i.key} onClick={() => onPick(i.key)}
+          className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-medium transition-colors",
+            outcome === i.key ? "border-accent bg-accent-soft text-accent-ink" : "border-border bg-surface text-fg hover:border-border-strong")}>
+          <span className={cn("size-1.5 rounded-full", i.tone === "bad" ? "bg-bad" : i.tone === "warn" ? "bg-warn" : "bg-accent")} />
+          <span className="tabular font-semibold">{i.n}</span> {i.label}
+        </button>
+      ))}
+    </div>
   );
 }

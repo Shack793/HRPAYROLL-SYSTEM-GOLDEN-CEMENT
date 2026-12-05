@@ -13,7 +13,8 @@ test('distributor home loads its order summary without server errors', async ({ 
   const home = await response.json();
   expect(home).toHaveProperty('position.customerId');
   for (const key of ['needsYou', 'upcoming', 'recent', 'monthly']) expect(Array.isArray(home[key])).toBe(true);
-  await expect(page.getByRole('heading', { level: 1 })).toContainText(/morning|afternoon|evening/i);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Business lounge');
+  await expect(page.getByText(/Good (morning|afternoon|evening),/)).toBeVisible();
   const refresh = await page.request.get('/api/bff/api/v1/portal/home');
   expect(refresh.status()).toBe(200);
   expect(errors).toEqual([]);

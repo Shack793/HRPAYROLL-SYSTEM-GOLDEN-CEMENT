@@ -127,6 +127,10 @@ class FinanceFlowIntegrationTest {
                 new BigDecimal("4000.00"), null, null, null, null, "FT-T-1", null, OffsetDateTime.now(), null, null, null, null)));
         assertThat(receipt.applied()).isEqualByComparingTo("4000.00");
         assertThat(billing.balance(issued.invoiceId()).status()).isEqualTo("PART_PAID");
+        var summary = transactionLists.receiptSummary();
+        assertThat((BigDecimal) summary.get("today_amount")).isGreaterThanOrEqualTo(new BigDecimal("4000.00"));
+        assertThat(((Number) summary.get("today_count")).intValue()).isPositive();
+        assertThat((java.util.List<?>) summary.get("byMethod")).isNotEmpty();
 
         UUID cn = as(OFFICER, () -> corrections.requestCreditNote(issued.invoiceId(), "PARTIAL", new BigDecimal("600.00"), "Damaged bags"));
         UUID request = jdbc.sql("SELECT approval_request_id FROM receivables.credit_notes WHERE id = :id").param("id", cn).query(UUID.class).single();

@@ -62,7 +62,8 @@ export type Series = { key: string; label: string; color: string };
  * Bars by month: one or two series side by side on one axis, with a legend when there are two and a tooltip that
  * also lists the `extra` figures of the month. Clicking a month calls `onMonth` (filter the table to it).
  */
-export function MonthlyChart({ rows, series, format, axisFormat, extra = [], onMonth, picked, height = 250 }: {
+export function MonthlyChart({ rows, series, format, axisFormat, extra = [], onMonth, picked, height = 250, labelOf = (m) => monthName(m), titleOf = (m) => monthName(m, true), clickHint = "Click to show this month", whole = false }: {
+  /** One row a bar group: `month` is its key ("2026-11", or any bucket such as an hour when labelOf/titleOf say how to show it). */
   rows: ({ month: string } & Record<string, number | string>)[];
   series: Series[];
   format: (v: number) => string;
@@ -71,8 +72,13 @@ export function MonthlyChart({ rows, series, format, axisFormat, extra = [], onM
   onMonth?: (month: string) => void;
   picked?: string | null;
   height?: number;
+  labelOf?: (key: string) => string;
+  titleOf?: (key: string) => string;
+  clickHint?: string;
+  /** Counts: keep the axis to whole numbers. */
+  whole?: boolean;
 }) {
-  const data = rows.map((r) => ({ ...r, m: monthName(r.month) }));
+  const data = rows.map((r) => ({ ...r, m: labelOf(r.month) }));
   return (
     <div className="grid gap-2 px-3 pb-4">
       {series.length > 1 ? (
@@ -87,20 +93,20 @@ export function MonthlyChart({ rows, series, format, axisFormat, extra = [], onM
             style={onMonth ? { cursor: "pointer" } : undefined}>
             <CartesianGrid vertical={false} stroke="var(--border)" />
             <XAxis dataKey="m" tickLine={false} axisLine={false} tick={{ fill: "var(--faint)", fontSize: 11 }} />
-            <YAxis tickLine={false} axisLine={false} width={52} tick={{ fill: "var(--faint)", fontSize: 11 }} tickFormatter={axisFormat ?? format} />
+            <YAxis allowDecimals={!whole} tickLine={false} axisLine={false} width={52} tick={{ fill: "var(--faint)", fontSize: 11 }} tickFormatter={axisFormat ?? format} />
             <Tooltip cursor={{ fill: "var(--surface-3)", opacity: 0.6 }} content={({ active, payload }) => {
               const row = payload?.[0]?.payload as ({ month: string } & Record<string, number | string>) | undefined;
               if (!active || !row) return null;
               return (
                 <div className="rounded-lg border border-border bg-surface px-3 py-2 text-[12px] shadow-pop">
-                  <p className="mb-1 font-semibold text-ink">{monthName(row.month, true)}</p>
+                  <p className="mb-1 font-semibold text-ink">{titleOf(row.month)}</p>
                   {series.map((s) => (
                     <p key={s.key} className="flex items-center gap-1.5 tabular text-muted">
                       <span className="size-2 rounded-[2px]" style={{ background: s.color }} />{s.label} <span className="font-medium text-fg">{format(Number(row[s.key]) || 0)}</span>
                     </p>
                   ))}
                   {extra.map((x) => <p key={x.key} className="tabular text-muted">{x.label} <span className="font-medium text-fg">{x.format(Number(row[x.key]) || 0)}</span></p>)}
-                  {onMonth ? <p className="mt-1 text-[11px] text-faint">Click to show this month</p> : null}
+                  {onMonth ? <p className="mt-1 text-[11px] text-faint">{clickHint}</p> : null}
                 </div>
               );
             }} />

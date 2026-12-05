@@ -3,11 +3,12 @@ import { Can } from "@/components/can";
 
 import type { RunPreview, RunResult, RunSummary } from "@pms/api-client";
 import {
-  Badge, Button, cn, type ColumnDef, DataTable, date, dateTime, EmptyState, Field, humanize, Input, money, NativeSelect, PageHeader, Sheet,
-  Skeleton, StatusBadge, tonnes, toNumber, Segmented,
+  Badge, Button, cn, type ColumnDef, compactMoney, DataTable, date, dateTime, EmptyState, Field, humanize, Input, money, NativeSelect, PageHeader, Sheet,
+  Skeleton, StatCard, StatGrid, StatusBadge, tonnes, toNumber, Segmented,
 } from "@pms/ui";
 import { ArrowLeft, ArrowRight, CircleCheck, CircleX, FileText, ListChecks, Plus, Send, X } from "lucide-react";
 import { AccessLink as Link } from "@/components/access-link";
+import { useRouter } from "next/navigation";
 import { useQueryState, parseAsString } from "nuqs";
 import * as React from "react";
 import { CustomerPicker, type PickedCustomer } from "@/components/customer-picker";
@@ -31,6 +32,13 @@ export default function RunsPage() {
   const [q, setQ] = useQueryState("q", parseAsString.withDefault(""));
   const [only, setOnly] = useQueryState("only", parseAsString.withDefault(""));
   const rows = (runs.data ?? []).filter((r) => matchesQuery(q, r.runNo, r.createdName, r.dateTo, r.dateFrom) && (only !== "exceptions" || (r.exceptionCount ?? 0) > 0));
+  const router = useRouter();
+  const waiting = useApi<{ unbilled: number; unbilled_value: string; price_errors: number; customers: number; unbilled_tonnes: string }>("/api/v1/billing/items/summary");
+  const stats = useApi<{ drafts: number; drafts_value: string }>("/api/v1/billing/invoices/stats");
+  const month = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Accra", year: "numeric", month: "2-digit" }).format(new Date()).slice(0, 7);
+  const thisMonth = (runs.data ?? []).filter((r) => String(r.createdAt ?? "").slice(0, 7) === month && r.status !== "CANCELLED");
+  const withExceptions = (runs.data ?? []).filter((r) => (r.exceptionCount ?? 0) > 0);
+  const w = waiting.data;
 
   const columns = React.useMemo<ColumnDef<RunSummary, unknown>[]>(() => [
     { accessorKey: "runNo", header: "Run", cell: ({ row: { original: r } }) => <span className="font-mono text-[12.5px] font-medium text-ink">{r.runNo}</span> },
@@ -47,6 +55,19 @@ export default function RunsPage() {
     <>
       <PageHeader title="Billing runs"
         actions={can("BILLING_RUN") ? <Button variant="primary" onClick={() => setWizard(true)}><Plus />New billing run</Button> : null} />
+      <StatGrid className="mb-5">
+        <StatCard label="Waiting to be billed" value={w ? toNumber(w.unbilled_value) : null} money href="/finance/billing/unbilled" onNavigate={(h) => router.push(h)}
+          sub={w ? (w.price_errors ? <span className="text-warn">{w.price_errors} deliver{w.price_errors === 1 ? "y needs" : "ies need"} a price first</span>
+            : `${w.unbilled} deliveries · ${tonnes(w.unbilled_tonnes)} · ${w.customers} distributors`) : undefined} />
+        <StatCard label="Drafts to issue" value={stats.data ? stats.data.drafts : null} tone={stats.data?.drafts ? "warn" : undefined}
+          href="/finance/billing/invoices?status=DRAFT" onNavigate={(h) => router.push(h)}
+          sub={stats.data ? (stats.data.drafts ? `${compactMoney(stats.data.drafts_value)} waiting to be issued` : "Every invoice is issued") : undefined} />
+        <StatCard label="Billed by runs this month" value={runs.data ? thisMonth.reduce((n, r) => n + toNumber(r.total), 0) : null} money
+          sub={`${thisMonth.length} run${thisMonth.length === 1 ? "" : "s"} · ${thisMonth.reduce((n, r) => n + (r.draftsCreated ?? 0), 0)} invoices`} />
+        <StatCard label="Runs with exceptions" value={runs.data ? withExceptions.length : null} tone={withExceptions.length ? "warn" : undefined}
+          onClick={() => setOnly(only === "exceptions" ? null : "exceptions")} active={only === "exceptions"}
+          sub={withExceptions.length ? `${withExceptions.reduce((n, r) => n + (r.exceptionCount ?? 0), 0)} deliveries left out` : "Every delivery was billed"} />
+      </StatGrid>
       <Toolbar>
         <SearchBox value={q} onChange={(v) => setQ(v || null)} placeholder="Run number, date or who ran it" />
         <Segmented value={only} onChange={(v) => setOnly(v || null)} options={[{ value: "", label: "All runs" }, { value: "exceptions", label: "With exceptions" }]} />

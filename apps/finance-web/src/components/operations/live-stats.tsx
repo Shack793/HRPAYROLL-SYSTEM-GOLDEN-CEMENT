@@ -26,8 +26,15 @@ export function useWeighbridgeSummary() {
   return useApi<WeighbridgeSummary>(`${OPS}/weighbridge/summary`, undefined, { refetchInterval: 15_000 });
 }
 
-/** Today at the weighbridge, live: tickets, cement out, material in, and the manual entries waiting for review. */
-export function WeighbridgeStats({ summary }: { summary: WeighbridgeSummary | undefined }) {
+/**
+ * Today at the weighbridge, live: tickets, cement out, material in, and the manual entries waiting for review.
+ * With `onPick` (the weighbridge page) the first three cards filter that page's tickets instead of opening another page.
+ */
+export function WeighbridgeStats({ summary, onPick, active }: {
+  summary: WeighbridgeSummary | undefined;
+  onPick?: (operation: "ALL" | "DISPATCH" | "RECEIPT") => void;
+  active?: string;
+}) {
   const router = useRouter();
   const go = (href: string) => router.push(href);
   if (!summary) {
@@ -43,15 +50,15 @@ export function WeighbridgeStats({ summary }: { summary: WeighbridgeSummary | un
       <StatCard label="Tickets today" value={toNumber(t.tickets)}
         delta={pctChange(t.tickets, y.tickets)} deltaLabel="vs this time yesterday"
         trend={hours.map((h) => toNumber(h.tickets))} trendLabels={labels} trendFormat={(v) => `${v} ticket${v === 1 ? "" : "s"}`}
-        href="/operations/weighbridge" onNavigate={go} />
+        {...(onPick ? { onClick: () => onPick("ALL"), active: active === "ALL" } : { href: "/operations/weighbridge", onNavigate: go })} />
       <StatCard label="Cement out" value={outT} decimals={1} suffix="t"
         delta={pctChange(t.dispatched_kg, y.dispatched_kg)} deltaLabel="vs this time yesterday"
         trend={hours.map((h) => toNumber(h.dispatched_kg) / 1000)} trendLabels={labels} trendFormat={(v) => `${v.toFixed(1)} t`}
-        href="/operations/register" onNavigate={go} />
+        {...(onPick ? { onClick: () => onPick("DISPATCH"), active: active === "DISPATCH" } : { href: "/operations/register", onNavigate: go })} />
       <StatCard label="Material in" value={inT} decimals={1} suffix="t"
         delta={pctChange(t.received_kg, y.received_kg)} deltaLabel="vs this time yesterday"
         trend={hours.map((h) => toNumber(h.received_kg) / 1000)} trendLabels={labels} trendFormat={(v) => `${v.toFixed(1)} t`}
-        href="/operations/register" onNavigate={go} />
+        {...(onPick ? { onClick: () => onPick("RECEIPT"), active: active === "RECEIPT" } : { href: "/operations/register", onNavigate: go })} />
       <StatCard label="Awaiting review" value={toNumber(w.review)} upIsGood={false}
         trend={hours.map((h) => toNumber(h.manual))} trendLabels={labels} trendFormat={(v) => `${v} manual`}
         href="/operations/manual-records?review=PENDING" onNavigate={go} />

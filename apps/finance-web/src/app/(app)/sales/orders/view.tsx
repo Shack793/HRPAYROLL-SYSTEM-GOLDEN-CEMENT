@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, type ColumnDef, DataTable, money, PageHeader, Segmented, toNumber } from "@pms/ui";
+import { Button, type ColumnDef, compactMoney, DataTable, money, PageHeader, Segmented, StatCard, StatGrid, toNumber } from "@pms/ui";
 import { PackagePlus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -12,6 +12,11 @@ import { type Paged, useApi } from "@/lib/api";
 import { useCan } from "@/lib/me";
 import { type OrderView, shortDay, truckCount } from "@/lib/sales";
 
+type Summary = {
+  byStatus: { status: string; orders: number; tonnes: string; value: string }[];
+  deliveredThisMonth: { orders: number; tonnes: string; value: string };
+};
+
 export default function SalesOrders() {
   const router = useRouter();
   const can = useCan();
@@ -22,6 +27,17 @@ export default function SalesOrders() {
   const [size, setSize] = React.useState(25);
   const manager = can("SALES_APPROVE");
   const list = useApi<Paged<OrderView>>("/api/v1/sales/orders", { status, q: q || undefined, scope: manager ? scope : undefined, page, size }, { keepPrevious: true, refetchInterval: 60_000 });
+  const summary = useApi<Summary>("/api/v1/sales/orders/summary", { scope: manager ? scope : undefined }, { keepPrevious: true, refetchInterval: 60_000 });
+  const of = (...statuses: string[]) => {
+    const rows = (summary.data?.byStatus ?? []).filter((r) => statuses.includes(r.status));
+    return { orders: rows.reduce((n, r) => n + Number(r.orders), 0), value: rows.reduce((n, r) => n + toNumber(r.value), 0), tonnes: rows.reduce((n, r) => n + toNumber(r.tonnes), 0) };
+  };
+  const waiting = of("SUBMITTED");
+  const payment = of("CREDIT_HOLD");
+  const confirmed = of("CONFIRMED");
+  const loading = of("LOADING", "DISPATCHED");
+  const delivered = summary.data?.deliveredThisMonth;
+  const pick = (v: string) => { setStatus(status === v ? "ACTIVE" : v); setPage(null); };
   const cols = React.useMemo<ColumnDef<OrderView, unknown>[]>(() => [
     { accessorKey: "orderNo", header: "Order", cell: ({ row: { original: o } }) => <div><p className="font-mono text-[12.5px] font-medium text-fg">{o.orderNo}</p><p className="text-[11.5px] text-faint">{o.channel === "OFFICER" ? `Taken by ${o.createdName}` : "Portal"}</p></div> },
     { accessorKey: "customerName", header: "Distributor", cell: ({ row: { original: o } }) => <div className="min-w-0"><p className="truncate font-medium text-fg">{o.customerName}</p><p className="text-[11.5px] text-faint">{o.customerCode}{o.officerName ? ` · ${o.officerName}` : ""}</p></div> },
@@ -34,6 +50,16 @@ export default function SalesOrders() {
     <>
       <PageHeader eyebrow="Sales" title="Orders"
         actions={can("SALES_ORDERS") ? <Button variant="primary" asChild><Link href="/sales/orders/new"><PackagePlus />Take an order</Link></Button> : null} />
+      <StatGrid className="mb-5">
+        <StatCard label="Waiting for approval" value={summary.data ? waiting.orders : null} tone={waiting.orders ? "warn" : undefined} onClick={() => pick("SUBMITTED")} active={status === "SUBMITTED"}
+          sub={waiting.orders ? `${compactMoney(waiting.value)} · ${waiting.tonnes.toLocaleString("en-GH", { maximumFractionDigits: 0 })} t` : "Nothing waiting"} />
+        <StatCard label="Waiting for payment" value={summary.data ? payment.orders : null} tone={payment.orders ? "bad" : undefined} onClick={() => pick("CREDIT_HOLD")} active={status === "CREDIT_HOLD"}
+          sub={payment.orders ? `${compactMoney(payment.value)} to be paid or covered` : "Nothing held for payment"} />
+        <StatCard label="Confirmed, to load" value={summary.data ? confirmed.orders : null} onClick={() => pick("CONFIRMED")} active={status === "CONFIRMED"}
+          sub={`${confirmed.tonnes.toLocaleString("en-GH", { maximumFractionDigits: 0 })} t · ${loading.orders} at the plant now`} />
+        <StatCard label="Delivered this month" value={delivered ? toNumber(delivered.tonnes) : null} suffix="t" onClick={() => pick("DELIVERED")} active={status === "DELIVERED"}
+          sub={delivered ? `${delivered.orders} order${Number(delivered.orders) === 1 ? "" : "s"} · ${compactMoney(delivered.value)}` : undefined} />
+      </StatGrid>
       <div className="mb-4 flex flex-wrap items-center gap-2.5">
         <SearchBox value={q} onChange={(v) => { setQ(v || null); setPage(null); }} placeholder="Order, distributor or code" />
         <Segmented value={status} onChange={(v) => { setStatus(v); setPage(null); }} options={[

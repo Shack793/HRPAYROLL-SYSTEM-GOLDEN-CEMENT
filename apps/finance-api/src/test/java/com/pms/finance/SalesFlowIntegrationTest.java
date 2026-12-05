@@ -115,6 +115,9 @@ class SalesFlowIntegrationTest {
         assertThat((List<?>)as(MANAGER,()->distributors.distributor(c.id())).get("stages")).singleElement()
                 .satisfies(s->{assertThat(((Map<?,?>)s).get("status")).isEqualTo("CANCELLED");assertThat(((Number)((Map<?,?>)s).get("orders")).intValue()).isEqualTo(1);});
         assertThat(((Number)as(owner,teamOrders::overview).get("total")).intValue()).isEqualTo(1);
+        assertThat((List<?>)as(MANAGER,()->reads.statusSummary("ALL")).get("byStatus")).anySatisfy(r->assertThat(((Map<?,?>)r).get("status")).isEqualTo("CANCELLED"));
+        assertThat(as(MANAGER,()->distributors.distributors(c.code(),"ALL"))).singleElement()
+                .satisfies(r->assertThat(r).containsKeys("month_tonnes","last_month_tonnes","last_month_to_date_tonnes"));
         assertThat(as(owner,()->teamOrders.orders("ALL","ME",null,0,12)).items()).isEmpty();
     }
 

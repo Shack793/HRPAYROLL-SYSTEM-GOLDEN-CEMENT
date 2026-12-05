@@ -145,6 +145,11 @@ public class SalesController {
         return orders.create(in);
     }
 
+    @GetMapping("/orders/summary")
+    public Map<String, Object> orderSummary(@RequestParam(required = false) String scope) {
+        return reads.statusSummary(scope);
+    }
+
     @GetMapping("/orders/{id}")
     public OrderDetail detail(@PathVariable UUID id) {
         return reads.detail(id);

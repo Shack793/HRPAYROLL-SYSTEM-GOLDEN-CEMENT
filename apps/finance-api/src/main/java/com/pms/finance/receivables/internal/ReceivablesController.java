@@ -64,6 +64,11 @@ public class ReceivablesController {
         return queries.receipts(customerId, method, status, from, to, q, page, size);
     }
 
+    @GetMapping("/receipts/summary")
+    public Map<String, Object> receiptSummary() {
+        return queries.receiptSummary();
+    }
+
     @GetMapping("/receipts/{id}")
     public Map<String, Object> receipt(@PathVariable UUID id) {
         return queries.receiptDetail(id);

@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge, Button, Card, cn, Dialog, EmptyState, Field, Input, money, NativeSelect, PageHeader, Skeleton, Textarea, toNumber } from "@pms/ui";
+import { Badge, Button, Card, cn, Dialog, EmptyState, Field, Input, money, NativeSelect, PageHeader, Skeleton, StatCard, StatGrid, Textarea, toNumber } from "@pms/ui";
 import { CheckCheck, ClipboardCheck, Clock, Factory, MapPin, Truck, Undo2, UserRound, X } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -40,6 +40,9 @@ export default function ApprovalsView() {
   const tonnes = items.reduce((s, i) => s + toNumber(i.order.tonnes), 0);
   const trucks = items.reduce((s, i) => s + i.order.trucks, 0);
   const standIn = !can("SALES_APPROVE");
+  const [show, setShow] = React.useState<null | "late" | "clear" | "review">(null);
+  const shown = show === "late" ? items.filter((i) => i.late) : show === "clear" ? clear : show === "review" ? items.filter((i) => !(i.clear && !i.ownOrder)) : items;
+  const pick = (k: "late" | "clear" | "review") => setShow(show === k ? null : k);
 
   return (
     <>
@@ -56,12 +59,21 @@ export default function ApprovalsView() {
         </div>
       ) : null}
 
-      <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Strip label="Waiting" value={String(items.length)} sub={late ? `${late} over 2 hours` : "None waiting long"} tone={late ? "bad" : undefined} />
-        <Strip label="Value" value={money(value, { decimals: false })} sub={`${tonnes.toLocaleString("en-GH", { maximumFractionDigits: 0 })} t · ${truckCount(trucks)}`} />
-        <Strip label="All checks clear" value={String(clear.length)} sub="Can be approved together" tone={clear.length ? "good" : undefined} />
-        <Strip label="Need a closer look" value={String(items.length - clear.length)} sub="Money, size, capacity or price" tone={items.length - clear.length ? "warn" : undefined} />
-      </div>
+      <StatGrid className="mb-6">
+        <StatCard label="Waiting" value={queue.data ? items.length : null} tone={late ? "bad" : undefined} onClick={late ? () => pick("late") : undefined} active={show === "late"}
+          sub={late ? <span className="text-bad">{late} waiting over 2 hours</span> : "None waiting long"} />
+        <StatCard label="Value" value={queue.data ? value : null} money sub={`${tonnes.toLocaleString("en-GH", { maximumFractionDigits: 0 })} t · ${truckCount(trucks)}`} />
+        <StatCard label="All checks clear" value={queue.data ? clear.length : null} tone={clear.length ? "good" : undefined} onClick={() => pick("clear")} active={show === "clear"}
+          sub="Can be approved together" />
+        <StatCard label="Need a closer look" value={queue.data ? items.length - clear.length : null} tone={items.length - clear.length ? "warn" : undefined}
+          onClick={() => pick("review")} active={show === "review"} sub="Money, size, capacity or price" />
+      </StatGrid>
+      {show ? (
+        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-accent-soft px-3 py-1.5 text-[12.5px] text-accent-ink">
+          <span className="min-w-0 flex-1">{shown.length} order{shown.length === 1 ? "" : "s"} {show === "late" ? "waiting over 2 hours" : show === "clear" ? "with every check clear" : "that need a closer look"}</span>
+          <button type="button" onClick={() => setShow(null)} className="font-semibold hover:underline">Show all</button>
+        </div>
+      ) : null}
 
       {clear.length > 1 ? (
         <div className="mb-3 flex items-center gap-3 text-[13px]">
@@ -77,7 +89,7 @@ export default function ApprovalsView() {
         <Card><EmptyState icon={<ClipboardCheck />} title="Nothing waiting" /></Card>
       ) : (
         <div className="grid gap-3">
-          {items.map((i) => (
+          {shown.map((i) => (
             <QueueCard key={i.order.id} item={i} focused={focus === i.order.id}
               selected={selected.has(i.order.id)} onSelect={(v) => setSelected((s) => { const n = new Set(s); if (v) n.add(i.order.id); else n.delete(i.order.id); return n; })}
               onApprove={() => setApproving(i)} onReturn={() => setNote({ item: i, kind: "return" })} onReject={() => setNote({ item: i, kind: "reject" })} />
@@ -103,16 +115,6 @@ export default function ApprovalsView() {
         </ul>
       </Dialog>
     </>
-  );
-}
-
-function Strip({ label, value, sub, tone }: { label: string; value: string; sub: string; tone?: "good" | "warn" | "bad" }) {
-  return (
-    <div className="rounded-xl border border-border bg-surface px-4 py-3.5 shadow-card">
-      <p className="text-[12px] font-medium text-muted">{label}</p>
-      <p className={cn("text-[22px] font-semibold tabular text-ink", tone === "bad" && "text-bad", tone === "warn" && "text-warn", tone === "good" && "text-good")}>{value}</p>
-      <p className="text-[12px] text-faint">{sub}</p>
-    </div>
   );
 }
 

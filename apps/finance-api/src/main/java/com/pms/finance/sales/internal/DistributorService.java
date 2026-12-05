@@ -85,6 +85,9 @@ public class DistributorService {
                        (SELECT coalesce(sum(o.tonnes), 0) FROM sales.orders o WHERE o.customer_id = c.id AND o.status IN (:sold)
                           AND coalesce(o.scheduled_date, o.requested_date) >= date_trunc('month', current_date) - interval '1 month'
                           AND coalesce(o.scheduled_date, o.requested_date) < date_trunc('month', current_date)) AS last_month_tonnes,
+                       (SELECT coalesce(sum(o.tonnes), 0) FROM sales.orders o WHERE o.customer_id = c.id AND o.status IN (:sold)
+                          AND coalesce(o.scheduled_date, o.requested_date) >= date_trunc('month', current_date) - interval '1 month'
+                          AND coalesce(o.scheduled_date, o.requested_date) <= current_date - interval '1 month') AS last_month_to_date_tonnes,
                        (SELECT count(*) FROM sales.orders o WHERE o.customer_id = c.id AND o.status IN (:active)) AS open_orders
                 FROM customers.customers c LEFT JOIN sales.assignments a ON a.customer_id = c.id
                 WHERE (CAST(:q AS text) IS NULL OR c.name ILIKE :q OR c.code ILIKE :q OR c.region ILIKE :q)

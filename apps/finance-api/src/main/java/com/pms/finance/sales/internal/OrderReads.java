@@ -293,7 +293,7 @@ public class OrderReads {
         }
         if (p.overdue().signum() > 0) {
             out.add(new Check("overdue", p.oldestOverdueDays() > 30 ? "stop" : "warn", "GHS " + SalesNotices.money(p.overdue())
-                    + " overdue, the oldest " + p.oldestOverdueDays() + " days."));
+                    + " overdue, the oldest " + p.oldestOverdueDays() + (p.oldestOverdueDays() == 1 ? " day." : " days.")));
         }
         Map<String, Object> history = jdbc.sql("""
                 SELECT count(*) AS n, coalesce(avg(tonnes), 0) AS avg_t FROM sales.orders
@@ -342,6 +342,25 @@ public class OrderReads {
     }
 
     /** Small numbers for the navigation badges. */
+    /** Orders by status for the orders page's figure cards, scoped like the list (an officer sees their own distributors). */
+    public Map<String, Object> statusSummary(String scope) {
+        boolean mine = "MINE".equalsIgnoreCase(scope) || (!access.isManager() && !access.canDecide() && access.isOfficer());
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("byStatus", jdbc.sql("""
+                SELECT o.status, count(*) AS orders, coalesce(sum(o.tonnes), 0) AS tonnes, coalesce(sum(o.total), 0) AS value
+                FROM sales.orders o LEFT JOIN sales.assignments a ON a.customer_id = o.customer_id
+                WHERE (NOT :mine OR a.officer_id = :me) AND o.status NOT IN ('DRAFT')
+                GROUP BY o.status
+                """).param("mine", mine).param("me", access.user().id()).query().listOfRows());
+        out.put("deliveredThisMonth", jdbc.sql("""
+                SELECT count(*) AS orders, coalesce(sum(o.tonnes), 0) AS tonnes, coalesce(sum(o.total), 0) AS value
+                FROM sales.orders o LEFT JOIN sales.assignments a ON a.customer_id = o.customer_id
+                WHERE (NOT :mine OR a.officer_id = :me) AND o.status IN ('DELIVERED','CLOSED')
+                  AND coalesce(o.delivered_at, o.updated_at) >= date_trunc('month', CAST(:today AS date))
+                """).param("mine", mine).param("me", access.user().id()).param("today", clock.today()).query().singleRow());
+        return out;
+    }
+
     public Map<String, Object> counts() {
         boolean decider = access.canDecide();
         Map<String, Object> m = new LinkedHashMap<>(jdbc.sql("""

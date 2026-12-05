@@ -4,19 +4,25 @@ import { DocumentHeading, DocumentJournals } from "@/components/document-detail"
 
 import type { Receipt, ReceiptList } from "@pms/api-client";
 import {
-  Button, type ColumnDef, DataTable, date, dateTime, Dialog, EmptyState, Field, money, NativeSelect, PageHeader, PAYMENT_METHODS,
-  paymentMethod, Segmented, Sheet, Skeleton, StatusBadge, Textarea, toNumber,
+  Button, type ColumnDef, compactMoney, DataTable, date, dateTime, Dialog, EmptyState, Field, money, NativeSelect, PageHeader, PAYMENT_METHODS,
+  paymentMethod, pctChange, Segmented, Sheet, Skeleton, StatCard, StatGrid, StatusBadge, Textarea, toNumber,
 } from "@pms/ui";
 import { Banknote, Wallet, FileText, Plus, Undo2 } from "lucide-react";
 import { AccessLink as Link } from "@/components/access-link";
+import { useRouter } from "next/navigation";
 import { parseAsInteger, parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
 import { ReceiptDialog } from "@/components/receipt-dialog";
-import { DateRange, Facts, MiniTable, SearchBox, Section, Toolbar } from "@/components/toolbar";
+import { DateRange, Facts, MiniTable, SearchBox, Section, today, Toolbar } from "@/components/toolbar";
 import { api, useAction, useApi } from "@/lib/api";
 import { parseAsFlag } from "@/lib/flags";
 import { useCan } from "@/lib/me";
 
+type Summary = {
+  today_amount: string; today_count: number; month_amount: string; month_count: number; last_month_to_date: string;
+  reversed_amount: string; reversed_count: number; unapplied_amount: string; unapplied_count: number;
+  byMethod: { method: string; amount: string; receipts: number }[];
+};
 type Detail = {
   receipt: Receipt & { documentId: string | null };
   allocations: { id: string; invoice_id: string; invoice_no: string; invoice_date: string; amount: string; kind: string; reversed_at: string | null }[];
@@ -37,6 +43,15 @@ export default function ReceiptsPage() {
   const [page, setPage] = useQueryState("page", parseAsInteger.withDefault(0));
   const [size, setSize] = useQueryState("size", parseAsInteger.withDefault(25));
   const list = useApi<ReceiptList>("/api/v1/receivables/receipts", { q, method, status, from, to, page, size }, { keepPrevious: true });
+  const summary = useApi<Summary>("/api/v1/receivables/receipts/summary", undefined, { refetchInterval: 60_000 });
+  const router = useRouter();
+  const day = today();
+  const monthStart = `${day.slice(0, 7)}-01`;
+  const sm = summary.data;
+  const view = (f: string, t: string, st = "") => {
+    const same = from === f && to === t && status === st;
+    setFrom(same ? null : f || null); setTo(same ? null : t || null); setStatus(same ? null : st || null); setMethod(null); setPage(0);
+  };
 
   const columns = React.useMemo<ColumnDef<Receipt, unknown>[]>(() => [
     { accessorKey: "receiptNo", header: "Receipt", cell: ({ row: { original: r } }) => <span className="font-mono text-[12.5px] font-medium text-ink">{r.receiptNo}</span> },
@@ -62,6 +77,19 @@ export default function ReceiptsPage() {
     <>
       <PageHeader title="Receipts"
         actions={can("RECEIPTS_RECORD") ? <Button variant="primary" onClick={() => setCreating(true)}><Plus />Record receipt</Button> : null} />
+      <StatGrid className="mb-5">
+        <StatCard label="Received today" value={sm ? toNumber(sm.today_amount) : null} money onClick={() => view(day, day)} active={from === day && to === day && !status}
+          sub={sm ? `${sm.today_count} receipt${sm.today_count === 1 ? "" : "s"} posted` : undefined} />
+        <StatCard label="This month" value={sm ? toNumber(sm.month_amount) : null} money onClick={() => view(monthStart, "")} active={from === monthStart && !to && !status}
+          delta={sm ? pctChange(sm.month_amount, sm.last_month_to_date) : null}
+          sub={sm ? (sm.byMethod.length ? sm.byMethod.slice(0, 2).map((m) => `${paymentMethod(m.method)} ${compactMoney(m.amount, false)}`).join(" · ") : "Nothing yet this month") : undefined} />
+        <StatCard label="Left on account" value={sm ? toNumber(sm.unapplied_amount) : null} money tone={sm && toNumber(sm.unapplied_amount) > 0 ? "violet" : undefined}
+          href="/finance/receivables/allocation" onNavigate={(h) => router.push(h)}
+          sub={sm ? (sm.unapplied_count ? `${sm.unapplied_count} receipt${sm.unapplied_count === 1 ? "" : "s"} not fully applied` : "Every receipt is applied") : undefined} />
+        <StatCard label="Reversed this month" value={sm ? toNumber(sm.reversed_amount) : null} money tone={sm?.reversed_count ? "bad" : undefined}
+          onClick={() => view(monthStart, "", "REVERSED")} active={status === "REVERSED" && from === monthStart}
+          sub={sm ? `${sm.reversed_count} receipt${sm.reversed_count === 1 ? "" : "s"}` : undefined} />
+      </StatGrid>
       <Toolbar>
         <SearchBox value={q} onChange={(v) => { setQ(v || null); setPage(0); }} placeholder="Receipt no., reference or distributor" />
         <NativeSelect value={method} onChange={(e) => { setMethod(e.target.value || null); setPage(0); }} className="h-9 w-48" aria-label="Method">
