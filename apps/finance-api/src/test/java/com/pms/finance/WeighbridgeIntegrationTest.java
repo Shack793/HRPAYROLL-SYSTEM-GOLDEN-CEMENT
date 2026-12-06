@@ -418,6 +418,7 @@ class WeighbridgeIntegrationTest {
             assertThat(appointmentPasses.check(inCode).get("valid")).isEqualTo(false);
             as(GATE,()->appointmentPasses.use(Map.of("code",outCode)));
             assertRule(()->as(GATE,()->appointmentPasses.use(Map.of("code",outCode))),"PASS_USED");
+            approvedRoute(trip.id());
             as(GATE, () -> appointments.depart(trip.id()));
             assertThat(appointmentPasses.check(outCode).get("valid")).isEqualTo(false);
             assertThat(appointmentPasses.check(inCode).get("valid")).isEqualTo(true);
@@ -569,6 +570,16 @@ class WeighbridgeIntegrationTest {
     private static void assertRule(Runnable r, String code) {
         assertThatThrownBy(r::run).isInstanceOf(BusinessRuleException.class)
                 .satisfies(e -> assertThat(((BusinessRuleException) e).code()).isEqualTo(code));
+    }
+
+    /** Trucks leave only on an approved route: chosen for the trip and approved by someone else before the gate lets it out. */
+    private void approvedRoute(UUID trip) {
+        jdbc.sql("""
+                INSERT INTO fleet.trip_routes (id, appointment_id, name, path, distance_km, duration_min, source, status, proposed_by,
+                    proposed_name, decided_by, decided_name, decided_at)
+                VALUES (:id, :a, 'Test route', CAST('[[5.784,0.098],[5.637,0.016]]' AS jsonb), 18.5, 35, 'DRAWN', 'APPROVED', 't-driver',
+                    'Test driver', 't-opsupervisor', 'Test supervisor', now())
+                """).param("id", Ids.newId()).param("a", trip).update();
     }
 
     private static void waitFor(BooleanSupplier condition) {

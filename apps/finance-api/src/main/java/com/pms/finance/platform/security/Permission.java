@@ -71,7 +71,19 @@ public enum Permission {
     WEIGHBRIDGE_VIEW,
     WEIGHBRIDGE_APPROVE,
     WAREHOUSE_RECEIVE,
-    WEIGHBRIDGE_GATE;
+    WEIGHBRIDGE_GATE,
+    /** Approve drivers' routes and fuel requests; never one's own. */
+    FLEET_APPROVE,
+    /** Live tracking: where company trucks are on their trips, and the routes they follow. */
+    FLEET_TRACK,
+    /** Ask for fuel for a company truck. */
+    FUEL_REQUEST,
+    /** Record the fuel given to a truck on an approved request. */
+    FUEL_ISSUE,
+    /** A company driver's own trips: choose the route, share the location on the road, confirm deliveries, ask for fuel. */
+    DRIVER_APP,
+    /** Bulk discharges of raw material: open them, match their loads, finish them against the expected tonnes. */
+    SUPPLY_MANAGE;
 
     public String authority() {
         return "PERM_" + name();

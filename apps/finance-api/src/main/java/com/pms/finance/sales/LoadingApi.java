@@ -59,6 +59,12 @@ public interface LoadingApi {
      */
     void loadTransferred(String slipNo, String fromReg, String toReg, String reason);
 
+    /**
+     * A company truck delivered this slip's load: the driver confirmed who received it at the site. Noted on the order's
+     * timeline; once every truck of a dispatched order is received, the order is delivered.
+     */
+    void deliveredToSite(String slipNo, String receivedBy, OffsetDateTime at, String note);
+
     record Slip(UUID id, String slipNo, String token, UUID orderId, String orderNo, String orderStatus, String collection, UUID customerId,
                 String customerName, String customerCode, int truckSeq, String sku, String product, BigDecimal quantity, String uom,
                 BigDecimal tonnes, String status, String vehicleReg, String driverName, String driverPhone, Integer loadingPoint,

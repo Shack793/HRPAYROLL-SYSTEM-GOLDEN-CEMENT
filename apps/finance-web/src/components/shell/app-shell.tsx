@@ -71,6 +71,9 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
   const sales = useApi<{ waiting: number; held: number; claims: number; applications: number; notices: number }>(
     !portal && (perms.has("SALES_VIEW") || perms.has("RECEIPTS_RECORD")) ? "/api/v1/sales/counts" : null, undefined, { refetchInterval: 60_000 });
   const portalHome = useApi<{ needsYou: unknown[]; access?: string; teamMember?: boolean }>(portal ? "/api/v1/portal/home" : null, undefined, { refetchInterval: 120_000 });
+  const fleet = useApi<{ total: number }>(!portal && perms.has("FLEET_APPROVE") ? "/api/v1/operations/fleet/approvals/counts" : null, undefined, { refetchInterval: 60_000 });
+  const supply = useApi<{ awaitingSignOff: number; unmatched: number }>(!portal && (perms.has("SUPPLY_MANAGE") || perms.has("OPERATIONS_APPROVE"))
+    ? "/api/v1/supply/summary" : null, undefined, { refetchInterval: 120_000 });
   const badges: Record<string, number | undefined> = {
     approvals: counts.data?.awaitingMe,
     unbilled: unbilled.data?.unbilled,
@@ -81,6 +84,8 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
     applications: sales.data?.applications,
     notices: sales.data?.notices,
     needs: portalHome.data?.needsYou.length,
+    fleet: fleet.data?.total,
+    supply: supply.data ? (perms.has("SUPPLY_MANAGE") ? supply.data.unmatched : 0) + (perms.has("OPERATIONS_APPROVE") ? supply.data.awaitingSignOff : 0) : undefined,
   };
 
   const toggle = () => {
@@ -137,7 +142,8 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
   const currentHref = portal && tab && tab !== "invoices" ? `${pathname}?tab=${tab}` : pathname;
   const isActive = (href: string) => portal
     ? href === currentHref || (!href.includes("?") && href !== "/portal" && !(href === "/portal/team" && currentHref === "/portal/team/dashboard") && currentHref.startsWith(`${href}/`))
-    : href === "/" ? pathname === "/" : href === "/sales" || href === "/plant" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
+    : href === "/" ? pathname === "/" : href === "/sales" || href === "/plant" ? pathname === href
+      : href === "/driver" ? pathname === href || pathname.startsWith("/driver/trips/") : pathname === href || pathname.startsWith(`${href}/`);
   const plant = pathname.startsWith("/plant") || (perms.has("OPERATIONS_VIEW") && !perms.has("FINANCE_VIEW"));
   const currentPage = groups.flatMap((g) => g.items).find((i) => isActive(i.href))?.label ?? (pathname.endsWith("/profile") ? "Profile" : portal ? "Distributor portal" : "Finance workspace");
 

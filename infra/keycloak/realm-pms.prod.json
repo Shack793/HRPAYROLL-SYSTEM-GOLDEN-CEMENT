@@ -331,7 +331,7 @@
       },
       {
         "name": "appointment_officer",
-        "description": "Appointment officer: keeps the fleet register and books factory trucks out for raw-material pickups and deliveries"
+        "description": "Appointment officer: runs the company fleet: keeps the trucks, drivers and routes, books trucks out, approves drivers' routes and fuel (never their own request), records fuel issued and follows trucks live"
       },
       {
         "name": "weighbridge_operator",
@@ -364,6 +364,10 @@
       {
         "name": "gate_officer",
         "description": "Record checked cement gate exits through the site API"
+      },
+      {
+        "name": "driver",
+        "description": "Driver: drives a company truck; sees their own trips on their phone, chooses the route, shares the truck's location on the road, confirms deliveries and asks for fuel"
       },
       {
         "name": "hr_admin",
@@ -846,7 +850,8 @@
         "hr_officer",
         "hr_manager",
         "employee",
-        "gate_officer"
+        "gate_officer",
+        "driver"
       ]
     },
     {
@@ -873,7 +878,8 @@
         "hr_admin",
         "hr_officer",
         "hr_manager",
-        "employee"
+        "employee",
+        "driver"
       ]
     }
   ],

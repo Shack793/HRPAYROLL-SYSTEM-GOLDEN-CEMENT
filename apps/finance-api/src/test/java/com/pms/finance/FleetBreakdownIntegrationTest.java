@@ -140,6 +140,7 @@ class FleetBreakdownIntegrationTest {
         OffsetDateTime soon = OffsetDateTime.now().plusMinutes(5);
         AppointmentView errand = as(APPOINTMENTS, () -> appointments.book(new Appointments.BookingInput("OTHER", busy, busyDriver, soon,
                 soon.plusMinutes(50), null, null, null, null, null, "Tema", "Fuel and tyres", null)));
+        approvedRoute(errand.id());
         as(APPOINTMENTS, () -> appointments.depart(errand.id()));
 
         // The spare tipper fits; the tanker can't carry raw materials; the broken truck isn't offered.
@@ -247,6 +248,7 @@ class FleetBreakdownIntegrationTest {
         OffsetDateTime leave = OffsetDateTime.now().plusMinutes(5);
         AppointmentView trip = as(APPOINTMENTS, () -> appointments.book(new Appointments.BookingInput("RAW_MATERIAL_PICKUP", broken, driver,
                 leave, leave.plusHours(6), m.supplierId(), m.itemCode(), new BigDecimal("28"), "Quarry", null, null, null, null)));
+        approvedRoute(trip.id());
         as(GATE, () -> appointments.depart(trip.id()));
         BreakdownDetail reported = as(APPOINTMENTS, () -> breakdowns.report(broken, new ReportInput(null, "Nsawam road", "Overheating", null)));
         UUID breakdown = reported.breakdown().id();
@@ -268,6 +270,16 @@ class FleetBreakdownIntegrationTest {
     }
 
     /* ================================================================ helpers */
+
+    /** Trucks leave only on an approved route: chosen for the trip and approved by someone else before the gate lets it out. */
+    private void approvedRoute(UUID trip) {
+        jdbc.sql("""
+                INSERT INTO fleet.trip_routes (id, appointment_id, name, path, distance_km, duration_min, source, status, proposed_by,
+                    proposed_name, decided_by, decided_name, decided_at)
+                VALUES (:id, :a, 'Test route', CAST('[[5.784,0.098],[5.637,0.016]]' AS jsonb), 18.5, 35, 'DRAWN', 'APPROVED', 't-driver',
+                    'Test driver', 't-opsupervisor', 'Test supervisor', now())
+                """).param("id", Ids.newId()).param("a", trip).update();
+    }
 
     private String token(UUID appointment) {
         return jdbc.sql("SELECT outbound_token FROM fleet.appointments WHERE id = :id").param("id", appointment).query(String.class).single();

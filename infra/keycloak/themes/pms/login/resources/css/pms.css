@@ -1,6 +1,6 @@
 /*
  * Golden Cement sign-in. Same tokens as the web app (packages/ui/src/styles.css): gold on white, Geist.
- * Two layouts: a gold brand panel beside the form from 1000px, the form alone below that. No motion.
+ * Two layouts: a gold brand panel beside the form from 1000px, the form alone below that. The only motion is the slogan's eagle.
  */
 
 @font-face {
@@ -72,7 +72,41 @@ body.pms {
 .pms-gold-1 { stop-color: var(--gold-1); } .pms-gold-2 { stop-color: var(--gold-2); } .pms-gold-3 { stop-color: var(--gold-3); }
 .pms-brand-rule { width: 1px; height: 40px; background: var(--border); flex: none; }
 .pms-brand-name { font-size: 12px; font-weight: 600; letter-spacing: .16em; line-height: 1.5; color: var(--accent); }
+.pms-brand-text { display: grid; gap: 6px; }
+.pms-brand-slogan { font-size: 14px; font-style: italic; font-weight: 500; line-height: 1.3; color: var(--ink); }
 .pms-heading { display: grid; gap: 8px; }
+/*
+ * "The eye of the eagle": the eagle glides across the line and the words appear in its wake, behind a soft edge; then it is
+ * gone. Only transform and opacity move (the graphics card does the work), so it stays smooth on phones. The words sit in a
+ * window that slides right while they slide left by the same amount, so they stay put and are uncovered from the left.
+ * Still for reduced motion.
+ */
+.pms-slogan { --slogan-time: 2.6s; --slogan-ease: cubic-bezier(.45, .05, .2, 1); position: relative; display: inline-block; vertical-align: top; }
+.pms-slogan-window {
+  display: block; overflow: hidden; margin: -.15em -1.2em -.2em -.1em;
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 1.2em), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 1.2em), transparent);
+  animation: pms-slogan-window var(--slogan-time) var(--slogan-ease) .3s both; will-change: transform;
+}
+.pms-slogan-text { display: block; padding: .15em 1.2em .2em .1em; white-space: nowrap; animation: pms-slogan-text var(--slogan-time) var(--slogan-ease) .3s both; will-change: transform; }
+.pms-slogan-track { position: absolute; inset: 0 -1.2em 0 -.1em; pointer-events: none; animation: pms-slogan-track var(--slogan-time) var(--slogan-ease) .3s both; will-change: transform; }
+.pms-slogan-eagle {
+  position: absolute; left: 0; top: 50%; width: 1.9em; height: auto; opacity: 0;
+  animation: pms-slogan-glide var(--slogan-time) ease-in-out .3s both; will-change: transform, opacity;
+}
+@keyframes pms-slogan-window { from { transform: translateX(-100%); } to { transform: none; } }
+@keyframes pms-slogan-text { from { transform: translateX(100%); } to { transform: none; } }
+@keyframes pms-slogan-track { from { transform: none; } to { transform: translateX(100%); } }
+@keyframes pms-slogan-glide {
+  0% { opacity: 0; transform: translate(-75%, -40%) scaleX(-1) rotate(-5deg); }
+  14% { opacity: 1; }
+  50% { transform: translate(-75%, -66%) scaleX(-1) rotate(2deg); }
+  78% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-75%, -52%) scaleX(-1) rotate(-1deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pms-slogan-window, .pms-slogan-text, .pms-slogan-track { animation: none; }
+  .pms-slogan-eagle { display: none; }
+}
 .pms-heading h1 { margin: 0; font-size: 34px; line-height: 1.15; letter-spacing: -0.03em; font-weight: 700; color: var(--ink); text-wrap: balance; }
 .pms-sub { margin: 0; color: var(--muted); font-size: 16px; text-wrap: pretty; }
 
@@ -202,7 +236,8 @@ body.pms {
   .pms-panel-copy { position: relative; max-width: 520px; }
   .pms-panel-title { margin: 0; font-size: clamp(48px, 4.4vw, 62px); line-height: 1.05; font-weight: 700; letter-spacing: -0.04em; color: #8f611a; }
   .pms-panel-bar { display: block; width: 120px; height: 4px; border-radius: 4px; background: #c08a2c; margin: 22px 0 24px; }
-  .pms-panel-line { margin: 0; max-width: 440px; font-size: 18px; line-height: 1.5; color: #2b2318; }
+  .pms-panel-slogan { margin: 0; max-width: 440px; font-size: clamp(24px, 2.2vw, 30px); line-height: 1.3; font-style: italic; font-weight: 500; letter-spacing: -0.01em; color: #2b2318; }
+  .pms-brand-slogan { display: none; }
   .pms-shot {
     position: absolute; right: -7%; bottom: -9%; width: min(74%, calc(46vh * 1.6)); padding: 10px; border-radius: 22px; background: #1f1810;
     box-shadow: 0 30px 60px -28px rgba(61, 42, 11, .55);

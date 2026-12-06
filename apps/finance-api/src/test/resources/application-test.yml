@@ -9,8 +9,12 @@ spring:
   flyway:
     clean-disabled: false
     default-schema: public
-    schemas: public,platform,approvals,ledger,customers,pricing,documents,notifications,billing,receivables,creditcontrol,wallets,banking,collections,payables,costing,budgets,portal,integration,staff,sales,fleet,inventory,weighbridge,production
+    schemas: public,platform,approvals,ledger,customers,pricing,documents,notifications,billing,receivables,creditcontrol,wallets,banking,collections,payables,costing,budgets,portal,integration,staff,sales,fleet,inventory,weighbridge,production,supply
 finance:
+  # Tests never call the map services: routes are drawn straight between the points.
+  maps:
+    routing-url: ""
+    geocoding-url: ""
   seed:
     demo-data: false
     live-traffic: false

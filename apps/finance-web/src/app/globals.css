@@ -45,7 +45,7 @@
 .workspace-main > *, .workspace-main .grid > * { min-width: 0; }
 .workspace-main .grid { min-width: 0; }
 
-/* Public pages (unavailable, welcome, registration): a gold brand panel beside a white column. No motion. */
+/* Public pages (unavailable, welcome, registration): a gold brand panel beside a white column, as on the sign-in page. */
 .auth-layout { display: flex; flex-direction: column; min-height: 100dvh; background: #fff; }
 .auth-brand { display: none; }
 .auth-panel { position: relative; display: flex; flex-direction: column; flex: 1; padding: 32px 24px 24px; background: #fff; }
@@ -56,16 +56,52 @@
 .auth-cta { display: flex; align-items: center; justify-content: center; height: 54px; width: 100%; margin-top: 28px; border-radius: 12px; background: #8f611a; color: #fff; font-size: 16px; font-weight: 600; }
 .auth-cta:hover { background: #7a5214; }
 .auth-cta:focus-visible { outline: 3px solid rgba(214, 166, 70, .5); outline-offset: 2px; }
+.auth-slogan { margin: 10px 0 0; font-size: 14px; font-style: italic; font-weight: 500; line-height: 1.3; color: #2b2318; }
+/*
+ * "The eye of the eagle", as on the sign-in page: the eagle glides across the line and the words appear in its wake, behind a
+ * soft edge; then it is gone. Only transform and opacity move, so it stays smooth on phones. The words sit in a window that
+ * slides right while they slide left by the same amount, so they stay put and are uncovered from the left. Still for reduced motion.
+ */
+.slogan { --slogan-time: 2.6s; --slogan-ease: cubic-bezier(.45, .05, .2, 1); position: relative; display: inline-block; vertical-align: top; }
+.slogan-window {
+  display: block; overflow: hidden; margin: -.15em -1.2em -.2em -.1em;
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 1.2em), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 1.2em), transparent);
+  animation: slogan-window var(--slogan-time) var(--slogan-ease) .3s both; will-change: transform;
+}
+.slogan-text { display: block; padding: .15em 1.2em .2em .1em; white-space: nowrap; animation: slogan-text var(--slogan-time) var(--slogan-ease) .3s both; will-change: transform; }
+.slogan-track { position: absolute; inset: 0 -1.2em 0 -.1em; pointer-events: none; animation: slogan-track var(--slogan-time) var(--slogan-ease) .3s both; will-change: transform; }
+.slogan-eagle {
+  position: absolute; left: 0; top: 50%; width: 1.9em; height: auto; opacity: 0;
+  animation: slogan-glide var(--slogan-time) ease-in-out .3s both; will-change: transform, opacity;
+}
+@keyframes slogan-window { from { transform: translateX(-100%); } to { transform: none; } }
+@keyframes slogan-text { from { transform: translateX(100%); } to { transform: none; } }
+@keyframes slogan-track { from { transform: none; } to { transform: translateX(100%); } }
+@keyframes slogan-glide {
+  0% { opacity: 0; transform: translate(-75%, -40%) scaleX(-1) rotate(-5deg); }
+  14% { opacity: 1; }
+  50% { transform: translate(-75%, -66%) scaleX(-1) rotate(2deg); }
+  78% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-75%, -52%) scaleX(-1) rotate(-1deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .slogan-window, .slogan-text, .slogan-track { animation: none; }
+  .slogan-eagle { display: none; }
+}
 @media (min-width: 1000px) {
   .auth-layout { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); height: 100dvh; min-height: 560px; }
-  .auth-brand { display: block; position: relative; overflow: hidden; }
+  .auth-brand { display: block; position: relative; overflow: hidden; padding: clamp(40px, 9vh, 88px) clamp(40px, 5vw, 80px);
+    background: radial-gradient(70% 55% at 0% 100%, rgba(241, 220, 171, .75), rgba(241, 220, 171, 0) 70%), linear-gradient(160deg, #fdf9ef, #f8eed6); }
+  .auth-brand-eagle { position: absolute; top: 32px; right: 36px; width: 64px; height: 64px; object-fit: contain; }
+  .auth-brand-copy { position: relative; max-width: 520px; }
+  .auth-brand-title { margin: 0; font-size: clamp(48px, 4.4vw, 62px); line-height: 1.05; font-weight: 700; letter-spacing: -.04em; color: #8f611a; }
+  .auth-brand-bar { display: block; width: 120px; height: 4px; border-radius: 4px; background: #c08a2c; margin: 22px 0 24px; }
+  .auth-brand-slogan { margin: 0; max-width: 440px; font-size: clamp(24px, 2.2vw, 30px); line-height: 1.3; font-style: italic; font-weight: 500; letter-spacing: -.01em; color: #2b2318; }
+  .auth-brand-shot { position: absolute; right: -7%; bottom: -9%; width: min(74%, calc(46vh * 1.6)); padding: 10px; border-radius: 22px; background: #1f1810;
+    box-shadow: 0 30px 60px -28px rgba(61, 42, 11, .55); }
+  .auth-brand-shot img { display: block; width: 100%; height: auto; border-radius: 13px; }
   .auth-panel { overflow-y: auto; padding: 40px clamp(32px, 5vw, 80px) 24px; }
-}
-
-/* The plant scene beside the public pages (welcome, unavailable, registration): dark like the scene, which fades itself in. */
-@media (min-width: 1000px) {
-  .auth-scene { background: #0f0c08; }
-  .auth-scene-frame { display: block; width: 100%; height: 100%; border: 0; background: #0f0c08; color-scheme: dark; }
+  .auth-slogan { display: none; }
 }
 
 /* A tactile, two-position theme control shared by staff and customer topbars. */
@@ -584,3 +620,6 @@
 .slip-search-pop .slip-option { animation: tk-rise .28s cubic-bezier(.2,.8,.2,1) both; }
 @keyframes slip-drop { from { opacity:0; transform:translateY(-4px) scale(.985); } to { opacity:1; transform:none; } }
 @media(prefers-reduced-motion:reduce) { .slip-search-pop, .slip-search-pop .slip-option { animation:none; } }
+
+/* The fleet map: unloaded areas show OpenStreetMap's land colour, so tiles streaming in don't flash grey. */
+.fleet-map.leaflet-container { background: #f2efe9; font: inherit; }

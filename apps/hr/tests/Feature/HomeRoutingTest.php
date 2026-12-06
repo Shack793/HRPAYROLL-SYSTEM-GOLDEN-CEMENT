@@ -27,7 +27,7 @@ test('finance, sales and plant roles go to the Finance app, also for HR managers
 
     $this->actingAs($user)->withSession(['keycloak.roles' => $roles])
         ->get(route('home'))->assertRedirect('/finance');
-})->with([[['sales_officer']], [['operations_viewer']], [['hr_manager', 'finance_manager']], [['employee', 'cashier']]]);
+})->with([[['sales_officer']], [['operations_viewer']], [['driver']], [['hr_manager', 'finance_manager']], [['employee', 'cashier']]]);
 
 test('HR managers and employees without other roles go to the HR dashboard', function (string $role) {
     enableSso();

@@ -215,15 +215,20 @@ export type Vehicle = {
   roadworthyUntil: string | null; insuranceUntil: string | null; storedTareKg: string | null; storedTareAt: string | null; notes: string | null;
   version: number; updatedAt: string; onTrip: string | null; nextBooking: string | null;
   openBreakdownId: string | null; openBreakdown: string | null; serviceDue: string | null;
+  fuelType: "DIESEL" | "PETROL"; tankLitres: string | null; odometerKm: number | null; odometerAt: string | null; betweenLoads: string | null;
 };
 
 export type Driver = {
   id: string; name: string; phone: string | null; licenceNo: string; licenceClass: string | null; licenceUntil: string; active: boolean;
-  version: number; updatedAt: string; onTrip: string | null;
+  version: number; updatedAt: string; onTrip: string | null; staffNo: string | null; status: "ACTIVE" | "ON_LEAVE" | "SUSPENDED" | "LEFT";
+  statusReason: string | null; statusUntil: string | null; userId: string | null; userName: string | null; nationalId: string | null;
+  address: string | null; emergencyName: string | null; emergencyPhone: string | null; hiredOn: string | null; medicalUntil: string | null;
+  defaultVehicleId: string | null; defaultVehicleReg: string | null; notes: string | null; nextBooking: string | null;
 };
 
 export type FleetSummary = {
-  available: number; maintenance: number; onTrip: number; bookedToday: number; warningDays: number; brokenDown: number;
+  available: number; maintenance: number; onTrip: number; bookedToday: number; warningDays: number; brokenDown: number; betweenLoads: number;
+  driversAway: number;
   expiring: { kind: "TRUCK" | "DRIVER"; id: string; label: string; document: string; expires: string }[];
 };
 
@@ -237,6 +242,10 @@ export type Appointment = {
   tripRef: string | null; departedAt: string | null; returnedAt: string | null; completedAt: string | null; cancelledAt: string | null;
   cancelReason: string | null; createdName: string; createdAt: string; version: number;
   replacesId: string | null; replacesNo: string | null; replacedAt: string | null; relievedBy: string | null;
+  tripsPlanned: number; tripsDone: number; placeId: string | null; placeName: string | null; placeLat: number | null; placeLng: number | null;
+  dischargeId: string | null; dischargeNo: string | null; finishedNote: string | null; deliveredAt: string | null; receivedBy: string | null;
+  receiverPhone: string | null; deliveryNote: string | null; deliveredLat: number | null; deliveredLng: number | null; deliveryPhoto: boolean;
+  routeId: string | null; routeStatus: "PROPOSED" | "APPROVED" | null; routeName: string | null; trackedAt: string | null;
 };
 
 /** A truck or driver that could take over a booking or a trip out on the road; reason says why not when it can't. */
@@ -276,7 +285,10 @@ export type DeliverableOrder = {
   site_name: string | null; site_address: string | null; bulk: boolean; booked: number;
 };
 
-export type AppointmentOptions = { orders: DeliverableOrder[]; suppliers: Supplier[]; materials: { code: string; name: string }[] };
+export type AppointmentOptions = {
+  orders: DeliverableOrder[]; suppliers: Supplier[]; materials: { code: string; name: string }[];
+  places: import("@/lib/fleet").Place[]; discharges: import("@/lib/fleet").OpenDischarge[];
+};
 
 /* ------------------------------------------------------------------ production */
 
@@ -350,6 +362,7 @@ const STATUS: Record<string, [string, Tone]> = {
   ON_SITE: ["On site", "accent"], LEFT: ["Left", "neutral"],
   // appointments
   SCHEDULED: ["Booked", "accent"], DEPARTED: ["Out", "violet"], RETURNED: ["Back at the plant", "warn"], REPLACED: ["Taken over", "neutral"],
+  BETWEEN_TRIPS: ["Between loads", "accent"],
   // production orders
   PLANNED: ["Planned", "neutral"], IN_PROGRESS: ["In production", "accent"], CLOSING: ["Loss to approve", "warn"], CLOSED: ["Closed", "good"],
   // bills of quantities

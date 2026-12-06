@@ -96,6 +96,7 @@ public class PlantDemoSeeder {
     private final BillsOfQuantities boqs;
     private final ProductionOrders production;
     private final FinanceClock clock;
+    private final FleetDemoSeeder fleetDemo;
     private final Map<String, UUID> items = new HashMap<>();
     private final Map<String, UUID> trucks = new HashMap<>();
     private final Map<String, UUID> drivers = new HashMap<>();
@@ -104,7 +105,7 @@ public class PlantDemoSeeder {
 
     public PlantDemoSeeder(JdbcClient jdbc, StockLedger ledger, StockControl control, FleetRegister register, Appointments appointments,
                            Tickets tickets, ScaleSoftware scale, Gate gate, BillsOfQuantities boqs, ProductionOrders production,
-                           FinanceClock clock) {
+                           FinanceClock clock, FleetDemoSeeder fleetDemo) {
         this.jdbc = jdbc;
         this.ledger = ledger;
         this.control = control;
@@ -116,6 +117,7 @@ public class PlantDemoSeeder {
         this.boqs = boqs;
         this.production = production;
         this.clock = clock;
+        this.fleetDemo = fleetDemo;
     }
 
     @EventListener(ApplicationReadyEvent.class)
@@ -155,11 +157,13 @@ public class PlantDemoSeeder {
         step("opening stock", this::openingStock);
         step("bills of quantities", this::billsOfQuantities);
         step("fleet", this::fleet);
+        step("places and routes", fleetDemo::places);
         step("supplier deliveries", this::supplierDeliveries);
         step("packaging", this::packaging);
         step("company trips", this::companyTrips);
         step("production", this::production);
         step("supervisor's desk", this::supervisorDesk);
+        step("discharge, tracked trip and fuel", fleetDemo::extras);
     }
 
     /* ================================================================ stock */
@@ -311,6 +315,7 @@ public class PlantDemoSeeder {
             // Out through the gate to the gypsum depot, back loaded: its receipt ticket puts the gypsum in the store and closes the trip.
             AppointmentView trip = as(APPOINTMENTS, () -> appointments.book(pickup("GT 4410-24", "Kwabena Darko", now.minusMinutes(55),
                     now.plusHours(5), gypsumSupplier, "GYPSUM", "28", "Gypsum depot, Tema Free Zone")));
+            fleetDemo.approveRoute(trip.id(), "gypsum", PlantDemoSeeder.APPOINTMENTS);
             as(GATE, () -> appointments.depart(trip.id()));
             TicketView back = scale.receiptIn("GT 4410-24", null, null, null, null, new BigDecimal("42870"), now.minusMinutes(14), "Kwabena Darko");
             scale.second(back, new BigDecimal("14820"), now.minusMinutes(4));
@@ -322,6 +327,7 @@ public class PlantDemoSeeder {
             // Out to the port for clinker, let out at the gate.
             AppointmentView trip = as(APPOINTMENTS, () -> appointments.book(pickup("GT 4411-24", "Samuel Tetteh", now.minusMinutes(40),
                     now.plusHours(6), clinkerSupplier, "CLINKER", "29", "Tema Port, clinker berth")));
+            fleetDemo.approveRoute(trip.id(), "port", PlantDemoSeeder.APPOINTMENTS);
             as(GATE, () -> appointments.depart(trip.id()));
         }
         // A confirmed order to deliver tomorrow.

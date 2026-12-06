@@ -61,6 +61,27 @@ describe("role-scoped workspace access", () => {
     // Finance staff with reports open nothing in the plant.
     expect(PLANT.filter((p) => canAccessPage(viewer(["FINANCE_VIEW", "REPORTS_VIEW"]), p))).toEqual([]);
   });
+  it("opens the fleet on the road, supply and the driver's own trips only to their roles", () => {
+    const FLEET = ["/plant/tracking", "/plant/fleet-approvals", "/plant/routes", "/plant/fuel", "/supply", "/supply/abc", "/driver", "/driver/trips/abc", "/driver/fuel"];
+    const roles: [string, string[], string, string[]][] = [
+      ["appointment_officer", ["FLEET_MANAGE", "APPOINTMENTS_MANAGE", "FLEET_APPROVE", "FLEET_TRACK", "FUEL_REQUEST", "FUEL_ISSUE"], "/plant/appointments",
+        ["/plant/tracking", "/plant/fleet-approvals", "/plant/routes", "/plant/fuel"]],
+      ["operations_supervisor", ["OPERATIONS_OVERSIGHT", "OPERATIONS_APPROVE", "FLEET_APPROVE", "FLEET_TRACK"], "/plant/approvals",
+        ["/plant/tracking", "/plant/fleet-approvals", "/plant/routes", "/plant/fuel", "/supply", "/supply/abc"]],
+      ["operations_viewer", ["OPERATIONS_OVERSIGHT", "FLEET_TRACK"], "/plant", ["/plant/tracking", "/plant/routes", "/plant/fuel", "/supply", "/supply/abc"]],
+      ["raw_material_officer", ["RAW_MATERIALS_MANAGE", "SUPPLY_MANAGE"], "/plant/warehouse", ["/supply", "/supply/abc"]],
+      ["driver", ["DRIVER_APP"], "/driver", ["/driver", "/driver/trips/abc", "/driver/fuel"]],
+    ];
+    for (const [role, permissions, home, pages] of roles) {
+      const me = viewer(["OPERATIONS_VIEW", ...permissions], [role]);
+      expect([role, homeFor(me)]).toEqual([role, home]);
+      for (const page of FLEET) expect([role, page, canAccessPage(me, page)]).toEqual([role, page, pages.includes(page)]);
+    }
+    // A driver sees nothing else of the plant, and nothing of finance.
+    const driver = viewer(["OPERATIONS_VIEW", "DRIVER_APP"], ["driver"]);
+    for (const path of ["/plant", "/plant/appointments", "/plant/fleet", "/plant/gate", "/", "/sales/orders"]) expect(canAccessPage(driver, path)).toBe(false);
+    expect(canAccessPage(driver, "/profile")).toBe(true);
+  });
   it("matches approver seniority without granting approval powers to administrators", () => {
     expect(canReviewRequest(viewer([], ["finance_manager"]), "finance_supervisor")).toBe(true);
     expect(canReviewRequest(viewer([], ["finance_supervisor"]), "finance_manager")).toBe(false);

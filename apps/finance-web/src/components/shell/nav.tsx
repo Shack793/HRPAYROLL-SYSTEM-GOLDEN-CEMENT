@@ -1,13 +1,13 @@
 import {
-  BellRing, BookCheck, BookOpen, Building, CalendarCheck, ChartColumn, ClipboardCheck, Coins, DoorOpen, Factory, FileText, Gauge, HandCoins, Inbox,
-  Landmark, LayoutDashboard, ListChecks, MessageSquareWarning, PackageCheck, PackageSearch, PencilLine, PiggyBank, Receipt, Scale, ScrollText, Settings, ShieldCheck, Store, Sun,
-  Tags, Target, Truck, Undo2, UserCog, UserPlus, Users, Wallet, Warehouse,
+  BellRing, BookCheck, BookOpen, Building, CalendarCheck, ChartColumn, ClipboardCheck, Coins, DoorOpen, Factory, FileText, Fuel, Gauge, HandCoins, Inbox,
+  Landmark, LayoutDashboard, ListChecks, MapPinned, MessageSquareWarning, Navigation, PackageCheck, PackageSearch, PencilLine, PiggyBank, Receipt, Route,
+  Scale, ScrollText, Settings, ShieldCheck, Ship, Store, Sun, Tags, Target, Truck, Undo2, UserCog, UserPlus, Users, Wallet, Warehouse,
 } from "lucide-react";
 import type * as React from "react";
 
 export type NavItem = {
   href: string; label: string; icon: React.ReactNode;
-  badge?: "approvals" | "unbilled" | "bank" | "orders" | "held" | "claims" | "applications" | "notices" | "needs";
+  badge?: "approvals" | "unbilled" | "bank" | "orders" | "held" | "claims" | "applications" | "notices" | "needs" | "fleet" | "supply";
   /** Shown in the menu only to people with one of these permissions (the page itself may admit more). */
   menuFor?: string[];
   /** Hidden from the menu for people with one of these permissions. */
@@ -56,7 +56,29 @@ export const NAV: NavGroup[] = [
       { href: "/plant/register", label: "Weighbridge register", icon: <BookCheck /> },
       { href: "/plant/warehouse", label: "Warehouse", icon: <Warehouse /> },
       { href: "/plant/production", label: "Production", icon: <Factory /> },
+    ],
+  },
+  {
+    label: "Fleet",
+    items: [
+      { href: "/plant/tracking", label: "Live tracking", icon: <Navigation /> },
+      { href: "/plant/fleet-approvals", label: "Route and fuel approvals", icon: <ClipboardCheck />, badge: "fleet" },
+      { href: "/plant/routes", label: "Routes and places", icon: <Route /> },
+      { href: "/plant/fuel", label: "Fuel", icon: <Fuel /> },
       { href: "/plant/fleet", label: "Fleet register", icon: <Truck /> },
+    ],
+  },
+  {
+    label: "Supply",
+    items: [
+      { href: "/supply", label: "Bulk discharges", icon: <Ship />, badge: "supply" },
+    ],
+  },
+  {
+    label: "Driver",
+    items: [
+      { href: "/driver", label: "My trips", icon: <MapPinned /> },
+      { href: "/driver/fuel", label: "Fuel", icon: <Fuel /> },
     ],
   },
   {

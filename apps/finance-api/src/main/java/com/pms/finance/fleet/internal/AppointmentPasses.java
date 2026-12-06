@@ -52,7 +52,8 @@ public class AppointmentPasses {
                 .param("code",code).query(new org.springframework.jdbc.core.ColumnMapRowMapper()).optional().orElseThrow(()->new NotFoundException("Appointment pass"));
         boolean out=code.equals(row.get("outbound_token"));
         String direction=out?"OUT":"IN";
-        boolean valid=row.get(out?"outbound_used_at":"inbound_used_at")==null && (out?"SCHEDULED".equals(row.get("status")):"DEPARTED".equals(row.get("status")));
+        // A booking for several loads goes out again between loads, on the same pass.
+        boolean valid=row.get(out?"outbound_used_at":"inbound_used_at")==null && (out?"SCHEDULED".equals(row.get("status"))||"BETWEEN_TRIPS".equals(row.get("status")):"DEPARTED".equals(row.get("status")));
         if(consume) {
             if(!valid) throw new BusinessRuleException("PASS_USED","This appointment pass is used, cancelled, or not valid for this direction yet.");
             jdbc.sql("UPDATE fleet.appointments SET "+(out?"outbound_used_at":"inbound_used_at")+"=:at WHERE id=:id").param("at",clock.now()).param("id",row.get("id")).update();

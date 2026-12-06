@@ -2,16 +2,19 @@ import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import type * as React from "react";
 import { BrandLockup } from "@/components/brand";
-import { PlantScene } from "@/components/plant-scene";
+import { AuthBrandPanel, Slogan } from "@/components/auth-landing";
 
-/** The frame of the public registration pages: the animated plant scene beside the form. */
+/** The frame of the public registration pages: the gold brand panel beside the form, as on the sign-in page. */
 export function PublicShell({ product, children }: { product: string; children: React.ReactNode }) {
   return (
     <main className="auth-layout">
-      <PlantScene />
+      <AuthBrandPanel />
       <section className="auth-panel">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <BrandLockup product={product} markClassName="w-[96px]" />
+          <div>
+            <BrandLockup product={product} markClassName="w-[96px]" />
+            <p className="auth-slogan"><Slogan /></p>
+          </div>
           <Link href="/api/auth/login" className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-2 text-[13px] font-medium text-fg shadow-sm transition-colors hover:border-border-strong">
             <ArrowLeft className="size-4" />Back to sign in
           </Link>

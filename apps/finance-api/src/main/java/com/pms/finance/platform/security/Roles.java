@@ -20,8 +20,13 @@ public final class Roles {
     public static final String CUSTOMER = "customer";
     public static final String SALES_MANAGER = "sales_manager";
     public static final String SALES_OFFICER = "sales_officer";
-    /** Plant operations: keeps the company fleet register and books trucks out. */
+    /**
+     * Plant operations: runs the company fleet. Keeps the trucks and drivers, books trucks out, keeps the routes, approves
+     * drivers' routes and fuel (never their own request), records fuel issued and follows trucks live.
+     */
     public static final String APPOINTMENT_OFFICER = "appointment_officer";
+    /** A company truck driver: their own trips from their phone (route, location on the road, deliveries, fuel). */
+    public static final String DRIVER = "driver";
     /** Plant operations: weighs trucks in and out at the weighbridge. */
     public static final String WEIGHBRIDGE_OPERATOR = "weighbridge_operator";
     /** Plant operations: the raw-material warehouse (offloads, issues to production, returns). */
@@ -48,7 +53,7 @@ public final class Roles {
     public static final List<String> ALL = List.of(FINANCE_OFFICER, CASHIER, CREDIT_CONTROLLER, FINANCE_SUPERVISOR,
             FINANCE_MANAGER, AUDITOR, EXECUTIVE, SALES_MANAGER, SALES_OFFICER, APPOINTMENT_OFFICER, WEIGHBRIDGE_OPERATOR,
             RAW_MATERIAL_OFFICER, FINISHED_GOODS_OFFICER, OPERATIONS_SUPERVISOR, OPERATIONS_VIEWER, WEIGHBRIDGE_SUPERVISOR,
-            WAREHOUSE_OFFICER, GATE_OFFICER, HR_ADMIN, HR_OFFICER, HR_MANAGER, EMPLOYEE, DISTRIBUTOR,
+            WAREHOUSE_OFFICER, GATE_OFFICER, DRIVER, HR_ADMIN, HR_OFFICER, HR_MANAGER, EMPLOYEE, DISTRIBUTOR,
             SYSTEM_ADMIN);
 
     /** A distributor sign-in, under the current or the former role name. */

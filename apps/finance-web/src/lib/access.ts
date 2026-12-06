@@ -62,11 +62,21 @@ export const PAGE_ACCESS: Record<string, readonly string[]> = {
   "/plant/warehouse": ["RAW_MATERIALS_MANAGE", "FINISHED_GOODS_MANAGE", "OPERATIONS_OVERSIGHT"],
   "/plant/production": ["FINISHED_GOODS_MANAGE", "RAW_MATERIALS_MANAGE", "OPERATIONS_OVERSIGHT"],
   "/plant/fleet": ["FLEET_MANAGE", "OPERATIONS_OVERSIGHT"],
+  // The fleet on the road: where trucks are, the routes they follow, their approvals and fuel.
+  "/plant/tracking": ["FLEET_TRACK", "OPERATIONS_OVERSIGHT"],
+  "/plant/fleet-approvals": ["FLEET_APPROVE"],
+  "/plant/routes": ["FLEET_MANAGE", "APPOINTMENTS_MANAGE", "FLEET_TRACK", "OPERATIONS_OVERSIGHT"],
+  "/plant/fuel": ["FUEL_REQUEST", "FUEL_ISSUE", "FLEET_APPROVE", "OPERATIONS_OVERSIGHT"],
+  // Supply: bulk discharges of raw material against the tonnes expected.
+  "/supply": ["SUPPLY_MANAGE", "OPERATIONS_OVERSIGHT", "OPERATIONS_APPROVE"],
+  // A company driver's own trips, from their phone.
+  "/driver": ["DRIVER_APP"],
   // Everyone's own account page; distributors have theirs at /portal/profile.
   "/profile": ["FINANCE_VIEW", "OPERATIONS_VIEW"],
 };
 /** Where each plant role starts its day. */
 const PLANT_HOME: [string, string][] = [
+  ["driver", "/driver"],
   ["operations_supervisor", "/plant/approvals"], ["weighbridge_operator", "/plant/dashboard"],
   ["raw_material_officer", "/plant/warehouse"], ["finished_goods_officer", "/plant/production"],
   ["appointment_officer", "/plant/appointments"], ["gate_officer", "/plant/gate"], ["operations_viewer", "/plant"],

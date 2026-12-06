@@ -1,6 +1,7 @@
 package com.pms.finance.inventory.internal;
 
 import com.pms.finance.inventory.InventoryApi;
+import com.pms.finance.inventory.InventoryEvents;
 import com.pms.finance.operations.OperationsAccess;
 import com.pms.finance.platform.FinanceClock;
 import com.pms.finance.platform.Ids;
@@ -23,6 +24,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,11 +48,13 @@ public class StockLedger implements InventoryApi {
     private final JdbcClient jdbc;
     private final AuditService audit;
     private final FinanceClock clock;
+    private final ApplicationEventPublisher events;
 
-    public StockLedger(JdbcClient jdbc, AuditService audit, FinanceClock clock) {
+    public StockLedger(JdbcClient jdbc, AuditService audit, FinanceClock clock, ApplicationEventPublisher events) {
         this.jdbc = jdbc;
         this.audit = audit;
         this.clock = clock;
+        this.events = events;
     }
 
     /* ================================================================ InventoryApi */
@@ -114,7 +118,11 @@ public class StockLedger implements InventoryApi {
         if (!"RAW_MATERIAL".equals(item.kind())) {
             throw new BusinessRuleException("NOT_RAW_MATERIAL", item.name() + " is not a raw material.");
         }
+        boolean first = !posted("WEIGHBRIDGE_TICKET", ticketId, "RECEIPT");
         post(new Posting("RECEIPT", "WEIGHBRIDGE_TICKET", ticketId, ticketNo, at, note, List.of(new Posting.Line(itemId, RAW_MATERIALS, tonnes))));
+        if (first) {
+            events.publishEvent(new InventoryEvents.RawMaterialReceived(ticketId, ticketNo, itemId, tonnes, at));
+        }
     }
 
     @Override

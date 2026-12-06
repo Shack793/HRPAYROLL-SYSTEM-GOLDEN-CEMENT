@@ -203,6 +203,24 @@ class LoadingApiAdapter implements LoadingApi {
                 Map.of("slip", s.slipNo(), "from", String.valueOf(fromReg), "to", String.valueOf(toReg))));
     }
 
+    @Override
+    public void deliveredToSite(String slipNo, String receivedBy, OffsetDateTime at, String note) {
+        find(slipNo).ifPresent(s -> {
+            jdbc.sql("UPDATE sales.loading_slips SET received_at = coalesce(received_at, :at) WHERE id = :id AND status = 'DISPATCHED'")
+                    .param("at", at).param("id", s.id()).update();
+            orders.event(s.orderId(), "DELIVERED_TO_SITE", s.orderStatus(), s.orderStatus(),
+                    "Slip " + s.slipNo() + " delivered by company truck " + s.vehicleReg() + ": received by " + receivedBy
+                            + (note == null ? "" : ". " + note),
+                    Map.of("slip", s.slipNo(), "receivedBy", receivedBy));
+            Sales.OrderView o = orders.lock(s.orderId());
+            boolean allReceived = jdbc.sql("SELECT NOT EXISTS (SELECT 1 FROM sales.loading_slips WHERE order_id = :o AND status <> 'CANCELLED'"
+                    + " AND received_at IS NULL)").param("o", o.id()).query(Boolean.class).single();
+            if ("DISPATCHED".equals(o.status()) && allReceived) {
+                orders.deliver(o, "Delivered by company truck: received by " + receivedBy);
+            }
+        });
+    }
+
     static String key(String reg) {
         return reg == null ? null : reg.replaceAll("[\\s-]", "").toUpperCase();
     }

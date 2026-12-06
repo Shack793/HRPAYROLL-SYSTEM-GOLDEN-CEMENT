@@ -70,6 +70,17 @@ public enum SettingKey {
             "Counted from its departure weighing."),
     OPS_DOCUMENT_WARNING_DAYS("operations", "Warn before truck papers and driving licences expire (days)", Type.INTEGER, "30", ""),
 
+    FLEET_ROUTE_APPROVAL("fleet", "Trucks leave only on an approved route", Type.BOOLEAN, "true",
+            "On: a pickup or errand can't be let out until its route is approved. Deliveries that leave on their loading slip "
+                    + "are flagged instead. Off: routes are still proposed and approved, but trucks may leave without one."),
+    FLEET_OFF_ROUTE_METRES("fleet", "Alert when a truck strays from its route by more than (m)", Type.INTEGER, "800",
+            "Measured from the approved route to the truck's last reported position."),
+    FLEET_SIGNAL_MINUTES("fleet", "Alert when a truck on a trip sends no location for (minutes)", Type.INTEGER, "10",
+            "The driver's phone sends the truck's position while the trip page is open."),
+
+    SUPPLY_TOLERANCE("supply", "Accept a bulk discharge within (% of the expected tonnes)", Type.DECIMAL, "0.50",
+            "A bigger difference between what arrived and what was expected needs the operations supervisor's sign-off."),
+
     SECURITY_DORMANT_DAYS("security", "Suspend staff who haven't signed in for (days)", Type.INTEGER, "60",
             "0 turns this off. Counted from the first check; customer logins are not affected."),
     SECURITY_ALERT_EMAIL("security", "Send security alerts to", Type.TEXT, "",

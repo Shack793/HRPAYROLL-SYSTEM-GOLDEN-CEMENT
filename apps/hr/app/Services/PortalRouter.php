@@ -32,6 +32,7 @@ class PortalRouter
         'finished_goods_officer',
         'operations_supervisor',
         'operations_viewer',
+        'driver',
     ];
 
     /** Realm roles that make a person HR department staff: HR is their main workspace. */

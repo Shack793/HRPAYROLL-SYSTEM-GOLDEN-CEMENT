@@ -45,7 +45,7 @@ public class Breakdowns {
                    b.relief_appointment_id, r.appt_no AS relief_no, r.status AS relief_status, rv.reg_no AS relief_reg,
                    b.occurred_at, b.location, b.description, b.odometer_km, b.resolution, b.repair_cost, b.returned_status,
                    b.resolved_at, b.resolved_name, b.reported_name, b.created_at, b.version,
-                   (SELECT count(*) FROM fleet.appointments x WHERE x.vehicle_id = b.vehicle_id AND x.status = 'SCHEDULED') AS bookings
+                   (SELECT count(*) FROM fleet.appointments x WHERE x.vehicle_id = b.vehicle_id AND x.status IN ('SCHEDULED','BETWEEN_TRIPS')) AS bookings
             FROM fleet.breakdowns b
             JOIN fleet.vehicles v ON v.id = b.vehicle_id
             LEFT JOIN fleet.appointments t ON t.id = b.appointment_id
@@ -65,15 +65,17 @@ public class Breakdowns {
     private final AuditService audit;
     private final FinanceClock clock;
     private final OperationsAccess access;
+    private final TripLog log;
 
     public Breakdowns(JdbcClient jdbc, Appointments appointments, NumberSeries numbers, AuditService audit, FinanceClock clock,
-                      OperationsAccess access) {
+                      OperationsAccess access, TripLog log) {
         this.jdbc = jdbc;
         this.appointments = appointments;
         this.numbers = numbers;
         this.audit = audit;
         this.clock = clock;
         this.access = access;
+        this.log = log;
     }
 
     /* ================================================================ reading */
@@ -97,7 +99,8 @@ public class Breakdowns {
     @Transactional(readOnly = true)
     public BreakdownDetail detail(UUID id) {
         BreakdownView b = get(id);
-        List<AppointmentView> bookings = jdbc.sql(Appointments.SELECT + " WHERE a.vehicle_id = :v AND a.status = 'SCHEDULED' ORDER BY a.depart_at")
+        List<AppointmentView> bookings = jdbc.sql(Appointments.SELECT
+                        + " WHERE a.vehicle_id = :v AND a.status IN ('SCHEDULED','BETWEEN_TRIPS') ORDER BY a.depart_at")
                 .param("v", b.vehicleId()).query(AppointmentView.class).list();
         return new BreakdownDetail(b, bookings);
     }
@@ -129,7 +132,7 @@ public class Breakdowns {
                 .query(String.class).optional().ifPresent(no -> {
                     throw new BusinessRuleException("ALREADY_REPORTED", reg + " is already reported broken down on " + no + ".");
                 });
-        ReportInput r = in == null ? new ReportInput(null, null, null, null) : in;
+        ReportInput r = in == null ? new ReportInput(null, null, null, null, null, null) : in;
         String place = OperationsAccess.requiredText(r.location(), 200, "Say where the truck broke down.");
         String what = OperationsAccess.requiredText(r.description(), 1000, "Say what went wrong.");
         if (what.length() < 3) {
@@ -147,6 +150,9 @@ public class Breakdowns {
         if (km != null && (km < 0 || km > MOST_KM)) {
             throw new BusinessRuleException("BAD_ODOMETER", "Enter the odometer reading in kilometres.");
         }
+        if ((r.lat() == null) != (r.lng() == null) || (r.lat() != null && !Geo.valid(r.lat(), r.lng()))) {
+            throw new BusinessRuleException("BAD_POINT", "The location isn't on the map.");
+        }
         UUID trip = jdbc.sql("SELECT id FROM fleet.appointments WHERE vehicle_id = :v AND status IN ('DEPARTED','RETURNED') LIMIT 1")
                 .param("v", vehicleId).query(UUID.class).optional().orElse(null);
         UUID id = Ids.newId();
@@ -161,6 +167,9 @@ public class Breakdowns {
         jdbc.sql("UPDATE fleet.vehicles SET status = 'BROKEN_DOWN', version = version + 1, updated_at = now() WHERE id = :id")
                 .param("id", vehicleId).update();
         BreakdownDetail detail = detail(id);
+        if (trip != null) {
+            log.add(trip, "BREAKDOWN", at, r.lat(), r.lng(), reg + " broke down at " + place + ": " + what + " (" + detail.breakdown().breakdownNo() + ")");
+        }
         audit.record("fleet.breakdown_reported", "vehicle", vehicleId, Map.of("status", before),
                 Map.of("status", "BROKEN_DOWN", "breakdown", detail.breakdown().breakdownNo(), "location", place));
         return detail;
@@ -305,7 +314,12 @@ public class Breakdowns {
 
     /* ================================================================ shapes */
 
-    public record ReportInput(OffsetDateTime occurredAt, String location, String description, Integer odometerKm) {
+    /** {@code lat}/{@code lng}: where the driver's phone was, when the driver reports it. */
+    public record ReportInput(OffsetDateTime occurredAt, String location, String description, Integer odometerKm, Double lat, Double lng) {
+
+        public ReportInput(OffsetDateTime occurredAt, String location, String description, Integer odometerKm) {
+            this(occurredAt, location, description, odometerKm, null, null);
+        }
     }
 
     public record ResolveInput(String resolution, String returnTo, BigDecimal repairCost, String workshop, Integer odometerKm,

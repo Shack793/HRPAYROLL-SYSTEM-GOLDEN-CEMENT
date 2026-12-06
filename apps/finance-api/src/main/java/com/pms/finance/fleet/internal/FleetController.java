@@ -16,6 +16,7 @@ import com.pms.finance.fleet.internal.FleetRegister.DriverView;
 import com.pms.finance.fleet.internal.FleetRegister.Summary;
 import com.pms.finance.fleet.internal.FleetRegister.VehicleInput;
 import com.pms.finance.fleet.internal.FleetRegister.VehicleView;
+import com.pms.finance.platform.error.NotFoundException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.time.LocalDate;
@@ -23,7 +24,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -44,11 +48,15 @@ class FleetController {
     private final FleetRegister register;
     private final Appointments appointments;
     private final Breakdowns breakdowns;
+    private final RouteLibrary library;
+    private final TripLog log;
 
-    FleetController(FleetRegister register, Appointments appointments, Breakdowns breakdowns) {
+    FleetController(FleetRegister register, Appointments appointments, Breakdowns breakdowns, RouteLibrary library, TripLog log) {
         this.register = register;
         this.appointments = appointments;
         this.breakdowns = breakdowns;
+        this.library = library;
+        this.log = log;
     }
 
     @Operation(summary = "Trucks available, in maintenance and out; papers and licences running out")
@@ -112,11 +120,11 @@ class FleetController {
         return appointments.get(id);
     }
 
-    @Operation(summary = "What a booking can point at: active suppliers, raw materials and confirmed delivery orders")
+    @Operation(summary = "What a booking can point at: suppliers, raw materials, confirmed delivery orders, places on the map and open discharges")
     @GetMapping("/appointments/options")
     @PreAuthorize("hasAuthority('PERM_APPOINTMENTS_MANAGE')")
     Map<String, Object> options() {
-        return Map.of("suppliers", appointments.suppliers(), "materials", appointments.materials(), "orders", appointments.deliverableOrders());
+        return appointments.options(library.places(false));
     }
 
     @PostMapping("/appointments")
@@ -150,6 +158,49 @@ class FleetController {
     @PreAuthorize("hasAuthority('PERM_APPOINTMENTS_MANAGE')")
     AppointmentView arrive(@PathVariable UUID id) {
         return appointments.arrive(id);
+    }
+
+    @Operation(summary = "A pickup's loads: out, loaded at the supplier, in over the weighbridge")
+    @GetMapping("/appointments/{id}/loads")
+    List<Appointments.TripLoad> loads(@PathVariable UUID id) {
+        return appointments.loads(id);
+    }
+
+    @Operation(summary = "The trip's timeline: route chosen and approved, out, loaded, delivered, off route, back")
+    @GetMapping("/appointments/{id}/timeline")
+    List<TripLog.TripEvent> timeline(@PathVariable UUID id) {
+        appointments.get(id);
+        return log.list(id);
+    }
+
+    @Operation(summary = "End a booking for several loads early, between loads")
+    @PostMapping("/appointments/{id}/finish")
+    @PreAuthorize("hasAuthority('PERM_APPOINTMENTS_MANAGE')")
+    AppointmentView finish(@PathVariable UUID id, @RequestBody Map<String, String> body) {
+        return appointments.finish(id, body == null ? null : body.get("reason"));
+    }
+
+    @Operation(summary = "More loads, or more time, for a pickup that has started")
+    @PostMapping("/appointments/{id}/extend")
+    @PreAuthorize("hasAuthority('PERM_APPOINTMENTS_MANAGE')")
+    AppointmentView extend(@PathVariable UUID id, @RequestBody Appointments.ExtendInput in) {
+        return appointments.extend(id, in);
+    }
+
+    @Operation(summary = "Confirm a delivery for the driver (who received the cement)")
+    @PostMapping("/appointments/{id}/delivered")
+    @PreAuthorize("hasAuthority('PERM_APPOINTMENTS_MANAGE')")
+    AppointmentView delivered(@PathVariable UUID id, @RequestBody Appointments.DeliveredInput in) {
+        return appointments.delivered(id, in);
+    }
+
+    @Operation(summary = "The photo of the signed waybill taken at the customer's site")
+    @GetMapping("/appointments/{id}/delivery-photo")
+    ResponseEntity<byte[]> deliveryPhoto(@PathVariable UUID id) {
+        Appointments.Photo photo = appointments.deliveryPhoto(id).orElseThrow(() -> NotFoundException.of("Delivery photo", id));
+        return ResponseEntity.ok().contentType(MediaType.parseMediaType(photo.contentType()))
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + photo.fileName() + "\"")
+                .header(HttpHeaders.CACHE_CONTROL, "private, no-store").body(photo.bytes());
     }
 
     /* ================================================================ breakdowns and replacements */
