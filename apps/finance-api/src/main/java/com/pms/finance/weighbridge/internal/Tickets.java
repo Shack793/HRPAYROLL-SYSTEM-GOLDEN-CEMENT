@@ -315,9 +315,8 @@ public class Tickets {
             if (!replacing) {
                 LoadingApi.Slip s = slip;
                 dispatchable(slip, reg).ifPresent(problem -> {
-                    // Unpaid trucks are not loaded: said plainly, with its own code, so the screen can show the payment.
-                    LoadingApi.Payment payment = loading.gate(s.slipNo()).payment();
-                    throw new BusinessRuleException(payment != null && !payment.cleared() ? "PAYMENT_NOT_CLEARED" : "NOT_CLEARED", problem);
+                    // A load sales hasn't cleared has its own code; the plant sees why in plain words, never the money.
+                    throw new BusinessRuleException(!loading.gate(s.slipNo()).cleared() ? "PAYMENT_NOT_CLEARED" : "NOT_CLEARED", problem);
                 });
             }
         } else if (in.loadingSlipRef() != null && !in.loadingSlipRef().isBlank()) {
@@ -807,7 +806,7 @@ public class Tickets {
 
     /**
      * Manual Entry's slip search as the operator types. A slip still to leave says whether its truck may be loaded now and
-     * how its payment stands; one already gone shows when it left, on which ticket, and its invoice.
+     * whether sales has cleared it; one already gone shows when it left, on which ticket, and its invoice.
      */
     @Transactional(readOnly = true)
     public List<SlipMatch> searchSlips(String text) {
@@ -816,13 +815,12 @@ public class Tickets {
                 return new SlipMatch(slip, false, null, null);
             }
             LoadingApi.GateCheck gate = loading.gate(slip.slipNo());
-            return new SlipMatch(slip, gate.mayEnter(), gate.payment() == null ? null : gate.payment().status(),
-                    gate.problems().isEmpty() ? null : gate.problems().getFirst());
+            return new SlipMatch(slip, gate.mayEnter(), gate.cleared(), gate.problems().isEmpty() ? null : gate.problems().getFirst());
         }).toList();
     }
 
-    /** One slip found by the search: may it be loaded now, its payment (PAID, ON_CREDIT, NOT_PAID, ON_HOLD), and the first thing in the way. */
-    public record SlipMatch(LoadingApi.Slip slip, boolean ready, String payment, String problem) {
+    /** One slip found by the search: may it be loaded now, has sales cleared it (null once it has left), and the first thing in the way. */
+    public record SlipMatch(LoadingApi.Slip slip, boolean ready, Boolean cleared, String problem) {
     }
 
     /** What the screens show on scanning a loading slip: the slip, whether the truck on it may be dispatched, and its tickets. */

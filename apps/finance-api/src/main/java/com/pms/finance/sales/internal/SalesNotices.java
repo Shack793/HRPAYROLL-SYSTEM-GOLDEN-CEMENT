@@ -251,6 +251,34 @@ class SalesNotices {
         }
     }
 
+    /* ------------------------------------------------------------ retailers' orders (never Golden Cement's business) */
+
+    /** A retailer ordered from the distributor's stock: the owners hear about it. */
+    void retailerOrderPlaced(UUID customerId, UUID orderId, String orderNo, String retailer, String summary) {
+        String body = retailer + " ordered from your stock: " + summary + ".\n\nThe bags are set aside for them. Approve or decline it: "
+                + link("/portal/retailer-orders/" + orderId);
+        for (String to : distributorEmails(customerId)) {
+            send(Message.email(to, retailer + " ordered " + summary + " (" + orderNo + ")", body + sign(customerId), "retailer_order", orderId,
+                    "retailer-order:" + orderId + ":placed:" + to));
+        }
+    }
+
+    /** The distributor approved, declined, handed over or cancelled a retailer's order: the retailer hears about it. */
+    void retailerOrderChanged(UUID customerId, UUID orderId, String orderNo, String retailerId, String step, String text) {
+        String to = jdbc.sql("SELECT email FROM sales.distributor_users WHERE customer_id = :c AND user_id = :u AND active")
+                .param("c", customerId).param("u", retailerId).query(String.class).optional().orElse(null);
+        if (to == null) {
+            return;
+        }
+        send(Message.email(to, "Your order " + orderNo + ": " + step, text + "\n\nSee it here: " + link("/portal/retailer-orders/" + orderId)
+                + sign(customerId), "retailer_order", orderId, "retailer-order:" + orderId + ":" + step));
+    }
+
+    /** Signed by the distributor: retailers deal with them, not with Golden Cement. */
+    private String sign(UUID customerId) {
+        return "\n\n" + customers.get(customerId).name();
+    }
+
     void paymentReversed(OrderView o,String receiptNo,String reason){
         String body="Receipt "+receiptNo+" was reversed: "+reason+". Check your order before sending a truck.\n\nOrder: "+portal(o);
         toDistributor(o,"Payment reversed for "+o.orderNo(),body,"payment-reversed:"+receiptNo);
@@ -413,14 +441,15 @@ class SalesNotices {
                 "order:" + o.id() + ":" + step + ":" + o.version() + ":" + to.toLowerCase(Locale.ROOT)));
     }
 
-    /** The account's email plus every active person the owner added (viewers only hear about confirmed orders). */
+    /** The account's email plus every active owner. */
     Set<String> distributorEmails(UUID customerId) {
         Set<String> out = new LinkedHashSet<>();
         CustomerView c = customers.get(customerId);
         if (c.email() != null && !c.email().isBlank()) {
             out.add(c.email().trim().toLowerCase(Locale.ROOT));
         }
-        jdbc.sql("SELECT email FROM sales.distributor_users WHERE customer_id = :c AND active AND access IN ('OWNER','BUYER')")
+        // Retailers buy from the distributor's stock: Golden Cement's orders are the owners' business only.
+        jdbc.sql("SELECT email FROM sales.distributor_users WHERE customer_id = :c AND active AND access = 'OWNER'")
                 .param("c", customerId).query(String.class).list()
                 .forEach(e -> out.add(e.trim().toLowerCase(Locale.ROOT)));
         return out;

@@ -2,7 +2,7 @@
 
 import type { Me } from "@pms/api-client";
 import { cn, CommandPalette, type CommandItem, Kbd, LiveDot, Menu, Tooltip, compactMoney } from "@pms/ui";
-import { X, ClipboardList, FileText, LayoutDashboard, LogOut, Moon, PackagePlus, PanelLeft, Plus, Receipt, Search, Sun, Truck, UserRound, Users, UsersRound } from "lucide-react";
+import { Store, X, ClipboardList, FileText, LayoutDashboard, LogOut, Moon, PackagePlus, PanelLeft, Plus, Receipt, Search, Sun, Truck, UserRound, Users, UsersRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
@@ -69,7 +69,7 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
   const cc = useApi<{ attention?: { bank_lines?: number } }>(!portal && perms.has("COMMAND_CENTRE") ? "/api/v1/command-centre" : null);
   const sales = useApi<{ waiting: number; held: number; claims: number; applications: number; notices: number }>(
     !portal && (perms.has("SALES_VIEW") || perms.has("RECEIPTS_RECORD")) ? "/api/v1/sales/counts" : null, undefined, { refetchInterval: 60_000 });
-  const portalHome = useApi<{ needsYou?: unknown[]; access?: string; retailer?: boolean; approvals?: number; counts?: Record<string, number> }>(portal ? "/api/v1/portal/home" : null, undefined, { refetchInterval: 120_000 });
+  const portalHome = useApi<{ needsYou?: unknown[]; access?: string; retailer?: boolean; approvals?: number; stockLow?: number; counts?: Record<string, number> }>(portal ? "/api/v1/portal/home" : null, undefined, { refetchInterval: 120_000 });
   const retailer = portal && isRetailer(me);
   const badges: Record<string, number | undefined> = {
     approvals: counts.data?.awaitingMe,
@@ -83,6 +83,7 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
     needs: retailer ? (portalHome.data?.counts ? (portalHome.data.counts.declined ?? 0) + (portalHome.data.counts.returned ?? 0) + (portalHome.data.counts.on_the_way ?? 0) : undefined)
       : portalHome.data?.needsYou?.length,
     retailerOrders: portalHome.data?.approvals,
+    stockLow: portalHome.data?.stockLow,
   };
 
   const toggle = () => {
@@ -96,10 +97,7 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
     { label: "Ordering", items: [
       { href: "/portal/retailer", label: "Home", icon: <LayoutDashboard />, badge: "needs" },
       { href: "/portal/order", label: "Order cement", icon: <PackagePlus /> },
-      { href: "/portal/orders", label: "My orders", icon: <ClipboardList /> },
-      { href: "/portal/tracking", label: "Deliveries", icon: <Truck /> },
-      { href: "/portal/saved", label: "Saved orders", icon: <PackagePlus /> },
-      { href: "/portal/trucks", label: "Trucks and sites", icon: <Truck /> },
+      { href: "/portal/retailer-orders", label: "My orders", icon: <ClipboardList /> },
     ] },
   ] : [
     { label: "Ordering", items: [
@@ -115,7 +113,7 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
       { href: "/portal/account?tab=payments", label: "Payments", icon: <Receipt /> },
       { href: "/portal/account?tab=statement", label: "Statement", icon: <FileText /> },
     ] },
-    { label: "Your business", items: [{ href: "/portal/team", label: "Retailers", icon: <Users />, badge: "retailerOrders" }] },
+    { label: "Your business", items: [{ href: "/portal/team", label: "Retailers", icon: <Users /> }, { href: "/portal/retailer-orders", label: "Retailer orders", icon: <ClipboardList />, badge: "retailerOrders" }, { href: "/portal/stock", label: "Stock", icon: <Store />, badge: "stockLow" }] },
   ];
   const portalAccess = useApi<{ access: string }>(portal ? "/api/v1/portal/home" : null);
   const groups = portal ? portalNav.map(g => ({ ...g, items: g.items.filter(i => !["/portal/order", "/portal/saved"].includes(i.href) || ["OWNER", "BUYER"].includes(portalAccess.data?.access ?? "")) })) : NAV.map((g) => ({ ...g, items: g.items.filter((i) => canAccessPage(me, i.href)

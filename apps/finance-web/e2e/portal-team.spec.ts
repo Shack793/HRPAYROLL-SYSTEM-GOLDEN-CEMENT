@@ -16,11 +16,11 @@ const people = [
 ];
 const team = { access: "OWNER", me: "owner", mainOwner: true, seats: { used: 4, limit: 20 }, people, showPrices: false, pending: 1 };
 const waiting = {
-  order: { id: "o-1", orderNo: "SO-2612-0042", createdBy: "esi", createdName: "Esi Mensah", status: "DRAFT", reviewStatus: "PENDING", collection: "PICKUP",
-    requestedDate: "2026-12-09", tonnes: "10", trucks: 1, total: "18000.00", reviewRequestedAt: "2026-12-05T09:00:00Z", updatedAt: "2026-12-05T09:00:00Z", notes: "Before noon please" },
-  lines: [{ sku: "CEM-425R-50", description: "Golden 42.5R, 50 kg", quantity: "200", uom: "BAG", tonnes: "10", net: "15000.00" }],
+  id: "o-1", order_no: "RO-2026-000042", retailer_id: "esi", retailer_name: "Esi Mensah", status: "WAITING", handover: "COLLECT",
+  wanted_on: "2026-12-09", tonnes: "10", total: "18000.00", created_at: "2026-12-05T09:00:00Z", note: "Before noon please",
+  lines: [{ sku: "CEM-425R-50", description: "Golden 42.5R, 50 kg", quantity: "200", uom: "BAG", tonnes: "10", amount: "18000.00" }],
   standing: { limitUnit: "TONNES", monthlyLimit: "40", tonnes: "12", value: "21600", orders: 2, percent: 30, remaining: "28" },
-  datePassed: false,
+  checks: [{ sku: "CEM-425R-50", inStore: "400", promised: "0", leftAfter: "200", enough: true }],
 };
 
 type Call = { path: string; method: string; body: unknown };
@@ -38,8 +38,8 @@ async function setup(page: Page, calls: Call[]) {
   });
   await page.route("**/api/bff/api/v1/portal/team/*/*", (r) => { record(r.request()); return r.fulfill({ json: {} }); });
   await page.route("**/api/bff/api/v1/portal/team/esi", (r) => r.fulfill({ json: { person: people[1], orders: [], notices: [], history: [] } }));
-  await page.route("**/api/bff/api/v1/portal/retailers/approvals", (r) => r.fulfill({ json: { pending: [waiting], decided: [] } }));
-  await page.route("**/api/bff/api/v1/portal/retailers/approvals/*/*", (r) => { record(r.request()); return r.fulfill({ json: {} }); });
+  await page.route("**/api/bff/api/v1/portal/retailer-orders/board", (r) => r.fulfill({ json: { waiting: [waiting], approved: [], done: [] } }));
+  await page.route("**/api/bff/api/v1/portal/retailer-orders/*/*", (r) => { record(r.request()); return r.fulfill({ json: {} }); });
   await page.route("**/api/bff/api/v1/portal/retailers/settings", (r) => { record(r.request()); return r.fulfill({ json: { showPrices: true } }); });
   await page.goto("/api/auth/login?retry=1&returnTo=/portal/team");
   await page.locator("#username").fill("portal"); await page.locator("#password").fill(process.env.E2E_PASSWORD ?? "Cement@2026!"); await page.locator("#kc-login").click();
@@ -79,7 +79,7 @@ test("the owner adds a retailer with a monthly limit, and hands over the sign-in
   await expect(handover).toContainText("Cement#Kofi2026");
 });
 
-test("the owner approves what's waiting, changes a retailer's limit, shows prices, sets a password, suspends and deletes", async ({ page }) => {
+test("the owner approves what's waiting, changes a retailer's limit, sets a password, suspends and deletes", async ({ page }) => {
   const calls: Call[] = [];
   await setup(page, calls);
   // the main owner (themselves) is listed as an owner, never as a retailer to pick
@@ -87,10 +87,10 @@ test("the owner approves what's waiting, changes a retailer's limit, shows price
   await expect(page.getByText("Who runs this account")).toBeVisible();
 
   const approvals = page.locator("#approvals");
-  await expect(approvals).toContainText("SO-2612-0042");
-  await expect(approvals).toContainText("12 of 40 t this month");
+  await expect(approvals).toContainText("RO-2026-000042");
+  await expect(approvals).toContainText("12 t of 40 t this month");
   await approvals.getByRole("button", { name: "Approve" }).click();
-  await expect.poll(() => calls.find((c) => c.path === "/retailers/approvals/o-1/approve")?.method).toBe("POST");
+  await expect.poll(() => calls.find((c) => c.path === "/retailer-orders/o-1/approve")?.method).toBe("POST");
 
   await page.getByText("Waiting to sign in", { exact: true }).first().click();
   await expect(page.getByText("1 retailer waiting for their first sign-in")).toBeVisible();
@@ -106,8 +106,8 @@ test("the owner approves what's waiting, changes a retailer's limit, shows price
   await rules.getByRole("button", { name: "Save limit" }).click();
   await expect.poll(() => calls.find((c) => c.path === "/team/esi/rules")?.body).toEqual({ monthlyLimit: null, limitUnit: null });
 
-  await page.getByRole("switch", { name: "Show prices to retailers" }).click();
-  await expect.poll(() => calls.find((c) => c.path === "/retailers/settings")?.body).toEqual({ showPrices: true });
+  await expect(page.getByRole("switch", { name: "Show prices to retailers" })).toHaveCount(0);
+  await expect(page.getByText("Retailers see the prices you set in")).toBeVisible();
 
   await page.getByRole("button", { name: "Actions for Esi Mensah" }).click();
   await page.getByRole("menuitem", { name: "Set a new password" }).click();

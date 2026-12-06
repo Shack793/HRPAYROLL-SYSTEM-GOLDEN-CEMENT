@@ -25,6 +25,10 @@ BEGIN
     REVOKE CREATE ON SCHEMA public FROM finance_app;
     -- The audit trail: add and read, never change or remove.
     REVOKE UPDATE, DELETE, TRUNCATE ON platform.audit_log FROM finance_app;
+    -- A distributor's stock record: add and read; a correction is a new line.
+    IF to_regclass('sales.stock_moves') IS NOT NULL THEN
+        REVOKE UPDATE, DELETE, TRUNCATE ON sales.stock_moves FROM finance_app;
+    END IF;
     -- Flyway's own history is the owner's business.
     REVOKE INSERT, UPDATE, DELETE ON public.flyway_schema_history FROM finance_app;
 END

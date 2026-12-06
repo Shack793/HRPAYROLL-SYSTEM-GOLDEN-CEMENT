@@ -8,7 +8,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
-import { PaymentCard } from "@/components/operations/payment-card";
 import { SlipSearch } from "@/components/operations/slip-search";
 import { OutcomeBadge, party, TicketSheet } from "@/components/operations/ticket-sheet";
 import { today } from "@/components/toolbar";
@@ -172,9 +171,8 @@ export default function ManualEntry() {
   if (reasonDef?.needs === "supervisor" && !form.supervisor.trim()) errors.supervisor = reasonDef.hint!;
   if (reasonDef?.needs === "photo" && !photo) errors.photo = reasonDef.hint!;
   const slipBlocked = form.operation === "DISPATCH" && !!slip.data && !slip.data.gate.mayEnter && !(correcting && correcting.slipId === s?.id);
-  const payment = form.operation === "DISPATCH" ? slip.data?.gate.payment : undefined;
-  const otherProblems = slip.data?.gate.problems.filter((p) => p !== payment?.message) ?? [];
-  const unpaid = !!payment && !payment.cleared && slipBlocked;
+  const gate = form.operation === "DISPATCH" ? slip.data?.gate : undefined;
+  const problems = gate?.problems ?? [];
   const regMismatch = !!s?.vehicleReg && form.vehicleReg.trim() && s.vehicleReg.replace(/[\s-]/g, "").toUpperCase() !== form.vehicleReg.replace(/[\s-]/g, "").toUpperCase();
   const duplicate = truck.data?.duplicate && !correcting ? truck.data.duplicate : null;
   const issues = Object.keys(errors).length;
@@ -359,7 +357,7 @@ export default function ManualEntry() {
                 ) : s && slip.data ? (
                   <div className="grid gap-2">
                     {regMismatch ? <p className="flex items-start gap-2 rounded-lg border border-bad/30 bg-bad-soft px-3 py-2 text-[13px] text-bad"><ShieldAlert className="mt-0.5 size-4 shrink-0" />Slip {s.slipNo} is for {s.vehicleReg}, not {form.vehicleReg}.</p>
-                      : slipBlocked && otherProblems.length ? <div className="flex items-start gap-2 rounded-lg border border-bad/30 bg-bad-soft px-3 py-2 text-[13px] text-bad"><ShieldAlert className="mt-0.5 size-4 shrink-0" /><div>{otherProblems.map((p) => <p key={p}>{p}</p>)}</div></div>
+                      : slipBlocked && problems.length ? <div className="flex items-start gap-2 rounded-lg border border-bad/30 bg-bad-soft px-3 py-2 text-[13px] text-bad"><ShieldAlert className="mt-0.5 size-4 shrink-0" /><div>{problems.map((p) => <p key={p}>{p}</p>)}</div></div>
                         : !slipBlocked ? <p className="flex items-center gap-2 rounded-lg border border-good/30 bg-good-soft px-3 py-2 text-[13px] text-good"><CircleCheck className="size-4 shrink-0" />Released by sales{s.status !== "ISSUED" ? ` · ${s.status === "WEIGHED_IN" ? "already weighed in" : s.status.toLowerCase().replace("_", " ")}` : ""}.</p> : null}
                     <dl className="grid grid-cols-2 gap-x-4 gap-y-1 rounded-xl border border-border bg-surface-2 p-3 text-[12.5px]">
                       <dt className="text-muted">Customer</dt><dd className="text-right font-medium text-ink">{s.customerName}</dd>
@@ -367,7 +365,6 @@ export default function ManualEntry() {
                       <dt className="text-muted">Order</dt><dd className="text-right font-mono text-ink">{s.orderNo}</dd>
                       <dt className="text-muted">Truck on the slip</dt><dd className="text-right font-mono text-ink">{s.vehicleReg ?? "—"}</dd>
                     </dl>
-                    {payment ? <PaymentCard payment={payment} /> : null}
                   </div>
                 ) : null}
               </>
@@ -481,11 +478,11 @@ export default function ManualEntry() {
             <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-faint">Net</span>
             <span className={cn("text-[22px] font-semibold tabular", net !== null && net <= 0 ? "text-bad" : "text-ink")}>{net !== null ? kg(net) : "—"}</span>
           </div>
-          {payment ? (
+          {gate && s ? (
             <span className={cn("inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12.5px] font-semibold ring-1",
-              payment.cleared ? "bg-good-soft text-good ring-good/25" : "bg-bad-soft text-bad ring-bad/25")}>
-              {payment.cleared ? <CircleCheck className="size-3.5" /> : <Ban className="size-3.5" />}
-              {payment.cleared ? (payment.status === "ON_CREDIT" ? "On credit" : "Paid") : unpaid ? "Not paid: don't load" : "Not paid"}
+              !slipBlocked ? "bg-good-soft text-good ring-good/25" : "bg-bad-soft text-bad ring-bad/25")}>
+              {!slipBlocked ? <CircleCheck className="size-3.5" /> : <Ban className="size-3.5" />}
+              {!slipBlocked ? "Cleared to load" : "Don't load"}
             </span>
           ) : null}
           <div className="flex-1" />

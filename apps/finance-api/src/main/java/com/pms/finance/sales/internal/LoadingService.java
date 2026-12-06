@@ -14,6 +14,7 @@ import com.pms.finance.sales.internal.Sales.OrderView;
 import com.pms.finance.sales.internal.Sales.SlipView;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -98,12 +99,13 @@ public class LoadingService {
         OrderView o = orders.get(s.orderId());
         List<String> problems = new ArrayList<>();
         if (o.pickupDeadline() != null && !o.pickupDeadline().isAfter(clock.now()) && "ISSUED".equals(s.status())) {
-            problems.add("The 48-hour collection deadline has expired. Unused payment remains account credit.");
+            problems.add("The 48-hour collection time ran out " + when(o.pickupDeadline()) + ". Send the driver to the sales office.");
         }
         if ("CANCELLED".equals(s.status())) {
             problems.add("This slip was cancelled.");
         } else if ("DISPATCHED".equals(s.status())) {
-            problems.add("This slip was already used: the truck left at " + s.dispatchedAt() + ".");
+            problems.add(s.dispatchedAt() == null ? "This slip was already used: the truck has left."
+                    : "This slip was already used: the truck left " + when(s.dispatchedAt()) + ".");
         }
         if (!Set.of("CONFIRMED", "LOADING").contains(o.status())) {
             problems.add("The order is " + OrderService.label(o.status()) + ".");
@@ -112,7 +114,7 @@ public class LoadingService {
             problems.add("Not yet sent for loading by the sales officer.");
         }
         if (o.scheduledDate() != null && o.scheduledDate().isAfter(clock.today())) {
-            problems.add("Booked for " + o.scheduledDate() + ", not today.");
+            problems.add("Booked for " + day(o.scheduledDate()) + ", not today.");
         }
         com.pms.finance.sales.LoadingApi.Payment payment = orders.payment(o, s.tonnes());
         if (!payment.cleared()) {
@@ -120,6 +122,25 @@ public class LoadingService {
         }
         return new GateCheck(s, o.orderNo(), o.customerName(), o.customerCode(), o.scheduledDate(), o.loadingPoint(),
                 problems.isEmpty(), problems, payment);
+    }
+
+    private static final java.time.format.DateTimeFormatter DATE = java.time.format.DateTimeFormatter.ofPattern("EEE d MMM yyyy", java.util.Locale.UK);
+    private static final java.time.format.DateTimeFormatter CLOCK = java.time.format.DateTimeFormatter.ofPattern("HH:mm", java.util.Locale.UK);
+
+    /** A moment the way the people at the plant say it: "today at 12:02", "yesterday at 18:40", "on Mon 30 Nov 2026 at 12:02". */
+    String when(OffsetDateTime at) {
+        java.time.ZonedDateTime local = at.atZoneSameInstant(clock.zone());
+        LocalDate d = local.toLocalDate(), today = clock.today();
+        String time = local.format(CLOCK);
+        if (d.equals(today)) return "today at " + time;
+        if (d.equals(today.minusDays(1))) return "yesterday at " + time;
+        if (d.equals(today.plusDays(1))) return "tomorrow at " + time;
+        return "on " + local.format(DATE) + " at " + time;
+    }
+
+    /** A day in words: "tomorrow (Tue 8 Dec 2026)" or "Tue 8 Dec 2026". */
+    String day(LocalDate d) {
+        return d.equals(clock.today().plusDays(1)) ? "tomorrow (" + d.format(DATE) + ")" : d.format(DATE);
     }
 
     /* ================================================================ weighbridge and packing */

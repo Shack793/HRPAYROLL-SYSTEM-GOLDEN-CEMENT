@@ -254,10 +254,12 @@ This branch includes the current `main` shared shell, white-and-gold light theme
 
 The cashier verification workspace, ordering in whole bags, per-truck loading, distributor expense register and extended weighbridge workflows are retained. This branch preserves its existing Flyway migration sequence through V40 so its current databases can upgrade without resetting data. It does not adopt `main`'s alternative numbering of the same V23–V35 migrations.
 
-### Distributor Team Orders
+### Distributor stock and retailer orders
 
-Open **Portal → Team → Team Orders** for the distributor's shared order book. New team invitations default to Buyer access so those members can place orders on the same distributor account. Owners can see and manage team drafts; other members see submitted orders and their own drafts. Accounts and Viewer roles retain their existing permissions.
+Distributors buy from Golden Cement and keep their own stock. **Portal → Stock** records the opening count, confirmed deliveries, counts, damage, outside sales and corrections. Owners set their retailer prices, stock to keep back and low-stock warnings. Confirming receipt adds the actual dispatched quantities; short or broken quantities claimed on that delivery are deducted. Every movement retains the balance after it.
 
-The workspace includes member and status filters, order/member search, account-wide totals, card and list views, pagination, automatic refresh, mobile layouts and a Team breadcrumb. Opening an order uses the existing status-dependent actions and audit timeline; it does not bypass sales approval, payment or loading controls.
+Retailers sign in to their own home and order only from their distributor's free stock. Waiting and approved orders set bags aside immediately. Owners approve or decline orders on **Retailer orders**, then mark them collected or delivered to deduct the bags from the store. Declining or cancelling releases the reservation. Retailers' orders never enter Golden Cement's sales queue. Monthly retailer limits count waiting, approved and delivered orders; money limits require prices for every ordered product.
 
-Invited members now have **Team → Dashboard** (`/portal/team/dashboard`) with their own order totals, drafts, next steps, recent orders and role-based shortcuts to ordering, Team Orders, truck tracking, sites and account documents. Members are sent there when they enter the portal after signing in; the account owner's original business lounge is retained. The invitation confirmation includes the dashboard link.
+Owners manage retailer sign-ins, monthly limits and suspensions on **Retailers**. Retailers see their own orders and the distributor's prices, with no access to the distributor's finances or stock management. Earlier Golden Cement orders remain available through the Earlier orders link. Migration V50 moves pending retailer orders into the new flow and adds the distributor stock record.
+
+The weighbridge receives sales clearance, slip validity dates and loading details. Payment amounts and balances are excluded from its operational API responses and screens.

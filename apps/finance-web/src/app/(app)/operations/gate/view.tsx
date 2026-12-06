@@ -5,7 +5,6 @@ import { CircleCheck, DoorOpen, LogOut, Plus, ScanLine, Search, ShieldAlert, Tru
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
 import { Figures, OpsBadge } from "@/components/operations/bits";
-import { PaymentCard } from "@/components/operations/payment-card";
 import { OutcomeBadge } from "@/components/operations/ticket-sheet";
 import { OperationsHero, OperationsMetric, OperationsNav, OperationsError, RefreshStatus, TruckJourney } from "@/components/operations/workspace";
 import { today } from "@/components/toolbar";
@@ -197,11 +196,8 @@ function SlipScanner({ onLetOut }: { onLetOut: (p: GatePass) => void }) {
                 <Verdict tone="good" title={`Let ${slip.vehicleReg} in`} lines={[`Check the plate reads ${slip.vehicleReg} and the driver is ${slip.driverName ?? "on the slip"}.`]}
                   action={<Button variant="primary" loading={admit.isPending} onClick={() => admit.mutate(slip.slipNo)}><DoorOpen />Let in</Button>} />
               ) : (
-                <Verdict tone="bad" title={`Keep ${slip.vehicleReg ?? "the truck"} out`}
-                  lines={[...(c.gate.payment && !c.gate.payment.cleared ? [c.gate.payment.status === "ON_HOLD" ? "Account on hold." : "Not paid."] : []),
-                    ...c.gate.problems.filter((p) => p !== c.gate.payment?.message)]} />
+                <Verdict tone="bad" title={`Keep ${slip.vehicleReg ?? "the truck"} out`} lines={c.gate.problems} />
               )}
-              {c.gate.payment && !inside && !c.pass ? <PaymentCard payment={c.gate.payment} /> : null}
               <Figures rows={[
                 ["Customer", slip.customerName], ["Order · slip", `${slip.orderNo} · ${slip.slipNo}`],
                 ["Load", `${qty(slip.quantity, slip.uom)} ${slip.product}`], ["Truck · driver", `${slip.vehicleReg ?? "Not named"} · ${slip.driverName ?? "—"}`],

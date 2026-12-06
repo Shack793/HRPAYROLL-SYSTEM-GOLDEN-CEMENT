@@ -70,11 +70,15 @@ public interface LoadingApi {
         }
     }
 
-    record GateCheck(Slip slip, boolean mayEnter, List<String> problems, Payment payment) {
+    /**
+     * May the truck on a slip come in and load. The plant sees no money: {@code cleared} says only whether sales has cleared the
+     * load (paid, or on credit), and {@code problems} say in plain words what stands in the way.
+     */
+    record GateCheck(Slip slip, boolean mayEnter, List<String> problems, boolean cleared) {
     }
 
     /**
-     * Where the money for a slip's order stands, for the people who load the truck. A truck loads only when {@code cleared}.
+     * Where the money for a slip's order stands, for sales and finance (the integration look-up). Never sent to the plant.
      *
      * @param status     PAID, ON_CREDIT, NOT_PAID or ON_HOLD
      * @param truckValue what this slip's load is worth

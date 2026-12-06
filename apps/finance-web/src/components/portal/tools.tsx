@@ -2,7 +2,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, Bookmark, CheckCheck, Home, PackagePlus, PackageSearch, Pause, Play, Receipt, Truck, WifiOff } from "lucide-react";
+import { Bell, Bookmark, CheckCheck, Home, PackagePlus, PackageSearch, Pause, Play, Receipt, Store, Truck, WifiOff } from "lucide-react";
 import { Button, EmptyState, relative, Sheet } from "@pms/ui";
 import { useApi } from "@/lib/api";
 import { useRetailer } from "@/lib/me";
@@ -42,15 +42,13 @@ export function PortalMobileNav() {
   // Retailers have their own home and no account; distributors keep theirs.
   const links = retailer ? [
     { href: '/portal/retailer', label: 'Home', Icon: Home },
-    { href: '/portal/orders', label: 'My orders', Icon: PackageSearch },
+    { href: '/portal/retailer-orders', label: 'My orders', Icon: PackageSearch },
     { href: '/portal/order', label: 'Order', Icon: PackagePlus },
-    { href: '/portal/tracking', label: 'Deliveries', Icon: Truck },
-    { href: '/portal/saved', label: 'Saved', Icon: Bookmark },
   ] : [
     { href: '/portal', label: 'Home', Icon: Home },
     { href: '/portal/orders', label: 'Orders', Icon: PackageSearch },
     ...(canOrder ? [{ href: '/portal/order', label: 'Order', Icon: PackagePlus }] : []),
-    { href: '/portal/tracking', label: 'Trucks', Icon: Truck },
+    { href: '/portal/stock', label: 'Stock', Icon: Store },
     { href: '/portal/account', label: 'Account', Icon: Receipt },
   ];
   const [online, setOnline] = React.useState(true);

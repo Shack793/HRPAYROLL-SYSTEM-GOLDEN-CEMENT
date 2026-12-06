@@ -77,21 +77,16 @@ export type LoadingSlip = {
   dispatchedAt: string | null; invoiceNo: string | null;
 };
 
-/** Where the money for a slip's order stands. A truck loads only when it is cleared. */
-export type SlipPayment = {
-  method: string; status: "PAID" | "ON_CREDIT" | "NOT_PAID" | "ON_HOLD"; cleared: boolean; orderTotal: string; truckValue: string | null;
-  needed: string; available: string | null; shortfall: string; verified: string; awaiting: string; awaitingCount: number;
-  creditLimit: string | null; creditAvailable: string | null; receipts: { receiptNo: string; amount: string; method: string; paidOn: string | null }[];
-  message: string | null;
-};
-
-/** May the truck on this slip come in (and be dispatched)? Sales answers, with the payment behind the answer. */
-export type GateCheck = { slip: LoadingSlip; mayEnter: boolean; problems: string[]; payment?: SlipPayment };
+/**
+ * May the truck on this slip come in (and be dispatched)? Sales answers. The plant sees no money: `cleared` says only whether
+ * sales has cleared the load, and `problems` say in plain words what stands in the way.
+ */
+export type GateCheck = { slip: LoadingSlip; mayEnter: boolean; problems: string[]; cleared: boolean };
 
 export type SlipLookup = { cementSlip: LoadingSlip; gate: GateCheck; tickets: Ticket[] };
 
 /** Manual Entry's slip search: a slip still to leave says whether it may load now; one already gone shows when, and on which ticket. */
-export type SlipMatch = { slip: LoadingSlip; ready: boolean; payment: SlipPayment["status"] | null; problem: string | null };
+export type SlipMatch = { slip: LoadingSlip; ready: boolean; cleared: boolean | null; problem: string | null };
 
 export type CompanyTruck = {
   id: string; fleetNo: string; regNo: string; kind: string; capacityT: string; status: string; storedTareKg: string | null;

@@ -169,7 +169,7 @@ export function RulesFields({ value, onChange, name }: { value: Rules; onChange:
       <p className="flex items-start gap-2.5 rounded-xl border border-accent/30 bg-accent-soft/60 p-2.5">
         <CheckCheck className="mt-0.5 size-4 shrink-0 text-accent" />
         <span className="min-w-0"><span className="block text-[13px] font-semibold text-fg">You approve every order</span>
-          <span className="block text-[12px] leading-snug text-muted">{name ? `${firstName(name)}'s orders wait` : "Their orders wait"} for you. Golden Cement sees an order only once you approve it.</span></span>
+          <span className="block text-[12px] leading-snug text-muted">{name ? `${firstName(name)}'s orders wait` : "Their orders wait"} for you. You supply them from your own stock; their orders never go to Golden Cement.</span></span>
       </p>
       <div className="grid gap-2">
         <p className="text-[13px] font-medium text-fg">Monthly limit</p>

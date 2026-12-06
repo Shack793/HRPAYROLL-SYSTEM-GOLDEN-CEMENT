@@ -80,16 +80,12 @@ function slip(over: Record<string, unknown> = {}) {
   };
 }
 
-test("manual entry shows the slip's payment and won't log a truck that isn't paid", async ({ page }) => {
-  const short = "Cleared payment is GH₵ 34,720.00 short of the GH₵ 54,720.00 still to load. The cashier must verify the payment before this truck is loaded.";
-  let paid = false;
+test("manual entry shows whether sales cleared the load, never the money, and won't log a truck that isn't cleared", async ({ page }) => {
+  const notCleared = "Sales hasn't cleared this load: the payment isn't confirmed yet. Send the driver to the sales office.";
+  let cleared = false;
   await page.route("**/api/bff/api/v1/operations/weighbridge/truck?*", (r) => r.fulfill({ json: { reg: "GR 4521-22", found: false, cementSlip: slip() } }));
   await page.route("**/api/bff/api/v1/operations/weighbridge/slip?*", (r) => r.fulfill({ json: { cementSlip: slip(), tickets: [], gate: {
-    slip: slip(), mayEnter: paid, problems: paid ? [] : [short],
-    payment: { method: "MOMO", status: paid ? "PAID" : "NOT_PAID", cleared: paid, orderTotal: "54720.00", truckValue: "54720.00", needed: "54720.00",
-      available: paid ? "54720.00" : "20000.00", shortfall: paid ? "0" : "34720.00", verified: paid ? "54720.00" : "20000.00", awaiting: paid ? "0" : "34720.00",
-      awaitingCount: paid ? 0 : 1, creditLimit: null, creditAvailable: null, message: paid ? null : short,
-      receipts: [{ receiptNo: "RCT-2026-000912", amount: "20000.00", method: "MOMO", paidOn: now.slice(0, 10) }] },
+    slip: slip(), mayEnter: cleared, problems: cleared ? [] : [notCleared], cleared,
   } } }));
   await login(page, "weighbridge", "/operations/manual-entry");
   await page.getByLabel("Vehicle registration").fill("GR 4521-22");
@@ -98,24 +94,22 @@ test("manual entry shows the slip's payment and won't log a truck that isn't pai
   await page.getByLabel("Tare, empty (kg)").fill("15000");
   await page.getByLabel("Reason", { exact: true }).selectOption("Weighbridge software offline");
 
-  const card = page.getByRole("region", { name: "Payment" });
-  await expect(card.getByText("Not paid", { exact: true })).toBeVisible();
-  await expect(card.getByText("GH₵ 34,720.00").first()).toBeVisible();
-  await expect(card.getByText("RCT-2026-000912")).toBeVisible();
-  await expect(card.getByRole("alert")).toContainText("Don't load this truck");
-  await expect(page.getByText("Not paid: don't load")).toBeVisible();
+  await expect(page.getByText(notCleared)).toBeVisible();
+  await expect(page.getByText("Don't load", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Payment" })).toHaveCount(0);
+  await expect(page.getByText(/GH₵|Paid and verified|RCT-/)).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Log ticket/ })).toBeDisabled();
 
-  // The cashier verifies the rest: the screen checks the slip again by itself and the truck may be logged.
-  paid = true;
-  await expect(card.getByText("Paid", { exact: true })).toBeVisible({ timeout: 15_000 });
+  // Sales clears it: the screen checks the slip again by itself and the truck may be logged.
+  cleared = true;
+  await expect(page.getByText("Cleared to load", { exact: true })).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole("button", { name: /Log ticket/ })).toBeEnabled();
 });
 
 test("manual entry finds the loading slip as the operator types, whether the truck is still to load or already gone", async ({ page }) => {
-  const toLoad = { slip: slip(), ready: true, payment: "PAID", problem: null };
+  const toLoad = { slip: slip(), ready: true, cleared: true, problem: null };
   const gone = { slip: slip({ id: "55555555-5555-4555-8555-555555555555", slipNo: "LS-2026-000770", vehicleReg: "AS 3301-21", status: "DISPATCHED",
-    netKg: "30010.0", bagsLoaded: "600", weighbridgeTicket: "TSP-0912", dispatchedAt: now, invoiceNo: "INV-2026-000912" }), ready: false, payment: null, problem: null };
+    netKg: "30010.0", bagsLoaded: "600", weighbridgeTicket: "TSP-0912", dispatchedAt: now, invoiceNo: "INV-2026-000912" }), ready: false, cleared: null, problem: null };
   const asked: string[] = [];
   await page.route("**/api/bff/api/v1/operations/weighbridge/slips*", (r) => {
     const q = new URL(r.request().url()).searchParams.get("q") ?? "";
@@ -123,8 +117,7 @@ test("manual entry finds the loading slip as the operator types, whether the tru
     r.fulfill({ json: q ? [toLoad, gone] : [toLoad] });
   });
   await page.route("**/api/bff/api/v1/operations/weighbridge/slip?*", (r) => r.fulfill({ json: { cementSlip: slip(), tickets: [], gate: { slip: slip(), mayEnter: true, problems: [],
-    payment: { method: "MOMO", status: "PAID", cleared: true, orderTotal: "54720.00", truckValue: "54720.00", needed: "54720.00", available: "54720.00", shortfall: "0",
-      verified: "54720.00", awaiting: "0", awaitingCount: 0, creditLimit: null, creditAvailable: null, message: null, receipts: [] } } } }));
+    cleared: true } } }));
   await login(page, "weighbridge", "/operations/manual-entry");
 
   const field = page.getByRole("combobox", { name: "Loading slip" });
@@ -144,7 +137,7 @@ test("manual entry finds the loading slip as the operator types, whether the tru
   await expect(list).toBeHidden();
   await expect(field).toHaveValue("LS-2026-000777");
   await expect(page.getByLabel("Vehicle registration")).toHaveValue("GR 4521-22");
-  await expect(page.getByRole("region", { name: "Payment" }).getByText("Paid", { exact: true })).toBeVisible();
+  await expect(page.getByText("Cleared to load", { exact: true })).toBeVisible();
 });
 
 test("the ticket sheet shows the journey, the tolerance gauge and moves through the list by keyboard", async ({ page }) => {

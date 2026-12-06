@@ -12,7 +12,6 @@ import * as React from "react";
 import { MiniTable, Section, today } from "@/components/toolbar";
 import { api, useAction, useApi } from "@/lib/api";
 import { useCan, useRetailer } from "@/lib/me";
-import { ReviewActions } from "@/components/portal/retailers/review";
 import {
   type Decision, EVENT_LABEL, longDay, type OrderDetail as Detail, PAYMENT_LABEL, priced, qty, shortDay, SLIP_META, type SlipView, type Truck as TruckRow, truckCount,
 } from "@/lib/sales";
@@ -262,21 +261,6 @@ function Banners({ detail, portal, retailer = false, onPay, onRecheck, onReceive
     </div>
   );
   const out: React.ReactNode[] = [];
-  // A retailer's order and its distributor's answer.
-  if (portal && o.reviewStatus === "PENDING" && ["DRAFT", "RETURNED"].includes(o.status)) {
-    out.push(retailer
-      ? box("warn", <Clock3 />, `Waiting for ${o.customerName}`,
-        <>Sent {relative(o.reviewRequestedAt ?? o.updatedAt)}. They approve it before Golden Cement sees it. You can still change it.</>)
-      : box("warn", <Store />, `${o.createdName} is waiting for your approval`,
-        <>Approve it and it goes to Golden Cement as your order. Decline it with a reason and it goes back to {o.createdName.split(" ")[0]}.</>,
-        <ReviewActions order={o} />));
-  }
-  if (portal && o.reviewStatus === "DECLINED" && o.status === "DRAFT") {
-    out.push(retailer
-      ? box("bad", <Undo2 />, `Declined by ${o.reviewedName ?? o.customerName}`, o.reviewNote ? <>“{o.reviewNote}”. Change it and send it again, or cancel it.</> : "Change it and send it again, or cancel it.",
-        can.edit ? <Button size="sm" variant="primary" asChild><Link href={`/portal/order?edit=${o.id}`}><Pencil />Change and send again</Link></Button> : null)
-      : box("bad", <Undo2 />, "You declined this order", o.reviewNote ? <>“{o.reviewNote}”. {o.createdName.split(" ")[0]} can change it and send it again.</> : `${o.createdName.split(" ")[0]} can change it and send it again.`));
-  }
   if (o.status === "CREDIT_HOLD" && retailer) {
     out.push(box("warn", <HandCoins />, `Approved: waiting for ${o.customerName}`, `Golden Cement loads it once ${o.customerName}'s account covers it. Nothing for you to do.`));
   } else if (o.status === "CREDIT_HOLD") {

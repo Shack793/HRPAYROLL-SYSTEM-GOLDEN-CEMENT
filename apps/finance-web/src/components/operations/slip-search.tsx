@@ -1,7 +1,7 @@
 "use client";
 
 import { Badge, cn, dateTime, LAYERS } from "@pms/ui";
-import { Ban, CircleCheck, CreditCard, Loader2, PackageCheck, ScanLine, ShieldAlert, Truck } from "lucide-react";
+import { Ban, CircleCheck, Loader2, PackageCheck, ScanLine, Truck } from "lucide-react";
 import { Popover } from "radix-ui";
 import * as React from "react";
 import { useApi } from "@/lib/api";
@@ -10,16 +10,15 @@ import { SLIP_META } from "@/lib/sales";
 
 const OPEN = ["ISSUED", "WEIGHED_IN", "LOADED", "HELD"];
 
-const PAY: Record<string, { label: string; className: string; icon: React.ReactNode }> = {
-  PAID: { label: "Paid", className: "bg-good-soft text-good", icon: <CircleCheck className="size-3" /> },
-  ON_CREDIT: { label: "On credit", className: "bg-accent-soft text-accent-ink", icon: <CreditCard className="size-3" /> },
-  NOT_PAID: { label: "Not paid", className: "bg-bad-soft text-bad", icon: <Ban className="size-3" /> },
-  ON_HOLD: { label: "On hold", className: "bg-bad-soft text-bad", icon: <ShieldAlert className="size-3" /> },
+/** Whether sales has cleared the load. The weighbridge sees no money, only yes or no. */
+const CLEARED = {
+  yes: { label: "Cleared", className: "bg-good-soft text-good", icon: <CircleCheck className="size-3" /> },
+  no: { label: "Not cleared", className: "bg-bad-soft text-bad", icon: <Ban className="size-3" /> },
 };
 
 /**
  * The loading slip, searched as the operator types: part of the slip or order number, the truck, the customer or the driver.
- * Slips still to load come first, with whether they may load now and their payment; slips already dispatched follow, with
+ * Slips still to load come first, with whether they may load now and whether sales cleared them; slips already dispatched follow, with
  * when they left and on which ticket. Arrow keys and Enter pick; a picked slip fills the truck and driver if they are blank.
  */
 export function SlipSearch({ id, value, onChange, onPick, onBlur, invalid }: {
@@ -122,7 +121,7 @@ function Option({ id, m, q, active, onHover, onPick }: { id: string; m: SlipMatc
   const meta = SLIP_META[s.status as keyof typeof SLIP_META];
   const gone = s.status === "DISPATCHED";
   const open = OPEN.includes(s.status);
-  const pay = m.payment ? PAY[m.payment] : null;
+  const pay = m.cleared == null ? null : CLEARED[m.cleared ? "yes" : "no"];
   return (
     <button id={id} type="button" role="option" aria-selected={active} onMouseEnter={onHover} onMouseDown={(e) => e.preventDefault()} onClick={onPick}
       className={cn("slip-option grid w-full gap-1 rounded-lg px-2.5 py-2 text-left transition-colors", active ? "bg-surface-3" : "hover:bg-surface-2", !open && !gone && "opacity-60")}>

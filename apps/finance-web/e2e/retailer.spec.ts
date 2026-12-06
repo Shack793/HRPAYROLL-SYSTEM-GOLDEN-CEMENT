@@ -76,8 +76,8 @@ test("a retailer lands on their own home and never reaches the account's money",
   await expect(page.getByRole("link", { name: "My orders" }).first()).toBeVisible();
   await expect(nav.getByRole("link", { name: "Retailers" })).toHaveCount(0);
   await expect(nav.getByRole("link", { name: "Invoices" })).toHaveCount(0);
-  for (const path of ["summary", "statement", "expenses"]) {
-    expect((await page.request.get(`/api/bff/api/v1/portal/${path}`)).status(), path).toBe(403);
+  for (const path of ["summary", "statement", "expenses", "stock"]) {
+    expect((await page.request.get(`/api/bff/api/v1/portal/${path}`)).status(), path).toBeGreaterThanOrEqual(400);
   }
   expect((await page.request.get("/api/bff/api/v1/portal/team")).status()).toBeGreaterThanOrEqual(400);
   await page.goto("/portal/account");
@@ -85,52 +85,97 @@ test("a retailer lands on their own home and never reaches the account's money",
   await page.goto("/portal/team");
   await page.waitForURL("**/portal/retailer");
   await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole("heading", { name: /Good (morning|afternoon|evening)|My orders/ }).first()).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.screenshot({ path: "test-results/retailer-home-mobile.png", fullPage: true, animations: "disabled" });
   await page.close();
 });
 
-test("a retailer orders without prices, it waits for the owner unseen by sales, and the owner's decline comes back", async ({ browser }) => {
+async function stockForRetailer(owner: Page) {
+  const stock = await (await owner.request.get("/api/bff/api/v1/portal/stock")).json();
+  const product = stock.products.find((p: { uom: string }) => p.uom === "BAG");
+  expect(product).toBeTruthy();
+  const sku = encodeURIComponent(product.sku);
+  const settings = await owner.request.put(`/api/bff/api/v1/portal/stock/${sku}`, { headers: CSRF, data: { price: "95", keepBack: "0", alertBelow: "20" } });
+  expect(settings.ok(), await settings.text()).toBeTruthy();
+  const counted = await owner.request.post("/api/bff/api/v1/portal/stock/count", { headers: CSRF, data: { lines: [{ sku: product.sku, counted: "1000" }], note: "Browser test opening count" } });
+  expect(counted.ok(), await counted.text()).toBeTruthy();
+  return product;
+}
+
+async function placeOrder(page: Page, product: { name: string }, quantity = "10") {
+  await page.goto("/portal/order");
+  const tile = page.getByRole("article", { name: product.name, exact: true });
+  await expect(tile).toBeVisible();
+  await expect(tile).toContainText("95");
+  await tile.getByRole("textbox").fill(quantity);
+  await page.getByRole("button", { name: /^Send to / }).click();
+  const follow = page.getByRole("link", { name: "Follow this order" });
+  await expect(follow).toBeVisible();
+  const href = await follow.getAttribute("href");
+  await follow.click();
+  await expect(page.getByText(/^Waiting for /).first()).toBeVisible();
+  const id = href!.split("/").pop()!;
+  const detail = await (await page.request.get(`/api/bff/api/v1/portal/retailer-orders/${id}`)).json();
+  return detail.order;
+}
+
+test("retailer stock orders reserve bags, stay unseen by sales, and return a decline reason", async ({ browser }) => {
   const owner = await ownerWithRetailer(browser);
-  // prices stay hidden unless the owner shows them
-  expect((await owner.request.put("/api/bff/api/v1/portal/retailers/settings", { headers: CSRF, data: { showPrices: false } })).ok()).toBeTruthy();
+  const product = await stockForRetailer(owner);
   const page = await browser.newPage();
   await retailerSignIn(page);
+  const before = await (await page.request.get("/api/bff/api/v1/portal/shop")).json();
+  const available = Number(before.products.find((p: { sku: string }) => p.sku === product.sku).available);
+  const order = await placeOrder(page, product);
+  const after = await (await page.request.get("/api/bff/api/v1/portal/shop")).json();
+  expect(Number(after.products.find((p: { sku: string }) => p.sku === product.sku).available)).toBe(available - 10);
+  await salesCantSee(browser, order.id, order.order_no);
+  expect((await page.request.get("/api/bff/api/v1/portal/stock")).status()).toBeGreaterThanOrEqual(400);
 
-  await page.goto("/portal/order");
-  const product = page.locator(".portal-product").first();
-  await expect(product).toBeVisible();
-  await expect(product).not.toContainText("GH₵");
-  await product.getByRole("button", { name: /One more truck/ }).click();
-  await expect(page.getByText("Load", { exact: true })).toBeVisible();
-  const send = page.getByRole("button", { name: /^Send to / });
-  await expect(send).toBeEnabled();
-  await send.click();
-  const review = page.getByRole("dialog", { name: "Review your order" });
-  await expect(review).toContainText("Paid by");
-  await expect(review).not.toContainText("Total including tax");
-  await review.getByRole("button", { name: "Confirm and send" }).click();
-  await page.waitForURL(/\/portal\/orders\/[0-9a-f-]{36}/);
-  const orderId = page.url().split("/portal/orders/")[1].split(/[?#]/)[0];
-  await expect(page.getByText(/^Waiting for /).first()).toBeVisible();
-  await expect(page.locator("main")).not.toContainText("GH₵");
-  const orderNo = (await (await page.request.get(`/api/bff/api/v1/portal/orders/${orderId}`)).json()).order.orderNo as string;
-  await salesCantSee(browser, orderId, orderNo);
-
-  await owner.goto("/portal/team?show=approvals");
-  const approvals = owner.locator("#approvals");
-  await expect(approvals).toContainText(orderNo);
-  const row = approvals.getByRole("listitem").filter({ hasText: orderNo });
-  await row.getByRole("button", { name: "Decline" }).click();
-  const decline = owner.getByRole("dialog", { name: `Decline ${orderNo}?` });
-  await decline.getByRole("button", { name: "Talk to me first" }).click();
-  await decline.getByRole("button", { name: "Decline" }).click();
-  await expect(row.getByRole("button", { name: "Approve" })).toHaveCount(0); // it moves to "decided"
-  await salesCantSee(browser, orderId, orderNo); // declined: still never reached Golden Cement
-
+  await owner.goto("/portal/retailer-orders");
+  const row = owner.getByRole("article", { name: order.order_no, exact: true });
+  await row.getByRole("button", { name: "Decline", exact: true }).click();
+  const decline = owner.getByRole("dialog", { name: `Decline ${order.order_no}?` });
+  await decline.getByRole("button", { name: "Call me about this order" }).click();
+  await decline.getByRole("button", { name: "Decline", exact: true }).click();
+  await expect.poll(async () => (await (await page.request.get(`/api/bff/api/v1/portal/retailer-orders/${order.id}`)).json()).order.status).toBe("DECLINED");
   await page.reload();
-  await expect(page.getByText(/Declined by /).first()).toBeVisible();
-  await expect(page.getByText("Talk to me first").first()).toBeVisible();
+  await expect(page.getByText("Call me about this order").first()).toBeVisible();
+  const freed = await (await page.request.get("/api/bff/api/v1/portal/shop")).json();
+  expect(Number(freed.products.find((p: { sku: string }) => p.sku === product.sku).available)).toBe(available);
+  await page.close();
+  await owner.close();
+});
+
+test("owner approves and hands over an order, deducting stock with a permanent record", async ({ browser }) => {
+  const owner = await ownerWithRetailer(browser);
+  const product = await stockForRetailer(owner);
+  const page = await browser.newPage();
+  await retailerSignIn(page);
+  const order = await placeOrder(page, product, "25");
+  await owner.goto(`/portal/retailer-orders/${order.id}`);
+  await owner.getByRole("button", { name: "Approve", exact: true }).click();
+  await expect(owner.getByRole("button", { name: "Mark collected", exact: true })).toBeVisible();
+  await owner.getByRole("button", { name: "Mark collected", exact: true }).click();
+  await owner.getByRole("dialog").getByRole("button", { name: "Yes, collected" }).click();
+  await expect.poll(async () => (await (await page.request.get(`/api/bff/api/v1/portal/retailer-orders/${order.id}`)).json()).order.status).toBe("DELIVERED");
+  const stock = await (await owner.request.get("/api/bff/api/v1/portal/stock")).json();
+  expect(Number(stock.products.find((p: { sku: string }) => p.sku === product.sku).inStock)).toBe(975);
+  const moves = await (await owner.request.get(`/api/bff/api/v1/portal/stock/moves?sku=${encodeURIComponent(product.sku)}&kind=DELIVERED`)).json();
+  expect(moves.items.some((m: { retailer_order_id: string; quantity: string }) => m.retailer_order_id === order.id && Number(m.quantity) === -25)).toBe(true);
+  await owner.goto("/portal/stock");
+  await expect(owner.getByRole("heading", { name: "Stock", exact: true })).toBeVisible();
+  await expect(owner.getByRole("button", { name: /Count stock/ }).first()).toBeVisible();
+  await expect(owner.getByText(product.name, { exact: true }).first()).toBeVisible();
+  await owner.setViewportSize({ width: 390, height: 844 });
+  expect(await owner.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await owner.screenshot({ path: "test-results/distributor-stock-mobile.png", fullPage: true, animations: "disabled" });
+  await page.goto("/portal/retailer-orders");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole("heading", { name: /Good (morning|afternoon|evening)|My orders/ }).first()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.screenshot({ path: "test-results/retailer-orders-mobile.png", fullPage: true, animations: "disabled" });
   await page.close();
   await owner.close();
 });

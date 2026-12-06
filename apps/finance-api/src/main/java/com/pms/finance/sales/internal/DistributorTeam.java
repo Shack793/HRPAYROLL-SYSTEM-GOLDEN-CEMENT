@@ -72,7 +72,7 @@ public class DistributorTeam {
         out.put("people", people);
         out.put("showPrices", access.showsPrices(c));
         out.put("pending", jdbc.sql("""
-                SELECT count(*) FROM sales.orders WHERE customer_id = :c AND review_status = 'PENDING' AND status IN ('DRAFT', 'RETURNED')
+                SELECT count(*) FROM sales.retailer_orders WHERE customer_id = :c AND status = 'WAITING'
                 """).param("c", c).query(Long.class).single());
         return out;
     }
@@ -88,9 +88,8 @@ public class DistributorTeam {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("person", p);
         out.put("orders", jdbc.sql("""
-                SELECT id, order_no, status, total, tonnes, review_status, created_at FROM sales.orders
-                WHERE customer_id = :c AND created_by = :u AND (status <> 'DRAFT' OR review_status IS NOT NULL)
-                ORDER BY created_at DESC LIMIT 8
+                SELECT id, order_no, status, handover, total, tonnes, created_at FROM sales.retailer_orders
+                WHERE customer_id = :c AND retailer_id = :u ORDER BY created_at DESC LIMIT 8
                 """).param("c", c).param("u", userId).query().listOfRows());
         out.put("notices", jdbc.sql("""
                 SELECT n.id, o.id AS order_id, o.order_no, n.amount, n.status, n.method, n.created_at
@@ -394,18 +393,17 @@ public class DistributorTeam {
                 LEFT JOIN sales.distributor_users i ON i.user_id = u.invited_by
                 LEFT JOIN sales.distributor_users s ON s.user_id = u.suspended_by
                 LEFT JOIN LATERAL (
-                    SELECT count(*) FILTER (WHERE o.status <> 'DRAFT') AS orders_total,
-                           count(*) FILTER (WHERE o.status NOT IN ('DRAFT', 'CANCELLED', 'REJECTED') AND o.created_at >= now() - interval '30 days') AS orders_30d,
-                           sum(o.total) FILTER (WHERE o.status NOT IN ('DRAFT', 'CANCELLED', 'REJECTED') AND o.created_at >= now() - interval '30 days') AS value_30d,
-                           max(o.created_at) FILTER (WHERE o.status <> 'DRAFT') AS last_order_at
-                    FROM sales.orders o WHERE o.created_by = u.user_id AND o.customer_id = u.customer_id) a ON true
+                    SELECT count(*) AS orders_total,
+                           count(*) FILTER (WHERE o.status IN ('WAITING', 'APPROVED', 'DELIVERED') AND o.created_at >= now() - interval '30 days') AS orders_30d,
+                           sum(o.total) FILTER (WHERE o.status IN ('WAITING', 'APPROVED', 'DELIVERED') AND o.created_at >= now() - interval '30 days') AS value_30d,
+                           max(o.created_at) AS last_order_at
+                    FROM sales.retailer_orders o WHERE o.retailer_id = u.user_id AND o.customer_id = u.customer_id) a ON true
                 LEFT JOIN LATERAL (
-                    SELECT count(*) FILTER (WHERE o.status <> 'DRAFT' OR o.review_status IN ('PENDING', 'APPROVED')) AS orders_month,
-                           sum(o.tonnes) FILTER (WHERE o.status <> 'DRAFT' OR o.review_status IN ('PENDING', 'APPROVED')) AS tonnes_month,
-                           sum(o.total) FILTER (WHERE o.status <> 'DRAFT' OR o.review_status IN ('PENDING', 'APPROVED')) AS value_month,
-                           count(*) FILTER (WHERE o.review_status = 'PENDING' AND o.status IN ('DRAFT', 'RETURNED')) AS pending
-                    FROM sales.orders o WHERE o.created_by = u.user_id AND o.customer_id = u.customer_id
-                      AND o.status NOT IN ('CANCELLED', 'REJECTED') AND o.created_at >= date_trunc('month', now() AT TIME ZONE 'Africa/Accra') AT TIME ZONE 'Africa/Accra') m ON true
+                    SELECT count(*) AS orders_month, sum(o.tonnes) AS tonnes_month, sum(o.total) AS value_month,
+                           count(*) FILTER (WHERE o.status = 'WAITING') AS pending
+                    FROM sales.retailer_orders o WHERE o.retailer_id = u.user_id AND o.customer_id = u.customer_id
+                      AND o.status IN ('WAITING', 'APPROVED', 'DELIVERED')
+                      AND o.created_at >= date_trunc('month', now() AT TIME ZONE 'Africa/Accra') AT TIME ZONE 'Africa/Accra') m ON true
                 LEFT JOIN LATERAL (
                     SELECT count(*) FILTER (WHERE p.created_at >= now() - interval '30 days') AS notices_30d, max(p.created_at) AS last_notice_at
                     FROM sales.payment_notices p WHERE p.raised_by = u.user_id) n ON true

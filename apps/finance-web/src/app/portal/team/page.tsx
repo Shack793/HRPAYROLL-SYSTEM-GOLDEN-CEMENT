@@ -12,15 +12,15 @@ import { TeamActionsProvider, useTeamActions } from "@/components/portal/team/ac
 import { Avatar, Chips, MemberCard, MemberRow, PersonMenu, Presence } from "@/components/portal/team/members";
 import { changeable, isRetailer, OWNER_ONLY, RETAILER_CAN, SHOW, SORTS, trimNumber, type Person, type SortKey, type Team } from "@/components/portal/team/model";
 import { MemberSheet } from "@/components/portal/team/sheet";
-import { api, useAction, useApi } from "@/lib/api";
+import { useApi } from "@/lib/api";
 
 const QUICK_FILTERS = ["ordered", "limited"] as const;
 
 /**
  * The account owner's retailers: the shops and builders who order cement through this account. Orders waiting for
- * the owner's approval come first (every retailer order waits for it; Golden Cement never sees one before); then
+ * the owner's approval come first (retailer orders stay with the distributor); then
  * each retailer with their monthly limit, this month and their sign-in. Owners add retailers, change their limits, set passwords, suspend, resume, sign out and delete them,
- * and choose whether retailers see prices.
+ * and set the prices of their stock.
  */
 export default function PortalRetailers() {
   const team = useApi<Team>("/api/v1/portal/team", undefined, { refetchInterval: 30_000 });
@@ -101,14 +101,14 @@ function RetailersPage({ team, loading, error, refresh, refreshing }: { team?: T
       <PageHeader eyebrow="Your business" title="Your retailers"
         actions={
           <>
-            <Button asChild><Link href="/portal/team/orders"><ClipboardList />Retailer orders</Link></Button>
+            <Button asChild><Link href="/portal/retailer-orders"><ClipboardList />Retailer orders</Link></Button>
             {owner ? <Button variant="primary" onClick={() => ask("invite")} disabled={!team}><UserPlus />Add a retailer</Button> : null}
           </>
         } />
 
       <StatGrid cols={5} className="mb-5 grid-cols-2 gap-3 sm:gap-4">
         <StatCard label="Waiting for your approval" value={team ? pending : null} tone={pending ? "warn" : undefined} onClick={toApprovals} active={rawShow === "approvals"}
-          sub={pending ? "Golden Cement sees them once you approve" : "Nothing waiting"} />
+          sub={pending ? "Approve and hand over from your stock" : "Nothing waiting"} />
         <StatCard label="Retailers" value={team ? active : null} onClick={() => { setShow(null); }}
           meter={team ? Math.round((seats.used / seats.limit) * 100) : null}
           sub={team ? `${retailers.length - active ? `${retailers.length - active} suspended · ` : ""}${Math.max(0, seats.limit - seats.used)} places free` : undefined} />
@@ -227,12 +227,6 @@ function RetailersPage({ team, loading, error, refresh, refreshing }: { team?: T
 
 /** What retailers can and can't see, the prices switch, and who owns the account. */
 function HowItWorks({ team, owners, onOpen }: { team: Team; owners: Person[]; onOpen: (id: string) => void }) {
-  const prices = useAction((showPrices: boolean) => api("/api/v1/portal/retailers/settings", { method: "PUT", body: { showPrices } }), {
-    success: (_r, on) => on ? "Retailers now see prices and order values" : "Prices are hidden from retailers again",
-    invalidate: ["/api/v1/portal/team", "/api/v1/portal/retailers"],
-  });
-  const on = prices.isPending ? !!prices.variables : team.showPrices;
-  const owner = team.access === "OWNER";
   return (
     <div className="mt-6 grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
       <Card className="p-5">
@@ -248,22 +242,7 @@ function HowItWorks({ team, owners, onOpen }: { team: Team; owners: Person[]; on
             </ul>
           </div>
         </div>
-        <div className="mt-5 flex items-start gap-3 border-t border-border pt-4">
-          <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg", on ? "bg-accent-soft text-accent" : "bg-surface-3 text-muted")}>{on ? <Eye className="size-4" /> : <EyeOff className="size-4" />}</span>
-          <div className="min-w-0 flex-1">
-            <p className="text-[13.5px] font-semibold text-ink">Show prices to retailers</p>
-            <p className="text-[12.5px] text-muted">{on
-              ? "They see Golden Cement's prices and what each of their orders is worth. Never your balance or credit."
-              : "They see products, tonnes and trucks, but no prices or order values. Useful when you sell to them at your own price."}</p>
-          </div>
-          {owner ? (
-            <button type="button" role="switch" aria-checked={on} aria-label="Show prices to retailers" disabled={prices.isPending}
-              onClick={() => prices.mutate(!on)}
-              className={cn("relative mt-1 h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-60", on ? "bg-accent" : "bg-surface-3")}>
-              <span className={cn("absolute top-0.5 size-5 rounded-full bg-white shadow transition-[left]", on ? "left-[22px]" : "left-0.5")} />
-            </button>
-          ) : null}
-        </div>
+        <p className="mt-5 border-t border-border pt-4 text-[13px] text-muted">Retailers see the prices you set in <Link href="/portal/stock" className="text-accent-ink underline">Stock</Link>. Their orders stay between you and them, and never go to Golden Cement.</p>
       </Card>
       <Card className="p-5">
         <p className="mb-1 text-[14px] font-semibold text-ink">Who runs this account</p>

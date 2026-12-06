@@ -2,6 +2,7 @@ package com.pms.finance;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -51,8 +52,12 @@ class RetailerWebTest {
                 INSERT INTO sales.distributor_users (user_id, customer_id, name, email, access, needs_approval, retailer_role_at)
                 VALUES (:u, :c, 'Abena Retail', :e, 'BUYER', true, now())
                 """).param("u", retailerId).param("c", c.id()).param("e", retailerId + "@test.invalid").update();
-        Sales.OrderView o = CurrentUserProvider.runAs(user(retailerId, c, Roles.RETAILER), () -> orders.create(new Sales.OrderInput(c.id(),
+        Sales.OrderView o = CurrentUserProvider.runAs(user("t-owner-legacy", c, Roles.DISTRIBUTOR), () -> orders.create(new Sales.OrderInput(c.id(),
                 List.of(new Sales.LineInput("CEM-SALES-50", new BigDecimal("200"))), "PICKUP", null, LocalDate.now().plusDays(1), null, null, true)));
+
+        // An earlier order remains readable, but new retailer orders use the distributor's store.
+        jdbc.sql("UPDATE sales.orders SET created_by = :u, review_status = 'PENDING' WHERE id = :id")
+                .param("u", retailerId).param("id", o.id()).update();
 
         // their order: quantities and status, no prices or values
         mvc.perform(get("/api/v1/portal/orders/" + o.id()).with(token(retailerId, c, Roles.RETAILER)))
@@ -94,8 +99,16 @@ class RetailerWebTest {
                 .andExpect(jsonPath("$.order.creditMessage").isEmpty());
         mvc.perform(get("/api/v1/portal/retailer/home").with(token(retailerId, c, Roles.RETAILER)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.pricesVisible").value(true))
-                .andExpect(jsonPath("$.waiting.length()").value(1));
+                .andExpect(jsonPath("$.earlier").value(1))
+                .andExpect(jsonPath("$.open.length()").value(0));
+
+        mvc.perform(get("/api/v1/portal/stock").with(token(retailerId, c, Roles.RETAILER)))
+                .andExpect(status().is4xxClientError());
+        mvc.perform(post("/api/v1/portal/orders").with(token(retailerId, c, Roles.RETAILER))
+                .contentType("application/json").content("""
+                    {"lines":[{"sku":"CEM-SALES-50","quantity":10}],"collection":"PICKUP","requestedDate":"2026-12-09"}
+                    """))
+                .andExpect(status().is4xxClientError());
     }
 
     private CustomerView distributor() {

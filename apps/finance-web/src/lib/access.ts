@@ -51,6 +51,7 @@ export const PAGE_ACCESS: Record<string, readonly string[]> = {
   // The distributor's account and its retailers: the owner's, never a retailer's.
   "/portal/account": ["PORTAL_ACCOUNT"],
   "/portal/team": ["PORTAL_ACCOUNT"],
+  "/portal/stock": ["PORTAL_ACCOUNT"],
   // Plant: each role opens only its own stage of the line; supervisor and viewer see every stage.
   "/operations": ["OPERATIONS_OVERSIGHT"],
   "/operations/approvals": ["OPERATIONS_APPROVE"],

@@ -2,7 +2,6 @@ package com.pms.finance.sales.internal;
 
 import com.pms.finance.platform.FinanceClock;
 import com.pms.finance.platform.error.BusinessRuleException;
-import com.pms.finance.sales.internal.Sales.OrderView;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.OffsetDateTime;
@@ -14,8 +13,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * What a distributor set for each retailer: an optional monthly limit in tonnes or cedis (a calendar month, Accra
- * time). Every retailer's order waits for the distributor's approval; Golden Cement never sees it before. Orders
- * count against the month they were placed in once sent (waiting for approval included), unless cancelled or rejected.
+ * time). Retailers order from their distributor's stock; an order counts against the month it was placed in unless it
+ * was declined or cancelled. Cedis are at the distributor's own prices.
  */
 @Component
 class RetailerRules {
@@ -50,15 +49,14 @@ class RetailerRules {
                 .orElse(new Rules(null, null));
     }
 
-    /** What a retailer has ordered this month (tonnes, value, orders), leaving one order out. */
+    /** What a retailer has ordered this month from their distributor's stock (tonnes, value, orders), leaving one order out. */
     Map<String, Object> usage(String userId, UUID customer, UUID except) {
         OffsetDateTime from = clock.today().withDayOfMonth(1).atStartOfDay(clock.zone()).toOffsetDateTime();
         Map<String, Object> row = jdbc.sql("""
                 SELECT coalesce(sum(tonnes), 0) AS tonnes, coalesce(sum(total), 0) AS value, count(*) AS orders
-                FROM sales.orders
-                WHERE customer_id = :c AND created_by = :u AND id <> :except AND created_at >= :from AND created_at < :to
-                  AND status NOT IN ('CANCELLED', 'REJECTED')
-                  AND (status <> 'DRAFT' OR review_status IN ('PENDING', 'APPROVED'))
+                FROM sales.retailer_orders
+                WHERE customer_id = :c AND retailer_id = :u AND id <> :except AND created_at >= :from AND created_at < :to
+                  AND status IN ('WAITING', 'APPROVED', 'DELIVERED')
                 """).param("c", customer).param("u", userId).param("except", except == null ? UUID.randomUUID() : except)
                 .param("from", from).param("to", from.plusMonths(1)).query().singleRow();
         return new LinkedHashMap<>(row);
@@ -89,29 +87,29 @@ class RetailerRules {
     }
 
     /** Refuses an order that would take the retailer over their monthly limit. */
-    void requireWithinLimit(OrderView o, Rules r) {
+    void requireWithin(UUID customer, String userId, BigDecimal tonnes, BigDecimal total, String distributor) {
+        Rules r = rulesOf(userId, customer);
         if (!r.limited()) {
             return;
         }
-        Map<String, Object> used = usage(access.user().id(), o.customerId(), o.id());
-        boolean tonnes = "TONNES".equals(r.limitUnit());
-        BigDecimal before = (BigDecimal) used.get(tonnes ? "tonnes" : "value");
-        BigDecimal after = before.add(tonnes ? o.tonnes() : o.total());
+        Map<String, Object> used = usage(userId, customer, null);
+        boolean byTonnes = "TONNES".equals(r.limitUnit());
+        if (!byTonnes && total == null) {
+            throw new BusinessRuleException("RETAILER_PRICE_REQUIRED", "Ask " + distributor
+                    + " to set a price for every product before ordering against your monthly money limit.");
+        }
+        BigDecimal before = (BigDecimal) used.get(byTonnes ? "tonnes" : "value");
+        BigDecimal after = before.add(byTonnes ? tonnes : total);
         if (after.compareTo(r.monthlyLimit()) <= 0) {
             return;
         }
-        String who = o.customerName();
-        if (tonnes) {
+        if (byTonnes) {
             throw new BusinessRuleException("RETAILER_LIMIT", "This order would bring you to " + plain(after) + " t this month. "
-                    + who + " allows you " + plain(r.monthlyLimit()) + " t a month (" + plain(r.monthlyLimit().subtract(before).max(BigDecimal.ZERO))
+                    + distributor + " allows you " + plain(r.monthlyLimit()) + " t a month (" + plain(r.monthlyLimit().subtract(before).max(BigDecimal.ZERO))
                     + " t left). Order less, or ask them to raise your limit.");
         }
-        if (access.seesPrices()) {
-            throw new BusinessRuleException("RETAILER_LIMIT", "This order would bring you to GHS " + SalesNotices.money(after) + " this month. "
-                    + who + " allows you GHS " + SalesNotices.money(r.monthlyLimit()) + " a month. Order less, or ask them to raise your limit.");
-        }
-        throw new BusinessRuleException("RETAILER_LIMIT", "This order is over the monthly limit " + who
-                + " set for you. Order less, or ask them to raise your limit.");
+        throw new BusinessRuleException("RETAILER_LIMIT", "This order would bring you to GHS " + SalesNotices.money(after) + " this month. "
+                + distributor + " allows you GHS " + SalesNotices.money(r.monthlyLimit()) + " a month. Order less, or ask them to raise your limit.");
     }
 
     private static String plain(BigDecimal v) {

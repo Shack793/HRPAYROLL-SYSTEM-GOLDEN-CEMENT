@@ -3,9 +3,10 @@
 import { Button, type ColumnDef, DataTable, EmptyState, money, PageHeader, Segmented, toNumber } from "@pms/ui";
 import { LayoutGrid, List, PackagePlus } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { parseAsInteger, parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
+import RetailerOrders from "../retailer-orders/page";
 import { ProformaInvoices } from "@/components/portal/proformas";
 import { OrderBadge, Progress } from "@/components/sales/bits";
 import { SearchBox } from "@/components/toolbar";
@@ -14,6 +15,12 @@ import { useRetailer } from "@/lib/me";
 import { type OrderView, priced, shortDay, truckCount } from "@/lib/sales";
 
 export default function PortalOrders() {
+  const retailer = useRetailer();
+  const search = useSearchParams();
+  return retailer && search.get("earlier") !== "1" ? <RetailerOrders /> : <EarlierOrders />;
+}
+
+function EarlierOrders() {
   const router = useRouter();
   const [view,setView]=React.useState<"cards"|"table">("cards");
   const home=useApi<{access:string}>("/api/v1/portal/home");
@@ -35,7 +42,7 @@ export default function PortalOrders() {
   ], [showMoney]);
   return (
     <>
-      <PageHeader title={retailer ? "My orders" : "Orders"}
+      <PageHeader title={retailer ? "Earlier orders" : "Orders"}
         description={retailer ? "Everything you've ordered through your distributor, and where each one is." : undefined}
         actions={canOrder ? <Button variant="primary" asChild><Link href="/portal/order"><PackagePlus />{retailer ? "Order cement" : "Place an order"}</Link></Button> : null} />
       <div className="mb-4 flex flex-wrap items-center gap-2.5">

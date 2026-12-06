@@ -23,7 +23,7 @@ export type Team = {
 
 export type Detail = {
   person: Person;
-  orders: { id: string; order_no: string; status: string; total: string; tonnes: string; review_status: string | null; created_at: string }[];
+  orders: { id: string; order_no: string; status: string; total: string; tonnes: string; handover: "COLLECT" | "DELIVER"; created_at: string }[];
   notices: { id: string; order_id: string; order_no: string; amount: string; status: string; method: string; created_at: string }[];
   history: {
     at: string; actor_name: string | null; action: string; before_access: string | null; after_access: string | null; reason: string | null; name: string | null;
@@ -41,10 +41,10 @@ export const ACCESS: Record<Access, { label: string; icon: LucideIcon }> = {
 
 /** What a retailer can do, and what stays with the account's owners. Mirrors the server's rules. */
 export const RETAILER_CAN = [
-  "Send you orders to approve: Golden Cement sees each one only once you do",
-  "Arrange their trucks and delivery sites",
+  "Order only from the stock you have free",
+  "Choose collection or delivery",
   "Follow their own orders and deliveries",
-  "Report problems with their deliveries",
+  "See your prices and their monthly limit",
 ];
 export const OWNER_ONLY = [
   "Your balance, credit and statements",

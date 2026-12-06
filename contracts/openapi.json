@@ -642,11 +642,87 @@
         }
       }
     },
+    "/api/v1/portal/team/{userId}/rules": {
+      "put": {
+        "tags": [
+          "Distributor portal"
+        ],
+        "summary": "Whether a retailer's orders wait for your approval, and their monthly limit (TONNES or GHS, or none)",
+        "operationId": "rules",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RulesInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/team/{userId}/name": {
+      "put": {
+        "tags": [
+          "Distributor portal"
+        ],
+        "operationId": "rename",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Name"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/portal/team/{userId}/access": {
       "put": {
         "tags": [
           "Distributor portal"
         ],
+        "summary": "Everyone on your team is a retailer: the only access you can give is RETAILER",
         "operationId": "changeAccess",
         "parameters": [
           {
@@ -663,6 +739,48 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/Access"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/stock/{sku}": {
+      "put": {
+        "tags": [
+          "Distributor portal"
+        ],
+        "summary": "Your price to retailers, what you keep back from them, and when to warn you that stock is low",
+        "operationId": "save",
+        "parameters": [
+          {
+            "name": "sku",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingInput"
               }
             }
           },
@@ -743,6 +861,57 @@
         "responses": {
           "200": {
             "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/portal/retailers/settings": {
+      "get": {
+        "tags": [
+          "Distributor portal"
+        ],
+        "operationId": "settings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Distributor portal"
+        ],
+        "summary": "Choose whether retailers see Golden Cement's prices on the orders they placed before buying from your stock",
+        "operationId": "saveSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Settings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
           }
         }
       }
@@ -1214,6 +1383,48 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PolicyView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/allocation/customers/{id}/auto-apply": {
+      "put": {
+        "tags": [
+          "Cash allocation"
+        ],
+        "operationId": "autoApply",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutoInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
                 }
               }
             }
@@ -3417,6 +3628,7 @@
         "tags": [
           "Receivables"
         ],
+        "summary": "Apply credit on account to invoices (oldest first when no allocations are given)",
         "operationId": "applyCredit",
         "parameters": [
           {
@@ -3433,7 +3645,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ApplyInput"
+                "$ref": "#/components/schemas/Input"
               }
             }
           }
@@ -3783,6 +3995,7 @@
         "tags": [
           "Distributor portal"
         ],
+        "summary": "Your retailers: their rules, whether they can sign in, this month and their last 30 days",
         "operationId": "team",
         "responses": {
           "200": {
@@ -3802,7 +4015,7 @@
         "tags": [
           "Distributor portal"
         ],
-        "summary": "Add someone from your business; they get an email to choose a password",
+        "summary": "Add a retailer: with a password they choose their own at first sign-in; without one they get an email link",
         "operationId": "invite",
         "requestBody": {
           "content": {
@@ -3825,6 +4038,86 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/team/{userId}/suspend": {
+      "post": {
+        "tags": [
+          "Distributor portal"
+        ],
+        "summary": "Suspend someone: they stay on the team but can't sign in, and are signed out now",
+        "operationId": "suspend_1",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Reason"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/portal/team/{userId}/sign-out": {
+      "post": {
+        "tags": [
+          "Distributor portal"
+        ],
+        "summary": "Sign someone out on every device",
+        "operationId": "signOut_1",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/portal/team/{userId}/resume": {
+      "post": {
+        "tags": [
+          "Distributor portal"
+        ],
+        "operationId": "resume",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
           }
         }
       }
@@ -3875,6 +4168,138 @@
         }
       }
     },
+    "/api/v1/portal/team/{userId}/password": {
+      "post": {
+        "tags": [
+          "Distributor portal"
+        ],
+        "summary": "Give someone on your team a new password; they choose their own at next sign-in",
+        "operationId": "setPassword",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewPassword"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/portal/team/{userId}/delete": {
+      "post": {
+        "tags": [
+          "Distributor portal"
+        ],
+        "summary": "Delete someone's sign-in for good; confirm with their email address. Their past orders keep their name",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Confirm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/portal/stock/count": {
+      "post": {
+        "tags": [
+          "Distributor portal"
+        ],
+        "summary": "Count your stock: the store is set to what you counted",
+        "operationId": "count",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CountInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/stock/adjust": {
+      "post": {
+        "tags": [
+          "Distributor portal"
+        ],
+        "summary": "Take stock out (damaged, sold outside the app) or correct it in or out",
+        "operationId": "adjust",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdjustInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/portal/sites": {
       "get": {
         "tags": [
@@ -3913,6 +4338,186 @@
           },
           "required": true
         },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/shop/orders": {
+      "post": {
+        "tags": [
+          "Distributor portal"
+        ],
+        "summary": "For a retailer: order from the distributor's stock (it never goes to Golden Cement)",
+        "operationId": "place",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/retailer-orders/{id}/hand-over": {
+      "post": {
+        "tags": [
+          "Distributor portal"
+        ],
+        "summary": "For the owner: the order was collected or delivered; its bags leave your store",
+        "operationId": "handOver",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/retailer-orders/{id}/decline": {
+      "post": {
+        "tags": [
+          "Distributor portal"
+        ],
+        "operationId": "decline",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Note"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/retailer-orders/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Distributor portal"
+        ],
+        "operationId": "cancel_1",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Note"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/retailer-orders/{id}/approve": {
+      "post": {
+        "tags": [
+          "Distributor portal"
+        ],
+        "operationId": "approve_1",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -4329,7 +4934,7 @@
         "tags": [
           "Distributor portal"
         ],
-        "operationId": "cancel_1",
+        "operationId": "cancel_2",
         "parameters": [
           {
             "name": "id",
@@ -5379,7 +5984,7 @@
         "tags": [
           "Production"
         ],
-        "operationId": "cancel_2",
+        "operationId": "cancel_3",
         "parameters": [
           {
             "name": "id",
@@ -6206,7 +6811,7 @@
         "tags": [
           "Fleet and appointments"
         ],
-        "operationId": "cancel_3",
+        "operationId": "cancel_4",
         "parameters": [
           {
             "name": "id",
@@ -8633,7 +9238,7 @@
         "tags": [
           "Approvals"
         ],
-        "operationId": "approve_1",
+        "operationId": "approve_2",
         "parameters": [
           {
             "name": "id",
@@ -8722,6 +9327,166 @@
         }
       }
     },
+    "/api/v1/allocation/settle-all": {
+      "get": {
+        "tags": [
+          "Cash allocation"
+        ],
+        "summary": "The oldest-first plan for every distributor in the worklist (nothing is applied)",
+        "operationId": "settleAllPlan",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Cash allocation"
+        ],
+        "summary": "Apply the reviewed plans, each distributor on its own",
+        "operationId": "settleAll_1",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettleAllInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/allocation/customers/{id}/apply": {
+      "post": {
+        "tags": [
+          "Cash allocation"
+        ],
+        "summary": "Apply credit to invoices. Money held for trucks being loaded is never used.",
+        "operationId": "apply",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/allocation/batches/{id}/undo": {
+      "post": {
+        "tags": [
+          "Cash allocation"
+        ],
+        "summary": "Undo: at once the same day, through Approvals for an earlier day",
+        "operationId": "undo",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReasonInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/allocation/auto-apply/run": {
+      "post": {
+        "tags": [
+          "Cash allocation"
+        ],
+        "summary": "Run the nightly auto-apply now, for the distributors who have it",
+        "operationId": "runAutoApply",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/staff/{id}": {
       "get": {
         "tags": [
@@ -8756,7 +9521,7 @@
           "Staff"
         ],
         "summary": "Delete the sign-in for good. The audit trail keeps what the person did.",
-        "operationId": "delete",
+        "operationId": "delete_1",
         "parameters": [
           {
             "name": "id",
@@ -9330,7 +10095,7 @@
         "tags": [
           "Platform"
         ],
-        "operationId": "settings",
+        "operationId": "settings_1",
         "responses": {
           "200": {
             "description": "OK",
@@ -9402,6 +10167,30 @@
                   "items": {
                     "type": "object",
                     "additionalProperties": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sales/stock": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "summary": "Finished cement: in store, promised to approved orders, free for new ones, and waiting for approval",
+        "operationId": "stock",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Line"
                   }
                 }
               }
@@ -9612,6 +10401,37 @@
                 "schema": {
                   "type": "string",
                   "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sales/orders/summary": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "orderSummary",
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
                 }
               }
             }
@@ -10247,6 +11067,27 @@
         }
       }
     },
+    "/api/v1/receivables/receipts/summary": {
+      "get": {
+        "tags": [
+          "Receivables"
+        ],
+        "operationId": "receiptSummary",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/receivables/customers/{customerId}/statement": {
       "get": {
         "tags": [
@@ -10780,6 +11621,38 @@
         }
       }
     },
+    "/api/v1/portal/team/{userId}": {
+      "get": {
+        "tags": [
+          "Distributor portal"
+        ],
+        "summary": "One person on your team: their orders, payment notices and what was changed about them",
+        "operationId": "member",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/portal/team/orders": {
       "get": {
         "tags": [
@@ -10909,6 +11782,86 @@
         }
       }
     },
+    "/api/v1/portal/stock": {
+      "get": {
+        "tags": [
+          "Distributor portal"
+        ],
+        "summary": "Your stock: each product in the store, set aside for retailers, kept back and free; its pace and what is on the way",
+        "operationId": "overview_2",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/stock/moves": {
+      "get": {
+        "tags": [
+          "Distributor portal"
+        ],
+        "summary": "The stock record: every bag in and out with the balance after it (kind: IN, OUT or one kind)",
+        "operationId": "moves",
+        "parameters": [
+          {
+            "name": "sku",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResultMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/portal/statement": {
       "get": {
         "tags": [
@@ -11022,6 +11975,174 @@
         }
       }
     },
+    "/api/v1/portal/shop": {
+      "get": {
+        "tags": [
+          "Distributor portal"
+        ],
+        "summary": "For a retailer: what their distributor has free to order, at the distributor's prices",
+        "operationId": "shop",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/retailers/activity": {
+      "get": {
+        "tags": [
+          "Distributor portal"
+        ],
+        "summary": "What your retailers ordered from your stock this month, and what waits for you",
+        "operationId": "activity",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/retailer/home": {
+      "get": {
+        "tags": [
+          "Distributor portal"
+        ],
+        "summary": "A retailer's home: what their distributor has, their own orders and their monthly limit",
+        "operationId": "home",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/retailer-orders": {
+      "get": {
+        "tags": [
+          "Distributor portal"
+        ],
+        "summary": "Retailer orders (view: OPEN, WAITING, APPROVED, DELIVERED, CLOSED or ALL): a retailer's own, or every retailer's for the owner",
+        "operationId": "list_8",
+        "parameters": [
+          {
+            "name": "view",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "retailer",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/retailer-orders/{id}": {
+      "get": {
+        "tags": [
+          "Distributor portal"
+        ],
+        "operationId": "detail_3",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/retailer-orders/board": {
+      "get": {
+        "tags": [
+          "Distributor portal"
+        ],
+        "summary": "For the owner: retailer orders waiting for you, to hand over, and the last ones done",
+        "operationId": "board",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/portal/receipts": {
       "get": {
         "tags": [
@@ -11115,6 +12236,27 @@
                 "schema": {
                   "type": "string",
                   "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/overview": {
+      "get": {
+        "tags": [
+          "Distributor portal"
+        ],
+        "operationId": "overview_3",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
                 }
               }
             }
@@ -11280,7 +12422,7 @@
           "Distributor portal"
         ],
         "summary": "The distributor's home: money position, orders needing them, upcoming pickups",
-        "operationId": "home",
+        "operationId": "home_1",
         "responses": {
           "200": {
             "description": "OK",
@@ -11457,7 +12599,7 @@
         "tags": [
           "controller"
         ],
-        "operationId": "activity",
+        "operationId": "activity_1",
         "responses": {
           "200": {
             "description": "OK",
@@ -11578,7 +12720,7 @@
           "Weighbridge"
         ],
         "summary": "Tickets by weighing date. outcome ATTENTION lists tickets that couldn't do their job yet",
-        "operationId": "list_8",
+        "operationId": "list_9",
         "parameters": [
           {
             "name": "q",
@@ -11670,7 +12812,7 @@
           "Weighbridge"
         ],
         "summary": "A ticket with its history and any ticket it corrects or was corrected by",
-        "operationId": "detail_3",
+        "operationId": "detail_4",
         "parameters": [
           {
             "name": "id",
@@ -12084,7 +13226,7 @@
         "tags": [
           "Production"
         ],
-        "operationId": "detail_4",
+        "operationId": "detail_5",
         "parameters": [
           {
             "name": "id",
@@ -12141,7 +13283,7 @@
           "Loading bay"
         ],
         "summary": "The day's cement trucks by loading point and bulk spout, with their weighbridge tickets",
-        "operationId": "board",
+        "operationId": "board_1",
         "parameters": [
           {
             "name": "date",
@@ -12279,7 +13421,7 @@
         "tags": [
           "Warehouse and stock"
         ],
-        "operationId": "count",
+        "operationId": "count_1",
         "parameters": [
           {
             "name": "id",
@@ -12826,7 +13968,7 @@
         "tags": [
           "Ledger"
         ],
-        "operationId": "activity_1",
+        "operationId": "activity_2",
         "parameters": [
           {
             "name": "code",
@@ -13388,7 +14530,7 @@
         "tags": [
           "Reporting"
         ],
-        "operationId": "overview_2",
+        "operationId": "overview_4",
         "parameters": [
           {
             "name": "id",
@@ -13636,7 +14778,7 @@
         "tags": [
           "Reporting"
         ],
-        "operationId": "activity_2",
+        "operationId": "activity_3",
         "parameters": [
           {
             "name": "limit",
@@ -13765,7 +14907,7 @@
         "tags": [
           "Budgets"
         ],
-        "operationId": "detail_5",
+        "operationId": "detail_6",
         "parameters": [
           {
             "name": "id",
@@ -14383,7 +15525,7 @@
         "tags": [
           "Approvals"
         ],
-        "operationId": "list_9",
+        "operationId": "list_10",
         "parameters": [
           {
             "name": "status",
@@ -14500,6 +15642,286 @@
                     "type": "integer",
                     "format": "int64"
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/allocation/unclaimed": {
+      "get": {
+        "tags": [
+          "Cash allocation"
+        ],
+        "summary": "Money with no known owner yet: unmatched bank lines and payment notices not yet receipted",
+        "operationId": "unclaimed",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/allocation/queue": {
+      "get": {
+        "tags": [
+          "Cash allocation"
+        ],
+        "summary": "Distributors with credit waiting, ranked by what applying it would do, and the cards above them",
+        "operationId": "queue",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/allocation/customers/{id}": {
+      "get": {
+        "tags": [
+          "Cash allocation"
+        ],
+        "summary": "Everything the workbench needs for one distributor: credit by receipt, open invoices, position",
+        "operationId": "workbench",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/allocation/close-out": {
+      "get": {
+        "tags": [
+          "Cash allocation"
+        ],
+        "operationId": "closeOut",
+        "parameters": [
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/allocation/close-out.pdf": {
+      "get": {
+        "tags": [
+          "Cash allocation"
+        ],
+        "operationId": "closeOutPdf",
+        "parameters": [
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/allocation/close-out.csv": {
+      "get": {
+        "tags": [
+          "Cash allocation"
+        ],
+        "operationId": "closeOutCsv",
+        "parameters": [
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/allocation/batches": {
+      "get": {
+        "tags": [
+          "Cash allocation"
+        ],
+        "operationId": "batches",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "customerId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResultMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/allocation/batches/{id}/pdf": {
+      "get": {
+        "tags": [
+          "Cash allocation"
+        ],
+        "summary": "The remittance advice sent to the distributor",
+        "operationId": "advice",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
                 }
               }
             }
@@ -14858,6 +16280,23 @@
           "pickupExpiredAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "reviewStatus": {
+            "type": "string"
+          },
+          "reviewRequestedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reviewedName": {
+            "type": "string"
+          },
+          "reviewedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reviewNote": {
+            "type": "string"
           }
         }
       },
@@ -15017,11 +16456,55 @@
           }
         }
       },
+      "RulesInput": {
+        "type": "object",
+        "properties": {
+          "monthlyLimit": {
+            "type": "number"
+          },
+          "limitUnit": {
+            "type": "string"
+          }
+        }
+      },
+      "Name": {
+        "type": "object",
+        "properties": {
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          }
+        }
+      },
       "Access": {
         "type": "object",
         "properties": {
           "access": {
             "type": "string"
+          }
+        }
+      },
+      "SettingInput": {
+        "type": "object",
+        "properties": {
+          "price": {
+            "type": "number"
+          },
+          "keepBack": {
+            "type": "number"
+          },
+          "alertBelow": {
+            "type": "number"
+          }
+        }
+      },
+      "Settings": {
+        "type": "object",
+        "properties": {
+          "showPrices": {
+            "type": "boolean"
           }
         }
       },
@@ -15248,6 +16731,14 @@
             "type": "string"
           },
           "active": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AutoInput": {
+        "type": "object",
+        "properties": {
+          "enabled": {
             "type": "boolean"
           }
         }
@@ -16030,14 +17521,26 @@
           }
         }
       },
-      "ApplyInput": {
+      "Input": {
         "type": "object",
         "properties": {
           "allocations": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Allocation"
+              "$ref": "#/components/schemas/Line"
             }
+          }
+        }
+      },
+      "Line": {
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount": {
+            "type": "number"
           }
         }
       },
@@ -16266,6 +17769,84 @@
           },
           "access": {
             "type": "string"
+          },
+          "password": {
+            "type": "string"
+          },
+          "monthlyLimit": {
+            "type": "number"
+          },
+          "limitUnit": {
+            "type": "string"
+          }
+        }
+      },
+      "Reason": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "NewPassword": {
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string"
+          }
+        }
+      },
+      "Confirm": {
+        "type": "object",
+        "properties": {
+          "confirm": {
+            "type": "string"
+          }
+        }
+      },
+      "CountInput": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CountLine"
+            }
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      },
+      "CountLine": {
+        "type": "object",
+        "properties": {
+          "sku": {
+            "type": "string"
+          },
+          "counted": {
+            "type": "number"
+          }
+        }
+      },
+      "AdjustInput": {
+        "type": "object",
+        "properties": {
+          "sku": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "direction": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "note": {
+            "type": "string"
           }
         }
       },
@@ -16419,6 +18000,9 @@
             "items": {
               "$ref": "#/components/schemas/ReceivedLine"
             }
+          },
+          "ticketNo": {
+            "type": "string"
           }
         }
       },
@@ -17186,35 +18770,6 @@
           "lastMovement": {
             "type": "string",
             "format": "date-time"
-          }
-        }
-      },
-      "CountInput": {
-        "type": "object",
-        "properties": {
-          "location": {
-            "type": "string"
-          },
-          "note": {
-            "type": "string"
-          },
-          "lines": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CountLine"
-            }
-          }
-        }
-      },
-      "CountLine": {
-        "type": "object",
-        "properties": {
-          "itemId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "countedQty": {
-            "type": "number"
           }
         }
       },
@@ -18150,26 +19705,6 @@
           "scanErrors": {
             "type": "integer",
             "format": "int32"
-          }
-        }
-      },
-      "Input": {
-        "type": "object",
-        "properties": {
-          "type": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          },
-          "quantity": {
-            "type": "number"
-          },
-          "uom": {
-            "type": "string"
-          },
-          "amount": {
-            "type": "number"
           }
         }
       },
@@ -19377,6 +20912,70 @@
           }
         }
       },
+      "CreditLine": {
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "sourceReceiptId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "CustomerPlan": {
+        "type": "object",
+        "properties": {
+          "customerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreditLine"
+            }
+          }
+        }
+      },
+      "SettleAllInput": {
+        "type": "object",
+        "properties": {
+          "plans": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerPlan"
+            }
+          }
+        }
+      },
+      "ApplyInput": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreditLine"
+            }
+          },
+          "strategy": {
+            "type": "string"
+          }
+        }
+      },
+      "ReasonInput": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
       "UpdateInput": {
         "type": "object",
         "properties": {
@@ -19860,6 +21459,9 @@
             "type": "number"
           },
           "priceList": {
+            "type": "string"
+          },
+          "stock": {
             "type": "string"
           }
         }
@@ -20355,8 +21957,8 @@
           "ready": {
             "type": "boolean"
           },
-          "payment": {
-            "type": "string"
+          "cleared": {
+            "type": "boolean"
           },
           "problem": {
             "type": "string"

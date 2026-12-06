@@ -21,13 +21,15 @@ type Mode = "portal" | "staff";
  * Builds an order by the truckload: products, pickup or delivery, the day (with how busy the plant
  * is), how it will be paid, and a summary priced by the server as you go.
  */
-export function OrderForm({ mode, customerId, edit, from, accountType, position, onCustomerChange, customers, retailer = null }: {
+export function OrderForm({ mode, customerId, edit, from, start = null, accountType, position, onCustomerChange, customers, retailer = null }: {
   mode: Mode;
   customerId: string | null;
   /** An order being changed. */
   edit?: OrderDetail | null;
   /** An earlier order to copy (order again). */
   from?: OrderDetail | null;
+  /** Trucks to start with, by product (the stock page's reorder). */
+  start?: Record<string, number> | null;
   accountType: string | null;
   position: Position | null;
   /** Staff: the distributor picker. */
@@ -62,15 +64,20 @@ export function OrderForm({ mode, customerId, edit, from, accountType, position,
   // Start from the order being changed or copied, once the catalogue (with the truck sizes) is known.
   const seeded = React.useRef(false);
   React.useEffect(() => {
-    if (seeded.current || !catalog.data || !seed) return;
+    if (seeded.current || !catalog.data || (!seed && !start)) return;
     seeded.current = true;
+    if (!seed && start) {
+      setTrucks(Object.fromEntries(Object.entries(start).filter(([sku, n]) => n > 0 && catalog.data!.some((c) => c.sku === sku))));
+      return;
+    }
+    if (!seed) return;
     const t: Record<string, number> = {};
     for (const l of seed.lines.filter((x) => x.kind === "PRODUCT")) {
       const per = toNumber(catalog.data.find((c) => c.sku === l.sku)?.perTruck ?? l.perTruck ?? 600) || 600;
       t[l.sku] = toNumber(l.quantity) / per;
     }
     setTrucks(t);
-  }, [catalog.data, seed]);
+  }, [catalog.data, seed, start]);
   React.useEffect(() => {
     if (!date && days.data?.length) setDate((days.data.find((d, i) => i > 0 && d.level !== "full") ?? days.data[1] ?? days.data[0]).date);
   }, [days.data, date]);

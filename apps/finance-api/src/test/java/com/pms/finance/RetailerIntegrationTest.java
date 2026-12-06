@@ -14,13 +14,12 @@ import com.pms.finance.platform.security.Permission;
 import com.pms.finance.platform.security.RoleGrants;
 import com.pms.finance.platform.security.Roles;
 import com.pms.finance.pricing.internal.PricingService;
-import com.pms.finance.sales.internal.DistributorService;
+import com.pms.finance.sales.internal.DistributorStock;
 import com.pms.finance.sales.internal.OrderReads;
 import com.pms.finance.sales.internal.OrderService;
-import com.pms.finance.sales.internal.PortalExperience;
+import com.pms.finance.sales.internal.RetailerOrders;
 import com.pms.finance.sales.internal.Retailers;
 import com.pms.finance.sales.internal.Sales;
-import com.pms.finance.sales.internal.SalesIntelligence;
 import com.pms.finance.staff.StaffApi;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -38,9 +37,9 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
- * Retailers order through their distributor's account: every order waits for the distributor's approval (Golden
- * Cement never sees it before), stays within a monthly limit, is visible only to them and the owner, and never
- * reaches the account's money.
+ * Retailers buy only from their distributor's own stock: they order up to what is free, the bags are set aside at
+ * once, the distributor approves (or declines) and hands it over, and the bags leave the store. Golden Cement never
+ * sees a retailer's order. The distributor keeps a stock record of every bag in and out.
  */
 @SpringBootTest
 @ActiveProfiles("test")
@@ -48,6 +47,7 @@ class RetailerIntegrationTest {
 
     static final CurrentUser FINANCE = person("t-fin", "Test Finance", Roles.FINANCE_OFFICER);
     static final CurrentUser MANAGER = person("t-salesmanager", "Kwaku Mensah", Roles.SALES_MANAGER);
+    static final String SKU = "CEM-SALES-50";
 
     @Autowired JdbcClient jdbc;
     @Autowired CustomerService customers;
@@ -55,9 +55,8 @@ class RetailerIntegrationTest {
     @Autowired OrderService orders;
     @Autowired OrderReads reads;
     @Autowired Retailers retailers;
-    @Autowired PortalExperience experience;
-    @Autowired DistributorService distributors;
-    @Autowired SalesIntelligence intelligence;
+    @Autowired RetailerOrders shop;
+    @Autowired DistributorStock stock;
     @MockitoBean StaffApi staff;
 
     UUID priceList;
@@ -66,7 +65,7 @@ class RetailerIntegrationTest {
     @BeforeEach
     void setUp() {
         as(FINANCE, () -> {
-            pricing.upsertProduct(new PricingService.ProductInput("CEM-SALES-50", "Test cement 42.5R, 50 kg", "CEMENT_BAGGED", "BAG",
+            pricing.upsertProduct(new PricingService.ProductInput(SKU, "Test cement 42.5R, 50 kg", "CEMENT_BAGGED", "BAG",
                     new BigDecimal("50"), null, "STD", true, "LOCAL"));
             return null;
         });
@@ -82,47 +81,118 @@ class RetailerIntegrationTest {
     }
 
     @Test
-    void aRetailersOrderWaitsForTheDistributorWhoApprovesOrDeclinesIt() {
+    void retailersOrderFromTheDistributorsStockAndGoldenCementNeverSeesIt() {
         CustomerView c = distributor();
-        CurrentUser owner = owner(c), ama = retailer(c, "Ama Retail");
+        CurrentUser owner = owner(c), ama = retailer(c, "Ama Retail"), esi = retailer(c, "Esi Retail");
         addRetailer(c, ama, null, null);
+        addRetailer(c, esi, null, null);
 
-        Sales.OrderView o = as(ama, () -> orders.create(order(c, 600, true)));
-        assertThat(o.status()).isEqualTo("DRAFT");
-        assertThat(o.reviewStatus()).isEqualTo("PENDING");
-        assertThat(o.createdBy()).isEqualTo(ama.id());
-        assertThat(as(MANAGER, reads::queue)).noneMatch(q -> q.order().id().equals(o.id())); // Golden Cement doesn't see it yet
+        // Before the distributor has stock, there is nothing to order.
+        assertThat((List<?>) as(ama, shop::shop).get("products")).isEmpty();
+        assertRule(() -> as(ama, () -> shop.place(order(600))), "NOT_ENOUGH_STOCK");
 
-        // the owner sees it with what Ama ordered this month; Ama can't approve it, nor send it twice
-        Map<String, Object> approvals = as(owner, retailers::approvals);
-        assertThat((List<?>) approvals.get("pending")).singleElement().satisfies(p -> {
-            assertThat(((Sales.OrderView) ((Map<?, ?>) p).get("order")).id()).isEqualTo(o.id());
-            assertThat(new BigDecimal(String.valueOf(((Map<?, ?>) ((Map<?, ?>) p).get("standing")).get("tonnes")))).isEqualByComparingTo("30");
-        });
-        assertThat(as(owner, reads::portalHome).get("approvals")).isEqualTo(1L);
-        assertRule(() -> as(ama, () -> retailers.approve(o.id())), "PORTAL_ACCESS");
-        assertThat(as(ama, () -> reads.detail(o.id())).can().submit()).isFalse();
+        // The owner counts the store, sets their price, keeps 100 bags back and wants a warning under 300.
+        as(owner, () -> stock.count(new DistributorStock.CountInput(List.of(new DistributorStock.CountLine(SKU, new BigDecimal("1000"))), null)));
+        as(owner, () -> stock.save(SKU, new DistributorStock.SettingInput(new BigDecimal("85"), new BigDecimal("100"), new BigDecimal("300"))));
+        Map<String, Object> product = item(as(ama, shop::shop));
+        assertThat((BigDecimal) product.get("available")).isEqualByComparingTo("900");
+        assertThat((BigDecimal) product.get("price")).isEqualByComparingTo("85");
+        assertThat(product.get("state")).isEqualTo("IN_STOCK");
 
-        // declined, with the reason; Ama changes it and sends it again
-        assertRule(() -> as(owner, () -> retailers.decline(o.id(), " ")), "NOTE_REQUIRED");
-        Sales.OrderView declined = as(owner, () -> retailers.decline(o.id(), "Too much for this week"));
-        assertThat(declined.reviewStatus()).isEqualTo("DECLINED");
-        assertThat(declined.reviewNote()).isEqualTo("Too much for this week");
-        assertThat(declined.status()).isEqualTo("DRAFT");
-        assertRule(() -> as(owner, () -> retailers.approve(o.id())), "NOT_WAITING");
-        Sales.OrderView again = as(ama, () -> orders.update(o.id(), order(c, 400, true)));
-        assertThat(again.reviewStatus()).isEqualTo("PENDING");
+        // Up to what is free, never more; and a retailer never places a Golden Cement order.
+        assertRule(() -> as(ama, () -> shop.place(order(950))), "NOT_ENOUGH_STOCK");
+        assertRule(() -> as(ama, () -> orders.create(new Sales.OrderInput(c.id(), List.of(new Sales.LineInput(SKU, BigDecimal.TEN)),
+                "PICKUP", null, tomorrow, null, null, true))), "RETAILERS_ORDER_FROM_STOCK");
+        Map<String, Object> placed = order(as(ama, () -> shop.place(order(600))));
+        assertThat(placed.get("status")).isEqualTo("WAITING");
+        assertThat((BigDecimal) placed.get("total")).isEqualByComparingTo("51000");
+        assertThat((BigDecimal) placed.get("tonnes")).isEqualByComparingTo("30");
+        UUID amaOrder = (UUID) placed.get("id");
 
-        // approved: it goes to Golden Cement as the distributor's order, still Ama's
-        Sales.OrderView approved = as(owner, () -> retailers.approve(o.id()));
-        assertThat(approved.status()).isEqualTo("SUBMITTED");
-        assertThat(approved.reviewStatus()).isEqualTo("APPROVED");
-        assertThat(approved.reviewedName()).isEqualTo(owner.displayName());
-        assertThat(approved.createdBy()).isEqualTo(ama.id());
-        assertThat(as(MANAGER, reads::queue)).anyMatch(q -> q.order().id().equals(o.id()));
-        assertRule(() -> as(ama, () -> orders.update(o.id(), order(c, 300, false))), "NOT_EDITABLE"); // approved: ask the owner
-        assertThat(((List<?>) as(owner, retailers::approvals).get("decided"))).isNotEmpty();
-        assertThat(as(ama, () -> orders.cancel(o.id(), null)).status()).isEqualTo("CANCELLED"); // they may still cancel their own
+        // Its bags are set aside at once: Esi can only have what is left.
+        assertThat((BigDecimal) item(as(esi, shop::shop)).get("available")).isEqualByComparingTo("300");
+        UUID esiOrder = (UUID) order(as(esi, () -> shop.place(order(300)))).get("id");
+        assertThat((BigDecimal) item(as(esi, shop::shop)).get("available")).isEqualByComparingTo("0");
+        assertThat(item(as(esi, shop::shop)).get("state")).isEqualTo("OUT");
+        assertRule(() -> as(esi, () -> shop.place(order(1))), "NOT_ENOUGH_STOCK");
+
+        // Golden Cement never sees any of it.
+        assertThat(jdbc.sql("SELECT count(*) FROM sales.orders WHERE customer_id = :c").param("c", c.id()).query(Long.class).single()).isZero();
+        assertThat(as(MANAGER, () -> reads.list("ALL", c.id(), null, null, null, "ALL", 0, 100)).items()).isEmpty();
+        assertThat(as(MANAGER, reads::queue)).noneMatch(q -> q.order().customerId().equals(c.id()));
+
+        // The owner sees both, with what the store has; retailers can't decide.
+        Map<String, Object> board = as(owner, shop::board);
+        assertThat((List<?>) board.get("waiting")).hasSize(2);
+        assertThat(as(owner, reads::portalHome).get("approvals")).isEqualTo(2L);
+        assertRule(() -> as(ama, () -> shop.approve(amaOrder)), "PORTAL_ACCESS");
+        assertThatThrownBy(() -> as(esi, () -> shop.detail(amaOrder))).isInstanceOf(NotFoundException.class);
+
+        // Declined: Esi's bags are free again, with the reason.
+        assertRule(() -> as(owner, () -> shop.decline(esiOrder, " ")), "NOTE_REQUIRED");
+        assertThat(order(as(owner, () -> shop.decline(esiOrder, "Pay last month's balance first"))).get("decision_note"))
+                .isEqualTo("Pay last month's balance first");
+        assertThat((BigDecimal) item(as(esi, shop::shop)).get("available")).isEqualByComparingTo("300");
+
+        // Approved, then handed over: the bags leave the store and the record shows it.
+        assertThat(order(as(owner, () -> shop.approve(amaOrder))).get("status")).isEqualTo("APPROVED");
+        assertRule(() -> as(ama, () -> shop.cancel(amaOrder, null)), "NOT_WAITING"); // approved: ask the distributor
+        assertThat(as(owner, reads::portalHome).get("toHandOver")).isEqualTo(1L);
+        Map<String, Object> handed = as(owner, () -> shop.handOver(amaOrder));
+        assertThat(order(handed).get("status")).isEqualTo("DELIVERED");
+        assertThat(((List<?>) handed.get("steps")).stream().map(x -> String.valueOf(((Map<?, ?>) x).get("kind"))).toList())
+                .containsExactly("PLACED", "APPROVED", "COLLECTED");
+        assertRule(() -> as(owner, () -> shop.handOver(amaOrder)), "NOT_OPEN");
+        assertThat(inStore(c)).isEqualByComparingTo("400");
+        assertThat(as(owner, () -> stock.moves(null, null, 0, 10)).items())
+                .extracting(m -> m.get("kind"), m -> ((BigDecimal) m.get("quantity")).intValue(), m -> ((BigDecimal) m.get("balance")).intValue())
+                .containsExactly(org.assertj.core.groups.Tuple.tuple("DELIVERED", -600, 400), org.assertj.core.groups.Tuple.tuple("COUNTED", 1000, 1000));
+
+        // 400 in the store, nothing promised: under the 300 warning only once more goes.
+        Map<String, Object> overview = as(owner, stock::overview);
+        Map<?, ?> mine = ((List<?>) overview.get("products")).stream().map(p -> (Map<?, ?>) p).filter(p -> SKU.equals(p.get("sku"))).findFirst().orElseThrow();
+        assertThat((BigDecimal) mine.get("free")).isEqualByComparingTo("300");
+        assertThat(mine.get("low")).isEqualTo(false);
+        assertThat(mine.get("daysLeft")).isNotNull(); // 600 bags went in the last 30 days: it knows the pace
+    }
+
+    @Test
+    void ownersCountAdjustAndKeepAStockRecordThatNeverGoesBelowZero() {
+        CustomerView c = distributor();
+        CurrentUser owner = owner(c), kojo = retailer(c, "Kojo Retail");
+        addRetailer(c, kojo, null, null);
+        as(owner, () -> stock.count(new DistributorStock.CountInput(List.of(new DistributorStock.CountLine(SKU, new BigDecimal("500"))), null)));
+
+        // Out for a reason, never below zero; a correction says what it is for.
+        as(owner, () -> stock.adjust(new DistributorStock.AdjustInput(SKU, "DAMAGED", null, new BigDecimal("10"), "Wet bags")));
+        as(owner, () -> stock.adjust(new DistributorStock.AdjustInput(SKU, "SOLD_OUTSIDE", null, new BigDecimal("40"), null)));
+        assertRule(() -> as(owner, () -> stock.adjust(new DistributorStock.AdjustInput(SKU, "ADJUSTED", "IN", new BigDecimal("5"), null))), "NOTE_REQUIRED");
+        as(owner, () -> stock.adjust(new DistributorStock.AdjustInput(SKU, "ADJUSTED", "IN", new BigDecimal("5"), "Found behind the shed")));
+        assertRule(() -> as(owner, () -> stock.adjust(new DistributorStock.AdjustInput(SKU, "DAMAGED", null, new BigDecimal("1000"), null))), "NOT_ENOUGH_STOCK");
+        assertRule(() -> as(owner, () -> stock.adjust(new DistributorStock.AdjustInput(SKU, "DAMAGED", null, new BigDecimal("2.5"), null))), "WHOLE_BAGS");
+        assertThat(inStore(c)).isEqualByComparingTo("455");
+
+        // A count sets the store to what is there: the difference is its own line.
+        as(owner, () -> stock.count(new DistributorStock.CountInput(List.of(new DistributorStock.CountLine(SKU, new BigDecimal("450"))), "Friday count")));
+        assertThat(as(owner, () -> stock.moves(SKU, "COUNTED", 0, 10)).items()).extracting(m -> ((BigDecimal) m.get("quantity")).intValue())
+                .containsExactly(-5, 500);
+        assertThat(as(owner, () -> stock.moves(null, "OUT", 0, 10)).total()).isEqualTo(3);
+
+        // A retailer's order can't be approved once the store no longer holds its bags.
+        UUID o = (UUID) order(as(kojo, () -> shop.place(order(400)))).get("id");
+        as(owner, () -> stock.count(new DistributorStock.CountInput(List.of(new DistributorStock.CountLine(SKU, new BigDecimal("300"))), "Recount")));
+        assertRule(() -> as(owner, () -> shop.approve(o)), "NOT_ENOUGH_STOCK");
+        Map<?, ?> check = (Map<?, ?>) ((List<?>) as(owner, () -> shop.detail(o)).get("checks")).get(0);
+        assertThat(check.get("enough")).isEqualTo(false);
+        assertThat(as(kojo, () -> shop.cancel(o, null)).get("can")).isNotNull();
+        assertThat(order(as(kojo, () -> shop.detail(o))).get("status")).isEqualTo("CANCELLED");
+
+        // The stock and its record are the owner's: retailers and Golden Cement staff see neither.
+        assertRule(() -> as(kojo, stock::overview), "PORTAL_ACCESS");
+        assertRule(() -> as(kojo, () -> stock.count(new DistributorStock.CountInput(List.of(new DistributorStock.CountLine(SKU, BigDecimal.ONE)), null))), "PORTAL_ACCESS");
+        assertRule(() -> as(MANAGER, stock::overview), "NOT_A_DISTRIBUTOR");
+        // The record can only grow: the application may not change or remove a line.
+        assertThat(jdbc.sql("SELECT count(*) FROM sales.stock_moves WHERE customer_id = :c").param("c", c.id()).query(Long.class).single()).isEqualTo(6);
     }
 
     @Test
@@ -131,101 +201,44 @@ class RetailerIntegrationTest {
         CurrentUser owner = owner(c), yaw = retailer(c, "Yaw Retail"), esi = retailer(c, "Esi Retail");
         addRetailer(c, yaw, new BigDecimal("20"), "TONNES");
         addRetailer(c, esi, null, null);
+        CurrentUser cashLimited = retailer(c, "Cash limited");
+        addRetailer(c, cashLimited, new BigDecimal("1000"), "GHS");
+        as(owner, () -> stock.count(new DistributorStock.CountInput(List.of(new DistributorStock.CountLine(SKU, new BigDecimal("5000"))), null)));
 
-        assertRule(() -> as(yaw, () -> orders.create(order(c, 600, true))), "RETAILER_LIMIT"); // 30 t over 20 t
-        Sales.OrderView y = as(yaw, () -> orders.create(order(c, 300, true)));               // 15 t, waiting for the owner
-        assertThat(y.status()).isEqualTo("DRAFT");
-        assertThat(y.reviewStatus()).isEqualTo("PENDING");
-        assertRule(() -> as(yaw, () -> orders.create(order(c, 200, true))), "RETAILER_LIMIT"); // 15 (waiting counts) + 10 t
-        Sales.OrderView small = as(yaw, () -> orders.create(order(c, 100, true)));              // 15 + 5 t: exactly the limit
-        assertThat(as(owner, () -> retailers.approve(y.id())).status()).isEqualTo("SUBMITTED");
-        assertThat(as(owner, () -> retailers.approve(small.id())).status()).isEqualTo("SUBMITTED");
+        assertRule(() -> as(cashLimited, () -> shop.place(order(1))), "RETAILER_PRICE_REQUIRED");
+        assertRule(() -> as(yaw, () -> shop.place(order(600))), "RETAILER_LIMIT");           // 30 t over 20 t
+        UUID y = (UUID) order(as(yaw, () -> shop.place(order(300)))).get("id");               // 15 t, waiting
+        assertRule(() -> as(yaw, () -> shop.place(order(200))), "RETAILER_LIMIT");           // 15 (waiting counts) + 10 t
+        UUID small = (UUID) order(as(yaw, () -> shop.place(order(100)))).get("id");           // exactly the limit
+        UUID e = (UUID) order(as(esi, () -> shop.place(order(100)))).get("id");
 
-        Sales.OrderView e = as(esi, () -> orders.create(order(c, 100, false)));
-        Sales.OrderView mine = as(owner, () -> orders.create(order(c, 100, true)));
+        // Each retailer sees only their own; the owner sees everyone's.
+        assertThat(items(as(yaw, () -> shop.list("ALL", null, null)))).containsExactlyInAnyOrder(y, small);
+        assertThat(items(as(owner, () -> shop.list("ALL", null, null)))).containsExactlyInAnyOrder(y, small, e);
+        assertThat(items(as(owner, () -> shop.list("ALL", esi.id(), null)))).containsExactly(e);
+        assertThatThrownBy(() -> as(yaw, () -> shop.detail(e))).isInstanceOf(NotFoundException.class);
+        assertThatThrownBy(() -> as(esi, () -> shop.cancel(y, null))).isInstanceOf(NotFoundException.class);
 
-        // each retailer sees only their own; the owner sees everyone's
-        assertThat(as(yaw, () -> reads.list(null, null, null, null, null, null, 0, 50)).items()).extracting(Sales.OrderView::id)
-                .containsExactlyInAnyOrder(y.id(), small.id());
-        assertThat(as(owner, () -> reads.list(null, null, null, null, null, null, 0, 50)).items()).extracting(Sales.OrderView::id)
-                .contains(y.id(), small.id(), e.id(), mine.id());
-        assertThatThrownBy(() -> as(yaw, () -> reads.detail(e.id()))).isInstanceOf(NotFoundException.class);
-        assertThatThrownBy(() -> as(yaw, () -> reads.detail(mine.id()))).isInstanceOf(NotFoundException.class);
-        assertThatThrownBy(() -> as(esi, () -> orders.cancel(y.id(), null))).isInstanceOf(NotFoundException.class);
-        assertThat(as(yaw, experience::activity)).allMatch(a -> Set.of(y.id(), small.id()).contains(a.get("order_id")));
-        assertThat(as(yaw, reads::proformas)).isEmpty(); // prices are hidden from retailers by default
-
-        // a retailer's home is theirs; the owner's is the distributor portal
+        // A retailer's home is theirs; the owner's is the distributor portal.
         Map<String, Object> home = as(yaw, retailers::home);
-        assertThat(home.get("pricesVisible")).isEqualTo(false);
-        assertThat(((Map<?, ?>) home.get("counts")).get("in_progress")).isEqualTo(2L);
+        assertThat(((Map<?, ?>) home.get("counts")).get("waiting")).isEqualTo(2L);
         assertThat(((Map<?, ?>) home.get("standing")).get("percent")).isEqualTo(100);
-        assertThat(((Map<?, ?>) home.get("standing")).get("value")).isNull();
-        assertThat((List<?>) home.get("active")).hasSize(2);
-        assertRule(() -> as(owner, retailers::home), "NOT_A_RETAILER");
-        Map<String, Object> portalHome = as(yaw, reads::portalHome);
-        assertThat(portalHome.get("retailer")).isEqualTo(true);
-        assertThat(portalHome.get("position")).isNull();
-
-        // the owner follows them
-        Map<String, Object> activity = as(owner, retailers::activity);
-        assertThat((List<?>) activity.get("top")).singleElement() // Esi hasn't sent anything yet
-                .satisfies(t -> assertThat(((Map<?, ?>) t).get("name")).isEqualTo("Yaw Retail"));
-        assertThat(((Map<?, ?>) activity.get("retailers")).get("active")).isEqualTo(2L);
-        assertThat(((Number) ((Map<?, ?>) activity.get("month")).get("orders")).intValue()).isEqualTo(2); // Esi's is an unsent draft
-
-        // no money for retailers (expenses are refused at the web layer: RetailerWebTest); the owner decides on prices
-        assertRule(() -> as(yaw, experience::insights), "PORTAL_ACCESS");
-        assertRule(() -> as(yaw, () -> retailers.saveSettings(true)), "PORTAL_ACCESS");
-        as(owner, () -> retailers.saveSettings(true));
-        assertThat(as(yaw, retailers::home).get("pricesVisible")).isEqualTo(true);
-        assertThat(as(yaw, reads::proformas)).extracting(Sales.OrderView::id).containsExactlyInAnyOrder(y.id(), small.id());
-    }
-
-    @Test
-    void goldenCementNeverSeesARetailersOrderBeforeTheDistributorApprovesIt() {
-        CustomerView c = distributor();
-        CurrentUser owner = owner(c), kojo = retailer(c, "Kojo Retail");
-        addRetailer(c, kojo, null, null);
-        Sales.OrderView o = as(kojo, () -> orders.create(order(c, 200, true)));
-        Sales.OrderView ownersDraft = as(owner, () -> orders.create(order(c, 100, false))); // the distributor's own, unsent
-        Set<UUID> hidden = Set.of(o.id(), ownersDraft.id());
-
-        // waiting, then declined: nowhere on the sales side, and nothing a sales person can do to it
-        for (int round = 0; round < 2; round++) {
-            for (String status : new String[] {null, "ALL", "DRAFT", "ACTIVE", "OPEN"}) {
-                assertThat(as(MANAGER, () -> reads.list(status, c.id(), null, null, null, "ALL", 0, 100)).items())
-                        .extracting(Sales.OrderView::id).doesNotContainAnyElementsOf(hidden);
-            }
-            assertThat(as(MANAGER, () -> reads.list(null, null, o.orderNo(), null, null, "ALL", 0, 100)).items()).isEmpty();
-            assertThat(as(MANAGER, reads::queue)).noneMatch(q -> hidden.contains(q.order().id()));
-            assertThat((List<?>) as(MANAGER, () -> distributors.distributor(c.id())).get("orders"))
-                    .noneMatch(x -> hidden.contains(((Sales.OrderView) x).id()));
-            assertThat(as(MANAGER, () -> intelligence.timeline(c.id())))
-                    .noneMatch(t -> o.id().toString().equals(t.get("order_id")) || ownersDraft.id().toString().equals(t.get("order_id")));
-            for (UUID id : hidden) {
-                assertThatThrownBy(() -> as(MANAGER, () -> reads.detail(id))).isInstanceOf(NotFoundException.class);
-                assertThatThrownBy(() -> as(MANAGER, () -> orders.cancel(id, "Not wanted"))).isInstanceOf(NotFoundException.class);
-                assertThatThrownBy(() -> as(MANAGER, () -> orders.submit(id))).isInstanceOf(NotFoundException.class);
-                assertThatThrownBy(() -> as(MANAGER, () -> orders.update(id, order(c, 50, false)))).isInstanceOf(NotFoundException.class);
-            }
-            if (round == 0) {
-                as(owner, () -> retailers.decline(o.id(), "Not this week"));
-            }
+        assertThat((List<?>) home.get("open")).hasSize(2);
+        for (Object entry : (List<?>) home.get("open")) {
+            Map<?, ?> row = (Map<?, ?>) entry;
+            assertThat((List<?>) row.get("lines")).hasSize(1);
+            assertThat(((Map<?, ?>) ((List<?>) row.get("lines")).getFirst()).get("sku")).isEqualTo(SKU);
         }
+        assertThat((List<?>) home.get("products")).isNotEmpty();
+        assertRule(() -> as(owner, retailers::home), "NOT_A_RETAILER");
+        assertRule(() -> as(owner, shop::shop), "NOT_A_RETAILER");
+        assertThat(as(yaw, reads::portalHome).get("retailer")).isEqualTo(true);
 
-        // the retailer sends it again and the distributor approves: now Golden Cement has it, without the back-and-forth
-        as(kojo, () -> orders.submit(o.id()));
-        as(owner, () -> retailers.approve(o.id()));
-        assertThat(as(MANAGER, () -> reads.list("ALL", c.id(), null, null, null, "ALL", 0, 100)).items())
-                .extracting(Sales.OrderView::id).contains(o.id()).doesNotContain(ownersDraft.id());
-        assertThat(as(MANAGER, reads::queue)).anyMatch(q -> q.order().id().equals(o.id()));
-        Sales.OrderDetail seen = as(MANAGER, () -> reads.detail(o.id()));
-        assertThat(seen.order().status()).isEqualTo("SUBMITTED");
-        assertThat(seen.events()).extracting(Sales.EventView::kind).doesNotContain("SENT_FOR_REVIEW", "REVIEW_DECLINED").contains("REVIEW_APPROVED", "SUBMITTED");
-        assertThat(as(owner, () -> reads.detail(o.id())).events()).extracting(Sales.EventView::kind).contains("SENT_FOR_REVIEW", "REVIEW_DECLINED");
-        assertThat((List<?>) as(MANAGER, () -> distributors.distributor(c.id())).get("orders"))
-                .anyMatch(x -> o.id().equals(((Sales.OrderView) x).id()));
+        // The owner follows them.
+        Map<String, Object> activity = as(owner, retailers::activity);
+        assertThat(activity.get("pending")).isEqualTo(3L);
+        assertThat((List<?>) activity.get("top")).first().satisfies(t -> assertThat(((Map<?, ?>) t).get("name")).isEqualTo("Yaw Retail"));
+        assertThat(((Number) ((Map<?, ?>) activity.get("month")).get("orders")).intValue()).isEqualTo(3);
     }
 
     @Test
@@ -239,6 +252,30 @@ class RetailerIntegrationTest {
 
     /* ------------------------------------------------------------ helpers */
 
+    private RetailerOrders.OrderInput order(int bags) {
+        return new RetailerOrders.OrderInput(List.of(new RetailerOrders.LineInput(SKU, BigDecimal.valueOf(bags))), "COLLECT", null, tomorrow, null);
+    }
+
+    private BigDecimal inStore(CustomerView c) {
+        return jdbc.sql("SELECT coalesce(sum(quantity), 0) FROM sales.stock_moves WHERE customer_id = :c AND sku = :s")
+                .param("c", c.id()).param("s", SKU).query(BigDecimal.class).single();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> order(Map<String, Object> detail) {
+        return (Map<String, Object>) detail.get("order");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> item(Map<String, Object> shop) {
+        return ((List<Map<String, Object>>) shop.get("products")).stream().filter(p -> SKU.equals(p.get("sku"))).findFirst().orElseThrow();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<UUID> items(Map<String, Object> list) {
+        return ((List<Map<String, Object>>) list.get("items")).stream().map(o -> (UUID) o.get("id")).toList();
+    }
+
     private void addRetailer(CustomerView c, CurrentUser u, BigDecimal limit, String unit) {
         jdbc.sql("""
                 INSERT INTO sales.distributor_users (user_id, customer_id, name, email, access, monthly_limit, limit_unit, retailer_role_at)
@@ -251,11 +288,6 @@ class RetailerIntegrationTest {
         return as(FINANCE, () -> customers.create(new CustomerService.CustomerInput(null, "Retail distributor " + Ids.newToken().substring(0, 6),
                 null, "DISTRIBUTOR", "ACCOUNT", 30, new BigDecimal("1000000"), "PER_DELIVERY", priceList, true, false, false, null, null, null,
                 "Greater Accra", null, null, null)));
-    }
-
-    private Sales.OrderInput order(CustomerView c, int bags, boolean submit) {
-        return new Sales.OrderInput(c.id(), List.of(new Sales.LineInput("CEM-SALES-50", BigDecimal.valueOf(bags))), "PICKUP", null,
-                tomorrow, null, null, submit);
     }
 
     private static CurrentUser owner(CustomerView c) {

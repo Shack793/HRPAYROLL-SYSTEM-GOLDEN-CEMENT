@@ -53,10 +53,12 @@ public class OrderReads {
     private final FinanceClock clock;
     private final com.pms.finance.receivables.ReceivablesApi receipts;
     private final StockPosition stock;
+    private final DistributorStock distributorStock;
 
     public OrderReads(JdbcClient jdbc, OrderService orders, LoadingService loading, SalesAccess access, CreditControlApi credit,
                       BillingApi billing, SettingsService settings, FinanceClock clock,com.pms.finance.receivables.ReceivablesApi receipts,OrderTruckPlans truckPlans,
-                      StockPosition stock) {
+                      StockPosition stock, DistributorStock distributorStock) {
+        this.distributorStock = distributorStock;
         this.jdbc = jdbc;
         this.orders = orders;
         this.loading = loading;
@@ -415,20 +417,22 @@ public class OrderReads {
             out.put("pricesVisible", access.seesPrices());
             out.put("distributor", jdbc.sql("SELECT name FROM customers.customers WHERE id = :c").param("c", c).query(String.class).single());
             out.put("counts", jdbc.sql("""
-                    SELECT count(*) FILTER (WHERE review_status = 'PENDING' AND status IN ('DRAFT','RETURNED')) AS waiting_approval,
-                           count(*) FILTER (WHERE status = 'DRAFT' AND review_status = 'DECLINED') AS declined,
-                           count(*) FILTER (WHERE status = 'RETURNED' AND coalesce(review_status, '') <> 'PENDING') AS returned,
-                           count(*) FILTER (WHERE status IN ('CONFIRMED','LOADING')) AS confirmed,
-                           count(*) FILTER (WHERE status = 'DISPATCHED') AS on_the_way,
-                           count(*) FILTER (WHERE status = 'DRAFT' AND review_status IS NULL) AS drafts
-                    FROM sales.orders WHERE customer_id = :c AND created_by = :u
+                    SELECT count(*) FILTER (WHERE status = 'WAITING') AS waiting,
+                           count(*) FILTER (WHERE status = 'APPROVED') AS approved,
+                           count(*) FILTER (WHERE status = 'DECLINED' AND decided_at >= now() - interval '7 days') AS declined
+                    FROM sales.retailer_orders WHERE customer_id = :c AND retailer_id = :u
                     """).param("c", c).param("u", access.user().id()).query().singleRow());
             return out;
         }
         out.put("retailer", false);
-        out.put("approvals", jdbc.sql("""
-                SELECT count(*) FROM sales.orders WHERE customer_id = :c AND review_status = 'PENDING' AND status IN ('DRAFT','RETURNED')
-                """).param("c", c).query(Long.class).single());
+        // Retailers' orders from the distributor's own stock: waiting for them, and approved but not yet handed over.
+        Map<String, Object> retail = jdbc.sql("""
+                SELECT count(*) FILTER (WHERE status = 'WAITING') AS waiting, count(*) FILTER (WHERE status = 'APPROVED') AS approved
+                FROM sales.retailer_orders WHERE customer_id = :c
+                """).param("c", c).query().singleRow();
+        out.put("approvals", retail.get("waiting"));
+        out.put("toHandOver", retail.get("approved"));
+        out.put("stockLow", "OWNER".equals(access.portalAccess()) ? distributorStock.lowCount(c) : 0L);
         Position p = credit.position(c);
         out.put("position", p);
         out.put("access", access.portalAccess());

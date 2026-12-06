@@ -91,13 +91,19 @@ class SalesFlowIntegrationTest {
 
     @Test
     @org.springframework.security.test.context.support.WithMockUser(authorities="PERM_PORTAL_SELF")
-    void teamBuyersOrderForTheirDistributorAndOwnersSeeAndActOnTheirDrafts() {
+    void retailersNeverPlaceGoldenCementOrdersAndOwnersStillSeeTheirEarlierOnes() {
         CustomerView c=distributor("ACCOUNT"), other=distributor("ACCOUNT");
         CurrentUser owner=portalUser(c), buyer=portalUser(c), outsider=portalUser(other), viewer=portalUser(c);
         for(var person:List.of(buyer,viewer)) jdbc.sql("INSERT INTO sales.distributor_users(user_id,customer_id,name,email,access,invited_by) VALUES(:u,:c,:name,:email,:a,:by)")
                 .param("u",person.id()).param("c",c.id()).param("name",person.displayName()).param("email",person.id()+"@test.invalid")
                 .param("a",person.id().equals(buyer.id())?"BUYER":"VIEWER").param("by",owner.id()).update();
-        var draft=as(buyer,()->orders.create(order(c,600,false)));
+        // Retailers buy from the distributor's stock: placing a Golden Cement order is never theirs to do.
+        assertRule(()->as(buyer,()->orders.create(order(c,600,false))),"RETAILERS_ORDER_FROM_STOCK");
+        // One they placed before that still shows in the team's orders.
+        var before=as(owner,()->orders.create(order(c,600,false)));
+        jdbc.sql("UPDATE sales.orders SET created_by=:u, created_name=:n WHERE id=:id").param("u",buyer.id()).param("n",buyer.displayName())
+                .param("id",before.id()).update();
+        var draft=orders.get(before.id());
         assertThat(draft.customerId()).isEqualTo(c.id());
         assertThat(draft.createdBy()).isEqualTo(buyer.id());
         assertThat(((Number)((Map<?,?>)as(buyer,teamOrders::dashboard).get("mine")).get("total")).intValue()).isEqualTo(1);
@@ -356,6 +362,10 @@ class SalesFlowIntegrationTest {
         as(portal, () -> distributors.addClaimPhoto(claim.id(), "evidence.png", "image/png", evidence));
         assertThat(as(portal, () -> distributors.claimPhotos(claim.id()))).hasSize(1);
         assertThat(as(portal, () -> distributors.claims(null))).anyMatch(k -> k.id().equals(claim.id()) && k.status().equals("OPEN"));
+        // What the trucks carried went into the distributor's own store at receipt, less the broken bag they claimed.
+        assertThat(jdbc.sql("SELECT kind || ' ' || trim_scale(quantity) || ' ' || coalesce(ref, '') FROM sales.stock_moves WHERE order_id = :o ORDER BY seq")
+                .param("o", o.id()).query(String.class).list())
+                .containsExactly("RECEIVED 1200 " + o.orderNo(), "CLAIM -1 " + claim.claimNo());
         assertThat(as(portal, () -> reads.detail(o.id())).events()).extracting(Sales.EventView::kind)
                 .contains("CREATED", "SUBMITTED", "APPROVED", "CONFIRMED", "LOADING_STARTED", "WEIGHED_IN", "TRUCK_HELD", "TRUCK_RELEASED", "DISPATCHED", "DELIVERED");
         // Both trucks were weighed: billing keeps each one's net weight for the invoice.
@@ -715,15 +725,12 @@ class SalesFlowIntegrationTest {
         clearForLoading(portal,order,reg);
         var slip=loading.forOrder(order.id()).getFirst();
 
-        // The weighbridge sees the payment on the slip: verified, receipted and enough for the load.
+        // The weighbridge sees only that sales cleared the load: the payment's figures stay with sales and finance.
         var gate=(com.pms.finance.sales.LoadingApi.GateCheck)weighbridge.lookupSlip(slip.slipNo()).get("gate");
         assertThat(gate.mayEnter()).isTrue();
-        assertThat(gate.payment().status()).isEqualTo("PAID");
-        assertThat(gate.payment().cleared()).isTrue();
-        assertThat(gate.payment().verified()).isEqualByComparingTo("54000");
-        assertThat(gate.payment().shortfall()).isEqualByComparingTo("0");
-        assertThat(gate.payment().truckValue()).isEqualByComparingTo(order.total());
-        assertThat(gate.payment().receipts()).singleElement().satisfies(r->assertThat(r.receiptNo()).isEqualTo(found.get("receipt_no")));
+        assertThat(gate.cleared()).isTrue();
+        assertThat(gate.problems()).isEmpty();
+        assertThat(loading.gate(slip.slipNo()).payment().receipts()).singleElement().satisfies(r->assertThat(r.receiptNo()).isEqualTo(found.get("receipt_no")));
 
         // Weighed in empty, then out full: nobody marks it loaded, the weigh-out does, then dispatches and bills it.
         String no="TST"+java.util.concurrent.ThreadLocalRandom.current().nextLong(1_000_000_000L,9_999_999_999L);
@@ -738,6 +745,8 @@ class SalesFlowIntegrationTest {
         assertThat(gone.loadedAt()).isNotNull();
         assertThat(gone.bagsLoaded()).isEqualByComparingTo("600");
         assertThat(jdbc.sql("SELECT count(*) FROM billing.billable_items WHERE source_module='sales' AND source_ref=:s").param("s",slip.slipNo()).query(Long.class).single()).isEqualTo(1);
+        // Scanned again, the slip says when the truck left the way people say it.
+        assertThat(loading.gate(slip.slipNo()).problems()).anyMatch(p->p.matches("This slip was already used: the truck left today at \\d\\d:\\d\\d\\."));
 
         // The distributor sees the truck weighed and gone, on the weighbridge's ticket, and confirms receipt.
         var seen=as(portal,()->reads.detail(order.id()));
@@ -768,11 +777,12 @@ class SalesFlowIntegrationTest {
 
         var gate=(com.pms.finance.sales.LoadingApi.GateCheck)weighbridge.lookupSlip(slip.slipNo()).get("gate");
         assertThat(gate.mayEnter()).isFalse();
-        assertThat(gate.payment().status()).isEqualTo("NOT_PAID");
-        assertThat(gate.payment().cleared()).isFalse();
-        assertThat(gate.payment().shortfall()).isPositive();
-        assertThat(gate.payment().message()).startsWith("Cleared payment is GH₵").contains("short of");
-        assertThat(gate.problems()).contains(gate.payment().message());
+        assertThat(gate.cleared()).isFalse();
+        assertThat(gate.problems()).contains("Sales hasn't cleared this load: the payment isn't confirmed yet. Send the driver to the sales office.")
+                .noneMatch(p->p.contains("GH₵"));
+        // Sales and finance still see the figures.
+        assertThat(loading.gate(slip.slipNo()).payment().shortfall()).isPositive();
+        assertThat(loading.gate(slip.slipNo()).payment().message()).startsWith("Cleared payment is GH₵").contains("short of");
 
         // Manual entry refuses the truck, saying it is the payment.
         assertRule(()->as(OPERATOR,()->weighbridge.manual(new com.pms.finance.weighbridge.internal.Tickets.ManualEntry(reg,"DISPATCH",new BigDecimal("45000"),
@@ -781,7 +791,7 @@ class SalesFlowIntegrationTest {
         // The scale's own ticket is recorded but does not load it.
         var t=as(SCALE_SOFTWARE,()->weighbridge.ingest(scaleTicket("TST"+java.util.concurrent.ThreadLocalRandom.current().nextLong(1_000_000_000L,9_999_999_999L),reg,null,"15000")));
         assertThat(t.outcome()).isEqualTo("NOT_CLEARED");
-        assertThat(t.outcomeNote()).contains("Cleared payment");
+        assertThat(t.outcomeNote()).contains("the payment isn't confirmed yet").doesNotContain("GH₵");
         assertThat(loading.get(slip.id()).status()).isEqualTo("ISSUED");
     }
 

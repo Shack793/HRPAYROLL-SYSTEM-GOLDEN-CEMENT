@@ -6,7 +6,7 @@ import Link from "next/link";
 import * as React from "react";
 import { OrderBadge } from "@/components/sales/bits";
 import { useApi } from "@/lib/api";
-import type { OrderStatus } from "@/lib/sales";
+import { statusOf, type RetailerStatus } from "@/lib/stock";
 import { useTeamActions } from "./actions";
 import { Avatar, Chips, LimitMeter, PersonMenu, Presence } from "./members";
 import { ACCESS, changeable, firstName, limitLabel, trimNumber, type Access, type Detail, type Team } from "./model";
@@ -70,12 +70,12 @@ export function MemberSheet({ team, id, onClose }: { team: Team; id: string | nu
                 <div className="flex items-start gap-2.5 rounded-xl border border-border p-3">
                   <CheckCheck className="mt-0.5 size-4 shrink-0 text-accent" />
                   <div className="min-w-0"><p className="text-[13px] font-semibold text-fg">You approve each order</p>
-                    <p className="text-[12px] text-muted">Golden Cement sees it only once you approve.</p></div>
+                    <p className="text-[12px] text-muted">The bags come from your store.</p></div>
                 </div>
                 <div className="flex items-start gap-2.5 rounded-xl border border-border p-3">
                   <Gauge className="mt-0.5 size-4 shrink-0 text-faint" />
                   <div className="min-w-0 flex-1"><p className="text-[13px] font-semibold text-fg">{limitLabel(p, (v) => compactMoney(v)) ?? "No monthly limit"}</p>
-                    {p.monthly_limit != null ? <LimitMeter p={p} className="mt-1.5" /> : <p className="text-[12px] text-muted">They can order any amount.</p>}</div>
+                    {p.monthly_limit != null ? <LimitMeter p={p} className="mt-1.5" /> : <p className="text-[12px] text-muted">They can order up to your free stock.</p>}</div>
                 </div>
               </div>
             </section>
@@ -93,15 +93,15 @@ export function MemberSheet({ team, id, onClose }: { team: Team; id: string | nu
           <section>
             <div className="mb-2 flex items-center justify-between">
               <h3 className="text-[13px] font-semibold text-ink">Their orders</h3>
-              {p.orders_total || p.pending ? <Link href={`/portal/team/orders?creator=${p.user_id}`} className="text-[12.5px] font-semibold text-accent hover:underline">All their orders →</Link> : null}
+              {p.orders_total || p.pending ? <Link href={`/portal/retailer-orders?mode=list&retailer=${p.user_id}`} className="text-[12.5px] font-semibold text-accent hover:underline">All their orders →</Link> : null}
             </div>
             {!detail.data ? <Skeleton className="h-24" /> : !detail.data.orders.length ? <Empty text={`${firstName(p.name)} hasn't placed an order yet.`} /> : (
               <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border">
                 {detail.data.orders.map((o) => (
                   <li key={o.id}>
-                    <Link href={`/portal/orders/${o.id}`} className="flex items-center gap-3 px-3 py-2.5 text-[13px] hover:bg-surface-2">
+                    <Link href={`/portal/retailer-orders/${o.id}`} className="flex items-center gap-3 px-3 py-2.5 text-[13px] hover:bg-surface-2">
                       <span className="font-mono text-[12.5px] text-fg">{o.order_no}</span>
-                      <OrderBadge status={o.status as OrderStatus} review={o.review_status} portal />
+                      <Badge tone={statusOf(o.status as RetailerStatus, o.handover, true).tone}>{statusOf(o.status as RetailerStatus, o.handover, true).label}</Badge>
                       <span className="ml-auto text-[12.5px] tabular text-muted">{trimNumber(o.tonnes)} t</span>
                       <span className="font-medium tabular text-fg">{money(o.total)}</span>
                       <span className="hidden w-20 text-right text-[12px] text-faint sm:block">{relative(o.created_at)}</span>

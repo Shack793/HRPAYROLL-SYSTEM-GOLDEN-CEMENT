@@ -55,9 +55,12 @@ public class DistributorService {
     private final FinanceClock clock;
     private final SalesNotices notices;
     private final OrderPaymentVerification paymentVerification;
+    private final DistributorStock stock;
 
     public DistributorService(JdbcClient jdbc, SalesAccess access, OrderService orders, CustomersApi customers, CreditControlApi credit,
-                              StaffApi staff, NumberSeries numbers, AuditService audit, FinanceClock clock, SalesNotices notices, OrderPaymentVerification paymentVerification) {
+                              StaffApi staff, NumberSeries numbers, AuditService audit, FinanceClock clock, SalesNotices notices,
+                              OrderPaymentVerification paymentVerification, DistributorStock stock) {
+        this.stock = stock;
         this.jdbc = jdbc;
         this.access = access;
         this.orders = orders;
@@ -481,6 +484,7 @@ public class DistributorService {
         orders.event(orderId, "CLAIM_RAISED", o.status(), o.status(), no + ": " + in.description().trim(), Map.of("claim", no, "kind", kind));
         audit.record("sales.claim_raised", "claim", id, null, Map.of("claimNo", no, "order", o.orderNo(), "kind", kind));
         notices.claimRaised(o, no, kind, in.description().trim());
+        stock.settleClaims(orderId); // short or broken bags on a received order come off the distributor's store
         return claim(id);
     }
 

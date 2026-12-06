@@ -2,7 +2,7 @@
 
 import { Badge, Button, cn, dateTime, Dialog, Field, Input, NativeSelect, relative, Sheet, Skeleton, time, toast, toNumber } from "@pms/ui";
 import {
-  ArrowDownToLine, ArrowUpFromLine, Ban, Camera, Check, ChevronLeft, ChevronRight, ClipboardCheck, Copy, ExternalLink, FileText, Link2, PackageCheck,
+  ArrowDownToLine, ArrowUpFromLine, Ban, Camera, Check, ChevronLeft, ChevronRight, CircleCheck, ClipboardCheck, Copy, ExternalLink, FileText, Link2, PackageCheck,
   PencilLine, Phone, Printer, Radio, Receipt, Scale, ShieldCheck, Sparkles, Truck, TriangleAlert, Undo2, X,
 } from "lucide-react";
 import Link from "next/link";
@@ -14,7 +14,6 @@ import { canAccessPage } from "@/lib/access";
 import { api, url, useAction, useApi } from "@/lib/api";
 import { useCan, useMe } from "@/lib/me";
 import { type Item, kg, OPERATION, OPS, OUTCOME, REVIEW, type SlipLookup, type Supplier, type Ticket, type TicketDetail, type TicketHistory, tonnesOf } from "@/lib/operations";
-import { PaymentCard } from "@/components/operations/payment-card";
 import { WaybillDialog } from "@/components/operations/waybill-dialog";
 
 const invalidate = ["/api/v1/operations"];
@@ -215,7 +214,7 @@ export function TicketSheet({ id, onClose, siblings, onNavigate }: {
 
           <Journey t={t} />
           <ScaleCard t={t} flash={flash} />
-          {t.operation === "DISPATCH" && t.slipNo && !t.voidedAt && (t.outcome === "NOT_CLEARED" || t.outcome === "WEIGHED_IN") ? <SlipMoney slipNo={t.slipNo} /> : null}
+          {t.operation === "DISPATCH" && t.slipNo && !t.voidedAt && (t.outcome === "NOT_CLEARED" || t.outcome === "WEIGHED_IN") ? <SlipClearance slipNo={t.slipNo} /> : null}
           <Details t={t} />
           {manual ? <ManualPanel t={t} detail={detail.data!} onPhoto={() => setPhoto(true)} onOpen={go} /> : null}
           <History items={detail.data!.history} />
@@ -432,11 +431,21 @@ function Gauge({ net, expected, against }: { net: number; expected: number; agai
 
 /* ------------------------------------------------------------------ what it was for */
 
-/** The money behind the truck's slip, for a truck waiting at the weighbridge or refused there. */
-function SlipMoney({ slipNo }: { slipNo: string }) {
+/** Whether sales has cleared the truck's load, for a truck waiting at the weighbridge or refused there. No money: only yes or no, and why. */
+function SlipClearance({ slipNo }: { slipNo: string }) {
   const q = useApi<SlipLookup>(`${OPS}/weighbridge/slip`, { ref: slipNo }, { refetchInterval: 15_000 });
-  const p = q.data?.gate.payment;
-  return p ? <PaymentCard payment={p} /> : null;
+  const g = q.data?.gate;
+  if (!g) return null;
+  return g.mayEnter ? (
+    <p className="flex items-center gap-2 rounded-xl border border-good/30 bg-good-soft px-3 py-2.5 text-[13px] font-medium text-good">
+      <CircleCheck className="size-4 shrink-0" />Cleared to load. Sales has released this truck.
+    </p>
+  ) : (
+    <div className="flex items-start gap-2 rounded-xl border border-bad/30 bg-bad-soft px-3 py-2.5 text-[13px] text-bad">
+      <Ban className="mt-0.5 size-4 shrink-0" />
+      <div><p className="font-semibold">Don&apos;t load</p>{g.problems.map((p) => <p key={p}>{p}</p>)}</div>
+    </div>
+  );
 }
 
 function Details({ t }: { t: Ticket }) {

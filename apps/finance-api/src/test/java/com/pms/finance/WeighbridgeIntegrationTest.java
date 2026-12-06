@@ -128,7 +128,7 @@ class WeighbridgeIntegrationTest {
         assertThat(tickets.searchSlips(slip.slipNo().substring(slip.slipNo().length() - 6))).anySatisfy(m -> {
             assertThat(m.slip().slipNo()).isEqualTo(slip.slipNo());
             assertThat(m.ready()).isTrue();
-            assertThat(m.payment()).isEqualTo("ON_CREDIT");
+            assertThat(m.cleared()).isTrue();
         });
         assertThat(tickets.searchSlips(reg.replaceAll("[\\s-]", "").toLowerCase())).first().satisfies(m -> assertThat(m.slip().slipNo()).isEqualTo(slip.slipNo()));
         assertThat(tickets.searchSlips(null)).isNotNull();

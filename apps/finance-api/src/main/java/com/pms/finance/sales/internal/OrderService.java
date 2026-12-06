@@ -90,13 +90,13 @@ public class OrderService {
     private final Json json;
     private final org.springframework.beans.factory.ObjectProvider<SalesDocuments> documents;
     private final com.pms.finance.receivables.ReceivablesApi receipts;
-    private final RetailerRules retailers;
     private final StockPosition stock;
+    private final DistributorStock distributorStock;
 
     public OrderService(JdbcClient jdbc, SalesAccess access, CustomersApi customers, PricingApi pricing, CreditControlApi credit,
                         NumberSeries numbers, AuditService audit, SettingsService settings, FinanceClock clock,
                         ApplicationEventPublisher events, SalesNotices notices, Json json, org.springframework.beans.factory.ObjectProvider<SalesDocuments> documents, com.pms.finance.receivables.ReceivablesApi receipts,OrderTruckPlans truckPlans,
-                        RetailerRules retailers, StockPosition stock) {
+                        StockPosition stock, DistributorStock distributorStock) {
         this.jdbc = jdbc;
         this.access = access;
         this.customers = customers;
@@ -112,8 +112,8 @@ public class OrderService {
         this.documents = documents;
         this.receipts=receipts;
         this.truckPlans=truckPlans;
-        this.retailers = retailers;
         this.stock = stock;
+        this.distributorStock = distributorStock;
     }
 
     /* ================================================================ reading */
@@ -174,6 +174,7 @@ public class OrderService {
         String channel;
         if (access.isPortal()) {
             access.requirePortal(SalesAccess.ORDERING, "place orders");
+            requireNotRetailer();
             customerId = access.portalCustomer();
             channel = "PORTAL";
         } else {
@@ -207,11 +208,9 @@ public class OrderService {
     public OrderView update(UUID id, OrderInput in) {
         OrderView o = lock(id);
         guardEditor(o);
+        requireNotRetailer();
         if (!EDITABLE.contains(o.status())) {
             throw new BusinessRuleException("NOT_EDITABLE", "This order can't be changed now: it is " + label(o.status()) + ".");
-        }
-        if (access.isRetailer() && !Set.of("DRAFT", "RETURNED").contains(o.status())) {
-            throw new BusinessRuleException("NOT_EDITABLE", o.customerName() + " has already approved this order, so ask them to change it.");
         }
         if ("CONFIRMED".equals(o.status()) && slipsBeyond(id, "ISSUED") > 0) {
             throw new BusinessRuleException("LOADING_STARTED", "A truck for this order is already at the plant, so it can't be changed.");
@@ -248,6 +247,7 @@ public class OrderService {
     public OrderView submit(UUID id) {
         OrderView o = lock(id);
         guardEditor(o);
+        requireNotRetailer();
         if (!Set.of("DRAFT", "RETURNED").contains(o.status())) {
             throw new BusinessRuleException("NOT_A_DRAFT", "Only a draft or returned order can be sent for approval.");
         }
@@ -259,60 +259,15 @@ public class OrderService {
             throw new BusinessRuleException("DATE_PASSED", "The " + (Objects.equals(o.collection(), "DELIVERY") ? "delivery" : "pickup")
                     + " date has passed. Choose a new date.");
         }
-        if (access.isRetailer()) {
-            // Always to the distributor first: Golden Cement sees it only once they approve it.
-            retailers.requireWithinLimit(o, retailers.rules());
-            return sendForReview(o);
-        }
         return resubmit(o, null);
     }
 
-    /** A retailer's order goes to their distributor first; it stays a draft until the distributor approves it. */
-    private OrderView sendForReview(OrderView o) {
-        if ("PENDING".equals(o.reviewStatus())) {
-            return o;
+    /** Retailers buy from their distributor's stock: they never place, change or send a Golden Cement order. */
+    private void requireNotRetailer() {
+        if (access.isRetailer()) {
+            throw new BusinessRuleException("RETAILERS_ORDER_FROM_STOCK",
+                    "You order from your distributor's stock, not from Golden Cement. Use Order cement.");
         }
-        jdbc.sql("""
-                UPDATE sales.orders SET review_status = 'PENDING', review_requested_at = now(), reviewed_by = NULL, reviewed_name = NULL,
-                    reviewed_at = NULL, review_note = NULL, updated_at = now() WHERE id = :id
-                """).param("id", o.id()).update();
-        event(o.id(), "SENT_FOR_REVIEW", o.status(), o.status(), "Sent to " + o.customerName() + " for approval", Map.of());
-        audit.record("order.sent_for_review", "order", o.id(), null, Map.of("orderNo", o.orderNo(), "by", access.user().label()));
-        return get(o.id());
-    }
-
-    /** The distributor approves a retailer's order: it goes to Golden Cement as the distributor's order. */
-    OrderView approveReview(UUID id) {
-        OrderView o = lock(id);
-        if (!o.customerId().equals(access.portalCustomer()) || !"PENDING".equals(o.reviewStatus())
-                || !Set.of("DRAFT", "RETURNED").contains(o.status())) {
-            throw new BusinessRuleException("NOT_WAITING", "This order isn't waiting for your approval.");
-        }
-        CurrentUser u = access.user();
-        jdbc.sql("""
-                UPDATE sales.orders SET review_status = 'APPROVED', reviewed_by = :by, reviewed_name = :name, reviewed_at = now(), review_note = NULL
-                WHERE id = :id
-                """).param("by", u.id()).param("name", u.label()).param("id", id).update();
-        event(id, "REVIEW_APPROVED", o.status(), o.status(), "Approved by " + u.label(), Map.of());
-        audit.record("order.review_approved", "order", id, Map.of("review", "PENDING"), Map.of("review", "APPROVED", "orderNo", o.orderNo()));
-        return submit(id);
-    }
-
-    /** The distributor declines a retailer's order: it goes back to the retailer as a draft, with the reason. */
-    OrderView declineReview(UUID id, String note) {
-        OrderView o = lock(id);
-        if (!o.customerId().equals(access.portalCustomer()) || !"PENDING".equals(o.reviewStatus())) {
-            throw new BusinessRuleException("NOT_WAITING", "This order isn't waiting for your approval.");
-        }
-        requireNote(note, "Tell the retailer why, so they can change it.");
-        CurrentUser u = access.user();
-        jdbc.sql("""
-                UPDATE sales.orders SET review_status = 'DECLINED', reviewed_by = :by, reviewed_name = :name, reviewed_at = now(), review_note = :note,
-                    updated_at = now() WHERE id = :id
-                """).param("by", u.id()).param("name", u.label()).param("note", note.trim()).param("id", id).update();
-        event(id, "REVIEW_DECLINED", o.status(), o.status(), note.trim(), Map.of());
-        audit.record("order.review_declined", "order", id, Map.of("review", "PENDING"), Map.of("review", "DECLINED", "orderNo", o.orderNo(), "note", note.trim()));
-        return get(id);
     }
 
     /** Fixes prices for the hold period and puts the order in the sales manager's queue. */
@@ -765,7 +720,10 @@ public class OrderService {
         jdbc.sql("UPDATE sales.loading_slips SET received_at = coalesce(received_at, now()) WHERE order_id = :id AND status = 'DISPATCHED'")
                 .param("id", o.id()).update();
         jdbc.sql("UPDATE sales.orders SET delivered_at = now() WHERE id = :id").param("id", o.id()).update();
-        return move(get(o.id()), "DELIVERED", "DELIVERED", note, Map.of());
+        OrderView done = move(get(o.id()), "DELIVERED", "DELIVERED", note, Map.of());
+        // What the trucks carried goes into the distributor's own store.
+        distributorStock.received(done);
+        return done;
     }
 
     /* ================================================================ loading */
