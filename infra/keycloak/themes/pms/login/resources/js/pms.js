@@ -74,6 +74,34 @@
   }
 
   /* ---------------------------------------------------------------- new password: rules as you type */
+  /** The passwords Keycloak blocks, built from pms-common.js exactly as scripts/build-password-blocklist.py builds them. */
+  function commonPasswords() {
+    const c = window.PMS_COMMON;
+    if (!c) return null;
+    const out = new Set(c.runs);
+    const fits = (s) => s.length >= c.min && s.length <= c.max;
+    for (const w of c.words) {
+      for (const y of c.years) {
+        for (const j of c.joins) {
+          for (const t of c.tails) {
+            const a = w + j + y + t;
+            if (fits(a)) out.add(a.toLowerCase());
+            if (j === "") {
+              const b = y + w + t;
+              if (fits(b)) out.add(b.toLowerCase());
+            }
+          }
+        }
+      }
+      for (const t of c.suffixes) {
+        const a = w + t;
+        if (fits(a)) out.add(a.toLowerCase());
+      }
+    }
+    for (const a of c.allowed) out.delete(a);
+    return out;
+  }
+
   function passwordRules() {
     const form = $("form[data-pms-policy]");
     if (!form) return;
@@ -82,26 +110,38 @@
     const pw = $("#password-new"), again = $("#password-confirm");
     const match = $("[data-pms-match]"), meter = $("[data-pms-meter]");
     const count = (re, v) => (v.match(re) || []).length;
+    // The blocked list, rebuilt once from the same recipe as Keycloak's (pms-common.js), on first use.
+    let common;
+    const isCommon = (v) => {
+      if (common === undefined) common = commonPasswords();
+      return !!common && common.has(v.toLowerCase());
+    };
     const rules = {
       length: (v) => v.length >= num(d.length),
-      max: (v) => num(d.maxLength) < 0 || v.length <= num(d.maxLength),
       upper: (v) => count(/\p{Lu}/gu, v) >= num(d.upper),
       lower: (v) => count(/\p{Ll}/gu, v) >= num(d.lower),
       digits: (v) => count(/\p{Nd}/gu, v) >= num(d.digits),
       special: (v) => count(/[^\p{L}\p{Nd}]/gu, v) >= num(d.special),
       username: (v) => v.length > 0 && !(d.username && v.toLowerCase().includes(d.username.toLowerCase())),
+      common: (v) => !isCommon(v),
     };
     const items = $$("[data-rule]", form);
+    const tooLong = $("[data-pms-too-long]", form);
     const check = () => {
       const v = pw.value;
       let met = 0;
+      // "Not a common password" is judged once the other rules are met: a half-typed password isn't worth judging.
+      const others = items.filter((li) => li.dataset.rule !== "common").every((li) => v.length > 0 && rules[li.dataset.rule](v));
       for (const li of items) {
-        const ok = v.length > 0 && rules[li.dataset.rule](v);
-        li.classList.toggle("is-met", ok && li.dataset.rule !== "max");
-        if (li.dataset.rule === "max") li.classList.toggle("is-over", !ok);
+        const rule = li.dataset.rule;
+        const ok = v.length > 0 && (rule === "common" ? others && rules.common(v) : rules[rule](v));
+        li.classList.toggle("is-met", ok);
+        li.classList.toggle("is-over", rule === "common" && others && !ok);
         if (ok) met++;
       }
-      const share = items.length ? met / items.length : 0;
+      const over = num(d.maxLength) > 0 && v.length > num(d.maxLength);
+      if (tooLong) tooLong.hidden = !over;
+      const share = items.length ? (over ? Math.min(met, items.length - 1) : met) / items.length : 0;
       meter.style.width = `${Math.round(share * 100)}%`;
       meter.style.backgroundColor = share === 1 ? "var(--accent)" : share >= 0.6 ? "var(--warn)" : "var(--bad)";
       if (again.value) {

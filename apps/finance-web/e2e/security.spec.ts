@@ -171,13 +171,19 @@ test("choosing a new password shows the rules as they are met", async ({ page, b
     const rules = them.getByRole("list", { name: "Password rules" });
     await them.locator("#password-new").fill("short");
     await expect(rules.locator("li.is-met")).toHaveCount(1); // a lower-case letter
-    // A commonly guessed password meets every visible rule but Keycloak's blocked list refuses it.
+    await expect(rules.getByText(/No more than/)).toHaveCount(0); // the maximum only shows once a password goes over it
+    await them.locator("#password-new").fill("x".repeat(70));
+    await expect(them.getByText("That's more than 64 characters.", { exact: false })).toBeVisible();
+    // A commonly guessed password meets every other rule: the list says so as you type, and Keycloak refuses it in plain words.
     await them.locator("#password-new").fill("Welcome@2026!");
+    await expect(them.getByText("That's more than 64 characters.", { exact: false })).toBeHidden();
+    await expect(rules.locator("li.is-over")).toHaveText("Not a common password");
     await them.locator("#password-confirm").fill("Welcome@2026!");
     await expect(them.getByText("Passwords match.")).toBeVisible();
     await them.locator("#kc-submit").click();
-    await expect(them.getByRole("alert")).toBeVisible();
+    await expect(them.getByRole("alert")).toContainText("too common");
     await them.locator("#password-new").fill("Kente#Weave2026");
+    await expect(rules.locator("li:not(.is-met)")).toHaveCount(0);
     await them.locator("#password-confirm").fill("Kente#Weave2026");
     await them.locator("#kc-submit").click();
     await them.waitForURL((u) => u.origin === "http://localhost:3000");
