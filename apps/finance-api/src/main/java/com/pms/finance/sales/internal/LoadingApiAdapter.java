@@ -50,7 +50,7 @@ class LoadingApiAdapter implements LoadingApi {
         if (ref == null || ref.isBlank()) {
             return Optional.empty();
         }
-        return jdbc.sql(SELECT + " WHERE l.slip_no = :r OR l.token = :r").param("r", ref.strip()).query(Slip.class).optional();
+        return jdbc.sql(SELECT + " WHERE l.slip_no = :r OR l.token = :r").param("r", LoadingApi.reference(ref)).query(Slip.class).optional();
     }
 
     @Override

@@ -83,7 +83,7 @@ public class LoadingService {
     /** By slip number (LS-2026-000123) or the token in its QR code. */
     @Transactional(readOnly = true)
     public SlipView find(String ref) {
-        return jdbc.sql(SLIP_SELECT + " WHERE l.slip_no = :r OR l.token = :r").param("r", ref.trim()).query(SlipView.class).optional()
+        return jdbc.sql(SLIP_SELECT + " WHERE l.slip_no = :r OR l.token = :r").param("r", com.pms.finance.sales.LoadingApi.reference(ref)).query(SlipView.class).optional()
                 .orElseThrow(() -> new NotFoundException("Loading slip " + ref));
     }
 
@@ -100,6 +100,9 @@ public class LoadingService {
         List<String> problems = new ArrayList<>();
         if (o.pickupDeadline() != null && !o.pickupDeadline().isAfter(clock.now()) && "ISSUED".equals(s.status())) {
             problems.add("The 48-hour collection time ran out " + when(o.pickupDeadline()) + ". Send the driver to the sales office.");
+        }
+        if ("HELD".equals(s.status())) {
+            problems.add("This truck is held at the weighbridge. The sales manager must resolve the hold.");
         }
         if ("CANCELLED".equals(s.status())) {
             problems.add("This slip was cancelled.");

@@ -199,6 +199,9 @@ public class Tickets {
         BigDecimal gross = optionalWeight(in.gross());
         BigDecimal tare = optionalWeight(in.tare());
         String status = scaleStatus(in.status());
+        String vehicle=jdbc.sql("SELECT vehicle_reg FROM weighbridge.tickets WHERE ticket_no=:no").param("no",no).query(String.class).optional()
+            .orElseGet(()->registration(in.vehicleReg()));
+        Gate.lockVehicle(jdbc,vehicle);
         Optional<UUID> existing = jdbc.sql("SELECT id FROM weighbridge.tickets WHERE ticket_no = :no FOR UPDATE").param("no", no)
                 .query(UUID.class).optional();
         if (existing.isPresent()) {
@@ -275,6 +278,7 @@ public class Tickets {
             }
         }
         String reg = registration(in.vehicleReg());
+        Gate.lockVehicle(jdbc,reg);
         String operation = operation(in.operation());
         BigDecimal gross = weight(in.grossKg(), "gross");
         BigDecimal tare = weight(in.tareKg(), "tare");

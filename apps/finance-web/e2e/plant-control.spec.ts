@@ -13,7 +13,7 @@ test('gate staff can search and inspect a held truck without being offered an ex
     id: '77777777-7777-4777-8777-777777777777', passNo: 'GP-BROWSER-1', purpose: 'SUPPLIER_DELIVERY',
     vehicleReg: 'GR 2244-24', party: 'Test Limestone', driverName: 'Kofi', status: 'ON_SITE',
     enteredAt: new Date().toISOString(), enteredName: 'Gate team', minutesOnSite: 220,
-    ticketNo: 'TSP-BROWSER-1', ticketStatus: 'ONE_WEIGHT', slipStatus: null,
+    ticketNo: 'TSP-BROWSER-1', ticketStatus: 'ONE_WEIGHT', slipStatus: null, mayExit: false, exitReason: 'Weighed once: weigh again first', documentRequired: false,
   };
   await page.route('**/api/bff/api/v1/operations/gate/on-site', r => r.fulfill({ json: [pass] }));
   await page.route('**/api/bff/api/v1/operations/gate/passes?*', r => r.fulfill({ json: [pass] }));

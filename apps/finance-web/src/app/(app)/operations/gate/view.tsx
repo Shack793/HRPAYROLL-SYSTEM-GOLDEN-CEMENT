@@ -10,7 +10,7 @@ import { OperationsHero, OperationsMetric, OperationsNav, OperationsError, Refre
 import { today } from "@/components/toolbar";
 import { api, useAction, useApi } from "@/lib/api";
 import { useCan } from "@/lib/me";
-import { GATE_PURPOSE, type GatePass, type GateSlipCheck, OPS, type Outcome, qty } from "@/lib/operations";
+import { GATE_PURPOSE, type GatePass, type GateSlipCheck, type GateExitCheck, OPS, type Outcome, qty } from "@/lib/operations";
 
 const invalidate = ["/api/v1/operations"];
 
@@ -25,19 +25,7 @@ function onSiteFor(minutes: number): string {
 /** Whether the truck may leave now, and if not, why not. */
 function exitState(p: GatePass): { ready: boolean; why: string } {
   if (p.status === "LEFT") return { ready: false, why: "Left" };
-  if (p.purpose === "CEMENT_DISPATCH") {
-    if (p.slipStatus === "DISPATCHED") return { ready: true, why: "Dispatched: check the invoice" };
-    if (p.slipStatus === "CANCELLED") return { ready: true, why: "Slip cancelled: leaves empty" };
-    if (p.slipStatus === "HELD") return { ready: false, why: "Held for the sales manager" };
-    if (p.slipStatus === "LOADED") return { ready: false, why: "Loaded: to weigh out" };
-    if (p.slipStatus === "WEIGHED_IN") return { ready: false, why: "At the loading bay" };
-    return { ready: false, why: "To weigh in" };
-  }
-  if (p.purpose === "SUPPLIER_DELIVERY" && !p.ticketNo) return { ready: false, why: "Waiting for weigh-in" };
-  if (p.ticketStatus === "SALES_HOLD") return { ready: false, why: "Held for the sales manager" };
-  if (p.ticketStatus === "UNMATCHED") return { ready: false, why: "Ticket to match at the weighbridge" };
-  if (p.ticketStatus === "ONE_WEIGHT") return { ready: false, why: "Weighed once: weigh again first" };
-  return { ready: true, why: p.ticketNo ? "Weighed" : "Not weighed" };
+  return { ready: p.mayExit === true, why: p.exitReason ?? "Waiting for live gate clearance" };
 }
 
 /** The gate: cement trucks in on their loading slip and out with their invoice; every other vehicle in and out. */
@@ -64,7 +52,7 @@ export default function Gate() {
   const here = onSite.data ?? [];
   const cement = here.filter((p) => p.purpose === "CEMENT_DISPATCH").length;
   const ready = here.filter((p) => exitState(p).ready).length;
-  const out = (day.data ?? []).filter((p) => p.status === "LEFT").length;
+  const arrivals = (day.data ?? []).filter(p => p.enteredAt.slice(0, 10) === dayDate).length;
 
   const cols = React.useMemo<ColumnDef<GatePass, unknown>[]>(() => [
     { accessorKey: "vehicleReg", header: "Truck", cell: ({ row: { original: p } }) => (
@@ -81,7 +69,7 @@ export default function Gate() {
       </div>
     ) },
     { accessorKey: "enteredAt", header: "In", cell: ({ row: { original: p } }) => (
-      <div><p className="tabular text-fg">{time(p.enteredAt)}</p><p className="text-[11.5px] text-faint">{p.passNo}</p></div>
+      <div><p className="tabular text-fg">{view === "ON_SITE" ? time(p.enteredAt) : dateTime(p.enteredAt)}</p><p className="text-[11.5px] text-faint">{p.passNo}</p></div>
     ) },
     { accessorKey: "minutesOnSite", header: view === "ON_SITE" ? "On site" : "Out", cell: ({ row: { original: p } }) => p.status === "LEFT"
       ? <div><p className="tabular text-fg">{p.exitedAt ? time(p.exitedAt) : "—"}</p><p className="text-[11.5px] text-faint">{p.exitRef ?? "No document"}</p></div>
@@ -105,7 +93,7 @@ export default function Gate() {
       <div className="ops-metrics">
         <OperationsMetric label="On site now" value={onSite.data ? here.length : "—"} onClick={() => { setView(null); setFocus("ALL"); }} />
         <OperationsMetric label="Ready for exit" value={onSite.data ? ready : "—"} tone="good" onClick={() => { setView(null); setFocus("READY"); }} />
-        <OperationsMetric label="Arrivals" value={day.data ? day.data.length : "—"} onClick={() => { setView("TODAY"); setFocus("ALL"); }} />
+        <OperationsMetric label="Arrivals" value={day.data ? arrivals : "—"} onClick={() => { setView("TODAY"); setFocus("ALL"); }} />
         <OperationsMetric label="Long stays" value={onSite.data ? here.filter(p => p.minutesOnSite > 180).length : "—"} tone={here.some(p => p.minutesOnSite > 180) ? "warn" : "default"} onClick={() => { setView(null); setFocus("DELAYED"); }} />
       </div>
       {onSite.error ? <OperationsError message={onSite.error.message} retry={() => onSite.refetch()} /> : null}
@@ -174,7 +162,7 @@ function SlipScanner({ onLetOut }: { onLetOut: (p: GatePass) => void }) {
       <div className="grid gap-4 p-5 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)] lg:items-start">
         <div className="grid gap-2">
           <label htmlFor="slip-scan" className="flex items-center gap-2 text-[13.5px] font-semibold text-ink"><ScanLine className="size-4 text-accent" />Arrival clearance</label>
-          <Input id="slip-scan" ref={input} autoFocus value={ref} onChange={(e) => setRef(e.target.value)} placeholder="Scan the QR on the slip, or type LS-2026-…"
+          <Input id="slip-scan" ref={input} autoFocus maxLength={512} disabled={admit.isPending} value={ref} onChange={(e) => setRef(e.target.value)} placeholder="Scan the QR on the slip, or type LS-2026-…"
             className="h-11 font-mono text-[14px]" autoComplete="off" spellCheck={false} />
         </div>
         <div aria-live="polite">
@@ -182,7 +170,7 @@ function SlipScanner({ onLetOut }: { onLetOut: (p: GatePass) => void }) {
             <div className="flex h-full min-h-[96px] items-center gap-3 rounded-xl border border-dashed border-border bg-surface-2 px-4 text-[13px] text-muted">
               <Truck className="size-5 text-faint" />Waiting for a loading slip.
             </div>
-          ) : check.isLoading ? <Skeleton className="h-[96px]" /> : check.error ? (
+          ) : checked !== ref.trim() || check.isLoading ? <Skeleton className="h-[96px]" /> : check.error ? (
             <Verdict tone="bad" title={check.error.status === 404 ? `No loading slip ${checked}` : "The slip could not be checked"}
               lines={[check.error.status === 404 ? "Check the number on the driver's slip, or ask sales." : check.error.message]} />
           ) : slip && c ? (
@@ -264,24 +252,26 @@ function LetOut({ pass, onClose }: { pass: GatePass | null; onClose: () => void 
   const [ref, setRef] = React.useState("");
   React.useEffect(() => { if (pass) setRef(""); }, [pass]);
   const cement = pass?.purpose === "CEMENT_DISPATCH";
-  const dispatched = cement && pass?.slipStatus === "DISPATCHED";
+  const exit = useApi<GateExitCheck>(pass ? `${OPS}/gate/passes/${pass.id}/exit-check` : null, undefined, { refetchInterval: 5_000 });
+  const dispatched = exit.data?.documentRequired === true;
   const check = useApi<GateSlipCheck>(pass && cement ? `${OPS}/gate/check` : null, { ref: pass?.slipNo ?? "" });
   const save = useAction(() => api<GatePass>(`${OPS}/gate/passes/${pass!.id}/exit`, { body: { reference: ref.trim() || null } }),
     { success: (p) => `${p.vehicleReg} has left`, invalidate, onSuccess: onClose });
   const slip = check.data?.slip;
-  const ok = !dispatched || ref.trim().length >= 2;
+  const ok = exit.data?.mayExit === true && (!dispatched || ref.trim().length >= 2);
   return (
     <Dialog open={!!pass} onOpenChange={(o) => !o && onClose()} title={pass ? `Let ${pass.vehicleReg} out` : "Let out"}
-      description={dispatched ? "Check the tax invoice the driver carries against the load, then enter its number." : "Record the vehicle leaving."}
+      description={dispatched ? "Check the truck, driver and load against the invoice or issued waybill. Enter its number or scan its QR." : "Record the vehicle leaving."}
       footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" disabled={!ok} loading={save.isPending} onClick={() => save.mutate(undefined)}><LogOut />Let out</Button></>}>
       {pass ? (
         <div className="grid gap-4">
+          {exit.error ? <OperationsError message={exit.error.message} retry={() => exit.refetch()} /> : !exit.data ? <Skeleton className="h-12" /> : !exit.data.mayExit ? <p role="alert" className="rounded-xl bg-warn-soft p-3 text-sm text-warn">{exit.data.reason}</p> : null}
           <Figures rows={cement ? [
             ["Customer", pass.party], ["Slip", pass.slipNo], ["Load", slip ? `${qty(slip.bagsLoaded ?? slip.quantity, slip.uom)} ${slip.product}` : "—"],
-            ["Invoice on record", slip ? slip.invoiceNo ?? "Being issued by billing" : "—"], ["On site", onSiteFor(pass.minutesOnSite)],
+            ["Invoice on record", exit.data?.invoiceNo ?? "Being issued by billing"], ["Issued waybills", exit.data?.waybills.join(", ") || "No waybill printed yet"], ["On site", onSiteFor(pass.minutesOnSite)],
           ] : [["Here for", pass.party ?? GATE_PURPOSE[pass.purpose]], ["Weighbridge", pass.ticketNo ?? "Not weighed"], ["On site", onSiteFor(pass.minutesOnSite)]]} />
-          <Field label={dispatched ? "Tax invoice or waybill number" : "Document (optional)"} hint={dispatched ? "As printed on the driver's copy." : undefined}>
-            <Input autoFocus value={ref} onChange={(e) => setRef(e.target.value)} maxLength={120} className="font-mono" />
+          <Field label={dispatched ? "Invoice or issued waybill number / QR" : "Document (optional)"} hint={dispatched ? "As printed on the driver's copy." : undefined}>
+            <Input autoFocus value={ref} onChange={(e) => setRef(e.target.value)} maxLength={512} className="font-mono" />
           </Field>
         </div>
       ) : null}

@@ -5608,8 +5608,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Trucks that came in on a day */
+        /** Vehicles that arrived or departed on a day */
         get: operations["passes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/gate/passes/{id}/exit-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** May this vehicle leave now? The same rule the exit applies, with the invoice or waybills a dispatched truck must show */
+        get: operations["exitCheck"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7834,6 +7851,9 @@ export interface components {
             slipStatus?: string;
             /** Format: int32 */
             minutesOnSite?: number;
+            mayExit?: boolean;
+            exitReason?: string;
+            documentRequired?: boolean;
         };
         OtherEntry: {
             purpose?: string;
@@ -8969,6 +8989,14 @@ export interface components {
             size?: number;
             /** Format: int64 */
             total?: number;
+        };
+        ExitCheck: {
+            mayExit?: boolean;
+            code?: string;
+            reason?: string;
+            documentRequired?: boolean;
+            invoiceNo?: string;
+            waybills?: string[];
         };
         Expiring: {
             kind?: string;
@@ -19273,6 +19301,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PassView"][];
+                };
+            };
+        };
+    };
+    exitCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExitCheck"];
                 };
             };
         };

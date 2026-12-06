@@ -39,7 +39,7 @@ class GateController {
         return gate.onSite();
     }
 
-    @Operation(summary = "Trucks that came in on a day")
+    @Operation(summary = "Vehicles that arrived or departed on a day")
     @GetMapping("/passes")
     List<PassView> passes(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
         return gate.day(date);
@@ -65,6 +65,12 @@ class GateController {
     @PreAuthorize("hasAuthority('PERM_GATE_RECORD')")
     PassView other(@RequestBody OtherEntry in) {
         return gate.admitOther(in);
+    }
+
+    @Operation(summary = "May this vehicle leave now? The same rule the exit applies, with the invoice or waybills a dispatched truck must show")
+    @GetMapping("/passes/{id}/exit-check")
+    Gate.ExitCheck exitCheck(@PathVariable UUID id) {
+        return gate.exitCheck(id);
     }
 
     @Operation(summary = "Let a truck out (a cement truck once dispatched, with its document checked)")

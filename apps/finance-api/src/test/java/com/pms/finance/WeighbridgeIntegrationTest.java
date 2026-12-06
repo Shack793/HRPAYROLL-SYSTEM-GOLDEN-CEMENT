@@ -198,7 +198,13 @@ class WeighbridgeIntegrationTest {
         assertRule(() -> as(SUPERVISOR, () -> tickets.voidTicket(in.id(), "Wrong truck")), "SCALE_TICKET");
 
         assertRule(() -> as(GATE, () -> gate.exit(pass.id(), null)), "DOCUMENT_REQUIRED");
-        assertThat(as(GATE, () -> gate.exit(pass.id(), "INV-" + slip.slipNo())).status()).isEqualTo("LEFT");
+        assertRule(() -> as(GATE, () -> gate.exit(pass.id(), "INV-WRONG-TRUCK")), "DOCUMENT_MISMATCH");
+        assertThat(gate.get(pass.id()).mayExit()).isTrue();
+        String waybillToken=jdbc.sql("SELECT verify_token FROM documents.documents WHERE doc_type='WAYBILL' AND subject_id=:id ORDER BY version DESC LIMIT 1").param("id",out.id()).query(String.class).single();
+        Gate.PassView departed=as(GATE,()->gate.exit(pass.id(),"https://plant.example/verify/"+waybillToken));
+        assertThat(departed.status()).isEqualTo("LEFT");
+        assertThat(departed.exitRef()).isEqualTo("WB-"+no);
+        assertRule(() -> as(GATE, () -> gate.exit(pass.id(), "WB-" + no)), "ALREADY_LEFT");
 
         Map<String, Object> day = as(SUPERVISOR, () -> register.day(today));
         assertThat(rows(day.get("reconciliation"))).filteredOn(r -> slip.slipNo().equals(r.get("slip_no"))).singleElement().satisfies(r -> {
@@ -502,8 +508,149 @@ class WeighbridgeIntegrationTest {
         assertThat(scale(no, reg, "DISPATCH", "44000", null, null).outcome()).isEqualTo("DISPATCHED");
         assertThat(jdbc.sql("SELECT count(*) FROM billing.billable_items WHERE source_module = 'sales' AND source_ref = :s")
                 .param("s", slip.slipNo()).query(Long.class).single()).isEqualTo(2);
-        as(GATE, () -> gate.exit(pass.id(), "WB-" + slip.slipNo()));
+        as(OPERATOR, () -> waybills.pdf(tickets.byNumber(no).orElseThrow().id()));
+        as(GATE, () -> gate.exit(pass.id(), "WB-" + no));
         assertThat(appointments.get(appt.id()).status()).isEqualTo("DEPARTED");
+    }
+
+    /* ================================================================ gate audit regressions */
+
+    @Test
+    void gateAcceptsThePrintedQrAndSerializesDuplicateVehicleEntries() {
+        CustomerView c=distributor(); String reg=reg("QA");
+        Sales.OrderView order=confirmedOrder(c,reg);
+        as(MANAGER,()->orders.sendForLoading(order.id(),null));
+        Sales.SlipView slip=loading.forOrder(order.id()).getFirst();
+        String qr="https://plant.example/verify/"+slip.token()+"?source=driver";
+        assertThat(((com.pms.finance.sales.LoadingApi.GateCheck)as(GATE,()->gate.check(qr)).get("gate")).mayEnter()).isTrue();
+        Gate.PassView pass=as(GATE,()->gate.admitCement(qr));
+        assertThat(pass.vehicleReg()).isEqualTo(reg); assertThat(pass.mayExit()).isFalse();
+        assertRule(()->as(GATE,()->gate.admitCement(slip.slipNo().toLowerCase())),"ALREADY_IN");
+        assertRule(()->as(GATE,()->gate.admitOther(new Gate.OtherEntry("OTHER",reg,"Visitor","Driver","Repairs"))),"CEMENT_TRUCK");
+        assertRule(()->as(OPERATOR,()->gate.admitOther(new Gate.OtherEntry("OTHER",reg("QB"),null,null,"Visitor"))),"FORBIDDEN");
+    }
+
+    @Test
+    void completedButUnmatchedSupplierTicketsNeverClearTheGate() {
+        Material m=material(); String reg=reg("QC");
+        Gate.PassView pass=as(GATE,()->gate.admitOther(new Gate.OtherEntry("SUPPLIER_DELIVERY",reg,m.supplierName(),"Driver",null)));
+        assertRule(()->as(GATE,()->gate.exit(pass.id(),null)),"WEIGHING_REQUIRED");
+        TicketView unmatched=scaleReceipt(scaleNo(),reg,"40000","15000");
+        assertThat(unmatched.outcome()).isEqualTo("UNMATCHED");
+        assertThat(gate.get(pass.id()).mayExit()).isFalse();
+        assertRule(()->as(GATE,()->gate.exit(pass.id(),null)),"TICKET_NOT_CLEARED");
+        as(OPERATOR,()->tickets.match(unmatched.id(),new Tickets.Match(null,m.supplierId(),m.itemCode())));
+        assertThat(gate.get(pass.id()).mayExit()).isTrue();
+        assertThat(as(GATE,()->gate.exit(pass.id(),null)).status()).isEqualTo("LEFT");
+    }
+
+    @Test
+    void anotherVisitsReceiptCannotBeReusedWhenTheTruckReturnsQuickly() {
+        Material m=material(); String reg=reg("QD"); OffsetDateTime now=OffsetDateTime.now();
+        UUID old=historicPass(reg,"SUPPLIER_DELIVERY",now.minusMinutes(5),now.minusMinutes(1));
+        as(SOFTWARE,()->tickets.ingest(new ScaleTicket(scaleNo(),now.minusMinutes(2),reg,"RECEIPT",new BigDecimal("40000"),new BigDecimal("15000"),"EXITED",null,
+            m.supplierCode(),m.itemCode(),null,"OLD-WB",null,null,"Driver",null,null,"Tsopoli",null)));
+        Gate.PassView fresh=as(GATE,()->gate.admitOther(new Gate.OtherEntry("SUPPLIER_DELIVERY",reg,m.supplierName(),"Driver",null)));
+        assertThat(fresh.ticketNo()).isNull(); assertThat(fresh.mayExit()).isFalse();
+        assertRule(()->as(GATE,()->gate.exit(fresh.id(),null)),"WEIGHING_REQUIRED");
+        assertThat(gate.get(old).status()).isEqualTo("LEFT");
+    }
+
+    @Test
+    void aSupervisorRejectedReceiptCannotClearAVisit() {
+        Material m=material();String reg=reg("QE");
+        Gate.PassView pass=as(GATE,()->gate.admitOther(new Gate.OtherEntry("SUPPLIER_DELIVERY",reg,m.supplierName(),"Driver",null)));
+        TicketView receipt=as(OPERATOR,()->tickets.manual(receipt(reg,m,"40000","15000",null)));
+        assertThat(gate.get(pass.id()).mayExit()).isTrue();
+        as(SUPERVISOR,()->tickets.review(new Tickets.Review(List.of(receipt.id()),"REJECTED","Wrong material")));
+        assertThat(gate.exitCheck(pass.id()).mayExit()).isFalse();
+        assertRule(()->as(GATE,()->gate.exit(pass.id(),null)),"TICKET_REJECTED");
+    }
+
+    @Test
+    void aCancelledUnloadedTruckCanLeaveEmptyAndItsPassCannotBeReused() {
+        CustomerView c=distributor();String reg=reg("QF");
+        Sales.OrderView order=confirmedOrder(c,reg); as(MANAGER,()->orders.sendForLoading(order.id(),null));
+        Sales.SlipView slip=loading.forOrder(order.id()).getFirst();
+        Gate.PassView pass=as(GATE,()->gate.admitCement(slip.slipNo()));
+        as(MANAGER,()->orders.cancel(order.id(),"Customer cancelled before weighing"));
+        assertThat(gate.get(pass.id()).mayExit()).isTrue();
+        assertThat(as(GATE,()->gate.exit(pass.id(),null)).status()).isEqualTo("LEFT");
+        assertRule(()->as(GATE,()->gate.exit(pass.id(),null)),"ALREADY_LEFT");
+        assertRule(()->as(GATE,()->gate.admitCement(slip.slipNo())),"ALREADY_IN");
+    }
+
+    @Test
+    void aTruckAlreadyBeingWeighedCannotAcquireANewEntryOnThatSlip() {
+        CustomerView c=distributor();String reg=reg("QG");Sales.OrderView order=confirmedOrder(c,reg);
+        as(MANAGER,()->orders.sendForLoading(order.id(),null));Sales.SlipView slip=loading.forOrder(order.id()).getFirst();
+        String no=scaleNo();scale(no,reg,"DISPATCH",null,"15000",null);
+        assertThat(((com.pms.finance.sales.LoadingApi.GateCheck)gate.check(slip.slipNo()).get("gate")).mayEnter()).isFalse();
+        assertRule(()->as(GATE,()->gate.admitCement(slip.slipNo())),"SLIP_IN_USE");
+        as(PACKING,()->bay.confirm(slip.id(),new BigDecimal("600")));
+        scale(no,reg,"DISPATCH","55000",null,null);
+        assertThat(loading.get(slip.id()).status()).isEqualTo("HELD");
+        assertThat(((com.pms.finance.sales.LoadingApi.GateCheck)gate.check(slip.slipNo()).get("gate")).mayEnter()).isFalse();
+    }
+
+    @Test
+    void gateHistoryIncludesAnOvernightDepartureOnTheDayItActuallyLeft() {
+        String reg=reg("QH"); OffsetDateTime yesterday=today.minusDays(1).atTime(23,50).atOffset(java.time.ZoneOffset.UTC);
+        UUID pass=historicPass(reg,"OTHER",yesterday,null);
+        as(GATE,()->gate.exit(pass,"Visitor signed out"));
+        assertThat(gate.day(today)).extracting(Gate.PassView::id).contains(pass);
+        assertThat(gate.day(today.minusDays(1))).extracting(Gate.PassView::id).contains(pass);
+        assertThat(gate.onSite()).extracting(Gate.PassView::id).doesNotContain(pass);
+    }
+
+    @Test
+    void simultaneousEntriesForEquivalentPlatesProduceOnePassAndAClearRefusal() throws Exception {
+        String reg=reg("QI");
+        try(var pool=java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            java.util.concurrent.Callable<String> enter=()->{
+                try { as(GATE,()->gate.admitOther(new Gate.OtherEntry("OTHER",reg,null,"Driver","Visitor"))); return "ADMITTED"; }
+                catch(BusinessRuleException e) {return e.code();}
+            };
+            var one=pool.submit(enter);var two=pool.submit(enter);
+            assertThat(List.of(one.get(),two.get())).containsExactlyInAnyOrder("ADMITTED","ALREADY_ON_SITE");
+        }
+        assertThat(gate.onSite().stream().filter(p->p.vehicleReg().equals(reg))).hasSize(1);
+    }
+
+    @Test
+    void aNewWeighingCannotRacePastTheGateExitDecision() throws Exception {
+        String reg=reg("QJ");Gate.PassView pass=as(GATE,()->gate.admitOther(new Gate.OtherEntry("OTHER",reg,null,"Driver","Site visit")));
+        var recorded=new java.util.concurrent.CountDownLatch(1);var commit=new java.util.concurrent.CountDownLatch(1);
+        try(var pool=java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            var weighing=pool.submit(()->new TransactionTemplate(txm).execute(tx->{
+                TicketView t=scale(scaleNo(),reg,"DISPATCH","45000","15000",null);
+                recorded.countDown();
+                try { if(!commit.await(5,java.util.concurrent.TimeUnit.SECONDS)) throw new AssertionError("Gate test did not release weighing"); }
+                catch(InterruptedException e) {Thread.currentThread().interrupt();throw new RuntimeException(e);}
+                return t;
+            }));
+            assertThat(recorded.await(5,java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            var exit=pool.submit(()->{
+                try {as(GATE,()->gate.exit(pass.id(),null));return "LEFT";}
+                catch(BusinessRuleException e) {return e.code();}
+            });
+            try {assertThatThrownBy(()->exit.get(200,java.util.concurrent.TimeUnit.MILLISECONDS)).isInstanceOf(java.util.concurrent.TimeoutException.class);}
+            finally {commit.countDown();}
+            assertThat(weighing.get().outcome()).isEqualTo("UNMATCHED");
+            assertThat(exit.get()).isEqualTo("TICKET_NOT_CLEARED");
+        } finally {commit.countDown();}
+        assertThat(gate.get(pass.id()).status()).isEqualTo("ON_SITE");
+    }
+
+    private UUID historicPass(String reg,String purpose,OffsetDateTime entered,OffsetDateTime exited) {
+        UUID id=Ids.newId();
+        jdbc.sql("""
+            INSERT INTO weighbridge.gate_passes(id,pass_no,purpose,vehicle_reg,status,entered_at,entered_by,entered_name,exited_at,exited_by,exited_name)
+            VALUES(:id,:no,:purpose,:reg,:status,:entered,'test-gate','Test gate',:exited,:by,:name)
+            """).param("id",id).param("no","GP-AUDIT-"+Ids.newToken()).param("purpose",purpose).param("reg",reg)
+            .param("status",exited==null?"ON_SITE":"LEFT").param("entered",entered).param("exited",exited)
+            .param("by",exited==null?null:"test-gate").param("name",exited==null?null:"Test gate").update();
+        return id;
     }
 
     /* ================================================================ helpers */

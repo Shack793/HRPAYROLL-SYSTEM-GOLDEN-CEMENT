@@ -14,7 +14,7 @@ Recorded weights never change. A wrong manual entry is **voided** (kept, struck 
 | `DISPATCH`: cement out | Tare, the truck empty on arrival | Gross, loaded on the way out | Linked to its loading slip (from the slip number or QR the software sends, or the released slip naming the truck). The tare weighs the slip in; the gross weighs it out and records it **loaded** (nobody presses Mark as loaded). Within the slip's tolerance the truck is **dispatched and billed**, and the distributor gets a text. Outside it, the truck is **held for the sales manager**, who releases it as weighed or sends it back to reload; a reloaded truck is weighed again on a new ticket. |
 | `RECEIPT`: material in | Gross, the truck loaded on arrival | Tare, empty after offloading | The net goes **into the raw-material store** once both weights are in. A supplier truck needs its supplier and material; a company truck on a booked pickup takes them from the appointment, and its receipt closes the trip. |
 
-An unpaid truck is not loaded. Manual Entry and the gate show the slip's payment (verified payments and receipts, payments waiting for the cashier, the shortfall) and refuse the truck until the cashier has verified enough to cover it; the screen clears by itself once that happens.
+An unpaid truck is not loaded. Manual Entry and the gate show whether sales has cleared the load, without payment amounts, account balances or receipts. Sales/finance must resolve uncleared payments; live checks refresh once they do.
 
 A ticket that can't do its job yet is still recorded and says why: **To match** (no slip, or no supplier and material), **Not cleared by sales** (not sent for loading, not paid, the wrong truck), or **Recorded** (waiting for its second weight). The operator matches it or tries again from the ticket.
 
@@ -108,3 +108,18 @@ The connection feed sorts tickets by their latest actual API import, so a truck 
 ## Upgrading an older installation
 
 V38 replaces the earlier two-step ticket schema and does not convert its historical tickets. Before upgrading a database that still has those records, back it up and complete a reviewed conversion. The shared test-server deployment now runs `scripts/weighbridge/check-upgrade.sql` before starting the new API and refuses an upgrade with legacy tickets present. The preflight is read-only. Current development databases already have V38 applied; do not reset migration history or change its checksum.
+
+
+## Gate flow and audit checks
+
+Cement collection follows this sequence: sales confirms and clears the order → a truck is named on an unused loading slip → the gate checks the scheduled day and collection deadline, truck and driver → entry is recorded once → tare weighing → loading → gross weighing → tolerance hold or dispatch/billing → the gate verifies the truck's invoice or issued waybill → physical exit is recorded. Weighbridge dispatch and physical gate exit are separate recorded stages. Company delivery appointments depart when the gate records exit.
+
+- The scanner accepts the complete `/verify/<token>` QR URL, a case-sensitive original slip token, a newer hex token, or a typed slip number. It does not fetch scanned URLs. Older loading-slip tokens remain supported by the public document check.
+- Only an unused `ISSUED` slip can create an entry. The scheduled date, unexpired collection window, named truck, sales release mode and live funding clearance must permit it. A held or already-used slip does not admit another truck. Equivalent registrations share one on-site entry, including simultaneous requests.
+- Supplier deliveries require a supplier and a completed `RECEIVED` ticket from the current visit. Missing mapping, one weight, a rejected manual entry or unresolved clearance blocks exit. The previous visit's ticket cannot clear a returning truck. Other visits require a purpose; an unresolved weighing cannot be bypassed by classifying the vehicle as a visitor.
+- The board, scanner, exit dialog and exit API share the same server eligibility rule. The exit dialog refreshes live clearance; losing access or connectivity does not enable exit. The API checks again when recording the departure.
+- A dispatched cement truck must present its recorded invoice number, or an already-issued waybill tied to its dispatched ticket. An unrelated or arbitrary reference is rejected. QR verification tokens are resolved to the accepted document number retained on the gate pass. When weighbridge dispatch is enabled, a dispatched ticket from this visit is required. The configured legacy sales-dispatch mode remains supported.
+- An unused cancelled loading slip may leave empty; a recorded load or unresolved weighing still blocks release. No gate officer can override a weighbridge or sales hold. Only gate officers record movements; oversight roles read them. Closed gate passes remain immutable.
+- Daily history includes arrivals and departures on the selected day, so a truck arriving yesterday and leaving today appears in today's history. The arrivals metric counts arrivals only. V52 adds indexes for completed visits and departure history.
+
+Local automated checks cover the state transitions, QR formats, document matching, previous-visit isolation, duplicate entries, holds, supplier receipt completion, role permissions, live UI refresh and mobile layouts. Physical plate/driver checks and a rehearsal with the site's actual scale remain operational acceptance checks.

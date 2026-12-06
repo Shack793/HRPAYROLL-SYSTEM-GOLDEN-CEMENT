@@ -14,6 +14,20 @@ import java.util.UUID;
  */
 public interface LoadingApi {
 
+    /** Scanners read the full QR URL printed on the slip, while typists use its number or token. No URL is fetched. */
+    static String reference(String input) {
+        if (input == null) return "";
+        String value = input.strip();
+        try {
+            String path = java.net.URI.create(value).getPath();
+            java.util.regex.Matcher match = java.util.regex.Pattern.compile("/verify/([A-Za-z0-9_-]{16,128})/?").matcher(path == null ? "" : path);
+            if (match.matches()) value = match.group(1);
+        } catch (IllegalArgumentException ignored) { /* An ordinary typed number is checked below. */ }
+        // Original loading slips use case-sensitive, URL-safe tokens. Document tokens use lowercase hex.
+        if (value.matches("[a-fA-F0-9]{32}")) return value.toLowerCase(java.util.Locale.ROOT);
+        return value.regionMatches(true,0,"LS-",0,3) ? value.toUpperCase(java.util.Locale.ROOT) : value;
+    }
+
     /** A slip by its number (LS-2026-000123) or the token in its QR code. */
     Optional<Slip> find(String ref);
 

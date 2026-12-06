@@ -14184,7 +14184,7 @@
         "tags": [
           "Gate"
         ],
-        "summary": "Trucks that came in on a day",
+        "summary": "Vehicles that arrived or departed on a day",
         "operationId": "passes",
         "parameters": [
           {
@@ -14207,6 +14207,38 @@
                   "items": {
                     "$ref": "#/components/schemas/PassView"
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/gate/passes/{id}/exit-check": {
+      "get": {
+        "tags": [
+          "Gate"
+        ],
+        "summary": "May this vehicle leave now? The same rule the exit applies, with the invoice or waybills a dispatched truck must show",
+        "operationId": "exitCheck",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExitCheck"
                 }
               }
             }
@@ -19876,6 +19908,15 @@
           "minutesOnSite": {
             "type": "integer",
             "format": "int32"
+          },
+          "mayExit": {
+            "type": "boolean"
+          },
+          "exitReason": {
+            "type": "string"
+          },
+          "documentRequired": {
+            "type": "boolean"
           }
         }
       },
@@ -22949,6 +22990,32 @@
           "total": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "ExitCheck": {
+        "type": "object",
+        "properties": {
+          "mayExit": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "documentRequired": {
+            "type": "boolean"
+          },
+          "invoiceNo": {
+            "type": "string"
+          },
+          "waybills": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
