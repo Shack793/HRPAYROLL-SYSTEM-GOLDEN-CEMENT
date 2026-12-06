@@ -25,6 +25,7 @@ import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** {@link StaffApi} over the identity directory. Every change is audited; passwords never are. */
@@ -47,8 +48,11 @@ class StaffApiAdapter implements StaffApi {
         this.audit = audit;
     }
 
+    // These two lookups ask only the sign-in directory, never the database, so they stay out of the caller's
+    // transaction: when the directory is away, a caller that can do without the answer (a notice's recipients)
+    // carries on, instead of finding its own work, such as the order being sent, rolled back.
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public List<Member> withRole(String role) {
         Set<String> ids = directory.members(List.of(role)).getOrDefault(role, Set.of());
         return ids.stream().map(directory::person).flatMap(Optional::stream).filter(Person::enabled).map(StaffApiAdapter::member)
@@ -56,7 +60,7 @@ class StaffApiAdapter implements StaffApi {
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public Optional<Member> member(String id) {
         return directory.person(id).map(StaffApiAdapter::member);
     }

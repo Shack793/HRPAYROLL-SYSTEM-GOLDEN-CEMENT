@@ -18,6 +18,10 @@ finance:
     enabled: false
   documents:
     directory: target/test-documents
+  # No sign-in server in tests, as in CI, even when a local one is running: anything that asks it must cope
+  # with it being away. (Port 9 refuses at once.)
+  identity:
+    admin-url: http://127.0.0.1:9
 logging:
   level:
     com.pms.finance: WARN

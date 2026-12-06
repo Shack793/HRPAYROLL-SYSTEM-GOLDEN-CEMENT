@@ -177,7 +177,8 @@ class SalesFlowIntegrationTest {
         var slip=loading.forOrder(o.id()).getFirst();
         as(portal,()->orders.assignTrucks(o.id(),List.of(new Sales.TruckAssignment(slip.id(),null,"GR-OLD-26","Driver",null))));
         String oldToken=loading.get(slip.id()).token();
-        var pickup=OffsetDateTime.now().plusHours(4);
+        // Postgres keeps microseconds; Linux clocks give nanoseconds, which would never compare equal.
+        var pickup=OffsetDateTime.now().plusHours(4).truncatedTo(java.time.temporal.ChronoUnit.MICROS);
         as(portal,()->orders.assignTrucks(o.id(),List.of(new Sales.TruckAssignment(slip.id(),null,"GR-NEW-26","Driver","0240000000",pickup))));
         var amended=loading.get(slip.id());
         assertThat(amended.vehicleReg()).isEqualTo("GR-NEW-26");
