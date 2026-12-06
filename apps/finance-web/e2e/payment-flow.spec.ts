@@ -7,26 +7,31 @@ async function login(page:Page,user:string,path:string){
  await page.waitForURL(u=>u.origin==='http://localhost:3000'&&!u.pathname.startsWith('/api/auth/'),{waitUntil:'domcontentloaded'});
 }
 
-test('distributor sees the pro-forma before approval and can report a payment',async({page})=>{
+test('distributor waits for approval, then pays the invoice and reports payment',async({page})=>{
  test.setTimeout(120000);
  await login(page,'portal','/portal');
  const orders=await(await page.request.get('/api/bff/api/v1/portal/orders?status=ALL&size=10')).json();
  const detail=await(await page.request.get(`/api/bff/api/v1/portal/orders/${orders.items[0].id}`)).json();
- detail.order={...detail.order,status:'SUBMITTED',paymentMethod:'BANK_TRANSFER'};detail.slips=[];detail.invoices=[];detail.notices=[];detail.can={...detail.can,approve:false,payNotice:true,cancel:false,edit:false};
+ detail.order={...detail.order,status:'SUBMITTED',paymentMethod:'BANK_TRANSFER'};detail.slips=[];detail.invoices=[];detail.notices=[];detail.can={...detail.can,approve:false,payNotice:false,cancel:false,edit:false};
  await page.route(`**/api/bff/api/v1/portal/orders/${detail.order.id}`,r=>r.fulfill({json:detail}));
  await page.route('**/api/bff/api/v1/portal/proformas',r=>r.fulfill({json:[detail.order]}));
  let sent=false;
  await page.route(`**/api/bff/api/v1/portal/orders/${detail.order.id}/payment-notices`,async r=>{sent=true;expect(r.request().method()).toBe('POST');expect(r.request().postData()).toContain('BROWSER-TRANSFER');await r.fulfill({json:{id:'test-notice',status:'NEW'}});});
  await page.goto(`/portal/orders/${detail.order.id}`,{waitUntil:'domcontentloaded'});
  await expect(page.getByRole('link',{name:'Pro-forma invoice',exact:true})).toBeVisible({timeout:20000});
+ await expect(page.getByText("Please don’t pay yet.", {exact:false})).toBeVisible();
+ await expect(page.getByRole('button',{name:"I've paid",exact:true})).toHaveCount(0);
+ detail.order={...detail.order,status:"CREDIT_HOLD",decidedAt:new Date().toISOString()};detail.can.payNotice=true;
+ await page.reload({waitUntil:"domcontentloaded"});
+ await expect(page.getByRole("link",{name:"Payment invoice",exact:true})).toBeVisible();
  await page.getByRole('button',{name:"I've paid",exact:true}).click();
  const dialog=page.getByRole('dialog',{name:'Tell us about your payment'});
  await dialog.getByLabel('Reference').fill('BROWSER-TRANSFER');
  await dialog.getByRole('button',{name:/Send/}).click();
  await expect(dialog).not.toBeVisible();expect(sent).toBe(true);
  await page.goto('/portal/orders',{waitUntil:'domcontentloaded'});
- await expect(page.getByRole('heading',{name:'Order pro-forma invoices'})).toBeVisible({timeout:20000});
- await expect(page.getByRole('link',{name:'Pro-forma PDF',exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Order invoices and pro-formas'})).toBeVisible({timeout:20000});
+ await expect(page.getByRole('link',{name:'Invoice PDF',exact:true})).toBeVisible();
  for(const width of [1440,390,320]){await page.setViewportSize({width,height:1000});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);}
 });
 

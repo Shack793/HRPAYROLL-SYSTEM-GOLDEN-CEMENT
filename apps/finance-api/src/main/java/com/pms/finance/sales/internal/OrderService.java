@@ -73,6 +73,10 @@ public class OrderService {
 
     private static final Set<String> EDITABLE = Set.of("DRAFT", "SUBMITTED", "RETURNED", "CREDIT_HOLD", "CONFIRMED");
     private static final Set<String> CANCELLABLE = Set.of("DRAFT", "SUBMITTED", "RETURNED", "APPROVED", "CREDIT_HOLD", "CONFIRMED", "LOADING");
+    /** The sales manager approves first; only then is the order's invoice paid and reported to the cashier. */
+    static final Set<String> PAYABLE = Set.of("APPROVED", "CREDIT_HOLD", "CONFIRMED", "LOADING");
+    /** Approved orders: their pro-forma has become the invoice to pay. */
+    static final Set<String> INVOICED = Set.of("APPROVED", "CREDIT_HOLD", "CONFIRMED", "LOADING", "DISPATCHED", "DELIVERED", "CLOSED");
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final JdbcClient jdbc;
@@ -280,7 +284,8 @@ public class OrderService {
         OrderView moved = move(get(o.id()), "SUBMITTED", "SUBMITTED", note, Map.of());
         if (!com.pms.finance.platform.SeedFlag.active()) documents.getObject().order(o.id());
         notices.submitted(get(o.id()));
-        if(jdbc.sql("SELECT count(*) FROM sales.payment_notices WHERE order_id=:id AND receipt_id IS NOT NULL").param("id",o.id()).query(Long.class).single()>0) paymentRecorded(o.id());
+        // Money paid under the earlier rule (before approval) waits on the account until approval takes it.
+        if (o.reservationId() != null && !"CREDIT".equals(o.paymentMethod())) paymentRecorded(o.id());
         return get(o.id());
     }
 
@@ -336,7 +341,10 @@ public class OrderService {
         }
         OrderView approved = move(get(id), "APPROVED", "APPROVED", in == null ? null : trim(in.note()), data);
         audit.record("order.approved", "order", id, Map.of("status", "SUBMITTED"), Map.of("status", "APPROVED", "scheduledDate", date.toString()));
-        return new Decision(reserve(approved), false, null);
+        reserve(approved);
+        // Approval turns the pro-forma into the invoice the distributor pays.
+        if (!com.pms.finance.platform.SeedFlag.active()) documents.getObject().order(id, true);
+        return new Decision(get(id), false, null);
     }
 
     public OrderView returnOrder(UUID id, String note) {
@@ -491,7 +499,7 @@ public class OrderService {
     void paymentReversed(UUID id,String reason){
         OrderView o=lock(id);
         if("CREDIT".equals(o.paymentMethod()))return;
-        if("SUBMITTED".equals(o.status()))paymentRecorded(id);
+        if("SUBMITTED".equals(o.status())&&o.reservationId()!=null)paymentRecorded(id);
         if(Set.of("CONFIRMED","LOADING").contains(o.status())&&slipsBeyond(id,"ISSUED")==0&&fundingProblem(o)!=null){
             releaseCredit(o,"Verified payment reversed");cancelSlips(id);
             jdbc.sql("UPDATE sales.orders SET reservation_id=NULL,credit_reasons='PAYMENT_REVERSED',credit_message=:m WHERE id=:id").param("m","Payment was reversed: "+reason).param("id",id).update();
@@ -499,23 +507,18 @@ public class OrderService {
         } else event(id,"PAYMENT_REVERSED",o.status(),o.status(),reason,Map.of());
     }
 
-    /** Earmark received deposits even before approval; money for this order cannot fund another one. */
+    /**
+     * A verified payment counts once the sales manager has approved the order: it confirms an order waiting for payment.
+     * Before approval nothing is set aside; an order still holding money from the earlier pay-first rule gives it back to
+     * the account, where approval takes it.
+     */
     OrderView paymentRecorded(UUID id){
         OrderView o=lock(id);
         if("CREDIT_HOLD".equals(o.status()))return reserve(o);
-        if(!"SUBMITTED".equals(o.status())||"CREDIT".equals(o.paymentMethod()))return o;
+        if(!"SUBMITTED".equals(o.status())||o.reservationId()==null||"CREDIT".equals(o.paymentMethod()))return o;
         jdbc.sql("SELECT pg_advisory_xact_lock(hashtext(:k))").param("k","credit:"+o.customerId()).query().listOfRows();
-        releaseCredit(o,"Refreshing cleared order funds");
+        releaseCredit(o,"Payments count once the order is approved");
         jdbc.sql("UPDATE sales.orders SET reservation_id=NULL WHERE id=:id").param("id",id).update();
-        BigDecimal available=receipts.depositBalance(o.customerId()).subtract(credit.reservedDeposits(o.customerId())).max(BigDecimal.ZERO).min(o.total());
-        if(available.signum()>0){
-            int hours=(int)Math.max(24,Duration.between(clock.now(),o.requestedDate().plusDays(3).atStartOfDay(clock.zone())).toHours());
-            var decision=credit.check(new CreditControlApi.CheckRequest(o.customerCode(),available,o.orderNo(),true,hours,true));
-            if("APPROVED".equals(decision.decision())) {
-                jdbc.sql("UPDATE sales.orders SET reservation_id=:r WHERE id=:id").param("r",decision.reservationId()).param("id",id).update();
-                if (available.compareTo(o.total()) >= 0) startPickupWindow(o);
-            }
-        }
         return get(id);
     }
 

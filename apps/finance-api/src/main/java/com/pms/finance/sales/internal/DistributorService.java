@@ -574,8 +574,12 @@ public class DistributorService {
             throw NotFoundException.of("Order", orderId);
         }
         access.requirePortal(SalesAccess.PAYING, "tell us about payments");
-        if (!Set.of("SUBMITTED","APPROVED","CREDIT_HOLD","CONFIRMED","LOADING").contains(o.status()) || "CREDIT".equals(o.paymentMethod())) {
-            throw new BusinessRuleException("PAYMENT_NOT_ALLOWED", "Payment notices are accepted only for active orders using an upfront payment method.");
+        if (Set.of("SUBMITTED", "RETURNED").contains(o.status()) && !"CREDIT".equals(o.paymentMethod())) {
+            throw new BusinessRuleException("NOT_APPROVED_YET", "Please don't pay yet: the sales manager approves the order first. "
+                    + "Approval turns your pro-forma into the invoice to pay, and we'll tell you.");
+        }
+        if (!OrderService.PAYABLE.contains(o.status()) || "CREDIT".equals(o.paymentMethod())) {
+            throw new BusinessRuleException("PAYMENT_NOT_ALLOWED", "Payment notices are accepted only for approved orders using an upfront payment method.");
         }
         if (in.amount() == null || in.amount().signum() <= 0 || in.amount().scale()>2 || in.amount().precision()-in.amount().scale()>17) {
             throw new BusinessRuleException("AMOUNT_REQUIRED", "Enter the amount paid.");

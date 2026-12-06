@@ -61,6 +61,7 @@ public class OrderPaymentVerification {
             notices.paymentChecked(order,id,false,null,null,note);
             return result(id);
         }
+        if(!OrderService.INVOICED.contains(order.status()))throw new BusinessRuleException("ORDER_NOT_APPROVED","The sales manager must approve this order before its payment can be verified. Payments already received can be recorded on the customer account through receipts.");
         BigDecimal amount=in.verifiedAmount();
         if(amount==null||amount.signum()<=0||amount.scale()>2||amount.precision()-amount.scale()>17)throw new BusinessRuleException("VERIFIED_AMOUNT","Enter the actual amount found, with at most two decimal places.");
         if(amount.compareTo((BigDecimal)n.get("amount"))!=0&&(note==null||note.isBlank()))throw new BusinessRuleException("NOTE_REQUIRED","Explain the difference between the reported and received amounts.");

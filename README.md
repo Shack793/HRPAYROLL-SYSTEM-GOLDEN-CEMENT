@@ -254,6 +254,10 @@ This branch includes the current `main` shared shell, white-and-gold light theme
 
 The cashier verification workspace, ordering in whole bags, per-truck loading, distributor expense register and extended weighbridge workflows are retained. This branch preserves its existing Flyway migration sequence through V40 so its current databases can upgrade without resetting data. It does not adopt `main`'s alternative numbering of the same V23–V35 migrations.
 
+### Distributor approval and payment
+
+Distributor orders go to the sales manager first. Submission creates a pro-forma marked **do not pay yet**; approval reissues it as the payment invoice. The distributor then pays and reports the reference, and the cashier verifies the actual incoming money before loading slips issue. Partial verified payments stay reserved; existing cleared account credit and explicit credit terms remain supported. Final tax invoicing follows dispatch, without charging the payment invoice twice. See [the order/payment flow](docs/order-payment-flow.md). Migration V54 refreshes stored order PDFs to their current approval stage while retaining old versions.
+
 ### Distributor stock and retailer orders
 
 Distributors buy from Golden Cement and keep their own stock. **Portal → Stock** records the opening count, confirmed deliveries, counts, damage, outside sales and corrections. Owners set their retailer prices, stock to keep back and low-stock warnings. Confirming receipt adds the actual dispatched quantities; short or broken quantities claimed on that delivery are deducted. Every movement retains the balance after it.

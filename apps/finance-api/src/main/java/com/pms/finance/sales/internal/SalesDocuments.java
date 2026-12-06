@@ -63,15 +63,28 @@ class SalesDocuments implements DocumentsApi.StatusSource {
     /** The order PDF: the stored copy, or a new one if prices were fixed again since. Callers check access first. */
     @Transactional
     public StoredDocument order(UUID orderId) {
+        return order(orderId, false);
+    }
+
+    /**
+     * The order PDF, printed again when {@code fresh}. Until the sales manager approves the order it is a pro-forma, not
+     * to be paid; approval turns it into the invoice the distributor pays (never a tax invoice: that follows dispatch).
+     */
+    @Transactional
+    public StoredDocument order(UUID orderId, boolean fresh) {
         jdbc.sql("SELECT id FROM sales.orders WHERE id = :id FOR UPDATE").param("id", orderId).query(UUID.class).single();
         OrderView o = orders.get(orderId);
         Optional<StoredDocument> latest = documents.latest(ORDER, orderId);
+        boolean invoice = OrderService.INVOICED.contains(o.status()) || "CANCELLED".equals(o.status()) && jdbc.sql(
+                "SELECT count(*) FROM sales.order_events WHERE order_id = :o AND kind = 'APPROVED'").param("o", orderId).query(Long.class).single() > 0;
+        String stage = "CANCELLED".equals(o.status()) ? "CANCELLED" : invoice ? "APPROVED" : "PROFORMA";
+        String storedStage = jdbc.sql("SELECT order_pdf_stage FROM sales.orders WHERE id=:id").param("id", orderId).query(String.class).optional().orElse(null);
         // A truck weighed since the last print changes the weighbridge table, so the order prints again.
         java.time.OffsetDateTime lastWeighing = jdbc.sql("""
                 SELECT max(greatest(weighed_in_at, dispatched_at)) FROM sales.loading_slips WHERE order_id = :o
                 """).param("o", orderId).query((rs, n) -> rs.getObject(1, java.time.OffsetDateTime.class)).list().stream()
                 .filter(java.util.Objects::nonNull).findFirst().orElse(null);
-        boolean stale = latest.isEmpty() || (o.priceFixedAt() != null && latest.get().createdAt().isBefore(o.priceFixedAt()))
+        boolean stale = fresh || !stage.equals(storedStage) || latest.isEmpty() || (o.priceFixedAt() != null && latest.get().createdAt().isBefore(o.priceFixedAt()))
                 || latest.get().createdAt().isBefore(o.updatedAt().minusSeconds(1)) && !"DRAFT".equals(o.status())
                 || lastWeighing != null && latest.get().createdAt().isBefore(lastWeighing);
         if (!stale) {
@@ -79,7 +92,8 @@ class SalesDocuments implements DocumentsApi.StatusSource {
         }
         CustomerView c = customers.get(o.customerId());
         Map<String, Object> model = new HashMap<>();
-        model.put("title", "Pro-forma invoice");
+        model.put("title", invoice ? "Invoice" : "Pro-forma invoice");
+        model.put("invoice", invoice);
         model.put("order", o);
         model.put("customer", c);
         model.put("lines", orders.lines(orderId));
@@ -95,7 +109,7 @@ class SalesDocuments implements DocumentsApi.StatusSource {
                 : o.createdAt().atZoneSameInstant(java.time.ZoneId.of(properties.timeZone())).toLocalDate();
         StoredDocument doc = documents.render(new DocumentsApi.RenderRequest(ORDER, orderId, o.orderNo(), "sales-order", model, token, c.id(),
                 new DocumentsApi.Verification(ORDER, o.orderNo(), date, c.name(), o.total(), properties.baseCurrency()), latest.isPresent()));
-        jdbc.sql("UPDATE sales.orders SET proforma_doc_id = :d WHERE id = :id").param("d", doc.id()).param("id", orderId).update();
+        jdbc.sql("UPDATE sales.orders SET proforma_doc_id = :d, order_pdf_stage = :stage WHERE id = :id").param("d", doc.id()).param("stage", stage).param("id", orderId).update();
         return doc;
     }
 

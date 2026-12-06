@@ -216,7 +216,7 @@ public class OrderReads {
                     orders && Set.of("DISPATCHED", "DELIVERED").contains(s),
                     orders && Set.of("CONFIRMED", "LOADING").contains(s) && openSlips && !"DELIVERY".equals(o.collection()),
                     false,
-                    pays && Set.of("SUBMITTED", "APPROVED", "CREDIT_HOLD", "CONFIRMED", "LOADING").contains(s) && !"CREDIT".equals(o.paymentMethod()),
+                    pays && OrderService.PAYABLE.contains(s) && !"CREDIT".equals(o.paymentMethod()),
                     false, false, false);
         }
         boolean staff = access.isOfficer() || access.canDecide();
@@ -302,7 +302,12 @@ public class OrderReads {
                     """).param("o", o.id()).query().singleRow();
             BigDecimal verified = (BigDecimal) paid.get("verified"), waiting = (BigDecimal) paid.get("waiting");
             String cashier = verified.signum() > 0 ? "Cashier verified GHS " + SalesNotices.money(verified) + " for this order. " : "";
-            if (available.compareTo(need) < 0) {
+            if (available.compareTo(need) < 0 && "SUBMITTED".equals(o.status()) && verified.signum() == 0 && waiting.signum() == 0) {
+                // Approval comes first: the money is asked for afterwards, so an unpaid order is expected here.
+                out.add(new Check("cover", "ok", "Paid after approval: approving sends " + o.customerName() + " the invoice for GHS "
+                        + SalesNotices.money(need) + ". GHS " + SalesNotices.money(need.subtract(available).max(BigDecimal.ZERO)) + " remains to pay" + (available.signum() > 0 ? " (GHS "
+                        + SalesNotices.money(available) + " already on account)" : "") + ". It is confirmed once the cashier verifies the money."));
+            } else if (available.compareTo(need) < 0) {
                 out.add(new Check("cover", "warn", cashier + "Needs GHS " + SalesNotices.money(need.subtract(available).max(BigDecimal.ZERO))
                         + " more paid in before loading (GHS " + SalesNotices.money(available.max(BigDecimal.ZERO)) + " on account)."
                         + (waiting.signum() > 0 ? " GHS " + SalesNotices.money(waiting) + " reported, waiting for the cashier." : "")));

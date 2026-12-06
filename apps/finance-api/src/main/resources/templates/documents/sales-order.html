@@ -76,8 +76,17 @@
   <tr>
     <td style="width: 55%;" rowspan="4">
       <div class="muted" style="margin-top: 4pt; padding-right: 12pt;" th:if="${order.notes != null}" th:text="'Notes: ' + ${order.notes}">notes</div>
-      <div class="muted" style="margin-top: 6pt; padding-right: 12pt;">
-        Pro-forma invoice for payment against this order. This is not a tax invoice or a loading authorisation. Your final invoice follows dispatch. Quote the order number with your payment.
+      <div class="muted" style="margin-top: 6pt; padding-right: 12pt;" th:if="${order.status == 'CANCELLED'}">
+        This order is cancelled. Do not pay against this document. Any money already received stays on your account for reconciliation; cancellation does not create a refund.
+      </div>
+      <div class="muted" style="margin-top: 6pt; padding-right: 12pt;" th:if="${!invoice and order.status != 'CANCELLED'}">
+        Pro-forma invoice while the sales manager approves this order. Please don't pay yet: once the order is approved this becomes your invoice to pay, and we'll tell you. It is not a tax invoice or a loading authorisation.
+      </div>
+      <div class="muted" style="margin-top: 6pt; padding-right: 12pt;" th:if="${invoice and order.paymentMethod == 'CREDIT' and order.status != 'CANCELLED'}">
+        Invoice for this approved order, on your account's credit terms. It is not a tax invoice: your tax invoice follows as each truck is dispatched and is due on your terms.
+      </div>
+      <div class="muted" style="margin-top: 6pt; padding-right: 12pt;" th:if="${invoice and order.paymentMethod != 'CREDIT' and order.status != 'CANCELLED'}">
+        Invoice for this approved order. Pay any outstanding balance by bank transfer, bank deposit or mobile money, quoting the order number as the reference, then tell us in the portal. Loading slips are issued once the cashier verifies the payment. It is not a tax invoice: your tax invoice follows as each truck is dispatched.
       </div>
     </td>
     <td class="muted">Net</td>

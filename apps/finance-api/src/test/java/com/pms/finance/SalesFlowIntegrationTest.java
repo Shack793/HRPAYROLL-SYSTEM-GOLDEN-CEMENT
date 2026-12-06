@@ -57,6 +57,7 @@ class SalesFlowIntegrationTest {
     @Autowired PricingService pricing;
     @Autowired OrderService orders;
     @Autowired OrderReads reads;
+    @Autowired com.pms.finance.sales.internal.PortalSalesController portalController;
     @Autowired com.pms.finance.sales.internal.SalesIntelligence intelligence;
     @Autowired com.pms.finance.sales.internal.PortalExperience experience;
     @Autowired com.pms.finance.sales.internal.DistributorService distributors;
@@ -541,6 +542,7 @@ class SalesFlowIntegrationTest {
         return as(CASHIER,()->paymentVerification.decide(notice,new com.pms.finance.sales.internal.OrderPaymentVerification.Decision("CONFIRMED",new BigDecimal(amount),"BANK_TRANSFER",null,null)));
     }
 
+    @org.springframework.security.test.context.support.WithMockUser(authorities="PERM_PORTAL_SELF")
     @Test void submittedOrdersImmediatelyHaveAnAccountScopedProforma(){
         CustomerView c=distributor("PREPAID");CurrentUser portal=portalUser(c);
         var draft=as(portal,()->orders.create(order(c,600,false)));
@@ -551,6 +553,30 @@ class SalesFlowIntegrationTest {
         assertThat(as(portal,()->reads.proformas())).extracting(Sales.OrderView::id).contains(submitted.id());
         var other=portalUser(distributor("PREPAID"));assertThat(as(other,()->reads.proformas())).extracting(Sales.OrderView::id).doesNotContain(submitted.id());
         assertThat(jdbc.sql("SELECT count(*) FROM billing.invoices WHERE order_ref=:o").param("o",submitted.orderNo()).query(Long.class).single()).isZero();
+        assertThat(pdfText(submitted.proformaDocId())).contains("Pro-forma invoice","Please don't pay yet");
+        // Existing cached PDFs refresh once to the current stage; earlier versions remain available.
+        jdbc.sql("UPDATE sales.orders SET order_pdf_stage=NULL WHERE id=:id").param("id",submitted.id()).update();
+        as(portal,()->portalController.orderPdf(submitted.id()));
+        UUID refreshed=orders.get(submitted.id()).proformaDocId();
+        assertThat(refreshed).isNotEqualTo(submitted.proformaDocId());
+        as(portal,()->portalController.orderPdf(submitted.id()));
+        assertThat(orders.get(submitted.id()).proformaDocId()).isEqualTo(refreshed);
+        assertThat(pdfText(submitted.proformaDocId())).contains("Pro-forma invoice");
+        // Approval turns the pro-forma into the invoice to pay; it still charges nothing until the cement leaves.
+        var approved=as(MANAGER,()->orders.approve(submitted.id(),null)).order();
+        assertThat(approved.status()).isEqualTo("CREDIT_HOLD");
+        assertThat(jdbc.sql("SELECT order_pdf_stage FROM sales.orders WHERE id=:id").param("id",approved.id()).query(String.class).single()).isEqualTo("APPROVED");
+        assertThat(approved.proformaDocId()).isNotNull().isNotEqualTo(submitted.proformaDocId());
+        assertThat(pdfText(approved.proformaDocId())).contains("Invoice","Pay any outstanding balance").doesNotContain("Pro-forma","Please don't pay yet");
+        as(portal,()->orders.cancel(submitted.id(),"No longer needed"));
+        as(portal,()->portalController.orderPdf(submitted.id()));
+        assertThat(pdfText(orders.get(submitted.id()).proformaDocId())).contains("This order is cancelled", "Do not pay").doesNotContain("Pay any outstanding balance");
+        assertThat(jdbc.sql("SELECT count(*) FROM billing.invoices WHERE order_ref=:o").param("o",submitted.orderNo()).query(Long.class).single()).isZero();
+    }
+    private String pdfText(UUID doc){
+        try (var parsed=org.apache.pdfbox.Loader.loadPDF(documents.content(doc))) {
+            return new org.apache.pdfbox.text.PDFTextStripper().getText(parsed);
+        } catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
     }
 
     @Test void cashierVerificationPostsOneReceiptAndContinuesTheApprovedOrder(){
@@ -573,15 +599,19 @@ class SalesFlowIntegrationTest {
         var detail=as(portal,()->reads.detail(order.id()));assertThat(detail.notices().getFirst().receiptId()).isEqualTo(found.get("receipt_id"));
     }
 
-    @Test void partialPaymentAndPaymentBeforeApprovalCannotReleaseAnOrderOrFundAnotherOrder(){
+    @Test void paymentWaitsForApprovalAndAPartPaymentCannotReleaseAnOrderOrFundAnotherOrder(){
         CustomerView c=distributor("PREPAID");CurrentUser portal=portalUser(c);
         var first=as(portal,()->orders.create(order(c,600,true)));
-        UUID part=tellPaid(portal,first,"27000","PART-"+Ids.newToken());verifyPaid(part,"27000");
-        assertThat(orders.get(first.id()).status()).isEqualTo("SUBMITTED");assertThat(loading.forOrder(first.id())).isEmpty();
-        assertThat(credit.reserved(c.id())).isEqualByComparingTo("27000");
+        // The sales manager approves first: paying before that is refused, and the portal offers no way to.
+        assertRule(()->tellPaid(portal,first,"54000","EARLY-"+Ids.newToken()),"NOT_APPROVED_YET");
+        assertThat(as(portal,()->reads.detail(first.id())).can().payNotice()).isFalse();
         var second=as(portal,()->orders.create(order(c,600,true)));
         assertThat(as(MANAGER,()->orders.approve(second.id(),null)).order().status()).isEqualTo("CREDIT_HOLD");
         assertThat(as(MANAGER,()->orders.approve(first.id(),null)).order().status()).isEqualTo("CREDIT_HOLD");
+        assertThat(as(portal,()->reads.detail(first.id())).can().payNotice()).isTrue();
+        UUID part=tellPaid(portal,first,"27000","PART-"+Ids.newToken());verifyPaid(part,"27000");
+        assertThat(orders.get(first.id()).status()).isEqualTo("CREDIT_HOLD");assertThat(loading.forOrder(first.id())).isEmpty();
+        assertThat(credit.reserved(c.id())).isEqualByComparingTo("27000");
         UUID remainder=tellPaid(portal,first,"27000","REST-"+Ids.newToken());verifyPaid(remainder,"27000");
         assertThat(orders.get(first.id()).status()).isEqualTo("CONFIRMED");
         assertThat(orders.get(second.id()).status()).isEqualTo("CREDIT_HOLD");
@@ -613,7 +643,6 @@ class SalesFlowIntegrationTest {
         CustomerView c=distributor("ACCOUNT");CurrentUser portal=portalUser(c);
         var onCredit=as(portal,()->orders.create(withPayment(order(c,600,true),"CREDIT")));
         assertThat(as(MANAGER,()->orders.approve(onCredit.id(),null)).order().status()).isEqualTo("CONFIRMED");
-        String total=new java.text.DecimalFormat("#,##0.00").format(onCredit.total());
 
         // Approved first, paid after: the cashier's confirmation confirms the order.
         var paidLater=as(portal,()->orders.create(withPayment(order(c,600,true),"BANK_TRANSFER")));
@@ -622,15 +651,14 @@ class SalesFlowIntegrationTest {
         assertThat(orders.get(paidLater.id()).status()).isEqualTo("CONFIRMED");
         assertThat(loading.forOrder(paidLater.id())).hasSize(1);
 
-        // Paid first, approved after: the manager's card shows the cashier's verification, and approval confirms it.
+        // Not paid before approval: the manager's card says the invoice follows approval, and the cashier's check confirms it.
         var paidFirst=as(portal,()->orders.create(withPayment(order(c,600,true),"BANK_TRANSFER")));
-        UUID waiting=tellPaid(portal,paidFirst,paidFirst.total().toPlainString(),"FIRST-"+Ids.newToken());
-        assertThat(cover(paidFirst.id()).level()).isEqualTo("warn");
-        assertThat(cover(paidFirst.id()).text()).contains(total+" reported, waiting for the cashier");
-        verifyPaid(waiting,paidFirst.total().toPlainString());
+        assertRule(()->tellPaid(portal,paidFirst,paidFirst.total().toPlainString(),"FIRST-"+Ids.newToken()),"NOT_APPROVED_YET");
         assertThat(cover(paidFirst.id()).level()).isEqualTo("ok");
-        assertThat(cover(paidFirst.id()).text()).isEqualTo("Cashier verified GHS "+total+" for this order. Paid in full.");
-        assertThat(as(MANAGER,()->orders.approve(paidFirst.id(),null)).order().status()).isEqualTo("CONFIRMED");
+        assertThat(cover(paidFirst.id()).text()).startsWith("Paid after approval: approving sends "+c.name()+" the invoice for GHS ");
+        assertThat(as(MANAGER,()->orders.approve(paidFirst.id(),null)).order().status()).isEqualTo("CREDIT_HOLD");
+        verifyPaid(tellPaid(portal,paidFirst,paidFirst.total().toPlainString(),"FIRST-"+Ids.newToken()),paidFirst.total().toPlainString());
+        assertThat(orders.get(paidFirst.id()).status()).isEqualTo("CONFIRMED");
 
         // Credit holds only the on-credit order; the cash-paid orders hold the cash.
         assertThat(credit.reservedDeposits(c.id())).isEqualByComparingTo(paidLater.total().add(paidFirst.total()));
@@ -656,17 +684,46 @@ class SalesFlowIntegrationTest {
         assertThat(orders.get(order.id()).status()).isEqualTo("CONFIRMED");
     }
 
-    @Test void rejectedPreapprovedPaymentsReleaseEarmarkedFundsAndBadNoticesCannotBePosted(){
+    @Test void paymentsAreRefusedUntilApprovalAndAnOrderWaitingForApprovalHoldsNoMoney(){
         CustomerView c=distributor("PREPAID");CurrentUser portal=portalUser(c);
         var draft=as(portal,()->orders.create(order(c,600,false)));
         assertRule(()->tellPaid(portal,draft,"54000","DRAFT-"+Ids.newToken()),"PAYMENT_NOT_ALLOWED");
         var submitted=as(portal,()->orders.submit(draft.id()));
-        UUID notice=tellPaid(portal,submitted,"54000","PAID-BEFORE-"+Ids.newToken());verifyPaid(notice,"54000");
+        assertRule(()->tellPaid(portal,submitted,"54000","PAID-BEFORE-"+Ids.newToken()),"NOT_APPROVED_YET");
+        assertThat(jdbc.sql("SELECT count(*) FROM sales.payment_notices WHERE order_id=:o").param("o",submitted.id()).query(Long.class).single()).isZero();
+        // Money already on the account (a top-up at the cashier) stays free while the order waits for approval.
+        as(CASHIER,()->receivables.recordReceipt(new ReceivablesApi.RecordReceipt(c.id(),"BANK_TRANSFER",new BigDecimal("54000"),null,null,null,null,"TOPUP-"+Ids.newToken(),null,OffsetDateTime.now(),null,List.of(),null,null)));
         assertThat(orders.get(submitted.id()).status()).isEqualTo("SUBMITTED");
-        assertThat(credit.reserved(c.id())).isEqualByComparingTo("54000");
-        as(MANAGER,()->orders.reject(submitted.id(),"Duplicate order; cleared funds remain on your account"));
+        assertThat(credit.reserved(c.id())).isEqualByComparingTo("0");
+        as(MANAGER,()->orders.reject(submitted.id(),"Duplicate order; your money stays on your account"));
         assertThat(credit.reserved(c.id())).isEqualByComparingTo("0");
         assertThat(receivables.depositBalance(c.id())).isEqualByComparingTo("54000");
+    }
+
+    @Test void aPendingNoticeCannotBypassApprovalAfterTheOrderChanges(){
+        CustomerView c=distributor("PREPAID");CurrentUser portal=portalUser(c);
+        var o=as(portal,()->orders.create(order(c,600,true)));
+        as(MANAGER,()->orders.approve(o.id(),null));
+        UUID notice=tellPaid(portal,o,"54000","CHANGED-"+Ids.newToken());
+        // A pending notice may outlive the approved order version (or have been raised under the old pay-first rule).
+        jdbc.sql("UPDATE sales.orders SET status='SUBMITTED' WHERE id=:id").param("id",o.id()).update();
+        assertRule(()->verifyPaid(notice,"54000"),"ORDER_NOT_APPROVED");
+        assertThat(receivables.depositBalance(c.id())).isEqualByComparingTo("0");
+        assertThat(jdbc.sql("SELECT receipt_id FROM sales.payment_notices WHERE id=:id").param("id",notice).query(UUID.class).optional()).isEmpty();
+        as(MANAGER,()->orders.approve(o.id(),null));
+        verifyPaid(notice,"54000");
+        assertThat(orders.get(o.id()).status()).isEqualTo("CONFIRMED");
+    }
+
+    /** Orders paid before approval under the earlier rule: the money returns to the account and approval takes it. */
+    @Test void anOrderPaidBeforeApprovalUnderTheEarlierRuleIsConfirmedByApproval(){
+        CustomerView c=distributor("PREPAID");CurrentUser portal=portalUser(c);
+        var order=as(portal,()->orders.create(order(c,600,true)));
+        as(CASHIER,()->receivables.recordReceipt(new ReceivablesApi.RecordReceipt(c.id(),"BANK_TRANSFER",new BigDecimal("54000"),null,null,null,null,"EARLIER-"+Ids.newToken(),null,OffsetDateTime.now(),null,List.of(),null,null)));
+        assertThat(orders.get(order.id()).reservationId()).isNull();
+        assertThat(as(MANAGER,()->orders.approve(order.id(),null)).order().status()).isEqualTo("CONFIRMED");
+        assertThat(credit.reserved(c.id())).isEqualByComparingTo("54000");
+        assertThat(loading.forOrder(order.id())).hasSize(1);
     }
 
     @Test void simultaneousCashierConfirmationsCannotPostTwice() throws Exception {
