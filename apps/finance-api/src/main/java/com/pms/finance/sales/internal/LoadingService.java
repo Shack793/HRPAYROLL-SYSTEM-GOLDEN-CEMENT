@@ -256,10 +256,14 @@ public class LoadingService {
      * Once the weighbridge dispatches, this step is automatic at each truck's weigh-out.
      */
     public OrderView markLoaded(UUID orderId, String note) {
-        return markLoaded(orderId, note, null);
+        return markLoaded(orderId, note, (UUID)null);
     }
 
     public OrderView markLoaded(UUID orderId, String note, UUID slipId) {
+        return markLoadedBatch(orderId, note, slipId == null ? List.of() : List.of(slipId));
+    }
+
+    public OrderView markLoadedBatch(UUID orderId, String note, List<UUID> slipIds) {
         OrderView o = orders.lock(orderId);
         if (access.isPortal() || (!access.isOfficer() && !access.canDecide())) {
             throw new BusinessRuleException("FORBIDDEN", "Only sales staff mark orders as loaded.");
@@ -276,11 +280,14 @@ public class LoadingService {
             throw new BusinessRuleException("LOADED_AT_WEIGHBRIDGE", "The weighbridge marks each truck of " + o.orderNo()
                     + " loaded when it is weighed out, then dispatches and bills it.");
         }
-        if (slipId == null) {
-            throw new BusinessRuleException("TRUCK_REQUIRED", "Select one truck to mark as loaded.");
-        }
-        slips = slips.stream().filter(s -> s.id().equals(slipId)).toList();
-        if (slips.isEmpty()) throw NotFoundException.of("Loading slip", slipId);
+        if (slipIds == null || slipIds.isEmpty() || slipIds.stream().anyMatch(java.util.Objects::isNull))
+            throw new BusinessRuleException("TRUCK_REQUIRED", "Select at least one truck to mark as loaded.");
+        Set<UUID> selected = new java.util.HashSet<>(slipIds);
+        if (selected.size() != slipIds.size()) throw new BusinessRuleException("DUPLICATE_TRUCK", "Select each truck only once.");
+        slips = slips.stream().filter(s -> selected.contains(s.id())).toList();
+        if (slips.size() != selected.size()) throw new BusinessRuleException("INVALID_TRUCK", "Every selected loading slip must belong to this order.");
+        if (slips.stream().anyMatch(s -> !Set.of("ISSUED","WEIGHED_IN","LOADED","HELD").contains(s.status())))
+            throw new BusinessRuleException("TRUCK_NOT_OPEN", "A selected truck is no longer available for loading. Refresh the order.");
         List<String> held = slips.stream().filter(x -> "HELD".equals(x.status())).map(SlipView::slipNo).toList();
         if (!held.isEmpty()) {
             throw new BusinessRuleException("TRUCK_HELD", String.join(", ", held) + (held.size() == 1 ? " is" : " are")

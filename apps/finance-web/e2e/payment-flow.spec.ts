@@ -7,16 +7,17 @@ async function login(page:Page,user:string,path:string){
  await page.waitForURL(u=>u.origin==='http://localhost:3000'&&!u.pathname.startsWith('/api/auth/'),{waitUntil:'domcontentloaded'});
 }
 
-test('distributor waits for approval, then pays the invoice and reports payment',async({page})=>{
+for (const method of ['BANK_TRANSFER','MOMO']) {
+test(`distributor waits for approval and reports ${method} with locked fields and required proof`,async({page})=>{
  test.setTimeout(120000);
  await login(page,'portal','/portal');
  const orders=await(await page.request.get('/api/bff/api/v1/portal/orders?status=ALL&size=10')).json();
  const detail=await(await page.request.get(`/api/bff/api/v1/portal/orders/${orders.items[0].id}`)).json();
- detail.order={...detail.order,status:'SUBMITTED',paymentMethod:'BANK_TRANSFER'};detail.slips=[];detail.invoices=[];detail.notices=[];detail.can={...detail.can,approve:false,payNotice:false,cancel:false,edit:false};
+ detail.order={...detail.order,status:'SUBMITTED',paymentMethod:method,total:'54000.00'};detail.paymentAmount='54000.00';detail.slips=[];detail.invoices=[];detail.notices=[];detail.can={...detail.can,approve:false,payNotice:false,cancel:false,edit:false};
  await page.route(`**/api/bff/api/v1/portal/orders/${detail.order.id}`,r=>r.fulfill({json:detail}));
  await page.route('**/api/bff/api/v1/portal/proformas',r=>r.fulfill({json:[detail.order]}));
  let sent=false;
- await page.route(`**/api/bff/api/v1/portal/orders/${detail.order.id}/payment-notices`,async r=>{sent=true;expect(r.request().method()).toBe('POST');expect(r.request().postData()).toContain('BROWSER-TRANSFER');await r.fulfill({json:{id:'test-notice',status:'NEW'}});});
+ await page.route(`**/api/bff/api/v1/portal/orders/${detail.order.id}/payment-notices`,async r=>{sent=true;expect(r.request().method()).toBe('POST');expect(r.request().postData()).toContain('BROWSER-TRANSFER');expect(r.request().postData()).toContain(method);expect(r.request().postData()).toContain('proof.pdf');await r.fulfill({json:{id:'test-notice',status:'NEW'}});});
  await page.goto(`/portal/orders/${detail.order.id}`,{waitUntil:'domcontentloaded'});
  await expect(page.getByRole('link',{name:'Pro-forma invoice',exact:true})).toBeVisible({timeout:20000});
  await expect(page.getByText("Please don’t pay yet.", {exact:false})).toBeVisible();
@@ -26,7 +27,13 @@ test('distributor waits for approval, then pays the invoice and reports payment'
  await expect(page.getByRole("link",{name:"Payment invoice",exact:true})).toBeVisible();
  await page.getByRole('button',{name:"I've paid",exact:true}).click();
  const dialog=page.getByRole('dialog',{name:'Tell us about your payment'});
+ await expect(dialog.getByLabel('Amount paid (GH₵)')).toHaveValue('54000.00');
+ await expect(dialog.getByLabel('Amount paid (GH₵)')).toHaveAttribute('readonly','');
+ await expect(dialog.getByLabel('How',{exact:true})).toHaveValue(method === 'MOMO' ? 'Mobile money' : 'Bank transfer or deposit');
+ await expect(dialog.getByLabel('How',{exact:true})).toHaveAttribute('readonly','');
  await dialog.getByLabel('Reference').fill('BROWSER-TRANSFER');
+ await expect(dialog.getByRole('button',{name:/Send/})).toBeDisabled();
+ await dialog.getByLabel('Payment proof (required)',{exact:true}).setInputFiles({name:'proof.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4 proof')});
  await dialog.getByRole('button',{name:/Send/}).click();
  await expect(dialog).not.toBeVisible();expect(sent).toBe(true);
  await page.goto('/portal/orders',{waitUntil:'domcontentloaded'});
@@ -34,6 +41,8 @@ test('distributor waits for approval, then pays the invoice and reports payment'
  await expect(page.getByRole('link',{name:'Invoice PDF',exact:true})).toBeVisible();
  for(const width of [1440,390,320]){await page.setViewportSize({width,height:1000});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);}
 });
+
+}
 
 test('cashier reviews actual received amount before confirmation posts a receipt',async({page})=>{
  test.setTimeout(120000);

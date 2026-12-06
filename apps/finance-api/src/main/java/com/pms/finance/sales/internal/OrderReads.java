@@ -171,7 +171,7 @@ public class OrderReads {
             return m;
         }).toList();
         return new OrderDetail(o, lines, slips, events, checks, invoices, claims(id), notices(id), actions(o, slips), truckPlans.get(id),
-                settings.flag(SettingKey.SALES_WEIGHBRIDGE_DISPATCH));
+                settings.flag(SettingKey.SALES_WEIGHBRIDGE_DISPATCH), orders.paymentAmount(id));
     }
 
     List<ClaimView> claims(UUID orderId) {
@@ -216,7 +216,7 @@ public class OrderReads {
                     orders && Set.of("DISPATCHED", "DELIVERED").contains(s),
                     orders && Set.of("CONFIRMED", "LOADING").contains(s) && openSlips && !"DELIVERY".equals(o.collection()),
                     false,
-                    pays && OrderService.PAYABLE.contains(s) && !"CREDIT".equals(o.paymentMethod()),
+                    pays && OrderService.PAYABLE.contains(s) && Set.of("BANK_TRANSFER","MOMO").contains(o.paymentMethod()) && this.orders.paymentAmount(o.id()).signum() > 0,
                     false, false, false);
         }
         boolean staff = access.isOfficer() || access.canDecide();

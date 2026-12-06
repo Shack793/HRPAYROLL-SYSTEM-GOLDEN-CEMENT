@@ -55,7 +55,7 @@ export type Actions = {
 };
 export type OrderInvoice = { id: string; invoiceNo: string; kind: string; invoiceDate: string; dueDate: string; total: string; balance: string; status: string };
 export type OrderDetail = {
-  order: OrderView; lines: LineView[]; slips: SlipView[]; events: EventView[]; checks: Check[]; invoices: OrderInvoice[];
+  paymentAmount?: string; order: OrderView; lines: LineView[]; slips: SlipView[]; events: EventView[]; checks: Check[]; invoices: OrderInvoice[];
   claims: ClaimView[]; notices: NoticeView[]; can: Actions; plannedTrucks?: PlannedTruck[];
   /** On: loading is automatic; each truck is marked loaded, dispatched and billed at its weigh-out. Off: sales marks orders loaded. */
   weighbridgeDispatch?: boolean;

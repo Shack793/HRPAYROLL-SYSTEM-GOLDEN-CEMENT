@@ -260,13 +260,14 @@ public class SalesController {
         return orders.sendForLoading(id, in == null ? null : in.note());
     }
 
-    public record LoadedTruck(UUID slipId, String note) {}
+    public record LoadedTruck(UUID slipId, List<UUID> slipIds, String note) {}
 
-    @Operation(summary = "Mark one selected truck loaded and dispatch it")
+    @Operation(summary = "Mark selected trucks loaded and dispatch them")
     @PostMapping("/orders/{id}/mark-loaded")
     @PreAuthorize("hasAuthority('PERM_SALES_ORDERS')")
     public OrderView markLoaded(@PathVariable UUID id, @RequestBody LoadedTruck in) {
-        return loading.markLoaded(id, in.note(), in.slipId());
+        if (in.slipId() != null && in.slipIds() != null) throw new com.pms.finance.platform.error.BusinessRuleException("TRUCK_SELECTION", "Supply slipId or slipIds, not both.");
+        return in.slipIds() != null ? loading.markLoadedBatch(id, in.note(), in.slipIds()) : loading.markLoaded(id, in.note(), in.slipId());
     }
 
     @GetMapping("/orders/{id}/pdf")

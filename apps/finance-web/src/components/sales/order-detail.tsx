@@ -232,7 +232,7 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
         label="Note for the plant (optional)" action="Send for loading" placeholder="For example: both trucks are at the gate"
         onSubmit={(note) => act.mutateAsync({ path: "send-for-loading", body: { note: note || null }, ok: `${o.orderNo} sent for loading` })} />
       <LoadedDialog open={dialog === "loaded"} onClose={() => setDialog(null)} detail={q.data}
-        onSubmit={(slipId) => act.mutateAsync({ path: "mark-loaded", body: { slipId }, ok: "Truck marked as loaded and dispatched" })} />
+        onSubmit={(slipIds) => act.mutateAsync({ path: "mark-loaded", body: { slipIds }, ok: `${slipIds.length} truck(s) marked as loaded and dispatched` })} />
       <RescheduleDialog open={dialog === "reschedule"} onClose={() => setDialog(null)} base={base} detail={q.data} />
       <TrucksDialog open={dialog === "trucks"} onClose={() => setDialog(null)} base={base} detail={q.data} portal={portal} />
       <ClaimDialog open={dialog === "claim"} onClose={() => setDialog(null)} detail={q.data} />
@@ -266,7 +266,7 @@ function Banners({ detail, portal, retailer = false, onPay, onRecheck, onReceive
     out.push(box("warn", <HandCoins />, `Approved: waiting for ${o.customerName}`, `Golden Cement loads it once ${o.customerName}'s account covers it. Nothing for you to do.`));
   } else if (o.status === "CREDIT_HOLD") {
     out.push(box("bad", <HandCoins />, portal ? "Approved: payment needed before loading" : "Approved, waiting for payment or credit",
-      <>{o.creditMessage}{portal && o.paymentMethod !== "CREDIT" ? " Pay any outstanding balance on your approved invoice and report the reference. Once the cashier verifies sufficient payment, we confirm the order and send your loading slips." : ""}</>,
+      <>{o.creditMessage}{portal && ["BANK_TRANSFER", "MOMO"].includes(o.paymentMethod) ? " Pay any outstanding balance on your approved invoice and report the reference. Once the cashier verifies sufficient payment, we confirm the order and send your loading slips." : ""}</>,
       <>
         {can.payNotice ? <Button size="sm" variant="primary" onClick={onPay}><HandCoins />I've paid</Button> : null}
         {can.askOverride ? <Button size="sm" onClick={onOverride}><ShieldQuestion />Ask finance for an override</Button> : null}
@@ -443,25 +443,30 @@ function ApproveDialog({ open, onClose, base, detail }: { open: boolean; onClose
 }
 
 /** Before the weighbridge dispatches: confirms the trucks that are loaded, which leave for delivery and are billed. */
-function LoadedDialog({ open, onClose, detail, onSubmit }: { open: boolean; onClose: () => void; detail: Detail; onSubmit: (slipId: string) => Promise<unknown> }) {
-  const [selected, setSelected] = React.useState("");
-  React.useEffect(() => { if (open) setSelected(""); }, [open]);
+function LoadedDialog({ open, onClose, detail, onSubmit }: { open: boolean; onClose: () => void; detail: Detail; onSubmit: (slipIds: string[]) => Promise<unknown> }) {
+  const [selected, setSelected] = React.useState<string[]>([]);
+  React.useEffect(() => { if (open) setSelected([]); }, [open]);
   const [busy, setBusy] = React.useState(false);
   const trucks = detail.slips.filter((s) => ["ISSUED", "WEIGHED_IN", "LOADED"].includes(s.status));
+  const eligible = trucks.filter(s => !!s.vehicleReg).map(s => s.id);
+  const chosen = selected.filter(id => eligible.includes(id));
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && onClose()} title={`Mark ${detail.order.orderNo} as loaded`}
-      description="Select the truck that has loaded. Other trucks stay available for later pickup."
-      footer={<><Button variant="ghost" onClick={onClose}>Back</Button>
-        <Button variant="primary" disabled={!selected} loading={busy} onClick={async () => {
+    <Dialog open={open} onOpenChange={(v) => !busy && !v && onClose()} title={`Mark ${detail.order.orderNo} as loaded`}
+      description="Select all trucks that have loaded. Unselected trucks stay available for later pickup."
+      footer={<><Button variant="ghost" disabled={busy} onClick={onClose}>Back</Button>
+        <Button variant="primary" disabled={!chosen.length} loading={busy} onClick={async () => {
           setBusy(true);
-          try { await onSubmit(selected); onClose(); } catch { /* the toast says why */ } finally { setBusy(false); }
+          try { await onSubmit(chosen); onClose(); } catch { /* the toast says why */ } finally { setBusy(false); }
         }}><PackageCheck />Mark as loaded</Button></>}>
+      <label className="mb-3 flex items-center gap-3 text-sm font-medium"><input type="checkbox" aria-label="Select all available trucks" checked={eligible.length > 0 && chosen.length === eligible.length} disabled={busy || !eligible.length} onChange={e => setSelected(e.target.checked ? eligible : [])} />Select all available trucks<span className="ml-auto text-muted">{chosen.length} selected</span></label>
       <ul className="grid gap-2">
         {trucks.map((s) => (
-          <li key={s.id} className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-2 px-3.5 py-2.5">
-            <input type="radio" name="loaded-truck" aria-label={s.vehicleReg ?? s.slipNo} checked={selected === s.id} onChange={() => setSelected(s.id)} disabled={!s.vehicleReg || s.status === "HELD"} /><span><span className="block font-mono text-[14px] font-semibold text-ink">{s.vehicleReg ?? "No truck"}</span>
-              <span className="text-[12px] text-muted">{s.driverName ?? "Driver not named"} · <span className="font-mono">{s.slipNo}</span></span></span>
-            <span className="text-[13px] font-medium tabular text-fg">{qty(s.quantity, s.uom)}</span>
+          <li key={s.id}>
+            <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-border bg-surface-2 px-3.5 py-2.5">
+              <input type="checkbox" aria-label={s.vehicleReg ?? s.slipNo} checked={chosen.includes(s.id)} onChange={e => setSelected(ids => e.target.checked ? [...ids, s.id] : ids.filter(id => id !== s.id))} disabled={busy || !s.vehicleReg} />
+              <span><span className="block font-mono text-[14px] font-semibold text-ink">{s.vehicleReg ?? "No truck"}</span><span className="text-[12px] text-muted">{s.driverName ?? "Driver not named"} · <span className="font-mono">{s.slipNo}</span></span></span>
+              <span className="text-[13px] font-medium tabular text-fg">{qty(s.quantity, s.uom)}</span>
+            </label>
           </li>
         ))}
       </ul>
@@ -581,16 +586,15 @@ function PayDialog({ open, onClose, detail }: { open: boolean; onClose: () => vo
   const o = detail.order;
   // Start from what is still owed: payments the cashier verified, or that are waiting for the cashier, already count.
   const reported = detail.notices.reduce((sum, n) => sum + (n.status === "CONFIRMED" && n.receiptId ? toNumber(n.verifiedAmount ?? n.amount) : n.status === "NEW" ? toNumber(n.amount) : 0), 0);
-  const owed = Math.max(0, toNumber(o.total) - reported);
-  const suggested = owed > 0 ? owed.toFixed(2) : "";
-  const [amount, setAmount] = React.useState(suggested);
-  const [method, setMethod] = React.useState("BANK_TRANSFER");
+  const owed = detail.paymentAmount != null ? toNumber(detail.paymentAmount) : Math.max(0, toNumber(o.total) - reported);
+  const amount = owed.toFixed(2);
+  const method = o.paymentMethod;
   const [ref, setRef] = React.useState("");
   const [paidOn, setPaidOn] = React.useState(today());
   const [file, setFile] = React.useState<File | null>(null);
   const [paymentProgress,setPaymentProgress]=React.useState(0);
   const paymentFiles=React.useMemo(()=>file?[file]:[],[file]);
-  React.useEffect(() => { if (open) { setAmount(suggested); setRef(""); setFile(null); setPaidOn(today()); } }, [open, suggested]);
+  React.useEffect(() => { if (open) { setRef(""); setFile(null); setPaidOn(today()); } }, [open, amount]);
   const save = useAction(() => {
     const fd = new FormData();
     fd.append("amount", String(toNumber(amount)));
@@ -602,13 +606,13 @@ function PayDialog({ open, onClose, detail }: { open: boolean; onClose: () => vo
   }, { success: "Thank you: accounts will confirm it shortly", invalidate: ["/api/v1/portal"], onSuccess: onClose });
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()} title="Tell us about your payment" description="The cashier verifies your payment and records a receipt. Your order has sales approval. Loading slips follow sufficient verified payment."
-      footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" disabled={!ref.trim() || toNumber(amount) <= 0} loading={save.isPending} onClick={() => save.mutate(undefined)}><HandCoins />Send</Button></>}>
+      footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" disabled={!ref.trim() || !file || toNumber(amount) <= 0} loading={save.isPending} onClick={() => save.mutate(undefined)}><HandCoins />Send</Button></>}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Amount paid (GH₵)" hint={reported > 0 ? (owed > 0 ? `${money(owed)} still to pay on this order` : "Your payments already cover this order") : "The amount on your bank slip or MoMo message"}><Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
-        <Field label="How"><NativeSelect value={method} onChange={(e) => setMethod(e.target.value)}><option value="BANK_TRANSFER">Bank transfer</option><option value="BANK_DEPOSIT">Bank deposit</option><option value="MOMO">Mobile money</option></NativeSelect></Field>
+        <Field label="Amount paid (GH₵)" hint="Fixed to the outstanding order amount"><Input inputMode="decimal" value={amount} readOnly aria-readonly="true" /></Field>
+        <Field label="How" hint="Payment method selected on your order"><Input value={PAYMENT_LABEL[method] ?? method} readOnly aria-readonly="true" /></Field>
         <Field label="Reference" hint="From the bank slip or the MoMo message"><Input value={ref} onChange={(e) => setRef(e.target.value)} /></Field>
         <Field label="Paid on"><Input type="date" value={paidOn} max={today()} onChange={(e) => setPaidOn(e.target.value)} /></Field>
-        <Field label="Photo of the slip (optional)" className="sm:col-span-2"><Input type="file" disabled={save.isPending} accept="image/jpeg,image/png,image/webp,image/heic,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></Field>
+        <Field label="Payment proof (required)" className="sm:col-span-2"><Input type="file" required disabled={save.isPending} accept="image/jpeg,image/png,image/webp,image/heic,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></Field>
         <div className="sm:col-span-2"><FilePreviews files={paymentFiles} />{save.isPending ? <p role="status" className="text-xs text-muted">Uploading payment notice · {paymentProgress}%<progress aria-label="Payment notice upload" className="mt-2 h-1.5 w-full" value={paymentProgress} max={100} /></p>:null}</div>
       </div>
     </Dialog>

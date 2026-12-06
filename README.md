@@ -242,7 +242,7 @@ Prospects, coaching, forecast snapshots, preferences, visit notes, optional loca
 
 Cashiers confirm reported payments in Receivables → Payment notices. Payment references are retained on notices and linked receipts; the tracking field filters the selected status by reference, receipt number or order number. Confirmed payments queue notices for assigned drivers and weighbridge operators when the order is confirmed or loading. Sales release queues loading instructions as well. SMS and email delivery use the configured notification outbox and gateways.
 
-Manual loading requires one selected loading slip (`slipId` on `POST /api/v1/sales/orders/{id}/mark-loaded`). Other trucks remain open for later pickup; weighbridge dispatch continues per truck. Bagged cement can be ordered in whole bags, including partial truckloads. Bulk orders retain the configured whole-truck rule.
+Manual loading supports multiple selected loading slips (`slipIds` on `POST /api/v1/sales/orders/{id}/mark-loaded`); the older single `slipId` request remains supported. Every selected truck is validated, then the batch dispatches in one transaction. Other trucks remain open for later pickup; weighbridge dispatch continues per truck. Bagged cement can be ordered in whole bags, including partial truckloads. Bulk orders retain the configured whole-truck rule.
 
 Distributor Account includes a private expense register for bills, truck funding, fuel, maintenance and other costs. Owners and accounts users record costs and mark them paid; other active distributor users can view them. Records include dates, references and truck registration. This is a cost register, not a payment transfer or general-ledger posting. It displays the latest 500 expenses. Migration V40 adds its storage.
 

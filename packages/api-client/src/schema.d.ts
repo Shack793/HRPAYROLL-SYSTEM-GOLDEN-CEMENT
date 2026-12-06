@@ -831,7 +831,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Mark one selected truck loaded and dispatch it */
+        /** Mark selected trucks loaded and dispatch them */
         post: operations["markLoaded"];
         delete?: never;
         options?: never;
@@ -7190,6 +7190,7 @@ export interface components {
         LoadedTruck: {
             /** Format: uuid */
             slipId?: string;
+            slipIds?: string[];
             note?: string;
         };
         Decision: {
@@ -8825,6 +8826,7 @@ export interface components {
             can?: components["schemas"]["Actions"];
             plannedTrucks?: components["schemas"]["PlannedOrderTruck"][];
             weighbridgeDispatch?: boolean;
+            paymentAmount?: number;
         };
         PlannedOrderTruck: {
             sku?: string;

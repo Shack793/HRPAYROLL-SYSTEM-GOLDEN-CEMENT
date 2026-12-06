@@ -135,7 +135,7 @@ class SalesFlowIntegrationTest {
         CustomerView c=distributor("PREPAID"); CurrentUser portal=portalUser(c);
         var o=as(portal,()->orders.create(order(c,600,true)));
         as(MANAGER,()->orders.approve(o.id(),null));
-        verifyPaid(tellPaid(portal,o,"27000","HALF-"+Ids.newToken()),"27000");
+        verifyPaid(tellPaid(portal,o,"54000","HALF-"+Ids.newToken()),"27000");
         assertThat(orders.get(o.id()).pickupDeadline()).isNull();
         verifyPaid(tellPaid(portal,o,"27000","REST-"+Ids.newToken()),"27000");
         var paid=orders.get(o.id());
@@ -414,6 +414,28 @@ class SalesFlowIntegrationTest {
         }
     }
 
+    @Test void bulkLoadingValidatesTheWholeSelectionAndLeavesOtherTrucksOpen(){
+        var c=distributor("ACCOUNT");var portal=portalUser(c);assign(c,OFFICER);
+        var o=as(OFFICER,()->orders.create(order(c,1800,true)));as(MANAGER,()->orders.approve(o.id(),null));
+        var slips=loading.forOrder(o.id());
+        as(OFFICER,()->orders.assignTrucks(o.id(),java.util.stream.IntStream.range(0,3).mapToObj(i->new Sales.TruckAssignment(slips.get(i).id(),null,"BULK-"+i+"-"+Ids.newToken(),"Test driver",null)).toList()));
+        as(FINANCE,()->settings.update("sales.weighbridge.dispatch","false"));
+        try {
+            as(OFFICER,()->orders.sendForLoading(o.id(),null));
+            assertRule(()->as(OFFICER,()->loading.markLoadedBatch(o.id(),null,List.of(slips.get(0).id(),Ids.newId()))),"INVALID_TRUCK");
+            assertRule(()->as(OFFICER,()->loading.markLoadedBatch(o.id(),null,List.of(slips.get(0).id(),slips.get(0).id()))),"DUPLICATE_TRUCK");
+            jdbc.sql("UPDATE sales.loading_slips SET status='HELD' WHERE id=:id").param("id",slips.get(1).id()).update();
+            assertRule(()->as(OFFICER,()->loading.markLoadedBatch(o.id(),null,List.of(slips.get(0).id(),slips.get(1).id()))),"TRUCK_HELD");
+            assertThat(loading.get(slips.get(0).id()).status()).isEqualTo("ISSUED");
+            jdbc.sql("UPDATE sales.loading_slips SET status='ISSUED' WHERE id=:id").param("id",slips.get(1).id()).update();
+            as(OFFICER,()->loading.markLoadedBatch(o.id(),null,List.of(slips.get(0).id(),slips.get(1).id())));
+            assertThat(loading.get(slips.get(0).id()).status()).isEqualTo("DISPATCHED");
+            assertThat(loading.get(slips.get(1).id()).status()).isEqualTo("DISPATCHED");
+            assertThat(loading.get(slips.get(2).id()).status()).isEqualTo("ISSUED");
+            assertThat(orders.get(o.id()).status()).isEqualTo("LOADING");
+        } finally {as(FINANCE,()->settings.update("sales.weighbridge.dispatch","true"));}
+    }
+
     private void markLoadedWithoutTheWeighbridge(Sales.OrderView o, CurrentUser portal) {
         // Marked loaded: both trucks leave, are billed, and the distributor is asked to confirm receipt.
         var slips = loading.forOrder(o.id());
@@ -480,7 +502,7 @@ class SalesFlowIntegrationTest {
         CurrentUser portal = portalUser(c);
         assertRule(() -> as(portal, () -> orders.create(withPayment(order(c, 600, true), "CREDIT"))), "PAYMENT_METHOD");
 
-        Sales.OrderView o = as(portal, () -> orders.create(order(c, 600, true)));
+        Sales.OrderView o = as(portal, () -> orders.create(withPayment(order(c, 600, true),"WALLET")));
         assertThat(o.paymentMethod()).isEqualTo("WALLET");
         OrderService.Decision d = as(MANAGER, () -> orders.approve(o.id(), null));
         assertThat(d.order().status()).isEqualTo("CREDIT_HOLD");
@@ -536,10 +558,10 @@ class SalesFlowIntegrationTest {
     static final CurrentUser CASHIER=person("test-cashier","Test cashier",Roles.CASHIER,null);
 
     private UUID tellPaid(CurrentUser portal, Sales.OrderView order, String amount, String ref){
-        return (UUID)as(portal,()->distributors.paymentNotice(order.id(),new com.pms.finance.sales.internal.DistributorService.NoticeInput(new BigDecimal(amount),"BANK_TRANSFER",ref,LocalDate.now()),null,null,null)).get("id");
+        return (UUID)as(portal,()->distributors.paymentNotice(order.id(),new com.pms.finance.sales.internal.DistributorService.NoticeInput(new BigDecimal(amount),"BANK_TRANSFER",ref,LocalDate.now()),"proof.pdf","application/pdf","%PDF-1.4 test proof".getBytes(java.nio.charset.StandardCharsets.US_ASCII))).get("id");
     }
     private Map<String,Object> verifyPaid(UUID notice,String amount){
-        return as(CASHIER,()->paymentVerification.decide(notice,new com.pms.finance.sales.internal.OrderPaymentVerification.Decision("CONFIRMED",new BigDecimal(amount),"BANK_TRANSFER",null,null)));
+        return as(CASHIER,()->paymentVerification.decide(notice,new com.pms.finance.sales.internal.OrderPaymentVerification.Decision("CONFIRMED",new BigDecimal(amount),"BANK_TRANSFER",null,"Actual received amount checked against statement")));
     }
 
     @org.springframework.security.test.context.support.WithMockUser(authorities="PERM_PORTAL_SELF")
@@ -579,6 +601,31 @@ class SalesFlowIntegrationTest {
         } catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
     }
 
+    @Test void paymentReportsRequireProofAndTheOriginalMethodAndLockedAmount(){
+        var c=distributor("PREPAID");var portal=portalUser(c);
+        var o=as(portal,()->orders.create(order(c,600,true)));as(MANAGER,()->orders.approve(o.id(),null));
+        var proof="%PDF-1.4 test proof".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+        var correct=new com.pms.finance.sales.internal.DistributorService.NoticeInput(o.total(),"BANK_TRANSFER","PROOF-"+Ids.newToken(),LocalDate.now());
+        assertRule(()->as(portal,()->distributors.paymentNotice(o.id(),correct,null,null,null)),"PAYMENT_PROOF_REQUIRED");
+        assertRule(()->as(portal,()->distributors.paymentNotice(o.id(),new com.pms.finance.sales.internal.DistributorService.NoticeInput(o.total(),"MOMO","METHOD-"+Ids.newToken(),LocalDate.now()),"proof.pdf","application/pdf",proof)),"PAYMENT_METHOD_MISMATCH");
+        assertRule(()->tellPaid(portal,o,"1.00","AMOUNT-"+Ids.newToken()),"PAYMENT_AMOUNT_CHANGED");
+        assertThat(as(portal,()->reads.detail(o.id())).paymentAmount()).isEqualByComparingTo(o.total());
+        tellPaid(portal,o,o.total().toPlainString(),correct.reference());
+        assertThat(as(portal,()->reads.detail(o.id())).paymentAmount()).isZero();
+        assertThat(as(portal,()->reads.detail(o.id())).can().payNotice()).isFalse();
+        assertRule(()->tellPaid(portal,o,o.total().toPlainString(),"SECOND-"+Ids.newToken()),"PAYMENT_AMOUNT_CHANGED");
+    }
+
+    @Test void lockedPaymentAmountDeductsClearedAccountCreditAlreadyReserved(){
+        var c=distributor("PREPAID");var portal=portalUser(c);
+        as(CASHIER,()->receivables.recordReceipt(new ReceivablesApi.RecordReceipt(c.id(),"BANK_TRANSFER",new BigDecimal("27000"),null,null,null,null,"CREDIT-"+Ids.newToken(),null,OffsetDateTime.now(),null,List.of(),null,null)));
+        var o=as(portal,()->orders.create(order(c,600,true)));as(MANAGER,()->orders.approve(o.id(),null));
+        assertThat(as(portal,()->reads.detail(o.id())).paymentAmount()).isEqualByComparingTo("27000");
+        verifyPaid(tellPaid(portal,o,"27000","BALANCE-"+Ids.newToken()),"27000");
+        assertThat(orders.get(o.id()).status()).isEqualTo("CONFIRMED");
+        assertThat(as(portal,()->reads.detail(o.id())).paymentAmount()).isZero();
+    }
+
     @Test void cashierVerificationPostsOneReceiptAndContinuesTheApprovedOrder(){
         CustomerView c=distributor("PREPAID");CurrentUser portal=portalUser(c);
         var order=as(portal,()->orders.create(order(c,600,true)));
@@ -609,7 +656,7 @@ class SalesFlowIntegrationTest {
         assertThat(as(MANAGER,()->orders.approve(second.id(),null)).order().status()).isEqualTo("CREDIT_HOLD");
         assertThat(as(MANAGER,()->orders.approve(first.id(),null)).order().status()).isEqualTo("CREDIT_HOLD");
         assertThat(as(portal,()->reads.detail(first.id())).can().payNotice()).isTrue();
-        UUID part=tellPaid(portal,first,"27000","PART-"+Ids.newToken());verifyPaid(part,"27000");
+        UUID part=tellPaid(portal,first,"54000","PART-"+Ids.newToken());verifyPaid(part,"27000");
         assertThat(orders.get(first.id()).status()).isEqualTo("CREDIT_HOLD");assertThat(loading.forOrder(first.id())).isEmpty();
         assertThat(credit.reserved(c.id())).isEqualByComparingTo("27000");
         UUID remainder=tellPaid(portal,first,"27000","REST-"+Ids.newToken());verifyPaid(remainder,"27000");
@@ -742,7 +789,7 @@ class SalesFlowIntegrationTest {
     @Test void mobileMoneyProviderAndVerifiedAmountAreCheckedBeforePosting(){
         CustomerView c=distributor("PREPAID");CurrentUser portal=portalUser(c);
         var order=as(portal,()->orders.create(withPayment(order(c,600,true),"MOMO")));as(MANAGER,()->orders.approve(order.id(),null));
-        UUID notice=(UUID)as(portal,()->distributors.paymentNotice(order.id(),new com.pms.finance.sales.internal.DistributorService.NoticeInput(new BigDecimal("54000"),"MOMO","TEL-"+Ids.newToken(),LocalDate.now()),null,null,null)).get("id");
+        UUID notice=(UUID)as(portal,()->distributors.paymentNotice(order.id(),new com.pms.finance.sales.internal.DistributorService.NoticeInput(new BigDecimal("54000"),"MOMO","TEL-"+Ids.newToken(),LocalDate.now()),"proof.pdf","application/pdf","%PDF-1.4 test proof".getBytes(java.nio.charset.StandardCharsets.US_ASCII))).get("id");
         assertRule(()->verifyPaid(notice,"54000"),"RECEIPT_METHOD");
         assertRule(()->as(CASHIER,()->paymentVerification.decide(notice,new com.pms.finance.sales.internal.OrderPaymentVerification.Decision("CONFIRMED",new BigDecimal("27000"),"TELECEL_CASH",null,null))),"NOTE_REQUIRED");
         assertThat(receivables.depositBalance(c.id())).isEqualByComparingTo("0");
@@ -958,7 +1005,7 @@ class SalesFlowIntegrationTest {
 
     private Sales.OrderInput order(CustomerView c, int bags, boolean submit) {
         return new Sales.OrderInput(c.id(), List.of(new Sales.LineInput("CEM-SALES-50", BigDecimal.valueOf(bags))), "PICKUP", null,
-                tomorrow, null, null, submit);
+                tomorrow, "ACCOUNT".equals(c.accountType()) ? null : "BANK_TRANSFER", null, submit);
     }
 
     private static Sales.OrderInput withPayment(Sales.OrderInput in, String method) {

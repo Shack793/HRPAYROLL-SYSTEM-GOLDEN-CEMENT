@@ -2443,7 +2443,7 @@
         "tags": [
           "Sales"
         ],
-        "summary": "Mark one selected truck loaded and dispatch it",
+        "summary": "Mark selected trucks loaded and dispatch them",
         "operationId": "markLoaded",
         "parameters": [
           {
@@ -18085,6 +18085,13 @@
             "type": "string",
             "format": "uuid"
           },
+          "slipIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
           "note": {
             "type": "string"
           }
@@ -22480,6 +22487,9 @@
           },
           "weighbridgeDispatch": {
             "type": "boolean"
+          },
+          "paymentAmount": {
+            "type": "number"
           }
         }
       },

@@ -507,6 +507,22 @@ public class OrderService {
         } else event(id,"PAYMENT_REVERSED",o.status(),o.status(),reason,Map.of());
     }
 
+    BigDecimal paymentAmount(UUID id) {
+        OrderView o = get(id);
+        Map<String,Object> paid = jdbc.sql("""
+                SELECT coalesce(sum(n.amount) FILTER (WHERE n.status='NEW'),0) AS waiting,
+                    coalesce(sum(coalesce(n.verified_amount,n.amount)) FILTER (WHERE n.status='CONFIRMED' AND r.status='POSTED'),0) AS verified
+                FROM sales.payment_notices n LEFT JOIN receivables.receipts r ON r.id=n.receipt_id WHERE n.order_id=:id
+                """).param("id",id).query().singleRow();
+        // Cleared account credit already reserved for this order reduces the payment too. It overlaps verified notices.
+        BigDecimal reserved = o.reservationId() == null ? BigDecimal.ZERO : jdbc.sql("""
+                SELECT coalesce(sum(amount),0) FROM creditcontrol.reservations WHERE id=:id
+                    AND (status='CONSUMED' OR (status='ACTIVE' AND expires_at>now()))
+                """).param("id",o.reservationId()).query(BigDecimal.class).single();
+        BigDecimal funded = reserved.max((BigDecimal)paid.get("verified"));
+        return o.total().subtract(funded).subtract((BigDecimal)paid.get("waiting")).max(BigDecimal.ZERO);
+    }
+
     /**
      * A verified payment counts once the sales manager has approved the order: it confirms an order waiting for payment.
      * Before approval nothing is set aside; an order still holding money from the earlier pay-first rule gives it back to

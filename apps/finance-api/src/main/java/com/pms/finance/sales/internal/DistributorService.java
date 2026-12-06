@@ -578,7 +578,7 @@ public class DistributorService {
             throw new BusinessRuleException("NOT_APPROVED_YET", "Please don't pay yet: the sales manager approves the order first. "
                     + "Approval turns your pro-forma into the invoice to pay, and we'll tell you.");
         }
-        if (!OrderService.PAYABLE.contains(o.status()) || "CREDIT".equals(o.paymentMethod())) {
+        if (!OrderService.PAYABLE.contains(o.status()) || !Set.of("BANK_TRANSFER","MOMO").contains(o.paymentMethod())) {
             throw new BusinessRuleException("PAYMENT_NOT_ALLOWED", "Payment notices are accepted only for approved orders using an upfront payment method.");
         }
         if (in.amount() == null || in.amount().signum() <= 0 || in.amount().scale()>2 || in.amount().precision()-in.amount().scale()>17) {
@@ -588,6 +588,7 @@ public class DistributorService {
         if (!Set.of("BANK_TRANSFER", "BANK_DEPOSIT", "MOMO").contains(method)) {
             throw new BusinessRuleException("BAD_METHOD", "Choose bank transfer, bank deposit or mobile money.");
         }
+        if (!method.equals(o.paymentMethod())) throw new BusinessRuleException("PAYMENT_METHOD_MISMATCH", "Use the payment method selected on this order.");
         if (blank(in.reference()) == null || in.reference().length()>200) {
             throw new BusinessRuleException("REFERENCE_REQUIRED", "Enter the bank or mobile money reference.");
         }
@@ -595,9 +596,8 @@ public class DistributorService {
         if (paid.isAfter(clock.today()) || paid.isBefore(clock.today().minusDays(30))) {
             throw new BusinessRuleException("BAD_DATE", "Enter the day you paid (within the last 30 days).");
         }
-        if (slip != null && slip.length > 0) {
-            checkFile(contentType, slip);
-        }
+        if (slip == null || slip.length == 0) throw new BusinessRuleException("PAYMENT_PROOF_REQUIRED", "Attach your payment slip or transfer confirmation.");
+        checkFile(contentType, slip);
         String key=OrderPaymentVerification.referenceKey(method,in.reference());
         OrderPaymentVerification.lockReference(jdbc,key);
         var duplicate=jdbc.sql("SELECT id,order_id,amount,paid_on,status FROM sales.payment_notices WHERE reference_key=:key AND status<>'NOT_FOUND' ORDER BY created_at DESC LIMIT 1").param("key",key).query(new org.springframework.jdbc.core.ColumnMapRowMapper()).optional();
@@ -607,6 +607,9 @@ public class DistributorService {
                 throw new BusinessRuleException("PAYMENT_REFERENCE_IN_USE","This payment reference is already reported. Check the existing notice instead of submitting it again.");
             return Map.of("id",existing.get("id"),"status",existing.get("status"));
         }
+        BigDecimal expected = orders.paymentAmount(orderId);
+        if (expected.signum() <= 0 || in.amount().compareTo(expected) != 0)
+            throw new BusinessRuleException("PAYMENT_AMOUNT_CHANGED", "The payment amount is fixed to the outstanding order amount. Refresh the order before reporting payment.");
         UUID id = Ids.newId();
         CurrentUser u = access.user();
         jdbc.sql("""
