@@ -133,6 +133,7 @@ public class InvoiceDocuments implements DocumentsApi.StatusSource {
         model.put("currency", properties.baseCurrency());
         model.put("tonnes", s.lines().stream().map(l -> l.tonnes() == null ? BigDecimal.ZERO : l.tonnes())
                 .reduce(BigDecimal.ZERO, BigDecimal::add));
+        model.put("weighbridge", weighbridge(invoiceId));
         if ("SIGNED".equals(extra.get("evat_status"))) {
             model.put("evatReference", extra.get("evat_reference"));
             model.put("evatSignature", extra.get("evat_signature"));
@@ -179,5 +180,31 @@ public class InvoiceDocuments implements DocumentsApi.StatusSource {
     @Override
     public Optional<String> status(String docType, UUID subjectId) {
         return jdbc.sql("SELECT status FROM billing.invoices WHERE id = :id").param("id", subjectId).query(String.class).optional();
+    }
+
+    /**
+     * What the weighbridge recorded for each truck billed on the invoice, by its loading slip: "Truck GT 8812-21 · ticket
+     * WB-123 · cement 35,000 kg net", or "not weighed" for a truck that left at its planned weight.
+     */
+    private Map<String, String> weighbridge(UUID invoiceId) {
+        java.text.NumberFormat f = java.text.NumberFormat.getIntegerInstance(java.util.Locale.UK);
+        Map<String, String> out = new HashMap<>();
+        jdbc.sql("""
+                SELECT DISTINCT ON (b.source_ref) b.source_ref, b.vehicle, b.weighbridge_ticket, b.net_kg
+                FROM billing.invoice_lines l JOIN billing.billable_items b ON b.id = l.billable_item_id
+                WHERE l.invoice_id = :id AND b.source_type = 'LOADING_SLIP' AND l.tonnes IS NOT NULL
+                ORDER BY b.source_ref, l.line_no
+                """).param("id", invoiceId).query().listOfRows().forEach(r -> {
+            StringBuilder t = new StringBuilder();
+            if (r.get("vehicle") != null) t.append("Truck ").append(r.get("vehicle")).append(" · ");
+            if (r.get("net_kg") instanceof BigDecimal net) {
+                if (r.get("weighbridge_ticket") != null) t.append("weighbridge ticket ").append(r.get("weighbridge_ticket")).append(" · ");
+                t.append("cement ").append(f.format(net)).append(" kg net");
+            } else {
+                t.append("not weighed");
+            }
+            out.put((String) r.get("source_ref"), t.toString());
+        });
+        return out;
     }
 }

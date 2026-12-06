@@ -12,8 +12,18 @@ export type AccountSummary = {
   recentReceipts: AccountReceipt[];
   monthly: { month: string; billed: string; tonnes: string }[];
 };
-export type AccountInvoice = { id: string; invoice_no: string; kind: string; invoice_date: string; due_date: string; total: string; settled: string; balance: string; status: string; order_ref: string | null; document_id: string | null };
-export type AccountReceipt = { id: string; receipt_no: string; received_at: string; method: string; amount: string; wht_amount: string; vat_withheld_amount: string; settled_amount: string; reference: string | null; status: string; document_id: string | null };
+export type AccountInvoice = {
+  id: string; invoice_no: string; kind: string; invoice_date: string; due_date: string; total: string; settled: string; balance: string; status: string;
+  order_ref: string | null; document_id: string | null;
+  /** The cement billed, in tonnes (the weighbridge's weight when the truck was weighed), and how many of its trucks were weighed. */
+  tonnes?: string | null; trucks?: number; weighed_trucks?: number;
+};
+export type AccountReceipt = {
+  id: string; receipt_no: string; received_at: string; method: string; amount: string; wht_amount: string; vat_withheld_amount: string; settled_amount: string;
+  reference: string | null; status: string; document_id: string | null;
+  /** The invoices this payment settled and the cement on them, in tonnes. */
+  paid_for?: string | null; tonnes?: string | null;
+};
 export type AccountStatement = {
   from: string; to: string; opening: string; closing: string; overdue: string; credit: string;
   lines: { date: string; type: string; docNo: string; description: string; debit: string; credit: string; balance: string }[];
@@ -147,7 +157,7 @@ export function AccountRecords({ invoices, receipts, statement, docBase, stateme
           {tab === "invoices" ? (
             <><table className="w-full text-[13.5px]">
               <thead><tr className="border-b border-border bg-surface-2 text-left text-[11.5px] font-semibold uppercase tracking-[0.06em] text-faint">
-                <th className="px-3 py-2.5">Invoice</th><th className="px-3 py-2.5">Date</th><th className="px-3 py-2.5 text-right">Total</th><th className="px-3 py-2.5 text-right">To pay</th><th />
+                <th className="px-3 py-2.5">Invoice</th><th className="px-3 py-2.5">Date</th><th className="px-3 py-2.5 text-right">Cement</th><th className="px-3 py-2.5 text-right">Total</th><th className="px-3 py-2.5 text-right">To pay</th><th />
               </tr></thead>
               <tbody>
                 {inv.rows.map((i) => {
@@ -156,13 +166,14 @@ export function AccountRecords({ invoices, receipts, statement, docBase, stateme
                     <tr key={i.id} className={cn("whitespace-nowrap border-b border-border last:border-0", onInvoice && "cursor-pointer hover:bg-surface-2")} onClick={() => onInvoice?.(i.id)}>
                       <td className="px-3 py-2"><p className="font-mono text-[12.5px] text-ink">{i.invoice_no}</p><div className="mt-1"><StatusBadge status={i.status} /></div></td>
                       <td className="px-3 py-2 text-muted"><p>{date(i.invoice_date)}</p>{i.due_date ? <p className={cn("text-[11.5px]", late ? "font-medium text-bad" : "text-faint")}>Due {date(i.due_date)}</p> : null}</td>
+                      <td className="px-3 py-2 text-right">{toNumber(i.tonnes) > 0 ? <><p className="tabular text-fg">{cementTonnes(i.tonnes)}</p>{i.trucks ? <p className={cn("text-[11.5px]", i.weighed_trucks === i.trucks ? "text-faint" : "text-warn")}>{weighedNote(i.trucks, i.weighed_trucks ?? 0)}</p> : null}</> : <span className="text-faint">—</span>}</td>
                       <td className="px-3 py-2.5 text-right tabular">{money(i.total)}</td>
                       <td className="px-3 py-2.5 text-right font-semibold tabular">{toNumber(i.balance) > 0 ? money(i.balance) : "—"}</td>
                       <td className="px-2 py-2.5 text-right">{i.document_id ? <a href={docUrl(i.document_id)} target="_blank" rel="noopener" onClick={(e) => e.stopPropagation()} aria-label={`Download ${i.invoice_no}`} className="inline-grid size-8 place-items-center rounded-md text-muted hover:bg-surface-3 hover:text-fg"><FileText className="size-4" /></a> : null}</td>
                     </tr>
                   );
                 })}
-                {!inv.pager.total ? <tr><td colSpan={5} className="px-4 py-10 text-center text-muted">{invoices.length ? "No invoice matches." : "No invoices yet."}</td></tr> : null}
+                {!inv.pager.total ? <tr><td colSpan={6} className="px-4 py-10 text-center text-muted">{invoices.length ? "No invoice matches." : "No invoices yet."}</td></tr> : null}
               </tbody>
             </table>
             <Pagination {...inv.pager} /></>
@@ -174,7 +185,11 @@ export function AccountRecords({ invoices, receipts, statement, docBase, stateme
               <tbody>
                 {pay.rows.map((r) => (
                   <tr key={r.id} className="whitespace-nowrap border-b border-border last:border-0">
-                    <td className="px-4 py-2.5 font-mono text-[12.5px] text-ink">{r.receipt_no}{r.status === "REVERSED" ? <StatusBadge status="REVERSED" className="ml-2" /> : null}</td>
+                    <td className="max-w-[15rem] px-4 py-2">
+                      <p className="font-mono text-[12.5px] text-ink">{r.receipt_no}{r.status === "REVERSED" ? <StatusBadge status="REVERSED" className="ml-2" /> : null}</p>
+                      {r.paid_for ? <p className="truncate text-[11.5px] text-faint" title={r.paid_for}>For {r.paid_for}{toNumber(r.tonnes) > 0 ? ` · ${cementTonnes(r.tonnes)}` : ""}</p>
+                        : r.status !== "REVERSED" ? <p className="text-[11.5px] text-faint">Held as credit</p> : null}
+                    </td>
                     <td className="px-4 py-2.5 text-muted">{date(r.received_at)}</td>
                     <td className="px-4 py-2.5 text-muted">{paymentMethod(r.method)}{r.reference ? <span className="ml-1 font-mono text-[12px] text-faint">{r.reference}</span> : null}</td>
                     <td className="px-4 py-2.5 text-right tabular"><span className="font-semibold">{money(r.settled_amount)}</span>{toNumber(r.wht_amount) > 0 ? <span className="block text-[11.5px] text-faint">incl. {money(r.wht_amount)} WHT certificate</span> : null}</td>
@@ -210,4 +225,15 @@ export function AccountRecords({ invoices, receipts, statement, docBase, stateme
         </div> : children}
       </section>
   );
+}
+
+/** Tonnes of cement on an invoice or payment, e.g. "35.00 t". */
+function cementTonnes(v: string | number | null | undefined): string {
+  return `${toNumber(v ?? 0).toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} t`;
+}
+
+/** "Weighed", "1 of 2 trucks weighed" or "Not weighed", for the trucks billed on an invoice. */
+function weighedNote(trucks: number, weighed: number): string {
+  if (weighed === trucks) return trucks === 1 ? "Weighed" : `${trucks} trucks weighed`;
+  return weighed ? `${weighed} of ${trucks} trucks weighed` : "Not weighed";
 }

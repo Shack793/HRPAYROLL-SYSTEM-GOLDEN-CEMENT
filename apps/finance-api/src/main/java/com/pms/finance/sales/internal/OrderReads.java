@@ -232,8 +232,9 @@ public class OrderReads {
                 decider && Set.of("CONFIRMED", "CREDIT_HOLD").contains(s),
                 false,
                 decider && "CREDIT".equals(o.paymentMethod()) && "CREDIT_HOLD".equals(s) && !orders.overrideAsked(o.id()),
-                staff && "CONFIRMED".equals(s) && openSlips,
-                // With the weighbridge dispatching, each truck is marked loaded at its weigh-out: there is nothing to press.
+                // With the weighbridge dispatching, loading starts at the first truck's weigh-in and each truck is loaded,
+                // dispatched and billed at its weigh-out: sales has nothing to press.
+                staff && "CONFIRMED".equals(s) && openSlips && !settings.flag(SettingKey.SALES_WEIGHBRIDGE_DISPATCH),
                 staff && "LOADING".equals(s) && !settings.flag(SettingKey.SALES_WEIGHBRIDGE_DISPATCH)
                         && slips.stream().anyMatch(x -> Set.of("ISSUED", "WEIGHED_IN", "LOADED").contains(x.status()))
                         && slips.stream().noneMatch(x -> "HELD".equals(x.status())));

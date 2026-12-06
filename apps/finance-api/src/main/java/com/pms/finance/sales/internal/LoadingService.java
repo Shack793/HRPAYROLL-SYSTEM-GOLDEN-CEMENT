@@ -108,7 +108,7 @@ public class LoadingService {
         if (!Set.of("CONFIRMED", "LOADING").contains(o.status())) {
             problems.add("The order is " + OrderService.label(o.status()) + ".");
         }
-        if ("CONFIRMED".equals(o.status())) {
+        if ("CONFIRMED".equals(o.status()) && !settings.flag(SettingKey.SALES_WEIGHBRIDGE_DISPATCH)) {
             problems.add("Not yet sent for loading by the sales officer.");
         }
         if (o.scheduledDate() != null && o.scheduledDate().isAfter(clock.today())) {
@@ -137,7 +137,8 @@ public class LoadingService {
         if (!Set.of("CONFIRMED", "LOADING").contains(o.status())) {
             throw new BusinessRuleException("ORDER_NOT_CONFIRMED", "Order " + o.orderNo() + " is " + OrderService.label(o.status()) + ": don't load.");
         }
-        if ("CONFIRMED".equals(o.status())) {
+        boolean automatic = settings.flag(SettingKey.SALES_WEIGHBRIDGE_DISPATCH);
+        if ("CONFIRMED".equals(o.status()) && !automatic) {
             throw new BusinessRuleException("NOT_SENT_FOR_LOADING", "Order " + o.orderNo() + " hasn't been sent for loading yet: the sales officer sends it first.");
         }
         if (o.pickupDeadline() != null && !o.pickupDeadline().isAfter(clock.now()) && "ISSUED".equals(s.status()))
@@ -154,6 +155,10 @@ public class LoadingService {
                 UPDATE sales.loading_slips SET status = 'WEIGHED_IN', tare_kg = :t, vehicle_reg = coalesce(vehicle_reg, :r),
                     weighbridge_ticket = coalesce(:k, weighbridge_ticket), weighed_in_at = coalesce(:at, now()) WHERE id = :id
                 """).param("t", in.tareKg()).param("r", reg).param("k", in.ticket()).param("at", in.at()).param("id", s.id()).update();
+        if ("CONFIRMED".equals(o.status())) {
+            // Nobody sends the order for loading: the first truck weighed in empty starts it.
+            o = orders.startLoading(o, s.slipNo());
+        }
         orders.event(o.id(), "WEIGHED_IN", o.status(), o.status(), s.slipNo() + " weighed in: " + (reg != null ? reg : s.vehicleReg()),
                 Map.of("slip", s.slipNo()));
         orders.slipChanged(s.id());
@@ -345,7 +350,8 @@ public class LoadingService {
         }
         BillingApi.IntakeResult r = billing.ingest(new BillableEvent(new BillableEvent.Source("sales", "LOADING_SLIP", s.slipNo()),
                 at != null ? at : clock.now(), o.customerCode(), o.orderNo(), billed,
-                new BillableEvent.Weighbridge(s.weighbridgeTicket(), s.netKg(), s.vehicleReg()), attributes));
+                // Only a weighed truck carries a net weight to billing: one marked loaded by hand left at the slip's plan.
+                new BillableEvent.Weighbridge(s.weighbridgeTicket(), s.grossKg() != null ? s.netKg() : null, s.vehicleReg()), attributes));
         jdbc.sql("""
                 UPDATE sales.loading_slips SET status = 'DISPATCHED', dispatched_at = coalesce(:at, now()), hold_reason = NULL,
                     invoice_id = coalesce(:inv, invoice_id), invoice_no = coalesce(:no, invoice_no) WHERE id = :id

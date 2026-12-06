@@ -18,6 +18,8 @@ type Day = {
   today: string; name: string;
   kpis: { distributors: number; month_tonnes: string; month_value: string; month_target: string | null; waiting: number; credit_holds: number; to_send: number; loading: number; follow_ups: number };
   needsYou: OrderView[];
+  /** On when the weighbridge starts loading and dispatches each truck: nothing for the officer to send or mark. */
+  automatic?: boolean;
   loadingToday: SlipView[];
   followUps: { id: string; customer_id: string; customer_name: string; kind: string; note: string; due_on: string | null }[];
   callList: { id: string; name: string; code: string; phone: string | null; last_order_at: string; days_quiet: number }[];
@@ -69,7 +71,11 @@ export default function MyDay() {
           sub={`${target ? `of ${target.toLocaleString("en-GH")} t target` : "No target set"} · ${compactMoney(k.month_value)}`} />
         <StatCard label="With the sales manager" value={k.waiting} sub="Your distributors' orders" href="/sales/orders?status=SUBMITTED" onNavigate={go} />
         <StatCard label="Waiting for payment" value={k.credit_holds} sub="Approved, money not in yet" tone={k.credit_holds ? "bad" : undefined} href="/sales/orders?status=CREDIT_HOLD" onNavigate={go} />
-        <StatCard label="To send for loading" value={k.to_send} sub={k.loading ? `${k.loading} sent: mark loaded when done` : "Confirmed orders"} tone={k.to_send ? "warn" : undefined} href="/sales/orders?status=CONFIRMED" onNavigate={go} />
+        {data.automatic ? (
+          <StatCard label="Ready to load" value={k.to_send} sub={k.loading ? `${k.loading} loading at the weighbridge now` : "Paid and approved: trucks can come"} href="/sales/orders?status=CONFIRMED" onNavigate={go} />
+        ) : (
+          <StatCard label="To send for loading" value={k.to_send} sub={k.loading ? `${k.loading} sent: mark loaded when done` : "Confirmed orders"} tone={k.to_send ? "warn" : undefined} href="/sales/orders?status=CONFIRMED" onNavigate={go} />
+        )}
         <StatCard label="Follow-ups due" value={k.follow_ups} sub="Calls and visits you planned" tone={k.follow_ups ? "warn" : undefined}
           onClick={k.follow_ups ? () => document.getElementById("follow-ups")?.scrollIntoView({ behavior: "smooth", block: "start" }) : undefined} />
       </StatGrid>
@@ -85,7 +91,7 @@ export default function MyDay() {
                     <Link href={`/sales/orders/${o.id}`} className="flex flex-wrap items-center gap-3 px-5 py-3.5 hover:bg-surface-2">
                       <div className="min-w-0 flex-1">
                         <p className="truncate font-medium text-fg">{o.customerName}</p>
-                        <p className="truncate text-[12.5px] text-muted">{o.status === "CREDIT_HOLD" ? o.creditMessage : o.status === "RETURNED" ? o.decisionNote : o.status === "DRAFT" ? "Your draft: finish and send it" : o.status === "CONFIRMED" ? `Send for loading · ${shortDay(o.scheduledDate)}` : o.status === "LOADING" ? "Loading at the plant" : `Add trucks for ${shortDay(o.scheduledDate)}`}</p>
+                        <p className="truncate text-[12.5px] text-muted">{o.status === "CREDIT_HOLD" ? o.creditMessage : o.status === "RETURNED" ? o.decisionNote : o.status === "DRAFT" ? "Your draft: finish and send it" : data.automatic ? `Add trucks for ${shortDay(o.scheduledDate)}` : o.status === "CONFIRMED" ? `Send for loading · ${shortDay(o.scheduledDate)}` : o.status === "LOADING" ? "Loading at the plant" : `Add trucks for ${shortDay(o.scheduledDate)}`}</p>
                       </div>
                       <span className="text-right"><OrderBadge status={o.status} /><span className="mt-1 block font-mono text-[11.5px] text-faint">{o.orderNo} · {compactMoney(o.total)}</span></span>
                     </Link>

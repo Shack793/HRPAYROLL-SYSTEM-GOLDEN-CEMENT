@@ -172,7 +172,7 @@ public class BillingQueries {
         List<Map<String, Object>> lines = jdbc.sql("""
                 SELECT l.line_no, l.sku, l.description, l.quantity, l.uom, l.tonnes, l.unit_price, l.net_amount, l.tax_code,
                        l.tax_amount, l.line_total, l.revenue_account, l.source_ref, l.order_ref, l.delivery_date,
-                       l.billable_item_id, b.vehicle, b.weighbridge_ticket
+                       l.billable_item_id, b.vehicle, b.weighbridge_ticket, b.net_kg, b.source_type = 'LOADING_SLIP' AS truck
                 FROM billing.invoice_lines l LEFT JOIN billing.billable_items b ON b.id = l.billable_item_id
                 WHERE l.invoice_id = :id ORDER BY l.line_no
                 """).param("id", id).query().listOfRows();

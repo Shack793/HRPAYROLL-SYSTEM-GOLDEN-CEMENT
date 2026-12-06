@@ -161,8 +161,13 @@ public class PortalService {
     public List<Map<String, Object>> invoices(UUID customerId, String status) {
         return jdbc.sql("""
                 SELECT id, invoice_no, kind, invoice_date, due_date, valid_until, total, paid_total + credited_total + written_off_total AS settled,
-                       total - paid_total - credited_total - written_off_total AS balance, status, order_ref, document_id
-                FROM billing.invoices WHERE customer_id = :c AND invoice_no IS NOT NULL AND status NOT IN ('DRAFT','DISCARDED')
+                       total - paid_total - credited_total - written_off_total AS balance, status, order_ref, document_id,
+                       (SELECT sum(l.tonnes) FROM billing.invoice_lines l WHERE l.invoice_id = i.id) AS tonnes,
+                       (SELECT count(DISTINCT b.source_ref) FROM billing.invoice_lines l JOIN billing.billable_items b ON b.id = l.billable_item_id
+                         WHERE l.invoice_id = i.id AND b.source_type = 'LOADING_SLIP') AS trucks,
+                       (SELECT count(DISTINCT b.source_ref) FROM billing.invoice_lines l JOIN billing.billable_items b ON b.id = l.billable_item_id
+                         WHERE l.invoice_id = i.id AND b.source_type = 'LOADING_SLIP' AND b.net_kg IS NOT NULL) AS weighed_trucks
+                FROM billing.invoices i WHERE customer_id = :c AND invoice_no IS NOT NULL AND status NOT IN ('DRAFT','DISCARDED')
                   AND (CAST(:s AS text) IS NULL OR status = :s OR (:s = 'OPEN' AND status IN ('ISSUED','PART_PAID')))
                 ORDER BY coalesce(issued_at,created_at) DESC, id DESC LIMIT 500
                 """).param("c", customerId).param("s", status).query().listOfRows();
@@ -177,8 +182,10 @@ public class PortalService {
                 .orElseThrow(() -> NotFoundException.of("Invoice", invoiceId));
         Map<String, Object> out = new LinkedHashMap<>(inv);
         out.put("lines", jdbc.sql("""
-                SELECT description, quantity, uom, tonnes, unit_price, net_amount, tax_amount, line_total, source_ref, delivery_date
-                FROM billing.invoice_lines WHERE invoice_id = :id ORDER BY line_no
+                SELECT l.description, l.quantity, l.uom, l.tonnes, l.unit_price, l.net_amount, l.tax_amount, l.line_total, l.source_ref,
+                       l.delivery_date, b.vehicle, b.weighbridge_ticket, b.net_kg, b.source_type = 'LOADING_SLIP' AS truck
+                FROM billing.invoice_lines l LEFT JOIN billing.billable_items b ON b.id = l.billable_item_id
+                WHERE l.invoice_id = :id ORDER BY l.line_no
                 """).param("id", invoiceId).query().listOfRows());
         out.put("taxes", jdbc.sql("SELECT component, rate, amount FROM billing.invoice_taxes WHERE invoice_id = :id").param("id", invoiceId)
                 .query().listOfRows());
@@ -191,8 +198,13 @@ public class PortalService {
 
     public List<Map<String, Object>> receipts(UUID customerId) {
         return jdbc.sql("""
-                SELECT id, receipt_no, received_at, method, amount, wht_amount, vat_withheld_amount, settled_amount, reference, status, document_id
-                FROM receivables.receipts WHERE customer_id = :c ORDER BY created_at DESC, id DESC LIMIT 500
+                SELECT r.id, r.receipt_no, r.received_at, r.method, r.amount, r.wht_amount, r.vat_withheld_amount, r.settled_amount, r.reference,
+                       r.status, r.document_id,
+                       (SELECT string_agg(i.invoice_no, ', ' ORDER BY i.invoice_date, i.invoice_no) FROM receivables.allocations a
+                          JOIN billing.invoices i ON i.id = a.invoice_id WHERE a.receipt_id = r.id AND a.reversed_at IS NULL) AS paid_for,
+                       (SELECT sum(l.tonnes) FROM receivables.allocations a JOIN billing.invoice_lines l ON l.invoice_id = a.invoice_id
+                          WHERE a.receipt_id = r.id AND a.reversed_at IS NULL) AS tonnes
+                FROM receivables.receipts r WHERE r.customer_id = :c ORDER BY r.created_at DESC, r.id DESC LIMIT 500
                 """).param("c", customerId).query().listOfRows();
     }
 

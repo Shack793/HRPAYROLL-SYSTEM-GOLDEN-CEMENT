@@ -17,6 +17,7 @@ import {
   type Decision, EVENT_LABEL, longDay, type OrderDetail as Detail, PAYMENT_LABEL, priced, qty, shortDay, SLIP_META, type SlipView, type Truck as TruckRow, truckCount,
 } from "@/lib/sales";
 import { Checks, OrderBadge, Progress, SlipBadge } from "./bits";
+import { kg, leftUnweighed, WeighbridgeSection, weighedFull } from "./weights";
 import { OrderJourney, SaveOrder } from "@/components/portal/widgets";
 import { ClaimMedia, FilePreviews, uploadEvidence } from "@/components/portal/claim-media";
 import { type PortalPreferences } from "@/lib/portal";
@@ -125,6 +126,8 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
               </div>
             )}
           </Section>
+
+          <WeighbridgeSection slips={slips} />
 
           {invoices.length ? (
             <Section title="Invoices">
@@ -302,8 +305,14 @@ function Banners({ detail, portal, retailer = false, onPay, onRecheck, onReceive
       "Every truck is named. Send it for loading and the gate lets these trucks in; the distributor is told.",
       <Button size="sm" variant="primary" onClick={onSend}><Factory />Send for loading</Button>));
   }
+  if (o.status === "CONFIRMED" && !portal && detail.weighbridgeDispatch) {
+    out.push(box("accent", <Factory />, "Ready to load",
+      "Paid and approved. Trucks come to the gate with their loading slips. Loading starts when the first truck is weighed empty, and each truck is dispatched and invoiced when it is weighed full."));
+  }
   if (o.status === "CONFIRMED" && portal && !(unassigned && can.assignTrucks)) {
-    out.push(box("good", <CheckCheck />, "Confirmed", "Your sales officer sends it for loading on the day. We'll tell you when it's on its way."));
+    out.push(box("good", <CheckCheck />, "Confirmed: ready to load", detail.weighbridgeDispatch
+      ? "Send your trucks to the Tsopoli gate with their loading slips. Each truck is weighed empty, loaded, weighed full and then leaves. We text you as each one leaves."
+      : "Your sales officer sends it for loading on the day. We'll tell you when it's on its way."));
   }
   if (o.status === "LOADING" && (detail.weighbridgeDispatch || portal)) {
     // Loading is automatic: each truck is marked loaded, dispatched and billed at its weigh-out.
@@ -368,7 +377,9 @@ function SlipCard({ s, base, canRelease }: { s: SlipView; base: string; canRelea
         <SlipBadge status={s.status} />
       </div>
       <p className="text-[12.5px] text-muted">{qty(s.quantity, s.uom)}{s.loadingPoint ? ` · loading point ${s.loadingPoint}` : s.uom === "TONNE" ? " · bulk spouts" : ""}{s.driverName ? ` · ${s.driverName}` : ""}</p>
-      {s.netKg ? <p className="text-[12px] text-faint">Weighed {toNumber(s.netKg).toLocaleString("en-GH")} kg net{s.weighbridgeTicket ? ` · ticket ${s.weighbridgeTicket}` : ""}{s.invoiceNo ? ` · ${s.invoiceNo}` : ""}</p> : null}
+      {weighedFull(s) ? <p className="text-[12px] text-muted">Cement <span className="font-semibold text-fg tabular">{kg(s.netKg)}</span> on the weighbridge{s.weighbridgeTicket ? ` · ticket ${s.weighbridgeTicket}` : ""}{s.invoiceNo ? ` · ${s.invoiceNo}` : ""}</p>
+        : leftUnweighed(s) ? <p className="text-[12px] text-warn">Not weighed: left at the planned {toNumber(s.tonnes).toLocaleString("en-GH")} t{s.invoiceNo ? ` · ${s.invoiceNo}` : ""}</p>
+        : s.tareKg != null ? <p className="text-[12px] text-muted">Weighed empty at <span className="tabular">{kg(s.tareKg)}</span>: loading now</p> : null}
       {s.holdReason && s.status === "HELD" ? <p className="rounded-lg bg-bad-soft px-2.5 py-1.5 text-[12px] text-bad">{s.holdReason}</p> : null}
       <div className="flex flex-wrap gap-2">
         {s.status !== "CANCELLED" ? <a className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-accent hover:underline" href={`/api/bff${base}/slips/${s.id}/pdf`} target="_blank" rel="noopener"><FileText className="size-3.5" />View loading slip</a> : null}

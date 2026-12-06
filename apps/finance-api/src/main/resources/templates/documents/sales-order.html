@@ -58,6 +58,20 @@
   <thead><tr><th>Product / load</th><th>Selected truck</th><th>Driver</th></tr></thead>
   <tbody><tr th:each="t : ${plannedTrucks}"><td th:text="${t.sku} + ' / ' + ${t.loadIndex}"></td><td th:text="${t.vehicleReg}"></td><td th:text="${t.driverName != null ? t.driverName : 'To be assigned'}"></td></tr></tbody>
 </table>
+<div class="label" style="margin-top: 10pt;" th:if="${weighbridge != null and !#lists.isEmpty(weighbridge)}">Weighbridge</div>
+<table class="lines" th:if="${weighbridge != null and !#lists.isEmpty(weighbridge)}">
+  <thead><tr><th>Truck</th><th>Loading slip</th><th>Ticket</th><th class="num">Empty (kg)</th><th class="num">Full (kg)</th><th class="num">Cement (kg)</th></tr></thead>
+  <tbody>
+    <tr th:each="w : ${weighbridge}">
+      <td class="mono" th:text="${w.vehicleReg != null ? w.vehicleReg : ''}">GT 8812-21</td>
+      <td class="mono" th:text="${w.slipNo}">LS</td>
+      <td class="mono" th:text="${w.weighbridgeTicket != null ? w.weighbridgeTicket : ''}">WB</td>
+      <td class="num mono" th:text="${w.tareKg != null ? #numbers.formatDecimal(w.tareKg, 1, 'COMMA', 0, 'POINT') : ''}">15,020</td>
+      <td class="num mono" th:text="${w.grossKg != null ? #numbers.formatDecimal(w.grossKg, 1, 'COMMA', 0, 'POINT') : ''}">50,000</td>
+      <td class="num mono" th:text="${w.grossKg != null and w.netKg != null ? #numbers.formatDecimal(w.netKg, 1, 'COMMA', 0, 'POINT') : (w.status == 'DISPATCHED' ? 'Not weighed' : 'Loading')}">34,980</td>
+    </tr>
+  </tbody>
+</table>
 <table class="totals">
   <tr>
     <td style="width: 55%;" rowspan="4">

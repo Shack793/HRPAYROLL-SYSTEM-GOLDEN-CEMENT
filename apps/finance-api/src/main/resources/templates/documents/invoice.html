@@ -53,7 +53,9 @@
   </thead>
   <tbody>
     <tr th:each="l : ${lines}">
-      <td th:text="${l.description}">CEM II 42.5R 50 kg · DN-2026-000123</td>
+      <td><span th:text="${l.description}">CEM II 42.5R 50 kg · DN-2026-000123</span>
+        <div th:if="${weighbridge != null and l.sourceRef != null and weighbridge.get(l.sourceRef) != null and l.tonnes != null}" class="faint"
+             style="font-size: 7.5pt; margin-top: 1pt;" th:text="${weighbridge.get(l.sourceRef)}">Truck GT 8812-21 · weighbridge ticket WB-123 · cement 35,000 kg net</div></td>
       <td class="num mono" th:text="${#numbers.formatDecimal(l.quantity, 1, 'COMMA', l.uom == 'TONNE' ? 3 : 0, 'POINT')}">600</td>
       <td th:text="${#strings.toLowerCase(l.uom)}">bag</td>
       <td class="num mono" th:text="${#numbers.formatDecimal(l.unitPrice, 1, 'COMMA', 2, 'POINT')}">95.00</td>

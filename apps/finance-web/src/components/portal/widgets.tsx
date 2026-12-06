@@ -7,6 +7,7 @@ import { useApi } from "@/lib/api";
 import { usePortalPreferences } from "@/lib/portal";
 import { EVENT_LABEL, type EventView, type OrderStatus, type Position, type SlipView, STEPS, stepOf, shortDay, qty } from "@/lib/sales";
 import { OrderBadge, SlipBadge } from "@/components/sales/bits";
+import { kg, tonnesOfKg, weighedFull } from "@/components/sales/weights";
 
 export function TruckArt({ bulk = false }: { bulk?: boolean }) {
   return <svg viewBox="0 0 240 100" aria-hidden="true"><ellipse cx="124" cy="84" rx="100" ry="5" fill="currentColor" opacity=".09" />
@@ -53,7 +54,8 @@ export function TruckBoard({ compact = false }: { compact?: boolean }) {
         <div className="flex flex-wrap justify-between items-center gap-2"><strong className="text-sm text-ink">{s.vehicleReg || 'Truck not assigned'}</strong><SlipBadge status={s.status} /></div>
         <div className={`portal-truck-scene ${['WEIGHED_IN','LOADED','DISPATCHED'].includes(s.status) ? 'is-moving' : ''}`}><TruckArt bulk={s.uom === 'TONNE'} /></div>
         <div className="portal-truck-stage" aria-hidden="true">{[0,1,2,3].map(i => <span key={i} className={i <= stage ? 'is-done' : ''} />)}</div>
-        <dl className="portal-facts"><div><dt>Driver</dt><dd>{s.driverName || 'Awaiting assignment'}</dd></div><div><dt>Load</dt><dd>{qty(gone && s.bagsLoaded && s.uom === 'BAG' ? s.bagsLoaded : s.quantity,s.uom)}</dd></div>{gone && s.netKg ? <><div><dt>Weighed</dt><dd className="tabular">{(Number(s.netKg)/1000).toLocaleString('en-GH',{maximumFractionDigits:2})} t net</dd></div><div><dt>Invoice</dt><dd className="font-mono">{s.invoiceNo ?? 'Being issued'}</dd></div></> : <><div><dt>Loading point</dt><dd>{s.loadingPoint || 'Not assigned'}</dd></div><div><dt>Scheduled</dt><dd>{shortDay(s.scheduledDate)}</dd></div></>}</dl>
+        <dl className="portal-facts"><div><dt>Driver</dt><dd>{s.driverName || 'Awaiting assignment'}</dd></div><div><dt>Load</dt><dd>{qty(gone && s.bagsLoaded && s.uom === 'BAG' ? s.bagsLoaded : s.quantity,s.uom)}</dd></div>{gone ? <><div><dt>Cement weighed</dt><dd className="tabular">{weighedFull(s) ? <><strong className="text-ink">{kg(s.netKg)}</strong> <span className="text-faint">({tonnesOfKg(s.netKg)})</span></> : <span className="text-warn">Not weighed</span>}</dd></div><div><dt>Invoice</dt><dd className="font-mono">{s.invoiceNo ?? 'Being issued'}</dd></div></>
+          : s.tareKg != null ? <><div><dt>Empty weight</dt><dd className="tabular">{kg(s.tareKg)}</dd></div><div><dt>Full weight</dt><dd className="tabular">{s.grossKg != null ? kg(s.grossKg) : 'Loading now'}</dd></div></> : <><div><dt>Loading point</dt><dd>{s.loadingPoint || 'Not assigned'}</dd></div><div><dt>Scheduled</dt><dd>{shortDay(s.scheduledDate)}</dd></div></>}</dl>
         {s.holdReason ? <p className="rounded-lg bg-warn-soft p-3 text-xs text-warn">{s.holdReason}</p> : null}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3"><Link className="text-xs font-medium text-accent-ink" href={`/portal/orders/${s.orderId}`}>{s.orderNo} →</Link><a className="text-xs text-muted hover:text-ink" href={`/api/bff/api/v1/portal/slips/${s.id}/pdf`} target="_blank" rel="noopener"><FileText className="inline size-3 mr-1" />Loading slip</a></div>
         <p className="text-[10px] text-faint">{s.dispatchedAt ? `Left the plant ${dateTime(s.dispatchedAt)}${s.weighbridgeTicket ? ` · ticket ${s.weighbridgeTicket}` : ''}` : s.weighedInAt ? `Loading since ${dateTime(s.weighedInAt)}` : 'Awaiting weigh-in'}</p>

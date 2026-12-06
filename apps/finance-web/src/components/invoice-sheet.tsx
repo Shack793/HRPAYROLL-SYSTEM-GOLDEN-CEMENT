@@ -14,6 +14,7 @@ import { api, useAction, useApi } from "@/lib/api";
 import { useCan } from "@/lib/me";
 import { Facts, MiniTable, MoneyInput, Section } from "./toolbar";
 import { ReceiptDialog } from "./receipt-dialog";
+import { BilledWeight } from "@/components/sales/weights";
 
 type Row = Record<string, string | number | null>;
 export type InvoiceDetailData = {
@@ -87,7 +88,7 @@ export function InvoiceSheet({ id, onClose }: { id: string | null; onClose: () =
           <Section title="What was billed">
             <MiniTable rows={data.lines} cols={[
               { h: "Delivery", c: (l) => <div><p className="font-mono text-[12px]">{l.source_ref ?? "—"}</p><p className="text-[11.5px] text-faint">{date(l.delivery_date as string)}{l.vehicle ? ` · ${l.vehicle}` : ""}</p></div> },
-              { h: "Product", c: (l) => <div><p>{l.description}</p>{l.weighbridge_ticket ? <p className="text-[11.5px] text-faint">Weighbridge {l.weighbridge_ticket}</p> : null}</div> },
+              { h: "Product", c: (l) => <div><p>{l.description}</p><BilledWeight line={l} /></div> },
               { h: "Qty", right: true, c: (l) => <span>{toNumber(l.quantity).toLocaleString("en-GH")} {String(l.uom).toLowerCase()}{l.tonnes ? <span className="block text-[11.5px] text-faint">{tonnes(l.tonnes, true)}</span> : null}</span> },
               { h: "Price", right: true, c: (l) => money(l.unit_price) },
               { h: "Net", right: true, c: (l) => money(l.net_amount) },

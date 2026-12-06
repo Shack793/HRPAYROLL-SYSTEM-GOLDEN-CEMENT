@@ -9,11 +9,15 @@ import { AccountHeader, ActivityList, type ActivityItem, Breakdown, MonthlyChart
 import { MiniTable } from "@/components/toolbar";
 import { DistributorExpenses } from "@/components/portal/expenses";
 import { useApi } from "@/lib/api";
+import { BilledWeight } from "@/components/sales/weights";
 
 type PortalInvoice = {
   id: string; invoice_no: string; invoice_date: string; due_date: string; subtotal: string; tax_total: string; total: string; balance: string; status: string;
   document_id: string | null; evat_reference: string | null;
-  lines: { description: string; quantity: string; uom: string; tonnes: string | null; unit_price: string; net_amount: string; tax_amount: string; line_total: string; source_ref: string; delivery_date: string }[];
+  lines: {
+    description: string; quantity: string; uom: string; tonnes: string | null; unit_price: string; net_amount: string; tax_amount: string; line_total: string;
+    source_ref: string; delivery_date: string; vehicle: string | null; weighbridge_ticket: string | null; net_kg: string | null; truck: boolean | null;
+  }[];
   taxes: { component: string; rate: string; amount: string }[];
   payments: { receipt_no?: string; amount: string; received_at?: string; kind?: string }[];
 };
@@ -175,7 +179,7 @@ function InvoiceDetail({ id, onClose }: { id: string | null; onClose: () => void
           </div>
           <MiniTable rows={i.lines} cols={[
             { h: "Delivery", c: (l) => <div><p className="font-mono text-[12px]">{l.source_ref}</p><p className="text-[11.5px] text-faint">{date(l.delivery_date)}</p></div> },
-            { h: "Product", c: (l) => l.description },
+            { h: "Product", c: (l) => <div><p>{l.description}</p><BilledWeight line={l} /></div> },
             { h: "Quantity", right: true, c: (l) => <span>{toNumber(l.quantity).toLocaleString("en-GH")} {l.uom.toLowerCase()}{l.tonnes ? <span className="block text-[11.5px] text-faint">{tonnes(l.tonnes, true)}</span> : null}</span> },
             { h: "Total", right: true, c: (l) => money(l.line_total) },
           ]} />

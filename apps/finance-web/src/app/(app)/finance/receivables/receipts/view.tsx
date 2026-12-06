@@ -25,7 +25,7 @@ type Summary = {
 };
 type Detail = {
   receipt: Receipt & { documentId: string | null };
-  allocations: { id: string; invoice_id: string; invoice_no: string; invoice_date: string; amount: string; kind: string; reversed_at: string | null }[];
+  allocations: { id: string; invoice_id: string; invoice_no: string; invoice_date: string; order_ref: string | null; tonnes: string | null; amount: string; kind: string; reversed_at: string | null }[];
   journals: { id: string; entry_no: string; entry_date: string; memo: string; total: string }[];
 };
 
@@ -151,10 +151,11 @@ function ReceiptSheet({ id, onClose }: { id: string | null; onClose: () => void 
           <Section title="Invoice allocations">
             {data.allocations.length ? <MiniTable rows={data.allocations} empty="Held on the account as credit." cols={[
               { h: "Invoice", c: (a) => <Link textOnly href={`/finance/billing/invoices?open=${a.invoice_id}`} className="font-mono text-[12.5px] text-accent hover:underline">{a.invoice_no}</Link> },
-              { h: "Invoice date", c: (a) => <span className="text-muted">{date(a.invoice_date)}</span> },
+              { h: "Invoice date", c: (a) => <div><p className="text-muted">{date(a.invoice_date)}</p>{a.order_ref ? <p className="font-mono text-[11.5px] text-faint">{a.order_ref}</p> : null}</div> },
+              { h: "Cement", right: true, c: (a) => toNumber(a.tonnes) > 0 ? `${toNumber(a.tonnes).toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} t` : <span className="text-faint">—</span> },
               { h: "", c: (a) => a.reversed_at ? <StatusBadge status="REVERSED" /> : null },
               { h: "Amount", right: true, c: (a) => money(a.amount) },
-            ]} foot={["Applied", "", "", money(r.applied)]} /> : null}
+            ]} foot={["Applied", "", "", "", money(r.applied)]} /> : null}
             {r.status !== "REVERSED" && toNumber(r.settledAmount) - toNumber(r.applied) > 0.004 ? <div className="document-credit">
               <span className="document-credit-icon" aria-hidden="true"><Wallet className="size-5" /></span>
               <div className="min-w-0 flex-1"><p className="text-[13px] font-medium text-ink">Credit on account</p><p className="mt-1 font-semibold text-accent tabular">{money(toNumber(r.settledAmount) - toNumber(r.applied))}</p></div>

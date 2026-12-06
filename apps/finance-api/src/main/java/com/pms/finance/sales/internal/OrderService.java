@@ -819,6 +819,13 @@ public class OrderService {
     /* ================================================================ status changes */
 
     /** The only way an order's status changes: checks the step, records it and tells everyone who cares. */
+    /** The first truck of a confirmed order is on the weighbridge, weighed empty: the order is loading. Called with the order locked. */
+    OrderView startLoading(OrderView o, String slipNo) {
+        OrderView after = move(o, "LOADING", "LOADING_STARTED", slipNo + " weighed in empty at the weighbridge", Map.of("slip", slipNo));
+        audit.record("order.loading_started", "order", o.id(), Map.of("status", "CONFIRMED"), Map.of("status", "LOADING", "slip", slipNo));
+        return after;
+    }
+
     OrderView move(OrderView o, String to, String kind, String note, Map<String, Object> data) {
         if (!Sales.NEXT.getOrDefault(o.status(), Set.of()).contains(to)) {
             throw new BusinessRuleException("BAD_STEP", "An order that is " + label(o.status()) + " can't become " + label(to) + ".");

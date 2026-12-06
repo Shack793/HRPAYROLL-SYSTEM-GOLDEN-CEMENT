@@ -85,6 +85,7 @@ class WeighbridgeIntegrationTest {
     @Autowired InventoryApi inventory;
     @Autowired com.pms.finance.payables.internal.PayablesService payables;
     @Autowired PlatformTransactionManager txm;
+    @Autowired com.pms.finance.platform.settings.SettingsService settings;
     @MockitoBean StaffApi staff;
 
     UUID priceList;
@@ -218,14 +219,22 @@ class WeighbridgeIntegrationTest {
         Sales.OrderView o = confirmedOrder(c, reg);
         Sales.SlipView slip = loading.forOrder(o.id()).get(0);
 
-        TicketView t = scale(scaleNo(), reg, "DISPATCH", null, "15000", slip.slipNo());
-        assertThat(t.outcome()).isEqualTo("NOT_CLEARED");
-        assertThat(t.outcomeNote()).contains("sent for loading");
-        assertThat(loading.get(slip.id()).status()).isEqualTo("ISSUED");
+        // Before the weighbridge dispatches, the sales officer releases the order: until then its truck is recorded, not loaded.
+        as(FINANCE, () -> settings.update("sales.weighbridge.dispatch", "false"));
+        TicketView t;
+        try {
+            t = scale(scaleNo(), reg, "DISPATCH", null, "15000", slip.slipNo());
+            assertThat(t.outcome()).isEqualTo("NOT_CLEARED");
+            assertThat(t.outcomeNote()).contains("sent for loading");
+            assertThat(loading.get(slip.id()).status()).isEqualTo("ISSUED");
+        } finally {
+            as(FINANCE, () -> settings.update("sales.weighbridge.dispatch", "true"));
+        }
 
-        as(MANAGER, () -> orders.sendForLoading(o.id(), null));
+        // With the weighbridge dispatching (the default), a confirmed order needs nobody: the weigh-in starts loading.
         assertThat(as(OPERATOR, () -> tickets.match(t.id(), null)).outcome()).isEqualTo("WEIGHED_IN");
         assertThat(loading.get(slip.id()).status()).isEqualTo("WEIGHED_IN");
+        assertThat(orders.get(o.id()).status()).isEqualTo("LOADING");
 
         // A ticket the scale couldn't place waits for the operator to match it.
         TicketView lost = scale(scaleNo(), reg("GX"), "DISPATCH", null, "14800", null);
@@ -300,9 +309,13 @@ class WeighbridgeIntegrationTest {
         Sales.OrderView o = confirmedOrder(c, reg);
         Sales.SlipView slip = loading.forOrder(o.id()).get(0);
 
-        // Like the scale, Manual Entry won't dispatch a truck sales hasn't released.
-        assertRule(() -> as(OPERATOR, () -> tickets.manual(dispatch(reg, slip.slipNo(), "Weighbridge software offline", null, null))), "NOT_CLEARED");
-        as(MANAGER, () -> orders.sendForLoading(o.id(), null));
+        // Like the scale, Manual Entry won't dispatch a truck sales hasn't released, while sales still releases orders.
+        as(FINANCE, () -> settings.update("sales.weighbridge.dispatch", "false"));
+        try {
+            assertRule(() -> as(OPERATOR, () -> tickets.manual(dispatch(reg, slip.slipNo(), "Weighbridge software offline", null, null))), "NOT_CLEARED");
+        } finally {
+            as(FINANCE, () -> settings.update("sales.weighbridge.dispatch", "true"));
+        }
         assertRule(() -> as(OPERATOR, () -> tickets.manual(dispatch(reg, slip.slipNo(), "Scale down", null, null))), "SUPERVISOR_REQUIRED");
         assertRule(() -> as(OPERATOR, () -> tickets.manual(dispatch(reg, slip.slipNo(), "Camera failure", null, null))), "PHOTO_REQUIRED");
         assertRule(() -> as(OPERATOR, () -> tickets.manual(dispatch(reg, slip.slipNo(), "Other", null, null))), "REASON_DETAIL");

@@ -317,16 +317,14 @@ class SalesFlowIntegrationTest {
         assertRule(() -> as(MANAGER, () -> orders.sendForLoading(o.id(), null)), "TRUCKS_MISSING");
         as(portal, () -> orders.assignTrucks(o.id(), List.of(
                 new Sales.TruckAssignment(second.id(), null, "GN 2020-19", "Yaw Mensah", null))));
-        assertRule(() -> as(WEIGHBRIDGE, () -> loading.weighedIn(first.slipNo(), new LoadingService.WeighIn("GR 4521-22", new BigDecimal("15000"), "WB-1", null))),
-                "NOT_SENT_FOR_LOADING");
-        assertThat(loading.gate(first.slipNo()).problems()).anyMatch(p -> p.contains("sent for loading"));
-        assertThat(as(portal, () -> reads.detail(o.id())).can().sendForLoading()).isFalse();
-        assertThat(as(MANAGER, () -> reads.detail(o.id())).can().sendForLoading()).isTrue();
-        as(MANAGER, () -> orders.sendForLoading(o.id(), "Gate told"));
-        assertThat(orders.get(o.id()).status()).isEqualTo("LOADING");
+        // Nobody sends the order for loading: once confirmed, the gate admits its trucks and the first weigh-in starts loading.
         assertThat(loading.gate(first.slipNo()).problems()).noneMatch(p -> p.contains("loading"));
+        assertThat(as(portal, () -> reads.detail(o.id())).can().sendForLoading()).isFalse();
+        assertThat(as(MANAGER, () -> reads.detail(o.id())).can().sendForLoading()).isFalse();
+        assertThat(as(MANAGER, () -> reads.detail(o.id())).can().markLoaded()).isFalse();
         assertRule(() -> as(WEIGHBRIDGE, () -> loading.weighedIn(first.slipNo(), new LoadingService.WeighIn("AS 1111-20", new BigDecimal("15000"), "WB-1", null))),
                 "VEHICLE_MISMATCH");
+        assertThat(orders.get(o.id()).status()).as("a refused truck starts nothing").isEqualTo("CONFIRMED");
 
         as(WEIGHBRIDGE, () -> loading.weighedIn(first.token(), new LoadingService.WeighIn("GR 4521-22", new BigDecimal("15000"), "WB-1", null)));
         assertThat(orders.get(o.id()).status()).isEqualTo("LOADING");
@@ -359,7 +357,11 @@ class SalesFlowIntegrationTest {
         assertThat(as(portal, () -> distributors.claimPhotos(claim.id()))).hasSize(1);
         assertThat(as(portal, () -> distributors.claims(null))).anyMatch(k -> k.id().equals(claim.id()) && k.status().equals("OPEN"));
         assertThat(as(portal, () -> reads.detail(o.id())).events()).extracting(Sales.EventView::kind)
-                .contains("CREATED", "SUBMITTED", "APPROVED", "CONFIRMED", "SENT_FOR_LOADING", "WEIGHED_IN", "TRUCK_HELD", "TRUCK_RELEASED", "DISPATCHED", "DELIVERED");
+                .contains("CREATED", "SUBMITTED", "APPROVED", "CONFIRMED", "LOADING_STARTED", "WEIGHED_IN", "TRUCK_HELD", "TRUCK_RELEASED", "DISPATCHED", "DELIVERED");
+        // Both trucks were weighed: billing keeps each one's net weight for the invoice.
+        assertThat(jdbc.sql("SELECT net_kg FROM billing.billable_items WHERE order_ref = :o AND source_module = 'sales' AND tonnes IS NOT NULL ORDER BY source_ref")
+                .param("o", o.orderNo()).query(BigDecimal.class).list()).usingElementComparator(BigDecimal::compareTo)
+                .containsExactly(new BigDecimal("30000"), new BigDecimal("30500"));
     }
 
     @Test
@@ -371,8 +373,8 @@ class SalesFlowIntegrationTest {
         assertThat(as(MANAGER, () -> orders.approve(o.id(), null)).order().status()).isEqualTo("CONFIRMED");
         List<Sales.SlipView> slips = loading.forOrder(o.id());
 
-        // Every truck is named before the order goes to the plant.
-        assertThat(as(OFFICER, () -> reads.detail(o.id())).can().sendForLoading()).isTrue();
+        // With the weighbridge dispatching (the default) there is no button to send it; the old step still works through the API.
+        assertThat(as(OFFICER, () -> reads.detail(o.id())).can().sendForLoading()).isFalse();
         assertRule(() -> as(OFFICER, () -> orders.sendForLoading(o.id(), null)), "TRUCKS_MISSING");
         as(OFFICER, () -> orders.assignTrucks(o.id(), List.of(
                 new Sales.TruckAssignment(slips.get(0).id(), null, "GE 7001-24", "Kwame Ofori", null),
@@ -413,6 +415,9 @@ class SalesFlowIntegrationTest {
         assertThat(loading.forOrder(o.id())).allMatch(x -> "DISPATCHED".equals(x.status()) && x.bagsLoaded().compareTo(new BigDecimal("600")) == 0);
         assertThat(jdbc.sql("SELECT count(*) FROM billing.billable_items WHERE order_ref = :o AND source_module = 'sales'")
                 .param("o", o.orderNo()).query(Long.class).single()).isEqualTo(2);
+        // Nothing was weighed: billing keeps no net weight, so the invoice says "not weighed" instead of showing the plan as weighed.
+        assertThat(jdbc.sql("SELECT count(*) FROM billing.billable_items WHERE order_ref = :o AND source_module = 'sales' AND net_kg IS NOT NULL")
+                .param("o", o.orderNo()).query(Long.class).single()).isZero();
         assertThat(as(portal, () -> reads.detail(o.id())).can().confirmReceipt()).isTrue();
         as(portal, () -> orders.confirmReceipt(o.id()));
         assertThat(orders.get(o.id()).status()).isEqualTo("DELIVERED");

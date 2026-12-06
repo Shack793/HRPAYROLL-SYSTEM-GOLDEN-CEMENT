@@ -110,7 +110,8 @@ public class ReceivablesQueries {
     public Map<String, Object> receiptDetail(UUID id) {
         Receipt r = receipts.receipt(id);
         List<Map<String, Object>> allocations = jdbc.sql("""
-                SELECT a.id, a.invoice_id, i.invoice_no, i.invoice_date, a.amount, a.kind, a.created_at, a.reversed_at
+                SELECT a.id, a.invoice_id, i.invoice_no, i.invoice_date, i.order_ref, a.amount, a.kind, a.created_at, a.reversed_at,
+                       (SELECT sum(l.tonnes) FROM billing.invoice_lines l WHERE l.invoice_id = i.id) AS tonnes
                 FROM receivables.allocations a JOIN billing.invoices i ON i.id = a.invoice_id
                 WHERE a.receipt_id = :id ORDER BY a.created_at DESC, a.id DESC
                 """).param("id", id).query().listOfRows();
@@ -156,7 +157,9 @@ public class ReceivablesQueries {
         String union = """
                 SELECT invoice_date AS doc_date, kind AS doc_type, invoice_no AS doc_no,
                        CASE WHEN kind = 'DEBIT_NOTE' THEN 'Debit note' ELSE 'Invoice' END
-                         || coalesce(' · order ' || order_ref, '') AS description,
+                         || coalesce(' · order ' || order_ref, '')
+                         || coalesce(' · ' || to_char(NULLIF((SELECT sum(l.tonnes) FROM billing.invoice_lines l WHERE l.invoice_id = invoices.id), 0),
+                                                      'FM999,999,990.00') || ' t of cement', '') AS description,
                        total AS debit, 0::numeric AS credit, issued_at AS sort_at
                 FROM billing.invoices WHERE customer_id = :c AND kind IN ('INVOICE','DEBIT_NOTE') AND invoice_no IS NOT NULL
                   AND status NOT IN ('DRAFT','DISCARDED')
