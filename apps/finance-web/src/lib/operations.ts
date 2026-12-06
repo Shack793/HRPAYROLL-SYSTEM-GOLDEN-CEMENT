@@ -85,8 +85,11 @@ export type GateCheck = { slip: LoadingSlip; mayEnter: boolean; problems: string
 
 export type SlipLookup = { cementSlip: LoadingSlip; gate: GateCheck; tickets: Ticket[] };
 
-/** Manual Entry's slip search: a slip still to leave says whether it may load now; one already gone shows when, and on which ticket. */
-export type SlipMatch = { slip: LoadingSlip; ready: boolean; cleared: boolean | null; problem: string | null };
+/**
+ * A loading slip found by search, at Manual Entry or the gate: a slip still to use says whether it may go ahead now; one already
+ * gone shows when. The gate also gets the slip's latest pass, so a truck already in on it is shown inside, not offered again.
+ */
+export type SlipMatch = { slip: LoadingSlip; ready: boolean; cleared: boolean | null; problem: string | null; pass?: GatePass | null };
 
 export type CompanyTruck = {
   id: string; fleetNo: string; regNo: string; kind: string; capacityT: string; status: string; storedTareKg: string | null;

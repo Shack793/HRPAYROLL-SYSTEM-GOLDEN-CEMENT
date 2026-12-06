@@ -523,8 +523,18 @@ class WeighbridgeIntegrationTest {
         Sales.SlipView slip=loading.forOrder(order.id()).getFirst();
         String qr="https://plant.example/verify/"+slip.token()+"?source=driver";
         assertThat(((com.pms.finance.sales.LoadingApi.GateCheck)as(GATE,()->gate.check(qr)).get("gate")).mayEnter()).isTrue();
+        // Arrival clearance's dropdown: the scanned QR puts its slip first, and part of the number finds it, ready to come in.
+        assertThat(as(GATE,()->gate.searchSlips(qr))).first().satisfies(m->{
+            assertThat(m.slip().slipNo()).isEqualTo(slip.slipNo()); assertThat(m.ready()).isTrue(); assertThat(m.cleared()).isTrue(); assertThat(m.pass()).isNull();
+        });
+        assertThat(as(GATE,()->gate.searchSlips(slip.slipNo().substring(slip.slipNo().length()-6)))).anySatisfy(m->assertThat(m.slip().id()).isEqualTo(slip.id()));
         Gate.PassView pass=as(GATE,()->gate.admitCement(qr));
         assertThat(pass.vehicleReg()).isEqualTo(reg); assertThat(pass.mayExit()).isFalse();
+        // Once in, the dropdown shows the truck inside on its pass instead of offering it again.
+        assertThat(as(GATE,()->gate.searchSlips(slip.slipNo()))).first().satisfies(m->{
+            assertThat(m.ready()).isFalse(); assertThat(m.pass()).isNotNull(); assertThat(m.pass().passNo()).isEqualTo(pass.passNo());
+            assertThat(m.pass().status()).isEqualTo("ON_SITE"); assertThat(m.pass().exitReason()).isNotBlank();
+        });
         assertRule(()->as(GATE,()->gate.admitCement(slip.slipNo().toLowerCase())),"ALREADY_IN");
         assertRule(()->as(GATE,()->gate.admitOther(new Gate.OtherEntry("OTHER",reg,"Visitor","Driver","Repairs"))),"CEMENT_TRUCK");
         assertRule(()->as(OPERATOR,()->gate.admitOther(new Gate.OtherEntry("OTHER",reg("QB"),null,null,"Visitor"))),"FORBIDDEN");

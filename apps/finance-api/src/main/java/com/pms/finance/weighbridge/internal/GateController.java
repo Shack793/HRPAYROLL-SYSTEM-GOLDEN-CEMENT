@@ -67,6 +67,12 @@ class GateController {
         return gate.admitOther(in);
     }
 
+    @Operation(summary = "Arrival clearance's loading-slip search: whether each truck may come in now, or its pass if it is already in")
+    @GetMapping("/slips")
+    List<Gate.SlipMatch> slips(@RequestParam(required = false) String q) {
+        return gate.searchSlips(q);
+    }
+
     @Operation(summary = "May this vehicle leave now? The same rule the exit applies, with the invoice or waybills a dispatched truck must show")
     @GetMapping("/passes/{id}/exit-check")
     Gate.ExitCheck exitCheck(@PathVariable UUID id) {

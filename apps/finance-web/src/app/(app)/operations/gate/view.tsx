@@ -5,6 +5,7 @@ import { CircleCheck, DoorOpen, LogOut, Plus, ScanLine, Search, ShieldAlert, Tru
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
 import { Figures, OpsBadge } from "@/components/operations/bits";
+import { SlipSearch } from "@/components/operations/slip-search";
 import { OutcomeBadge } from "@/components/operations/ticket-sheet";
 import { OperationsHero, OperationsMetric, OperationsNav, OperationsError, RefreshStatus, TruckJourney } from "@/components/operations/workspace";
 import { today } from "@/components/toolbar";
@@ -139,38 +140,53 @@ function GatePassDetails({ pass, record, onClose, onExit }: { pass: GatePass | n
   </Sheet>;
 }
 
-/** Scan or type the driver's loading slip: the gate sees at once whether the truck may come in. */
+/**
+ * Scan or type the driver's loading slip: the gate sees at once whether the truck may come in. Typing part of the slip, order,
+ * truck or customer drops down the matching slips, as at Manual Entry; picking one checks it straight away.
+ */
 function SlipScanner({ onLetOut }: { onLetOut: (p: GatePass) => void }) {
   const [ref, setRef] = React.useState("");
   const [checked, setChecked] = React.useState("");
+  const [listOpen, setListOpen] = React.useState(false);
   const input = React.useRef<HTMLInputElement>(null);
   React.useEffect(() => {
-    const t = setTimeout(() => setChecked(ref.trim().length >= 6 ? ref.trim() : ""), 300);
+    // A slip picked from the list or sent with Enter is checked at once; typing waits for a pause. A short entry kept by Enter stays checked.
+    const t = setTimeout(() => setChecked((c) => {
+      const r = ref.trim();
+      return r.length >= 6 || r === c ? r : "";
+    }), 300);
     return () => clearTimeout(t);
   }, [ref]);
   const check = useApi<GateSlipCheck>(checked ? `${OPS}/gate/check` : null, { ref: checked }, { refetchInterval: 10_000 });
   const admit = useAction((r: string) => api<GatePass>(`${OPS}/gate/cement`, { body: { ref: r } }), {
     success: (p) => `${p.vehicleReg} is in (${p.passNo})`, invalidate,
-    onSuccess: () => { setRef(""); setChecked(""); input.current?.focus(); },
+    onSuccess: () => { setRef(""); setChecked(""); requestAnimationFrame(() => input.current?.focus()); },
   });
   const c = check.data;
   const slip = c?.slip;
   const inside = c?.pass && c.pass.status === "ON_SITE" ? c.pass : null;
+  const choosing = (
+    <div className="flex h-full min-h-[96px] items-center gap-3 rounded-xl border border-dashed border-border bg-surface-2 px-4 text-[13px] text-muted">
+      <Search className="size-5 text-faint" />Choose the slip from the list, or finish typing its number.
+    </div>
+  );
 
   return (
     <Card className="overflow-hidden !rounded-[22px]">
       <div className="grid gap-4 p-5 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)] lg:items-start">
         <div className="grid gap-2">
           <label htmlFor="slip-scan" className="flex items-center gap-2 text-[13.5px] font-semibold text-ink"><ScanLine className="size-4 text-accent" />Arrival clearance</label>
-          <Input id="slip-scan" ref={input} autoFocus maxLength={512} disabled={admit.isPending} value={ref} onChange={(e) => setRef(e.target.value)} placeholder="Scan the QR on the slip, or type LS-2026-…"
-            className="h-11 font-mono text-[14px]" autoComplete="off" spellCheck={false} />
+          <SlipSearch kind="gate" id="slip-scan" inputRef={input} autoFocus openOnFocus={false} maxLength={512} disabled={admit.isPending}
+            value={ref} onChange={setRef} onPick={(m) => { setRef(m.slip.slipNo); setChecked(m.slip.slipNo); }} onEnter={(v) => setChecked(v.trim())}
+            onOpenChange={setListOpen} placeholder="Scan the QR on the slip, or type LS-2026-…" className="h-11" />
+          <p className="text-[12px] text-muted">Type part of the slip, order, truck or customer to pick from the list.</p>
         </div>
         <div aria-live="polite">
-          {!checked ? (
+          {!checked ? listOpen && ref.trim() ? choosing : (
             <div className="flex h-full min-h-[96px] items-center gap-3 rounded-xl border border-dashed border-border bg-surface-2 px-4 text-[13px] text-muted">
               <Truck className="size-5 text-faint" />Waiting for a loading slip.
             </div>
-          ) : checked !== ref.trim() || check.isLoading ? <Skeleton className="h-[96px]" /> : check.error ? (
+          ) : checked !== ref.trim() || check.isLoading ? <Skeleton className="h-[96px]" /> : check.error ? check.error.status === 404 && listOpen ? choosing : (
             <Verdict tone="bad" title={check.error.status === 404 ? `No loading slip ${checked}` : "The slip could not be checked"}
               lines={[check.error.status === 404 ? "Check the number on the driver's slip, or ask sales." : check.error.message]} />
           ) : slip && c ? (

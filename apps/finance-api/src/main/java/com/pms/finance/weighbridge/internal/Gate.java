@@ -119,6 +119,37 @@ public class Gate {
         return out;
     }
 
+    /**
+     * The gate's slip search as the officer types or scans: part of the slip or order number, the truck, the customer or the
+     * driver, or the slip's whole QR. Each slip says whether its truck may come in now (and if not, the first reason), or the
+     * gate pass of the truck already in on it. Nothing typed: the slips released for loading.
+     */
+    @Transactional(readOnly = true)
+    public List<SlipMatch> searchSlips(String text) {
+        String q = text == null ? "" : text.strip();
+        Map<UUID, LoadingApi.Slip> found = new LinkedHashMap<>();
+        if (!q.isEmpty()) {
+            loading.find(q).ifPresent(s -> found.put(s.id(), s)); // a scanned QR or the exact number comes first
+        }
+        loading.search(q.isEmpty() ? q : LoadingApi.reference(q), 8).forEach(s -> found.putIfAbsent(s.id(), s));
+        return found.values().stream().map(slip -> {
+            PassView pass = jdbc.sql(SELECT + " WHERE p.slip_id = :s ORDER BY p.entered_at DESC LIMIT 1").param("s", slip.id())
+                    .query(PassView.class).optional().map(p -> "ON_SITE".equals(p.status()) ? withExit(p) : p).orElse(null);
+            if (pass != null || !Set.of("ISSUED", "WEIGHED_IN", "LOADED", "HELD").contains(slip.status())) {
+                return new SlipMatch(slip, false, null, null, pass);
+            }
+            LoadingApi.GateCheck gate = loading.gate(slip.slipNo());
+            if (!"ISSUED".equals(slip.status())) {
+                return new SlipMatch(slip, false, gate.cleared(), "Already at the weighbridge: ask the weighbridge to resolve it.", null);
+            }
+            return new SlipMatch(slip, gate.mayEnter(), gate.cleared(), gate.problems().isEmpty() ? null : gate.problems().getFirst(), null);
+        }).toList();
+    }
+
+    /** One slip found by the gate's search: may its truck come in now, has sales cleared it, the first thing in the way, and its gate pass if the truck came in. */
+    public record SlipMatch(LoadingApi.Slip slip, boolean ready, Boolean cleared, String problem, PassView pass) {
+    }
+
     /* ================================================================ in */
 
     /** A cement truck in on its loading slip: only if sales has released it and it is the truck on the slip. */

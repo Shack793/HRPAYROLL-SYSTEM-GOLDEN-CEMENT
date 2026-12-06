@@ -14179,6 +14179,40 @@
         }
       }
     },
+    "/api/v1/operations/gate/slips": {
+      "get": {
+        "tags": [
+          "Gate"
+        ],
+        "summary": "Arrival clearance's loading-slip search: whether each truck may come in now, or its pass if it is already in",
+        "operationId": "slips_1",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SlipMatch"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/operations/gate/passes": {
       "get": {
         "tags": [
