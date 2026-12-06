@@ -122,7 +122,7 @@ export default function ApprovalsView() {
 }
 
 const LEVEL: Record<StockLine["level"], { label: string; tone: "good" | "warn" | "bad"; bar: string }> = {
-  OK: { label: "Enough free", tone: "good", bar: "bg-good" },
+  OK: { label: "Enough stock", tone: "good", bar: "bg-good" },
   LOW: { label: "Running low", tone: "warn", bar: "bg-warn" },
   OUT: { label: "None free", tone: "bad", bar: "bg-bad" },
 };
@@ -157,20 +157,20 @@ function StockTile({ line: l }: { line: StockLine }) {
       </div>
       <div>
         <p className="text-[24px] font-semibold leading-none tabular text-ink">{amount(Math.max(0, free))}<span className="ml-1.5 text-[13px] font-medium text-muted">free</span></p>
-        {free < 0 ? <p className="mt-1 text-[12.5px] text-bad">Approved orders need {amount(-free)} more than is in the store</p> : null}
+        {free < 0 ? <p className="mt-1 text-[12.5px] text-bad">Approved orders need {amount(-free)} more than the store has</p> : null}
       </div>
-      <div className="flex h-2 gap-0.5" role="img" aria-label={`${amount(inStore)} in the store: ${amount(Math.min(promised, inStore))} promised, ${amount(Math.max(0, free))} free`}>
+      <div className="flex h-2 gap-0.5" role="img" aria-label={`${amount(inStore)} in the store: ${amount(Math.min(promised, inStore))} set aside for approved orders, ${amount(Math.max(0, free))} free`}>
         {inStore === 0 ? <span className="h-full flex-1 rounded-full bg-surface-3" /> : <>
           {promisedShare > 0 ? <span className="h-full rounded-full bg-muted/35" style={{ width: `${promisedShare * 100}%` }} /> : null}
           {promisedShare < 1 ? <span className={cn("h-full flex-1 rounded-full", lv.bar)} /> : null}
         </>}
       </div>
-      <dl className="grid grid-cols-3 gap-2 text-[12px]">
-        <div><dt className="text-faint">In the store</dt><dd className="font-medium tabular text-fg">{amount(toNumber(l.inStore))}</dd></div>
-        <div><dt className="text-faint">Promised</dt><dd className="font-medium tabular text-fg">{amount(promised)}</dd></div>
-        <div><dt className="text-faint">Waiting here</dt><dd className={cn("font-medium tabular", over > 0 ? "text-warn" : "text-fg")}>{amount(waiting)}</dd></div>
+      <dl className="grid grid-cols-3 gap-3 text-[12px]">
+        <div className="flex flex-col justify-between gap-0.5"><dt className="leading-snug text-faint">Total in the store</dt><dd className="font-medium tabular text-fg">{amount(toNumber(l.inStore))}</dd></div>
+        <div className="flex flex-col justify-between gap-0.5"><dt className="leading-snug text-faint">Set aside for approved orders</dt><dd className="font-medium tabular text-fg">{amount(promised)}</dd></div>
+        <div className="flex flex-col justify-between gap-0.5"><dt className="leading-snug text-faint">Needed by orders awaiting approval</dt><dd className={cn("font-medium tabular", over > 0 ? "text-warn" : "text-fg")}>{amount(waiting)}</dd></div>
       </dl>
-      {waiting > 0 && over > 0 ? <p className="rounded-lg bg-warn-soft px-3 py-1.5 text-[12px] text-warn">The orders waiting here need {amount(over)} more than is free</p> : null}
+      {waiting > 0 && over > 0 ? <p className="rounded-lg bg-warn-soft px-3 py-1.5 text-[12px] text-warn">Orders awaiting approval need {amount(over)} more than the free stock</p> : null}
     </div>
   );
 }

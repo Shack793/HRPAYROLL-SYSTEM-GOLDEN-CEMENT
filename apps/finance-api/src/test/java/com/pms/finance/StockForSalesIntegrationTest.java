@@ -94,13 +94,13 @@ class StockForSalesIntegrationTest {
         Sales.OrderView small = as(owner, () -> orders.create(order(c, 100)));
         assertThat(stockCheck(small)).satisfies(k -> {
             assertThat(k.level()).isEqualTo("ok");
-            assertThat(k.text()).startsWith("In stock: needs 100 bags of ");
+            assertThat(k.text()).startsWith("Enough stock. This order needs 100 bags and ");
         });
         int big = start.free().intValue() + 500;
         Sales.OrderView large = as(owner, () -> orders.create(order(c, big)));
         assertThat(stockCheck(large)).satisfies(k -> {
             assertThat(k.level()).isEqualTo("warn");
-            assertThat(k.text()).startsWith("Short of stock").endsWith("Production must make 500 bags more before it loads.");
+            assertThat(k.text()).startsWith("Not enough stock. This order needs ").endsWith("The plant must make 500 bags more before this order can load.");
         });
         assertThat(as(MANAGER, reads::queue)).filteredOn(q -> q.order().id().equals(large.id())).singleElement()
                 .satisfies(q -> assertThat(q.clear()).isFalse()); // a closer look, not "all checks clear"
