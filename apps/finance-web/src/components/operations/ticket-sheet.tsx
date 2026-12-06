@@ -2,7 +2,7 @@
 
 import { Badge, Button, cn, dateTime, Dialog, Field, Input, NativeSelect, relative, Sheet, Skeleton, time, toast, toNumber } from "@pms/ui";
 import {
-  ArrowDownToLine, ArrowUpFromLine, Ban, Camera, Check, ChevronLeft, ChevronRight, CircleCheck, ClipboardCheck, Copy, ExternalLink, FileText, Link2, PackageCheck,
+  ArrowDownToLine, ArrowUpFromLine, Ban, Camera, Check, ChevronLeft, ChevronRight, CircleCheck, ClipboardCheck, Copy, DoorOpen, ExternalLink, FileText, Link2, PackageCheck,
   PencilLine, Phone, Printer, Radio, Receipt, Scale, ShieldCheck, Sparkles, Truck, TriangleAlert, Undo2, X,
 } from "lucide-react";
 import Link from "next/link";
@@ -13,7 +13,9 @@ import { ConfirmDialog } from "@/components/operations/bits";
 import { canAccessPage } from "@/lib/access";
 import { api, url, useAction, useApi } from "@/lib/api";
 import { useCan, useMe } from "@/lib/me";
-import { type Item, kg, OPERATION, OPS, OUTCOME, REVIEW, type SlipLookup, type Supplier, type Ticket, type TicketDetail, type TicketHistory, tonnesOf } from "@/lib/operations";
+import {
+  BRIDGE, bridgeFor, type Item, kg, OPERATION, OPS, OUTCOME, REVIEW, type SlipLookup, type Supplier, type Ticket, type TicketDetail, type TicketHistory, tonnesOf,
+} from "@/lib/operations";
 import { WaybillDialog } from "@/components/operations/waybill-dialog";
 
 const invalidate = ["/api/v1/operations"];
@@ -26,10 +28,18 @@ export function OutcomeBadge({ t }: { t: Pick<Ticket, "outcome" | "voidedAt"> })
   return <Badge tone={tone}>{label}</Badge>;
 }
 
-export function SourceBadge({ t }: { t: Pick<Ticket, "source"> }) {
-  return t.source === "SCALE"
+export function SourceBadge({ t }: { t: Pick<Ticket, "source"> & Partial<Pick<Ticket, "reviewStatus">> }) {
+  return t.source === "SCALE" && t.reviewStatus
+    ? <span className="inline-flex items-center gap-1 text-[11.5px] font-medium text-warn" title="One weight came from the scale, the other was logged by hand"><PencilLine className="size-3" />Scale + manual</span>
+    : t.source === "SCALE"
     ? <span className="inline-flex items-center gap-1 text-[11.5px] font-medium text-accent-ink"><Radio className="size-3" />Scale</span>
     : <span className="inline-flex items-center gap-1 text-[11.5px] font-medium text-warn"><PencilLine className="size-3" />Manual</span>;
+}
+
+/** Which weight of a scale ticket was logged by hand (one bridge down), if one was. */
+function handWeight(t: Ticket): "gross" | "tare" | null {
+  if (t.source !== "SCALE" || !t.reviewStatus) return null;
+  return t.grossSource === "MANUAL" ? "gross" : t.tareSource === "MANUAL" ? "tare" : null;
 }
 
 /** Who the ticket was for: the customer on a cement dispatch, the supplier (or company trip) on a receipt. */
@@ -137,7 +147,8 @@ export function TicketSheet({ id, onClose, siblings, onNavigate }: {
   { success: (r, x) => r.results[0]?.ok ? (x.decision === "APPROVED" ? "Entry approved" : "Entry rejected") : r.results[0]?.error ?? "Not reviewed", invalidate });
   const voidIt = useAction((reason: string) => api<Ticket>(`${OPS}/weighbridge/tickets/${viewId}/void`, { body: { reason } }), { success: (v) => `${v.ticketNo} voided`, invalidate });
 
-  const manual = t?.source === "MANUAL";
+  // Logged by hand, whole or one weighing of it: reviewed, corrected and voided the same way.
+  const manual = !!t && (t.source === "MANUAL" || !!t.reviewStatus);
   const live = !!t && !t.voidedAt;
   const own = !!t && t.operatorId === me.id;
   const mayReview = live && manual && can("OPERATIONS_APPROVE") && !own && t!.reviewStatus !== "APPROVED";
@@ -211,6 +222,10 @@ export function TicketSheet({ id, onClose, siblings, onNavigate }: {
               {t.outcomeNote}{t.outcome === "SALES_HOLD" ? " The sales manager releases the truck as weighed or sends it back to reload; this ticket follows." : ""}
             </Notice>
           ) : null}
+          {!t.voidedAt && t.gateNote && !t.gatePassId ? (
+            <Notice i={0} tone="warn" icon={<DoorOpen />}>{t.gateNote} The gate records its entry late from its board.</Notice>
+          ) : null}
+          {!t.voidedAt && t.tareNote ? <Notice i={0} tone="warn" icon={<Scale />}>{t.tareNote} Noted only: the ticket went ahead.</Notice> : null}
 
           <Journey t={t} />
           <ScaleCard t={t} flash={flash} />
@@ -375,12 +390,51 @@ function ScaleCard({ t, flash }: { t: Ticket; flash: boolean }) {
           <Legend active={false} onEnter={() => setHover(null)} swatch="" label="Gross (loaded)" value={shownGross} right />
         </div>
       </div>
+      <Weighings t={t} />
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border pt-3 text-[12px] text-faint">
         {t.source === "SCALE" ? <><Radio className="size-3.5 text-accent" />Sent by the weighbridge software{t.scaleName ? ` (${t.scaleName})` : ""} · status {t.status.toLowerCase()}</>
           : <><PencilLine className="size-3.5 text-warn" />Logged by hand by {t.operatorName}</>}
+        {t.gatePassNo ? <span className="inline-flex items-center gap-1"><DoorOpen className="size-3.5" />Gate pass <span className="font-mono">{t.gatePassNo}</span>{t.gatePassStatus === "LEFT" ? ", left" : ", on site"}</span> : null}
         <span className="ml-auto">{relative(t.createdAt)}</span>
       </p>
     </section>
+  );
+}
+
+/**
+ * The ticket's two weighings in the order the truck took them: the entry bridge first, the exit bridge as it leaves. Each says
+ * its bridge, when, who, and whether the scale sent it or it was logged by hand; the second carries the exit bridge's own
+ * ticket number when its software numbered it apart. A weight still to come says where it will be taken.
+ */
+function Weighings({ t }: { t: Ticket }) {
+  const order: ("tare" | "gross")[] = t.operation === "DISPATCH" ? ["tare", "gross"] : ["gross", "tare"];
+  const rows = order.map((w, i) => {
+    const value = w === "gross" ? t.grossKg : t.tareKg;
+    const said = w === "gross" ? t.grossBridge : t.tareBridge;
+    const source = (w === "gross" ? t.grossSource : t.tareSource) ?? (value ? t.source : null);
+    return {
+      w, value, source, second: i === 1,
+      bridge: said ? BRIDGE[said] : value ? "Weighbridge" : BRIDGE[bridgeFor(t.operation, w)],
+      at: (w === "gross" ? t.grossAt : t.tareAt) ?? (value ? t.weighedAt : null),
+      by: w === "gross" ? t.grossBy : t.tareBy,
+    };
+  });
+  return (
+    <ol className="grid gap-1.5" aria-label="Weighings">
+      {rows.map((r) => (
+        <li key={r.w} className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-3 py-2 text-[12.5px]", r.value ? "bg-surface-2" : "border border-dashed border-border")}>
+          <span className={cn("grid size-6 shrink-0 place-items-center rounded-full [&_svg]:size-3.5", !r.value ? "bg-surface-3 text-faint" : r.source === "MANUAL" ? "bg-warn-soft text-warn" : "bg-accent-soft text-accent-ink")}>
+            {!r.value ? <Scale /> : r.source === "MANUAL" ? <PencilLine /> : <Radio />}
+          </span>
+          <span className="min-w-[8.5rem] font-medium text-ink">{r.bridge}<span className="font-normal text-muted"> · {r.w === "gross" ? "loaded" : "empty"}</span></span>
+          {r.value ? <>
+            <span className="font-semibold tabular text-ink">{kg(r.value)}</span>
+            <span className="text-faint">{r.at ? time(r.at) : ""}{r.by ? ` · ${r.by}` : ""}{r.source === "MANUAL" ? " · by hand" : ""}</span>
+            {r.second && t.secondTicketNo ? <span className="ml-auto inline-flex items-center gap-1 text-faint">its ticket <span className="font-mono text-muted">{t.secondTicketNo}</span></span> : null}
+          </> : <span className="text-faint">{t.voidedAt ? "Not weighed" : `Waiting: weighed ${r.w === "gross" ? "loaded" : "empty"} at the ${r.bridge.toLowerCase()}`}</span>}
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -513,10 +567,12 @@ function Driver({ t }: { t: Ticket }) {
 
 function ManualPanel({ t, detail, onPhoto, onOpen }: { t: Ticket; detail: TicketDetail; onPhoto: () => void; onOpen: (id: string) => void }) {
   const [label, tone] = t.reviewStatus ? REVIEW[t.reviewStatus] : ["", "neutral" as const];
+  const hand = handWeight(t);
   return (
     <section style={{ "--i": 4 } as React.CSSProperties} className="tk-rise tk-card grid gap-4 border-warn/25 bg-warn-soft/30 p-4 sm:p-5" aria-label="Manual entry">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="flex items-center gap-2 text-[13px] font-semibold text-ink"><PencilLine className="size-4 text-warn" />Logged by hand</h3>
+        <h3 className="flex items-center gap-2 text-[13px] font-semibold text-ink"><PencilLine className="size-4 text-warn" />
+          {hand ? `${hand === "gross" ? "Loaded" : "Empty"} weight logged by hand` : "Logged by hand"}</h3>
         {t.reviewStatus && !t.voidedAt ? <Badge tone={tone}>{label}</Badge> : null}
       </div>
       <div className="grid gap-4 sm:grid-cols-[1fr_auto]">
@@ -639,7 +695,7 @@ function PrintTicket({ t }: { t: Ticket }) {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/brand/golden-cement-logo.webp" alt="" />
         <div><strong>Golden Cement Ghana Ltd.</strong><span>Tsopoli plant · Weighbridge ticket</span></div>
-        <div className="print-ticket-no"><span>{t.source === "MANUAL" ? "Manual entry" : "Weighbridge"}</span><strong>{t.ticketNo}</strong></div>
+        <div className="print-ticket-no"><span>{t.source === "MANUAL" ? "Manual entry" : "Weighbridge"}</span><strong>{t.ticketNo}</strong>{t.secondTicketNo ? <span>Exit bridge {t.secondTicketNo}</span> : null}</div>
       </header>
       <dl>
         <div><dt>Date</dt><dd>{dateTime(t.weighedAt)}</dd></div>
@@ -653,12 +709,12 @@ function PrintTicket({ t }: { t: Ticket }) {
       </dl>
       <table>
         <tbody>
-          <tr><th>Gross</th><td>{kg(t.grossKg)}</td></tr>
-          <tr><th>Tare</th><td>{kg(t.tareKg)}</td></tr>
+          <tr><th>Gross{t.grossBridge ? ` · ${BRIDGE[t.grossBridge].toLowerCase()}${t.grossAt ? `, ${time(t.grossAt)}` : ""}` : ""}</th><td>{kg(t.grossKg)}</td></tr>
+          <tr><th>Tare{t.tareBridge ? ` · ${BRIDGE[t.tareBridge].toLowerCase()}${t.tareAt ? `, ${time(t.tareAt)}` : ""}` : ""}</th><td>{kg(t.tareKg)}</td></tr>
           <tr className="net"><th>Net</th><td>{kg(t.netKg)}</td></tr>
         </tbody>
       </table>
-      {t.source === "MANUAL" ? <p className="note">Logged by hand by {t.operatorName}: {t.reason}{t.supervisor ? `, authorised by ${t.supervisor}` : ""}.</p> : null}
+      {t.reviewStatus ? <p className="note">{handWeight(t) ? `${handWeight(t) === "gross" ? "Loaded" : "Empty"} weight logged` : "Logged"} by hand by {t.operatorName}: {t.reason}{t.supervisor ? `, authorised by ${t.supervisor}` : ""}.</p> : null}
       <footer><span>Weighbridge operator</span><span>Driver</span><span>Printed {time(new Date().toISOString())}</span></footer>
       <p className="mark"><ShieldCheck className="size-3" /> Recorded weights never change. <FileText className="size-3" /> {t.ticketNo}</p>
     </div>

@@ -50,10 +50,11 @@ export function RefreshStatus({ updatedAt, refreshing, onRefresh }: { updatedAt:
   </Button>;
 }
 
-export function TruckJourney({ stage, held = false }: { stage: number; held?: boolean }) {
+/** A cement truck's way through the plant; {@code notes} put each step's figure under it (the empty weight, the net). */
+export function TruckJourney({ stage, held = false, notes }: { stage: number; held?: boolean; notes?: (string | null | undefined)[] }) {
   return <ol className={cn("ops-journey", held && "ops-journey-held")} aria-label="Truck journey">
     {["Admitted", "Weighed in", "Loaded", "Weighed out", "Gate exit"].map((s, i) => <li key={s} data-complete={i < stage} data-current={i === stage}>
-      <span>{i < stage ? <Check /> : i + 1}</span><p>{s}</p>
+      <span>{i < stage ? <Check /> : i + 1}</span><p>{s}{notes?.[i] ? <small className="mt-0.5 block font-mono text-[10px] tabular text-faint">{notes[i]}</small> : null}</p>
     </li>)}
   </ol>;
 }

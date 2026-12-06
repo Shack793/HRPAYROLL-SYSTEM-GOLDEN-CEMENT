@@ -60,7 +60,31 @@ export type Ticket = {
   duplicateAck: boolean; hasPhoto: boolean; reviewStatus: ReviewStatus | null; reviewedName: string | null; reviewedAt: string | null;
   reviewNote: string | null; voidedAt: string | null; voidedName: string | null; voidReason: string | null; correctsTicketNo: string | null;
   correctedBy: string | null; waybillDiffKg: string | null; version: number; createdAt: string; updatedAt: string;
+  /** Each weight on its own: which bridge took it, when, who, and whether the scale sent it or it was typed by hand. */
+  tareBridge?: Bridge | null; tareAt?: string | null; tareBy?: string | null; tareSource?: TicketSource | null;
+  grossBridge?: Bridge | null; grossAt?: string | null; grossBy?: string | null; grossSource?: TicketSource | null;
+  /** The exit bridge's own number when its software numbered the second weighing apart. */
+  secondTicketNo?: string | null;
+  gatePassId?: string | null; gatePassNo?: string | null; gatePassStatus?: "ON_SITE" | "LEFT" | null;
+  /** The truck's usual empty weight and, when this one is far from it, how far: noted, never blocking. */
+  usualTareKg?: string | null; tareNote?: string | null;
+  /** Weighed coming in with no gate record of the truck coming in. */
+  gateNote?: string | null;
 };
+
+/** The two weighbridges: the entry bridge weighs trucks coming in, the exit bridge trucks going out. */
+export type Bridge = "ENTRY" | "EXIT";
+export const BRIDGE: Record<Bridge, string> = { ENTRY: "Entry bridge", EXIT: "Exit bridge" };
+
+/** Which bridge takes the empty and the loaded weight for each kind of job: cement goes out loaded, material comes in loaded. */
+export function bridgeFor(operation: Operation, weight: "tare" | "gross"): Bridge {
+  return (operation === "DISPATCH") === (weight === "gross") ? "EXIT" : "ENTRY";
+}
+
+/** What each weight is called for each job, in the weighbridge's words. */
+export function weightName(operation: Operation, weight: "tare" | "gross"): string {
+  return weight === "tare" ? (operation === "DISPATCH" ? "Empty weight (tare)" : "Empty weight (tare), after offloading") : operation === "DISPATCH" ? "Loaded weight (gross)" : "Loaded weight (gross), on arrival";
+}
 
 export type TicketHistory = { id: number; action: string; actor_name: string | null; message: string | null; before_json: Record<string, unknown> | null;
   after_json: Record<string, unknown> | null; at: string };
@@ -89,7 +113,10 @@ export type SlipLookup = { cementSlip: LoadingSlip; gate: GateCheck; tickets: Ti
  * A loading slip found by search, at Manual Entry or the gate: a slip still to use says whether it may go ahead now; one already
  * gone shows when. The gate also gets the slip's latest pass, so a truck already in on it is shown inside, not offered again.
  */
-export type SlipMatch = { slip: LoadingSlip; ready: boolean; cleared: boolean | null; problem: string | null; pass?: GatePass | null };
+export type SlipMatch = { slip: LoadingSlip; ready: boolean; cleared: boolean | null; problem: string | null; pass?: GatePass | null; late?: boolean };
+
+/** A truck the weighbridge weighed in before the gate recorded it coming in. */
+export type LateEntry = { ticketNo: string; weighedAt: string; bridge: Bridge | null; note: string | null };
 
 export type CompanyTruck = {
   id: string; fleetNo: string; regNo: string; kind: string; capacityT: string; status: string; storedTareKg: string | null;
@@ -103,6 +130,10 @@ export type TruckLookup = {
   duplicate?: { ticketNo: string; source: TicketSource; weighedAt: string; minutesAgo: number; netKg: string | null };
   companyTruck?: CompanyTruck; pickup?: { apptNo: string; supplierName: string | null; itemCode: string | null; status: string };
   cementSlip?: LoadingSlip; gate?: GateCheck;
+  /** Its weighing still waiting for the other bridge; the next weight completes it. */
+  openTicket?: Ticket;
+  /** Its usual empty weight: a company truck's stored one, or the middle of its last few. */
+  usualTare?: { kg: string; tolerance: string; basis: string };
 };
 
 type Figures = { tickets: number; manual: number; scale: number; dispatched_trucks: number; dispatched_kg: string; received_trucks: number; received_kg: string };
@@ -156,10 +187,36 @@ export type GatePass = {
   party: string | null; driverName: string | null; note: string | null; status: "ON_SITE" | "LEFT"; enteredAt: string; enteredName: string;
   exitedAt: string | null; exitedName: string | null; exitRef: string | null; ticketNo: string | null; ticketStatus: string | null;
   slipStatus: string | null; minutesOnSite: number; mayExit: boolean; exitReason: string; documentRequired: boolean;
+  /** This visit's weighing at the two bridges. */
+  ticketId?: string | null; tareKg?: string | null; grossKg?: string | null; netKg?: string | null; tareAt?: string | null; grossAt?: string | null;
+  tareBridge?: Bridge | null; grossBridge?: Bridge | null; tareNote?: string | null; loadingPoint?: number | null; expectedKg?: string | null;
 };
 
 export type GateExitCheck = { mayExit: boolean; code: string | null; reason: string; documentRequired: boolean; invoiceNo: string | null; waybills: string[] };
-export type GateSlipCheck = { slip: LoadingSlip; gate: GateCheck; pass?: GatePass };
+export type GateSlipCheck = { slip: LoadingSlip; gate: GateCheck; pass?: GatePass; late?: LateEntry };
+
+/** A truck weighed coming in that the gate has no record of, for the gate to record late. */
+export type UnrecordedTruck = {
+  id: string; ticket_no: string; vehicle_reg: string; operation: Operation; slip_no: string | null; order_no: string | null; party: string | null;
+  weighed_at: string; bridge: Bridge | null; gate_note: string; slip_token: string | null;
+};
+
+/* ------------------------------------------------------------------ the two bridges */
+
+export type BridgeStage = "LOADING" | "READY" | "OFFLOADING" | "OUT_TO_COLLECT" | "UNMATCHED" | string;
+
+/** One weighing at either bridge in the last hours: the empty or the loaded weight of a ticket. */
+export type BridgeWeighing = {
+  id: string; ticket_no: string; second_ticket_no: string | null; vehicle_reg: string; operation: Operation; bridge: Bridge | null; kind: "TARE" | "GROSS";
+  kg: string; at: string; source: TicketSource | null; weighed_by: string | null; net_kg: string | null; outcome: Outcome; party: string | null; note: string | null;
+};
+
+/** The entry and exit bridges side by side: who each is waiting for, and what each weighed. */
+export type BridgesBoard = {
+  toWeighIn: GatePass[];
+  toWeighOut: { ticket: Ticket; slip: LoadingSlip | null; stage: BridgeStage; bridge: Bridge }[];
+  recent: BridgeWeighing[]; unrecorded: number; scales: { entry: string; exit: string };
+};
 
 export const GATE_PURPOSE: Record<GatePurpose, string> = {
   CEMENT_DISPATCH: "Cement collection", SUPPLIER_DELIVERY: "Supplier delivery", OTHER: "Other visit",

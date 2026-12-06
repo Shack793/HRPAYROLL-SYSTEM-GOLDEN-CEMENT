@@ -5485,6 +5485,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operations/weighbridge/bridges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The entry and exit weighbridges: trucks each is waiting for, and what each weighed in the last 12 hours */
+        get: operations["bridges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/operations/production/summary": {
         parameters: {
             query?: never;
@@ -5593,6 +5610,23 @@ export interface paths {
             cookie?: never;
         };
         get: operations["count_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/gate/unrecorded": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Trucks weighed coming in that the gate has no record of: the gate records their entry late */
+        get: operations["unrecorded"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7595,6 +7629,24 @@ export interface components {
             createdAt?: string;
             /** Format: date-time */
             updatedAt?: string;
+            tareBridge?: string;
+            /** Format: date-time */
+            tareAt?: string;
+            tareBy?: string;
+            tareSource?: string;
+            grossBridge?: string;
+            /** Format: date-time */
+            grossAt?: string;
+            grossBy?: string;
+            grossSource?: string;
+            secondTicketNo?: string;
+            /** Format: uuid */
+            gatePassId?: string;
+            gatePassNo?: string;
+            gatePassStatus?: string;
+            usualTareKg?: number;
+            tareNote?: string;
+            gateNote?: string;
         };
         Match: {
             loadingSlipRef?: string;
@@ -7625,6 +7677,7 @@ export interface components {
             clientRef?: string;
             /** Format: date-time */
             capturedAt?: string;
+            bridge?: string;
         };
         Review: {
             ids?: string[];
@@ -7871,6 +7924,21 @@ export interface components {
             mayExit?: boolean;
             exitReason?: string;
             documentRequired?: boolean;
+            /** Format: uuid */
+            ticketId?: string;
+            tareKg?: number;
+            grossKg?: number;
+            netKg?: number;
+            /** Format: date-time */
+            tareAt?: string;
+            /** Format: date-time */
+            grossAt?: string;
+            tareBridge?: string;
+            grossBridge?: string;
+            tareNote?: string;
+            /** Format: int32 */
+            loadingPoint?: number;
+            expectedKg?: number;
         };
         OtherEntry: {
             purpose?: string;
@@ -8138,6 +8206,7 @@ export interface components {
             trailerNo?: string;
             scaleName?: string;
             operator?: string;
+            bridge?: string;
         };
         Heartbeat: {
             source?: string;
@@ -19138,6 +19207,28 @@ export interface operations {
             };
         };
     };
+    bridges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
     summary_3: {
         parameters: {
             query?: never;
@@ -19296,6 +19387,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CountView"];
+                };
+            };
+        };
+    };
+    unrecorded: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
                 };
             };
         };

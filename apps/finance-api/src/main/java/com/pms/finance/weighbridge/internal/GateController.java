@@ -39,6 +39,12 @@ class GateController {
         return gate.onSite();
     }
 
+    @Operation(summary = "Trucks weighed coming in that the gate has no record of: the gate records their entry late")
+    @GetMapping("/unrecorded")
+    List<Map<String, Object>> unrecorded() {
+        return gate.unrecorded();
+    }
+
     @Operation(summary = "Vehicles that arrived or departed on a day")
     @GetMapping("/passes")
     List<PassView> passes(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {

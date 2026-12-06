@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
+import { BridgesBoardCard } from "@/components/operations/bridges";
 import { WeighbridgeStats, useWeighbridgeSummary } from "@/components/operations/live-stats";
 import { OutcomeBadge, party, SourceBadge, TicketSheet } from "@/components/operations/ticket-sheet";
 import { DateRange, SearchBox, Toolbar, today } from "@/components/toolbar";
@@ -14,8 +15,9 @@ import { useCan } from "@/lib/me";
 import { kg, OPERATION, OPS, REVIEW, type Ticket, type WeighbridgeSummary } from "@/lib/operations";
 
 /**
- * The weighbridge's live feed, SmartPort-style: every ticket from the weighbridge software and Manual entry, with what
- * each one did: weighed a cement truck in, dispatched and billed it, received material, or why it couldn't yet.
+ * The weighbridge's live feed, SmartPort-style: the entry and exit bridges side by side, then every ticket from the weighbridge
+ * software and Manual entry, with what each one did: weighed a cement truck in, dispatched and billed it, received material,
+ * or why it couldn't yet.
  */
 export default function Weighbridge() {
   const can = useCan();
@@ -66,6 +68,7 @@ export default function Weighbridge() {
         // Trucks can be waiting since an earlier day: look back a month while a pill is picked.
         const on = outcome !== o; setOutcome(on ? o : null); setFrom(on ? daysBefore(today(), 30) : null); setTo(null);
       }} /> : null}
+      <BridgesBoardCard onTicket={(id) => setOpen(id)} />
       <Toolbar>
         <SearchBox value={q} onChange={(v) => setQ(v || null)} placeholder="Ticket, truck, customer, slip, supplier, driver" />
         <Segmented value={operation} onChange={(v) => setOperation(v === "ALL" ? null : v)}

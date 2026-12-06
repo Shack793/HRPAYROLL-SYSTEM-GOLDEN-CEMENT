@@ -71,6 +71,17 @@ export function SlipSearch({
   const fresh = !!res.data && !res.isPlaceholderData && q === value.trim();
   /** The operator moved through the rows with the arrow keys since the last keystroke: Enter takes the row they are on. */
   const steered = React.useRef(false);
+  /**
+   * Where the mouse last really moved. A list opening under a resting mouse gets hover events with no movement; those must not
+   * take the highlight from the keyboard, or Enter would pick the row under the mouse.
+   */
+  const pointer = React.useRef<{ x: number; y: number } | null>(null);
+  const hover = (at: number) => (e: React.MouseEvent) => {
+    const was = pointer.current;
+    pointer.current = { x: e.clientX, y: e.clientY };
+    const still = (e.movementX === 0 && e.movementY === 0) || (!!was && was.x === e.clientX && was.y === e.clientY);
+    if (!still) setCursor(at);
+  };
   const box = React.useRef<HTMLDivElement>(null);
   const listId = React.useId();
   React.useEffect(() => setCursor(0), [q]);
@@ -93,7 +104,7 @@ export function SlipSearch({
         <p className="sticky top-0 z-[1] flex items-center justify-between bg-surface/95 px-2.5 pb-1 pt-2 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-faint backdrop-blur">
           <span>{title(stage)}</span><span className="tabular">{rows.length}</span>
         </p>
-        {rows.map((m, i) => <Option key={m.slip.id} id={optionId(m)} m={m} q={q} kind={kind} active={start + i === cursor} onHover={() => setCursor(start + i)} onPick={() => pick(m)} />)}
+        {rows.map((m, i) => <Option key={m.slip.id} id={optionId(m)} m={m} q={q} kind={kind} active={start + i === cursor} onHover={hover(start + i)} onPick={() => pick(m)} />)}
       </div>
     ) : null;
   });
@@ -158,7 +169,7 @@ export function SlipSearch({
 }
 
 function Option({ id, m, q, kind, active, onHover, onPick }: {
-  id: string; m: SlipMatch; q: string; kind: Kind; active: boolean; onHover: () => void; onPick: () => void;
+  id: string; m: SlipMatch; q: string; kind: Kind; active: boolean; onHover: (e: React.MouseEvent) => void; onPick: () => void;
 }) {
   const s = m.slip;
   const meta = SLIP_META[s.status as keyof typeof SLIP_META];
@@ -170,7 +181,7 @@ function Option({ id, m, q, kind, active, onHover, onPick }: {
     gone: "bg-good-soft text-good", cancelled: "bg-surface-3 text-faint",
   }[stage];
   return (
-    <button id={id} type="button" role="option" aria-selected={active} onMouseEnter={onHover} onMouseDown={(e) => e.preventDefault()} onClick={onPick}
+    <button id={id} type="button" role="option" aria-selected={active} onMouseMove={onHover} onMouseDown={(e) => e.preventDefault()} onClick={onPick}
       className={cn("slip-option grid w-full gap-1 rounded-lg px-2.5 py-2 text-left transition-colors", active ? "bg-surface-3" : "hover:bg-surface-2", stage === "cancelled" && "opacity-60")}>
       <span className="flex items-center gap-2">
         <span className={cn("grid size-6 shrink-0 place-items-center rounded-md [&_svg]:size-3.5", tile)}>
@@ -200,7 +211,7 @@ function Option({ id, m, q, kind, active, onHover, onPick }: {
       ) : stage === "open" ? (
         <span className={cn("pl-8 text-[11.5px]", m.ready ? "truncate text-good" : "line-clamp-2 text-bad")}>
           {m.ready
-            ? kind === "gate" ? "Ready to come in" : s.status === "ISSUED" ? "Ready to load" : `${meta?.label ?? "At the plant"}: ready for its next weight`
+            ? kind === "gate" ? m.late ? "Weighed in before the gate recorded it: record its entry" : "Ready to come in" : s.status === "ISSUED" ? "Ready to load" : `${meta?.label ?? "At the plant"}: ready for its next weight`
             : m.problem}
         </span>
       ) : null}

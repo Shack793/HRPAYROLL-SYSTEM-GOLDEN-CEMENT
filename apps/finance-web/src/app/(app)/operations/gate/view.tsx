@@ -1,7 +1,7 @@
 "use client";
 
 import { Badge, Button, Card, type ColumnDef, DataTable, Dialog, EmptyState, Field, Input, NativeSelect, Segmented, Sheet, Skeleton, time, dateTime } from "@pms/ui";
-import { CircleCheck, DoorOpen, LogOut, Plus, ScanLine, Search, ShieldAlert, Truck } from "lucide-react";
+import { CircleCheck, Clock, DoorOpen, LogOut, Plus, Scale, ScanLine, Search, ShieldAlert, Truck } from "lucide-react";
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
 import { Figures, OpsBadge } from "@/components/operations/bits";
@@ -11,7 +11,10 @@ import { OperationsHero, OperationsMetric, OperationsNav, OperationsError, Refre
 import { today } from "@/components/toolbar";
 import { api, useAction, useApi } from "@/lib/api";
 import { useCan } from "@/lib/me";
-import { GATE_PURPOSE, type GatePass, type GateSlipCheck, type GateExitCheck, OPS, type Outcome, qty } from "@/lib/operations";
+import {
+  BRIDGE, bridgeFor, GATE_PURPOSE, type GatePass, type GateSlipCheck, type GateExitCheck, kg, OPERATION, OPS, type Outcome, qty, tonnesOf, type UnrecordedTruck,
+} from "@/lib/operations";
+import { toNumber } from "@pms/ui";
 
 const invalidate = ["/api/v1/operations"];
 
@@ -40,6 +43,10 @@ export default function Gate() {
   const [dayDate, setDayDate] = React.useState(today());
   const [other, setOther] = React.useState(false);
   const [leaving, setLeaving] = React.useState<GatePass | null>(null);
+  // A truck weighed in before the gate recorded it: its slip goes into Arrival clearance, or a delivery into Other vehicle in.
+  const [prefill, setPrefill] = React.useState<{ ref: string; n: number } | null>(null);
+  const [otherFor, setOtherFor] = React.useState<UnrecordedTruck | null>(null);
+  const unrecorded = useApi<UnrecordedTruck[]>(record ? `${OPS}/gate/unrecorded` : null, undefined, { refetchInterval: 15_000 });
   const onSite = useApi<GatePass[]>(`${OPS}/gate/on-site`, undefined, { refetchInterval: 10_000 });
   const day = useApi<GatePass[]>(`${OPS}/gate/passes`, { date: dayDate }, { refetchInterval: 10_000 });
   const sourceRows = view === "ON_SITE" ? onSite.data : day.data;
@@ -67,6 +74,9 @@ export default function Gate() {
       <div className="flex flex-col items-start gap-1">
         {p.purpose === "CEMENT_DISPATCH" && p.slipStatus ? <OpsBadge status={p.slipStatus} context="slip" /> : p.ticketStatus ? (p.ticketStatus === "ONE_WEIGHT" ? <Badge tone="warn">Weighed once</Badge> : <OutcomeBadge t={{ outcome: p.ticketStatus as Outcome, voidedAt: null }} />) : <span className="text-[12px] text-faint">Not weighed</span>}
         {p.ticketNo ? <span className="font-mono text-[11.5px] text-faint">{p.ticketNo}</span> : null}
+        {p.netKg ? <span className="text-[11.5px] text-muted">net <span className="font-semibold tabular text-ink">{kg(p.netKg)}</span></span>
+          : p.tareKg || p.grossKg ? <span className="text-[11.5px] text-muted">{p.tareKg ? "empty" : "loaded"} <span className="font-semibold tabular text-ink">{kg(p.tareKg ?? p.grossKg)}</span></span> : null}
+        {p.tareNote ? <Badge tone="warn" dot={false}>Tare off</Badge> : null}
       </div>
     ) },
     { accessorKey: "enteredAt", header: "In", cell: ({ row: { original: p } }) => (
@@ -98,7 +108,11 @@ export default function Gate() {
         <OperationsMetric label="Long stays" value={onSite.data ? here.filter(p => p.minutesOnSite > 180).length : "—"} tone={here.some(p => p.minutesOnSite > 180) ? "warn" : "default"} onClick={() => { setView(null); setFocus("DELAYED"); }} />
       </div>
       {onSite.error ? <OperationsError message={onSite.error.message} retry={() => onSite.refetch()} /> : null}
-      {record ? <SlipScanner onLetOut={setLeaving} /> : null}
+      {record ? <SlipScanner onLetOut={setLeaving} prefill={prefill} /> : null}
+      {record && unrecorded.data?.length ? <Unrecorded trucks={unrecorded.data} onRecord={(t) => {
+        if (t.slip_no) { setPrefill({ ref: t.slip_no, n: Date.now() }); document.getElementById("slip-scan")?.scrollIntoView({ behavior: "smooth", block: "center" }); }
+        else { setOtherFor(t); setOther(true); }
+      }} /> : null}
       <section className="ops-panel" id="vehicle-control">
       <div className="ops-section-heading mb-5"><div><h2>Vehicle control</h2></div>
         <RefreshStatus updatedAt={onSite.dataUpdatedAt} refreshing={onSite.isFetching || day.isFetching} onRefresh={() => { onSite.refetch(); day.refetch(); }} />
@@ -117,7 +131,7 @@ export default function Gate() {
       </Card>
       </section>
       <GatePassDetails pass={inspected} record={record} onClose={() => setSelected(null)} onExit={p => { setSelected(null); setLeaving(p); }} />
-      <OtherEntry open={other} onClose={() => setOther(false)} />
+      <OtherEntry open={other} late={otherFor} onClose={() => { setOther(false); setOtherFor(null); }} />
       <LetOut pass={leaving} onClose={() => setLeaving(null)} />
     </div>
   );
@@ -129,9 +143,11 @@ function GatePassDetails({ pass, record, onClose, onExit }: { pass: GatePass | n
   return <Sheet open={!!pass} onOpenChange={v => !v && onClose()} title={pass?.vehicleReg ?? "Gate pass"} subtitle={pass?.passNo} width="max-w-2xl" actions={pass ? <OpsBadge status={pass.status} /> : null}>
     {pass ? <div className="grid gap-5">
       <div className="rounded-2xl border border-border bg-surface p-5"><p className="text-[11px] uppercase tracking-wider text-faint">{GATE_PURPOSE[pass.purpose]}</p><h2 className="mt-2 text-xl font-semibold text-ink">{pass.party ?? pass.vehicleReg}</h2>
-        {pass.purpose === "CEMENT_DISPATCH" ? <TruckJourney stage={stage} held={held} /> : null}
+        {pass.purpose === "CEMENT_DISPATCH" ? <TruckJourney stage={stage} held={held}
+          notes={[time(pass.enteredAt), pass.tareKg ? kg(pass.tareKg) : null, pass.loadingPoint ? `Point ${pass.loadingPoint}` : null, pass.grossKg ? kg(pass.grossKg) : null, pass.exitedAt ? time(pass.exitedAt) : null]} /> : null}
         <p className={`mt-3 text-sm ${held ? "text-bad" : "text-muted"}`}>{pass.status === "LEFT" ? "Exit recorded and gate pass closed." : exitState(pass).why}</p>
       </div>
+      {pass.purpose !== "OTHER" ? <PassWeights pass={pass} /> : null}
       <Figures rows={[["Registration",pass.vehicleReg],["Driver",pass.driverName],["Loading slip",pass.slipNo],["Order",pass.orderNo],["Weighbridge ticket",pass.ticketNo],["Entered",dateTime(pass.enteredAt)],["Admitted by",pass.enteredName],["Time on site",onSiteFor(pass.minutesOnSite)]]} />
       {pass.status === "LEFT" ? <Figures rows={[["Exited",pass.exitedAt ? dateTime(pass.exitedAt) : null],["Recorded by",pass.exitedName],["Exit document",pass.exitRef]]} /> : null}
       {pass.note ? <div className="rounded-xl bg-surface-2 p-4 text-sm text-muted">{pass.note}</div> : null}
@@ -141,14 +157,80 @@ function GatePassDetails({ pass, record, onClose, onExit }: { pass: GatePass | n
 }
 
 /**
+ * This visit at the two weighbridges: the empty and loaded weights in the order the truck takes them, each with its bridge and
+ * time, the net between them against the slip, and a note when the empty weight is far from the truck's usual one.
+ */
+function PassWeights({ pass }: { pass: GatePass }) {
+  const op = pass.purpose === "CEMENT_DISPATCH" ? "DISPATCH" as const : "RECEIPT" as const;
+  const order: ("tare" | "gross")[] = op === "DISPATCH" ? ["tare", "gross"] : ["gross", "tare"];
+  const net = pass.netKg ? toNumber(pass.netKg) : null;
+  const expected = op === "DISPATCH" && pass.expectedKg ? toNumber(pass.expectedKg) : null;
+  return (
+    <section className="grid gap-2 rounded-2xl border border-border bg-surface p-4" aria-label="Weighbridge">
+      <p className="flex items-center gap-2 text-[13px] font-semibold text-ink"><Scale className="size-4 text-accent" />Weighbridge
+        {pass.ticketNo ? <span className="font-mono text-[11.5px] font-normal text-faint">{pass.ticketNo}</span> : null}</p>
+      <div className="grid gap-2 sm:grid-cols-3">
+        {order.map((w) => {
+          const value = w === "gross" ? pass.grossKg : pass.tareKg;
+          const at = w === "gross" ? pass.grossAt : pass.tareAt;
+          const said = w === "gross" ? pass.grossBridge : pass.tareBridge;
+          const bridge = said ? BRIDGE[said] : value ? "Weighbridge" : BRIDGE[bridgeFor(op, w)];
+          return (
+            <div key={w} className={value ? "rounded-xl bg-surface-2 px-3 py-2" : "rounded-xl border border-dashed border-border px-3 py-2"}>
+              <p className="text-[11px] text-muted">{bridge} · {w === "gross" ? "loaded" : "empty"}</p>
+              <p className="text-[15px] font-semibold tabular text-ink">{value ? kg(value) : <span className="text-[12.5px] font-normal text-faint">Not yet</span>}</p>
+              {at ? <p className="text-[11px] text-faint">{time(at)}</p> : null}
+            </div>
+          );
+        })}
+        <div className="rounded-xl bg-accent-soft px-3 py-2">
+          <p className="text-[11px] text-accent-ink">Net, {op === "DISPATCH" ? "cement" : "material"}</p>
+          <p className="text-[15px] font-semibold tabular text-ink">{net !== null ? kg(net) : "—"}</p>
+          {expected ? <p className="text-[11px] text-muted">slip {tonnesOf(expected / 1000)}{net !== null ? ` · ${net >= expected ? "+" : "−"}${kg(Math.abs(net - expected))}` : ""}</p> : null}
+        </div>
+      </div>
+      {pass.tareNote ? <p className="flex items-start gap-2 rounded-xl border border-warn/30 bg-warn-soft px-3 py-2 text-[12.5px] text-warn"><ShieldAlert className="mt-0.5 size-4 shrink-0" />{pass.tareNote}</p> : null}
+    </section>
+  );
+}
+
+/** Trucks the weighbridge weighed coming in that the gate has no record of: the gate records each one's entry late. */
+function Unrecorded({ trucks, onRecord }: { trucks: UnrecordedTruck[]; onRecord: (t: UnrecordedTruck) => void }) {
+  return (
+    <Card role="region" className="overflow-hidden border-warn/40" aria-label="Weighed in with no gate record">
+      <div className="flex flex-wrap items-center gap-2 border-b border-warn/25 bg-warn-soft px-5 py-3 text-warn">
+        <Clock className="size-4" />
+        <p className="text-[13.5px] font-semibold">Weighed in with no gate record · {trucks.length}</p>
+        <p className="text-[12.5px] opacity-90">Check each truck is on site, then record its entry.</p>
+      </div>
+      <ul className="divide-y divide-border">
+        {trucks.map((t) => (
+          <li key={t.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3 text-[13px]">
+            <span className="font-mono text-[14px] font-semibold text-ink">{t.vehicle_reg}</span>
+            <span className="min-w-0 text-muted">{t.party ?? OPERATION[t.operation]}{t.slip_no ? <span className="font-mono text-faint"> · {t.slip_no}</span> : null}</span>
+            <span className="text-[12px] text-faint">weighed {time(t.weighed_at)}{t.bridge ? ` at the ${BRIDGE[t.bridge].toLowerCase()}` : ""} · {t.ticket_no}</span>
+            <Button size="sm" className="ml-auto" onClick={() => onRecord(t)}><DoorOpen />Record entry</Button>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+/**
  * Scan or type the driver's loading slip: the gate sees at once whether the truck may come in. Typing part of the slip, order,
  * truck or customer drops down the matching slips, as at Manual Entry; picking one checks it straight away.
  */
-function SlipScanner({ onLetOut }: { onLetOut: (p: GatePass) => void }) {
+function SlipScanner({ onLetOut, prefill }: { onLetOut: (p: GatePass) => void; prefill: { ref: string; n: number } | null }) {
   const [ref, setRef] = React.useState("");
   const [checked, setChecked] = React.useState("");
   const [listOpen, setListOpen] = React.useState(false);
   const input = React.useRef<HTMLInputElement>(null);
+  React.useEffect(() => {
+    if (!prefill) return;
+    setRef(prefill.ref); setChecked(prefill.ref);
+    input.current?.focus({ preventScroll: true });
+  }, [prefill]);
   React.useEffect(() => {
     // A slip picked from the list or sent with Enter is checked at once; typing waits for a pause. A short entry kept by Enter stays checked.
     const t = setTimeout(() => setChecked((c) => {
@@ -196,6 +278,11 @@ function SlipScanner({ onLetOut }: { onLetOut: (p: GatePass) => void }) {
                   action={exitState(inside).ready ? <Button variant="primary" onClick={() => onLetOut(inside)}><LogOut />Let out</Button> : <span className="text-[12.5px] text-muted">{exitState(inside).why}</span>} />
               ) : c.pass ? (
                 <Verdict tone="neutral" title={`${c.pass.vehicleReg} has already been in and out`} lines={[`Left at ${c.pass.exitedAt ? time(c.pass.exitedAt) : "—"} with ${c.pass.exitRef ?? "no document"}.`]} />
+              ) : c.late ? (
+                <Verdict tone="info" title={`Record ${slip.vehicleReg ?? "the truck"} coming in`}
+                  lines={[`Weighed in at ${time(c.late.weighedAt)}${c.late.bridge ? ` at the ${BRIDGE[c.late.bridge].toLowerCase()}` : ""} on ${c.late.ticketNo}, before the gate recorded it.`,
+                    `Check the plate reads ${slip.vehicleReg} and the truck is on site.`]}
+                  action={<Button variant="primary" loading={admit.isPending} onClick={() => admit.mutate(slip.slipNo)}><DoorOpen />Record entry</Button>} />
               ) : c.gate.mayEnter ? (
                 <Verdict tone="good" title={`Let ${slip.vehicleReg} in`} lines={[`Check the plate reads ${slip.vehicleReg} and the driver is ${slip.driverName ?? "on the slip"}.`]}
                   action={<Button variant="primary" loading={admit.isPending} onClick={() => admit.mutate(slip.slipNo)}><DoorOpen />Let in</Button>} />
@@ -235,9 +322,12 @@ function Verdict({ tone, title, lines, action }: { tone: "good" | "bad" | "info"
 }
 
 /** A supplier's truck or any other vehicle: recorded with why it is here. */
-function OtherEntry({ open, onClose }: { open: boolean; onClose: () => void }) {
+function OtherEntry({ open, late, onClose }: { open: boolean; late?: UnrecordedTruck | null; onClose: () => void }) {
   const [f, setF] = React.useState({ purpose: "SUPPLIER_DELIVERY", vehicleReg: "", party: "", driverName: "", note: "" });
-  React.useEffect(() => { if (open) setF({ purpose: "SUPPLIER_DELIVERY", vehicleReg: "", party: "", driverName: "", note: "" }); }, [open]);
+  React.useEffect(() => {
+    if (open) setF({ purpose: "SUPPLIER_DELIVERY", vehicleReg: late?.vehicle_reg ?? "", party: late?.party ?? "", driverName: "",
+      note: late ? `Recorded late: weighed in at ${time(late.weighed_at)} on ${late.ticket_no}.` : "" });
+  }, [open, late]);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF((x) => ({ ...x, [k]: e.target.value }));
   const save = useAction(() => api<GatePass>(`${OPS}/gate/other`, { body: {
     purpose: f.purpose, vehicleReg: f.vehicleReg.trim(), party: f.party.trim() || null, driverName: f.driverName.trim() || null, note: f.note.trim() || null,
@@ -245,7 +335,8 @@ function OtherEntry({ open, onClose }: { open: boolean; onClose: () => void }) {
   const supplier = f.purpose === "SUPPLIER_DELIVERY";
   const ok = f.vehicleReg.trim().length >= 3 && (supplier ? f.party.trim().length >= 2 : f.note.trim().length >= 3);
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()} title="Other vehicle in" description="Cement trucks come in on their loading slip instead."
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()} title={late ? `Record ${late.vehicle_reg} coming in` : "Other vehicle in"}
+      description={late ? "Weighed in before the gate recorded it. Check the truck is on site." : "Cement trucks come in on their loading slip instead."}
       footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" disabled={!ok} loading={save.isPending} onClick={() => save.mutate(undefined)}><DoorOpen />Let in</Button></>}>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Here for">

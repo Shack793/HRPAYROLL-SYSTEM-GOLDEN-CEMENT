@@ -13932,6 +13932,28 @@
         }
       }
     },
+    "/api/v1/operations/weighbridge/bridges": {
+      "get": {
+        "tags": [
+          "Weighbridge"
+        ],
+        "summary": "The entry and exit weighbridges: trucks each is waiting for, and what each weighed in the last 12 hours",
+        "operationId": "bridges",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/operations/production/summary": {
       "get": {
         "tags": [
@@ -14172,6 +14194,31 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CountView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/gate/unrecorded": {
+      "get": {
+        "tags": [
+          "Gate"
+        ],
+        "summary": "Trucks weighed coming in that the gate has no record of: the gate records their entry late",
+        "operationId": "unrecorded",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
                 }
               }
             }
@@ -19217,6 +19264,54 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "tareBridge": {
+            "type": "string"
+          },
+          "tareAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "tareBy": {
+            "type": "string"
+          },
+          "tareSource": {
+            "type": "string"
+          },
+          "grossBridge": {
+            "type": "string"
+          },
+          "grossAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "grossBy": {
+            "type": "string"
+          },
+          "grossSource": {
+            "type": "string"
+          },
+          "secondTicketNo": {
+            "type": "string"
+          },
+          "gatePassId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "gatePassNo": {
+            "type": "string"
+          },
+          "gatePassStatus": {
+            "type": "string"
+          },
+          "usualTareKg": {
+            "type": "number"
+          },
+          "tareNote": {
+            "type": "string"
+          },
+          "gateNote": {
+            "type": "string"
           }
         }
       },
@@ -19299,6 +19394,9 @@
           "capturedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "bridge": {
+            "type": "string"
           }
         }
       },
@@ -19951,6 +20049,43 @@
           },
           "documentRequired": {
             "type": "boolean"
+          },
+          "ticketId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tareKg": {
+            "type": "number"
+          },
+          "grossKg": {
+            "type": "number"
+          },
+          "netKg": {
+            "type": "number"
+          },
+          "tareAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "grossAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "tareBridge": {
+            "type": "string"
+          },
+          "grossBridge": {
+            "type": "string"
+          },
+          "tareNote": {
+            "type": "string"
+          },
+          "loadingPoint": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "expectedKg": {
+            "type": "number"
           }
         }
       },
@@ -20629,6 +20764,9 @@
             "type": "string"
           },
           "operator": {
+            "type": "string"
+          },
+          "bridge": {
             "type": "string"
           }
         }
