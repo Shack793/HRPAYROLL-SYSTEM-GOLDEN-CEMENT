@@ -132,7 +132,7 @@ function StockNow({ lines }: { lines: StockLine[] }) {
   return (
     <Card className="mb-6">
       <CardHeader title={<span className="inline-flex items-center gap-2"><Warehouse className="size-4 text-accent" />Cement in the store</span>}
-        description="Free is what is in the store less what approved orders still have to load. Orders that need more than is free can still be approved: production makes the rest." />
+        description="Free stock is the cement in the store that is not yet set aside for approved orders. You can still approve an order that needs more than this. The plant will make the extra." />
       <div className="grid gap-px overflow-hidden rounded-b-xl border-t border-border bg-border sm:grid-cols-2 xl:grid-cols-3">
         {lines.map((l) => <StockTile key={l.sku} line={l} />)}
       </div>
