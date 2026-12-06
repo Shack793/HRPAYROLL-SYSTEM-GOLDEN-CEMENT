@@ -91,11 +91,12 @@ public class OrderService {
     private final org.springframework.beans.factory.ObjectProvider<SalesDocuments> documents;
     private final com.pms.finance.receivables.ReceivablesApi receipts;
     private final RetailerRules retailers;
+    private final StockPosition stock;
 
     public OrderService(JdbcClient jdbc, SalesAccess access, CustomersApi customers, PricingApi pricing, CreditControlApi credit,
                         NumberSeries numbers, AuditService audit, SettingsService settings, FinanceClock clock,
                         ApplicationEventPublisher events, SalesNotices notices, Json json, org.springframework.beans.factory.ObjectProvider<SalesDocuments> documents, com.pms.finance.receivables.ReceivablesApi receipts,OrderTruckPlans truckPlans,
-                        RetailerRules retailers) {
+                        RetailerRules retailers, StockPosition stock) {
         this.jdbc = jdbc;
         this.access = access;
         this.customers = customers;
@@ -112,6 +113,7 @@ public class OrderService {
         this.receipts=receipts;
         this.truckPlans=truckPlans;
         this.retailers = retailers;
+        this.stock = stock;
     }
 
     /* ================================================================ reading */
@@ -132,6 +134,7 @@ public class OrderService {
     public List<CatalogItem> catalog(UUID customerId) {
         LocalDate today = clock.today();
         List<CatalogItem> out = new ArrayList<>();
+        Map<String, String> inStock = stock.availability();
         for (Product p : pricing.products()) {
             if (!p.active() || !orderable(p)) {
                 continue;
@@ -139,7 +142,7 @@ public class OrderService {
             pricing.tryQuote(customerId, p.sku(), p.baseUom(), BigDecimal.ONE, today).ifPresent(q -> {
                 BigDecimal rate = pricing.tax(q.taxCode(), new BigDecimal("100.00")).totalTax().divide(new BigDecimal("100"), 4, RoundingMode.HALF_UP);
                 out.add(new CatalogItem(p.sku(), p.name(), p.category(), p.baseUom(), p.kgPerUnit(), q.unitPrice(), q.taxCode(), rate,
-                        perTruck(p), q.priceListCode()));
+                        perTruck(p), q.priceListCode(), inStock.get(p.sku())));
             });
         }
         return out;

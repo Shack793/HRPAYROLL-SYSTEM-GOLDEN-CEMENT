@@ -83,6 +83,7 @@ class WeighbridgeIntegrationTest {
     @Autowired Register register;
     @Autowired Appointments appointments;
     @Autowired InventoryApi inventory;
+    @Autowired com.pms.finance.payables.internal.PayablesService payables;
     @Autowired PlatformTransactionManager txm;
     @MockitoBean StaffApi staff;
 
@@ -346,9 +347,12 @@ class WeighbridgeIntegrationTest {
 
         // Its operator withdraws it while it waits for review; another operator can't.
         assertRule(() -> as(OTHER_OPERATOR, () -> tickets.voidTicket(t.id(), "Not mine")), "NOT_APPROVER");
+        String grn = "GRN-" + t.ticketNo();
+        waitFor(() -> jdbc.sql("SELECT count(*) FROM payables.goods_received WHERE grn_no = :g").param("g", grn).query(Long.class).single() == 1);
         TicketView voided = as(OPERATOR, () -> tickets.voidTicket(t.id(), "Logged the wrong truck"));
         assertThat(voided.voidedAt()).isNotNull();
         assertThat(inventory.balance(m.itemId(), InventoryApi.RAW_MATERIALS)).isEqualByComparingTo(before);
+        waitFor(() -> jdbc.sql("SELECT voided_at IS NOT NULL FROM payables.goods_received WHERE grn_no = :g").param("g", grn).query(Boolean.class).single());
         assertRule(() -> as(OPERATOR, () -> tickets.voidTicket(t.id(), "Again")), "ALREADY_VOIDED");
 
         // A correction replaces an entry in one step: the original is voided and linked, the store takes the right weight.
@@ -396,6 +400,27 @@ class WeighbridgeIntegrationTest {
         assertThat(out.supplierName()).isEqualTo(m.supplierName());
         assertThat(inventory.balance(m.itemId(), InventoryApi.RAW_MATERIALS)).isEqualByComparingTo(before.add(new BigDecimal("25")));
         assertThat(as(GATE, () -> gate.exit(pass.id(), null)).status()).isEqualTo("LEFT");
+
+        // Finance has it as goods received from the supplier: the weighed tonnes, valued later by the supplier's bill.
+        String grn = "GRN-" + out.ticketNo();
+        waitFor(() -> jdbc.sql("SELECT count(*) FROM payables.goods_received WHERE grn_no = :g").param("g", grn).query(Long.class).single() == 1);
+        Map<String, Object> note = jdbc.sql("""
+                SELECT supplier_id, ticket_no, posted_entry_id, lines -> 0 ->> 'sku' AS sku, (lines -> 0 ->> 'quantity')::numeric AS tonnes
+                FROM payables.goods_received WHERE grn_no = :g
+                """).param("g", grn).query().singleRow();
+        assertThat(note).containsEntry("supplier_id", m.supplierId()).containsEntry("ticket_no", out.ticketNo()).containsEntry("sku", m.itemCode());
+        assertThat(note.get("posted_entry_id")).isNull();
+        assertThat((BigDecimal) note.get("tonnes")).isEqualByComparingTo("25");
+
+        // The supplier's bill is matched against what was weighed: more tonnes than weighed is a variance; the right tonnes
+        // match and go into stock at the bill's price.
+        UUID over = as(FINANCE, () -> payables.createBill(bill(m, "A-" + no, grn, "26")));
+        assertThat(jdbc.sql("SELECT match_status || ': ' || coalesce(match_notes, '') FROM payables.bills WHERE id = :b").param("b", over)
+                .query(String.class).single()).isEqualTo("VARIANCE: " + grn + ": billed 26 but received 25");
+        UUID right = as(FINANCE, () -> payables.createBill(bill(m, "B-" + no, grn, "25")));
+        assertThat(jdbc.sql("SELECT match_status FROM payables.bills WHERE id = :b").param("b", right).query(String.class).single()).isEqualTo("MATCHED");
+        assertThat(jdbc.sql("SELECT account_code FROM payables.bill_lines WHERE bill_id = :b").param("b", right).query(String.class).single())
+                .isEqualTo(com.pms.finance.ledger.AccountPurpose.INVENTORY_RAW);
     }
 
     @Test
@@ -492,6 +517,12 @@ class WeighbridgeIntegrationTest {
     }
 
     record Material(UUID supplierId, String supplierCode, String supplierName, UUID itemId, String itemCode) {
+    }
+
+    private com.pms.finance.payables.internal.PayablesService.BillInput bill(Material m, String invoice, String grn, String tonnes) {
+        return new com.pms.finance.payables.internal.PayablesService.BillInput(m.supplierId(), "INV-" + invoice, today, today.plusDays(30), null, null,
+                null, null, List.of(new com.pms.finance.payables.internal.PayablesService.BillLine("Limestone", null, grn, m.itemCode(),
+                new BigDecimal(tonnes), new BigDecimal("120"), "EXEMPT")));
     }
 
     private Material material() {

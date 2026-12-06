@@ -122,6 +122,12 @@ public class SalesController {
         return reads.availability(days);
     }
 
+    @Operation(summary = "Finished cement: in store, promised to approved orders, free for new ones, and waiting for approval")
+    @GetMapping("/stock")
+    public List<StockPosition.Line> stock() {
+        return reads.stock();
+    }
+
     @Operation(summary = "Price an order without saving it")
     @PostMapping("/quote")
     public Priced quote(@RequestBody OrderInput in) {

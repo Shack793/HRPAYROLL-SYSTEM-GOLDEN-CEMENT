@@ -2,6 +2,7 @@ package com.pms.finance.weighbridge.internal;
 
 import com.pms.finance.fleet.FleetApi;
 import com.pms.finance.inventory.InventoryApi;
+import com.pms.finance.weighbridge.WeighbridgeEvents;
 import com.pms.finance.operations.OperationsAccess;
 import com.pms.finance.platform.FinanceClock;
 import com.pms.finance.platform.Ids;
@@ -94,9 +95,11 @@ public class Tickets {
     private final OperationsAccess access;
     private final SettingsService settings;
     private final Json json;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
     Tickets(JdbcClient jdbc, FleetApi fleet, InventoryApi inventory, LoadingApi loading, NumberSeries numbers, AuditService audit,
-            FinanceClock clock, OperationsAccess access, SettingsService settings, Json json) {
+            FinanceClock clock, OperationsAccess access, SettingsService settings, Json json,
+            org.springframework.context.ApplicationEventPublisher events) {
         this.jdbc = jdbc;
         this.fleet = fleet;
         this.inventory = inventory;
@@ -107,6 +110,7 @@ public class Tickets {
         this.access = access;
         this.settings = settings;
         this.json = json;
+        this.events = events;
     }
 
     /* ================================================================ reading */
@@ -480,6 +484,9 @@ public class Tickets {
         if ("RECEIVED".equals(t.outcome()) && t.itemId() != null && t.receivedKg() != null) {
             inventory.correctReceipt(Ids.newId(), t.ticketNo(), t.itemId(), t.receivedKg().negate().divide(THOUSAND, 3, RoundingMode.HALF_UP),
                     "Ticket " + t.ticketNo() + " voided: " + why);
+            if (t.supplierId() != null) {
+                events.publishEvent(new WeighbridgeEvents.MaterialReceiptVoided(t.id(), t.ticketNo(), why));
+            }
         }
     }
 
@@ -671,8 +678,15 @@ public class Tickets {
             return;
         }
         BigDecimal net = t.netKg();
-        inventory.receive(t.id(), t.ticketNo(), t.itemId(), net.divide(THOUSAND, 3, RoundingMode.HALF_UP), t.weighedAt(),
+        BigDecimal tonnes = net.divide(THOUSAND, 3, RoundingMode.HALF_UP);
+        inventory.receive(t.id(), t.ticketNo(), t.itemId(), tonnes, t.weighedAt(),
                 (t.supplierName() != null ? t.supplierName() : "Company truck " + t.vehicleReg()) + (t.waybillNo() != null ? ", waybill " + t.waybillNo() : ""));
+        if (t.supplierId() != null) {
+            // Finance records it as goods received from the supplier, so their bill is matched against what was weighed.
+            String code = inventory.item(t.itemId()).map(InventoryApi.Item::code).orElse(null);
+            events.publishEvent(new WeighbridgeEvents.MaterialReceived(t.id(), t.ticketNo(), t.supplierId(), code, t.material(), tonnes,
+                    t.weighedAt().atZoneSameInstant(clock.zone()).toLocalDate(), t.waybillNo()));
+        }
         String note = null;
         if (t.waybillKg() != null) {
             BigDecimal diff = net.subtract(t.waybillKg());

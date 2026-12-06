@@ -1,7 +1,7 @@
 "use client";
 
-import { Badge, Button, Card, cn, Dialog, EmptyState, Field, Input, money, NativeSelect, PageHeader, Skeleton, StatCard, StatGrid, Textarea, toNumber } from "@pms/ui";
-import { CheckCheck, ClipboardCheck, Clock, Factory, MapPin, Truck, Undo2, UserRound, X } from "lucide-react";
+import { Badge, Button, Card, CardHeader, cn, Dialog, EmptyState, Field, Input, money, NativeSelect, PageHeader, Skeleton, StatCard, StatGrid, Textarea, toNumber } from "@pms/ui";
+import { CheckCheck, ClipboardCheck, Clock, Factory, MapPin, Truck, Undo2, UserRound, Warehouse, X } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import * as React from "react";
@@ -10,7 +10,7 @@ import { NoteDialog } from "@/components/sales/order-detail";
 import { today } from "@/components/toolbar";
 import { api, useAction, useApi } from "@/lib/api";
 import { useCan } from "@/lib/me";
-import { type Decision, type QueueItem, qty, shortDay, truckCount, waited } from "@/lib/sales";
+import { type Decision, type QueueItem, qty, shortDay, type StockLine, truckCount, waited } from "@/lib/sales";
 
 /** The sales manager's queue: newest first, each order with the facts that matter, decided in one or two clicks. */
 export default function ApprovalsView() {
@@ -18,6 +18,7 @@ export default function ApprovalsView() {
   const params = useSearchParams();
   const focus = params.get("order");
   const queue = useApi<QueueItem[]>("/api/v1/sales/approvals", undefined, { refetchInterval: 30_000 });
+  const stock = useApi<StockLine[]>("/api/v1/sales/stock", undefined, { refetchInterval: 60_000 });
   const [selected, setSelected] = React.useState<Set<string>>(new Set());
   const [approving, setApproving] = React.useState<QueueItem | null>(null);
   const [note, setNote] = React.useState<{ item: QueueItem; kind: "return" | "reject" } | null>(null);
@@ -66,8 +67,10 @@ export default function ApprovalsView() {
         <StatCard label="All checks clear" value={queue.data ? clear.length : null} tone={clear.length ? "good" : undefined} onClick={() => pick("clear")} active={show === "clear"}
           sub="Can be approved together" />
         <StatCard label="Need a closer look" value={queue.data ? items.length - clear.length : null} tone={items.length - clear.length ? "warn" : undefined}
-          onClick={() => pick("review")} active={show === "review"} sub="Money, size, capacity or price" />
+          onClick={() => pick("review")} active={show === "review"} sub="Money, stock, size, capacity or price" />
       </StatGrid>
+
+      {stock.data?.length ? <StockNow lines={stock.data} /> : null}
       {show ? (
         <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-accent-soft px-3 py-1.5 text-[12.5px] text-accent-ink">
           <span className="min-w-0 flex-1">{shown.length} order{shown.length === 1 ? "" : "s"} {show === "late" ? "waiting over 2 hours" : show === "clear" ? "with every check clear" : "that need a closer look"}</span>
@@ -115,6 +118,60 @@ export default function ApprovalsView() {
         </ul>
       </Dialog>
     </>
+  );
+}
+
+const LEVEL: Record<StockLine["level"], { label: string; tone: "good" | "warn" | "bad"; bar: string }> = {
+  OK: { label: "Enough free", tone: "good", bar: "bg-good" },
+  LOW: { label: "Running low", tone: "warn", bar: "bg-warn" },
+  OUT: { label: "None free", tone: "bad", bar: "bg-bad" },
+};
+
+/** Stock beside the queue: what is in the store, what approved orders still have to load, and what is free for the orders waiting here. */
+function StockNow({ lines }: { lines: StockLine[] }) {
+  return (
+    <Card className="mb-6">
+      <CardHeader title={<span className="inline-flex items-center gap-2"><Warehouse className="size-4 text-accent" />Cement in the store</span>}
+        description="Free is what is in the store less what approved orders still have to load. Orders that need more than is free can still be approved: production makes the rest." />
+      <div className="grid gap-px overflow-hidden rounded-b-xl border-t border-border bg-border sm:grid-cols-2 xl:grid-cols-3">
+        {lines.map((l) => <StockTile key={l.sku} line={l} />)}
+      </div>
+    </Card>
+  );
+}
+
+function StockTile({ line: l }: { line: StockLine }) {
+  const inStore = Math.max(0, toNumber(l.inStore));
+  const promised = toNumber(l.promised);
+  const free = toNumber(l.free);
+  const waiting = toNumber(l.waiting);
+  const lv = LEVEL[l.level];
+  const amount = (n: number) => l.uom === "TONNE" ? `${n.toLocaleString("en-GH", { maximumFractionDigits: 1 })} t` : qty(Math.round(n), l.uom);
+  const promisedShare = inStore > 0 ? Math.min(1, promised / inStore) : 1;
+  const over = waiting - Math.max(0, free);
+  return (
+    <div className="grid content-start gap-3 bg-surface px-5 py-4">
+      <div className="flex items-start justify-between gap-3">
+        <p className="min-w-0 truncate text-[13.5px] font-semibold text-ink" title={l.name}>{l.name}</p>
+        <Badge tone={lv.tone}>{lv.label}</Badge>
+      </div>
+      <div>
+        <p className="text-[24px] font-semibold leading-none tabular text-ink">{amount(Math.max(0, free))}<span className="ml-1.5 text-[13px] font-medium text-muted">free</span></p>
+        {free < 0 ? <p className="mt-1 text-[12.5px] text-bad">Approved orders need {amount(-free)} more than is in the store</p> : null}
+      </div>
+      <div className="flex h-2 gap-0.5" role="img" aria-label={`${amount(inStore)} in the store: ${amount(Math.min(promised, inStore))} promised, ${amount(Math.max(0, free))} free`}>
+        {inStore === 0 ? <span className="h-full flex-1 rounded-full bg-surface-3" /> : <>
+          {promisedShare > 0 ? <span className="h-full rounded-full bg-muted/35" style={{ width: `${promisedShare * 100}%` }} /> : null}
+          {promisedShare < 1 ? <span className={cn("h-full flex-1 rounded-full", lv.bar)} /> : null}
+        </>}
+      </div>
+      <dl className="grid grid-cols-3 gap-2 text-[12px]">
+        <div><dt className="text-faint">In the store</dt><dd className="font-medium tabular text-fg">{amount(toNumber(l.inStore))}</dd></div>
+        <div><dt className="text-faint">Promised</dt><dd className="font-medium tabular text-fg">{amount(promised)}</dd></div>
+        <div><dt className="text-faint">Waiting here</dt><dd className={cn("font-medium tabular", over > 0 ? "text-warn" : "text-fg")}>{amount(waiting)}</dd></div>
+      </dl>
+      {waiting > 0 && over > 0 ? <p className="rounded-lg bg-warn-soft px-3 py-1.5 text-[12px] text-warn">The orders waiting here need {amount(over)} more than is free</p> : null}
+    </div>
   );
 }
 

@@ -59,7 +59,7 @@ export function Checks({ checks, compact = false }: { checks: Check[]; compact?:
         <li key={c.key + c.text} className="flex items-start gap-2.5">
           <span className={cn("mt-0.5 grid size-5 shrink-0 place-items-center rounded-full [&_svg]:size-3", LEVEL[c.level].cls)}>{LEVEL[c.level].icon}</span>
           <span className={cn("min-w-0 leading-snug", compact ? "text-[12.5px]" : "text-[13px]")}>
-            <span className="font-semibold text-fg">{CHECK_LABEL[c.key] ?? c.key}</span>
+            <span className="font-semibold text-fg">{CHECK_LABEL[c.key] ?? (c.key.startsWith("stock-") ? "Stock" : c.key)}</span>
             <span className="text-muted"> · {c.text}</span>
           </span>
         </li>

@@ -52,9 +52,11 @@ public class OrderReads {
     private final SettingsService settings;
     private final FinanceClock clock;
     private final com.pms.finance.receivables.ReceivablesApi receipts;
+    private final StockPosition stock;
 
     public OrderReads(JdbcClient jdbc, OrderService orders, LoadingService loading, SalesAccess access, CreditControlApi credit,
-                      BillingApi billing, SettingsService settings, FinanceClock clock,com.pms.finance.receivables.ReceivablesApi receipts,OrderTruckPlans truckPlans) {
+                      BillingApi billing, SettingsService settings, FinanceClock clock,com.pms.finance.receivables.ReceivablesApi receipts,OrderTruckPlans truckPlans,
+                      StockPosition stock) {
         this.jdbc = jdbc;
         this.orders = orders;
         this.loading = loading;
@@ -65,6 +67,7 @@ public class OrderReads {
         this.clock = clock;
         this.receipts=receipts;
         this.truckPlans=truckPlans;
+        this.stock = stock;
     }
 
     /* ================================================================ lists */
@@ -340,7 +343,13 @@ public class OrderReads {
                 out.add(new Check("price", "ok", "Prices held until " + DAY.format(o.priceValidUntil()) + "."));
             }
         }
+        out.addAll(stock.checks(o, orders.lines(o.id())));
         return out;
+    }
+
+    /** Finished cement for sales staff: in store, promised to approved orders, free, and waiting for approval. */
+    public List<StockPosition.Line> stock() {
+        return stock.all();
     }
 
     int capacity() {

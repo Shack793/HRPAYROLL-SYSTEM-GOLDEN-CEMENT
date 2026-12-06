@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Card, cn, EmptyState, Dialog, Field, money, NativeSelect, Segmented, Skeleton, Input, Textarea, toNumber } from "@pms/ui";
+import { Badge, Button, Card, cn, EmptyState, Dialog, Field, money, NativeSelect, Segmented, Skeleton, Input, Textarea, toNumber } from "@pms/ui";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarDays, CircleAlert, Factory, MapPin, Minus, PackageOpen, Plus, Send, ShieldCheck, Truck } from "lucide-react";
 import Link from "next/link";
@@ -11,7 +11,7 @@ import { useMe } from "@/lib/me";
 import { type PortalPreferences } from "@/lib/portal";
 import { api, ApiError, useAction, useApi } from "@/lib/api";
 import {
-  type CatalogItem, type Day, type OrderDetail, type OrderInput, type OrderView, PAYMENT_BY_TYPE, PAYMENT_LABEL, type Position, type Priced,
+  type CatalogItem, type Day, type StockWord, type OrderDetail, type OrderInput, type OrderView, PAYMENT_BY_TYPE, PAYMENT_LABEL, type Position, type Priced,
   qty, shortDay, type Site, type Truck as SavedTruck, truckCount,
 } from "@/lib/sales";
 
@@ -411,6 +411,7 @@ function ProductCard({ item, trucks, priced = true, onChange }: { item: CatalogI
         <div className="min-w-0">
           <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-faint">{bulk ? "Bulk" : "50 kg bags"}</p>
           <p className="mt-0.5 font-semibold leading-snug text-ink">{item.name}</p>
+          <StockBadge word={item.stock} />
         </div>
         <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg", bulk ? "bg-violet-soft text-violet" : "bg-accent-soft text-accent-ink")}>
           {bulk ? <Factory className="size-4" /> : <PackageOpen className="size-4" />}
@@ -433,6 +434,19 @@ function ProductCard({ item, trucks, priced = true, onChange }: { item: CatalogI
       </div>
     </div>
   );
+}
+
+const STOCK: Record<StockWord, { label: string; tone: "good" | "warn" | "accent"; hint: string }> = {
+  AVAILABLE: { label: "In stock", tone: "good", hint: "Ready in the store" },
+  LIMITED: { label: "Limited stock", tone: "warn", hint: "Running low: order early" },
+  MADE_TO_ORDER: { label: "Made to order", tone: "accent", hint: "The plant makes it before it loads; the loading day may move" },
+};
+
+/** In stock, limited or made to order: what distributors and retailers see instead of quantities. */
+function StockBadge({ word }: { word: StockWord | null | undefined }) {
+  const s = word ? STOCK[word] : null;
+  if (!s) return null;
+  return <span className="mt-1.5 inline-flex" title={s.hint}><Badge tone={s.tone}>{s.label}</Badge></span>;
 }
 
 function tonnesOf(item: CatalogItem, trucks: number) {

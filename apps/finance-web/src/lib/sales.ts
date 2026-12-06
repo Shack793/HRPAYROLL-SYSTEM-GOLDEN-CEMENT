@@ -69,6 +69,14 @@ export type Decision = { order: OrderView; repriced: boolean; message: string | 
 export type CatalogItem = {
   sku: string; name: string; category: "CEMENT_BAGGED" | "CEMENT_BULK"; uom: string; kgPerUnit: string | null; unitPrice: string;
   taxCode: string; taxRate: string; perTruck: string; priceList: string | null;
+  /** Whether there is cement free for new orders: a word, never a quantity. Null when the plant does not track the product. */
+  stock: StockWord | null;
+};
+export type StockWord = "AVAILABLE" | "LIMITED" | "MADE_TO_ORDER";
+/** A finished product in the store: what is there, what approved orders still have to collect, what is free, and what waits for approval. */
+export type StockLine = {
+  sku: string; name: string; uom: string; inStore: string; promised: string; free: string; waiting: string;
+  reorderLevel: string | null; level: "OK" | "LOW" | "OUT";
 };
 export type PricedLine = { sku: string; description: string; quantity: string; uom: string; unitPrice: string; net: string; taxCode: string; tax: string; tonnes: string; perTruck: string | null; kind: string };
 export type Priced = { lines: PricedLine[]; net: string; tax: string; total: string; tonnes: string; trucks: number };

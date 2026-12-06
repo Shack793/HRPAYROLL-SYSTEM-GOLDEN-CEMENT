@@ -127,7 +127,8 @@ public final class Sales {
     }
 
     /** A product a distributor can order, with their price. */
+    /** {@code stock}: AVAILABLE, LIMITED or MADE_TO_ORDER (never quantities), or null when the store doesn't keep the product. */
     public record CatalogItem(String sku, String name, String category, String uom, BigDecimal kgPerUnit, BigDecimal unitPrice,
-                       String taxCode, BigDecimal taxRate, BigDecimal perTruck, String priceList) {
+                       String taxCode, BigDecimal taxRate, BigDecimal perTruck, String priceList, String stock) {
     }
 }

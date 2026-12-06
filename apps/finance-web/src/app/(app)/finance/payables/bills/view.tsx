@@ -114,6 +114,11 @@ function BillSheet({ id, onClose }: { id: string | null; onClose: () => void }) 
   );
 }
 
+type OpenGrn = { id: string; grn_no: string; received_on: string; lines: string; billed: boolean; voided_at: string | null; ticket_no: string | null };
+function grnLines(g: OpenGrn): { description: string; quantity: string | number; uom: string }[] {
+  try { return JSON.parse(g.lines); } catch { return []; }
+}
+
 type LineForm = { description: string; accountCode: string; grnNo: string; quantity: string; unitPrice: string; taxCode: string };
 const blankLine = (account = ""): LineForm => ({ description: "", accountCode: account, grnNo: "", quantity: "1", unitPrice: "", taxCode: "STD" });
 
@@ -128,6 +133,16 @@ function BillDialog({ open, onClose, suppliers, onCreated }: { open: boolean; on
   const taxes = useApi<TaxCode[]>(open ? "/api/v1/pricing/tax-codes" : null);
   const accounts = useApi<Account[]>(open ? "/api/v1/ledger/accounts" : null);
   const s = suppliers.find((x) => x.id === supplierId);
+  const received = useApi<OpenGrn[]>(open && supplierId ? "/api/v1/payables/goods-received" : null, { supplierId });
+  const openGrns = (received.data ?? []).filter((g) => !g.billed && !g.voided_at);
+  /** Picking a GRN fills in what was received, so the bill is matched against what the weighbridge or the store counted. */
+  const pickGrn = (i: number, v: string) => {
+    const g = openGrns.find((x) => x.grn_no === v.trim());
+    const got = g ? grnLines(g) : [];
+    setLines((ls) => ls.map((l, j) => j !== i ? l : !got.length ? { ...l, grnNo: v } : {
+      ...l, grnNo: v, quantity: String(got.reduce((sum, x) => sum + toNumber(x.quantity), 0)), description: l.description || got[0].description,
+    }));
+  };
   React.useEffect(() => { if (s) setLines((ls) => ls.map((l) => ({ ...l, accountCode: l.accountCode || s.default_expense_account || "" , taxCode: s.vat_registered ? l.taxCode : "EXEMPT" }))); }, [s]);
   const net = lines.reduce((sum, l) => sum + toNumber(l.quantity) * toNumber(l.unitPrice), 0);
   const set = (i: number, k: keyof LineForm, v: string) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, [k]: v } : l)));
@@ -163,6 +178,12 @@ function BillDialog({ open, onClose, suppliers, onCreated }: { open: boolean; on
           {s && s.currency !== "GHS" ? <Field label={`GH₵ per ${s.currency}`}><Input value={fx} inputMode="decimal" onChange={(e) => setFx(e.target.value)} placeholder="e.g. 11.6018" /></Field> : null}
           <Field label="PO reference"><Input value={po} onChange={(e) => setPo(e.target.value)} className="font-mono" /></Field>
         </div>
+        {openGrns.length ? (
+          <datalist id="open-grns">
+            {openGrns.map((g) => { const got = grnLines(g); const q = got.reduce((sum, x) => sum + toNumber(x.quantity), 0);
+              return <option key={g.id} value={g.grn_no}>{`${got[0]?.uom === "TONNE" ? `${q.toLocaleString("en-GH", { maximumFractionDigits: 2 })} t` : q.toLocaleString("en-GH")} received ${date(g.received_on)}${g.ticket_no ? " · weighbridge" : ""}`}</option>; })}
+          </datalist>
+        ) : null}
         <div className="overflow-x-auto rounded-xl border border-border">
           <table className="w-full min-w-[760px] text-[13px]">
             <thead><tr className="bg-surface-2 text-left text-[11.5px] font-semibold uppercase tracking-[0.06em] text-faint">
@@ -175,7 +196,7 @@ function BillDialog({ open, onClose, suppliers, onCreated }: { open: boolean; on
                   <td className="p-1.5"><select value={l.accountCode} onChange={(e) => set(i, "accountCode", e.target.value)} className="h-8 w-40 rounded-md border border-border bg-surface px-2 text-[12.5px]">
                     <option value="">—</option>{postable.map((a) => <option key={a.code} value={a.code}>{a.code} {a.name}</option>)}
                   </select></td>
-                  <td className="p-1.5"><Input value={l.grnNo} onChange={(e) => set(i, "grnNo", e.target.value)} className="h-8 w-32 font-mono text-[12px]" /></td>
+                  <td className="p-1.5"><Input value={l.grnNo} list={openGrns.length ? "open-grns" : undefined} onChange={(e) => pickGrn(i, e.target.value)} className="h-8 w-36 font-mono text-[12px]" placeholder={openGrns.length ? "Pick or type" : undefined} /></td>
                   <td className="p-1.5"><Input value={l.quantity} inputMode="decimal" onChange={(e) => set(i, "quantity", e.target.value)} className="h-8 w-20 text-right tabular" /></td>
                   <td className="p-1.5"><Input value={l.unitPrice} inputMode="decimal" onChange={(e) => set(i, "unitPrice", e.target.value)} className="h-8 w-28 text-right tabular" /></td>
                   <td className="p-1.5"><select value={l.taxCode} onChange={(e) => set(i, "taxCode", e.target.value)} className="h-8 rounded-md border border-border bg-surface px-2 text-[12.5px]">

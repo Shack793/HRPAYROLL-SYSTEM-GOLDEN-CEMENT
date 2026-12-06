@@ -2,7 +2,7 @@
 import { Can } from "@/components/can";
 
 import {
-  Badge, Button, type ColumnDef, DataTable, date, Dialog, EmptyState, Field, humanize, Input, money, NativeSelect, PageHeader, Sheet,
+  Badge, Button, cn, type ColumnDef, DataTable, date, Dialog, EmptyState, Field, humanize, Input, money, NativeSelect, PageHeader, Sheet,
   StatCard, StatusBadge, toNumber,
 } from "@pms/ui";
 import { Building, Globe, Pencil, Plus } from "lucide-react";
@@ -15,7 +15,22 @@ import { useCan } from "@/lib/me";
 import type { Supplier } from "@/lib/types";
 
 type Bill = { id: string; bill_no: string; supplier_invoice_no: string; bill_date: string; due_date: string; currency: string; total: string; balance: string; status: string; days_overdue: number };
-type Grn = { id: string; grn_no: string; po_ref: string | null; received_on: string; currency: string; txn_total: string; base_total: string; billed: boolean };
+type Grn = {
+  id: string; grn_no: string; po_ref: string | null; received_on: string; currency: string; txn_total: string; base_total: string; billed: boolean;
+  lines: string; ticket_no: string | null; voided_at: string | null; void_reason: string | null; valued: boolean;
+};
+
+/** What a goods-received note holds, e.g. "25.4 t": weighbridge notes carry tonnes and no price until the supplier's bill arrives. */
+function received(g: Grn): string | null {
+  try {
+    const lines = JSON.parse(g.lines) as { quantity: number | string; uom: string }[];
+    if (!lines.length || lines.some((l) => l.uom !== lines[0].uom)) return null;
+    const total = lines.reduce((s, l) => s + toNumber(l.quantity), 0);
+    return lines[0].uom === "TONNE" ? `${total.toLocaleString("en-GH", { maximumFractionDigits: 2 })} t` : `${total.toLocaleString("en-GH")} ${lines[0].uom.toLowerCase()}`;
+  } catch {
+    return null;
+  }
+}
 
 const CATEGORIES = ["RAW_MATERIAL", "ENERGY", "PACKAGING", "SERVICES", "LOGISTICS", "SPARES", "OTHER"];
 const WHT = [{ v: "GOODS", l: "Goods (3%)" }, { v: "SERVICES", l: "Services (7.5%)" }, { v: "WORKS", l: "Works (5%)" }, { v: "EXEMPT", l: "Exempt" }];
@@ -92,11 +107,13 @@ function SupplierSheet({ id, onClose, onEdit }: { id: string | null; onClose: ()
           </Section>
           <Section title="Goods received">
             <MiniTable rows={grns.data} empty="Nothing received from this supplier yet." cols={[
-              { h: "GRN", c: (g) => <span className="font-mono text-[12.5px]">{g.grn_no}</span> },
+              { h: "GRN", c: (g) => <div><p className={cn("font-mono text-[12.5px]", g.voided_at && "text-faint line-through")}>{g.grn_no}</p>{g.ticket_no ? <p className="text-[11.5px] text-faint">Weighbridge</p> : null}</div> },
               { h: "PO", c: (g) => <span className="font-mono text-[12px] text-muted">{g.po_ref ?? "—"}</span> },
-              { h: "Received", c: (g) => date(g.received_on) },
-              { h: "Billed", c: (g) => g.billed ? <Badge tone="good">Billed</Badge> : <Badge tone="warn">Waiting for bill</Badge> },
-              { h: "Value", right: true, c: (g) => <div><p>{g.currency} {money(g.txn_total, { symbol: false })}</p>{g.currency !== "GHS" ? <p className="text-[11.5px] text-faint">{money(g.base_total)}</p> : null}</div> },
+              { h: "Received", c: (g) => <div><p>{date(g.received_on)}</p>{received(g) ? <p className="text-[11.5px] tabular text-muted">{received(g)}</p> : null}</div> },
+              { h: "Billed", c: (g) => g.voided_at ? <span title={g.void_reason ?? undefined}><Badge tone="bad">Ticket voided</Badge></span>
+                : g.billed ? <Badge tone="good">Billed</Badge> : <Badge tone="warn">Waiting for bill</Badge> },
+              { h: "Value", right: true, c: (g) => !g.valued && toNumber(g.txn_total) === 0 ? <span className="text-[12.5px] text-muted">Priced on the bill</span>
+                : <div><p>{g.currency} {money(g.txn_total, { symbol: false })}</p>{g.currency !== "GHS" ? <p className="text-[11.5px] text-faint">{money(g.base_total)}</p> : null}</div> },
             ]} />
           </Section>
         </div>
