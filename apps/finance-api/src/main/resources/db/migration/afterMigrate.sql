@@ -29,6 +29,9 @@ BEGIN
     IF to_regclass('sales.stock_moves') IS NOT NULL THEN
         REVOKE UPDATE, DELETE, TRUNCATE ON sales.stock_moves FROM finance_app;
     END IF;
+    IF to_regclass('sales.retailer_allocations') IS NOT NULL THEN
+        REVOKE UPDATE, DELETE, TRUNCATE ON sales.retailer_allocations FROM finance_app;
+    END IF;
     -- Flyway's own history is the owner's business.
     REVOKE INSERT, UPDATE, DELETE ON public.flyway_schema_history FROM finance_app;
 END

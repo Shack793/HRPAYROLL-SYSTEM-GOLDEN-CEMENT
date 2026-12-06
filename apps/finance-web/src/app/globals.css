@@ -716,3 +716,29 @@
   .shop-done-mark circle, .shop-done-mark path { stroke-dashoffset:0; }
   .shop-confetti { display:none; }
 }
+
+/* Distributor retailer accounts: a trade card and account book in the portal's white and gold palette. */
+.trade-identity { position:relative; display:flex; flex-wrap:wrap; align-items:center; gap:20px; overflow:hidden; border:1px solid color-mix(in srgb,var(--accent) 36%,var(--border)); border-radius:24px; padding:26px; background:linear-gradient(125deg,var(--accent-soft),var(--surface)); color:var(--ink); }
+.trade-identity::after { content:""; position:absolute; width:260px; height:260px; right:-100px; top:-100px; border:1px solid color-mix(in srgb,var(--accent) 15%,transparent); border-radius:50%; box-shadow:0 0 0 24px color-mix(in srgb,var(--accent) 3%,transparent),0 0 0 50px color-mix(in srgb,var(--accent) 2%,transparent); pointer-events:none; }
+.trade-identity-seal { display:grid; place-items:center; width:64px; height:64px; flex-shrink:0; border-radius:20px; background:var(--surface); color:var(--accent); border:1px solid var(--border); box-shadow:0 8px 20px #84621e0c; }
+.trade-identity-seal svg { width:32px; height:32px; }
+.trade-business-banner { display:flex; align-items:center; justify-content:space-between; gap:16px; border:1px solid var(--border); border-radius:22px; padding:24px; background:linear-gradient(115deg,var(--surface),var(--accent-soft)); }
+.trade-business-banner h2 { margin-top:4px; color:var(--ink); font-size:23px; font-weight:600; letter-spacing:-.03em; }
+.trade-business-banner p:last-child { margin-top:6px; font-size:13px; color:var(--muted); }
+.trade-main-grid { display:grid; gap:20px; grid-template-columns:minmax(0,1fr) 340px; align-items:start; }
+.trade-main-grid > * { min-width:0; }
+.trade-destination { display:flex; align-items:center; gap:12px; border:1px solid var(--border); border-radius:14px; padding:14px; }
+.trade-payment-row,.trade-invoice-row { display:flex; align-items:center; width:100%; gap:12px; padding:15px; border:1px solid var(--border); border-radius:15px; background:var(--surface); transition:background .15s,border-color .15s; }
+.trade-payment-row:hover,.trade-invoice-row:hover { background:var(--surface-2); border-color:var(--border-strong); }
+.trade-table { width:100%; border-collapse:collapse; font-size:12px; text-align:left; }
+.trade-table th { background:var(--surface-2); color:var(--muted); font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:.06em; white-space:nowrap; }
+.trade-table td,.trade-table th { padding:13px 11px; border-bottom:1px solid var(--border); }
+.trade-table td { font-variant-numeric:tabular-nums; }
+.trade-table td:nth-last-child(-n+3) { white-space:nowrap; }
+.trade-invoice-paper { position:relative; border:1px solid var(--border); border-top:4px solid var(--accent); border-radius:20px; padding:28px; background:var(--surface); box-shadow:0 12px 38px #82632607; min-width:0; }
+.trade-document-mark { display:grid; place-items:center; width:48px; height:56px; background:var(--accent-soft); color:var(--accent); border:1px solid var(--border); border-radius:8px 18px 8px 8px; }
+.trade-invoice-buyer { padding:18px; margin:22px 0; background:var(--surface-2); border-radius:14px; border:1px solid var(--border); }
+.trade-invoice-total { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:12px; padding:18px; margin-top:18px; border-radius:12px; background:var(--ink); color:var(--surface); font-size:13px; }
+.trade-invoice-total strong { font-size:24px; letter-spacing:-.03em; font-variant-numeric:tabular-nums; }
+@media(max-width:1100px) { .trade-main-grid { grid-template-columns:minmax(0,1fr); } }
+@media(max-width:600px) { .trade-identity { padding:20px; gap:14px; } .trade-identity-seal { width:46px; height:46px; border-radius:14px; } .trade-identity-seal svg { width:25px; height:25px; } .trade-identity > div:nth-child(2) { flex-basis:calc(100% - 64px); } .trade-invoice-paper { padding:18px; } .trade-invoice-row { align-items:flex-start; padding:12px; gap:8px; } .trade-payment-row { flex-wrap:wrap; padding:12px; } .trade-payment-row > span:last-child { margin-left:auto; } }

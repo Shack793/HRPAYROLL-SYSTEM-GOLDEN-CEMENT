@@ -74,7 +74,14 @@ class RetailerView implements ResponseBodyAdvice<Object> {
     }
 
     static boolean applies(String path) {
-        return path != null && path.startsWith("/api/v1/portal/") && !path.startsWith("/api/v1/portal/preferences");
+        if (path == null || !path.startsWith("/api/v1/portal/")) return false;
+        // These endpoints are the retailer's own purchases from their distributor. Their services scope every row
+        // to the signed-in retailer; their invoice numbers, prices, payments and balances must remain visible.
+        for (String own : List.of("retailer-billing", "retailer-orders", "shop", "retailer/home", "preferences")) {
+            String prefix = "/api/v1/portal/" + own;
+            if (path.equals(prefix) || path.startsWith(prefix + "/")) return false;
+        }
+        return true;
     }
 
     /** Hides the account (always) and prices (unless shown), at every depth. */

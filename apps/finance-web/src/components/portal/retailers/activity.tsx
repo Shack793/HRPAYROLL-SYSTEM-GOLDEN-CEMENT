@@ -24,7 +24,7 @@ export function RetailerActivity() {
         ["Retailer sales value", compactMoney(a.month.value)],
         ["Store", stock.data ? `${toNumber(stock.data.totals.free).toLocaleString("en-GH")} t free · ${stock.data.totals.low} low` : "Loading stock…"],
       ].map(([label,value]) => <div key={label} className="rounded-xl border border-border p-3"><dt className="text-xs text-muted">{label}</dt><dd className="mt-1 text-sm font-semibold text-ink">{value}</dd></div>)}</dl>
-      <div className="mt-4 flex flex-wrap gap-4 text-sm text-accent-ink"><Link href="/portal/retailer-orders">{a.pending} waiting · {a.to_hand_over} to hand over →</Link><Link href="/portal/team">Manage retailers →</Link></div>
+      <div className="mt-4 flex flex-wrap gap-4 text-sm text-accent-ink"><Link href="/portal/retailer-orders">{a.pending} waiting · {a.to_hand_over} to hand over →</Link><Link href="/portal/team">Manage retailers →</Link><Link href="/portal/retailer-billing">Retailer accounts & payments →</Link></div>
     </section>
     <ApprovalsPanel />
   </div>;

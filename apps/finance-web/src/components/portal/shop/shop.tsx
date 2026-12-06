@@ -5,6 +5,7 @@ import { ArrowRight, Check, Minus, PackageOpen, Phone, Plus, RotateCcw, Shopping
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
+import { TERMS } from "@/lib/retailer-billing";
 import { api, useAction, useApi } from "@/lib/api";
 import { accraToday, dayWords, perUnit, qty, type RetailerOrderDetail, type Shop, type ShopProduct, unitWord } from "@/lib/stock";
 
@@ -173,6 +174,7 @@ export function RetailerShop() {
             <Button variant="primary" size="lg" className="w-full" disabled={!!problem} loading={place.isPending} onClick={() => place.mutate(undefined)}>
               Send to {distributor}<ArrowRight />
             </Button>
+            {s.paymentTerms ? <div className="rounded-xl border border-border bg-surface-2 p-3"><p className="text-[12.5px] font-semibold">{TERMS[s.paymentTerms.terms].label}</p><p className="mt-1 text-[11.5px] text-muted">{TERMS[s.paymentTerms.terms].description}{s.paymentTerms.terms === "DEPOSIT" ? ` Deposit: ${s.paymentTerms.depositPercent}%.` : s.paymentTerms.terms === "CREDIT" ? ` Pay within ${s.paymentTerms.creditDays} days of invoice.` : ""}</p></div> : null}
             <p className="text-center text-[11.5px] text-faint">You pay {distributor} directly. You can cancel while it waits for them.</p>
           </aside>
         </div>

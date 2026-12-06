@@ -24,15 +24,19 @@ import org.springframework.web.bind.annotation.RestController;
 public class DocumentController {
 
     private final DocumentService documents;
+    private final org.springframework.beans.factory.ObjectProvider<com.pms.finance.documents.DocumentsApi.AccessSource> accessSources;
 
-    public DocumentController(DocumentService documents) {
+    public DocumentController(DocumentService documents, org.springframework.beans.factory.ObjectProvider<com.pms.finance.documents.DocumentsApi.AccessSource> accessSources) {
         this.documents = documents;
+        this.accessSources = accessSources;
     }
 
     @GetMapping("/api/v1/documents")
     @PreAuthorize("hasAuthority('PERM_FINANCE_VIEW')")
     public List<StoredDocument> forSubject(@RequestParam UUID subjectId) {
-        return documents.forSubject(subjectId);
+        List<StoredDocument> found = documents.forSubject(subjectId);
+        found.forEach(doc -> accessSources.orderedStream().filter(s -> s.supports(doc.docType())).forEach(s -> s.requireRead(doc)));
+        return found;
     }
 
     /** The PDF. Finance staff see any document; a portal customer only their own. */
@@ -40,6 +44,7 @@ public class DocumentController {
     @PreAuthorize("hasAuthority('PERM_FINANCE_VIEW') or hasAuthority('PERM_PORTAL_SELF')")
     public ResponseEntity<byte[]> pdf(@PathVariable UUID id, @RequestParam(defaultValue = "false") boolean download) {
         StoredDocument doc = documents.get(id);
+        accessSources.orderedStream().filter(s -> s.supports(doc.docType())).forEach(s -> s.requireRead(doc));
         CurrentUser user = CurrentUserProvider.current();
         if (!user.has(Permission.FINANCE_VIEW) && (user.customerId() == null || !user.customerId().equals(doc.customerId()))) {
             throw NotFoundException.of("Document", id);

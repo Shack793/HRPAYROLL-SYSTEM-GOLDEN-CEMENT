@@ -81,6 +81,7 @@ export function MemberSheet({ team, id, onClose }: { team: Team; id: string | nu
             </section>
           )}
 
+          {p.access !== "OWNER" ? <Button asChild><Link href={`/portal/retailer-billing?retailer=${encodeURIComponent(p.user_id)}`}>Trade account, invoices & payments<ArrowRight /></Link></Button> : null}
           <section>
             <h3 className="mb-2 text-[13px] font-semibold text-ink">This month</h3>
             <dl className="grid grid-cols-3 gap-2">

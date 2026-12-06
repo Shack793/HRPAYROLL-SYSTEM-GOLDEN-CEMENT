@@ -98,6 +98,7 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
       { href: "/portal/retailer", label: "Home", icon: <LayoutDashboard />, badge: "needs" },
       { href: "/portal/order", label: "Order cement", icon: <PackagePlus /> },
       { href: "/portal/retailer-orders", label: "My orders", icon: <ClipboardList /> },
+      { href: "/portal/retailer-billing", label: "My account", icon: <Receipt /> },
     ] },
   ] : [
     { label: "Ordering", items: [
@@ -113,7 +114,7 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
       { href: "/portal/account?tab=payments", label: "Payments", icon: <Receipt /> },
       { href: "/portal/account?tab=statement", label: "Statement", icon: <FileText /> },
     ] },
-    { label: "Your business", items: [{ href: "/portal/team", label: "Retailers", icon: <Users /> }, { href: "/portal/retailer-orders", label: "Retailer orders", icon: <ClipboardList />, badge: "retailerOrders" }, { href: "/portal/stock", label: "Stock", icon: <Store />, badge: "stockLow" }] },
+    { label: "Your business", items: [{ href: "/portal/team", label: "Retailers", icon: <Users /> }, { href: "/portal/retailer-orders", label: "Retailer orders", icon: <ClipboardList />, badge: "retailerOrders" }, { href: "/portal/stock", label: "Stock", icon: <Store />, badge: "stockLow" }, { href: "/portal/retailer-billing", label: "Retailer accounts", icon: <Receipt /> }] },
   ];
   const portalAccess = useApi<{ access: string }>(portal ? "/api/v1/portal/home" : null);
   const groups = portal ? portalNav.map(g => ({ ...g, items: g.items.filter(i => !["/portal/order", "/portal/saved"].includes(i.href) || ["OWNER", "BUYER"].includes(portalAccess.data?.access ?? "")) })) : NAV.map((g) => ({ ...g, items: g.items.filter((i) => canAccessPage(me, i.href)

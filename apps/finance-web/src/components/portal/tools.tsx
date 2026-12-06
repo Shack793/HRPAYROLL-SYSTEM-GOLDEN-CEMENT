@@ -44,6 +44,7 @@ export function PortalMobileNav() {
     { href: '/portal/retailer', label: 'Home', Icon: Home },
     { href: '/portal/retailer-orders', label: 'My orders', Icon: PackageSearch },
     { href: '/portal/order', label: 'Order', Icon: PackagePlus },
+    { href: '/portal/retailer-billing', label: 'My account', Icon: Receipt },
   ] : [
     { href: '/portal', label: 'Home', Icon: Home },
     { href: '/portal/orders', label: 'Orders', Icon: PackageSearch },

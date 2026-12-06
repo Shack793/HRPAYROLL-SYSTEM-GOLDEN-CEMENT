@@ -916,6 +916,97 @@
         }
       }
     },
+    "/api/v1/portal/retailer-billing/settings": {
+      "get": {
+        "tags": [
+          "Retailer accounts and payments"
+        ],
+        "operationId": "settings_1",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Retailer accounts and payments"
+        ],
+        "operationId": "settings_2",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/retailer-billing/accounts/{retailer}/terms": {
+      "put": {
+        "tags": [
+          "Retailer accounts and payments"
+        ],
+        "operationId": "terms",
+        "parameters": [
+          {
+            "name": "retailer",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TermsInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/portal/preferences/{key}": {
       "put": {
         "tags": [
@@ -4533,6 +4624,351 @@
         }
       }
     },
+    "/api/v1/portal/retailer-billing/requests": {
+      "post": {
+        "tags": [
+          "Retailer accounts and payments"
+        ],
+        "operationId": "request",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/retailer-billing/requests/{id}/settle": {
+      "post": {
+        "tags": [
+          "Retailer accounts and payments"
+        ],
+        "operationId": "settle",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettlementInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/retailer-billing/requests/{id}/decision": {
+      "post": {
+        "tags": [
+          "Retailer accounts and payments"
+        ],
+        "operationId": "decide",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Decision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/retailer-billing/payments": {
+      "post": {
+        "tags": [
+          "Retailer accounts and payments"
+        ],
+        "operationId": "payment",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/retailer-billing/payments/{id}/files": {
+      "get": {
+        "tags": [
+          "Retailer accounts and payments"
+        ],
+        "operationId": "files",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Retailer accounts and payments"
+        ],
+        "operationId": "upload",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": [
+                  "file"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/retailer-billing/payments/{id}/decision": {
+      "post": {
+        "tags": [
+          "Retailer accounts and payments"
+        ],
+        "operationId": "paymentDecision",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Decision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/retailer-billing/payments/{id}/allocations": {
+      "post": {
+        "tags": [
+          "Retailer accounts and payments"
+        ],
+        "operationId": "allocate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Allocations"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/retailer-billing/orders/{id}/invoice": {
+      "post": {
+        "tags": [
+          "Retailer accounts and payments"
+        ],
+        "operationId": "issue",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/portal/quote": {
       "post": {
         "tags": [
@@ -5870,7 +6306,7 @@
           "Production"
         ],
         "summary": "The warehouse issues material to the order",
-        "operationId": "issue",
+        "operationId": "issue_1",
         "parameters": [
           {
             "name": "id",
@@ -6117,7 +6553,7 @@
         "tags": [
           "Production"
         ],
-        "operationId": "decide",
+        "operationId": "decide_1",
         "parameters": [
           {
             "name": "id",
@@ -8714,7 +9150,7 @@
         "tags": [
           "Billing"
         ],
-        "operationId": "issue_1",
+        "operationId": "issue_2",
         "parameters": [
           {
             "name": "id",
@@ -10095,7 +10531,7 @@
         "tags": [
           "Platform"
         ],
-        "operationId": "settings_1",
+        "operationId": "settings_3",
         "responses": {
           "200": {
             "description": "OK",
@@ -12143,6 +12579,302 @@
         }
       }
     },
+    "/api/v1/portal/retailer-billing": {
+      "get": {
+        "tags": [
+          "Retailer accounts and payments"
+        ],
+        "operationId": "overview_3",
+        "parameters": [
+          {
+            "name": "retailer",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/retailer-billing/statement": {
+      "get": {
+        "tags": [
+          "Retailer accounts and payments"
+        ],
+        "operationId": "statement_3",
+        "parameters": [
+          {
+            "name": "retailer",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/retailer-billing/statement.pdf": {
+      "get": {
+        "tags": [
+          "Retailer accounts and payments"
+        ],
+        "operationId": "statementPdf_2",
+        "parameters": [
+          {
+            "name": "retailer",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/retailer-billing/requests/{id}/pdf": {
+      "get": {
+        "tags": [
+          "Retailer accounts and payments"
+        ],
+        "operationId": "requestPdf",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/retailer-billing/payments/{id}/receipt.pdf": {
+      "get": {
+        "tags": [
+          "Retailer accounts and payments"
+        ],
+        "operationId": "receiptPdf",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/retailer-billing/payments/{id}/files/{fileId}": {
+      "get": {
+        "tags": [
+          "Retailer accounts and payments"
+        ],
+        "operationId": "evidence",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "fileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/retailer-billing/invoices/{id}": {
+      "get": {
+        "tags": [
+          "Retailer accounts and payments"
+        ],
+        "operationId": "invoice",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/retailer-billing/invoices/{id}/pdf": {
+      "get": {
+        "tags": [
+          "Retailer accounts and payments"
+        ],
+        "operationId": "invoicePdf",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/retailer-billing/card.pdf": {
+      "get": {
+        "tags": [
+          "Retailer accounts and payments"
+        ],
+        "operationId": "card",
+        "parameters": [
+          {
+            "name": "retailer",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/portal/receipts": {
       "get": {
         "tags": [
@@ -12248,7 +12980,7 @@
         "tags": [
           "Distributor portal"
         ],
-        "operationId": "overview_3",
+        "operationId": "overview_4",
         "responses": {
           "200": {
             "description": "OK",
@@ -12335,7 +13067,7 @@
         "tags": [
           "Distributor portal"
         ],
-        "operationId": "invoice",
+        "operationId": "invoice_1",
         "parameters": [
           {
             "name": "id",
@@ -14327,7 +15059,7 @@
         "tags": [
           "executive-controller"
         ],
-        "operationId": "evidence",
+        "operationId": "evidence_1",
         "parameters": [
           {
             "name": "kind",
@@ -14530,7 +15262,7 @@
         "tags": [
           "Reporting"
         ],
-        "operationId": "overview_4",
+        "operationId": "overview_5",
         "parameters": [
           {
             "name": "id",
@@ -15239,7 +15971,7 @@
         "tags": [
           "Billing"
         ],
-        "operationId": "invoice_1",
+        "operationId": "invoice_2",
         "parameters": [
           {
             "name": "id",
@@ -16505,6 +17237,68 @@
         "properties": {
           "showPrices": {
             "type": "boolean"
+          }
+        }
+      },
+      "SettingsInput": {
+        "type": "object",
+        "properties": {
+          "tradingName": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "bankName": {
+            "type": "string"
+          },
+          "bankAccount": {
+            "type": "string"
+          },
+          "bankHolder": {
+            "type": "string"
+          },
+          "momoNetwork": {
+            "type": "string"
+          },
+          "momoNumber": {
+            "type": "string"
+          },
+          "momoHolder": {
+            "type": "string"
+          },
+          "paymentNote": {
+            "type": "string"
+          },
+          "defaultTerms": {
+            "type": "string"
+          },
+          "depositPercent": {
+            "type": "number"
+          },
+          "creditDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "confirmDestinations": {
+            "type": "boolean"
+          }
+        }
+      },
+      "TermsInput": {
+        "type": "object",
+        "properties": {
+          "terms": {
+            "type": "string"
+          },
+          "creditLimit": {
+            "type": "number"
           }
         }
       },
@@ -17847,6 +18641,85 @@
           },
           "note": {
             "type": "string"
+          }
+        }
+      },
+      "RequestInput": {
+        "type": "object",
+        "properties": {
+          "retailerId": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "invoiceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "paymentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "SettlementInput": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          }
+        }
+      },
+      "PaymentInput": {
+        "type": "object",
+        "properties": {
+          "retailerId": {
+            "type": "string"
+          },
+          "invoiceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "method": {
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "paidOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "note": {
+            "type": "string"
+          },
+          "requestKey": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "Allocations": {
+        "type": "object",
+        "properties": {
+          "allocations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Allocation"
+            }
           }
         }
       },

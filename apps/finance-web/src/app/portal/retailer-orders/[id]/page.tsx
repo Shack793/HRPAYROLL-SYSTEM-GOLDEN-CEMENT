@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import * as React from "react";
 import { limitWords, OrderActions, StoreChecks, Tracker } from "@/components/portal/retailers/orders";
+import { OrderBilling } from "@/components/portal/billing/order-billing";
 import { useApi } from "@/lib/api";
 import { dayWords, perUnit, qty, type RetailerOrderDetail, statusOf, type Step } from "@/lib/stock";
 
@@ -50,6 +51,7 @@ export default function RetailerOrderPage() {
         </section>
       </div>
 
+      <OrderBilling detail={d} />
       <div className="portal-two-column">
         <section className="portal-panel grid gap-5" aria-label="What was ordered">
           <div className="portal-section-head !mb-0"><div><h2>What&apos;s in it</h2><p>{toNumber(o.tonnes).toLocaleString("en-GH", { maximumFractionDigits: 2 })} t in all</p></div></div>

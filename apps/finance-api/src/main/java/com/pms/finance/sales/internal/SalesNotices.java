@@ -274,6 +274,15 @@ class SalesNotices {
                 + sign(customerId), "retailer_order", orderId, "retailer-order:" + orderId + ":" + step));
     }
 
+    void retailerBilling(UUID customer, String retailer, UUID subject, String step, String title, String text, boolean toOwners) {
+        String destination = link("/portal/retailer-billing");
+        List<String> recipients = toOwners ? List.copyOf(distributorEmails(customer)) : jdbc.sql(
+                "SELECT email FROM sales.distributor_users WHERE customer_id=:c AND user_id=:u AND active AND deleted_at IS NULL")
+                .param("c",customer).param("u",retailer).query(String.class).list();
+        for (String to : recipients) send(Message.email(to,title,text+"\n\nOpen your trade account: "+destination+sign(customer),
+                "retailer_billing",subject,"retailer-billing:"+subject+":"+step+":"+to));
+    }
+
     /** Signed by the distributor: retailers deal with them, not with Golden Cement. */
     private String sign(UUID customerId) {
         return "\n\n" + customers.get(customerId).name();

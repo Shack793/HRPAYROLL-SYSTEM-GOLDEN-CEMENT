@@ -91,6 +91,8 @@ export type RetailerOrderDetail = {
   order: RetailerOrder; steps: Step[]; owner: boolean;
   can: { approve: boolean; decline: boolean; handOver: boolean; cancel: boolean; orderAgain: boolean };
   distributor: { name: string; phone: string | null; email: string | null };
+  invoice?: import("./retailer-billing").RetailerInvoice | null;
+  payment?: { ready: boolean; reason: string; depositRequired?: Num; depositMet?: boolean };
   checks?: Check[]; standing?: Standing;
 };
 
@@ -108,6 +110,7 @@ export type ShopProduct = {
 };
 
 export type Shop = {
+  paymentTerms?: { terms: import("./retailer-billing").Terms; depositPercent: Num; creditDays: number; creditLimit: Num };
   distributor: { name: string; code: string | null; phone: string | null; email: string | null };
   owner: { name: string; email: string } | null;
   products: ShopProduct[];

@@ -149,6 +149,7 @@ test("retailer stock orders reserve bags, stay unseen by sales, and return a dec
 });
 
 test("owner approves and hands over an order, deducting stock with a permanent record", async ({ browser }) => {
+  test.setTimeout(120_000);
   const owner = await ownerWithRetailer(browser);
   const product = await stockForRetailer(owner);
   const page = await browser.newPage();
@@ -156,6 +157,69 @@ test("owner approves and hands over an order, deducting stock with a permanent r
   const order = await placeOrder(page, product, "25");
   await owner.goto(`/portal/retailer-orders/${order.id}`);
   await owner.getByRole("button", { name: "Approve", exact: true }).click();
+  await expect.poll(async () => (await (await owner.request.get(`/api/bff/api/v1/portal/retailer-orders/${order.id}`)).json()).order.status).toBe("APPROVED");
+  const approved = await (await owner.request.get(`/api/bff/api/v1/portal/retailer-orders/${order.id}`)).json();
+  const invoice = approved.invoice;
+  expect(invoice.invoice_no).toBeTruthy();
+  expect((await owner.request.post(`/api/bff/api/v1/portal/retailer-orders/${order.id}/hand-over`, { headers: CSRF, data: {} })).status()).toBe(422);
+
+  // The retailer pays the distributor, uploads evidence, and receives a receipt only after verification.
+  await page.goto(`/portal/retailer-billing/invoices/${invoice.id}`);
+  await expect(page.getByText(/Official retailer of/)).toBeVisible();
+  const invoiceView = await (await page.request.get(`/api/bff/api/v1/portal/retailer-billing/invoices/${invoice.id}`)).json();
+  expect(invoiceView.owner).toBe(false);
+  expect(Number(invoiceView.invoice.balance)).toBe(2375);
+  await page.screenshot({ path: "test-results/retailer-invoice-before-payment.png", fullPage: true, animations: "disabled" });
+  await page.getByRole("button", { name: "Report payment", exact: true }).click();
+  const report = page.getByRole("dialog", { name: "Report your payment" });
+  await report.getByLabel("Amount (GHS)", { exact: true }).fill("1000");
+  const reference = `RETAIL-BANK-${Date.now()}`;
+  await report.getByLabel("Transaction reference", { exact: true }).fill(reference);
+  await report.getByLabel("Payment evidence (optional)", { exact: true }).setInputFiles({ name: "bank-transfer.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9ZQmcAAAAASUVORK5CYII=", "base64") });
+  await report.getByRole("button", { name: "Report payment", exact: true }).click();
+  await expect(report).not.toBeVisible();
+  const beforeVerification = await (await page.request.get(`/api/bff/api/v1/portal/retailer-billing/invoices/${invoice.id}`)).json();
+  expect(Number(beforeVerification.invoice.balance)).toBe(2375);
+  const reported = beforeVerification.payments.find((p: { reference: string }) => p.reference === reference);
+  expect(reported.status).toBe("REPORTED");
+  expect((await page.request.get(`/api/bff/api/v1/portal/retailer-billing/payments/${reported.id}/receipt.pdf`)).status()).toBe(422);
+
+  await owner.goto(`/portal/retailer-billing?retailer=${order.retailer_id}&tab=payments`);
+  await owner.getByRole("button").filter({ hasText: reference }).click();
+  const check = owner.getByRole("dialog");
+  await expect(check.getByRole("link", { name: "bank-transfer.png" })).toBeVisible();
+  await check.getByRole("checkbox").check();
+  await check.getByRole("button", { name: "Confirm received", exact: true }).click();
+  await expect(check).not.toBeVisible();
+  await expect.poll(async () => Number((await (await page.request.get(`/api/bff/api/v1/portal/retailer-billing/invoices/${invoice.id}`)).json()).invoice.balance)).toBe(1375);
+  const receipt = await page.request.get(`/api/bff/api/v1/portal/retailer-billing/payments/${reported.id}/receipt.pdf`);
+  expect(receipt.ok(), await receipt.text()).toBeTruthy();
+  expect((await receipt.body()).subarray(0,4).toString()).toBe("%PDF");
+  const pdf = await page.request.get(`/api/bff/api/v1/portal/retailer-billing/invoices/${invoice.id}/pdf`);
+  expect(pdf.ok(), await pdf.text()).toBeTruthy();
+
+  // The balance is paid in cash at collection; the owner records actual cash received.
+  await owner.goto(`/portal/retailer-billing/invoices/${invoice.id}`);
+  await owner.getByRole("button", { name: "Record payment", exact: true }).click();
+  const cash = owner.getByRole("dialog", { name: "Record a retailer payment" });
+  await cash.getByLabel("Payment method", { exact: true }).selectOption("CASH");
+  await cash.getByRole("button", { name: "Record cash received", exact: true }).click();
+  await expect(cash).not.toBeVisible();
+  await expect(owner.getByText("This invoice is settled.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("This invoice is settled.")).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.screenshot({ path: "test-results/retailer-invoice-mobile.png", fullPage: true, animations: "disabled" });
+  await page.goto("/portal/retailer-billing?tab=statement");
+  await expect(page.getByRole("columnheader", { name: "Balance", exact: true })).toBeVisible();
+  await expect(page.locator("main")).toContainText(invoice.invoice_no);
+  await page.screenshot({ path: "test-results/retailer-statement-mobile.png", fullPage: true, animations: "disabled" });
+  await owner.goto(`/portal/retailer-billing?retailer=${order.retailer_id}`);
+  await expect(owner.getByRole("heading", { name: "Retailer accounts & payments" })).toBeVisible();
+  await expect(owner.getByText("Official retailer of", { exact: false })).toBeVisible();
+  await owner.screenshot({ path: "test-results/retailer-collections-desktop.png", fullPage: true, animations: "disabled" });
+  await owner.goto(`/portal/retailer-orders/${order.id}`);
   await expect(owner.getByRole("button", { name: "Mark collected", exact: true })).toBeVisible();
   await owner.getByRole("button", { name: "Mark collected", exact: true }).click();
   await owner.getByRole("dialog").getByRole("button", { name: "Yes, collected" }).click();

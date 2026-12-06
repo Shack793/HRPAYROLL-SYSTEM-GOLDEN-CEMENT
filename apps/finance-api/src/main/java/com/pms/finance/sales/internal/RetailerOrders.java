@@ -76,9 +76,10 @@ public class RetailerOrders {
     private final AuditService audit;
     private final FinanceClock clock;
     private final SalesNotices notices;
+    private final RetailerBilling billing;
 
     RetailerOrders(JdbcClient jdbc, SalesAccess access, DistributorStock stock, RetailerRules rules, NumberSeries numbers,
-                   AuditService audit, FinanceClock clock, SalesNotices notices) {
+                   AuditService audit, FinanceClock clock, SalesNotices notices, RetailerBilling billing) {
         this.jdbc = jdbc;
         this.access = access;
         this.stock = stock;
@@ -87,6 +88,7 @@ public class RetailerOrders {
         this.audit = audit;
         this.clock = clock;
         this.notices = notices;
+        this.billing = billing;
     }
 
     public record LineInput(String sku, BigDecimal quantity) {
@@ -108,6 +110,7 @@ public class RetailerOrders {
                 SELECT name, email FROM sales.distributor_users WHERE customer_id = :c AND primary_owner AND deleted_at IS NULL
                 """).param("c", c).query().listOfRows().stream().findFirst().orElse(null));
         out.put("products", products(c));
+        out.put("paymentTerms", billing.policy(c, me));
         out.put("standing", rules.standing(me, c, true));
         out.put("today", clock.today());
         out.put("lastOrder", jdbc.sql("""
@@ -304,6 +307,8 @@ public class RetailerOrders {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("order", o);
         out.put("steps", steps(o));
+        out.put("invoice", billing.forOrder(id));
+        out.put("payment", billing.release(id));
         out.put("owner", s.owner());
         Map<String, Object> can = new LinkedHashMap<>();
         can.put("approve", s.owner() && "WAITING".equals(status));
@@ -342,6 +347,7 @@ public class RetailerOrders {
                 UPDATE sales.retailer_orders SET status = 'CANCELLED', cancelled_at = now(), cancelled_name = :name, cancel_note = :note,
                     updated_at = now() WHERE id = :id
                 """).param("name", u.label()).param("note", why).param("id", id).update();
+        billing.cancelOrder(id);
         audit.record("sales.retailer_order_cancelled", "retailer_order", id, Map.of("status", status), Map.of("status", "CANCELLED"));
         if (s.owner()) {
             notices.retailerOrderChanged(s.customer(), id, (String) o.get("order_no"), (String) o.get("retailer_id"), "cancelled",
@@ -398,6 +404,7 @@ public class RetailerOrders {
                 UPDATE sales.retailer_orders SET status = 'APPROVED', decided_by = :by, decided_name = :name, decided_at = now(),
                     decision_note = NULL, updated_at = now() WHERE id = :id
                 """).param("by", u.id()).param("name", u.label()).param("id", id).update();
+        billing.issue(c, o);
         audit.record("sales.retailer_order_approved", "retailer_order", id, Map.of("status", "WAITING"), Map.of("status", "APPROVED"));
         notices.retailerOrderChanged(c, id, (String) o.get("order_no"), (String) o.get("retailer_id"), "approved",
                 distributorName(c) + " approved your order " + o.get("order_no") + ". "
@@ -438,6 +445,7 @@ public class RetailerOrders {
         if ("WAITING".equals(status)) {
             requireInStore(c, o);
         }
+        billing.requireRelease(c, o);
         String no = (String) o.get("order_no");
         String who = (String) o.get("retailer_name");
         for (Map<String, Object> l : lines(id)) {

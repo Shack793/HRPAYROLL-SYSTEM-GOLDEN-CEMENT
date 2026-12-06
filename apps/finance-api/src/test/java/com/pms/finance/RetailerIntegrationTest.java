@@ -57,6 +57,7 @@ class RetailerIntegrationTest {
     @Autowired Retailers retailers;
     @Autowired RetailerOrders shop;
     @Autowired DistributorStock stock;
+    @Autowired com.pms.finance.sales.internal.RetailerBilling billing;
     @MockitoBean StaffApi staff;
 
     UUID priceList;
@@ -138,6 +139,11 @@ class RetailerIntegrationTest {
         assertThat(order(as(owner, () -> shop.approve(amaOrder))).get("status")).isEqualTo("APPROVED");
         assertRule(() -> as(ama, () -> shop.cancel(amaOrder, null)), "NOT_WAITING"); // approved: ask the distributor
         assertThat(as(owner, reads::portalHome).get("toHandOver")).isEqualTo(1L);
+        assertRule(() -> as(owner, () -> shop.handOver(amaOrder)), "RETAILER_PAYMENT_REQUIRED");
+        UUID invoiceId = (UUID) ((Map<?, ?>) as(owner, () -> shop.detail(amaOrder)).get("invoice")).get("id");
+        Map<String, Object> paid = as(owner, () -> billing.report(new com.pms.finance.sales.internal.RetailerBilling.PaymentInput(
+                ama.id(), invoiceId, new BigDecimal("51000"), "CASH", null, null, null, UUID.randomUUID())));
+        as(owner, () -> billing.decidePayment((UUID) paid.get("id"), true, null));
         Map<String, Object> handed = as(owner, () -> shop.handOver(amaOrder));
         assertThat(order(handed).get("status")).isEqualTo("DELIVERED");
         assertThat(((List<?>) handed.get("steps")).stream().map(x -> String.valueOf(((Map<?, ?>) x).get("kind"))).toList())

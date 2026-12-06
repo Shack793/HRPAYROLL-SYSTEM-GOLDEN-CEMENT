@@ -7,6 +7,8 @@ import { useRouter } from "next/navigation";
 import * as React from "react";
 import { DashboardHero, HeroLink } from "@/components/dashboard-hero";
 import { limitWords, OrderCard } from "@/components/portal/retailers/orders";
+import { TradeIdentity } from "@/components/portal/billing/identity";
+import { BILLING, type BillingOverview } from "@/lib/retailer-billing";
 import { useApi } from "@/lib/api";
 import { useMe, useRetailer } from "@/lib/me";
 import { perUnit, qty, type RetailerOrder, type ShopProduct, type Standing } from "@/lib/stock";
@@ -25,6 +27,7 @@ export default function RetailerHome() {
   const router = useRouter();
   React.useEffect(() => { if (!retailer) router.replace("/portal"); }, [retailer, router]);
   const q = useApi<Home>(retailer ? "/api/v1/portal/retailer/home" : null, undefined, { refetchInterval: 20_000 });
+  const billing = useApi<BillingOverview>(retailer ? BILLING : null, undefined, { refetchInterval: 30_000 });
   if (q.error) return <EmptyState title="Your home couldn't be loaded" description={q.error.message} action={<Button onClick={() => void q.refetch()}>Try again</Button>} />;
   if (!q.data || !retailer) return <Skeleton className="h-80 rounded-3xl" />;
   const h = q.data;
@@ -32,11 +35,13 @@ export default function RetailerHome() {
   const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
   return <div className="portal-lounge">
     <DashboardHero title={`${greeting}, ${(me.name ?? h.name).split(" ")[0]}`} description={`Your cement, supplied by ${h.distributor.name}`}>
+      <HeroLink href="/portal/retailer-billing">My account</HeroLink>
       <HeroLink href="/portal/retailer-orders">My orders</HeroLink>
       {h.lastOrder ? <HeroLink href={`/portal/order?again=${h.lastOrder.id}`}>Order again</HeroLink> : null}
       <Button variant="primary" asChild><Link href="/portal/order"><PackagePlus />Order cement</Link></Button>
     </DashboardHero>
     <p className="rounded-2xl border border-accent/20 bg-accent-soft p-4 text-sm text-muted">You buy directly from <strong className="text-ink">{h.distributor.name}</strong>'s stock. They approve and arrange collection or delivery with you.</p>
+    {billing.data?.buyer && billing.data.account ? <TradeIdentity seller={billing.data.seller} buyer={billing.data.buyer} account={billing.data.account} /> : null}
     <StatGrid className="grid-cols-2">
       <StatCard label="Waiting for approval" value={h.counts.waiting} tone={h.counts.waiting ? "warn" : undefined} href="/portal/retailer-orders?view=OPEN" onNavigate={router.push} />
       <StatCard label="Approved" value={h.counts.approved} sub="Ready for collection or delivery" href="/portal/retailer-orders?view=OPEN" onNavigate={router.push} />
