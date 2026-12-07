@@ -65,8 +65,13 @@ public class Tickets {
     private static final Pattern REG = Pattern.compile("^[A-Za-z0-9][A-Za-z0-9 -]{1,18}[A-Za-z0-9]$");
     private static final Pattern TICKET_NO = Pattern.compile("^[A-Za-z0-9][A-Za-z0-9._/-]{0,63}$");
     private static final Set<String> PHOTO_TYPES = Set.of("image/jpeg", "image/png", "image/webp");
-    /** Same as the Manual Entry form: the reasons a ticket is logged by hand, and the evidence each needs. */
+    /** The reasons older Manual Entry forms gave for logging by hand. The form no longer asks; a reason sent is still checked. */
     static final List<String> REASONS = List.of("Scale down", "Camera failure", "Weighbridge software offline", "Other");
+    /**
+     * A weighing logged by hand is approved as it is logged: no supervisor signs it off. The operator who logged it can still
+     * void or correct it; one a supervisor reviewed under the old rule stays theirs to change.
+     */
+    static final String AUTO_APPROVED = "Approved automatically";
     /** Two weighings of the same truck this close together are worth a second look before logging another. */
     static final int DUPLICATE_WARNING_MINUTES = 45;
     /** How long a truck's first weighing waits for its second: past this, a new weighing starts a new ticket. */
@@ -634,16 +639,10 @@ public class Tickets {
             tare = weight(in.tareKg(), "tare");
             checkPair(gross, tare);
         }
+        // No reason, supervisor or photo is needed any more; one an older form (or the offline queue) still sends is kept.
         String reason = reason(in.reason());
-        String category = reason.split(":")[0].strip();
         String supervisor = OperationsAccess.text(in.supervisor(), 120, "The supervisor");
-        if ("Scale down".equals(category) && supervisor == null) {
-            throw new BusinessRuleException("SUPERVISOR_REQUIRED", "Name the supervisor who authorised logging this ticket by hand while the scale is down.");
-        }
         Photo photo = photo(in.photoBase64(), in.photoName());
-        if ("Camera failure".equals(category) && photo == null) {
-            throw new BusinessRuleException("PHOTO_REQUIRED", "Add a photo of the truck on the scale or of the indicator when the camera has failed.");
-        }
         OffsetDateTime at = manualTime(in.capturedAt());
 
         TicketView corrected = null;
@@ -678,7 +677,7 @@ public class Tickets {
                 }
                 if (DISPATCH.equals(operation) && loaded) {
                     throw new BusinessRuleException("NO_EMPTY_WEIGHT", "There is no empty weight for " + reg + " on this visit. Log its empty weight at the "
-                            + bridgeName(ENTRY) + " first, or log both weights.");
+                            + bridgeName(ENTRY) + " first.");
                 }
             }
         } else if (corrected == null) {
@@ -731,8 +730,9 @@ public class Tickets {
         insertBase(id, ticketNo, MANUAL, operation, at, reg, gross, tare, "EXITED", bridge, null, in.driverName(), in.driverPhone(), in.trailerNo(),
                 u.id(), u.label(), reason, supervisor, clientRef, Boolean.TRUE.equals(in.duplicateAck()));
         jdbc.sql("""
-                UPDATE weighbridge.tickets SET review_status = 'PENDING', corrects_ticket_no = :corrects WHERE id = :id
-                """).param("corrects", corrected == null ? null : corrected.ticketNo()).param("id", id).update();
+                UPDATE weighbridge.tickets SET review_status = 'APPROVED', reviewed_name = :auto, reviewed_at = now(), corrects_ticket_no = :corrects
+                WHERE id = :id
+                """).param("auto", AUTO_APPROVED).param("corrects", corrected == null ? null : corrected.ticketNo()).param("id", id).update();
         if (photo != null) {
             jdbc.sql("INSERT INTO weighbridge.ticket_photos (ticket_id, file_name, content_type, bytes) VALUES (:id, :n, :t, :b)")
                     .param("id", id).param("n", photo.fileName()).param("t", photo.contentType()).param("b", photo.bytes()).update();
@@ -749,7 +749,7 @@ public class Tickets {
             }
         }
         log(id, corrected != null ? "correct" : "create", (corrected != null ? "Correction of " + corrected.ticketNo() + " · " : "Manual entry · ")
-                        + (bridge != null ? weighing(operation, gross != null, bridge) + " · " : "") + reason
+                        + (bridge != null ? weighing(operation, gross != null, bridge) : "Both weights") + (reason != null ? " · " + reason : "")
                         + (Boolean.TRUE.equals(in.duplicateAck()) ? " · logged past a possible-duplicate warning" : ""),
                 null, weights(gross, tare));
         firstWeighing(id, bridge);
@@ -772,8 +772,8 @@ public class Tickets {
     }
 
     /**
-     * The visit's second weighing logged by hand: it completes the open ticket, whoever took the first, and brings the ticket
-     * to the supervisor's review with this reason.
+     * The visit's second weighing logged by hand: it completes the open ticket, whoever took the first. Like every weighing
+     * logged by hand, it is approved as it is logged.
      */
     private TicketView completeByHand(TicketView t, boolean gross, BigDecimal kg, String bridge, OffsetDateTime at, CurrentUser u, String reason,
                                       String supervisor, Photo photo, String clientRef, boolean duplicateAck, LoadingApi.Slip slip) {
@@ -792,9 +792,9 @@ public class Tickets {
                 UPDATE weighbridge.tickets SET reason = coalesce(reason, :reason), supervisor = coalesce(supervisor, :sup),
                     operator_id = coalesce(operator_id, :uid), operator_name = CASE WHEN operator_id IS NULL THEN :uname ELSE operator_name END,
                     duplicate_ack = duplicate_ack OR :dup,
-                    review_status = 'PENDING', reviewed_by = NULL, reviewed_name = NULL, reviewed_at = NULL, review_note = NULL WHERE id = :id
+                    review_status = 'APPROVED', reviewed_by = NULL, reviewed_name = :auto, reviewed_at = now(), review_note = NULL WHERE id = :id
                 """).param("reason", reason).param("sup", supervisor).param("uid", u.id()).param("uname", u.label()).param("dup", duplicateAck)
-                .param("id", t.id()).update();
+                .param("auto", AUTO_APPROVED).param("id", t.id()).update();
         if (photo != null) {
             jdbc.sql("""
                     INSERT INTO weighbridge.ticket_photos (ticket_id, file_name, content_type, bytes) VALUES (:id, :n, :t, :b)
@@ -802,7 +802,8 @@ public class Tickets {
                     """).param("id", t.id()).param("n", photo.fileName()).param("t", photo.contentType()).param("b", photo.bytes()).update();
             jdbc.sql("UPDATE weighbridge.tickets SET has_photo = true WHERE id = :id").param("id", t.id()).update();
         }
-        log(t.id(), "weight", weighing(t.operation(), gross, bridge) + " logged by hand · " + reason + ": net " + kg(g.subtract(ta)) + ".",
+        log(t.id(), "weight", weighing(t.operation(), gross, bridge) + " logged by hand" + (reason != null ? " · " + reason : "") + ": net "
+                        + kg(g.subtract(ta)) + ".",
                 weights(t.grossKg(), t.tareKg()), weights(g, ta));
         post(t.id());
         TicketView after = get(t.id());
@@ -913,11 +914,13 @@ public class Tickets {
         if (t.voidedAt() != null) {
             throw new BusinessRuleException("ALREADY_VOIDED", t.ticketNo() + " is already voided" + (t.correctedBy() != null ? " (corrected by " + t.correctedBy() + ")" : "") + ".");
         }
-        boolean ownPending = "PENDING".equals(t.reviewStatus()) && u.id().equals(t.operatorId());
-        if (!ownPending) {
+        // Your own entry is yours to put right, unless a supervisor reviewed it under the old rule.
+        boolean own = u.id().equals(t.operatorId())
+                && ("PENDING".equals(t.reviewStatus()) || "APPROVED".equals(t.reviewStatus()) && AUTO_APPROVED.equals(t.reviewedName()));
+        if (!own) {
             if (!u.has(Permission.OPERATIONS_APPROVE)) {
                 throw new BusinessRuleException("NOT_APPROVER", "Only the operations supervisor can " + doing + " " + t.ticketNo()
-                        + ": it has been reviewed, or another operator logged it.");
+                        + ": another operator logged it, or a supervisor reviewed it.");
             }
             access.approver(null);
         }
@@ -1362,7 +1365,7 @@ public class Tickets {
         out.put("share_pct", all == 0 ? BigDecimal.ZERO : BigDecimal.valueOf(total * 100.0 / all).setScale(1, RoundingMode.HALF_UP));
         out.put("reasons", jdbc.sql("""
                 SELECT split_part(reason, ':', 1) AS label, count(*) AS n FROM weighbridge.tickets
-                WHERE review_status IS NOT NULL AND weighed_at >= :from AND weighed_at < :to GROUP BY 1 ORDER BY n DESC
+                WHERE review_status IS NOT NULL AND reason IS NOT NULL AND weighed_at >= :from AND weighed_at < :to GROUP BY 1 ORDER BY n DESC
                 """).param("from", start(f)).param("to", start(t.plusDays(1))).query().listOfRows());
         out.put("operators_top", jdbc.sql("""
                 SELECT operator_name AS label, count(*) AS n FROM weighbridge.tickets
@@ -1547,8 +1550,12 @@ public class Tickets {
         };
     }
 
+    /** No reason is asked for; one that is given must still be one of the old form's. */
     private static String reason(String value) {
-        String r = OperationsAccess.requiredText(value, 300, "Say why this ticket is being logged by hand.");
+        String r = OperationsAccess.text(value, 300, "The reason");
+        if (r == null) {
+            return null;
+        }
         String category = r.split(":")[0].strip();
         if (!REASONS.contains(category)) {
             throw new BusinessRuleException("BAD_REASON", "Choose a reason: " + String.join(", ", REASONS) + ".");

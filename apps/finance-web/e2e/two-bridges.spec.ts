@@ -88,7 +88,7 @@ test("the weighbridge shows the entry and exit bridges side by side, and either 
   await exit.getByRole("link", { name: "By hand" }).first().click();
   await page.waitForURL(/\/operations\/manual-entry/);
   await expect(page.getByLabel("Vehicle registration")).toHaveValue("GR 4521-22");
-  await expect(page.getByRole("tab", { name: "Exit bridge" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByLabel("Loaded weight (gross), kg")).toBeVisible();
   await expect(page.getByText("this weighing completes it")).toBeVisible();
 });
 
@@ -105,40 +105,33 @@ test("manual entry logs the exit bridge's loaded weight onto the ticket the entr
   await page.route(`${OPS}/weighbridge/manual`, async (r) => {
     posted = r.request().postDataJSON();
     await r.fulfill({ status: 201, json: weighedIn({ grossKg: "45030.0", netKg: "30030.0", outcome: "DISPATCHED", status: "EXITED", grossBridge: "EXIT", grossAt: now,
-      grossBy: "Yaw Mensah", grossSource: "MANUAL", reviewStatus: "PENDING", reason: "Scale down", supervisor: "Akosua Darko", operatorName: "Yaw Mensah" }) });
+      grossBy: "Yaw Mensah", grossSource: "MANUAL", reviewStatus: "APPROVED", reviewedName: "Approved automatically", reviewedAt: now, operatorName: "Yaw Mensah" }) });
   });
   await login(page, "weighbridge", "/operations/manual-entry");
   await page.getByLabel("Vehicle registration").fill("GR 4521-22");
 
-  // The truck was weighed empty at the entry bridge: this is the exit bridge's weighing, on that ticket and slip.
-  await expect(page.getByRole("tab", { name: "Exit bridge" })).toHaveAttribute("aria-selected", "true");
+  // The truck was weighed empty at the entry bridge: this is the exit bridge's weighing, on that ticket and slip. Nobody picks
+  // the job or the bridge, and nobody says why it is logged by hand.
   await expect(page.getByText("this weighing completes it")).toBeVisible();
+  for (const gone of ["The truck is", "Taking cement out", "Bringing material in", "Both weights", "Why by hand"]) await expect(page.getByText(gone, { exact: true })).toHaveCount(0);
   await expect(page.getByLabel("Loading slip", { exact: true })).toHaveValue("LS-2026-000777");
   await expect(page.getByLabel("Empty weight (tare) from the entry bridge")).toContainText("15,000");
   await expect(page.getByText(/was weighed by the scale 20 minutes ago/)).toHaveCount(0);
   await expect(page.getByLabel("Tare, empty (kg)")).toHaveCount(0);
 
   await page.getByLabel("Loaded weight (gross), kg").fill("14000");
-  await page.getByLabel("Reason", { exact: true }).selectOption("Weighbridge software offline");
   await page.getByRole("button", { name: /Log loaded weight/ }).click();
   await expect(page.getByText("The loaded weight must be more than the empty weight of 15,000 kg.").first()).toBeVisible();
   expect(posted).toBeNull();
 
   await page.getByLabel("Loaded weight (gross), kg").fill("45030");
   await expect(page.getByText("30,030 kg").first()).toBeVisible();
-  await page.getByLabel("Reason", { exact: true }).selectOption("Scale down");
-  await page.getByLabel("Supervisor who authorised it").fill("Akosua Darko");
   await page.screenshot({ path: "test-results/two-bridges-manual-exit.png", animations: "disabled", fullPage: true });
   await page.getByRole("button", { name: /Log loaded weight/ }).click();
   await expect(page.getByText("TSP-IN-1 logged").first()).toBeVisible();
-  expect(posted).toMatchObject({ vehicleReg: "GR 4521-22", operation: "DISPATCH", bridge: "EXIT", grossKg: "45030", tareKg: null, loadingSlipRef: "LS-2026-000777",
-    reason: "Scale down", supervisor: "Akosua Darko" });
-
-  // Both weights again for a truck already weighed once: refused here, as the API would, naming the bridge to use.
-  await page.getByLabel("Vehicle registration").fill("GR 4521-22");
-  await expect(page.getByRole("tab", { name: "Exit bridge" })).toHaveAttribute("aria-selected", "true");
-  await page.getByRole("tab", { name: "Both weights" }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "already has its empty weight of 15,000 kg on TSP-IN-1" })).toContainText("at the exit bridge");
+  expect(posted).toMatchObject({ vehicleReg: "GR 4521-22", operation: "DISPATCH", bridge: "EXIT", grossKg: "45030", tareKg: null, loadingSlipRef: "LS-2026-000777" });
+  expect(posted).not.toHaveProperty("reason");
+  expect(posted).not.toHaveProperty("supervisor");
 });
 
 test("the gate records a truck the weighbridge weighed in before the gate saw it, and shows each visit's weights", async ({ page }) => {

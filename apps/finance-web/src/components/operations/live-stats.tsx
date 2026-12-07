@@ -27,7 +27,7 @@ export function useWeighbridgeSummary() {
 }
 
 /**
- * Today at the weighbridge, live: tickets, cement out, material in, and the manual entries waiting for review.
+ * Today at the weighbridge, live: tickets, cement out, material in, and the weighings logged by hand.
  * With `onPick` (the weighbridge page) the first three cards filter that page's tickets instead of opening another page.
  */
 export function WeighbridgeStats({ summary, onPick, active }: {
@@ -44,7 +44,6 @@ export function WeighbridgeStats({ summary, onPick, active }: {
   const hours = hoursSoFar(summary);
   const labels = hours.map((h) => `${String(h.hour).padStart(2, "0")}:00`);
   const outT = toNumber(t.dispatched_kg) / 1000, inT = toNumber(t.received_kg) / 1000;
-  const w = summary.waiting;
   return (
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <StatCard label="Tickets today" value={toNumber(t.tickets)}
@@ -59,9 +58,10 @@ export function WeighbridgeStats({ summary, onPick, active }: {
         delta={pctChange(t.received_kg, y.received_kg)} deltaLabel="vs this time yesterday"
         trend={hours.map((h) => toNumber(h.received_kg) / 1000)} trendLabels={labels} trendFormat={(v) => `${v.toFixed(1)} t`}
         {...(onPick ? { onClick: () => onPick("RECEIPT"), active: active === "RECEIPT" } : { href: "/operations/register", onNavigate: go })} />
-      <StatCard label="Awaiting review" value={toNumber(w.review)} upIsGood={false}
-        trend={hours.map((h) => toNumber(h.manual))} trendLabels={labels} trendFormat={(v) => `${v} manual`}
-        href="/operations/manual-records?review=PENDING" onNavigate={go} />
+      <StatCard label="Logged by hand today" value={toNumber(t.manual)} upIsGood={false}
+        delta={pctChange(t.manual, y.manual)} deltaLabel="vs this time yesterday"
+        trend={hours.map((h) => toNumber(h.manual))} trendLabels={labels} trendFormat={(v) => `${v} by hand`}
+        href="/operations/manual-records" onNavigate={go} />
     </div>
   );
 }

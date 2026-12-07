@@ -310,7 +310,7 @@ class WeighbridgeIntegrationTest {
     /* ================================================================ manual entry */
 
     @Test
-    void manualEntryRecordsAWeighingWithoutTheScaleAndWaitsForTheSupervisorsReview() {
+    void manualEntryRecordsAWeighingWithoutTheScaleApprovedAsItIsLogged() {
         CustomerView c = distributor();
         String reg = reg("GM");
         Sales.OrderView o = confirmedOrder(c, reg);
@@ -323,16 +323,18 @@ class WeighbridgeIntegrationTest {
         } finally {
             as(FINANCE, () -> settings.update("sales.weighbridge.dispatch", "true"));
         }
-        assertRule(() -> as(OPERATOR, () -> tickets.manual(dispatch(reg, slip.slipNo(), "Scale down", null, null))), "SUPERVISOR_REQUIRED");
-        assertRule(() -> as(OPERATOR, () -> tickets.manual(dispatch(reg, slip.slipNo(), "Camera failure", null, null))), "PHOTO_REQUIRED");
+        // No reason, supervisor or photo is asked for; a reason an older form still sends must be a real one.
         assertRule(() -> as(OPERATOR, () -> tickets.manual(dispatch(reg, slip.slipNo(), "Other", null, null))), "REASON_DETAIL");
-        assertRule(() -> as(SUPERVISOR, () -> tickets.manual(dispatch(reg, slip.slipNo(), "Scale down", "Akosua Darko", null))), "FORBIDDEN");
+        assertRule(() -> as(SUPERVISOR, () -> tickets.manual(dispatch(reg, slip.slipNo(), null, null, null))), "FORBIDDEN");
 
-        ManualEntry entry = dispatch(reg, slip.slipNo(), "Camera failure", null, PNG);
+        ManualEntry entry = dispatch(reg, slip.slipNo(), null, null, PNG);
         TicketView t = as(OPERATOR, () -> tickets.manual(entry));
         assertThat(t.ticketNo()).startsWith("WBM-");
         assertThat(t.source()).isEqualTo("MANUAL");
-        assertThat(t.reviewStatus()).isEqualTo("PENDING");
+        // Approved as it is logged: no supervisor signs it off.
+        assertThat(t.reviewStatus()).isEqualTo("APPROVED");
+        assertThat(t.reviewedName()).isEqualTo("Approved automatically");
+        assertThat(t.reason()).isNull();
         assertThat(t.hasPhoto()).isTrue();
         assertThat(tickets.photo(t.id())).hasValueSatisfying(p -> assertThat(p.contentType()).isEqualTo("image/png"));
         // It takes effect at once: the truck is dispatched and billed.
@@ -341,18 +343,14 @@ class WeighbridgeIntegrationTest {
         assertThat(as(OPERATOR, () -> tickets.manual(entry)).id()).as("queued offline and sent twice: logged once").isEqualTo(t.id());
         assertThat(as(OPERATOR, () -> tickets.truck(reg)).get("duplicate")).isNotNull();
 
-        // The supervisor signs it off; nobody reviews their own entry, and a rejection says why.
-        assertRule(() -> as(OPERATOR, () -> tickets.review(new Tickets.Review(List.of(t.id()), "APPROVED", null))), "FORBIDDEN");
-        assertRule(() -> as(SUPERVISOR, () -> tickets.review(new Tickets.Review(List.of(t.id()), "REJECTED", null))), "NOTE_REQUIRED");
-        List<Map<String, Object>> done = as(SUPERVISOR, () -> tickets.review(new Tickets.Review(List.of(t.id()), "APPROVED", "Camera photo checked")));
-        assertThat(done).singleElement().satisfies(r -> assertThat(r.get("ok")).isEqualTo(true));
-        assertThat(tickets.get(t.id()).reviewStatus()).isEqualTo("APPROVED");
-        assertRule(() -> as(OPERATOR, () -> tickets.voidTicket(t.id(), "Changed my mind")), "NOT_APPROVER");
+        // Another operator can't withdraw it; once the truck has left on it, nobody voids it (it is corrected instead).
+        assertRule(() -> as(OTHER_OPERATOR, () -> tickets.voidTicket(t.id(), "Not mine")), "NOT_APPROVER");
+        assertRule(() -> as(OPERATOR, () -> tickets.voidTicket(t.id(), "Changed my mind")), "DISPATCHED");
         assertRule(() -> as(SUPERVISOR, () -> tickets.voidTicket(t.id(), "Wrong weights")), "DISPATCHED");
 
         Map<String, Object> stats = as(SUPERVISOR, () -> tickets.manualStats(today, today));
         assertThat(((Number) stats.get("total")).longValue()).isPositive();
-        assertThat((List<?>) stats.get("reasons")).isNotEmpty();
+        assertThat((List<?>) stats.get("reasons")).noneMatch(r -> ((Map<?, ?>) r).get("label") == null);
     }
 
     @Test
@@ -365,7 +363,7 @@ class WeighbridgeIntegrationTest {
         assertThat(t.receivedKg()).isEqualByComparingTo("25000");
         assertThat(inventory.balance(m.itemId(), InventoryApi.RAW_MATERIALS)).isEqualByComparingTo(before.add(new BigDecimal("25")));
 
-        // Its operator withdraws it while it waits for review; another operator can't.
+        // Its operator can withdraw their own entry; another operator can't.
         assertRule(() -> as(OTHER_OPERATOR, () -> tickets.voidTicket(t.id(), "Not mine")), "NOT_APPROVER");
         String grn = "GRN-" + t.ticketNo();
         waitFor(() -> jdbc.sql("SELECT count(*) FROM payables.goods_received WHERE grn_no = :g").param("g", grn).query(Long.class).single() == 1);
@@ -623,7 +621,7 @@ class WeighbridgeIntegrationTest {
         assertThat(out.id()).isEqualTo(in.id());
         assertThat(out.grossSource()).isEqualTo("SCALE");
         assertThat(out.outcome()).isEqualTo("DISPATCHED");
-        assertThat(out.reviewStatus()).isEqualTo("PENDING");
+        assertThat(out.reviewStatus()).isEqualTo("APPROVED"); // the weighing by hand was approved as it was logged
 
         // The exit bridge is down: the software's empty weight, then the loaded weight by hand on the same ticket.
         String reg2 = reg("GN");
@@ -644,13 +642,12 @@ class WeighbridgeIntegrationTest {
         assertThat(byHand.grossBy()).isEqualTo(byHand.operatorName());
         assertThat(byHand.tareBy()).isEqualTo(scaleIn.tareBy());
         assertThat(byHand.reason()).isEqualTo("Scale down");
-        assertThat(byHand.reviewStatus()).isEqualTo("PENDING");
+        // Approved as it is logged: nothing waits for the supervisor.
+        assertThat(byHand.reviewStatus()).isEqualTo("APPROVED");
+        assertThat(byHand.reviewedName()).isEqualTo("Approved automatically");
         assertThat(byHand.outcome()).isEqualTo("DISPATCHED");
         assertThat(as(SUPERVISOR, () -> tickets.list(new Tickets.Filter(null, null, "MANUAL", null, "PENDING", null, null, null))))
-                .anyMatch(t -> t.id().equals(scaleIn.id()));
-        assertRule(() -> as(OPERATOR, () -> tickets.review(new Tickets.Review(List.of(scaleIn.id()), "APPROVED", null))), "FORBIDDEN");
-        assertThat(as(SUPERVISOR, () -> tickets.review(new Tickets.Review(List.of(scaleIn.id()), "APPROVED", null)))).singleElement()
-                .satisfies(r -> assertThat(r.get("ok")).isEqualTo(true));
+                .noneMatch(t -> t.id().equals(scaleIn.id()));
         assertThat(tickets.get(scaleIn.id()).reviewStatus()).isEqualTo("APPROVED");
     }
 

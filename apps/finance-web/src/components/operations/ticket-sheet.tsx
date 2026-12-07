@@ -14,7 +14,7 @@ import { canAccessPage } from "@/lib/access";
 import { api, url, useAction, useApi } from "@/lib/api";
 import { useCan, useMe } from "@/lib/me";
 import {
-  BRIDGE, bridgeFor, type Item, kg, OPERATION, OPS, OUTCOME, REVIEW, type SlipLookup, type Supplier, type Ticket, type TicketDetail, type TicketHistory, tonnesOf,
+  AUTO_APPROVED, BRIDGE, bridgeFor, type Item, kg, OPERATION, OPS, OUTCOME, REVIEW, type SlipLookup, type Supplier, type Ticket, type TicketDetail, type TicketHistory, tonnesOf,
 } from "@/lib/operations";
 import { WaybillDialog } from "@/components/operations/waybill-dialog";
 
@@ -116,7 +116,7 @@ export function TicketSheet({ id, onClose, siblings, onNavigate }: {
   const [viewId, setViewId] = React.useState<string | null>(id);
   React.useEffect(() => setViewId(id), [id]);
   const detail = useApi<TicketDetail>(viewId ? `${OPS}/weighbridge/tickets/${viewId}` : null, undefined, { refetchInterval: viewId ? 8_000 : undefined });
-  const [step, setStep] = React.useState<null | "approve" | "reject" | "void" | "match" | "waybill">(null);
+  const [step, setStep] = React.useState<null | "void" | "match" | "waybill">(null);
   const [printing, setPrinting] = React.useState(false);
   const [photo, setPhoto] = React.useState(false);
   const [flash, setFlash] = React.useState(false);
@@ -142,17 +142,15 @@ export function TicketSheet({ id, onClose, siblings, onNavigate }: {
   const prev = at > 0 ? siblings![at - 1] : null;
   const next = at >= 0 && at < siblings!.length - 1 ? siblings![at + 1] : null;
 
-  const review = useAction((x: { decision: "APPROVED" | "REJECTED"; note: string }) =>
-    api<{ results: { ok: boolean; error?: string }[] }>(`${OPS}/weighbridge/manual/review`, { body: { ids: [viewId], decision: x.decision, note: x.note || null } }),
-  { success: (r, x) => r.results[0]?.ok ? (x.decision === "APPROVED" ? "Entry approved" : "Entry rejected") : r.results[0]?.error ?? "Not reviewed", invalidate });
   const voidIt = useAction((reason: string) => api<Ticket>(`${OPS}/weighbridge/tickets/${viewId}/void`, { body: { reason } }), { success: (v) => `${v.ticketNo} voided`, invalidate });
 
-  // Logged by hand, whole or one weighing of it: reviewed, corrected and voided the same way.
+  // Logged by hand, whole or one weighing of it: approved as it is logged, and corrected or voided the same way. Its operator may
+  // take back their own entry; a supervisor, anyone's.
   const manual = !!t && (t.source === "MANUAL" || !!t.reviewStatus);
   const live = !!t && !t.voidedAt;
   const own = !!t && t.operatorId === me.id;
-  const mayReview = live && manual && can("OPERATIONS_APPROVE") && !own && t!.reviewStatus !== "APPROVED";
-  const mayWithdraw = live && manual && ((own && t!.reviewStatus === "PENDING") || can("OPERATIONS_APPROVE"));
+  const asLogged = !!t && (t.reviewStatus === "PENDING" || (t.reviewStatus === "APPROVED" && t.reviewedName === AUTO_APPROVED));
+  const mayWithdraw = live && manual && ((own && asLogged) || can("OPERATIONS_APPROVE"));
   const dispatched = !!t && (t.outcome === "DISPATCHED" || t.outcome === "SALES_HOLD");
   const mayMatch = live && can("WEIGHBRIDGE_RECORD") && ["UNMATCHED", "NOT_CLEARED", "RECORDED"].includes(t!.outcome) && !!(t!.grossKg || t!.tareKg)
     && !(t!.outcome === "RECORDED" && (t!.slipId || t!.itemId));
@@ -175,11 +173,10 @@ export function TicketSheet({ id, onClose, siblings, onNavigate }: {
       else if (e.key === "ArrowRight" && next) { e.preventDefault(); go(next); }
       else if (e.key.toLowerCase() === "p" && t) { e.preventDefault(); setPrinting(true); }
       else if (e.key.toLowerCase() === "c" && t) { e.preventDefault(); copy(t.ticketNo, "Ticket number"); }
-      else if (e.key.toLowerCase() === "a" && mayReview) { e.preventDefault(); setStep("approve"); }
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [viewId, step, photo, prev, next, t, mayReview, go]);
+  }, [viewId, step, photo, prev, next, t, go]);
 
   return (
     <Sheet open={!!id} onOpenChange={(o) => !o && onClose()} width="max-w-3xl"
@@ -235,11 +232,7 @@ export function TicketSheet({ id, onClose, siblings, onNavigate }: {
           <History items={detail.data!.history} />
 
           <div className="sticky -bottom-5 z-10 -mx-6 mt-2 flex flex-wrap items-center gap-2 border-t border-border bg-surface/95 px-6 py-3 backdrop-blur">
-            {mayReview ? <>
-              <Button variant="primary" onClick={() => setStep("approve")}><Check />Approve<Kbd>A</Kbd></Button>
-              {t.reviewStatus !== "REJECTED" ? <Button onClick={() => setStep("reject")}><X />Reject</Button> : null}
-            </> : null}
-            {mayMatch ? <Button variant={mayReview ? "secondary" : "primary"} onClick={() => setStep("match")}><Link2 />{t.outcome === "NOT_CLEARED" ? "Try again" : "Match"}</Button> : null}
+            {mayMatch ? <Button variant="primary" onClick={() => setStep("match")}><Link2 />{t.outcome === "NOT_CLEARED" ? "Try again" : "Match"}</Button> : null}
             {mayWithdraw ? <Button onClick={() => { onClose(); router.push(`/operations/manual-entry?correct=${encodeURIComponent(t.ticketNo)}`); }}><Undo2 />Correct</Button> : null}
             {mayWithdraw && !dispatched ? <Button variant="ghost" className="text-bad hover:text-bad" onClick={() => setStep("void")}><Ban />Void</Button> : null}
             <span className="flex-1" />
@@ -251,12 +244,6 @@ export function TicketSheet({ id, onClose, siblings, onNavigate }: {
       )}
 
       {t ? <>
-        <ConfirmDialog open={step === "approve"} onClose={() => setStep(null)} title={`Approve ${t.ticketNo}`}
-          description={`${t.operatorName} logged it by hand: ${t.reason}.`} figures={[["Truck", t.vehicleReg], ["Net", kg(t.netKg)], ["For", party(t)]]}
-          action="Approve" note="optional" onConfirm={(note) => review.mutateAsync({ decision: "APPROVED", note })} />
-        <ConfirmDialog open={step === "reject"} onClose={() => setStep(null)} title={`Reject ${t.ticketNo}`}
-          description="The entry stays on record as not accepted. Correct or void it once you know what happened." action="Reject" danger note="required"
-          noteLabel="Why" onConfirm={(note) => review.mutateAsync({ decision: "REJECTED", note })} />
         <ConfirmDialog open={step === "void"} onClose={() => setStep(null)} title={`Void ${t.ticketNo}`}
           description={t.outcome === "RECEIVED" ? "The ticket stays, struck through, and its material comes out of the store again." : "The ticket stays on record, struck through."}
           action="Void ticket" danger note="required" noteLabel="Reason" onConfirm={(reason) => voidIt.mutateAsync(reason)} />
@@ -577,11 +564,13 @@ function ManualPanel({ t, detail, onPhoto, onOpen }: { t: Ticket; detail: Ticket
       </div>
       <div className="grid gap-4 sm:grid-cols-[1fr_auto]">
         <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
-          <div><dt className="text-[11.5px] text-muted">Why</dt><dd className="mt-0.5 text-[13.5px] font-medium text-ink">{t.reason}</dd></div>
+          {t.reason ? <div><dt className="text-[11.5px] text-muted">Why</dt><dd className="mt-0.5 text-[13.5px] font-medium text-ink">{t.reason}</dd></div> : null}
           <div><dt className="text-[11.5px] text-muted">Logged by</dt><dd className="mt-0.5 text-[13.5px] font-medium text-ink">{t.operatorName} <span className="font-normal text-faint">· {relative(t.createdAt)}</span></dd></div>
           {t.supervisor ? <div><dt className="text-[11.5px] text-muted">Authorised by</dt><dd className="mt-0.5 text-[13.5px] font-medium text-ink">{t.supervisor}</dd></div> : null}
-          <div><dt className="text-[11.5px] text-muted">Review</dt><dd className="mt-0.5 text-[13.5px] font-medium text-ink">
-            {t.reviewedAt ? <>{t.reviewedName} <span className="font-normal text-faint">· {relative(t.reviewedAt)}</span>{t.reviewNote ? <span className="block text-[12.5px] font-normal text-muted">“{t.reviewNote}”</span> : null}</> : <span className="text-warn">Waiting for the supervisor</span>}
+          <div><dt className="text-[11.5px] text-muted">{t.reviewStatus === "REJECTED" ? "Rejected" : "Approved"}</dt><dd className="mt-0.5 text-[13.5px] font-medium text-ink">
+            {t.reviewedName === AUTO_APPROVED ? "As it was logged"
+              : t.reviewedAt ? <>{t.reviewedName} <span className="font-normal text-faint">· {relative(t.reviewedAt)}</span>{t.reviewNote ? <span className="block text-[12.5px] font-normal text-muted">“{t.reviewNote}”</span> : null}</>
+                : <span className="text-warn">Waiting for the supervisor</span>}
           </dd></div>
           {detail.corrects ? <div><dt className="text-[11.5px] text-muted">Corrects</dt><dd className="mt-0.5 text-[13.5px]"><TicketLink t={detail.corrects} onOpen={onOpen} /></dd></div> : null}
           {t.duplicateAck ? <div className="sm:col-span-2"><dt className="text-[11.5px] text-muted">Duplicate warning</dt><dd className="mt-0.5 text-[13px] text-warn">Logged past a possible-duplicate warning: check Manual records.</dd></div> : null}
@@ -714,7 +703,7 @@ function PrintTicket({ t }: { t: Ticket }) {
           <tr className="net"><th>Net</th><td>{kg(t.netKg)}</td></tr>
         </tbody>
       </table>
-      {t.reviewStatus ? <p className="note">{handWeight(t) ? `${handWeight(t) === "gross" ? "Loaded" : "Empty"} weight logged` : "Logged"} by hand by {t.operatorName}: {t.reason}{t.supervisor ? `, authorised by ${t.supervisor}` : ""}.</p> : null}
+      {t.reviewStatus ? <p className="note">{handWeight(t) ? `${handWeight(t) === "gross" ? "Loaded" : "Empty"} weight logged` : "Logged"} by hand by {t.operatorName}{t.reason ? `: ${t.reason}` : ""}{t.supervisor ? `, authorised by ${t.supervisor}` : ""}.</p> : null}
       <footer><span>Weighbridge operator</span><span>Driver</span><span>Printed {time(new Date().toISOString())}</span></footer>
       <p className="mark"><ShieldCheck className="size-3" /> Recorded weights never change. <FileText className="size-3" /> {t.ticketNo}</p>
     </div>

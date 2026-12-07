@@ -24,9 +24,7 @@ export default function WeighbridgeDashboard() {
   const summary = useWeighbridgeSummary();
   const latest = useApi<Ticket[]>(`${OPS}/weighbridge/tickets`, { from: today(-1), to: today() }, { refetchInterval: 15_000 });
   const attention = useApi<Ticket[]>(`${OPS}/weighbridge/tickets`, { outcome: "ATTENTION", from: today(-7), to: today() }, { refetchInterval: 20_000 });
-  const review = useApi<Ticket[]>(`${OPS}/weighbridge/tickets`, { review: "PENDING", from: today(-30), to: today() }, { refetchInterval: 20_000 });
-  const needs = [...(attention.data ?? []), ...(review.data ?? []).filter((t) => !t.voidedAt)]
-    .filter((t, i, all) => all.findIndex((x) => x.id === t.id) === i).slice(0, 8);
+  const needs = (attention.data ?? []).slice(0, 8);
   const steps = [
     { href: "/operations/gate", label: "Gate", step: "01 · Arrive", icon: <DoorOpen /> },
     { href: "/operations/weighbridge", label: "Weighbridge", step: "02 · Weigh", icon: <Scale /> },
@@ -55,8 +53,8 @@ export default function WeighbridgeDashboard() {
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
         <Card>
           <CardHeader title="Needs a hand"
-            actions={can("OPERATIONS_APPROVE") || can("WEIGHBRIDGE_RECORD") ? <Link href="/operations/manual-records?review=PENDING" className="text-[12.5px] font-medium text-accent hover:underline">Manual records</Link> : null} />
-          {!attention.data || !review.data ? <div className="p-5"><Skeleton className="h-40" /></div> : !needs.length ? (
+            actions={can("OPERATIONS_APPROVE") || can("WEIGHBRIDGE_RECORD") ? <Link href="/operations/manual-records" className="text-[12.5px] font-medium text-accent hover:underline">Manual records</Link> : null} />
+          {!attention.data ? <div className="p-5"><Skeleton className="h-40" /></div> : !needs.length ? (
             <p className="flex items-center justify-center gap-2 border-t border-border px-5 py-10 text-[13px] text-muted"><ClipboardCheck className="size-4 text-good" />Nothing is waiting.</p>
           ) : (
             <ul className="divide-y divide-border border-t border-border">
@@ -67,9 +65,7 @@ export default function WeighbridgeDashboard() {
                       <span className="flex items-center gap-2"><span className="font-mono text-[12.5px] font-semibold text-ink">{t.ticketNo}</span><SourceBadge t={t} /></span>
                       <span className="block truncate text-[12.5px] text-muted">{t.vehicleReg} · {party(t)}{t.outcomeNote && t.outcome !== "DISPATCHED" && t.outcome !== "RECEIVED" ? ` · ${t.outcomeNote}` : ""}</span>
                     </span>
-                    {t.reviewStatus === "PENDING" && !["UNMATCHED", "NOT_CLEARED", "SALES_HOLD"].includes(t.outcome)
-                      ? <span className="shrink-0 rounded-full bg-warn-soft px-2 py-0.5 text-[11.5px] font-medium text-warn">Awaiting review</span>
-                      : <OutcomeBadge t={t} />}
+                    <OutcomeBadge t={t} />
                   </button>
                 </li>
               ))}

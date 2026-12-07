@@ -158,13 +158,8 @@ export type DuplicatePair = {
   other_gross: string | null; other_net: string | null; other_source: TicketSource; minutes_apart: number; confidence: "high" | "medium" | "low";
 };
 
-/** The reasons a ticket is logged by hand, as the API checks them; the first two need evidence. */
-export const MANUAL_REASONS = [
-  { value: "Scale down", label: "Scale down", needs: "supervisor" as const, hint: "Name the supervisor who authorised logging it by hand." },
-  { value: "Camera failure", label: "Camera failure", needs: "photo" as const, hint: "Add a photo of the truck on the scale or of the indicator." },
-  { value: "Weighbridge software offline", label: "Weighbridge software offline", needs: null, hint: null },
-  { value: "Other", label: "Other", needs: null, hint: null },
-];
+/** Who approved a manual entry that is approved as it is logged: no supervisor reviews it. */
+export const AUTO_APPROVED = "Approved automatically";
 
 export const OPERATION: Record<Operation, string> = { DISPATCH: "Cement out", RECEIPT: "Material in" };
 

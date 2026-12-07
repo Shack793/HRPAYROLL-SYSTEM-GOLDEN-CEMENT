@@ -1,8 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 
 /**
- * The weighbridge, SmartPort-style: the operator's dashboard, Manual Entry (logged by hand, with its reason and the
- * duplicate warning) and the ticket sheet. The weighbridge API is answered here, so nothing is written to the plant.
+ * The weighbridge, SmartPort-style: the operator's dashboard, Manual Entry (filled in from the loading slip, approved as it
+ * is logged, with the duplicate warning) and the ticket sheet. The weighbridge API is answered here, so nothing is written to the plant.
  */
 
 async function login(page: Page, user: string, path: string) {
@@ -32,42 +32,9 @@ test("the operator's dashboard leads with the Command-centre hero and live cards
   await login(page, "weighbridge", "/operations/dashboard");
   await expect(page.getByRole("heading", { name: "Weighbridge", exact: true })).toBeVisible();
   await expect(page.getByText("Ghana time", { exact: false }).first()).toBeVisible();
-  for (const card of ["Tickets today", "Cement out", "Material in", "Awaiting review"]) await expect(page.getByText(card, { exact: true }).first()).toBeVisible();
+  for (const card of ["Tickets today", "Cement out", "Material in", "Logged by hand today"]) await expect(page.getByText(card, { exact: true }).first()).toBeVisible();
   await expect(page.getByRole("link", { name: "Dashboard" }).first()).toBeVisible();
   await expect(page.getByRole("link", { name: "Manual entry" }).first()).toBeVisible();
-});
-
-test("manual entry warns of a possible duplicate and logs the ticket once acknowledged", async ({ page }) => {
-  let posted: Record<string, unknown> | null = null;
-  await page.route("**/api/bff/api/v1/operations/weighbridge/truck?*", (r) => r.fulfill({ json: {
-    reg: "GN 7731-21", found: true, lastSeenAt: now, lastTare: "14200.0", lastParty: "Clinker Imports", recentTares: ["14200.0"], recentGrosses: ["43800.0"],
-    duplicate: { ticketNo: "TSP-E2E-0", source: "SCALE", weighedAt: now, minutesAgo: 12, netKg: "29600.0" },
-  } }));
-  await page.route("**/api/bff/api/v1/operations/weighbridge/suppliers", (r) => r.fulfill({ json: [{ id: "22222222-2222-4222-8222-222222222222", code: "CIF", name: "Clinker Imports", category: "RAW_MATERIAL" }] }));
-  await page.route("**/api/bff/api/v1/operations/weighbridge/manual", async (r) => {
-    posted = r.request().postDataJSON();
-    await r.fulfill({ status: 201, json: ticket({ id: "33333333-3333-4333-8333-333333333333", ticketNo: "WBM-2026-099999", source: "MANUAL", operation: "RECEIPT",
-      vehicleReg: "GN 7731-21", grossKg: "43800.0", tareKg: "14200.0", netKg: "29600.0", outcome: "RECEIVED", supplierName: "Clinker Imports", reviewStatus: "PENDING",
-      reason: "Weighbridge software offline", operatorName: "Yaw Mensah" }) });
-  });
-  await login(page, "weighbridge", "/operations/manual-entry");
-  await page.getByLabel("Vehicle registration").fill("GN 7731-21");
-  await page.getByText("Bringing material in").click();
-  await expect(page.getByLabel("Tare, empty (kg)")).toHaveValue("14200");
-  await expect(page.getByText("from history")).toBeVisible();
-  await page.getByLabel("Gross, loaded (kg)").fill("43800");
-  await expect(page.getByText("29,600 kg").first()).toBeVisible();
-  await page.getByLabel("Supplier", { exact: true }).selectOption({ label: "Clinker Imports" });
-  await page.getByLabel("Material", { exact: true }).selectOption({ index: 1 });
-  await page.getByLabel("Reason", { exact: true }).selectOption("Weighbridge software offline");
-  const log = page.getByRole("button", { name: /Log ticket/ });
-  await expect(page.getByText(/was weighed by the scale 12 minutes ago/)).toBeVisible();
-  await expect(log).toBeDisabled();
-  await page.getByText("This is a different weighing: log it anyway").click();
-  await log.click();
-  await expect(page.getByText("WBM-2026-099999 logged").first()).toBeVisible();
-  expect(posted).toMatchObject({ vehicleReg: "GN 7731-21", operation: "RECEIPT", grossKg: "43800", tareKg: "14200", reason: "Weighbridge software offline", duplicateAck: true });
-  expect(typeof (posted as unknown as { clientRef: string }).clientRef).toBe("string");
 });
 
 function slip(over: Record<string, unknown> = {}) {
@@ -80,6 +47,53 @@ function slip(over: Record<string, unknown> = {}) {
   };
 }
 
+test("manual entry fills the truck and driver from the loading slip, weighs it empty at the entry bridge and warns of a duplicate", async ({ page }) => {
+  let posted: Record<string, unknown> | null = null;
+  const theSlip = slip({ driverPhone: "+233 24 000 1111" });
+  await page.route("**/api/bff/api/v1/operations/weighbridge/slips*", (r) => r.fulfill({ json: [] }));
+  await page.route("**/api/bff/api/v1/operations/weighbridge/slip?*", (r) => r.fulfill({ json: { cementSlip: theSlip, tickets: [], gate: {
+    slip: theSlip, mayEnter: true, problems: [], cleared: true } } }));
+  await page.route("**/api/bff/api/v1/operations/weighbridge/truck?*", (r) => r.fulfill({ json: {
+    reg: "GR 4521-22", found: true, lastSeenAt: now, lastTare: "14200.0", lastDriver: "Someone Else", lastParty: "Tema Depot Distributors",
+    recentTares: ["14200.0"], recentGrosses: ["43800.0"], duplicate: { ticketNo: "TSP-E2E-0", source: "SCALE", weighedAt: now, minutesAgo: 12, netKg: "29600.0" },
+  } }));
+  await page.route("**/api/bff/api/v1/operations/weighbridge/manual", async (r) => {
+    posted = r.request().postDataJSON();
+    await r.fulfill({ status: 201, json: ticket({ id: "33333333-3333-4333-8333-333333333333", ticketNo: "WBM-2026-099999", source: "MANUAL", grossKg: null,
+      tareKg: "14200.0", netKg: null, outcome: "WEIGHED_IN", tareBridge: "ENTRY", reviewStatus: "APPROVED", reviewedName: "Approved automatically", reviewedAt: now,
+      operatorName: "Yaw Mensah" }) });
+  });
+  await login(page, "weighbridge", "/operations/manual-entry");
+
+  // The slip comes first, with the cursor in it; nobody picks the job or the bridge, and nobody says why it is logged by hand.
+  const field = page.getByRole("combobox", { name: "Loading slip" });
+  await expect(field).toBeFocused();
+  for (const gone of ["The truck is", "Taking cement out", "Bringing material in", "Both weights", "Why by hand", "Reason"]) await expect(page.getByText(gone, { exact: true })).toHaveCount(0);
+  await field.fill("LS-2026-000777");
+
+  // The slip names the truck and driver, and says what the truck is collecting.
+  await expect(page.getByLabel("Vehicle registration")).toHaveValue("GR 4521-22");
+  await expect(page.getByLabel("Driver", { exact: true })).toHaveValue("Kofi Asante");
+  await expect(page.getByLabel("Driver's phone")).toHaveValue("+233 24 000 1111");
+  await expect(page.getByText("From the loading slip").first()).toBeVisible();
+  for (const fact of ["Tema Depot Distributors", "SO-2026-000777", "600 bags", "30,000 kg", "Pickup at the plant", "Point 2"]) await expect(page.getByText(fact, { exact: false }).first()).toBeVisible();
+
+  // Not weighed yet on this visit: its empty weight, at the entry bridge, from its history.
+  await expect(page.getByLabel("Empty weight (tare), kg")).toHaveValue("14200");
+  await expect(page.getByText("from history")).toBeVisible();
+  await expect(page.getByLabel("Loaded weight (gross), kg")).toHaveCount(0);
+  const log = page.getByRole("button", { name: /Log empty weight/ });
+  await expect(page.getByText(/was weighed by the scale 12 minutes ago/)).toBeVisible();
+  await expect(log).toBeDisabled();
+  await page.getByText("This is a different weighing: log it anyway").click();
+  await log.click();
+  await expect(page.getByText("WBM-2026-099999 logged").first()).toBeVisible();
+  expect(posted).toMatchObject({ vehicleReg: "GR 4521-22", operation: "DISPATCH", bridge: "ENTRY", tareKg: "14200", grossKg: null, loadingSlipRef: "LS-2026-000777",
+    driverName: "Kofi Asante", driverPhone: "+233 24 000 1111", duplicateAck: true });
+  for (const key of ["reason", "supervisor", "photoBase64"]) expect(posted).not.toHaveProperty(key);
+  expect(typeof (posted as unknown as { clientRef: string }).clientRef).toBe("string");
+});
+
 test("manual entry shows whether sales cleared the load, never the money, and won't log a truck that isn't cleared", async ({ page }) => {
   const notCleared = "Sales hasn't cleared this load: the payment isn't confirmed yet. Send the driver to the sales office.";
   let cleared = false;
@@ -90,20 +104,18 @@ test("manual entry shows whether sales cleared the load, never the money, and wo
   await login(page, "weighbridge", "/operations/manual-entry");
   await page.getByLabel("Vehicle registration").fill("GR 4521-22");
   await expect(page.getByLabel("Loading slip", { exact: true })).toHaveValue("LS-2026-000777");
-  await page.getByLabel("Gross, loaded (kg)").fill("45030");
-  await page.getByLabel("Tare, empty (kg)").fill("15000");
-  await page.getByLabel("Reason", { exact: true }).selectOption("Weighbridge software offline");
+  await page.getByLabel("Empty weight (tare), kg").fill("15000");
 
   await expect(page.getByText(notCleared)).toBeVisible();
   await expect(page.getByText("Don't load", { exact: true })).toBeVisible();
   await expect(page.getByRole("region", { name: "Payment" })).toHaveCount(0);
   await expect(page.getByText(/GH₵|Paid and verified|RCT-/)).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /Log ticket/ })).toBeDisabled();
+  await expect(page.getByRole("button", { name: /Log empty weight/ })).toBeDisabled();
 
   // Sales clears it: the screen checks the slip again by itself and the truck may be logged.
   cleared = true;
   await expect(page.getByText("Cleared to load", { exact: true })).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByRole("button", { name: /Log ticket/ })).toBeEnabled();
+  await expect(page.getByRole("button", { name: /Log empty weight/ })).toBeEnabled();
 });
 
 test("manual entry finds the loading slip as the operator types, whether the truck is still to load or already gone", async ({ page }) => {
