@@ -1125,11 +1125,50 @@ a.shop-chip:hover { border-color:var(--accent); color:var(--accent-ink); }
 .topup-method-label { display:block; font-size:13px; font-weight:600; color:var(--ink); line-height:1.3; }
 .topup-method-hint { display:block; margin-top:1px; font-size:11.5px; color:var(--muted); }
 .topup-payto { display:flex; align-items:center; gap:12px; padding:12px 14px; border:1px dashed color-mix(in srgb, var(--accent) 40%, var(--border)); border-radius:14px; background:var(--surface-2); }
-.topup-payto.is-missing { display:block; border-color:var(--border); font-size:12.5px; color:var(--muted); }
 .topup-payto-label { font-size:11px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--faint); }
 .topup-payto-value { margin-top:2px; font-size:14px; font-weight:600; color:var(--ink); overflow-wrap:anywhere; white-space:pre-line; }
-.topup-note { font-size:12.5px; line-height:1.5; color:var(--muted); text-wrap:pretty; }
-.topup-note b { color:var(--ink); }
+/* The proof of payment: a drop zone, then a card for the chosen file. */
+.proof { display:grid; gap:6px; }
+.proof-label { font-size:13px; font-weight:500; color:var(--fg); }
+.proof-drop { position:relative; display:grid; justify-items:center; gap:4px; width:100%; padding:22px 18px 18px; text-align:center; cursor:pointer;
+  border:1.5px dashed color-mix(in srgb, var(--accent) 38%, var(--border)); border-radius:16px;
+  background:radial-gradient(120% 120% at 50% 0%, color-mix(in srgb, var(--accent-soft) 70%, var(--surface)) 0%, var(--surface) 75%);
+  transition:border-color .15s, background .15s, box-shadow .15s, transform .15s; }
+.proof-drop:hover:not(:disabled) { border-color:var(--accent); box-shadow:0 6px 20px color-mix(in srgb, var(--accent) 12%, transparent); }
+.proof-drop:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.proof-drop.is-over { border-style:solid; border-color:var(--accent); background:color-mix(in srgb, var(--accent-soft) 85%, var(--surface)); transform:scale(1.01); }
+.proof-drop.is-bad { border-color:color-mix(in srgb, var(--bad) 55%, var(--border)); }
+.proof-drop:disabled { cursor:default; opacity:.6; }
+.proof-drop-icon { display:grid; place-items:center; width:46px; height:46px; margin-bottom:6px; border-radius:14px; color:var(--accent-ink);
+  background:var(--surface); border:1px solid color-mix(in srgb, var(--accent) 25%, var(--border)); box-shadow:0 4px 14px #3d2a0b14; transition:transform .2s; }
+.proof-drop-icon svg { width:22px; height:22px; }
+.proof-drop:hover:not(:disabled) .proof-drop-icon, .proof-drop.is-over .proof-drop-icon { transform:translateY(-2px); }
+.proof-drop-title { font-size:13.5px; font-weight:600; color:var(--ink); }
+.proof-drop-hint { font-size:12.5px; color:var(--muted); }
+.proof-drop-types { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:5px; margin-top:8px; }
+.proof-drop-types i { padding:1px 7px; border-radius:6px; font-style:normal; font-size:10.5px; font-weight:600; letter-spacing:.04em; color:var(--muted); background:var(--surface-2); border:1px solid var(--border); }
+.proof-drop-types em { margin-left:3px; font-style:normal; font-size:11px; color:var(--faint); }
+.proof-card { display:flex; align-items:center; gap:14px; padding:12px; border:1px solid var(--border); border-radius:16px; background:var(--surface);
+  box-shadow:0 4px 16px #3d2a0b0a; animation:fold-open .25s cubic-bezier(.2,.8,.2,1) both; }
+.proof-thumb { display:grid; place-items:center; flex:none; width:64px; height:64px; overflow:hidden; border-radius:12px; background:var(--surface-2); border:1px solid var(--border); }
+.proof-thumb img { width:100%; height:100%; object-fit:cover; }
+.proof-thumb-doc { display:grid; justify-items:center; gap:2px; color:var(--bad); }
+.proof-thumb-doc svg { width:24px; height:24px; }
+.proof-thumb-doc b { font-size:9.5px; font-weight:700; letter-spacing:.08em; }
+.proof-name { font-size:13.5px; font-weight:600; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.proof-meta { margin-top:1px; font-size:12px; color:var(--muted); }
+.proof-ok { display:inline-flex; align-items:center; gap:5px; margin-top:5px; font-size:12px; font-weight:500; color:var(--good); }
+.proof-ok svg { width:13px; height:13px; }
+.proof-progress { height:6px; margin-top:8px; overflow:hidden; border-radius:999px; background:color-mix(in srgb, var(--ink) 8%, transparent); }
+.proof-progress span { display:block; height:100%; border-radius:999px; background:var(--accent); transition:width .2s; }
+.proof-percent { flex:none; font-size:12.5px; font-weight:600; color:var(--accent-ink); }
+.proof-actions { display:flex; flex:none; align-items:center; gap:2px; }
+.proof-error { font-size:12.5px; color:var(--bad); }
+@media (max-width:480px) {
+  .proof-card { flex-wrap:wrap; }
+  .proof-actions { width:100%; justify-content:flex-end; margin-top:-4px; }
+}
+@media (prefers-reduced-motion:reduce) { .proof-drop, .proof-drop-icon, .proof-card { transition:none; animation:none; } .proof-drop.is-over { transform:none; } }
 @media (max-width:480px) { .topup-methods { grid-template-columns:minmax(0,1fr); } }
 
 .topup-row .wallet-move-title { display:flex; flex-wrap:wrap; align-items:center; gap:4px 9px; }

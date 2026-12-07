@@ -13,8 +13,8 @@ public enum SettingKey {
     COMPANY_ADDRESS("company", "Address", Type.TEXT, "Accra, Ghana", "Printed on every document."),
     COMPANY_PHONE("company", "Phone", Type.TEXT, "", ""),
     COMPANY_EMAIL("company", "E-mail", Type.TEXT, "", "Reply-to address for statements and reminders."),
-    COMPANY_BANK_DETAILS("company", "Bank details for payment", Type.TEXT, "", "Printed at the foot of invoices."),
-    COMPANY_MOMO_DETAILS("company", "Mobile money for payment", Type.TEXT, "", "The merchant or number distributors pay by mobile money. Shown when they top up their wallet."),
+    COMPANY_BANK_DETAILS("company", "Bank details for payment", Type.TEXT, "", "Printed at the foot of invoices, and shown to distributors when they top up their wallet by bank."),
+    COMPANY_MOMO_DETAILS("company", "Mobile money number for payment", Type.TEXT, "", "The MoMo number or merchant ID and name distributors pay into. Shown when they top up their wallet by mobile money."),
 
     BILLING_START_DATE("billing", "Billing start date", Type.DATE, "", "Billable items before this date are never invoiced."),
     BILLING_DEFAULT_POLICY("billing", "Default billing policy", Type.CHOICE, "ORDER_ELSE_DAILY",
