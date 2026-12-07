@@ -1,11 +1,12 @@
 "use client";
 
 import { Button, EmptyState, NativeSelect, PageHeader, Segmented, Skeleton } from "@pms/ui";
-import { ArrowUpRight, CheckCheck, ClipboardList, Hourglass, PackagePlus, Store, Truck } from "lucide-react";
+import { ArrowUpRight, CheckCheck, ClipboardList, Hourglass, Store, Truck } from "lucide-react";
 import Link from "next/link";
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
-import { OrderCard, Tracker } from "@/components/portal/retailers/orders";
+import { MyOrders } from "@/components/portal/retailers/my-orders";
+import { OrderCard } from "@/components/portal/retailers/orders";
 import { SearchBox } from "@/components/toolbar";
 import { useApi } from "@/lib/api";
 import { useRetailer } from "@/lib/me";
@@ -90,49 +91,5 @@ function OwnerList() {
         : list.data.items.length ? <div className="portal-truck-grid">{list.data.items.map((o, i) => <OrderCard key={o.id} o={o} owner i={i} />)}</div>
           : <EmptyState icon={<ClipboardList />} title={q || who ? "No orders match" : "No retailer orders here"} />}
     </section>
-  );
-}
-
-/* ================================================================== the retailer */
-
-const MINE = [
-  { value: "OPEN", label: "In progress" },
-  { value: "DELIVERED", label: "Received" },
-  { value: "CLOSED", label: "Declined or cancelled" },
-  { value: "ALL", label: "All" },
-] as const;
-
-function MyOrders() {
-  const [view, setView] = useQueryState("view", parseAsString.withDefault("OPEN"));
-  const list = useApi<RetailerOrderList>("/api/v1/portal/retailer-orders", { view }, { keepPrevious: true, refetchInterval: 20_000 });
-  const home = useApi<{ distributor?: string }>("/api/v1/portal/home");
-  const mine = useApi<{ earlier: number }>("/api/v1/portal/retailer/home");
-  const distributor = home.data?.distributor ?? "your distributor";
-  const c = list.data?.counts;
-  const count = (v: string) => !c ? undefined : v === "OPEN" ? c.waiting + c.approved : v === "DELIVERED" ? c.delivered : v === "CLOSED" ? c.closed : c.total;
-  return (
-    <div className="portal-lounge">
-      <PageHeader title="My orders" description={`Everything you've ordered from ${distributor}, and where each order is.`}
-        actions={<Button variant="primary" asChild><Link href="/portal/order"><PackagePlus />Order cement</Link></Button>} />
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Segmented value={view} onChange={(v) => void setView(v === "OPEN" ? null : v)} options={MINE.map((m) => ({ value: m.value, label: m.label, count: count(m.value) }))} />
-        {mine.data?.earlier ? <Link href="/portal/orders?earlier=1" className="text-[12.5px] text-accent-ink hover:underline">Earlier orders ({mine.data.earlier}) →</Link> : null}
-      </div>
-      {!list.data ? <div className="grid gap-3">{[1, 2].map((i) => <Skeleton key={i} className="h-44 rounded-2xl" />)}</div>
-        : list.data.items.length ? (
-          <div className="grid gap-3 lg:grid-cols-2">
-            {list.data.items.map((o, i) => (
-              <div key={o.id} className="grid gap-3 rounded-[20px] border border-border bg-surface p-3">
-                <OrderCard o={o} owner={false} i={i} distributor={distributor} actions={false} />
-                <div className="px-2 pb-1"><Tracker o={o} owner={false} distributor={distributor} /></div>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <EmptyState icon={<ClipboardList />} title={view === "OPEN" ? "No orders in progress" : "Nothing here yet"}
-            description={`Order from ${distributor}'s stock and follow it here.`}
-            action={<Button variant="primary" asChild><Link href="/portal/order"><PackagePlus />Order cement</Link></Button>} />
-        )}
-    </div>
   );
 }

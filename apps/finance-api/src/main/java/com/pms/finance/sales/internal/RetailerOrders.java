@@ -266,7 +266,24 @@ public class RetailerOrders {
     /** Retailer orders: a retailer sees their own; the owner sees every retailer's. */
     @Transactional(readOnly = true)
     public Map<String, Object> list(String view, String retailer, String q) {
+        return list(view, retailer, q, null);
+    }
+
+    /**
+     * The same, in the order asked for: "newest" or "oldest" by when the order was placed; otherwise the work queue
+     * (waiting first, then approved by the day wanted, then the rest newest first).
+     */
+    @Transactional(readOnly = true)
+    public Map<String, Object> list(String view, String retailer, String q, String sort) {
         Scope s = scope();
+        String by = sort == null ? "" : sort.trim().toLowerCase(Locale.ROOT);
+        String order = switch (by) {
+            case "newest" -> "r.created_at DESC, r.order_no DESC";
+            case "oldest" -> "r.created_at ASC, r.order_no ASC";
+            default -> """
+                    CASE r.status WHEN 'WAITING' THEN 0 WHEN 'APPROVED' THEN 1 ELSE 2 END,
+                    CASE WHEN r.status IN ('WAITING', 'APPROVED') THEN r.wanted_on END, r.created_at DESC""";
+        };
         Set<String> statuses = VIEWS.getOrDefault(view == null ? "ALL" : view.toUpperCase(Locale.ROOT), VIEWS.get("ALL"));
         Map<String, Object> p = new HashMap<>();
         p.put("c", s.customer());
@@ -276,9 +293,7 @@ public class RetailerOrders {
         List<Map<String, Object>> items = jdbc.sql(SELECT + """
                  WHERE r.customer_id = :c AND r.status IN (:st) AND (CAST(:who AS text) IS NULL OR r.retailer_id = :who)
                    AND (CAST(:q AS text) IS NULL OR r.order_no ILIKE :q OR r.retailer_name ILIKE :q)
-                 ORDER BY CASE r.status WHEN 'WAITING' THEN 0 WHEN 'APPROVED' THEN 1 ELSE 2 END,
-                          CASE WHEN r.status IN ('WAITING', 'APPROVED') THEN r.wanted_on END, r.created_at DESC
-                 LIMIT 200""").params(p).query().listOfRows();
+                 ORDER BY""" + " " + order + " LIMIT 200").params(p).query().listOfRows();
         withLines(items);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("items", items);
@@ -651,11 +666,11 @@ public class RetailerOrders {
             return orders.place(in);
         }
 
-        @Operation(summary = "Retailer orders (view: OPEN, WAITING, APPROVED, DELIVERED, CLOSED or ALL): a retailer's own, or every retailer's for the owner")
+        @Operation(summary = "Retailer orders (view: OPEN, WAITING, APPROVED, DELIVERED, CLOSED or ALL; sort: newest or oldest): a retailer's own, or every retailer's for the owner")
         @GetMapping("/retailer-orders")
         public Map<String, Object> list(@RequestParam(required = false) String view, @RequestParam(required = false) String retailer,
-                                        @RequestParam(required = false) String q) {
-            return orders.list(view, retailer, q);
+                                        @RequestParam(required = false) String q, @RequestParam(required = false) String sort) {
+            return orders.list(view, retailer, q, sort);
         }
 
         @Operation(summary = "For the owner: retailer orders waiting for you, to hand over, and the last ones done")

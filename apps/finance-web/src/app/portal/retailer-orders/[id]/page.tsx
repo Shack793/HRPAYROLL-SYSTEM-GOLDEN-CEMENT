@@ -7,6 +7,7 @@ import { useParams } from "next/navigation";
 import * as React from "react";
 import { limitWords, OrderActions, StoreChecks, Tracker } from "@/components/portal/retailers/orders";
 import { OrderBilling } from "@/components/portal/billing/order-billing";
+import { payStage } from "@/components/portal/retailers/my-orders";
 import { useApi } from "@/lib/api";
 import { dayWords, perUnit, qty, type RetailerOrderDetail, statusOf, type Step } from "@/lib/stock";
 
@@ -47,7 +48,7 @@ export default function RetailerOrderPage() {
               {d.can.orderAgain && o.status !== "WAITING" ? <Button asChild><Link href={`/portal/order?again=${o.id}`}><RotateCcw />Order again</Link></Button> : null}
             </div>
           </div>
-          <Tracker o={o} owner={owner} distributor={d.distributor.name} />
+          <Tracker o={o} owner={owner} distributor={d.distributor.name} pay={payStage(o, d.invoice, false, owner)} />
         </section>
       </div>
 

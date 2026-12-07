@@ -157,7 +157,7 @@ export function RetailerShop() {
 
   const waiting = open.data?.counts.waiting ?? 0;
   const terms = s?.paymentTerms ? TERMS[s.paymentTerms.terms] : null;
-  const termsMore = !s?.paymentTerms ? "" : s.paymentTerms.terms === "DEPOSIT" ? `Deposit: ${s.paymentTerms.depositPercent}%.` : s.paymentTerms.terms === "CREDIT" ? `Pay within ${s.paymentTerms.creditDays} days of invoice.` : "";
+  const termsMore = termsExtra(s?.paymentTerms);
   const last = s?.lastOrder ? s.lastOrder.lines.map((l) => qty(l.quantity, s.products.find((p) => p.sku === l.sku)?.uom ?? "BAG")).join(" + ") : null;
   const notes = NOTES[handover];
   // Payment comes first; only approved credit lets the bags go before it.
@@ -179,19 +179,9 @@ export function RetailerShop() {
       ) : (
         <div className="shop-layout">
           <div className="shop-main">
-            <section className="shop-supplier" aria-label="Your supplier">
-              <span className="shop-supplier-mark" aria-hidden>{initials(distributor)}</span>
-              <div className="min-w-0">
-                <p className="portal-eyebrow">Your supplier</p>
-                <h2 className="truncate">{distributor}</h2>
-                <p className="text-[12px] text-muted">{[s.distributor.code, s.distributor.phone].filter(Boolean).join(" · ") || "Orders go to them for approval"}</p>
-              </div>
-              <div className="shop-supplier-facts">
-                {terms ? <span className="shop-chip" title={`${terms.description}${termsMore ? ` ${termsMore}` : ""}`}><Wallet />{terms.label}</span> : null}
-                {waiting ? <Link className="shop-chip is-warn" href="/portal/retailer-orders?view=OPEN"><Clock3 />{waiting} order{waiting === 1 ? "" : "s"} waiting for them</Link> : null}
-                {s.distributor.phone ? <a className="shop-chip" href={`tel:${s.distributor.phone}`}><Phone />Call</a> : null}
-              </div>
-            </section>
+            <SupplierStrip distributor={s.distributor} terms={s.paymentTerms}>
+              {waiting ? <Link className="shop-chip is-warn" href="/portal/retailer-orders?view=OPEN"><Clock3 />{waiting} order{waiting === 1 ? "" : "s"} waiting for them</Link> : null}
+            </SupplierStrip>
 
             <section className="shop-step" style={{ "--i": 1 } as React.CSSProperties} aria-labelledby="shop-what">
               <StepHead id="shop-what" n={1} done={lines.length > 0 && !over.length} title="What do you need?"
@@ -339,6 +329,31 @@ export function RetailerShop() {
         </div>
       ) : null}
     </>
+  );
+}
+
+function termsExtra(t: Shop["paymentTerms"]) {
+  return !t ? "" : t.terms === "DEPOSIT" ? `Deposit: ${t.depositPercent}%.` : t.terms === "CREDIT" ? `Pay within ${t.creditDays} days of invoice.` : "";
+}
+
+/** Who the retailer buys from: name, code and phone, how they want paying, and a call button. */
+export function SupplierStrip({ distributor, terms, children }: { distributor: Shop["distributor"]; terms?: Shop["paymentTerms"]; children?: React.ReactNode }) {
+  const t = terms ? TERMS[terms.terms] : null;
+  const more = termsExtra(terms);
+  return (
+    <section className="shop-supplier" aria-label="Your supplier">
+      <span className="shop-supplier-mark" aria-hidden>{initials(distributor.name)}</span>
+      <div className="min-w-0">
+        <p className="portal-eyebrow">Your supplier</p>
+        <h2 className="truncate">{distributor.name}</h2>
+        <p className="text-[12px] text-muted">{[distributor.code, distributor.phone].filter(Boolean).join(" · ") || "Orders go to them for approval"}</p>
+      </div>
+      <div className="shop-supplier-facts">
+        {t ? <span className="shop-chip" title={`${t.description}${more ? ` ${more}` : ""}`}><Wallet />{t.label}</span> : null}
+        {children}
+        {distributor.phone ? <a className="shop-chip" href={`tel:${distributor.phone}`}><Phone />Call</a> : null}
+      </div>
+    </section>
   );
 }
 

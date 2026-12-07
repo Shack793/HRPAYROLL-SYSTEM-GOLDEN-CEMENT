@@ -222,6 +222,10 @@ class RetailerIntegrationTest {
         assertThat(items(as(yaw, () -> shop.list("ALL", null, null)))).containsExactlyInAnyOrder(y, small);
         assertThat(items(as(owner, () -> shop.list("ALL", null, null)))).containsExactlyInAnyOrder(y, small, e);
         assertThat(items(as(owner, () -> shop.list("ALL", esi.id(), null)))).containsExactly(e);
+        // Newest first, or oldest first, when asked.
+        assertThat(items(as(owner, () -> shop.list("ALL", null, null, "newest")))).containsExactly(e, small, y);
+        assertThat(items(as(owner, () -> shop.list("ALL", null, null, "oldest")))).containsExactly(y, small, e);
+        assertThat(items(as(yaw, () -> shop.list("ALL", null, null, "newest")))).containsExactly(small, y);
         assertThatThrownBy(() -> as(yaw, () -> shop.detail(e))).isInstanceOf(NotFoundException.class);
         assertThatThrownBy(() -> as(esi, () -> shop.cancel(y, null))).isInstanceOf(NotFoundException.class);
 

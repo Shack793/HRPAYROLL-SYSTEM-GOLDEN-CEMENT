@@ -12,14 +12,20 @@ const REFRESH = ["/api/v1/portal"];
 
 /* ================================================================== the order's progress */
 
+/** The payment step, where the order has one: paid, on credit, being checked, or still to pay. */
+export type PayStage = { label: string; done: boolean; note: string };
+
+type Stage = { label: string; done?: boolean; now?: boolean; bad?: boolean; when?: string | null; wait?: string; note?: string };
+
 /**
- * Placed → approved → collected (or delivered), drawn as a track that fills as the order moves. A declined or
- * cancelled order stops where it stopped, in red.
+ * Placed → approved → (paid →) collected (or delivered), drawn as a track that fills as the order moves. A declined or
+ * cancelled order stops where it stopped, in red. Payment comes before the bags go, so its step sits before the last.
  */
-export function Tracker({ o, owner, distributor }: { o: RetailerOrder; owner: boolean; distributor?: string }) {
+export function Tracker({ o, owner, distributor, pay = null }: { o: RetailerOrder; owner: boolean; distributor?: string; pay?: PayStage | null }) {
   const stopped = o.status === "DECLINED" || o.status === "CANCELLED";
   const last = o.handover === "DELIVER" ? "Delivered" : "Collected";
-  const stages = stopped
+  const paidUp = !pay || pay.done;
+  const stages: Stage[] = stopped
     ? [
       { label: "Placed", done: true, when: o.created_at },
       { label: o.status === "DECLINED" ? "Declined" : "Cancelled", bad: true, when: o.status === "DECLINED" ? o.decided_at : o.cancelled_at },
@@ -27,24 +33,21 @@ export function Tracker({ o, owner, distributor }: { o: RetailerOrder; owner: bo
     : [
       { label: "Placed", done: true, when: o.created_at },
       { label: "Approved", done: o.status !== "WAITING", now: o.status === "WAITING", when: o.decided_at, wait: owner ? "Your turn" : `Waiting for ${distributor ?? "them"}` },
-      { label: last, done: o.status === "DELIVERED", now: o.status === "APPROVED", when: o.delivered_at, wait: o.handover === "DELIVER" ? (owner ? "Deliver it" : "On its way soon") : owner ? "Hand it over" : "Ready to collect" },
+      ...(pay ? [{ label: pay.label, done: pay.done, now: !pay.done && o.status !== "WAITING", note: pay.note }] : []),
+      { label: last, done: o.status === "DELIVERED", now: o.status === "APPROVED" && paidUp, when: o.delivered_at,
+        wait: o.handover === "DELIVER" ? (owner ? "Deliver it" : "On its way soon") : owner ? "Hand it over" : "Ready to collect" },
     ];
-  const doneCount = stages.filter((s) => "done" in s && s.done).length + (stopped ? 1 : 0);
-  const progress = (doneCount - 1) / Math.max(1, stages.length - 1);
+  const lastDone = stages.reduce((m, s, i) => (s.done || s.bad ? i : m), 0);
+  const progress = lastDone / Math.max(1, stages.length - 1);
   return (
     <div className={cn("ro-track", stopped && "is-stopped")} style={{ "--n": stages.length, "--p": progress } as React.CSSProperties} aria-label={`Progress: ${statusOf(o.status, o.handover, owner, distributor).label}`}>
-      {stages.map((s, i) => {
-        const bad = "bad" in s && s.bad;
-        const done = "done" in s && s.done;
-        const now = "now" in s && s.now;
-        return (
-          <div key={s.label} className={cn("ro-step", done && "is-done", now && "is-now", bad && "is-bad")}>
-            <span className="ro-step-dot">{bad ? <X /> : done ? <Check /> : now ? <CircleDot /> : <Clock3 />}</span>
-            <b>{s.label}</b>
-            <small>{s.when && (done || bad) ? relative(s.when) : now && "wait" in s ? s.wait : i === stages.length - 1 && !done ? "Next" : ""}</small>
-          </div>
-        );
-      })}
+      {stages.map((s, i) => (
+        <div key={s.label} className={cn("ro-step", s.done && "is-done", s.now && "is-now", s.bad && "is-bad")}>
+          <span className="ro-step-dot">{s.bad ? <X /> : s.done ? <Check /> : s.now ? <CircleDot /> : <Clock3 />}</span>
+          <b>{s.label}</b>
+          <small>{s.note ?? (s.when && (s.done || s.bad) ? relative(s.when) : s.now && s.wait ? s.wait : i === stages.length - 1 && !s.done ? "Next" : "")}</small>
+        </div>
+      ))}
     </div>
   );
 }
