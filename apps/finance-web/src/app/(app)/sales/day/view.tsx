@@ -91,7 +91,7 @@ export default function MyDay() {
                     <Link href={`/sales/orders/${o.id}`} className="flex flex-wrap items-center gap-3 px-5 py-3.5 hover:bg-surface-2">
                       <div className="min-w-0 flex-1">
                         <p className="truncate font-medium text-fg">{o.customerName}</p>
-                        <p className="truncate text-[12.5px] text-muted">{o.status === "CREDIT_HOLD" ? o.creditMessage : o.status === "RETURNED" ? o.decisionNote : o.status === "DRAFT" ? "Your draft: finish and send it" : data.automatic ? `Add trucks for ${shortDay(o.scheduledDate)}` : o.status === "CONFIRMED" ? `Send for loading · ${shortDay(o.scheduledDate)}` : o.status === "LOADING" ? "Loading at the plant" : `Add trucks for ${shortDay(o.scheduledDate)}`}</p>
+                        <p className="truncate text-[12.5px] text-muted">{o.status === "CREDIT_HOLD" ? o.creditMessage : o.status === "RETURNED" ? o.decisionNote : o.status === "DRAFT" ? "Your draft: finish and send it" : o.status === "CONFIRMED" ? `Send for loading · ${shortDay(o.scheduledDate)}` : o.status === "LOADING" ? "Loading at the plant" : ""}</p>
                       </div>
                       <span className="text-right"><OrderBadge status={o.status} /><span className="mt-1 block font-mono text-[11.5px] text-faint">{o.orderNo} · {compactMoney(o.total)}</span></span>
                     </Link>

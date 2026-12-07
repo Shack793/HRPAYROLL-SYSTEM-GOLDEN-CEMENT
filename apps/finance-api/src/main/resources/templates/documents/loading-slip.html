@@ -27,7 +27,7 @@
   <span th:text="${automatic ? 'The gate admits this truck once the order is paid and approved.' : 'The gate admits this truck once the sales officer sends the order for loading.'}">The gate admits this truck once the order is paid and approved.</span>
 </div>
 
-<div class="clearance wait" th:if="${pickupDeadline != null}"><strong>Collect within 48 hours of full payment.</strong> Deadline: <span th:text="${pickupDeadline}"></span>. Uncollected quantities expire; unused funds remain account credit.</div>
+<div class="clearance wait" th:if="${pickupDeadline != null}"><strong>Collect within 48 hours of full payment.</strong> Deadline: <span th:text="${#temporals.format(pickupDeadline, 'd MMM yyyy, HH:mm')}"></span> (Ghana time). Uncollected quantities expire; the unused money goes back to your wallet.</div>
 <div th:if="${pickupAt != null}" style="margin-bottom:10pt">This truck's pickup appointment: <strong th:text="${pickupAt}"></strong></div>
 <div class="gate">
   <table style="width: 100%; border-collapse: collapse;">
@@ -71,11 +71,6 @@
     </td>
   </tr>
 </table>
-
-<div class="muted" style="margin-top: 6pt;">
-  Show this slip at the gate. The weighbridge weighs the truck empty and full; the load is checked against this slip
-  before the truck leaves. One slip is one truck, used once.
-</div>
 
 <div th:replace="~{documents/_parts :: verify('Gate: scan the code to check this slip is genuine and still open.')}"></div>
 </body>

@@ -1,0 +1,266 @@
+"use client";
+
+import NumberFlow from "@number-flow/react";
+import { Button, cn, dateTime, EmptyState, money, PageHeader, relative, Skeleton, toNumber } from "@pms/ui";
+import {
+  ArrowDownLeft, ArrowRight, ArrowUpRight, CircleDollarSign, Clock3, HandCoins, LockKeyhole, LockKeyholeOpen, PackagePlus, ShieldCheck, Undo2, Wallet as WalletIcon,
+} from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import * as React from "react";
+import { HistoryFold } from "@/components/history-fold";
+import { PayFromWalletDialog, type WalletPayment } from "@/components/portal/wallet-pay";
+import { OrderBadge } from "@/components/sales/bits";
+import { useApi } from "@/lib/api";
+import { useRetailer } from "@/lib/me";
+import { type OrderStatus, PAYMENT_LABEL, type Wallet, type WalletHold, type WalletMove, type WalletWaiting } from "@/lib/sales";
+
+/**
+ * The distributor's wallet: money they have paid Golden Cement that no invoice has used yet. It pays their next orders;
+ * what an approved order is waiting to collect is held for it, and comes back here when the order is cancelled or its
+ * collection time runs out. The same figure finance sees in Distributor wallets.
+ */
+export default function PortalWallet() {
+  const router = useRouter();
+  const retailer = useRetailer();
+  React.useEffect(() => { if (retailer) router.replace("/portal/retailer"); }, [retailer, router]);
+  const q = useApi<Wallet>(retailer ? null : "/api/v1/portal/wallet", undefined, { refetchInterval: 30_000 });
+  const [pay, setPay] = React.useState<WalletPayment | null>(null);
+  const d = q.data;
+
+  return (
+    <div className="portal-lounge">
+      <PageHeader eyebrow="Account" title="Wallet"
+        description="Money you've paid Golden Cement that hasn't been used for cement yet. Some may be set aside for orders you haven't collected; the rest pays for your next order."
+        actions={<Button variant="primary" asChild><Link href="/portal/order"><PackagePlus />Place an order</Link></Button>} />
+
+      {q.error ? (
+        <EmptyState icon={<LockKeyhole />} title="The wallet is for the account's owner"
+          description="Ask your account owner if you need to see or spend the account's money." />
+      ) : !d ? (
+        <div className="grid gap-5"><Skeleton className="h-[260px] rounded-[26px]" /><Skeleton className="h-40 rounded-[22px]" /></div>
+      ) : (
+        <>
+          <WalletHero d={d} />
+          {d.waiting.length ? <WaitingPanel rows={d.waiting} available={toNumber(d.available)} onPay={setPay} /> : null}
+          <HeldPanel holds={d.holds} />
+          <HowItWorks />
+          <WalletHistory moves={d.history} />
+        </>
+      )}
+
+      <PayFromWalletDialog payment={pay} onClose={() => setPay(null)} />
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ the money */
+
+function WalletHero({ d }: { d: Wallet }) {
+  const balance = Math.max(0, toNumber(d.balance));
+  const setAside = Math.min(balance, toNumber(d.held));
+  const ready = Math.max(0, toNumber(d.available));
+  const checking = toNumber(d.checking);
+  const orders = d.holds.length;
+  const forOrders = orders === 1 ? "1 order" : `${orders} orders`;
+  const readyPct = balance > 0 ? (ready / balance) * 100 : 0;
+  // One plain sentence: what the money in the wallet is doing right now.
+  const sentence = balance <= 0 ? "Your wallet is empty. When you pay more than an order needs, or don't collect all of it, the money stays here for your next order."
+    : setAside <= 0 ? "All of it is ready for your next order."
+      : ready <= 0 ? `All of it is set aside for ${forOrders} you haven't collected yet.`
+        : `${money(setAside)} is set aside for ${forOrders} you haven't collected yet. The other ${money(ready)} is ready for your next order.`;
+  return (
+    <section className="wallet-hero" aria-label="Your wallet">
+      <div className="wallet-hero-grid">
+        <div className="wallet-hero-main">
+          <p className="wallet-eyebrow"><WalletIcon aria-hidden />Money in your wallet</p>
+          <p className="wallet-amount" aria-live="polite">
+            <span className="wallet-currency">GH₵</span>
+            <NumberFlow value={balance} format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }} locales="en-GH" className="tabular" />
+          </p>
+          <p className="wallet-lede">{sentence}</p>
+          {balance > 0 ? (
+            <div className="wallet-bar" role="img" aria-label={`${money(setAside)} set aside for your orders and ${money(ready)} ready for a new order`}>
+              {setAside > 0 ? <span className="is-held" style={{ width: `${100 - readyPct}%` }} /> : null}
+              {ready > 0 ? <span className="is-free" style={{ width: `${readyPct}%` }} /> : null}
+            </div>
+          ) : null}
+          {checking > 0 ? (
+            <p className="wallet-checking"><Clock3 aria-hidden />{money(checking)} you told us you paid is being checked by the cashier. It's added here once they confirm it.</p>
+          ) : null}
+        </div>
+        <div className="wallet-parts">
+          <div className="wallet-part is-held">
+            <span className="wallet-part-icon" aria-hidden><LockKeyhole /></span>
+            <div className="min-w-0">
+              <p className="wallet-part-label">Set aside for your orders</p>
+              <p className="wallet-part-amount tabular">{money(setAside)}</p>
+              <p className="wallet-part-note">{orders ? `Kept for ${forOrders} you haven't collected yet. It pays for the cement when it's loaded.` : "Nothing is set aside: no order is waiting to be collected."}</p>
+            </div>
+          </div>
+          <div className="wallet-part is-free">
+            <span className="wallet-part-icon" aria-hidden><CircleDollarSign /></span>
+            <div className="min-w-0">
+              <p className="wallet-part-label">Ready for a new order</p>
+              <p className="wallet-part-amount tabular">{money(ready)}</p>
+              <p className="wallet-part-note">{ready > 0 ? "Place an order and this pays for it as soon as Golden Cement approves it." : "Pay for your next order as usual, by bank or mobile money."}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ orders it can pay */
+
+function WaitingPanel({ rows, available, onPay }: { rows: WalletWaiting[]; available: number; onPay: (p: WalletPayment) => void }) {
+  return (
+    <section className="portal-panel wallet-section" aria-labelledby="wallet-waiting">
+      <header className="wallet-section-head">
+        <span className="wallet-section-icon is-warn" aria-hidden><HandCoins /></span>
+        <div><h2 id="wallet-waiting">Waiting for payment</h2><p>Approved orders that load as soon as they're paid.</p></div>
+      </header>
+      <ul className="wallet-rows">
+        {rows.map((w) => {
+          const due = toNumber(w.due);
+          const pays = toNumber(w.walletPays);
+          return (
+            <li key={w.id} className="wallet-row">
+              <div className="min-w-0 flex-1">
+                <p className="wallet-row-title"><Link href={`/portal/orders/${w.id}`}>{w.orderNo}</Link><span>{money(w.total)}{w.createdName ? ` · ${w.createdName}` : ""}</span></p>
+                <p className="wallet-row-note">
+                  {w.onCredit
+                    ? pays > 0 ? "On credit but over your limit: your wallet can pay all of it now." : "On credit but over your limit. Your wallet doesn't hold enough to pay all of it."
+                    : w.walletCovers ? `Your wallet pays the ${money(due)} still due.`
+                      : pays > 0 ? `Your wallet pays ${money(pays)}; ${money(due - pays)} left to pay by bank or mobile money.`
+                        : `${money(due)} still to pay.${available <= 0 ? " Nothing in your wallet is ready to use right now." : ""}`}
+                </p>
+              </div>
+              <div className="wallet-row-end">
+                {pays > 0 ? (
+                  <Button variant="primary" size="sm" onClick={() => onPay({ id: w.id, orderNo: w.orderNo, total: w.total, due: w.onCredit ? w.total : w.due, walletPays: pays, onCredit: w.onCredit })}>
+                    <WalletIcon />Pay {money(pays)}
+                  </Button>
+                ) : (
+                  <Button size="sm" asChild><Link href={`/portal/orders/${w.id}`}>Open order<ArrowRight /></Link></Button>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ what is held */
+
+function HeldPanel({ holds }: { holds: WalletHold[] }) {
+  return (
+    <section className="portal-panel wallet-section" aria-labelledby="wallet-held">
+      <header className="wallet-section-head">
+        <span className="wallet-section-icon is-violet" aria-hidden><LockKeyhole /></span>
+        <div><h2 id="wallet-held">Set aside for your orders</h2><p>Kept for these orders until the cement is loaded. If you don't collect it in time, the money is ready to use again.</p></div>
+      </header>
+      {holds.length ? (
+        <ul className="wallet-rows">
+          {holds.map((h) => {
+            const left = h.pickupDeadline ? (new Date(h.pickupDeadline).getTime() - Date.now()) / 3_600_000 : null;
+            return (
+              <li key={h.id} className="wallet-row">
+                <div className="min-w-0 flex-1">
+                  <p className="wallet-row-title">
+                    {h.orderId ? <Link href={`/portal/orders/${h.orderId}`}>{h.orderNo}</Link> : <span className="font-semibold text-ink">{h.orderNo ?? "An order"}</span>}
+                    {h.status ? <OrderBadge status={h.status as OrderStatus} portal /> : null}
+                  </p>
+                  <p className={cn("wallet-row-note", left !== null && left < 12 && "text-warn")}>
+                    {h.pickupDeadline
+                      ? <><Clock3 className="wallet-inline-icon" aria-hidden />Collect by {dateTime(h.pickupDeadline)}{left !== null ? ` · ${hoursLeft(left)}` : ""}</>
+                      : `Held since ${relative(h.createdAt)}`}
+                  </p>
+                </div>
+                <div className="wallet-row-end"><span className="wallet-row-amount tabular">{money(h.remaining)}</span></div>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="wallet-empty">Nothing is set aside: no order is waiting to be collected.</p>
+      )}
+    </section>
+  );
+}
+
+const hoursLeft = (h: number) => h <= 0 ? "time's up" : h < 1 ? `${Math.max(1, Math.round(h * 60))} min left` : h < 48 ? `${Math.round(h)} h left` : `${Math.round(h / 24)} days left`;
+
+/* ------------------------------------------------------------------ how it works */
+
+function HowItWorks() {
+  const steps = [
+    { icon: <ArrowDownLeft />, title: "Money comes in", body: "Payments the cashier verifies land here. Paying more than an order needs leaves the rest here too." },
+    { icon: <LockKeyhole />, title: "Set aside when approved", body: "When Golden Cement approves an order, its money is set aside for it. Collect the cement within 48 hours." },
+    { icon: <LockKeyholeOpen />, title: "Ready again", body: "If you don't collect in time or the order is cancelled, the money for what you didn't collect is ready for another order." },
+  ];
+  return (
+    <section className="wallet-how" aria-label="How your wallet works">
+      {steps.map((s, i) => (
+        <div key={s.title} className="wallet-how-step">
+          <span className="wallet-how-icon" aria-hidden>{s.icon}</span>
+          <p className="wallet-how-n">{i + 1}</p>
+          <h3>{s.title}</h3>
+          <p>{s.body}</p>
+        </div>
+      ))}
+      <p className="wallet-how-foot"><ShieldCheck aria-hidden />Golden Cement finance sees the same figures. Questions about your wallet? Ask your sales officer.</p>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ history */
+
+const MOVE_ICON: Record<WalletMove["kind"], React.ReactNode> = {
+  PAID_IN: <ArrowDownLeft />, SPENT: <ArrowUpRight />, REVERSED: <Undo2 />, FREED: <LockKeyholeOpen />, IN: <CircleDollarSign />, OUT: <ArrowUpRight />,
+};
+
+function WalletHistory({ moves }: { moves: WalletMove[] }) {
+  const first = moves[0];
+  return (
+    <HistoryFold title="Wallet history" noun="movement" count={moves.length} icon={<WalletIcon />}
+      latest={first ? { text: `${first.title.toLowerCase()} ${first.kind === "FREED" ? "" : toNumber(first.amount) < 0 ? "−" : "+"}${money(Math.abs(toNumber(first.amount)))}`.replace("  ", " "), at: first.at } : null}
+      empty="No money has come in yet">
+      <ul className="wallet-moves">
+        {moves.map((m) => {
+          const amount = toNumber(m.amount);
+          const tone = m.kind === "FREED" ? "is-freed" : amount < 0 ? "is-out" : "is-in";
+          return (
+            <li key={`${m.kind}:${m.id}`} className={cn("wallet-move", tone)}>
+              <span className="wallet-move-icon" aria-hidden>{MOVE_ICON[m.kind]}</span>
+              <div className="min-w-0 flex-1">
+                <p className="wallet-move-title">{m.title}</p>
+                <p className="wallet-move-detail">{moveDetail(m).map((part, i) => <React.Fragment key={i}>{i ? " · " : ""}{part}</React.Fragment>)}</p>
+                <p className="wallet-move-when">{dateTime(m.at)}</p>
+              </div>
+              <div className="wallet-move-end">
+                <p className="wallet-move-amount tabular">{m.kind === "FREED" ? "" : amount < 0 ? "−" : "+"}{money(Math.abs(amount))}</p>
+                <p className="wallet-move-balance tabular">{m.balance != null ? `In wallet after: ${money(m.balance)}` : "Ready to use again"}</p>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </HistoryFold>
+  );
+}
+
+/** What a movement was: how it was paid and its reference, why money came back, and the order it was for. */
+function moveDetail(m: WalletMove): React.ReactNode[] {
+  const parts: React.ReactNode[] = [];
+  if (m.kind === "PAID_IN") {
+    if (m.method) parts.push(PAYMENT_LABEL[m.method] ?? m.method.replace(/_/g, " ").toLowerCase());
+    if (m.reference) parts.push(m.reference);
+  }
+  if (m.detail) parts.push(m.detail);
+  if (m.orderNo) parts.push(m.orderId ? <Link href={`/portal/orders/${m.orderId}`}>{m.kind === "SPENT" ? `Order ${m.orderNo}` : m.orderNo}</Link> : `for ${m.orderNo}`);
+  return parts;
+}

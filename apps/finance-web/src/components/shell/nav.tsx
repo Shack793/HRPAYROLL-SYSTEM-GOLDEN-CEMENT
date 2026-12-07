@@ -76,7 +76,7 @@ export const NAV: NavGroup[] = [
       { href: "/finance/customers", label: "Distributor accounts", icon: <Users /> },
       { href: "/finance/receivables/notices", label: "Payment notices", icon: <BellRing />, badge: "notices" },
       { href: "/finance/credit", label: "Credit control", icon: <ShieldCheck /> },
-      { href: "/finance/wallets", label: "Prepaid wallets", icon: <Wallet /> },
+      { href: "/finance/wallets", label: "Distributor wallets", icon: <Wallet /> },
       { href: "/finance/collections", label: "Collections", icon: <Coins /> },
       { href: "/finance/banking", label: "Banking", icon: <Landmark />, badge: "bank" },
     ],

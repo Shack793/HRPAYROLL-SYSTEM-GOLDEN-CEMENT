@@ -90,6 +90,7 @@ class SalesFlowIntegrationTest {
     }
 
     @Autowired com.pms.finance.sales.internal.TeamOrders teamOrders;
+    @Autowired com.pms.finance.sales.internal.DistributorWallet wallet;
 
     @Test
     @org.springframework.security.test.context.support.WithMockUser(authorities="PERM_PORTAL_SELF")
@@ -151,6 +152,48 @@ class SalesFlowIntegrationTest {
         var replacement=as(portal,()->orders.create(order(c,600,true)));
         as(MANAGER,()->orders.approve(replacement.id(),null));
         assertThat(orders.get(replacement.id()).status()).isEqualTo("CONFIRMED");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void theWalletPaysAWaitingOrderWithMoneyBackFromAnExpiredOne() {
+        CustomerView c=distributor("PREPAID"); CurrentUser portal=portalUser(c);
+        var first=as(portal,()->orders.create(order(c,600,true)));
+        as(MANAGER,()->orders.approve(first.id(),null));
+        verifyPaid(tellPaid(portal,first,"54000","WALLET-"+Ids.newToken()),"54000");
+        assertThat(orders.get(first.id()).status()).isEqualTo("CONFIRMED");
+        // A second order while the money is held for the first: it waits, and the wallet has nothing free.
+        var second=as(portal,()->orders.create(order(c,600,true)));
+        as(MANAGER,()->orders.approve(second.id(),null));
+        assertThat(orders.get(second.id()).status()).isEqualTo("CREDIT_HOLD");
+        assertThat(as(portal,()->reads.detail(second.id())).can().payFromWallet()).isFalse();
+        assertRule(()->as(portal,()->orders.payFromWallet(second.id())),"WALLET_EMPTY");
+
+        // The first order's collection time runs out: its money is free in the wallet again, and the history says so.
+        jdbc.sql("UPDATE sales.orders SET pickup_deadline=now()-interval '1 second' WHERE id=:id").param("id",first.id()).update();
+        as(MANAGER,()->orders.expirePickup(first.id()));
+        Map<String,Object> before=as(portal,()->wallet.wallet());
+        assertThat((BigDecimal)before.get("balance")).isEqualByComparingTo("54000");
+        assertThat((BigDecimal)before.get("available")).isEqualByComparingTo("54000");
+        assertThat((List<Map<String,Object>>)before.get("history"))
+                .anySatisfy(h->{assertThat(h.get("kind")).isEqualTo("FREED");assertThat(h.get("orderNo")).isEqualTo(first.orderNo());})
+                .anySatisfy(h->{assertThat(h.get("kind")).isEqualTo("PAID_IN");assertThat((BigDecimal)h.get("amount")).isEqualByComparingTo("54000");});
+        assertThat((List<Map<String,Object>>)before.get("waiting"))
+                .singleElement().satisfies(w->assertThat(w.get("walletCovers")).isEqualTo(true));
+        assertThat(as(portal,()->reads.detail(second.id())).can().payFromWallet()).isTrue();
+        // Another distributor doesn't even see the order.
+        assertRule(()->as(portalUser(distributor("PREPAID")),()->orders.payFromWallet(second.id())),"NOT_FOUND",true);
+
+        var paid=as(portal,()->orders.payFromWallet(second.id()));
+        assertThat(paid.status()).isEqualTo("CONFIRMED");
+        assertThat(paid.paymentMethod()).isEqualTo("WALLET");
+        assertThat(paid.pickupDeadline()).isNotNull();
+        assertThat(as(portal,()->reads.detail(second.id())).can().payNotice()).as("nothing left to pay").isFalse();
+        Map<String,Object> after=as(portal,()->wallet.summary());
+        assertThat((BigDecimal)after.get("held")).isEqualByComparingTo("54000");
+        assertThat((BigDecimal)after.get("available")).isEqualByComparingTo("0");
+        assertThat(as(portal,()->reads.detail(second.id())).events()).extracting(Sales.EventView::kind).contains("WALLET_PAYMENT");
+        assertRule(()->as(portal,()->orders.payFromWallet(second.id())),"NOT_WAITING");
     }
 
     @Test
@@ -389,7 +432,12 @@ class SalesFlowIntegrationTest {
         // With the weighbridge dispatching (the default) there is no button to send it; the old step still works through the API.
         assertThat(as(OFFICER, () -> reads.detail(o.id())).can().sendForLoading()).isFalse();
         assertRule(() -> as(OFFICER, () -> orders.sendForLoading(o.id(), null)), "TRUCKS_MISSING");
-        as(OFFICER, () -> orders.assignTrucks(o.id(), List.of(
+        // Distributors name their own trucks: sales staff can't.
+        assertRule(() -> as(OFFICER, () -> orders.assignTrucks(o.id(), List.of(
+                new Sales.TruckAssignment(slips.get(0).id(), null, "GE 7000-24", "Kwame Ofori", null)))), "DISTRIBUTOR_TRUCKS");
+        assertThat(as(OFFICER, () -> reads.detail(o.id())).can().assignTrucks()).isFalse();
+        assertThat(as(portal, () -> reads.detail(o.id())).can().assignTrucks()).isTrue();
+        as(portal, () -> orders.assignTrucks(o.id(), List.of(
                 new Sales.TruckAssignment(slips.get(0).id(), null, "GE 7001-24", "Kwame Ofori", null),
                 new Sales.TruckAssignment(slips.get(1).id(), null, "GE 7002-24", "Yaw Boakye", null))));
         assertRule(() -> as(OTHER_OFFICER, () -> orders.sendForLoading(o.id(), null)), "NOT_YOUR_DISTRIBUTOR");
@@ -420,7 +468,7 @@ class SalesFlowIntegrationTest {
         var c=distributor("ACCOUNT");var portal=portalUser(c);assign(c,OFFICER);
         var o=as(OFFICER,()->orders.create(order(c,1800,true)));as(MANAGER,()->orders.approve(o.id(),null));
         var slips=loading.forOrder(o.id());
-        as(OFFICER,()->orders.assignTrucks(o.id(),java.util.stream.IntStream.range(0,3).mapToObj(i->new Sales.TruckAssignment(slips.get(i).id(),null,"BULK-"+i+"-"+Ids.newToken(),"Test driver",null)).toList()));
+        as(portal,()->orders.assignTrucks(o.id(),java.util.stream.IntStream.range(0,3).mapToObj(i->new Sales.TruckAssignment(slips.get(i).id(),null,"BULK-"+i+"-"+Ids.newToken(),"Test driver",null)).toList()));
         as(FINANCE,()->settings.update("sales.weighbridge.dispatch","false"));
         try {
             as(OFFICER,()->orders.sendForLoading(o.id(),null));

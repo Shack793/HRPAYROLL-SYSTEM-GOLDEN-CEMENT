@@ -588,7 +588,8 @@ public class DistributorService {
         if (!Set.of("BANK_TRANSFER", "BANK_DEPOSIT", "MOMO").contains(method)) {
             throw new BusinessRuleException("BAD_METHOD", "Choose bank transfer, bank deposit or mobile money.");
         }
-        if (!method.equals(o.paymentMethod())) throw new BusinessRuleException("PAYMENT_METHOD_MISMATCH", "Use the payment method selected on this order.");
+        // A wallet order the wallet couldn't cover in full: the rest comes by bank or mobile money.
+        if (!"WALLET".equals(o.paymentMethod()) && !method.equals(o.paymentMethod())) throw new BusinessRuleException("PAYMENT_METHOD_MISMATCH", "Use the payment method selected on this order.");
         if (blank(in.reference()) == null || in.reference().length()>200) {
             throw new BusinessRuleException("REFERENCE_REQUIRED", "Enter the bank or mobile money reference.");
         }

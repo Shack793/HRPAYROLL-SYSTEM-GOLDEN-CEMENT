@@ -2,7 +2,7 @@
 
 import { Badge, Button, Card, cn, EmptyState, Dialog, Field, money, NativeSelect, number, Segmented, Skeleton, Input, Textarea, toNumber } from "@pms/ui";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarDays, CircleAlert, Factory, MapPin, Minus, PackageOpen, Plus, Send, ShieldCheck, Truck } from "lucide-react";
+import { CalendarDays, CircleAlert, Factory, MapPin, Minus, PackageOpen, Plus, Send, ShieldCheck, Truck, Wallet } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
@@ -12,7 +12,7 @@ import { type PortalPreferences } from "@/lib/portal";
 import { api, ApiError, useAction, useApi } from "@/lib/api";
 import {
   type CatalogItem, type Day, type StockWord, type OrderDetail, type OrderInput, type OrderView, PAYMENT_BY_TYPE, PAYMENT_LABEL, type Position, type Priced,
-  qty, shortDay, type Site, type Truck as SavedTruck, truckCount,
+  qty, shortDay, type Site, type Truck as SavedTruck, truckCount, type WalletSummary,
 } from "@/lib/sales";
 
 type Mode = "portal" | "staff";
@@ -49,7 +49,8 @@ export function OrderForm({ mode, customerId, edit, from, start = null, accountT
   const base = mode === "portal" ? "/api/v1/portal" : "/api/v1/sales";
   const catalog = useApi<CatalogItem[]>(customerId ? (mode === "portal" ? `${base}/catalog` : `${base}/catalog`) : null, mode === "staff" && customerId ? { customerId } : undefined);
   const sites = useApi<Site[]>(customerId ? (mode === "portal" ? `${base}/sites` : `${base}/distributors/${customerId}/sites`) : null);
-  const fleet = useApi<SavedTruck[]>(customerId ? (mode === "portal" ? `${base}/trucks` : `${base}/distributors/${customerId}/trucks`) : null);
+  // Distributors pick their own trucks; sales staff don't, so their form never loads a fleet.
+  const fleet = useApi<SavedTruck[]>(customerId && mode === "portal" ? `${base}/trucks` : null);
   const days = useApi<Day[]>(`${base}/availability`, { days: 21 });
 
   const seed = edit ?? from ?? null;
@@ -137,12 +138,12 @@ export function OrderForm({ mode, customerId, edit, from, start = null, accountT
     return {sku,index:i+1,key:`${sku}:${i+1}`,name:item?.name ?? sku,kind:item?.uom==='TONNE'?'TANKER':'FLATBED',tonnes:item?.uom==='TONNE'?toNumber(item.perTruck):Math.min(1,count-i)*toNumber(item?.perTruck ?? 600)*toNumber(item?.kgPerUnit ?? 50)/1000};
   }));
   const eligible=(slot:typeof loadSlots[number],truck:SavedTruck)=>truck.kind===slot.kind&&toNumber(truck.capacity_t)>=slot.tonnes;
-  // Delivered orders go on Golden Cement's own trucks, booked by the appointment officer: no distributor trucks.
-  const plannedTrucks=collection==='DELIVERY'?[]:loadSlots.filter(s=>!!chosenVehicles[s.key]).map(s=>({sku:s.sku,loadIndex:s.index,truckId:chosenVehicles[s.key]}));
-  const vehicleChoicesValid=collection==='DELIVERY'||plannedTrucks.length===new Set(plannedTrucks.map(s=>s.truckId)).size && loadSlots.every(s=>!chosenVehicles[s.key]||fleet.data?.some(t=>t.id===chosenVehicles[s.key]&&eligible(s,t)));
+  // The distributor's own trucks carry every order they place, collected or delivered; sales staff don't choose them.
+  const plannedTrucks=mode!=='portal'?[]:loadSlots.filter(s=>!!chosenVehicles[s.key]).map(s=>({sku:s.sku,loadIndex:s.index,truckId:chosenVehicles[s.key]}));
+  const vehicleChoicesValid=mode!=='portal'||plannedTrucks.length===new Set(plannedTrucks.map(s=>s.truckId)).size && loadSlots.every(s=>!chosenVehicles[s.key]||fleet.data?.some(t=>t.id===chosenVehicles[s.key]&&eligible(s,t)));
   const input: OrderInput = {
     customerId: mode === "staff" ? customerId : undefined, lines, collection, siteId: collection === "DELIVERY" ? siteId : null,
-    requestedDate: date, paymentMethod: retailer ? (seed?.order.paymentMethod ?? null) : payment || null, notes: notes.trim() || null, plannedTrucks,
+    requestedDate: date, paymentMethod: retailer ? (seed?.order.paymentMethod ?? null) : payment || null, notes: notes.trim() || null, plannedTrucks: mode === "portal" ? plannedTrucks : undefined,
   };
   const ready = vehicleChoicesValid && !!customerId && lines.length > 0 && !!date && (collection === "PICKUP" || !!siteId);
   const quote = useQuery<Priced, ApiError>({
@@ -167,6 +168,9 @@ export function OrderForm({ mode, customerId, edit, from, start = null, accountT
 
   const total = quote.data ? toNumber(quote.data.total) : 0;
   const available = position ? toNumber(position.available) : null;
+  // The distributor's wallet: free money pays an order that isn't on credit as soon as it is approved.
+  const wallet = useApi<WalletSummary>(mode === "portal" && !retailer ? "/api/v1/portal/wallet/summary" : null);
+  const walletFree = wallet.data ? Math.max(0, toNumber(wallet.data.available)) : null;
   const short = available !== null && ready && quote.data ? total - Math.max(0, available) : 0;
   const editingAfterApproval = edit && ["CONFIRMED", "CREDIT_HOLD"].includes(edit.order.status);
   // Prices come back empty for a retailer whose distributor keeps them hidden.
@@ -241,10 +245,10 @@ export function OrderForm({ mode, customerId, edit, from, start = null, accountT
               ))}
             </div>
           )}
-          {collection==='DELIVERY'?(
+          {mode!=='portal'?(
             <div className="mt-5 flex items-start gap-3 border-t border-border pt-5 text-[13px] text-muted">
               <Truck className="mt-0.5 size-4 shrink-0 text-accent"/>
-              <p><span className="font-semibold text-ink">Delivered on Golden Cement trucks.</span> Once the order is confirmed, the plant books a truck and driver for each load; {mode==='portal'?'you see them on the order':'they appear on the loading slips'}.</p>
+              <p><span className="font-semibold text-ink">The distributor brings their own trucks.</span> Once the order is confirmed, they add a truck and driver for each load on the portal, and each driver gets their loading slip by text.</p>
             </div>
           ):<div className="mt-5 border-t border-border pt-5">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="flex items-center gap-2 text-sm font-semibold"><Truck className="size-4 text-accent"/>Trucks to load</h3>{mode==='portal'?<Link className="text-xs font-medium text-accent hover:underline" href="/portal/trucks">Manage trucks</Link>:null}</div>
@@ -299,12 +303,13 @@ export function OrderForm({ mode, customerId, edit, from, start = null, accountT
 
         <section aria-labelledby="pay" className="grid gap-3">
           <StepTitle id="pay" n={4} title={retailer ? "Anything else?" : "How will you pay?"} hint={retailer ? `${retailer.distributor} pays Golden Cement for this order from their account.` : undefined} />
-          {retailer ? null : <div className="grid gap-2.5 sm:grid-cols-3" role="radiogroup" aria-label="Payment">
+          {retailer ? null : <div className="grid gap-2.5 sm:grid-cols-[repeat(auto-fit,minmax(150px,1fr))]" role="radiogroup" aria-label="Payment">
             {methods.map((m) => (
               <button key={m} type="button" role="radio" aria-checked={payment === m} onClick={() => setPayment(m)}
                 className={cn("rounded-xl border bg-surface px-3.5 py-3 text-left text-[13px] font-medium transition-[border,box-shadow]",
                   payment === m ? "border-accent text-ink ring-2 ring-accent/20" : "border-border text-fg hover:border-border-strong")}>
                 {PAYMENT_LABEL[m] ?? m}
+                {m === "WALLET" && walletFree !== null ? <span className="mt-0.5 block text-[11.5px] font-normal tabular text-muted">{money(walletFree)} ready</span> : null}
               </button>
             ))}
           </div>}
@@ -354,7 +359,15 @@ export function OrderForm({ mode, customerId, edit, from, start = null, accountT
             )}
             {quote.error ? <p className="flex gap-2 rounded-lg bg-bad-soft px-3 py-2 text-[12.5px] text-bad"><CircleAlert className="mt-0.5 size-4 shrink-0" />{quote.error.problem.detail ?? quote.error.message}</p> : null}
 
-            {position && lines.length ? (
+            {walletFree !== null && payment !== "CREDIT" && lines.length && quote.data ? (
+              <div className={cn("rounded-lg px-3 py-2.5 text-[12.5px]", walletFree >= total ? "bg-good-soft text-good" : walletFree > 0 ? "bg-accent-soft text-accent-ink" : "bg-surface-2 text-muted")}>
+                <p className="flex items-center gap-1.5 font-semibold"><Wallet className="size-3.5 shrink-0" />Ready in your wallet: {money(walletFree)}</p>
+                <p className="mt-0.5 opacity-90">{walletFree >= total
+                  ? `It pays all of this order as soon as it's approved. ${money(walletFree - total)} stays ready for your next order.`
+                  : walletFree > 0 ? `It pays ${money(walletFree)} as soon as the order is approved; pay the other ${money(total - walletFree)} by bank or mobile money.`
+                    : "Nothing ready right now: pay by bank or mobile money once the order is approved."}</p>
+              </div>
+            ) : position && lines.length ? (
               <div className={cn("rounded-lg px-3 py-2.5 text-[12.5px]", short > 0 ? "bg-warn-soft text-warn" : "bg-good-soft text-good")}>
                 <p className="font-semibold">{position.accountType === "ACCOUNT" ? "Credit available" : "Paid in, not yet used"}: {money(Math.max(0, available ?? 0))}</p>
                 <p className="mt-0.5 opacity-90">{short > 0
@@ -362,6 +375,11 @@ export function OrderForm({ mode, customerId, edit, from, start = null, accountT
                     ? `This order is ${money(short)} over. Once approved it waits for a payment or a credit decision from finance.`
                     : `Pay in ${money(short)} more and the order is confirmed as soon as it arrives.`
                   : `This order is covered. ${money(Math.max(0,(available ?? 0)-total))} would remain available.`}</p>
+                {payment === "CREDIT" && walletFree !== null && total > 0 && walletFree >= total && methods.includes("WALLET") ? (
+                  <button type="button" onClick={() => setPayment("WALLET")} className="mt-1.5 inline-flex items-center gap-1.5 font-semibold text-accent-ink underline-offset-2 hover:underline">
+                    <Wallet className="size-3.5" />Your wallet has {money(walletFree)} ready: pay from it instead
+                  </button>
+                ) : null}
               </div>
             ) : null}
 

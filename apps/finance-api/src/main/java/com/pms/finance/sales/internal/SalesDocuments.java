@@ -36,6 +36,8 @@ class SalesDocuments implements DocumentsApi.StatusSource {
     private static final Logger log = LoggerFactory.getLogger(SalesDocuments.class);
     static final String ORDER = "SALES_ORDER";
     static final String SLIP = "LOADING_SLIP";
+    /** When this build started: slip copies stored before it may carry an older layout. */
+    private static final java.time.OffsetDateTime STARTED = java.time.OffsetDateTime.now();
 
     private final JdbcClient jdbc;
     private final OrderService orders;
@@ -120,7 +122,10 @@ class SalesDocuments implements DocumentsApi.StatusSource {
         jdbc.sql("SELECT id FROM sales.loading_slips WHERE id = :id FOR UPDATE").param("id", slipId).query(UUID.class).single();
         SlipView s = loading.get(slipId);
         Optional<StoredDocument> latest = documents.latest(SLIP, slipId);
-        if (latest.isPresent() && !fresh) {
+        // A slip still waiting for its truck is printed again once if an older build printed it, so a changed layout
+        // reaches the copy the driver brings. Slips already used stay as they were.
+        boolean outdated = latest.isPresent() && "ISSUED".equals(s.status()) && latest.get().createdAt().isBefore(STARTED);
+        if (latest.isPresent() && !fresh && !outdated) {
             return latest.get();
         }
         OrderView o = orders.get(s.orderId());

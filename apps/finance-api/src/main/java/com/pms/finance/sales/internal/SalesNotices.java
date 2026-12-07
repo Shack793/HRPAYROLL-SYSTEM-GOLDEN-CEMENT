@@ -134,19 +134,19 @@ class SalesNotices {
     void pickupDeadline(OrderView o) {
         toDistributor(o, "Collect " + o.orderNo() + " within 48 hours",
                 "Full payment has been verified. Collect by " + o.pickupDeadline() + ". Uncollected quantities will be cancelled after this deadline."
-                + " Unused payment stays on your account as credit for another order; it is not refunded.\n" + portal(o), "pickup-deadline");
+                + " Any unused money goes back to your wallet in the portal, ready for another order.\n" + portal(o), "pickup-deadline");
     }
 
     void pickupExpired(OrderView o) {
         String body="The 48-hour collection deadline for " + o.orderNo() + " has passed. Uncollected truck quantities are cancelled."
-                + " Loads already collected remain on record. Unused payment remains account credit for another order; no automatic refund is made.\n" + portal(o);
+                + " Loads already collected remain on record. The unused money is back in your wallet in the portal, ready for another order.\n" + portal(o);
         toDistributor(o,"Collection deadline expired: " + o.orderNo(),body,"pickup-expired");
         officer(o,"Uncollected quantities cancelled: " + o.orderNo(),body,"pickup-expired");
     }
 
     void cancelled(OrderView o) {
         toDistributor(o, "Order " + o.orderNo() + " cancelled", "Order " + o.orderNo() + " has been cancelled.\n\n" + summary(o)
-                + "\nUnused payment remains available on your account as credit for another order. No automatic refund is made.", "cancelled");
+                + "\nAny money you paid for it is back in your wallet in the portal, ready for another order.", "cancelled");
         officer(o, "Order " + o.orderNo() + " cancelled", o.customerName() + ": " + summaryLine(o), "cancelled");
     }
 

@@ -52,6 +52,8 @@ export type Actions = {
   sendForLoading: boolean;
   /** Sales staff record the trucks loaded: they leave, are billed, and the distributor confirms receipt. */
   markLoaded: boolean;
+  /** The distributor's wallet has free money to pay toward this order waiting for payment. */
+  payFromWallet: boolean;
 };
 export type OrderInvoice = { id: string; invoiceNo: string; kind: string; invoiceDate: string; dueDate: string; total: string; balance: string; status: string };
 /** One thing changed on an approved order: what, as the sales manager approved it, and as it is now. */
@@ -141,10 +143,10 @@ export function stepOf(status: OrderStatus): number | null {
 }
 
 export const PAYMENT_LABEL: Record<string, string> = {
-  CREDIT: "On account (credit)", WALLET: "Prepaid balance", BANK_TRANSFER: "Bank transfer or deposit", MOMO: "Mobile money", CASH: "Cash at the cashier",
+  CREDIT: "On account (credit)", WALLET: "Wallet", BANK_TRANSFER: "Bank transfer or deposit", MOMO: "Mobile money", CASH: "Cash at the cashier",
 };
 export const PAYMENT_BY_TYPE: Record<string, string[]> = {
-  ACCOUNT: ["CREDIT", "BANK_TRANSFER", "MOMO"], PREPAID: ["WALLET", "BANK_TRANSFER", "MOMO"], CASH: ["BANK_TRANSFER", "MOMO", "CASH"],
+  ACCOUNT: ["CREDIT", "WALLET", "BANK_TRANSFER", "MOMO"], PREPAID: ["WALLET", "BANK_TRANSFER", "MOMO"], CASH: ["BANK_TRANSFER", "MOMO", "CASH", "WALLET"],
 };
 
 export const EVENT_LABEL: Record<string, string> = {
@@ -156,7 +158,7 @@ export const EVENT_LABEL: Record<string, string> = {
   TRUCK_REWEIGH: "Truck sent back to reload", TRUCK_DISPATCHED: "Truck left the plant", DISPATCHED: "All trucks left the plant", DELIVERED: "Delivered",
   CLOSED: "Closed: delivered and paid", CANCELLED: "Cancelled", INVOICED: "Invoiced", CLAIM_RAISED: "Problem reported", CLAIM_ACCEPTED: "Claim accepted",
   CLAIM_REJECTED: "Claim not accepted", PAYMENT_NOTICE: "Payment reported", PAYMENT_CONFIRMED: "Accounts found the payment",
-  PAYMENT_NOT_FOUND: "Accounts could not find the payment",
+  PAYMENT_NOT_FOUND: "Accounts could not find the payment", WALLET_PAYMENT: "Paid from the wallet",
   SENT_FOR_REVIEW: "Sent to the distributor for approval", REVIEW_APPROVED: "Approved by the distributor", REVIEW_DECLINED: "Declined by the distributor",
 };
 
@@ -204,3 +206,22 @@ export function shortDay(d: string | number | null | undefined): string {
   if (!day) return "—";
   return new Date(`${day}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "Africa/Accra" });
 }
+
+/** The distributor's wallet: money paid in that no invoice has used, part of it held for approved orders. */
+export type WalletSummary = {
+  balance: string; held: string; available: string; checking: string; checkingCount: number;
+  paidInThisMonth: string; spentThisMonth: string; accountType: string;
+};
+export type WalletHold = {
+  id: string; amount: string; remaining: string; expiresAt: string; createdAt: string;
+  orderId: string | null; orderNo: string | null; status: string | null; total: string | null; tonnes: string | null; pickupDeadline: string | null; createdName: string | null;
+};
+export type WalletWaiting = {
+  id: string; orderNo: string; status: string; paymentMethod: string; total: string; tonnes: string; createdName: string | null; createdAt: string;
+  scheduledDate: string | null; creditMessage: string | null; due: string; onCredit: boolean; walletPays: string; walletCovers: boolean;
+};
+export type WalletMove = {
+  id: string; at: string; amount: string; balance: string | null; kind: "PAID_IN" | "SPENT" | "REVERSED" | "FREED" | "IN" | "OUT";
+  title: string; detail?: string | null; reference?: string | null; method?: string | null; orderNo?: string | null; orderId?: string | null; invoiceId?: string | null;
+};
+export type Wallet = WalletSummary & { holds: WalletHold[]; waiting: WalletWaiting[]; history: WalletMove[] };

@@ -2,7 +2,7 @@
 
 import type { Me } from "@pms/api-client";
 import { cn, CommandPalette, type CommandItem, Kbd, LiveDot, Menu, Tooltip, compactMoney } from "@pms/ui";
-import { Store, X, ClipboardList, FileText, LayoutDashboard, LogOut, Moon, PackagePlus, PanelLeft, Plus, Receipt, Search, Sun, Truck, UserRound, Users, UsersRound } from "lucide-react";
+import { Store, X, ClipboardList, FileText, LayoutDashboard, LogOut, Moon, PackagePlus, PanelLeft, Plus, Receipt, Search, Sun, Truck, UserRound, Users, UsersRound, Wallet } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
@@ -110,6 +110,7 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
       { href: "/portal/saved", label: "Saved orders", icon: <PackagePlus /> },
     ] },
     { label: "Account", items: [
+      { href: "/portal/wallet", label: "Wallet", icon: <Wallet /> },
       { href: "/portal/account", label: "Invoices", icon: <FileText /> },
       { href: "/portal/account?tab=payments", label: "Payments", icon: <Receipt /> },
       { href: "/portal/account?tab=statement", label: "Statement", icon: <FileText /> },
@@ -117,7 +118,9 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
     { label: "Your business", items: [{ href: "/portal/team", label: "Retailers", icon: <Users /> }, { href: "/portal/retailer-orders", label: "Retailer orders", icon: <ClipboardList />, badge: "retailerOrders" }, { href: "/portal/stock", label: "Stock", icon: <Store />, badge: "stockLow" }, { href: "/portal/retailer-billing", label: "Retailer accounts", icon: <Receipt /> }] },
   ];
   const portalAccess = useApi<{ access: string }>(portal ? "/api/v1/portal/home" : null);
-  const groups = portal ? portalNav.map(g => ({ ...g, items: g.items.filter(i => !["/portal/order", "/portal/saved"].includes(i.href) || ["OWNER", "BUYER"].includes(portalAccess.data?.access ?? "")) })) : NAV.map((g) => ({ ...g, items: g.items.filter((i) => canAccessPage(me, i.href)
+  const groups = portal ? portalNav.map(g => ({ ...g, items: g.items.filter(i => (!["/portal/order", "/portal/saved"].includes(i.href) || ["OWNER", "BUYER"].includes(portalAccess.data?.access ?? ""))
+      // The wallet is the account's money: the owner and their accounts people.
+      && (i.href !== "/portal/wallet" || ["OWNER", "ACCOUNTS"].includes(portalAccess.data?.access ?? ""))) })) : NAV.map((g) => ({ ...g, items: g.items.filter((i) => canAccessPage(me, i.href)
     && !(i.href === "/finance" && me.roles?.includes("executive"))
     && (!i.menuFor || hasAnyPermission(me, i.menuFor))
     && !(i.menuHiddenFor && hasAnyPermission(me, i.menuHiddenFor))) })).filter((g) => g.items.length);

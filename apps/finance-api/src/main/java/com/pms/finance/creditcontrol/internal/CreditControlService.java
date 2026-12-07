@@ -215,8 +215,10 @@ public class CreditControlService implements CreditControlApi, ApprovalHandler {
     @Override
     @Transactional
     public void release(UUID reservationId, String reason) {
-        int n = jdbc.sql("UPDATE creditcontrol.reservations SET status = 'RELEASED' WHERE id = :id AND status = 'ACTIVE'")
-                .param("id", reservationId).update();
+        int n = jdbc.sql("""
+                UPDATE creditcontrol.reservations SET status = 'RELEASED', released_at = now(), release_reason = :why
+                WHERE id = :id AND status = 'ACTIVE'
+                """).param("id", reservationId).param("why", reason).update();
         if (n > 0) {
             audit.record("credit.reservation_released", "reservation", reservationId, Map.of("status", "ACTIVE"),
                     Map.of("status", "RELEASED", "reason", String.valueOf(reason)));
@@ -259,13 +261,18 @@ public class CreditControlService implements CreditControlApi, ApprovalHandler {
     @SchedulerLock(name = "credit.expire-reservations")
     @Transactional
     public void expireReservations() {
-        jdbc.sql("UPDATE creditcontrol.reservations SET status = 'EXPIRED' WHERE status = 'ACTIVE' AND expires_at <= now()").update();
+        jdbc.sql("""
+                UPDATE creditcontrol.reservations SET status = 'EXPIRED', released_at = expires_at, release_reason = 'The hold ran out'
+                WHERE status = 'ACTIVE' AND expires_at <= now()
+                """).update();
     }
 
     @Transactional
     public void releaseReservation(UUID id) {
-        int n = jdbc.sql("UPDATE creditcontrol.reservations SET status = 'RELEASED' WHERE id = :id AND status = 'ACTIVE'")
-                .param("id", id).update();
+        int n = jdbc.sql("""
+                UPDATE creditcontrol.reservations SET status = 'RELEASED', released_at = now(), release_reason = 'Released by finance'
+                WHERE id = :id AND status = 'ACTIVE'
+                """).param("id", id).update();
         if (n == 0) {
             throw new BusinessRuleException("NOT_ACTIVE", "This reservation is not active.");
         }

@@ -6,7 +6,7 @@ import {
 } from "@pms/ui";
 import {
   ArrowLeft, Ban, CalendarClock, CheckCheck, CircleAlert, Copy, FileText, HandCoins, MessageSquareWarning, PackageCheck, Pencil, RefreshCw, Send,
-  ShieldQuestion, Truck, Undo2, X, Factory, Clock3, Store,
+  ShieldQuestion, Truck, Undo2, X, Factory, Clock3, Store, Wallet,
 } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
@@ -16,12 +16,14 @@ import { api, useAction, useApi } from "@/lib/api";
 import { useCan, useRetailer } from "@/lib/me";
 import {
   type Decision, EVENT_LABEL, longDay, type OrderDetail as Detail, PAYMENT_LABEL, priced, qty, shortDay, SLIP_META, type SlipView, type Truck as TruckRow, truckCount,
+  type WalletSummary,
 } from "@/lib/sales";
 import { ChangesSinceApproval, Checks, OrderBadge, Progress, SlipBadge } from "./bits";
 import { kg, leftUnweighed, WeighbridgeSection, weighedFull } from "./weights";
 import { OrderJourney, SaveOrder } from "@/components/portal/widgets";
 import { ClaimMedia, FilePreviews, uploadEvidence } from "@/components/portal/claim-media";
 import { type PortalPreferences } from "@/lib/portal";
+import { PayFromWalletDialog, type WalletPayment } from "@/components/portal/wallet-pay";
 
 type Mode = "portal" | "staff";
 
@@ -39,6 +41,9 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
   const act = useAction((a: { path: string; body?: unknown; ok: string }) => api(`${base}/orders/${id}/${a.path}`, { method: "POST", body: a.body ?? {} }), {
     success: (_o, a) => a.ok, invalidate,
   });
+  // The distributor's wallet, when it can pay toward this order now.
+  const walletSummary = useApi<WalletSummary>(mode === "portal" && q.data?.can.payFromWallet ? "/api/v1/portal/wallet/summary" : null);
+  const [walletPay, setWalletPay] = React.useState<WalletPayment | null>(null);
 
   if (q.error) return <EmptyState icon={<CircleAlert />} title="This order can't be shown" action={<Button asChild><Link href={backHref}>Back to orders</Link></Button>} />;
   if (!q.data) return <div className="grid gap-4"><Skeleton className="h-28" /><Skeleton className="h-64" /><Skeleton className="h-48" /></div>;
@@ -101,12 +106,13 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
 
       {portal && !retailer && o.paymentMethod !== "CREDIT" && o.status === "SUBMITTED" ? <div className="rounded-xl border border-accent/20 bg-accent/5 p-4"><p className="font-semibold">Waiting for sales manager approval</p><p className="text-sm text-muted">Please don’t pay yet. Once approved, your pro-forma becomes an invoice to pay. The cashier will verify your payment before loading slips are issued.</p></div> : null}
       {portal && can.payNotice && o.status !== "CREDIT_HOLD" ? <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-accent/20 bg-accent/5 p-4"><div><p className="font-semibold">Your approved order invoice</p><p className="text-sm text-muted">Need to report a payment? Send its transaction reference for cashier verification.</p></div><Button variant="primary" onClick={()=>setDialog("pay")}><HandCoins />I've paid</Button></div> : null}
+      {portal && can.payFromWallet && walletSummary.data ? <WalletOffer detail={q.data} available={toNumber(walletSummary.data.available)} onPay={setWalletPay} /> : null}
       <Banners detail={q.data} portal={portal} retailer={retailer} onPay={() => setDialog("pay")} onRecheck={() => act.mutate({ path: "recheck", ok: "Checked again" })}
         onReceived={() => setReceivedReview(true)} onOverride={() => setDialog("override")}
         onTrucks={() => setDialog("trucks")} onClaim={() => setDialog("claim")} onSend={() => setDialog("send")} onLoaded={() => setDialog("loaded")} busy={act.isPending} />
 
       {portal ? <OrderJourney status={o.status} events={events} review={o.reviewStatus} /> : null}
-      {o.pickupDeadline ? <div className="mb-5 rounded-xl border border-warn/25 bg-warn-soft p-4 text-sm text-warn"><strong>{o.pickupExpiredAt ? "Collection window expired" : "Collect within 48 hours of full payment"}</strong><p className="mt-1">Pickup deadline: {dateTime(o.pickupDeadline)}. Uncollected quantities will be cancelled; unused funds remain account credit for another order.</p></div> : null}
+      {o.pickupDeadline ? <div className="mb-5 rounded-xl border border-warn/25 bg-warn-soft p-4 text-sm text-warn"><strong>{o.pickupExpiredAt ? "Collection window expired" : "Collect within 48 hours of full payment"}</strong><p className="mt-1">Pickup deadline: {dateTime(o.pickupDeadline)}. Uncollected quantities will be cancelled; {portal ? "unused money goes back to your wallet for another order." : "unused money goes back to the distributor's wallet for another order."}{portal && !retailer ? <> <Link href="/portal/wallet" className="font-semibold underline underline-offset-2 hover:no-underline">Open wallet</Link></> : null}</p></div> : null}
       {portal && can.confirmReceipt ? <div className="portal-panel mb-6 flex flex-wrap items-center justify-between gap-4"><div><p className="text-lg font-semibold text-ink">Has your delivery arrived?</p><p className="mt-1 text-xs text-muted">Confirm receipt or tell us about missing or damaged bags.</p></div><div className="flex flex-wrap gap-2"><Button variant="primary" loading={act.isPending} onClick={() => setReceivedReview(true)}><PackageCheck />Confirm receipt</Button>{can.claim ? <Button onClick={() => setDialog('claim')}>Report an issue</Button> : null}</div></div> : null}
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="grid gap-6">
@@ -245,6 +251,7 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
       <TrucksDialog open={dialog === "trucks"} onClose={() => setDialog(null)} base={base} detail={q.data} portal={portal} />
       <ClaimDialog open={dialog === "claim"} onClose={() => setDialog(null)} detail={q.data} />
       <PayDialog open={dialog === "pay"} onClose={() => setDialog(null)} detail={q.data} />
+      <PayFromWalletDialog payment={walletPay} onClose={() => setWalletPay(null)} />
     </div>
   );
 }
@@ -274,7 +281,7 @@ function Banners({ detail, portal, retailer = false, onPay, onRecheck, onReceive
     out.push(box("warn", <HandCoins />, `Approved: waiting for ${o.customerName}`, `Golden Cement loads it once ${o.customerName}'s account covers it. Nothing for you to do.`));
   } else if (o.status === "CREDIT_HOLD") {
     out.push(box("bad", <HandCoins />, portal ? "Approved: payment needed before loading" : "Approved, waiting for payment or credit",
-      <>{o.creditMessage}{portal && ["BANK_TRANSFER", "MOMO"].includes(o.paymentMethod) ? " Pay any outstanding balance on your approved invoice and report the reference. Once the cashier verifies sufficient payment, we confirm the order and send your loading slips." : ""}</>,
+      <>{o.creditMessage}{portal && ["BANK_TRANSFER", "MOMO", "WALLET"].includes(o.paymentMethod) ? " Pay any outstanding balance on your approved invoice and report the reference. Once the cashier verifies sufficient payment, we confirm the order and send your loading slips." : ""}</>,
       <>
         {can.payNotice ? <Button size="sm" variant="primary" onClick={onPay}><HandCoins />I've paid</Button> : null}
         {can.askOverride ? <Button size="sm" onClick={onOverride}><ShieldQuestion />Ask finance for an override</Button> : null}
@@ -298,7 +305,12 @@ function Banners({ detail, portal, retailer = false, onPay, onRecheck, onReceive
       "Every truck is named. Send it for loading and the gate lets these trucks in; the distributor is told.",
       <Button size="sm" variant="primary" onClick={onSend}><Factory />Send for loading</Button>));
   }
-  if (o.status === "CONFIRMED" && !portal && detail.weighbridgeDispatch) {
+  if (unassigned && !portal && ["CONFIRMED", "LOADING"].includes(o.status)) {
+    // Distributors run their own trucks: staff only see whether they have named them.
+    out.push(box("accent", <Truck />, `Waiting for ${o.customerName}'s ${unassigned === 1 ? "truck" : `${unassigned} trucks`}`,
+      `The distributor adds a truck and driver for ${unassigned === 1 ? "the loading slip" : `each of the ${unassigned} loading slips`} on the portal. Each driver gets their slip by text, and the gate checks the truck against it.`));
+  }
+  if (o.status === "CONFIRMED" && !portal && !unassigned && detail.weighbridgeDispatch) {
     out.push(box("accent", <Factory />, "Ready to load",
       "Paid and approved. Trucks come to the gate with their loading slips. Loading starts when the first truck is weighed empty, and each truck is dispatched and invoiced when it is weighed full."));
   }
@@ -597,7 +609,10 @@ function PayDialog({ open, onClose, detail }: { open: boolean; onClose: () => vo
   const reported = detail.notices.reduce((sum, n) => sum + (n.status === "CONFIRMED" && n.receiptId ? toNumber(n.verifiedAmount ?? n.amount) : n.status === "NEW" ? toNumber(n.amount) : 0), 0);
   const owed = detail.paymentAmount != null ? toNumber(detail.paymentAmount) : Math.max(0, toNumber(o.total) - reported);
   const amount = owed.toFixed(2);
-  const method = o.paymentMethod;
+  // An order paid partly from the wallet takes the rest by bank or mobile money: the distributor says which.
+  const chooses = o.paymentMethod === "WALLET";
+  const [picked, setPicked] = React.useState("BANK_TRANSFER");
+  const method = chooses ? picked : o.paymentMethod;
   const [ref, setRef] = React.useState("");
   const [paidOn, setPaidOn] = React.useState(today());
   const [file, setFile] = React.useState<File | null>(null);
@@ -618,7 +633,9 @@ function PayDialog({ open, onClose, detail }: { open: boolean; onClose: () => vo
       footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" disabled={!ref.trim() || !file || toNumber(amount) <= 0} loading={save.isPending} onClick={() => save.mutate(undefined)}><HandCoins />Send</Button></>}>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Amount paid (GH₵)" hint="Fixed to the outstanding order amount"><Input inputMode="decimal" value={groupDigits(amount)} readOnly aria-readonly="true" /></Field>
-        <Field label="How" hint="Payment method selected on your order"><Input value={PAYMENT_LABEL[method] ?? method} readOnly aria-readonly="true" /></Field>
+        {chooses
+          ? <Field label="How" hint="The rest of a wallet order"><NativeSelect value={picked} onChange={(e) => setPicked(e.target.value)}><option value="BANK_TRANSFER">{PAYMENT_LABEL.BANK_TRANSFER}</option><option value="MOMO">{PAYMENT_LABEL.MOMO}</option></NativeSelect></Field>
+          : <Field label="How" hint="Payment method selected on your order"><Input value={PAYMENT_LABEL[method] ?? method} readOnly aria-readonly="true" /></Field>}
         <Field label="Reference" hint="From the bank slip or the MoMo message"><Input value={ref} onChange={(e) => setRef(e.target.value)} /></Field>
         <Field label="Paid on"><Input type="date" value={paidOn} max={today()} onChange={(e) => setPaidOn(e.target.value)} /></Field>
         <Field label="Payment proof (required)" className="sm:col-span-2"><Input type="file" required disabled={save.isPending} accept="image/jpeg,image/png,image/webp,image/heic,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></Field>
@@ -629,3 +646,26 @@ function PayDialog({ open, onClose, detail }: { open: boolean; onClose: () => vo
 }
 
 const eventLabel = (kind: string) => EVENT_LABEL[kind] ?? kind.replace(/_/g, " ").toLowerCase();
+
+/** An order waiting for payment that the wallet can pay now: what it pays, and the button to do it. */
+function WalletOffer({ detail, available, onPay }: { detail: Detail; available: number; onPay: (p: WalletPayment) => void }) {
+  const o = detail.order;
+  const onCredit = o.paymentMethod === "CREDIT";
+  const total = toNumber(o.total);
+  const due = onCredit ? total : detail.paymentAmount != null ? toNumber(detail.paymentAmount) : total;
+  const pays = onCredit ? (available >= total ? total : 0) : Math.min(available, due);
+  if (pays <= 0) return null;
+  const all = pays >= due;
+  return (
+    <div className="order-wallet" role="region" aria-label="Pay from your wallet">
+      <span className="order-wallet-icon" aria-hidden><Wallet /></span>
+      <div className="min-w-0 flex-1">
+        <p className="font-semibold text-ink">{all ? "Your wallet can pay this order" : `Your wallet can pay ${money(pays)} of it`}</p>
+        <p><b>{money(available)}</b> in your wallet is ready to use.{" "}
+          {all ? (onCredit ? "Paying from it takes this order off your credit and confirms it now." : "Paying from it confirms the order and issues its loading slips now.")
+            : `Pay the other ${money(due - pays)} by bank or mobile money.`}</p>
+      </div>
+      <Button variant="primary" size="sm" onClick={() => onPay({ id: o.id, orderNo: o.orderNo, total: o.total, due, walletPays: pays, onCredit })}><Wallet />Pay {money(pays)} from wallet</Button>
+    </div>
+  );
+}

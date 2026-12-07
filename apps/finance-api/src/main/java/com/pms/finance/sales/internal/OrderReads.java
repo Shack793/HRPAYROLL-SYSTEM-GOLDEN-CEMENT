@@ -217,10 +217,11 @@ public class OrderReads {
                     "CREDIT_HOLD".equals(s),
                     "DISPATCHED".equals(s),
                     orders && Set.of("DISPATCHED", "DELIVERED").contains(s),
-                    orders && Set.of("CONFIRMED", "LOADING").contains(s) && openSlips && !"DELIVERY".equals(o.collection()),
+                    orders && Set.of("CONFIRMED", "LOADING").contains(s) && openSlips,
                     false,
-                    pays && OrderService.PAYABLE.contains(s) && Set.of("BANK_TRANSFER","MOMO").contains(o.paymentMethod()) && this.orders.paymentAmount(o.id()).signum() > 0,
-                    false, false, false);
+                    pays && OrderService.PAYABLE.contains(s) && Set.of("BANK_TRANSFER","MOMO","WALLET").contains(o.paymentMethod()) && this.orders.paymentAmount(o.id()).signum() > 0,
+                    false, false, false,
+                    pays && "CREDIT_HOLD".equals(s) && walletPays(o));
         }
         boolean staff = access.isOfficer() || access.canDecide();
         boolean decider = access.canDecide();
@@ -233,7 +234,7 @@ public class OrderReads {
                 staff && "CREDIT_HOLD".equals(s),
                 false,
                 false,
-                staff && Set.of("CONFIRMED", "LOADING").contains(s) && openSlips && !"DELIVERY".equals(o.collection()),
+                false, // distributors name their own trucks
                 decider && Set.of("CONFIRMED", "CREDIT_HOLD").contains(s),
                 false,
                 decider && "CREDIT".equals(o.paymentMethod()) && "CREDIT_HOLD".equals(s) && !orders.overrideAsked(o.id()),
@@ -242,7 +243,20 @@ public class OrderReads {
                 staff && "CONFIRMED".equals(s) && openSlips && !settings.flag(SettingKey.SALES_WEIGHBRIDGE_DISPATCH),
                 staff && "LOADING".equals(s) && !settings.flag(SettingKey.SALES_WEIGHBRIDGE_DISPATCH)
                         && slips.stream().anyMatch(x -> Set.of("ISSUED", "WEIGHED_IN", "LOADED").contains(x.status()))
-                        && slips.stream().noneMatch(x -> "HELD".equals(x.status())));
+                        && slips.stream().noneMatch(x -> "HELD".equals(x.status())),
+                false);
+    }
+
+    /**
+     * Can the distributor's wallet pay toward this held order now? Any free money pays toward an order that is paid
+     * upfront; an order on credit moves to the wallet only when the wallet pays all of it.
+     */
+    private boolean walletPays(OrderView o) {
+        java.math.BigDecimal free = receipts.depositBalance(o.customerId()).subtract(credit.reservedDeposits(o.customerId()));
+        if (free.signum() <= 0) {
+            return false;
+        }
+        return !"CREDIT".equals(o.paymentMethod()) || free.compareTo(o.total()) >= 0;
     }
 
     /* ================================================================ the approval queue */

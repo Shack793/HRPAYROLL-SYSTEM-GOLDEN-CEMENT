@@ -97,7 +97,7 @@ public final class Sales {
     /** What the person looking at an order may do with it now. */
     public record Actions(boolean edit, boolean submit, boolean approve, boolean cancel, boolean recheck, boolean confirmReceipt,
                    boolean claim, boolean assignTrucks, boolean reschedule, boolean payNotice, boolean askOverride,
-                   boolean sendForLoading, boolean markLoaded) {
+                   boolean sendForLoading, boolean markLoaded, boolean payFromWallet) {
     }
 
     /* ------------------------------------------------------------ inputs */

@@ -14,7 +14,7 @@ import { api, useAction, useApi } from "@/lib/api";
 import { useCan } from "@/lib/me";
 
 type WalletRow = {
-  id: string; code: string; name: string; phone: string | null; wallet_low_threshold: string; status: string; balance: string; reserved: string;
+  id: string; code: string; name: string; phone: string | null; wallet_low_threshold: string; status: string; account_type: string; balance: string; reserved: string;
   available: string; last_top_up: string | null; last_top_up_at: string | null; used_30d: string; low: boolean; days_left: string | null;
 };
 type Detail = {
@@ -36,9 +36,9 @@ export default function WalletsPage() {
 
   return (
     <>
-      <PageHeader title="Prepaid wallets" />
+      <PageHeader title="Distributor wallets" description="Money distributors have paid in that no invoice has used yet. It pays their next orders; what an approved order is waiting to collect is held for it." />
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
-        <StatCard label="Held in wallets" money value={total} sub={`${rows.length} prepaid customers`} />
+        <StatCard label="Held in wallets" money value={total} sub={`${rows.length} distributor${rows.length === 1 ? "" : "s"} · free to spend`} />
         <StatCard label="Running low" value={low.length} sub={low.length ? low.map((w) => w.name).join(", ") : "Every wallet is above its warning level"} />
         <StatCard label="Drawn in 30 days" money value={used} sub="Loads paid from wallets" />
       </div>
@@ -48,7 +48,7 @@ export default function WalletsPage() {
       </Toolbar>
       {!isLoading && rows.length > 0 && !shown.length ? <EmptyState icon={<Wallet />} title="No wallet matches" /> : null}
       {isLoading ? <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-48" />)}</div> : null}
-      {!isLoading && !rows.length ? <EmptyState icon={<Wallet />} title="No prepaid distributors yet" /> : null}
+      {!isLoading && !rows.length ? <EmptyState icon={<Wallet />} title="No distributor has money on account yet" /> : null}
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {shown.map((w) => <WalletCard key={w.id} w={w} onOpen={() => setOpen(w.id)} />)}
       </div>
@@ -67,7 +67,7 @@ function WalletCard({ w, onOpen }: { w: WalletRow; onOpen: () => void }) {
       className={cn("group grid gap-3 rounded-xl border bg-surface p-4 text-left shadow-card transition-[transform,border-color] hover:-translate-y-0.5",
         w.low ? "border-warn/40" : "border-border hover:border-border-strong")}>
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0"><p className="truncate font-semibold text-ink">{w.name}</p><p className="text-[12px] text-faint">{w.code}{w.phone ? ` · ${w.phone}` : ""}</p></div>
+        <div className="min-w-0"><p className="truncate font-semibold text-ink">{w.name}</p><p className="text-[12px] text-faint">{w.code}{w.account_type === "PREPAID" ? " · prepaid" : w.account_type === "CASH" ? " · cash" : " · on account"}{w.phone ? ` · ${w.phone}` : ""}</p></div>
         {w.low ? <Badge tone="warn">Low</Badge> : <Badge tone="good">Healthy</Badge>}
       </div>
       <div className="flex items-baseline gap-1.5 text-ink">
@@ -84,8 +84,8 @@ function WalletCard({ w, onOpen }: { w: WalletRow; onOpen: () => void }) {
         </div>
       </div>
       <div className="flex justify-between border-t border-border pt-2.5 text-[12px] text-muted">
-        <span>{w.last_top_up ? <>Topped up <span className="font-medium text-fg tabular">{compactMoney(w.last_top_up)}</span> {relative(w.last_top_up_at)}</> : "Never topped up"}</span>
-        {toNumber(w.reserved) > 0 ? <span className="text-violet">{compactMoney(w.reserved)} reserved</span> : null}
+        <span>{w.last_top_up ? <>Last paid in <span className="font-medium text-fg tabular">{compactMoney(w.last_top_up)}</span> {relative(w.last_top_up_at)}</> : "No payments yet"}</span>
+        {toNumber(w.reserved) > 0 ? <span className="text-violet">{compactMoney(w.reserved)} held for orders</span> : null}
       </div>
     </button>
   );

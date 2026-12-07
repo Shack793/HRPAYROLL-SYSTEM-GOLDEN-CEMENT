@@ -410,6 +410,60 @@ public class OrderService {
     }
 
     /**
+     * The distributor pays an order waiting for payment from their wallet: the money they have paid in and not yet used
+     * (left over from a cancelled order or one whose collection time ran out, or paid ahead). The wallet covers what it
+     * can; a wallet that covers all of it confirms the order and issues its loading slips, as a verified payment would.
+     */
+    public OrderView payFromWallet(UUID id) {
+        OrderView o = lock(id);
+        if (access.isPortal()) {
+            if (!o.customerId().equals(access.portalCustomer())) {
+                throw NotFoundException.of("Order", id);
+            }
+            access.requirePortal(SalesAccess.PAYING, "pay from the wallet");
+        } else {
+            access.requireCustomer(o.customerId());
+        }
+        if ("SUBMITTED".equals(o.status())) {
+            throw new BusinessRuleException("NOT_APPROVED", "Golden Cement approves this order first. Your wallet pays it as soon as it is approved.");
+        }
+        if (!"CREDIT_HOLD".equals(o.status())) {
+            throw new BusinessRuleException("NOT_WAITING", "This order isn't waiting for payment.");
+        }
+        jdbc.sql("SELECT pg_advisory_xact_lock(hashtext(:k))").param("k", "credit:" + o.customerId()).query().listOfRows();
+        BigDecimal own = o.reservationId() == null ? BigDecimal.ZERO : jdbc.sql("""
+                SELECT coalesce(sum(remaining), 0) FROM creditcontrol.reservations WHERE id = :id AND status = 'ACTIVE' AND expires_at > now()
+                """).param("id", o.reservationId()).query(BigDecimal.class).single();
+        BigDecimal free = receipts.depositBalance(o.customerId()).subtract(credit.reservedDeposits(o.customerId())).max(BigDecimal.ZERO);
+        if (free.signum() <= 0) {
+            throw new BusinessRuleException("WALLET_EMPTY", "Your wallet has nothing free to pay with.");
+        }
+        BigDecimal due = paymentAmount(id);
+        boolean covers = own.add(free).compareTo(o.total()) >= 0;
+        if ("CREDIT".equals(o.paymentMethod()) && !covers) {
+            // An order on credit is only moved to the wallet when the wallet pays all of it.
+            throw new BusinessRuleException("WALLET_SHORT", "Your wallet has GHS " + SalesNotices.money(free)
+                    + " free; this order is GHS " + SalesNotices.money(o.total()) + ". It stays on your credit account.");
+        }
+        if (covers && !"WALLET".equals(o.paymentMethod())) {
+            jdbc.sql("UPDATE sales.orders SET payment_method = 'WALLET', updated_at = now() WHERE id = :id").param("id", id).update();
+        }
+        OrderView after = reserve(get(id));
+        BigDecimal left = paymentAmount(id);
+        BigDecimal used = due.subtract(left).max(BigDecimal.ZERO);
+        if (used.signum() <= 0 && "CREDIT_HOLD".equals(after.status())) {
+            // Nothing could be taken (the account is on hold, for example): undo and say why.
+            String why = jdbc.sql("SELECT credit_message FROM sales.orders WHERE id = :id").param("id", id).query(String.class).optional().orElse(null);
+            throw new BusinessRuleException("WALLET_NOT_USED", "Your wallet couldn't pay this order" + (why == null || why.isBlank() ? "." : ": " + why));
+        }
+        event(id, "WALLET_PAYMENT", o.status(), after.status(), "Paid GHS " + SalesNotices.money(used) + " from the wallet"
+                + (left.signum() > 0 ? "; GHS " + SalesNotices.money(left) + " still to pay" : ""), Map.of("amount", used, "left", left));
+        audit.record("order.wallet_payment", "order", id, Map.of("status", o.status(), "due", due),
+                Map.of("status", after.status(), "paid", used, "left", left));
+        return get(id);
+    }
+
+    /**
      * The sales manager asks finance to let a held order load over the credit position. Finance
      * decides it in Approvals; when they approve, the order is confirmed by itself.
      */
@@ -595,7 +649,7 @@ public class OrderService {
                 .param("at", paid).param("due", paid.plusHours(48)).param("id", o.id()).update();
         if (changed > 0) {
             event(o.id(), "PICKUP_DEADLINE_SET", o.status(), o.status(),
-                    "Collect within 48 hours of full payment. Uncollected quantities expire; unused funds remain account credit.",
+                    "Collect within 48 hours of full payment. Uncollected quantities expire; unused money goes back to your wallet.",
                     Map.of("deadline", paid.plusHours(48).toString()));
             notices.pickupDeadline(get(o.id()));
         }
@@ -611,12 +665,12 @@ public class OrderService {
         if (inFlight > 0) return o;
         long collected = jdbc.sql("SELECT count(*) FROM sales.loading_slips WHERE order_id=:o AND status='DISPATCHED'")
                 .param("o", id).query(Long.class).single();
-        releaseCredit(o, "Collection deadline expired; unused money remains account credit");
+        releaseCredit(o, "Collection deadline expired; unused money is back in the wallet");
         cancelSlips(id);
         jdbc.sql("UPDATE sales.orders SET pickup_expired_at=:at WHERE id=:id").param("at", clock.now()).param("id", id).update();
         String to = collected > 0 ? "DISPATCHED" : "CANCELLED";
         OrderView expired = move(o, to, collected > 0 ? "DISPATCHED" : "CANCELLED",
-                "48-hour collection deadline expired. Uncollected quantities cancelled; unused funds remain available as account credit.", Map.of("expired", true));
+                "48-hour collection deadline expired. Uncollected quantities cancelled; the unused money is back in your wallet for another order.", Map.of("expired", true));
         audit.record("order.pickup_expired", "order", id, Map.of("status", o.status()), Map.of("status", to));
         notices.pickupExpired(expired);
         return get(id);
@@ -679,23 +733,22 @@ public class OrderService {
         return r;
     }
 
-    /** Puts trucks and drivers on the loading slips, and texts each driver their slip. */
+    /**
+     * Puts trucks and drivers on the loading slips, and texts each driver their slip. Distributors run their own trucks,
+     * so only they (or their retailer, on their own order) name them; sales staff don't.
+     */
     public OrderView assignTrucks(UUID id, List<TruckAssignment> assignments) {
-        OrderView o = lock(id);
-        if (access.isPortal()) {
-            if (!o.customerId().equals(access.portalCustomer())) {
-                throw NotFoundException.of("Order", id);
-            }
-            access.requirePortal(SalesAccess.ORDERING, "assign trucks");
-            access.requireOwnOrder(id, o.createdBy());
-        } else {
-            access.requireCustomer(o.customerId());
+        if (!access.isPortal()) {
+            throw new BusinessRuleException("DISTRIBUTOR_TRUCKS", "Distributors add their own trucks and drivers on the portal.");
         }
+        OrderView o = lock(id);
+        if (!o.customerId().equals(access.portalCustomer())) {
+            throw NotFoundException.of("Order", id);
+        }
+        access.requirePortal(SalesAccess.ORDERING, "assign trucks");
+        access.requireOwnOrder(id, o.createdBy());
         if (!Set.of("CONFIRMED", "LOADING").contains(o.status())) {
             throw new BusinessRuleException("NOT_CONFIRMED", "Trucks are added once the order is confirmed.");
-        }
-        if ("DELIVERY".equals(o.collection())) {
-            throw new BusinessRuleException("COMPANY_DELIVERY", "Golden Cement delivers this order on its own trucks: the appointment officer books them in Truck appointments.");
         }
         for (TruckAssignment a : assignments == null ? List.<TruckAssignment>of() : assignments) {
             Map<String, Object> slip = jdbc.sql("SELECT status,vehicle_reg,token,pickup_at FROM sales.loading_slips WHERE id = :s AND order_id = :o FOR UPDATE")
@@ -787,11 +840,9 @@ public class OrderService {
             throw new BusinessRuleException("NO_SLIPS", "This order has no loading slips waiting to load.");
         }
         if (missing > 0) {
-            throw new BusinessRuleException("TRUCKS_MISSING", "DELIVERY".equals(o.collection())
-                    ? "Book the company truck" + (missing == 1 ? "" : "s") + " for this delivery in Truck appointments first ("
-                            + missing + " still to book)."
-                    : "Add the truck and driver for " + (missing == 1 ? "1 loading slip" : missing + " loading slips")
-                            + " first. The gate checks each truck against its slip.");
+            throw new BusinessRuleException("TRUCKS_MISSING", o.customerName() + " hasn't added the truck and driver for "
+                    + (missing == 1 ? "1 loading slip" : missing + " loading slips")
+                    + " yet. Distributors add them on the portal; the gate checks each truck against its slip.");
         }
         requireFunding(o);
         String text = trim(note);
@@ -1063,13 +1114,17 @@ public class OrderService {
         }
     }
 
-    /** Delivery orders go on Golden Cement's own trucks, booked by the appointment officer, so nobody picks trucks for them here. */
-    private static List<OrderTruckPlans.Selection> plannedFor(OrderInput in) {
-        if ("DELIVERY".equals(collection(in))) {
+    /**
+     * The trucks the distributor chose for each load. Distributors run their own trucks, on orders they collect and on
+     * deliveries alike; sales staff never choose them, so an order staff take or change keeps what the distributor chose
+     * (null keeps the saved choice).
+     */
+    private List<OrderTruckPlans.Selection> plannedFor(OrderInput in) {
+        if (!access.isPortal()) {
             if (in.plannedTrucks() != null && !in.plannedTrucks().isEmpty()) {
-                throw new BusinessRuleException("COMPANY_DELIVERY", "Golden Cement delivers on its own trucks: choose trucks only for orders you collect.");
+                throw new BusinessRuleException("DISTRIBUTOR_TRUCKS", "Distributors choose their own trucks on the portal.");
             }
-            return List.of();
+            return null;
         }
         return in.plannedTrucks();
     }
@@ -1081,9 +1136,9 @@ public class OrderService {
     /** How the distributor will pay, limited to what their account allows. */
     static String paymentMethod(CustomerView c, String requested) {
         List<String> allowed = switch (c.accountType()) {
-            case "ACCOUNT" -> List.of("CREDIT", "BANK_TRANSFER", "MOMO");
+            case "ACCOUNT" -> List.of("CREDIT", "WALLET", "BANK_TRANSFER", "MOMO");
             case "PREPAID" -> List.of("WALLET", "BANK_TRANSFER", "MOMO");
-            default -> List.of("BANK_TRANSFER", "MOMO", "CASH");
+            default -> List.of("BANK_TRANSFER", "MOMO", "CASH", "WALLET");
         };
         if (requested == null || requested.isBlank()) {
             return allowed.getFirst();

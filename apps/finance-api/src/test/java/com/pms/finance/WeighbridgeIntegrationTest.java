@@ -146,7 +146,7 @@ class WeighbridgeIntegrationTest {
         assertThat(loading.get(slip.id()).status()).isEqualTo("WEIGHED_IN");
         assertThat(scale(no, reg, "DISPATCH", null, "15000", null).version()).as("the same post again changes nothing").isEqualTo(in.version());
         assertRule(() -> as(GATE, () -> gate.exit(pass.id(), "INV-1")), "NOT_DISPATCHED");
-        assertRule(()->as(MANAGER,()->orders.assignTrucks(o.id(),List.of(new Sales.TruckAssignment(slip.id(),null,"CHANGED-PLATE","Driver",null)))),"SLIP_IN_USE");
+        assertRule(()->as(owner(o),()->orders.assignTrucks(o.id(),List.of(new Sales.TruckAssignment(slip.id(),null,"CHANGED-PLATE","Driver",null)))),"SLIP_IN_USE");
 
         as(PACKING, () -> bay.confirm(slip.id(), new BigDecimal("600")));
         TicketView out = scale(no, reg, "DISPATCH", "45000", null, null);
@@ -259,7 +259,7 @@ class WeighbridgeIntegrationTest {
         Sales.OrderView o = as(OFFICER, () -> orders.create(order(c, 1200)));
         as(MANAGER, () -> orders.approve(o.id(), null));
         List<Sales.SlipView> slips = loading.forOrder(o.id());
-        as(OFFICER, () -> orders.assignTrucks(o.id(), List.of(
+        as(owner(o), () -> orders.assignTrucks(o.id(), List.of(
                 new Sales.TruckAssignment(slips.get(0).id(), null, first, "Kojo Annan", null),
                 new Sales.TruckAssignment(slips.get(1).id(), null, second, "Fiifi Quaye", null))));
         as(MANAGER, () -> orders.sendForLoading(o.id(), null));
@@ -961,7 +961,7 @@ class WeighbridgeIntegrationTest {
         Sales.OrderView o = as(OFFICER, () -> orders.create(order(c, 600)));
         as(MANAGER, () -> orders.approve(o.id(), null));
         Sales.SlipView slip = loading.forOrder(o.id()).get(0);
-        as(OFFICER, () -> orders.assignTrucks(o.id(), List.of(new Sales.TruckAssignment(slip.id(), null, reg, "Kofi Asante", "+233244000111"))));
+        as(owner(o), () -> orders.assignTrucks(o.id(), List.of(new Sales.TruckAssignment(slip.id(), null, reg, "Kofi Asante", "+233244000111"))));
         return orders.get(o.id());
     }
 
@@ -996,6 +996,14 @@ class WeighbridgeIntegrationTest {
     static CurrentUser person(String id, String name, String role) {
         Set<String> roles = Set.of(role);
         return new CurrentUser(id, id, name, null, roles, RoleGrants.permissionsFor(roles), Set.of(), null, "test", "2", false);
+    }
+
+    /** The order's distributor, on the portal: distributors name their own trucks. */
+    private static CurrentUser owner(Sales.OrderView o) {
+        Set<String> roles = Set.of(Roles.DISTRIBUTOR);
+        String id = "t-owner-" + o.customerId();
+        return new CurrentUser(id, id, "Owner of " + o.customerName(), null, roles, RoleGrants.permissionsFor(roles), Set.of(), o.customerId(),
+                "finance-web", "1", false);
     }
 
     private static <T> T as(CurrentUser user, Supplier<T> work) {

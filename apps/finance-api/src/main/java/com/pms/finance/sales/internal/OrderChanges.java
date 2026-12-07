@@ -36,7 +36,7 @@ public class OrderChanges {
     }
 
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.UK);
-    private static final Map<String, String> PAYMENT = Map.of("CREDIT", "On account (credit)", "WALLET", "Prepaid balance",
+    private static final Map<String, String> PAYMENT = Map.of("CREDIT", "On account (credit)", "WALLET", "Wallet",
             "BANK_TRANSFER", "Bank transfer or deposit", "MOMO", "Mobile money", "CASH", "Cash at the cashier");
     private static final String NONE = "None";
 
