@@ -3,8 +3,7 @@ import { Can } from "@/components/can";
 
 import {
   Badge, Button, type ColumnDef, DataTable, date, dateTime, Dialog, EmptyState, Field, humanize, Input, money, NativeSelect, PageHeader,
-  relative, Segmented, Sheet, StatCard, StatusBadge, Textarea, toNumber,
-} from "@pms/ui";
+  relative, Segmented, Sheet, StatCard, StatusBadge, Textarea, toNumber, number } from "@pms/ui";
 import { BellRing, Coins, Handshake, Phone, UserCheck } from "lucide-react";
 import { AccessLink as Link } from "@/components/access-link";
 import { parseAsString, useQueryState } from "nuqs";
@@ -138,7 +137,7 @@ function NoteDialog({ w, onClose }: { w: Work | null; onClose: () => void }) {
     success: "Logged", invalidate: ["/api/v1/collections"], onSuccess: () => { onClose(); setBody(""); },
   });
   return (
-    <Dialog open={!!w} onOpenChange={(o) => !o && onClose()} title={`Log contact with ${w?.name ?? ""}`} description={w ? `${money(w.overdue)} overdue across ${w.invoices} invoices${w.phone ? ` · ${w.phone}` : ""}` : undefined}
+    <Dialog open={!!w} onOpenChange={(o) => !o && onClose()} title={`Log contact with ${w?.name ?? ""}`} description={w ? `${money(w.overdue)} overdue across ${number(w.invoices)} invoices${w.phone ? ` · ${w.phone}` : ""}` : undefined}
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={body.trim().length < 3} loading={m.isPending} onClick={() => m.mutate(undefined)}>Save</Button></>}>
       <div className="grid gap-4">
         <Segmented value={kind} onChange={setKind} options={KINDS} />

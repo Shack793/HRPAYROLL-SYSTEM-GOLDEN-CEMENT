@@ -2,7 +2,7 @@
 import { Can } from "@/components/can";
 
 import type { Checklist, Period } from "@pms/api-client";
-import { Badge, Button, Card, cn, dateTime, Dialog, EmptyState, Field, money, PageHeader, Skeleton, StatusBadge, Textarea } from "@pms/ui";
+import { Badge, Button, Card, cn, dateTime, Dialog, EmptyState, Field, money, PageHeader, Skeleton, StatusBadge, Textarea, number } from "@pms/ui";
 import { ArrowRight, CalendarCheck, CircleCheck, Lock, LockOpen, RefreshCw, TriangleExclamationPoint } from "lucide-react";
 import { AccessLink as Link } from "@/components/access-link";
 import { parseAsString, useQueryState } from "nuqs";
@@ -31,7 +31,7 @@ export default function ClosePage() {
               <span className={cn("grid size-8 place-items-center rounded-lg [&_svg]:size-4", x.status === "CLOSED" ? "bg-surface-3 text-muted" : x.status === "SOFT_CLOSED" ? "bg-warn-soft text-warn" : "bg-good-soft text-good")}>
                 {x.status === "CLOSED" ? <Lock /> : x.status === "SOFT_CLOSED" ? <CalendarCheck /> : <LockOpen />}
               </span>
-              <span className="flex-1"><span className="block text-[14px] font-medium text-fg">{monthName(x.period!)}</span><span className="block text-[12px] text-faint">{x.entries} entries</span></span>
+              <span className="flex-1"><span className="block text-[14px] font-medium text-fg">{monthName(x.period!)}</span><span className="block text-[12px] text-faint">{number(x.entries)} entries</span></span>
               <StatusBadge status={x.status} />
             </button>
           ))}

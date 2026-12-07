@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge, Button, cn, dateTime, EmptyState, Meter, money, Skeleton, toNumber } from "@pms/ui";
+import { Badge, Button, cn, dateTime, EmptyState, Meter, money, Skeleton, toNumber, number } from "@pms/ui";
 import { ArrowLeft, Ban, Check, CheckCheck, CircleDot, Mail, MapPin, MessageSquareText, Phone, RotateCcw, Store, Truck, X } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -92,7 +92,7 @@ export default function RetailerOrderPage() {
             <section className="portal-panel grid gap-2" aria-label="Their limit">
               <h2 className="text-[15px] font-semibold text-ink">{o.retailer_name}&apos;s limit</h2>
               <Meter value={s.percent} />
-              <p className="text-[12.5px] text-muted">{limitWords(s)} · {s.orders} order{s.orders === 1 ? "" : "s"}</p>
+              <p className="text-[12.5px] text-muted">{limitWords(s)} · {number(s.orders)} order{s.orders === 1 ? "" : "s"}</p>
             </section>
           ) : null}
           {!owner ? (

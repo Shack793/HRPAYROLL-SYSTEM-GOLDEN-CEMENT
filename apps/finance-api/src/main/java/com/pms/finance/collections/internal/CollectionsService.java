@@ -86,7 +86,7 @@ public class CollectionsService {
             String text = ((String) r.get("message"))
                     .replace("{company}", company).replace("{customer}", (String) r.get("name"))
                     .replace("{invoice}", (String) r.get("invoice_no"))
-                    .replace("{amount}", "GHS " + Amounts.money((BigDecimal) r.get("balance")).toPlainString())
+                    .replace("{amount}", "GHS " + Amounts.moneyText((BigDecimal) r.get("balance")))
                     .replace("{due}", String.valueOf(r.get("due_date"))).replace("{bank}", bank == null ? "" : bank);
             String channel = (String) r.get("channel");
             UUID invoiceId = (UUID) r.get("invoice_id");

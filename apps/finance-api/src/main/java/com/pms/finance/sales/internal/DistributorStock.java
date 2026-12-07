@@ -1,5 +1,6 @@
 package com.pms.finance.sales.internal;
 
+import com.pms.finance.platform.Amounts;
 import com.pms.finance.platform.FinanceClock;
 import com.pms.finance.platform.Ids;
 import com.pms.finance.platform.PageResult;
@@ -553,7 +554,7 @@ public class DistributorStock {
     }
 
     static String plain(BigDecimal v) {
-        return v.setScale(3, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
+        return Amounts.quantityText(v.setScale(3, RoundingMode.HALF_UP));
     }
 
     static String unit(Product p, BigDecimal qty) {

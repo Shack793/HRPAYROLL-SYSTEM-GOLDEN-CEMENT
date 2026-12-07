@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge, Button, Card, date, EmptyState, money, Pagination, Skeleton } from "@pms/ui";
+import { Badge, Button, Card, date, EmptyState, money, Pagination, Skeleton, number } from "@pms/ui";
 import { Download, FileText, History } from "lucide-react";
 import * as React from "react";
 import { DateRange, SearchBox, today, Toolbar } from "@/components/toolbar";
@@ -53,7 +53,7 @@ export function AllocationLog({ initialDate }: { initialDate?: string | null }) 
             <p className="text-[12px] text-muted">{date(c.date)}</p>
             <p className="mt-1 text-[24px] font-semibold tabular text-ink">{money(c.appliedAmount)}</p>
             <p className="text-[12.5px] text-muted">
-              {c.appliedCount} application{c.appliedCount === 1 ? "" : "s"} · {c.invoicesSettled} invoice{c.invoicesSettled === 1 ? "" : "s"}
+              {c.appliedCount} application{c.appliedCount === 1 ? "" : "s"} · {number(c.invoicesSettled)} invoice{c.invoicesSettled === 1 ? "" : "s"}
               {c.autoCount ? ` · ${c.autoCount} overnight` : ""}
             </p>
             {c.undoneCount ? <p className="mt-1 text-[12.5px] text-bad">{c.undoneCount} undone · {money(c.undoneAmount)}</p> : null}

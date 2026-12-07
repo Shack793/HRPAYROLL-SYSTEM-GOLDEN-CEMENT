@@ -1,5 +1,6 @@
 package com.pms.finance.sales.internal;
 
+import com.pms.finance.platform.Amounts;
 import com.pms.finance.documents.DocumentsApi;
 import com.pms.finance.platform.FinanceClock;
 import com.pms.finance.platform.Ids;
@@ -495,7 +496,7 @@ public class RetailerBilling {
             .query().listOfRows().stream().findFirst().orElseThrow(() -> new NotFoundException("This evidence file"));
     }
     static BigDecimal dec(Object n) { return n==null?BigDecimal.ZERO:n instanceof BigDecimal b?b:new BigDecimal(n.toString()); }
-    static String cash(BigDecimal n) { return "GHS "+n.setScale(2,RoundingMode.HALF_UP).toPlainString(); }
+    static String cash(BigDecimal n) { return "GHS "+Amounts.moneyText(n); }
     private static boolean blank(String s) { return s==null || s.isBlank(); }
     static String shortText(String s,int max) { if(blank(s)) return null; if(s.trim().length()>max) throw rule("TEXT_TOO_LONG","Keep this text under "+max+" characters."); return s.trim(); }
     static BigDecimal money(BigDecimal n,String label) { if(n==null || n.signum()<=0 || n.stripTrailingZeros().scale()>2 || n.compareTo(new BigDecimal("999999999999.99"))>0) throw rule("AMOUNT",label+" must be above zero with at most two decimal places."); return n.setScale(2); }

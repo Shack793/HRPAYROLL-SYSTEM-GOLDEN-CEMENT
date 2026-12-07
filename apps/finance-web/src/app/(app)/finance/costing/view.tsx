@@ -3,8 +3,7 @@ import { Can } from "@/components/can";
 
 import {
   Badge, Button, Card, CardHeader, cn, compactMoney, Dialog, Field, humanize, Input, money, NativeSelect, PageHeader, Segmented, Skeleton,
-  StatCard, tonnes, toNumber,
-} from "@pms/ui";
+  StatCard, tonnes, toNumber, number } from "@pms/ui";
 import { Plus, Trash2 } from "lucide-react";
 import { AccessLink as Link } from "@/components/access-link";
 import { parseAsString, useQueryState } from "nuqs";
@@ -49,7 +48,7 @@ export default function CostingPage() {
         <StatCard label="Revenue" money value={totals.r} sub={totals.t ? `${money(totals.r / totals.t)} per tonne` : " "} />
         <StatCard label="Cost of sales" money value={totals.c} sub={totals.t ? `${money(totals.c / totals.t)} per tonne` : " "} />
         <StatCard label="Gross margin" value={totals.r ? ((totals.r - totals.c) / totals.r) * 100 : 0} decimals={1} suffix="%"
-          sub={m?.invoicesMissingCosts ? <span className="text-warn">{m.invoicesMissingCosts} invoices have no standard cost yet</span> : `${compactMoney(totals.r - totals.c)} contribution`} />
+          sub={m?.invoicesMissingCosts ? <span className="text-warn">{number(m.invoicesMissingCosts)} invoices have no standard cost yet</span> : `${compactMoney(totals.r - totals.c)} contribution`} />
       </div>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">

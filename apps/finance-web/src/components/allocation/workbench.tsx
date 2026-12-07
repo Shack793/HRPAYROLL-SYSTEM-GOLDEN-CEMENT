@@ -2,8 +2,7 @@
 
 import NumberFlow from "@number-flow/react";
 import {
-  Badge, Button, Card, cn, compactMoney, date, Dialog, EmptyState, Field, Input, Kbd, money, NativeSelect, Skeleton, Textarea, toast, Tooltip,
-} from "@pms/ui";
+  Badge, Button, Card, cn, compactMoney, date, Dialog, EmptyState, Field, Input, Kbd, money, NativeSelect, Skeleton, Textarea, toast, Tooltip, number } from "@pms/ui";
 import { ArrowRight, Check, FileText, HandCoins, Keyboard, MoonStar, MousePointerClick, ShieldAlert, Sparkles, Undo2, X } from "lucide-react";
 import * as React from "react";
 import { AccessLink as Link } from "@/components/access-link";
@@ -128,7 +127,7 @@ function Bench({ wb }: { wb: WB }) {
       setSplit({});
       setStrategy("MANUAL");
       const released = o.releases.length ? ` · ${o.releases.map((h) => h.orderNo).join(", ")} re-checked for release` : "";
-      toast.success(`Applied ${money(r.applied)} to ${r.invoices} invoice${r.invoices === 1 ? "" : "s"}`, {
+      toast.success(`Applied ${money(r.applied)} to ${number(r.invoices)} invoice${r.invoices === 1 ? "" : "s"}`, {
         description: `${r.batchNo} · ${money(r.creditLeft)} still on account${released}. The distributor gets the payment advice.`,
         duration: 30_000,
         action: { label: "Undo", onClick: () => undo.mutate(r.batchId) },
@@ -280,7 +279,7 @@ function Bench({ wb }: { wb: WB }) {
 
             <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 border-t border-border bg-surface/95 px-5 py-3.5 backdrop-blur">
               <p className={cn("text-[13px]", over ? "text-bad" : "text-muted")}>
-                Applying <span className="font-semibold text-fg tabular">{fmt(used)}</span> to {o.count} invoice{o.count === 1 ? "" : "s"} ·{" "}
+                Applying <span className="font-semibold text-fg tabular">{fmt(used)}</span> to {number(o.count)} invoice{o.count === 1 ? "" : "s"} ·{" "}
                 {over ? `${fmt(-left)} more than is free` : `${fmt(left)} stays on account`}
               </p>
               <div className="flex items-center gap-2">

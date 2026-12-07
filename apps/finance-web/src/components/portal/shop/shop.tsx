@@ -5,6 +5,7 @@ import { ArrowRight, CalendarDays, Check, Clock3, MapPin, Minus, PackageOpen, Ph
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
+import { useGroupedField } from "@/components/grouped-field";
 import { TERMS } from "@/lib/retailer-billing";
 import { api, useAction, useApi } from "@/lib/api";
 import { accraToday, dayWords, initials, perUnit, qty, type RetailerOrderDetail, type RetailerOrderList, type Shop, type ShopProduct, unitWord } from "@/lib/stock";
@@ -378,6 +379,7 @@ function Item({ p, i, value, onSet, distributor }: { p: ShopProduct; i: number; 
   const price = p.price != null ? toNumber(p.price) : null;
   const t = p.uom === "TONNE" ? n : (n * (kg ?? 50)) / 1000;
   const picks = PICKS.filter((k) => (p.uom === "BAG" || k <= 50) && k < avail);
+  const field = useGroupedField(value, (typed) => onSet(typed), p.uom === "BAG" ? 0 : 2);
   return (
     <article className={cn("shop-item", n > 0 && "is-picked", out && "is-out")} style={{ "--i": i } as React.CSSProperties} aria-label={p.name}>
       <div className="shop-item-main">
@@ -408,8 +410,8 @@ function Item({ p, i, value, onSet, distributor }: { p: ShopProduct; i: number; 
             <div className="shop-stepper">
               <button type="button" aria-label={`Less ${p.name}`} disabled={n <= 0} onClick={() => onSet(Math.max(0, n - (n > 50 ? 10 : 1)))}><Minus className="size-4" /></button>
               <label className="shop-stepper-field">
-                <input aria-label={`${p.name}, ${unitWord(p.uom)}`} inputMode={p.uom === "BAG" ? "numeric" : "decimal"} value={value} placeholder="0" onChange={(e) => onSet(e.target.value)}
-                  style={{ width: `calc(${Math.max(1, (value || "0").length)}ch + 6px)` }} />
+                <input aria-label={`${p.name}, ${unitWord(p.uom)}`} placeholder="0" {...field}
+                  style={{ width: `calc(${Math.max(1, (field.value || "0").length)}ch + 6px)` }} />
                 <span>{unitWord(p.uom, n || 2)}</span>
               </label>
               <button type="button" aria-label={`More ${p.name}`} disabled={n >= avail} onClick={() => onSet(Math.min(avail, n + (n >= 50 ? 10 : 1)))}><Plus className="size-4" /></button>

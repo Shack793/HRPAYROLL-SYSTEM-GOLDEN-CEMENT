@@ -20,7 +20,7 @@ function cell(v: unknown, type: string): string {
     case "money": return money(v as string, { symbol: false });
     case "number": return number(v as string);
     case "tonnes": return tonnes(v as string, true);
-    case "percent": return `${toNumber(v as string).toFixed(1)}%`;
+    case "percent": return `${toNumber(v as string).toLocaleString("en-GH", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
     case "date": return date(String(v));
     default: return String(v);
   }

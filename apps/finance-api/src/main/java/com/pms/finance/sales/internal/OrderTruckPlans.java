@@ -1,5 +1,6 @@
 package com.pms.finance.sales.internal;
 
+import com.pms.finance.platform.Amounts;
 import com.pms.finance.platform.error.*;
 import java.math.*;
 import java.util.*;
@@ -22,7 +23,7 @@ public class OrderTruckPlans {
   Vehicle v=db.sql("SELECT id,reg_no AS vehicle_reg,driver_name,driver_phone,kind,capacity_t FROM sales.trucks WHERE id=:t AND customer_id=:c AND active")
    .param("t",truck).param("c",customer).query(Vehicle.class).optional().orElseThrow(()->new BusinessRuleException("TRUCK_UNAVAILABLE","Choose an active truck saved on this distributor's account."));
   if(!("TONNE".equals(uom)?"TANKER":"FLATBED").equals(v.kind()))throw new BusinessRuleException("TRUCK_KIND","Choose a flatbed for bags or a tanker for bulk cement.");
-  if(v.capacityT()==null||v.capacityT().compareTo(tonnes)<0)throw new BusinessRuleException("TRUCK_CAPACITY",v.vehicleReg()+" cannot carry this load of "+tonnes.stripTrailingZeros().toPlainString()+" tonnes.");
+  if(v.capacityT()==null||v.capacityT().compareTo(tonnes)<0)throw new BusinessRuleException("TRUCK_CAPACITY",v.vehicleReg()+" cannot carry this load of "+Amounts.quantityText(tonnes)+" tonnes.");
   return v;
  }
  public void save(UUID order,UUID customer,List<Selection> requested,List<Sales.PricedLine> lines){

@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge, Button, EmptyState, money, Skeleton, StatCard, StatGrid, toNumber } from "@pms/ui";
+import { Badge, Button, EmptyState, money, Skeleton, StatCard, StatGrid, toNumber, number } from "@pms/ui";
 import { PackagePlus, Store } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -45,7 +45,7 @@ export default function RetailerHome() {
     <StatGrid className="grid-cols-2">
       <StatCard label="Waiting for approval" value={h.counts.waiting} tone={h.counts.waiting ? "warn" : undefined} href="/portal/retailer-orders?view=OPEN" onNavigate={router.push} />
       <StatCard label="Approved" value={h.counts.approved} sub="Ready for collection or delivery" href="/portal/retailer-orders?view=OPEN" onNavigate={router.push} />
-      <StatCard label="Ordered this month" value={toNumber(h.standing.tonnes)} suffix=" t" decimals={1} meter={h.standing.percent} sub={limitWords(h.standing) ?? `${h.standing.orders} orders`} />
+      <StatCard label="Ordered this month" value={toNumber(h.standing.tonnes)} suffix=" t" decimals={1} meter={h.standing.percent} sub={limitWords(h.standing) ?? `${number(h.standing.orders)} orders`} />
       <StatCard label="Received this month" value={h.counts.delivered_month} tone="good" href="/portal/retailer-orders?view=DELIVERED" onNavigate={router.push} />
     </StatGrid>
     <section className="portal-panel">

@@ -3,8 +3,7 @@ import { Can } from "@/components/can";
 
 import {
   Badge, Button, type ColumnDef, compactMoney, DataTable, dateTime, Dialog, EmptyState, Field, humanize, Input, Meter, money, PageHeader,
-  relative, Segmented, StatCard, StatusBadge, Textarea, toNumber,
-} from "@pms/ui";
+  relative, Segmented, StatCard, StatusBadge, Textarea, toNumber, number } from "@pms/ui";
 import { Ban, CircleCheck, Gauge, LockOpen, ShieldCheck } from "lucide-react";
 import { AccessLink as Link } from "@/components/access-link";
 import { parseAsString, useQueryState } from "nuqs";
@@ -92,7 +91,7 @@ export default function CreditPage() {
         </div>} />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Credit exposure" money value={exposure} sub={`${limits ? Math.round((exposure / limits) * 100) : 0}% of ${compactMoney(limits)} in limits`} />
+        <StatCard label="Credit exposure" money value={exposure} sub={`${(limits ? Math.round((exposure / limits) * 100) : 0).toLocaleString("en-GH")}% of ${compactMoney(limits)} in limits`} />
         <StatCard label="Over their limit" value={over.length} sub={over.length ? over.slice(0, 2).map((r) => r.name).join(", ") + (over.length > 2 ? "…" : "") : "Everyone is within limit"} />
         <StatCard label="On hold" value={holds.data?.length ?? 0} sub="Credit loads refused at dispatch" href="#" onNavigate={() => setTab("holds")} />
         <StatCard label="Overrides waiting" value={(overrides.data ?? []).filter((o) => o.status === "REQUESTED").length} sub="One-off approvals for a load" href="#" onNavigate={() => setTab("overrides")} />
@@ -108,7 +107,7 @@ export default function CreditPage() {
           <button type="button" onClick={() => setIssues(!issues)} className={`h-9 rounded-lg border px-3 text-[13px] font-medium ${issues ? "border-warn/40 bg-warn-soft text-warn" : "border-border bg-surface text-muted hover:text-fg"}`}>Only problems</button>
         ) : null}
         {tab === "decisions" ? <Segmented value={decision} onChange={(v) => setDecision(v || null)} options={[{ value: "", label: "All decisions" }, { value: "APPROVED", label: "Allowed" }, { value: "HOLD", label: "Held" }]} /> : null}
-        {tab === "decisions" && heldToday ? <span className="ml-auto text-[12.5px] text-muted">{heldToday} loads held today</span> : null}
+        {tab === "decisions" && heldToday ? <span className="ml-auto text-[12.5px] text-muted">{number(heldToday)} loads held today</span> : null}
       </div>
 
       {tab === "desk" ? (

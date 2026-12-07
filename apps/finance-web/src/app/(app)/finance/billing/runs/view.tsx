@@ -4,8 +4,7 @@ import { Can } from "@/components/can";
 import type { RunPreview, RunResult, RunSummary } from "@pms/api-client";
 import {
   Badge, Button, cn, type ColumnDef, compactMoney, DataTable, date, dateTime, EmptyState, Field, humanize, Input, money, NativeSelect, PageHeader, Sheet,
-  Skeleton, StatCard, StatGrid, StatusBadge, tonnes, toNumber, Segmented,
-} from "@pms/ui";
+  Skeleton, StatCard, StatGrid, StatusBadge, tonnes, toNumber, Segmented, number } from "@pms/ui";
 import { ArrowLeft, ArrowRight, CircleCheck, CircleX, FileText, ListChecks, Plus, Send, X } from "lucide-react";
 import { AccessLink as Link } from "@/components/access-link";
 import { useRouter } from "next/navigation";
@@ -58,7 +57,7 @@ export default function RunsPage() {
       <StatGrid className="mb-5">
         <StatCard label="Waiting to be billed" value={w ? toNumber(w.unbilled_value) : null} money href="/finance/billing/unbilled" onNavigate={(h) => router.push(h)}
           sub={w ? (w.price_errors ? <span className="text-warn">{w.price_errors} deliver{w.price_errors === 1 ? "y needs" : "ies need"} a price first</span>
-            : `${w.unbilled} deliveries · ${tonnes(w.unbilled_tonnes)} · ${w.customers} distributors`) : undefined} />
+            : `${number(w.unbilled)} deliveries · ${tonnes(w.unbilled_tonnes)} · ${number(w.customers)} distributors`) : undefined} />
         <StatCard label="Drafts to issue" value={stats.data ? stats.data.drafts : null} tone={stats.data?.drafts ? "warn" : undefined}
           href="/finance/billing/invoices?status=DRAFT" onNavigate={(h) => router.push(h)}
           sub={stats.data ? (stats.data.drafts ? `${compactMoney(stats.data.drafts_value)} waiting to be issued` : "Every invoice is issued") : undefined} />

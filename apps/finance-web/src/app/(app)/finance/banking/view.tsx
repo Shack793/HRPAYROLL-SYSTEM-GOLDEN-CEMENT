@@ -3,8 +3,7 @@
 import { SearchBox } from "@/components/toolbar";
 import {
   Badge, Button, cn, type ColumnDef, compactMoney, DataTable, date, Dialog, EmptyState, Field, money, NativeSelect, PageHeader, relative,
-  Segmented, StatusBadge, Textarea, toNumber,
-} from "@pms/ui";
+  Segmented, StatusBadge, Textarea, toNumber, number } from "@pms/ui";
 import { ArrowDownLeft, ArrowUpRight, CircleCheck, FileUp, Landmark, Sparkles, X } from "lucide-react";
 import { AccessLink as Link } from "@/components/access-link";
 import { parseAsInteger, parseAsString, useQueryState } from "nuqs";
@@ -40,7 +39,7 @@ export default function BankingPage() {
   const [ignore, setIgnore] = React.useState<Line | null>(null);
 
   const confirmAll = useAction(() => api<{ confirmed: number }>("/api/v1/banking/lines/confirm-suggested", { body: { minConfidence: 85 } }), {
-    success: (r) => `${r.confirmed} lines matched and receipted`, invalidate: ["/api/v1/banking", "/api/v1/receivables", "/api/v1/billing", "/api/v1/command-centre"],
+    success: (r) => `${number(r.confirmed)} lines matched and receipted`, invalidate: ["/api/v1/banking", "/api/v1/receivables", "/api/v1/billing", "/api/v1/command-centre"],
   });
   const confirmOne = useAction((l: Line) => api(`/api/v1/banking/lines/${l.id}/confirm`, { body: { customerId: l.suggested_customer_id, invoiceId: l.suggested_invoice_id } }), {
     success: "Matched and receipted", invalidate: ["/api/v1/banking", "/api/v1/receivables", "/api/v1/billing"],
@@ -138,7 +137,7 @@ function ImportDialog({ open, onClose, accounts }: { open: boolean; onClose: () 
     form.append("file", file!);
     return api<{ lines: number; suggested: number; reconciled: number }>("/api/v1/banking/imports", { body: form, query: { bankAccountId: account } });
   }, {
-    success: (r) => `Imported ${r.lines} lines: ${r.suggested} matches suggested, ${r.reconciled} already on record`, invalidate: ["/api/v1/banking"], onSuccess: () => { onClose(); setFile(null); },
+    success: (r) => `Imported ${number(r.lines)} lines: ${number(r.suggested)} matches suggested, ${r.reconciled} already on record`, invalidate: ["/api/v1/banking"], onSuccess: () => { onClose(); setFile(null); },
   });
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()} title="Import a statement"

@@ -220,7 +220,7 @@ public class CustomerService implements CustomersApi, ApprovalHandler {
         }
         ApprovalsApi.Ticket t = approvals.submit(new ApprovalsApi.Submission(ActionTypes.CREDIT_LIMIT_CHANGE, "customer", id,
                 c.code() + " " + c.name(), limit,
-                "Raise the credit limit of " + c.name() + " from " + c.creditLimit().toPlainString() + " to " + limit.toPlainString(),
+                "Raise the credit limit of " + c.name() + " from " + Amounts.moneyText(c.creditLimit()) + " to " + Amounts.moneyText(limit),
                 Map.of("newLimit", limit.toPlainString(), "reason", reason),
                 Map.of("creditLimit", c.creditLimit().toPlainString()), Map.of("creditLimit", limit.toPlainString())));
         return Map.of("status", t.status(), "approvalRequestId", t.id(), "requestNo", t.requestNo());

@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge, Button, cn, EmptyState, money, Sheet, Skeleton, toNumber } from "@pms/ui";
+import { Badge, Button, cn, EmptyState, money, Sheet, Skeleton, toNumber, number } from "@pms/ui";
 import { Check, ChevronDown, CircleAlert, ListChecks } from "lucide-react";
 import * as React from "react";
 import { api, useAction, useApi } from "@/lib/api";
@@ -31,7 +31,7 @@ export function SettleAll({ open, onOpenChange }: { open: boolean; onOpenChange:
     body: { plans: chosen.map((r) => ({ customerId: r.customerId, lines: r.lines.map((l) => ({ invoiceId: l.invoiceId, amount: l.amount, sourceReceiptId: null })) })) },
   }), {
     invalidate: ["/api/v1/allocation", "/api/v1/receivables", "/api/v1/billing", "/api/v1/credit", "/api/v1/customers", "/api/v1/sales"],
-    success: (r) => `Applied ${money(r.applied)} for ${r.settled} distributor${r.settled === 1 ? "" : "s"}${r.failed ? ` · ${r.failed} not done` : ""}`,
+    success: (r) => `Applied ${money(r.applied)} for ${number(r.settled)} distributor${r.settled === 1 ? "" : "s"}${r.failed ? ` · ${r.failed} not done` : ""}`,
     onSuccess: setResult,
   });
   const nameOf = (id: string) => rows.find((r) => r.customerId === id)?.name ?? id;
@@ -46,7 +46,7 @@ export function SettleAll({ open, onOpenChange }: { open: boolean; onOpenChange:
       {result ? (
         <div className="grid gap-2">
           <div className="mb-2 rounded-xl border border-good/30 bg-good-soft px-4 py-3 text-[13.5px] text-good">
-            {money(result.applied)} applied for {result.settled} distributor{result.settled === 1 ? "" : "s"}. Each gets a payment advice.
+            {money(result.applied)} applied for {number(result.settled)} distributor{result.settled === 1 ? "" : "s"}. Each gets a payment advice.
           </div>
           {result.results.map((r) => (
             <div key={r.customerId} className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2 text-[13px]">

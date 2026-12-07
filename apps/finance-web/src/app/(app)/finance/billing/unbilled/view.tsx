@@ -3,8 +3,7 @@
 import type { ItemView } from "@pms/api-client";
 import {
   Badge, Button, type ColumnDef, compactMoney, DataTable, date, EmptyState, humanize, money, PageHeader, relative, Segmented, StatCard,
-  StatusBadge, tonnes, toNumber,
-} from "@pms/ui";
+  StatusBadge, tonnes, toNumber, number } from "@pms/ui";
 import { ListChecks, Truck } from "lucide-react";
 import { AccessLink as Link } from "@/components/access-link";
 import { parseAsBoolean, parseAsInteger, parseAsString, useQueryState } from "nuqs";
@@ -53,7 +52,7 @@ export default function UnbilledPage() {
         actions={can("BILLING_RUN") ? <Button variant="primary" asChild><Link href="/finance/billing/runs?new=1"><ListChecks />Start billing run</Link></Button> : null} />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Waiting to be billed" money value={toNumber(s?.unbilled_value)} sub={s ? `${s.unbilled} deliveries · ${tonnes(s.unbilled_tonnes)}` : " "} />
+        <StatCard label="Waiting to be billed" money value={toNumber(s?.unbilled_value)} sub={s ? `${number(s.unbilled)} deliveries · ${tonnes(s.unbilled_tonnes)}` : " "} />
         <StatCard label="Distributors" value={s?.customers ?? 0} sub="with deliveries to bill" />
         <StatCard label="Oldest delivery" value={s?.oldest ? Math.max(0, Math.floor((Date.now() - new Date(s.oldest).getTime()) / 86_400_000)) : 0} suffix="days"
           sub={s?.oldest ? `since ${date(s.oldest)}` : "Nothing waiting"} />

@@ -325,7 +325,7 @@ public class OrderService {
                         Map.of("before", o.total(), "after", p.total()));
                 if (!com.pms.finance.platform.SeedFlag.active()) documents.getObject().order(id);
                 return new Decision(get(id), true, "Prices have changed since this order was sent. It now totals GHS "
-                        + p.total().toPlainString() + " (was GHS " + o.total().toPlainString() + "). Check it and approve again.");
+                        + Amounts.moneyText(p.total()) + " (was GHS " + Amounts.moneyText(o.total()) + "). Check it and approve again.");
             }
         }
         LocalDate date = in != null && in.scheduledDate() != null ? in.scheduledDate() : o.requestedDate();
@@ -900,7 +900,7 @@ public class OrderService {
             }
             if (whole && !"BAG".equals(p.baseUom()) && loads.stripTrailingZeros().scale() > 0) {
                 throw new BusinessRuleException("WHOLE_TRUCKLOADS", p.name() + " is ordered in whole truckloads of "
-                        + per.stripTrailingZeros().toPlainString() + ("TONNE".equals(p.baseUom()) ? " t" : " bags") + ".");
+                        + Amounts.quantityText(per) + ("TONNE".equals(p.baseUom()) ? " t" : " bags") + ".");
             }
             Quote q = pricing.quote(c.id(), p.sku(), p.baseUom(), qty, priceDate);
             BigDecimal net = Amounts.money(q.net());

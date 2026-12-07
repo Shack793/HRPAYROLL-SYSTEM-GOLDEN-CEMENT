@@ -214,13 +214,13 @@ public class ReceiptService implements ReceivablesApi, ApprovalHandler {
                 }
                 if (amt.compareTo(inv.balance()) > 0) {
                     throw new BusinessRuleException("OVER_ALLOCATED",
-                            "More than the " + inv.balance().toPlainString() + " owed on " + inv.invoiceNo() + " was allocated.");
+                            "More than the " + Amounts.moneyText(inv.balance()) + " owed on " + inv.invoiceNo() + " was allocated.");
                 }
                 plan.add(new Allocation(inv.id(), amt));
             }
             if (Amounts.sum(plan, Allocation::amount).compareTo(available) > 0) {
                 throw new BusinessRuleException("OVER_PAYMENT", "The allocation is more than the amount available ("
-                        + available.toPlainString() + ").");
+                        + Amounts.moneyText(available) + ").");
             }
         }
         CurrentUser user = CurrentUserProvider.current();

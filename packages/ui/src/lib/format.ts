@@ -48,7 +48,7 @@ export function tonnes(v: Numeric, precise = false): string {
 }
 
 export function percent(v: Numeric, digits = 1): string {
-  return `${toNumber(v).toFixed(digits)}%`;
+  return `${toNumber(v).toLocaleString("en-GH", { minimumFractionDigits: digits, maximumFractionDigits: digits })}%`;
 }
 
 export function pctChange(current: Numeric, previous: Numeric): number | null {

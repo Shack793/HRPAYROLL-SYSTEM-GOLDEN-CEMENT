@@ -79,7 +79,7 @@ test("manual entry fills the truck and driver from the loading slip, weighs it e
   for (const fact of ["Tema Depot Distributors", "SO-2026-000777", "600 bags", "30,000 kg", "Pickup at the plant", "Point 2"]) await expect(page.getByText(fact, { exact: false }).first()).toBeVisible();
 
   // Not weighed yet on this visit: its empty weight, at the entry bridge, from its history.
-  await expect(page.getByLabel("Empty weight (tare), kg")).toHaveValue("14200");
+  await expect(page.getByLabel("Empty weight (tare), kg")).toHaveValue("14,200");
   await expect(page.getByText("from history")).toBeVisible();
   await expect(page.getByLabel("Loaded weight (gross), kg")).toHaveCount(0);
   const log = page.getByRole("button", { name: /Log empty weight/ });

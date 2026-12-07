@@ -1,5 +1,6 @@
 "use client";
 
+import { useGroupedField } from "@/components/grouped-field";
 import { Badge, Button, Card, cn, Field, Input, NativeSelect, PageHeader, relative, Skeleton, toast, toNumber } from "@pms/ui";
 import {
   AlertTriangle, Ban, CircleCheck, Clock, Copy, ListChecks, Package, PencilLine, Radio, Scale, ScanLine, ShieldAlert, Truck, Wand2, WifiOff, X,
@@ -13,7 +14,7 @@ import { today } from "@/components/toolbar";
 import { api, ApiError, newKey, useApi } from "@/lib/api";
 import { useCan } from "@/lib/me";
 import {
-  BRIDGE, type Bridge, bridgeFor, decimalInput, type Item, kg, type Operation, OPERATION, OPS, qty, REVIEW, type SlipLookup, type Supplier,
+  BRIDGE, type Bridge, bridgeFor, type Item, kg, type Operation, OPERATION, OPS, qty, REVIEW, type SlipLookup, type Supplier,
   type Ticket, type TruckLookup, weightName,
 } from "@/lib/operations";
 import { shortDay } from "@/lib/sales";
@@ -191,6 +192,7 @@ export default function ManualEntry() {
     setError(""); // the last refusal no longer describes what is on screen
     if (k === "vehicleReg") setDupAck(false);
   };
+  const waybillField = useGroupedField(form.waybillKg, (v) => set("waybillKg", v), 3);
 
   /* ---------------------------------------------------------------- what's wrong, before sending */
   const gross = toNumber(form.gross), tare = toNumber(form.tare);
@@ -409,7 +411,7 @@ export default function ManualEntry() {
                   </NativeSelect>
                 </Field>
                 <Field label="Waybill number (optional)"><Input value={form.waybillNo} onChange={(e) => set("waybillNo", e.target.value)} maxLength={60} /></Field>
-                <Field label="Waybill weight, kg (optional)"><Input inputMode="decimal" value={form.waybillKg} onChange={(e) => set("waybillKg", decimalInput(e.target.value))} className="text-right tabular" /></Field>
+                <Field label="Waybill weight, kg (optional)"><Input {...waybillField} className="text-right tabular" /></Field>
               </div>
             )}
           </FormCard>
@@ -570,10 +572,11 @@ function WeightField({ label, sub, value, filled, error, history, onChange, onBl
   label: string; sub?: string; value: string; filled?: string; error?: string; history?: string[]; onChange: (v: string) => void; onBlur: () => void; onPick: (v: string) => void;
 }) {
   const id = React.useId();
+  const field = useGroupedField(value, onChange, 3);
   return (
     <Field htmlFor={id} label={<span className="flex flex-wrap items-center gap-2">{label}{sub ? <span className="rounded-full bg-surface-3 px-1.5 text-[10.5px] font-medium text-muted">{sub}</span> : null}{filled ? <span className="rounded-full bg-accent-soft px-1.5 text-[10.5px] font-medium text-accent-ink">from history</span> : null}</span>} error={error}>
       <div className="grid gap-1.5">
-        <Input id={id} aria-label={label} inputMode="decimal" value={value} onChange={(e) => onChange(decimalInput(e.target.value))} onBlur={onBlur} className="h-11 text-right text-[17px] font-semibold tabular" placeholder="0" />
+        <Input id={id} aria-label={label} {...field} onBlur={onBlur} className="h-11 text-right text-[17px] font-semibold tabular" placeholder="0" />
         {history?.length ? <div className="flex flex-wrap gap-1">{history.slice(0, 4).map((h) => (
           <button key={h} type="button" onClick={() => onPick(String(Math.round(toNumber(h))))} className="rounded-md bg-surface-2 px-1.5 py-0.5 text-[11px] tabular text-muted hover:bg-surface-3 hover:text-ink">{kg(h)}</button>
         ))}</div> : null}

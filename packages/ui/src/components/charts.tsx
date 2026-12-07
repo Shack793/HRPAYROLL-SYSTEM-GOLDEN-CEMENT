@@ -127,7 +127,7 @@ export function Meter({ value, className, showLabel = false }: { value: number |
       <div className="h-1.5 flex-1 overflow-hidden rounded-full" style={{ background: track }}>
         <div className="h-full rounded-full transition-[width] duration-700" style={{ width: `${Math.min(100, v)}%`, background: color }} />
       </div>
-      {showLabel ? <span className="w-12 text-right text-[12px] tabular text-muted">{value == null ? "—" : `${v.toFixed(0)}%`}</span> : null}
+      {showLabel ? <span className="w-12 text-right text-[12px] tabular text-muted">{value == null ? "—" : `${Math.round(v).toLocaleString("en-GH")}%`}</span> : null}
     </div>
   );
 }

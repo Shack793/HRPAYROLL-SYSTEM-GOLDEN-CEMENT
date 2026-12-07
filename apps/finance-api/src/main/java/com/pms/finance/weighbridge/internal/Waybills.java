@@ -1,5 +1,6 @@
 package com.pms.finance.weighbridge.internal;
 
+import com.pms.finance.platform.Amounts;
 import com.pms.finance.documents.DocumentsApi;
 import com.pms.finance.platform.Ids;
 import com.pms.finance.platform.error.BusinessRuleException;
@@ -138,7 +139,7 @@ public class Waybills implements DocumentsApi.StatusSource {
     /** 600 bags, 30 tonnes. */
     static String quantity(BigDecimal amount, String uom) {
         if (amount == null) return "Measured net weight";
-        String n=amount.stripTrailingZeros().toPlainString();
+        String n=Amounts.quantityText(amount);
         return switch (uom == null ? "" : uom) {
             case "BAG" -> n + (amount.compareTo(BigDecimal.ONE)==0 ? " bag" : " bags");
             case "TONNE" -> n + (amount.compareTo(BigDecimal.ONE)==0 ? " tonne" : " tonnes");

@@ -52,11 +52,11 @@ export function WeighbridgeStats({ summary, onPick, active }: {
         {...(onPick ? { onClick: () => onPick("ALL"), active: active === "ALL" } : { href: "/operations/weighbridge", onNavigate: go })} />
       <StatCard label="Cement out" value={outT} decimals={1} suffix="t"
         delta={pctChange(t.dispatched_kg, y.dispatched_kg)} deltaLabel="vs this time yesterday"
-        trend={hours.map((h) => toNumber(h.dispatched_kg) / 1000)} trendLabels={labels} trendFormat={(v) => `${v.toFixed(1)} t`}
+        trend={hours.map((h) => toNumber(h.dispatched_kg) / 1000)} trendLabels={labels} trendFormat={(v) => `${v.toLocaleString("en-GH", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} t`}
         {...(onPick ? { onClick: () => onPick("DISPATCH"), active: active === "DISPATCH" } : { href: "/operations/register", onNavigate: go })} />
       <StatCard label="Material in" value={inT} decimals={1} suffix="t"
         delta={pctChange(t.received_kg, y.received_kg)} deltaLabel="vs this time yesterday"
-        trend={hours.map((h) => toNumber(h.received_kg) / 1000)} trendLabels={labels} trendFormat={(v) => `${v.toFixed(1)} t`}
+        trend={hours.map((h) => toNumber(h.received_kg) / 1000)} trendLabels={labels} trendFormat={(v) => `${v.toLocaleString("en-GH", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} t`}
         {...(onPick ? { onClick: () => onPick("RECEIPT"), active: active === "RECEIPT" } : { href: "/operations/register", onNavigate: go })} />
       <StatCard label="Logged by hand today" value={toNumber(t.manual)} upIsGood={false}
         delta={pctChange(t.manual, y.manual)} deltaLabel="vs this time yesterday"

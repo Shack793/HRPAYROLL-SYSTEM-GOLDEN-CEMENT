@@ -101,7 +101,7 @@ public class CorrectionsService {
             throw new BusinessRuleException("NOTHING_OWED", "PARTIAL".equals(kind) ? "Enter the amount to credit." : "Nothing is owed on this invoice.");
         }
         if (total.compareTo(inv.balance()) > 0) {
-            throw new BusinessRuleException("MORE_THAN_OWED", "A credit cannot be more than the " + inv.balance().toPlainString() + " still owed.");
+            throw new BusinessRuleException("MORE_THAN_OWED", "A credit cannot be more than the " + Amounts.moneyText(inv.balance()) + " still owed.");
         }
         List<Map<String, Object>> split = taxSplit(billing.snapshot(invoiceId), total);
         BigDecimal tax = split.stream().map(m -> (BigDecimal) m.get("amount")).reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -117,7 +117,7 @@ public class CorrectionsService {
         audit.record("credit_note.requested", "credit_note", id, null,
                 Map.of("invoiceNo", inv.invoiceNo(), "kind", kind, "total", total.toPlainString(), "reason", reason));
         ApprovalsApi.Ticket t = approvals.submit(ApprovalsApi.Submission.of(ActionTypes.CREDIT_NOTE, "credit_note", id,
-                inv.invoiceNo(), total, ("VOID".equals(kind) ? "Void " : "Credit " + total.toPlainString() + " on ")
+                inv.invoiceNo(), total, ("VOID".equals(kind) ? "Void " : "Credit " + Amounts.moneyText(total) + " on ")
                         + inv.invoiceNo() + ": " + reason, Map.of("invoiceId", invoiceId.toString(), "kind", kind)));
         jdbc.sql("UPDATE receivables.credit_notes SET approval_request_id = :r WHERE id = :id").param("r", t.id()).param("id", id).update();
         return id;
@@ -151,7 +151,7 @@ public class CorrectionsService {
         String kind = (String) cn.get("kind");
         if (total.compareTo(inv.balance()) > 0) {
             throw new BusinessRuleException("BALANCE_CHANGED", "The invoice balance changed since the request; it is now "
-                    + inv.balance().toPlainString() + ". Reject this request and ask again.");
+                    + Amounts.moneyText(inv.balance()) + ". Reject this request and ask again.");
         }
         if ("VOID".equals(kind) && inv.paidTotal().signum() > 0) {
             throw new BusinessRuleException("PAID_SINCE", "The invoice has been paid since the request, so it can no longer be voided.");
@@ -204,7 +204,7 @@ public class CorrectionsService {
         }
         BigDecimal amt = amount == null ? inv.balance() : Amounts.money(amount);
         if (amt.signum() <= 0 || amt.compareTo(inv.balance()) > 0) {
-            throw new BusinessRuleException("BAD_AMOUNT", "Write off between 0 and the " + inv.balance().toPlainString() + " owed.");
+            throw new BusinessRuleException("BAD_AMOUNT", "Write off between 0 and the " + Amounts.moneyText(inv.balance()) + " owed.");
         }
         UUID id = Ids.newId();
         CurrentUser u = CurrentUserProvider.current();
@@ -215,7 +215,7 @@ public class CorrectionsService {
                 .param("reason", reason.trim()).param("by", u.id()).param("name", u.label()).update();
         audit.record("write_off.requested", "write_off", id, null, Map.of("invoiceNo", inv.invoiceNo(), "amount", amt.toPlainString()));
         ApprovalsApi.Ticket t = approvals.submit(ApprovalsApi.Submission.of(ActionTypes.WRITE_OFF, "write_off", id,
-                inv.invoiceNo(), amt, "Write off " + amt.toPlainString() + " on " + inv.invoiceNo() + ": " + reason,
+                inv.invoiceNo(), amt, "Write off " + Amounts.moneyText(amt) + " on " + inv.invoiceNo() + ": " + reason,
                 Map.of("invoiceId", invoiceId.toString())));
         jdbc.sql("UPDATE receivables.write_offs SET approval_request_id = :r WHERE id = :id").param("r", t.id()).param("id", id).update();
         return id;
@@ -231,7 +231,7 @@ public class CorrectionsService {
         InvoiceBalance inv = billing.lockForSettlement(invoiceId);
         BigDecimal amt = (BigDecimal) wo.get("amount");
         if (amt.compareTo(inv.balance()) > 0) {
-            throw new BusinessRuleException("BALANCE_CHANGED", "The invoice balance changed since the request; it is now " + inv.balance().toPlainString() + ".");
+            throw new BusinessRuleException("BALANCE_CHANGED", "The invoice balance changed since the request; it is now " + Amounts.moneyText(inv.balance()) + ".");
         }
         LocalDate today = clock.today();
         String no = numbers.next("WO", today.getYear());
@@ -268,7 +268,7 @@ public class CorrectionsService {
                 """).param("c", customerId).query(BigDecimal.class).single();
         BigDecimal available = receipts.depositBalance(customerId).subtract(pendingRefunds);
         if (amt.signum() <= 0 || amt.compareTo(available) > 0) {
-            throw new BusinessRuleException("BAD_AMOUNT", c.name() + " has " + Amounts.money(available).toPlainString()
+            throw new BusinessRuleException("BAD_AMOUNT", c.name() + " has " + Amounts.moneyText(available)
                     + " of unused credit available to refund.");
         }
         if (reason == null || reason.trim().length() < 5) {
@@ -285,7 +285,7 @@ public class CorrectionsService {
                 .param("by", u.id()).param("name", u.label()).update();
         audit.record("refund.requested", "refund", id, null, Map.of("customer", c.code(), "amount", amt.toPlainString()));
         ApprovalsApi.Ticket t = approvals.submit(ApprovalsApi.Submission.of(ActionTypes.REFUND, "refund", id, c.code() + " " + c.name(),
-                amt, "Refund " + amt.toPlainString() + " to " + c.name() + ": " + reason, Map.of("customerId", customerId.toString())));
+                amt, "Refund " + Amounts.moneyText(amt) + " to " + c.name() + ": " + reason, Map.of("customerId", customerId.toString())));
         jdbc.sql("UPDATE receivables.refunds SET approval_request_id = :r WHERE id = :id").param("r", t.id()).param("id", id).update();
         return id;
     }

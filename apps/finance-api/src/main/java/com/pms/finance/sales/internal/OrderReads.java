@@ -1,5 +1,6 @@
 package com.pms.finance.sales.internal;
 
+import com.pms.finance.platform.Amounts;
 import com.pms.finance.billing.BillingApi;
 import com.pms.finance.creditcontrol.CreditControlApi;
 import com.pms.finance.creditcontrol.CreditControlApi.Position;
@@ -334,9 +335,9 @@ public class OrderReads {
             out.add(new Check("size", "warn", "First order from this distributor in six months."));
         } else if (avg.signum() > 0 && o.tonnes().compareTo(avg.multiply(new BigDecimal("2"))) > 0) {
             out.add(new Check("size", "warn", "About " + o.tonnes().divide(avg, 1, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
-                    + "× their usual order (usually " + avg.stripTrailingZeros().toPlainString() + " t)."));
+                    + "× their usual order (usually " + Amounts.quantityText(avg) + " t)."));
         } else {
-            out.add(new Check("size", "ok", "In line with their usual order (" + avg.stripTrailingZeros().toPlainString() + " t on average)."));
+            out.add(new Check("size", "ok", "In line with their usual order (" + Amounts.quantityText(avg) + " t on average)."));
         }
         LocalDate day = o.scheduledDate() != null ? o.scheduledDate() : o.requestedDate();
         if (day.isBefore(clock.today())) {

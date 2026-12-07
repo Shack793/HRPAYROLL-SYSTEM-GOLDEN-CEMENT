@@ -2,8 +2,7 @@
 
 import type { InvoiceList, InvoiceRow } from "@pms/api-client";
 import {
-  Badge, Button, type ColumnDef, compactMoney, DataTable, date, EmptyState, money, PageHeader, Segmented, StatCard, StatusBadge, toNumber,
-} from "@pms/ui";
+  Badge, Button, type ColumnDef, compactMoney, DataTable, date, EmptyState, money, PageHeader, Segmented, StatCard, StatusBadge, toNumber, number } from "@pms/ui";
 import { FileText, Send, Truck } from "lucide-react";
 import { AccessLink as Link } from "@/components/access-link";
 import { parseAsBoolean, parseAsInteger, parseAsString, useQueryState } from "nuqs";
@@ -38,7 +37,7 @@ export default function InvoicesPage() {
   const issueMany = useAction((ids: string[]) => api<{ issued: boolean; error?: string }[]>("/api/v1/billing/invoices/issue", { body: { invoiceIds: ids } }), {
     success: (r) => {
       const ok = r.filter((x) => x.issued).length;
-      return ok === r.length ? `Issued ${ok} invoice${ok === 1 ? "" : "s"}` : `Issued ${ok} of ${r.length}; the rest still need attention`;
+      return ok === r.length ? `Issued ${number(ok)} invoice${ok === 1 ? "" : "s"}` : `Issued ${ok} of ${r.length}; the rest still need attention`;
     },
     invalidate: ["/api/v1/billing", "/api/v1/command-centre"],
     onSuccess: () => setSelected(new Set()),
@@ -78,9 +77,9 @@ export default function InvoicesPage() {
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Drafts to issue" value={s?.drafts ?? 0} sub={s ? `${compactMoney(s.drafts_value)} waiting` : " "}
           href="/finance/billing/invoices?status=DRAFT" onNavigate={() => { setStatus("DRAFT"); setPage(0); }} />
-        <StatCard label="Open" money value={toNumber(s?.open_value)} sub={s ? `${s.open} invoices with something owed` : " "}
+        <StatCard label="Open" money value={toNumber(s?.open_value)} sub={s ? `${number(s.open)} invoices with something owed` : " "}
           href="#" onNavigate={() => { setStatus(""); setOverdue(false); setPage(0); }} />
-        <StatCard label="Overdue" money value={toNumber(s?.overdue_value)} sub={s ? `${s.overdue} invoices past their due date` : " "}
+        <StatCard label="Overdue" money value={toNumber(s?.overdue_value)} sub={s ? `${number(s.overdue)} invoices past their due date` : " "}
           href="#" onNavigate={() => { setOverdue(true); setStatus(""); setPage(0); }} />
         <StatCard label="Paid this month" value={s?.paid_this_month ?? 0} sub={s?.evat_failed ? <span className="text-bad">{s.evat_failed} not signed by GRA E-VAT</span> : "Settled in full"} />
       </div>
@@ -112,7 +111,7 @@ export default function InvoicesPage() {
         empty={<EmptyState icon={<FileText />} title="No invoices match" />}
         footer={list.data ? (
           <div className="flex justify-end gap-8 text-[13px]">
-            <span className="text-muted">{list.data.total} invoices</span>
+            <span className="text-muted">{number(list.data.total)} invoices</span>
             <span>Total <span className="font-semibold tabular">{money(list.data.sumTotal)}</span></span>
             <span>Balance <span className="font-semibold tabular">{money(list.data.sumBalance)}</span></span>
           </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useGroupedField } from "@/components/grouped-field";
 import { cn, Input, money, Pagination, toNumber, usePaged } from "@pms/ui";
 import { Search, X } from "lucide-react";
 import * as React from "react";
@@ -41,15 +42,15 @@ export function DateRange({ from, to, onChange }: { from: string; to: string; on
   );
 }
 
-/** A money field: digits only, formatted on blur, with the cedi sign inside. */
+/** A money field: digits only, thousands separated as you type, to the pesewa on blur, with the cedi sign inside. */
 export function MoneyInput({ value, onChange, placeholder = "0.00", autoFocus, id, max }: {
   value: string; onChange: (v: string) => void; placeholder?: string; autoFocus?: boolean; id?: string; max?: number;
 }) {
+  const field = useGroupedField(value, onChange, 2);
   return (
     <div className="relative">
       <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[13px] font-medium text-faint">GH₵</span>
-      <Input id={id} inputMode="decimal" autoFocus={autoFocus} value={value} placeholder={placeholder}
-        onChange={(e) => onChange(e.target.value.replace(/[^0-9.]/g, ""))}
+      <Input id={id} autoFocus={autoFocus} placeholder={placeholder} {...field}
         onBlur={() => value && onChange(toNumber(value).toFixed(2))}
         className="pl-12 text-right tabular" aria-describedby={max ? `${id}-max` : undefined} />
       {max !== undefined ? (

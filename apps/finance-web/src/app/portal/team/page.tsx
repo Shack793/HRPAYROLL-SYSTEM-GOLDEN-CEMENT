@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Card, cn, compactMoney, EmptyState, LiveDot, NativeSelect, PageHeader, Segmented, Skeleton, StatCard, StatGrid, toNumber } from "@pms/ui";
+import { Button, Card, cn, compactMoney, EmptyState, LiveDot, NativeSelect, PageHeader, Segmented, Skeleton, StatCard, StatGrid, toNumber, number } from "@pms/ui";
 import { Check, ClipboardList, Eye, EyeOff, LayoutGrid, LayoutList, LogOut, PauseCircle, PlayCircle, RefreshCw, SearchX, ShieldCheck, Store, UserPlus, X } from "lucide-react";
 import Link from "next/link";
 import { parseAsString, useQueryState } from "nuqs";
@@ -114,7 +114,7 @@ function RetailersPage({ team, loading, error, refresh, refreshing }: { team?: T
           sub={team ? `${retailers.length - active ? `${retailers.length - active} suspended · ` : ""}${Math.max(0, seats.limit - seats.used)} places free` : undefined} />
         <StatCard label="Ordered this month" value={team ? monthTonnes : null} suffix=" t" decimals={monthTonnes % 1 ? 1 : 0}
           onClick={() => { pick("ordered"); void setSort("month"); }} active={show === "ordered"}
-          sub={monthOrders ? `${monthOrders} order${monthOrders === 1 ? "" : "s"} · ${compactMoney(monthValue)}` : "No retailer orders yet this month"} />
+          sub={monthOrders ? `${number(monthOrders)} order${monthOrders === 1 ? "" : "s"} · ${compactMoney(monthValue)}` : "No retailer orders yet this month"} />
         <StatCard label="Waiting to sign in" value={team ? count("invited") : null} tone={count("invited") ? "warn" : undefined} onClick={() => pick("invited")} active={show === "invited"}
           sub={count("invited") ? "Share their password to get them started" : "Everyone has signed in"} />
         <StatCard label="Suspended" value={team ? count("suspended") : null} onClick={() => pick("suspended")} active={show === "suspended"} className="col-span-2 lg:col-span-1"

@@ -1,5 +1,6 @@
 "use client";
 
+import { groupDigits } from "@/components/grouped-field";
 import {
   Badge, Button, Card, cn, date, dateTime, Dialog, EmptyState, Field, Input, money, NativeSelect, relative, Skeleton, StatusBadge, Textarea, toNumber,
 } from "@pms/ui";
@@ -615,7 +616,7 @@ function PayDialog({ open, onClose, detail }: { open: boolean; onClose: () => vo
     <Dialog open={open} onOpenChange={(v) => !v && onClose()} title="Tell us about your payment" description="The cashier verifies your payment and records a receipt. Your order has sales approval. Loading slips follow sufficient verified payment."
       footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" disabled={!ref.trim() || !file || toNumber(amount) <= 0} loading={save.isPending} onClick={() => save.mutate(undefined)}><HandCoins />Send</Button></>}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Amount paid (GH₵)" hint="Fixed to the outstanding order amount"><Input inputMode="decimal" value={amount} readOnly aria-readonly="true" /></Field>
+        <Field label="Amount paid (GH₵)" hint="Fixed to the outstanding order amount"><Input inputMode="decimal" value={groupDigits(amount)} readOnly aria-readonly="true" /></Field>
         <Field label="How" hint="Payment method selected on your order"><Input value={PAYMENT_LABEL[method] ?? method} readOnly aria-readonly="true" /></Field>
         <Field label="Reference" hint="From the bank slip or the MoMo message"><Input value={ref} onChange={(e) => setRef(e.target.value)} /></Field>
         <Field label="Paid on"><Input type="date" value={paidOn} max={today()} onChange={(e) => setPaidOn(e.target.value)} /></Field>

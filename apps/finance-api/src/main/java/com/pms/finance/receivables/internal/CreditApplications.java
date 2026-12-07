@@ -153,7 +153,7 @@ class CreditApplications {
             BigDecimal sum = perInvoice.merge(inv.id(), amt, BigDecimal::add);
             if (sum.compareTo(inv.balance()) > 0) {
                 throw new BusinessRuleException("OVER_ALLOCATED",
-                        "More than the " + inv.balance().toPlainString() + " owed on " + inv.invoiceNo() + " was allocated.");
+                        "More than the " + Amounts.moneyText(inv.balance()) + " owed on " + inv.invoiceNo() + " was allocated.");
             }
             total = total.add(amt);
         }
@@ -161,7 +161,7 @@ class CreditApplications {
             throw new BusinessRuleException("NOTHING_TO_APPLY", "Enter what to apply to each invoice.");
         }
         if (total.compareTo(available) > 0) {
-            throw new BusinessRuleException("OVER_PAYMENT", "That is more than the " + available.toPlainString()
+            throw new BusinessRuleException("OVER_PAYMENT", "That is more than the " + Amounts.moneyText(available)
                     + " of credit free to apply" + (available.compareTo(balance) < 0 ? " (the rest is held for trucks being loaded)." : "."));
         }
 
@@ -180,7 +180,7 @@ class CreditApplications {
             }
             BigDecimal has = left.getOrDefault(l.sourceReceiptId(), BigDecimal.ZERO);
             if (amt.compareTo(has) > 0) {
-                throw new BusinessRuleException("SOURCE_SHORT", "That receipt has only " + has.toPlainString() + " left on account.");
+                throw new BusinessRuleException("SOURCE_SHORT", "That receipt has only " + Amounts.moneyText(has) + " left on account.");
             }
             left.put(l.sourceReceiptId(), has.subtract(amt));
             planned.add(new Object[]{l.invoiceId(), amt, l.sourceReceiptId()});

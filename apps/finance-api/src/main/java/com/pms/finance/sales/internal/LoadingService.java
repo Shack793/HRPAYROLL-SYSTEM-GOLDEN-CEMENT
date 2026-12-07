@@ -1,5 +1,6 @@
 package com.pms.finance.sales.internal;
 
+import com.pms.finance.platform.Amounts;
 import com.pms.finance.billing.BillableEvent;
 import com.pms.finance.billing.BillingApi;
 import com.pms.finance.billing.BillingEvents;
@@ -203,7 +204,7 @@ public class LoadingService {
                 UPDATE sales.loading_slips SET status = 'LOADED', bags_loaded = :b, loading_point = coalesce(:p, loading_point),
                     loaded_at = coalesce(:at, now()) WHERE id = :id
                 """).param("b", bags).param("p", in.loadingPoint()).param("at", in.at()).param("id", s.id()).update();
-        orders.event(s.orderId(), "LOADED", null, null, s.slipNo() + ": " + bags.stripTrailingZeros().toPlainString() + " loaded", Map.of("slip", s.slipNo()));
+        orders.event(s.orderId(), "LOADED", null, null, s.slipNo() + ": " + Amounts.quantityText(bags) + " loaded", Map.of("slip", s.slipNo()));
         orders.slipChanged(s.id());
         return get(s.id());
     }
@@ -451,7 +452,7 @@ public class LoadingService {
     }
 
     private static String kg(BigDecimal v) {
-        return v.setScale(0, RoundingMode.HALF_UP).toPlainString();
+        return Amounts.quantityText(v.setScale(0, RoundingMode.HALF_UP));
     }
 
     Optional<SlipView> optional(UUID id) {

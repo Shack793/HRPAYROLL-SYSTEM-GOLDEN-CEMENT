@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, type ColumnDef, compactMoney, DataTable, money, PageHeader, Segmented, StatCard, StatGrid, toNumber } from "@pms/ui";
+import { Button, type ColumnDef, compactMoney, DataTable, money, PageHeader, Segmented, StatCard, StatGrid, toNumber, number } from "@pms/ui";
 import { PackagePlus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -58,7 +58,7 @@ export default function SalesOrders() {
         <StatCard label="Confirmed, to load" value={summary.data ? confirmed.orders : null} onClick={() => pick("CONFIRMED")} active={status === "CONFIRMED"}
           sub={`${confirmed.tonnes.toLocaleString("en-GH", { maximumFractionDigits: 0 })} t · ${loading.orders} at the plant now`} />
         <StatCard label="Delivered this month" value={delivered ? toNumber(delivered.tonnes) : null} suffix="t" onClick={() => pick("DELIVERED")} active={status === "DELIVERED"}
-          sub={delivered ? `${delivered.orders} order${Number(delivered.orders) === 1 ? "" : "s"} · ${compactMoney(delivered.value)}` : undefined} />
+          sub={delivered ? `${number(delivered.orders)} order${Number(delivered.orders) === 1 ? "" : "s"} · ${compactMoney(delivered.value)}` : undefined} />
       </StatGrid>
       <div className="mb-4 flex flex-wrap items-center gap-2.5">
         <SearchBox value={q} onChange={(v) => { setQ(v || null); setPage(null); }} placeholder="Order, distributor or code" />

@@ -27,7 +27,7 @@ test(`distributor waits for approval and reports ${method} with locked fields an
  await expect(page.getByRole("link",{name:"Payment invoice",exact:true})).toBeVisible();
  await page.getByRole('button',{name:"I've paid",exact:true}).click();
  const dialog=page.getByRole('dialog',{name:'Tell us about your payment'});
- await expect(dialog.getByLabel('Amount paid (GH₵)')).toHaveValue('54000.00');
+ await expect(dialog.getByLabel('Amount paid (GH₵)')).toHaveValue('54,000.00');
  await expect(dialog.getByLabel('Amount paid (GH₵)')).toHaveAttribute('readonly','');
  await expect(dialog.getByLabel('How',{exact:true})).toHaveValue(method === 'MOMO' ? 'Mobile money' : 'Bank transfer or deposit');
  await expect(dialog.getByLabel('How',{exact:true})).toHaveAttribute('readonly','');

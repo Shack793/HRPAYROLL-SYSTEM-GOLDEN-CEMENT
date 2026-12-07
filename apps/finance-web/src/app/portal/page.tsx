@@ -3,7 +3,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Bookmark, CalendarDays, HandCoins, PackageCheck, PackagePlus, Pencil, Truck, UserRound } from "lucide-react";
-import { Button, EmptyState, money, Skeleton, toNumber } from "@pms/ui";
+import { Button, EmptyState, money, Skeleton, toNumber, number } from "@pms/ui";
 import type { AccountSummary } from "@/components/account-view";
 import { DashboardHero, HeroLink } from "@/components/dashboard-hero";
 import { OrderBadge, Progress } from "@/components/sales/bits";
@@ -46,7 +46,7 @@ export default function PortalHome() {
   const pickups=h.upcoming.filter(o=>o.collection==='PICKUP'&&(o.scheduledDate??o.requestedDate)===today).length;
   return <div className="portal-lounge">
     <div className="portal-enter"><DashboardHero title="Business lounge"
-      description={<>{greeting}, {(me.name??'').split(' ')[0] || 'partner'} · {s.customer.name} <span className="opacity-60">/ {s.customer.code}</span> · {pickups ? `${pickups} pickup order${pickups===1?'':'s'} scheduled today` : `${h.counts.confirmed} orders preparing at the plant`} · {h.counts.on_the_way} dispatched</>}>
+      description={<>{greeting}, {(me.name??'').split(' ')[0] || 'partner'} · {s.customer.name} <span className="opacity-60">/ {s.customer.code}</span> · {pickups ? `${pickups} pickup order${pickups===1?'':'s'} scheduled today` : `${number(h.counts.confirmed)} orders preparing at the plant`} · {h.counts.on_the_way} dispatched</>}>
       <HeroLink href="/portal/tracking">Track your trucks</HeroLink>
       {canOrder&&h.lastOrder?<HeroLink href={`/portal/order?from=${h.lastOrder.id}`}>Order again</HeroLink>:null}
       {canOrder?<Button variant="primary" asChild><Link href="/portal/order"><PackagePlus />Place an order</Link></Button>:null}
@@ -54,7 +54,7 @@ export default function PortalHome() {
     <section className="portal-metrics portal-enter" aria-label="Business summary">{[
       {label:h.position.accountType==='ACCOUNT'?'Credit available':'Ready to spend',value:Math.max(0,toNumber(h.position.available)),kind:'money' as const,sub:`${money(h.position.reserved)} reserved`,href:'/portal/account'},
       {label:'Outstanding balance',value:toNumber(s.balances.owed),kind:'money' as const,sub:toNumber(s.balances.overdue)>0?`${money(s.balances.overdue)} overdue`:'Your payment position',href:'/portal/account'},
-      {label:'This month',value:toNumber(h.month.tonnes),kind:'tonnes' as const,sub:`${h.month.orders} orders · ${money(h.month.value,{decimals:false})}`,href:'#purchase-insights'},
+      {label:'This month',value:toNumber(h.month.tonnes),kind:'tonnes' as const,sub:`${number(h.month.orders)} orders · ${money(h.month.value,{decimals:false})}`,href:'#purchase-insights'},
       {label:'Orders in progress',value:active,kind:'number' as const,sub:`${h.counts.drafts} drafts ready to resume`,href:'/portal/orders'},
     ].map(m=><Link key={m.label} className="portal-metric" href={m.href}><span className="flex justify-between">{m.label}<ArrowRight className="size-3" /></span><strong><AnimatedValue value={m.value} kind={m.kind} /></strong><small>{m.sub}</small></Link>)}</section>
     {h.needsYou.length ? <section className="portal-enter"><div className="portal-section-head"><div><h2>Your next move</h2><p>Keep your orders moving</p></div></div><div className="portal-attention">{h.needsYou.map(o=><Link key={o.id} href={`/portal/orders/${o.id}`}>{o.status==='CREDIT_HOLD'?<HandCoins />:o.status==='RETURNED'?<Pencil />:o.status==='DISPATCHED'?<PackageCheck />:<Truck />}<span><strong>{o.status==='CREDIT_HOLD'?'Payment needed':o.status==='RETURNED'?'Changes requested':o.status==='DISPATCHED'?'Confirm your delivery':'Assign your trucks'}</strong><small>{o.orderNo} · {money(o.total)}</small></span><ArrowRight className="ml-auto" /></Link>)}</div></section>:null}

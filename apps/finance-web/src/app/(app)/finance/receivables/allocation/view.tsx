@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge, Button, Card, cn, compactMoney, EmptyState, money, PageHeader, Segmented, Skeleton, StatCard, StatGrid, toNumber } from "@pms/ui";
+import { Badge, Button, Card, cn, compactMoney, EmptyState, money, PageHeader, Segmented, Skeleton, StatCard, StatGrid, toNumber, number } from "@pms/ui";
 import { HandCoins, ListChecks, MoonStar, X } from "lucide-react";
 import { parseAsString, parseAsStringLiteral, useQueryState } from "nuqs";
 import * as React from "react";
@@ -51,7 +51,7 @@ export default function AllocationPage() {
 
   const runNight = useAction(() => api<{ settled: number; applied: string }>("/api/v1/allocation/auto-apply/run", { body: {} }), {
     invalidate: ["/api/v1/allocation", "/api/v1/receivables", "/api/v1/billing"],
-    success: (r) => (r.settled ? `Auto-apply ran: ${money(r.applied)} for ${r.settled} distributor${r.settled === 1 ? "" : "s"}` : "Auto-apply ran: nothing to apply"),
+    success: (r) => (r.settled ? `Auto-apply ran: ${money(r.applied)} for ${number(r.settled)} distributor${r.settled === 1 ? "" : "s"}` : "Auto-apply ran: nothing to apply"),
   });
 
   const rows = React.useMemo(() => {
@@ -89,7 +89,7 @@ export default function AllocationPage() {
 
       <StatGrid cols={4} className="mb-5">
         <StatCard label="Credit waiting" value={s ? toNumber(s.waiting) : null} money tone="violet" onClick={() => pick("waiting")} active={filter === "waiting"}
-          sub={s ? (toNumber(s.held) > 0 ? `${s.distributors} distributor${s.distributors === 1 ? "" : "s"} · ${compactMoney(s.held)} held for loading` : `${s.distributors} distributor${s.distributors === 1 ? "" : "s"} · they owe ${compactMoney(s.owed)}`) : undefined} />
+          sub={s ? (toNumber(s.held) > 0 ? `${number(s.distributors)} distributor${s.distributors === 1 ? "" : "s"} · ${compactMoney(s.held)} held for loading` : `${number(s.distributors)} distributor${s.distributors === 1 ? "" : "s"} · they owe ${compactMoney(s.owed)}`) : undefined} />
         <StatCard label="Oldest unused credit" value={s ? s.oldestCreditDays : null} suffix={s && s.oldestCreditDays === 1 ? " day" : " days"} tone={s && s.oldestCreditDays >= 7 ? "warn" : undefined}
           onClick={() => pick("old")} active={filter === "old"}
           sub={s ? (rows.length || queue.data?.rows.length ? `${(queue.data?.rows ?? []).filter((r) => r.creditDays >= 3).length} waiting 3 days or more` : "Nothing waiting") : undefined} />
@@ -98,7 +98,7 @@ export default function AllocationPage() {
           sub={s ? (s.releasableOrders ? `${compactMoney(s.releasableValue)} of held credit orders` : "No held order waits on this credit") : undefined} />
         <StatCard label="Applied today" value={s ? toNumber(s.appliedAmount) : null} money tone="good"
           onClick={() => { setLogDate(today()); setTab("log"); }} active={tab === "log"}
-          sub={s ? `${s.appliedCount} application${s.appliedCount === 1 ? "" : "s"} · ${s.invoicesSettled} invoice${s.invoicesSettled === 1 ? "" : "s"}${s.undoneCount ? ` · ${s.undoneCount} undone` : ""}` : undefined} />
+          sub={s ? `${s.appliedCount} application${s.appliedCount === 1 ? "" : "s"} · ${number(s.invoicesSettled)} invoice${s.invoicesSettled === 1 ? "" : "s"}${s.undoneCount ? ` · ${s.undoneCount} undone` : ""}` : undefined} />
       </StatGrid>
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">

@@ -165,8 +165,8 @@ public class CreditControlService implements CreditControlApi, ApprovalHandler {
 
     private static String holdMessage(CustomerView c, List<String> reasons, BigDecimal amount, BigDecimal available) {
         if (reasons.contains("PAYMENT_REQUIRED")) {
-            return c.name() + " must pay first: GHS " + amount.toPlainString() + " needed, GHS "
-                    + Amounts.money(available.max(BigDecimal.ZERO)).toPlainString() + " available.";
+            return c.name() + " must pay first: GHS " + Amounts.moneyText(amount) + " needed, GHS "
+                    + Amounts.moneyText(available.max(BigDecimal.ZERO)) + " available.";
         }
         if (reasons.contains("ON_HOLD")) {
             return c.name() + " is on credit hold.";
@@ -174,7 +174,7 @@ public class CreditControlService implements CreditControlApi, ApprovalHandler {
         if (reasons.contains("OVERDUE")) {
             return c.name() + " has invoices overdue beyond the allowed days.";
         }
-        return "Over the credit limit by GHS " + Amounts.money(amount.subtract(available)).toPlainString() + ".";
+        return "Over the credit limit by GHS " + Amounts.moneyText(amount.subtract(available)) + ".";
     }
 
     @Override
@@ -355,7 +355,7 @@ public class CreditControlService implements CreditControlApi, ApprovalHandler {
                 .param("h", hours).param("by", u.id()).param("name", u.label()).update();
         ApprovalsApi.Ticket t = approvals.submit(ApprovalsApi.Submission.of(ActionTypes.CREDIT_OVERRIDE, "credit_override", id,
                 c.code() + (orderRef != null ? " " + orderRef : ""), amt,
-                "Load GHS " + amt.toPlainString() + " for " + c.name() + " over its credit position: " + reason,
+                "Load GHS " + Amounts.moneyText(amt) + " for " + c.name() + " over its credit position: " + reason,
                 Map.of("customerId", customerId.toString())));
         jdbc.sql("UPDATE creditcontrol.overrides SET approval_request_id = :r WHERE id = :id").param("r", t.id()).param("id", id).update();
         return t;

@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge, Button, Card, CardHeader, cn, compactMoney, Meter, MiniBars, money, relative, Ring, SegmentedBar, Skeleton, StatCard, toNumber } from "@pms/ui";
+import { Badge, Button, Card, CardHeader, cn, compactMoney, Meter, MiniBars, money, relative, Ring, SegmentedBar, Skeleton, StatCard, toNumber, number } from "@pms/ui";
 import { ArrowRight, ClipboardCheck, Gauge, Phone, Scale } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -130,7 +130,7 @@ export default function SalesOverview() {
                     <span className="tabular text-muted"><span className="font-semibold text-ink">{toNumber(t.tonnes).toLocaleString("en-GH", { maximumFractionDigits: 0 })} t</span>{tg ? ` of ${tg.toLocaleString("en-GH")}` : ""}</span>
                   </div>
                   <Meter value={tg ? Math.min(100, (toNumber(t.tonnes) / tg) * 100) : null} />
-                  <p className="text-[11.5px] text-faint">{t.active} of {t.distributors} distributors ordered · {t.orders} orders · {t.activities} calls and visits</p>
+                  <p className="text-[11.5px] text-faint">{t.active} of {number(t.distributors)} distributors ordered · {number(t.orders)} orders · {t.activities} calls and visits</p>
                 </li>
               );
             })}
@@ -147,7 +147,7 @@ export default function SalesOverview() {
               <li key={d.id}>
                 <Link href={`/sales/distributors/${d.id}`} className="flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-surface-2">
                   <span className="w-5 text-center text-[12px] font-semibold text-faint tabular">{n + 1}</span>
-                  <span className="min-w-0 flex-1"><span className="block truncate text-[13.5px] font-medium text-fg">{d.name}</span><span className="text-[11.5px] text-faint">{d.orders} orders · {compactMoney(d.value)}</span></span>
+                  <span className="min-w-0 flex-1"><span className="block truncate text-[13.5px] font-medium text-fg">{d.name}</span><span className="text-[11.5px] text-faint">{number(d.orders)} orders · {compactMoney(d.value)}</span></span>
                   <span className="text-[13px] font-semibold tabular text-ink">{toNumber(d.tonnes).toLocaleString("en-GH", { maximumFractionDigits: 0 })} t</span>
                 </Link>
               </li>

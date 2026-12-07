@@ -360,8 +360,8 @@ public class PayablesService implements PayablesApi {
             BigDecimal billQty = (BigDecimal) l.get("qty");
             BigDecimal billPrice = (BigDecimal) l.get("price");
             if (billQty.compareTo(qty) > 0) {
-                notes.add(grn + ": billed " + billQty.stripTrailingZeros().toPlainString() + " but received "
-                        + qty.stripTrailingZeros().toPlainString());
+                notes.add(grn + ": billed " + Amounts.quantityText(billQty) + " but received "
+                        + Amounts.quantityText(qty));
             }
             if (cost.signum() > 0 && billPrice.subtract(cost).abs().divide(cost, 6, RoundingMode.HALF_UP).compareTo(new BigDecimal("0.01")) > 0) {
                 notes.add(grn + ": price " + billPrice.toPlainString() + " differs from the received cost " + cost.toPlainString());

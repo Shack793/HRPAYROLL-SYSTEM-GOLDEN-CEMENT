@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge, Button, Card, CardHeader, cn, compactMoney, date, EmptyState, MiniBars, money, relative, Skeleton, StatCard, StatGrid, toNumber } from "@pms/ui";
+import { Badge, Button, Card, CardHeader, cn, compactMoney, date, EmptyState, MiniBars, money, relative, Skeleton, StatCard, StatGrid, toNumber, number } from "@pms/ui";
 import { Check, ClipboardCheck, MessageSquarePlus, PackagePlus, Truck } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -50,7 +50,7 @@ export default function MyDay() {
     <>
       <div className="mb-6 grid gap-6">
         <DashboardHero title="My day"
-          description={<>Hello{first ? `, ${first}` : ""} · {k.distributors} distributors · {data.needsYou.length ? `${data.needsYou.length} need${data.needsYou.length === 1 ? "s" : ""} you` : "nothing waiting on you"} · {data.loadingToday.length} trucks loading today</>}>
+          description={<>Hello{first ? `, ${first}` : ""} · {number(k.distributors)} distributors · {data.needsYou.length ? `${data.needsYou.length} need${data.needsYou.length === 1 ? "s" : ""} you` : "nothing waiting on you"} · {data.loadingToday.length} trucks loading today</>}>
           <HeroLink href="/sales/applications?new=1">New distributor</HeroLink>
           <Button variant="primary" asChild><Link href="/sales/orders/new"><PackagePlus />Take an order</Link></Button>
         </DashboardHero>

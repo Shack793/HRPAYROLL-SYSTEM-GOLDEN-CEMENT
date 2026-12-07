@@ -1,5 +1,6 @@
 package com.pms.finance.production.internal;
 
+import com.pms.finance.platform.Amounts;
 import com.pms.finance.inventory.InventoryApi;
 import com.pms.finance.inventory.InventoryApi.Posting;
 import com.pms.finance.operations.OperationsAccess;
@@ -170,7 +171,7 @@ public class ProductionOrders {
                     .query(DemandView.class).optional()
                     .orElseThrow(() -> new BusinessRuleException("NOT_CONFIRMED", "That order is not a confirmed order for " + product.name() + "."));
             if (want.compareTo(open.remaining()) > 0) {
-                throw new BusinessRuleException("OVER_PLANNED", "Order " + open.orderNo() + " has " + open.remaining().stripTrailingZeros().toPlainString()
+                throw new BusinessRuleException("OVER_PLANNED", "Order " + open.orderNo() + " has " + Amounts.quantityText(open.remaining())
                         + " t of " + product.name() + " still to plan.");
             }
             allocated = allocated.add(want);
@@ -178,7 +179,7 @@ public class ProductionOrders {
                     open.description(), open.tonnes(), open.planned(), want));
         }
         if (allocated.compareTo(tonnes) > 0) {
-            throw new BusinessRuleException("PLAN_TOO_SMALL", "The orders need " + allocated.stripTrailingZeros().toPlainString()
+            throw new BusinessRuleException("PLAN_TOO_SMALL", "The orders need " + Amounts.quantityText(allocated)
                     + " t: plan at least that much.");
         }
         CurrentUser u = access.user();
@@ -505,7 +506,7 @@ public class ProductionOrders {
     }
 
     private static String plain(BigDecimal v) {
-        return v.stripTrailingZeros().toPlainString();
+        return Amounts.quantityText(v);
     }
 
     private static String unit(String uom) {

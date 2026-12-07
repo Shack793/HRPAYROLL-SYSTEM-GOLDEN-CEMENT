@@ -3,8 +3,7 @@ import { Can } from "@/components/can";
 
 import {
   Badge, Button, cn, type ColumnDef, DataTable, date, dateTime, Dialog, EmptyState, Field, Input, money, PageHeader, Sheet, Skeleton, StatusBadge,
-  toNumber, Segmented,
-} from "@pms/ui";
+  toNumber, Segmented, number } from "@pms/ui";
 import { CircleCheck, ClipboardCheck, Plus, Send } from "lucide-react";
 import { useQueryState, parseAsString } from "nuqs";
 import * as React from "react";
@@ -67,7 +66,7 @@ function NewRun({ open, onClose, onCreated }: { open: boolean; onClose: () => vo
   });
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()} className="max-w-3xl" title="New payment run"
-      footer={<><span className="mr-auto self-center text-[13px] text-muted">{picked.size} bills · about <span className="font-semibold text-fg tabular">{money(base)}</span> before WHT</span>
+      footer={<><span className="mr-auto self-center text-[13px] text-muted">{number(picked.size)} bills · about <span className="font-semibold text-fg tabular">{money(base)}</span> before WHT</span>
         <Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={!picked.size} loading={m.isPending} onClick={() => m.mutate(undefined)}>Prepare run</Button></>}>
       <div className="grid gap-4">
         <div className="grid gap-4 sm:grid-cols-2">

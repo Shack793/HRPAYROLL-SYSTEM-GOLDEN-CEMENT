@@ -5,8 +5,7 @@ import { DocumentHeading, DocumentJournals } from "@/components/document-detail"
 import type { Receipt, ReceiptList } from "@pms/api-client";
 import {
   Button, type ColumnDef, compactMoney, DataTable, date, dateTime, Dialog, EmptyState, Field, money, NativeSelect, PageHeader, PAYMENT_METHODS,
-  paymentMethod, pctChange, Segmented, Sheet, Skeleton, StatCard, StatGrid, StatusBadge, Textarea, toNumber,
-} from "@pms/ui";
+  paymentMethod, pctChange, Segmented, Sheet, Skeleton, StatCard, StatGrid, StatusBadge, Textarea, toNumber, number } from "@pms/ui";
 import { Banknote, Wallet, FileText, Plus, Undo2 } from "lucide-react";
 import { AccessLink as Link } from "@/components/access-link";
 import { useRouter } from "next/navigation";
@@ -79,16 +78,16 @@ export default function ReceiptsPage() {
         actions={can("RECEIPTS_RECORD") ? <Button variant="primary" onClick={() => setCreating(true)}><Plus />Record receipt</Button> : null} />
       <StatGrid className="mb-5">
         <StatCard label="Received today" value={sm ? toNumber(sm.today_amount) : null} money onClick={() => view(day, day)} active={from === day && to === day && !status}
-          sub={sm ? `${sm.today_count} receipt${sm.today_count === 1 ? "" : "s"} posted` : undefined} />
+          sub={sm ? `${number(sm.today_count)} receipt${sm.today_count === 1 ? "" : "s"} posted` : undefined} />
         <StatCard label="This month" value={sm ? toNumber(sm.month_amount) : null} money onClick={() => view(monthStart, "")} active={from === monthStart && !to && !status}
           delta={sm ? pctChange(sm.month_amount, sm.last_month_to_date) : null}
           sub={sm ? (sm.byMethod.length ? sm.byMethod.slice(0, 2).map((m) => `${paymentMethod(m.method)} ${compactMoney(m.amount, false)}`).join(" · ") : "Nothing yet this month") : undefined} />
         <StatCard label="Left on account" value={sm ? toNumber(sm.unapplied_amount) : null} money tone={sm && toNumber(sm.unapplied_amount) > 0 ? "violet" : undefined}
           href="/finance/receivables/allocation" onNavigate={(h) => router.push(h)}
-          sub={sm ? (sm.unapplied_count ? `${sm.unapplied_count} receipt${sm.unapplied_count === 1 ? "" : "s"} not fully applied` : "Every receipt is applied") : undefined} />
+          sub={sm ? (sm.unapplied_count ? `${number(sm.unapplied_count)} receipt${sm.unapplied_count === 1 ? "" : "s"} not fully applied` : "Every receipt is applied") : undefined} />
         <StatCard label="Reversed this month" value={sm ? toNumber(sm.reversed_amount) : null} money tone={sm?.reversed_count ? "bad" : undefined}
           onClick={() => view(monthStart, "", "REVERSED")} active={status === "REVERSED" && from === monthStart}
-          sub={sm ? `${sm.reversed_count} receipt${sm.reversed_count === 1 ? "" : "s"}` : undefined} />
+          sub={sm ? `${number(sm.reversed_count)} receipt${sm.reversed_count === 1 ? "" : "s"}` : undefined} />
       </StatGrid>
       <Toolbar>
         <SearchBox value={q} onChange={(v) => { setQ(v || null); setPage(0); }} placeholder="Receipt no., reference or distributor" />
@@ -103,7 +102,7 @@ export default function ReceiptsPage() {
         page={page} pageSize={size} onPageSizeChange={(s) => { setSize(s === 25 ? null : s); setPage(0); }} total={list.data?.total} onPageChange={setPage}
         rowClassName={(r) => (r.status === "REVERSED" ? "opacity-60" : undefined)}
         empty={<EmptyState icon={<Banknote />} title="No receipts match" />}
-        footer={list.data ? <div className="flex justify-end gap-8 text-[13px]"><span className="text-muted">{list.data.total} receipts</span><span>Received <span className="font-semibold tabular">{money(list.data.sumAmount)}</span></span></div> : null} />
+        footer={list.data ? <div className="flex justify-end gap-8 text-[13px]"><span className="text-muted">{number(list.data.total)} receipts</span><span>Received <span className="font-semibold tabular">{money(list.data.sumAmount)}</span></span></div> : null} />
       <Can any={["RECEIPTS_RECORD"]}><ReceiptDialog open={creating && can("RECEIPTS_RECORD")} onClose={() => setCreating(null)} customerId={customer} invoiceId={invoice} /></Can>
       <ReceiptSheet id={open} onClose={() => setOpen(null)} />
     </>

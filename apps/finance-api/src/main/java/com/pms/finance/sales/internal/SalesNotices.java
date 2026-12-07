@@ -1,5 +1,6 @@
 package com.pms.finance.sales.internal;
 
+import com.pms.finance.platform.Amounts;
 import com.pms.finance.customers.CustomersApi;
 import com.pms.finance.customers.CustomersApi.CustomerView;
 import com.pms.finance.notifications.NotificationsApi;
@@ -520,7 +521,7 @@ class SalesNotices {
                         b.append("  ").append(l.get("description")).append('\n');
                     }
                 });
-        b.append("  Total GHS ").append(money(o.total())).append(" (").append(o.tonnes().stripTrailingZeros().toPlainString())
+        b.append("  Total GHS ").append(money(o.total())).append(" (").append(Amounts.quantityText(o.tonnes()))
                 .append(" t, ").append(o.trucks()).append(o.trucks() == 1 ? " truck" : " trucks").append(")\n");
         LocalDate d = o.scheduledDate() != null ? o.scheduledDate() : o.requestedDate();
         b.append("  ").append("DELIVERY".equals(o.collection()) ? "Delivery " : "Pickup ").append(DAY.format(d)).append('\n');
@@ -528,11 +529,11 @@ class SalesNotices {
     }
 
     private static String summaryLine(OrderView o) {
-        return o.tonnes().stripTrailingZeros().toPlainString() + " t, GHS " + money(o.total());
+        return Amounts.quantityText(o.tonnes()) + " t, GHS " + money(o.total());
     }
 
     private static String qty(BigDecimal q, String uom) {
-        String n = q.stripTrailingZeros().toPlainString();
+        String n = Amounts.quantityText(q);
         return switch (uom) {
             case "BAG" -> n + " bags";
             case "TONNE" -> n + " t";

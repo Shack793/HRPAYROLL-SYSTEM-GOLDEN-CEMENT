@@ -1,5 +1,6 @@
 package com.pms.finance.sales.internal;
 
+import com.pms.finance.platform.Amounts;
 import com.pms.finance.customers.CustomersApi;
 import com.pms.finance.customers.CustomersApi.CustomerView;
 import com.pms.finance.documents.DocumentsApi;
@@ -148,7 +149,7 @@ class SalesDocuments implements DocumentsApi.StatusSource {
         }
         model.put("day", o.scheduledDate() != null ? o.scheduledDate() : o.requestedDate());
         model.put("product", pricing.product(s.sku()).map(PricingApi.Product::name).orElse(s.sku()));
-        String n = s.quantity().stripTrailingZeros().toPlainString();
+        String n = Amounts.quantityText(s.quantity());
         model.put("quantity", "BAG".equals(s.uom()) ? n + " bags" : n + " t");
         return documents.render(new DocumentsApi.RenderRequest(SLIP, slipId, s.slipNo(), "loading-slip", model, s.token(), c.id(),
                 new DocumentsApi.Verification(SLIP, s.slipNo(), (LocalDate) model.get("day"), c.name(), null, null), latest.isPresent()));

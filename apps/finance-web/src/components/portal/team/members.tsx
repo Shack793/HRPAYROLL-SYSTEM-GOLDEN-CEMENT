@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge, Button, cn, compactMoney, LiveDot, Menu, relative, toNumber, Tooltip } from "@pms/ui";
+import { Badge, Button, cn, compactMoney, LiveDot, Menu, relative, toNumber, Tooltip, number } from "@pms/ui";
 import { ArrowRight, Clock3, Crown, Eye, Gauge, KeyRound, LogOut, MoreHorizontal, PauseCircle, Pencil, PlayCircle, Trash2, UserRoundCheck } from "lucide-react";
 import * as React from "react";
 import { useTeamActions } from "./actions";
@@ -143,7 +143,7 @@ export function MemberCard({ team, p, selected, onSelect, onOpen, onWaiting }: {
       {p.pending > 0 && onWaiting ? (
         <button type="button" onClick={onWaiting}
           className="mt-3 flex items-center gap-2 rounded-xl border border-warn/30 bg-warn-soft px-3 py-2 text-left text-[12.5px] font-semibold text-warn transition-colors hover:bg-warn-soft/70">
-          <Clock3 className="size-4 shrink-0" />{p.pending} order{p.pending === 1 ? "" : "s"} waiting for your approval<ArrowRight className="ml-auto size-3.5" />
+          <Clock3 className="size-4 shrink-0" />{number(p.pending)} order{p.pending === 1 ? "" : "s"} waiting for your approval<ArrowRight className="ml-auto size-3.5" />
         </button>
       ) : null}
       <div className="mt-4 rounded-xl bg-surface-2/70 px-1 py-2">

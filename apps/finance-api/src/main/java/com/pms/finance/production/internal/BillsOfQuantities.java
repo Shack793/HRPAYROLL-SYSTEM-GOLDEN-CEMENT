@@ -1,5 +1,6 @@
 package com.pms.finance.production.internal;
 
+import com.pms.finance.platform.Amounts;
 import com.pms.finance.inventory.InventoryApi;
 import com.pms.finance.operations.OperationsAccess;
 import com.pms.finance.platform.Ids;
@@ -197,7 +198,7 @@ public class BillsOfQuantities {
         if ("BAG".equals(product.uom())) {
             BigDecimal bagsPerTonne = new BigDecimal("1000").divide(product.kgPerUnit(), 3, RoundingMode.CEILING);
             if (sacks.compareTo(bagsPerTonne) < 0) {
-                throw new BusinessRuleException("SACKS", "One tonne of " + product.name() + " fills " + bagsPerTonne.stripTrailingZeros().toPlainString()
+                throw new BusinessRuleException("SACKS", "One tonne of " + product.name() + " fills " + Amounts.quantityText(bagsPerTonne)
                         + " bags: list at least that many sacks per tonne.");
             }
         }

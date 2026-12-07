@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, compactMoney, Skeleton, toNumber } from "@pms/ui";
+import { Button, compactMoney, Skeleton, toNumber, number } from "@pms/ui";
 import { Store } from "lucide-react";
 import Link from "next/link";
 import { useApi } from "@/lib/api";
@@ -20,7 +20,7 @@ export function RetailerActivity() {
       <div className="portal-section-head"><div><p className="portal-eyebrow">Your business</p><h2>Your store and retailers</h2><p>Retailers buy from your stock. Their orders stay with you.</p></div><Button asChild><Link href="/portal/stock"><Store />Stock</Link></Button></div>
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[
         ["Retailers", `${a.retailers.active} active`],
-        ["Ordered this month", `${toNumber(a.month.tonnes).toLocaleString("en-GH")} t · ${a.month.orders} orders`],
+        ["Ordered this month", `${toNumber(a.month.tonnes).toLocaleString("en-GH")} t · ${number(a.month.orders)} orders`],
         ["Retailer sales value", compactMoney(a.month.value)],
         ["Store", stock.data ? `${toNumber(stock.data.totals.free).toLocaleString("en-GH")} t free · ${stock.data.totals.low} low` : "Loading stock…"],
       ].map(([label,value]) => <div key={label} className="rounded-xl border border-border p-3"><dt className="text-xs text-muted">{label}</dt><dd className="mt-1 text-sm font-semibold text-ink">{value}</dd></div>)}</dl>

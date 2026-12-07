@@ -2,7 +2,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { ArrowUpRight, BarChart3 } from "lucide-react";
-import { Button, EmptyState, money, Sheet, Skeleton, toNumber } from "@pms/ui";
+import { Button, EmptyState, money, number, Sheet, Skeleton, toNumber } from "@pms/ui";
 import { type Paged, useApi } from "@/lib/api";
 import { type OrderView, shortDay } from "@/lib/sales";
 import { OrderBadge } from "@/components/sales/bits";
@@ -32,7 +32,7 @@ export function PortalInsights({ monthly }: { monthly:Month[] }) {
     <div className="mt-6 border-t border-border pt-5"><h3 className="text-sm font-semibold text-ink">Your product mix</h3><p className="mt-1 text-[11px] text-muted">Last six months · product value before tax and delivery</p>{insights.error ? <Button className="mt-3" onClick={()=>insights.refetch()}>Retry product insights</Button> : !insights.data ? <Skeleton className="mt-3 h-24" /> : !insights.data.products.length ? <p className="mt-3 text-xs text-muted">Your confirmed purchases will appear here.</p> : <div className="mt-4 grid gap-3">{insights.data.products.map(p=><button key={p.sku} className="group grid gap-2 text-left" onClick={()=>setSelected({sku:p.sku,name:p.name})}><span className="flex justify-between gap-3 text-xs"><span className="text-fg">{p.name}</span><span className="shrink-0 text-muted">{toNumber(p.tonnes).toLocaleString('en-GH')} t <ArrowUpRight className="inline size-3" /></span></span><span className="h-2 rounded-full bg-surface-3"><span className="block h-full rounded-full bg-accent transition-[width] group-hover:bg-[var(--gold-3)]" style={{width:`${Math.max(1,toNumber(p.value)/Math.max(...insights.data.products.map(x=>toNumber(x.value)),1)*100)}%`}} /></span></button>)}</div>}</div>
     <Sheet open={!!selected} onOpenChange={o=>{if(!o)setSelected(null);}} title="Purchase details" subtitle={selected?.name}>
       <p className="mb-4 text-xs text-muted">Showing up to 50 matching confirmed orders. Open an order for its products and invoices.</p>
-      {monthOrders.error || productOrders.error ? <EmptyState title="Orders could not load" action={<Button onClick={()=>{monthOrders.refetch();productOrders.refetch();}}>Try again</Button>} /> : !rows ? <Skeleton className="h-48" /> : !rows.length ? <EmptyState icon={<BarChart3 />} title="No orders in this selection" /> : <div className="grid gap-3">{rows.map(o=><Link key={o.id} className="portal-truck" href={`/portal/orders/${o.id}`}><span className="flex flex-wrap justify-between gap-2"><strong className="font-mono text-sm text-ink">{o.orderNo}</strong><OrderBadge status={o.status} portal /></span><span className="text-xs text-muted">{shortDay(o.scheduledDate??o.requestedDate)} · {o.tonnes} t · {money(o.total)}</span></Link>)}</div>}
+      {monthOrders.error || productOrders.error ? <EmptyState title="Orders could not load" action={<Button onClick={()=>{monthOrders.refetch();productOrders.refetch();}}>Try again</Button>} /> : !rows ? <Skeleton className="h-48" /> : !rows.length ? <EmptyState icon={<BarChart3 />} title="No orders in this selection" /> : <div className="grid gap-3">{rows.map(o=><Link key={o.id} className="portal-truck" href={`/portal/orders/${o.id}`}><span className="flex flex-wrap justify-between gap-2"><strong className="font-mono text-sm text-ink">{o.orderNo}</strong><OrderBadge status={o.status} portal /></span><span className="text-xs text-muted">{shortDay(o.scheduledDate??o.requestedDate)} · {number(o.tonnes)} t · {money(o.total)}</span></Link>)}</div>}
     </Sheet>
   </section>;
 }
