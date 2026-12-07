@@ -10,6 +10,7 @@ import { OrderBilling } from "@/components/portal/billing/order-billing";
 import { payStage } from "@/components/portal/retailers/my-orders";
 import { useApi } from "@/lib/api";
 import { dayWords, perUnit, qty, type RetailerOrderDetail, statusOf, type Step } from "@/lib/stock";
+import { HistoryFold } from "@/components/history-fold";
 
 const STEP: Record<Step["kind"], { label: string; icon: React.ReactNode; tone: string }> = {
   PLACED: { label: "Placed", icon: <CircleDot />, tone: "bg-accent-soft text-accent-ink" },
@@ -105,8 +106,8 @@ export default function RetailerOrderPage() {
               </div>
             </section>
           ) : null}
-          <section className="portal-panel" aria-label="What happened">
-            <h2 className="mb-4 text-[15px] font-semibold text-ink">What happened</h2>
+          <HistoryFold title="What happened" count={d.steps.length}
+            latest={d.steps.length ? { text: STEP[d.steps[d.steps.length - 1].kind].label, at: d.steps[d.steps.length - 1].at } : null}>
             <ol className="relative grid gap-4 before:absolute before:bottom-3 before:left-[15px] before:top-3 before:w-px before:bg-border">
               {d.steps.map((x, i) => {
                 const k = STEP[x.kind];
@@ -122,7 +123,7 @@ export default function RetailerOrderPage() {
                 );
               })}
             </ol>
-          </section>
+          </HistoryFold>
         </div>
       </div>
     </div>

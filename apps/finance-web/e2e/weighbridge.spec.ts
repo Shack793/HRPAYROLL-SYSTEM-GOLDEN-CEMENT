@@ -166,7 +166,12 @@ test("the ticket sheet shows the journey, the tolerance gauge and moves through 
   await expect(sheet.getByLabel("Where the truck is")).toContainText("Invoiced");
   await expect(sheet.getByText("+0.10%")).toBeVisible();
   await expect(sheet.getByText("within ±0.5%")).toBeVisible();
-  await expect(sheet.getByText("Dispatched on slip LS-2026-000001 and billed")).toBeVisible();
+  // the history stays folded, saying what happened last, until it is opened
+  const history = sheet.getByRole("button", { name: /^History/ });
+  await expect(history).toHaveAttribute("aria-expanded", "false");
+  await expect(history).toContainText("latest: Dispatched on slip LS-2026-000001 and billed");
+  await history.click();
+  await expect(sheet.locator(".fold-body").getByText("Dispatched on slip LS-2026-000001 and billed")).toBeVisible();
   await page.keyboard.press("ArrowRight");
   await expect(sheet.getByText("TSP-E2E-2")).toBeVisible();
   await expect(sheet.getByText("Held for sales")).toBeVisible();

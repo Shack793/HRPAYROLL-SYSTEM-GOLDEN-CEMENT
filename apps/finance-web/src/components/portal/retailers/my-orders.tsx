@@ -81,12 +81,7 @@ export function MyOrders() {
         <div className="mo-tabs"><Segmented value={view} onChange={(v) => void setView(v === "OPEN" ? null : v)} options={MINE.map((m) => ({ value: m.value, label: m.label, count: count(m.value) }))} /></div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           {mine.data?.earlier ? <Link href="/portal/orders?earlier=1" className="shrink-0 text-[12.5px] text-accent-ink hover:underline">Earlier orders ({mine.data.earlier}) →</Link> : null}
-          <div className="mo-sort" role="radiogroup" aria-label="Sort orders">
-            <ArrowDownUp aria-hidden />
-            {([["newest", "Newest first"], ["oldest", "Oldest first"]] as const).map(([v, label]) => (
-              <button key={v} type="button" role="radio" aria-checked={(sort === "oldest" ? "oldest" : "newest") === v} onClick={() => void setSort(v === "newest" ? null : v)}>{label}</button>
-            ))}
-          </div>
+          <SortSwitch value={sort} onChange={(v) => void setSort(v === "newest" ? null : v)} />
         </div>
       </div>
 
@@ -156,5 +151,18 @@ function Row({ o, i, distributor, inv, checking }: { o: RetailerOrder; i: number
       {o.status === "DECLINED" ? <p className="mo-why">{distributor} declined it{o.decision_note ? <>: <b>{o.decision_note}</b></> : "."}</p> : null}
       {o.status === "CANCELLED" ? <p className="mo-why is-neutral">Cancelled{o.cancelled_name ? ` by ${o.cancelled_name}` : ""}{o.cancel_note ? <>: <b>{o.cancel_note}</b></> : "."}</p> : null}
     </article>
+  );
+}
+
+/** Newest first (the default) or oldest first: the order every order list follows. */
+export function SortSwitch({ value, onChange }: { value: string; onChange: (v: "newest" | "oldest") => void }) {
+  const current = value === "oldest" ? "oldest" : "newest";
+  return (
+    <div className="mo-sort" role="radiogroup" aria-label="Sort orders">
+      <ArrowDownUp aria-hidden />
+      {([["newest", "Newest first"], ["oldest", "Oldest first"]] as const).map(([v, label]) => (
+        <button key={v} type="button" role="radio" aria-checked={current === v} onClick={() => onChange(v)}>{label}</button>
+      ))}
+    </div>
   );
 }

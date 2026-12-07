@@ -1,25 +1,38 @@
 "use client";
 
-import { Badge, Button, cn, compactMoney, dateTime, money, relative, Sheet, Skeleton, toNumber } from "@pms/ui";
-import { ArrowRight, CheckCheck, Crown, Gauge, History, KeyRound, LogOut, Mail, PauseCircle, Pencil, PlayCircle, ReceiptText, ShieldCheck, Trash2, UserPlus, UserRoundCheck } from "lucide-react";
+import { Badge, Button, cn, compactMoney, date, dateTime, money, number, relative, Sheet, Skeleton, toNumber } from "@pms/ui";
+import {
+  ArrowRight, BadgeCheck, ChevronDown, Crown, Gauge, History, Hourglass, KeyRound, LogOut, Mail, PauseCircle, Pencil, PlayCircle,
+  ReceiptText, ShieldCheck, Store, Trash2, Truck, TriangleAlert, UserPlus, UserRoundCheck, Wallet,
+} from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
-import { OrderBadge } from "@/components/sales/bits";
+import { HistoryFold } from "@/components/history-fold";
 import { useApi } from "@/lib/api";
+import { BILLING, TERMS, type BillingOverview } from "@/lib/retailer-billing";
 import { statusOf, type RetailerStatus } from "@/lib/stock";
 import { useTeamActions } from "./actions";
 import { Avatar, Chips, LimitMeter, PersonMenu, Presence } from "./members";
-import { ACCESS, changeable, firstName, limitLabel, trimNumber, type Access, type Detail, type Team } from "./model";
+import { ACCESS, changeable, firstName, limitLabel, trimNumber, type Access, type Detail, type Person, type Team } from "./model";
 
 const NOTICE: Record<string, { label: string; tone: "warn" | "good" | "bad" }> = {
   NEW: { label: "Being checked", tone: "warn" }, CONFIRMED: { label: "Confirmed", tone: "good" }, NOT_FOUND: { label: "Not found", tone: "bad" },
 };
+/** Orders shown before "All their orders". */
+const RECENT = 5;
+/** History entries shown when it is first opened. */
+const FIRST_HISTORY = 8;
 
-/** One retailer, opened from their card: their ordering rules, this month, their orders, and everything changed about them. */
+/**
+ * One retailer, opened from their card: who they are and this month at a glance, what needs the owner, their trade account,
+ * their latest orders, and (folded away until asked for) everything changed about them.
+ */
 export function MemberSheet({ team, id, onClose }: { team: Team; id: string | null; onClose: () => void }) {
   const fromList = team.people.find((p) => p.user_id === id) ?? null;
   const detail = useApi<Detail>(id ? `/api/v1/portal/team/${id}` : null);
   const p = detail.data?.person ?? fromList;
+  const retailer = !!p && p.access !== "OWNER";
+  const billing = useApi<BillingOverview>(id && retailer && team.access === "OWNER" ? BILLING : null, { retailer: id ?? undefined });
   const { ask } = useTeamActions();
   const can = !!p && changeable(team, p);
   return (
@@ -27,18 +40,8 @@ export function MemberSheet({ team, id, onClose }: { team: Team; id: string | nu
       title={p?.name ?? "Retailer"} subtitle={p ? <span className="flex items-center gap-1.5"><Mail className="size-3.5" />{p.email}</span> : null}
       actions={p ? <PersonMenu team={team} p={p} /> : null}>
       {!p ? <Skeleton className="h-60" /> : (
-        <div className="grid gap-6">
-          <section className="flex items-start gap-4">
-            <Avatar p={p} size="lg" />
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-1.5"><Chips team={team} p={p} /></div>
-              {p.status === "ACTIVE" ? <Presence p={p} className="mt-1.5 text-[13px]" /> : null}
-              <p className="mt-1 text-[12.5px] text-faint">
-                Added {relative(p.created_at)}{p.invited_by_name ? ` by ${p.invited_by_name}` : p.added_by_golden_cement ? " by Golden Cement" : ""}
-                {p.sessions ? ` · signed in on ${p.sessions} device${p.sessions === 1 ? "" : "s"}` : ""}
-              </p>
-            </div>
-          </section>
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
+          <Hero team={team} p={p} can={can} />
 
           {p.status === "SUSPENDED" ? (
             <Notice tone="neutral" icon={<PauseCircle />} title={`Suspended ${relative(p.suspended_at)}${p.suspended_by_name ? ` by ${p.suspended_by_name}` : ""}`}
@@ -50,82 +53,37 @@ export function MemberSheet({ team, id, onClose }: { team: Team; id: string | nu
               action={can ? <Button size="sm" variant="primary" onClick={() => ask("password", [p])}><KeyRound />New password</Button> : null} />
           ) : null}
 
+          {retailer ? <NeedsYou p={p} billing={billing.data} /> : null}
+
           {p.access === "OWNER" ? (
-            <section className="flex items-start gap-2.5 rounded-xl border border-border p-3">
-              <Crown className="mt-0.5 size-4 text-violet" />
+            <section className="flex items-start gap-3 rounded-2xl border border-border bg-surface p-4">
+              <span className="rp-tile-icon is-violet"><Crown /></span>
               <div className="min-w-0 flex-1">
-                <p className="text-[13px] font-semibold text-fg">Owner</p>
+                <p className="text-[13.5px] font-semibold text-ink">Owner</p>
                 <p className="text-[12.5px] text-muted">Runs the account with you: money, invoices, payments and retailers.</p>
                 {p.primary_owner && p.user_id !== team.me ? <p className="mt-1.5 text-[12px] text-faint">The main owner can only be changed by Golden Cement's sales team.</p> : null}
               </div>
               {can ? <Button size="sm" onClick={() => ask("demote", [p])}><UserRoundCheck />Make retailer</Button> : null}
             </section>
-          ) : (
-            <section>
-              <div className="mb-2 flex items-center justify-between">
-                <h3 className="text-[13px] font-semibold text-ink">Their orders</h3>
-                {can ? <Button size="sm" variant="ghost" onClick={() => ask("rules", [p])}><Gauge />Change limit</Button> : null}
-              </div>
-              <div className="grid gap-2 sm:grid-cols-2">
-                <div className="flex items-start gap-2.5 rounded-xl border border-border p-3">
-                  <CheckCheck className="mt-0.5 size-4 shrink-0 text-accent" />
-                  <div className="min-w-0"><p className="text-[13px] font-semibold text-fg">You approve each order</p>
-                    <p className="text-[12px] text-muted">The bags come from your store.</p></div>
-                </div>
-                <div className="flex items-start gap-2.5 rounded-xl border border-border p-3">
-                  <Gauge className="mt-0.5 size-4 shrink-0 text-faint" />
-                  <div className="min-w-0 flex-1"><p className="text-[13px] font-semibold text-fg">{limitLabel(p, (v) => compactMoney(v)) ?? "No monthly limit"}</p>
-                    {p.monthly_limit != null ? <LimitMeter p={p} className="mt-1.5" /> : <p className="text-[12px] text-muted">They can order up to your free stock.</p>}</div>
-                </div>
-              </div>
-            </section>
-          )}
+          ) : team.access === "OWNER" ? <TradeAccount p={p} billing={billing.data} failed={!!billing.error} /> : null}
 
-          {p.access !== "OWNER" ? <Button asChild><Link href={`/portal/retailer-billing?retailer=${encodeURIComponent(p.user_id)}`}>Trade account, invoices & payments<ArrowRight /></Link></Button> : null}
-          <section>
-            <h3 className="mb-2 text-[13px] font-semibold text-ink">This month</h3>
-            <dl className="grid grid-cols-3 gap-2">
-              <Tile label="Orders" value={String(p.orders_month)} sub={p.pending ? `${p.pending} waiting for you` : `${p.orders_total} in all`} />
-              <Tile label="Tonnes" value={toNumber(p.tonnes_month) ? `${trimNumber(p.tonnes_month)} t` : "—"} sub="sent or approved" />
-              <Tile label="Value" value={toNumber(p.value_month) ? compactMoney(p.value_month) : "—"} sub={toNumber(p.value_month) ? money(p.value_month) : "No orders yet"} />
-            </dl>
-          </section>
-
-          <section>
-            <div className="mb-2 flex items-center justify-between">
-              <h3 className="text-[13px] font-semibold text-ink">Their orders</h3>
-              {p.orders_total || p.pending ? <Link href={`/portal/retailer-orders?mode=list&retailer=${p.user_id}`} className="text-[12.5px] font-semibold text-accent hover:underline">All their orders →</Link> : null}
-            </div>
-            {!detail.data ? <Skeleton className="h-24" /> : !detail.data.orders.length ? <Empty text={`${firstName(p.name)} hasn't placed an order yet.`} /> : (
-              <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border">
-                {detail.data.orders.map((o) => (
-                  <li key={o.id}>
-                    <Link href={`/portal/retailer-orders/${o.id}`} className="flex items-center gap-3 px-3 py-2.5 text-[13px] hover:bg-surface-2">
-                      <span className="font-mono text-[12.5px] text-fg">{o.order_no}</span>
-                      <Badge tone={statusOf(o.status as RetailerStatus, o.handover, true).tone}>{statusOf(o.status as RetailerStatus, o.handover, true).label}</Badge>
-                      <span className="ml-auto text-[12.5px] tabular text-muted">{trimNumber(o.tonnes)} t</span>
-                      <span className="font-medium tabular text-fg">{money(o.total)}</span>
-                      <span className="hidden w-20 text-right text-[12px] text-faint sm:block">{relative(o.created_at)}</span>
-                      <ArrowRight className="size-3.5 text-faint" />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+          <RecentOrders p={p} orders={detail.data?.orders} />
 
           {detail.data?.notices.length ? (
             <section>
-              <h3 className="mb-2 text-[13px] font-semibold text-ink">Payments they told us about</h3>
-              <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border">
+              <div className="rp-section-head"><h3><ReceiptText />Payments they told us about</h3></div>
+              <ul className="rp-list">
                 {detail.data.notices.map((n) => (
                   <li key={n.id}>
-                    <Link href={`/portal/orders/${n.order_id}`} className="flex items-center gap-3 px-3 py-2.5 text-[13px] hover:bg-surface-2">
-                      <ReceiptText className="size-4 text-faint" />
-                      <span className="font-mono text-[12.5px] text-fg">{n.order_no}</span>
-                      <Badge tone={NOTICE[n.status]?.tone ?? "neutral"}>{NOTICE[n.status]?.label ?? n.status}</Badge>
-                      <span className="ml-auto font-medium tabular text-fg">{money(n.amount)}</span>
-                      <span className="hidden w-20 text-right text-[12px] text-faint sm:block">{relative(n.created_at)}</span>
+                    <Link href={`/portal/orders/${n.order_id}`} className="rp-row">
+                      <span className="rp-row-icon"><ReceiptText /></span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex flex-wrap items-center gap-x-2 gap-y-1"><b className="font-mono text-[12.5px] font-medium text-fg">{n.order_no}</b>
+                          <Badge tone={NOTICE[n.status]?.tone ?? "neutral"}>{NOTICE[n.status]?.label ?? n.status}</Badge></span>
+                        <small>{relative(n.created_at)}</small>
+                      </span>
+                      <span className="rp-row-total">{money(n.amount)}</span>
+                      <ArrowRight className="rp-row-go" />
                     </Link>
                   </li>
                 ))}
@@ -133,27 +91,11 @@ export function MemberSheet({ team, id, onClose }: { team: Team; id: string | nu
             </section>
           ) : null}
 
-          <section>
-            <h3 className="mb-2 flex items-center gap-1.5 text-[13px] font-semibold text-ink"><History className="size-4 text-faint" />History</h3>
-            {!detail.data ? <Skeleton className="h-20" /> : !detail.data.history.length ? <Empty text="No changes recorded yet." /> : (
-              <ol className="relative grid gap-3 border-l border-border pl-5">
-                {detail.data.history.map((h, i) => {
-                  const e = describe(h);
-                  return (
-                    <li key={i} className="relative">
-                      <span className={cn("absolute -left-[29px] top-0 grid size-[18px] place-items-center rounded-full border border-border bg-surface text-faint [&_svg]:size-3", e.tone)}>{e.icon}</span>
-                      <p className="text-[13px] text-fg">{e.text}</p>
-                      {h.reason ? <p className="text-[12.5px] text-muted">“{h.reason}”</p> : null}
-                      <p className="text-[11.5px] text-faint" title={dateTime(h.at)}>{h.actor_name ? `${h.actor_name} · ` : ""}{relative(h.at)}</p>
-                    </li>
-                  );
-                })}
-              </ol>
-            )}
-          </section>
+          <HistoryPanel key={p.user_id} history={detail.data?.history} />
 
           {can ? (
-            <section className="flex flex-wrap gap-2 border-t border-border pt-4">
+            <section className="rp-manage" aria-label="Manage">
+              <p className="w-full text-[12px] font-medium uppercase tracking-[0.08em] text-faint">Manage {firstName(p.name)}'s sign-in</p>
               <Button size="sm" onClick={() => ask("rename", [p])}><Pencil />Change name</Button>
               {p.active ? <Button size="sm" onClick={() => ask("password", [p])}><KeyRound />New password</Button> : null}
               {p.active ? <Button size="sm" onClick={() => ask("signout", [p])}><LogOut />Sign out everywhere</Button> : null}
@@ -168,7 +110,189 @@ export function MemberSheet({ team, id, onClose }: { team: Team; id: string | nu
   );
 }
 
-function describe(h: Detail["history"][number]): { text: string; icon: React.ReactNode; tone?: string } {
+/** Who they are, this month at a glance, and the monthly limit with the button that changes it. */
+function Hero({ team, p, can }: { team: Team; p: Person; can: boolean }) {
+  const { ask } = useTeamActions();
+  const value = toNumber(p.value_month);
+  const devices = p.sessions ? ` · signed in on ${number(p.sessions)} device${p.sessions === 1 ? "" : "s"}` : "";
+  const limit = limitLabel(p, (v) => compactMoney(v));
+  return (
+    <section className="rp-hero">
+      <div className="flex items-start gap-4">
+        <Avatar p={p} size="lg" />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className={cn("rp-role", p.access === "OWNER" && "is-owner")}>{p.access === "OWNER" ? <Crown /> : <Store />}{ACCESS[p.access]?.label ?? "Retailer"}</span>
+            <Chips team={team} p={p} />
+          </div>
+          {p.status === "ACTIVE" ? <Presence p={p} className="mt-2 text-[13px] text-fg" /> : null}
+          <p className="mt-1 text-[12px] text-faint">
+            Added {date(p.created_at)}{p.invited_by_name ? ` by ${p.invited_by_name}` : p.added_by_golden_cement ? " by Golden Cement" : ""}{devices}
+          </p>
+        </div>
+      </div>
+
+      <dl className="rp-month" aria-label="This month">
+        <div><dt>Orders this month</dt><dd>{number(p.orders_month)}</dd>
+          <small>{p.pending ? `${number(p.pending)} waiting for you` : `${number(p.orders_total)} in all`}</small></div>
+        <div><dt>Tonnes</dt><dd>{toNumber(p.tonnes_month) ? `${trimNumber(p.tonnes_month)} t` : "—"}</dd><small>sent or approved</small></div>
+        <div><dt>Value</dt><dd title={money(value)}>{value ? value >= 1_000_000 ? compactMoney(value) : money(value) : "—"}</dd>
+          <small>{p.last_order_at ? `last order ${relative(p.last_order_at)}` : "no orders yet"}</small></div>
+      </dl>
+
+      {p.access !== "OWNER" ? (
+        <div className="rp-limit">
+          <span className="rp-tile-icon"><Gauge /></span>
+          <div className="min-w-0 flex-1">
+            {limit && p.monthly_limit != null ? <LimitMeter p={p} />
+              : <><p className="text-[13px] font-semibold text-fg">No monthly limit</p><p className="text-[12px] text-muted">Up to your free stock. You approve each order.</p></>}
+          </div>
+          {can ? <Button size="sm" variant="ghost" className="shrink-0" onClick={() => ask("rules", [p])}>{limit ? "Change" : "Set a limit"}</Button> : null}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+/** What is waiting on the owner for this retailer: orders to approve, payments to check, money overdue. */
+function NeedsYou({ p, billing }: { p: Person; billing: BillingOverview | undefined }) {
+  const who = encodeURIComponent(p.user_id);
+  const checking = billing?.totals.pending ?? 0;
+  const overdue = toNumber(billing?.totals.overdue ?? 0);
+  const items = [
+    p.pending ? { key: "orders", tone: "is-warn", icon: <Hourglass />, text: <><b>{number(p.pending)} order{p.pending === 1 ? "" : "s"}</b> waiting for your approval</>,
+      go: "Review", href: `/portal/retailer-orders?retailer=${who}&view=WAITING` } : null,
+    checking ? { key: "pay", tone: "is-accent", icon: <BadgeCheck />, text: <><b>{number(checking)} payment{checking === 1 ? "" : "s"}</b> to check</>,
+      go: "Check", href: `/portal/retailer-billing?retailer=${who}&tab=payments` } : null,
+    overdue > 0 ? { key: "late", tone: "is-bad", icon: <TriangleAlert />, text: <><b>{money(overdue)}</b> overdue</>,
+      go: "See invoices", href: `/portal/retailer-billing?retailer=${who}&tab=invoices` } : null,
+  ].filter((x): x is NonNullable<typeof x> => !!x);
+  if (!items.length) return null;
+  return (
+    <section className="rp-alerts" aria-label="Needs you">
+      {items.map((x) => (
+        <Link key={x.key} href={x.href} className={cn("rp-alert", x.tone)}>
+          {x.icon}<span className="min-w-0 flex-1">{x.text}</span>
+          <span className="rp-alert-go">{x.go}<ArrowRight /></span>
+        </Link>
+      ))}
+    </section>
+  );
+}
+
+/** Their trade account with you: the terms, what they owe, what is late, and the way in to invoices and payments. */
+function TradeAccount({ p, billing, failed }: { p: Person; billing: BillingOverview | undefined; failed: boolean }) {
+  const href = `/portal/retailer-billing?retailer=${encodeURIComponent(p.user_id)}`;
+  if (failed) {
+    return <Link href={href} className="rp-account-link rounded-2xl border border-border">Trade account, invoices & payments<ArrowRight /></Link>;
+  }
+  if (!billing) return <Skeleton className="h-[150px] rounded-[18px]" />;
+  const a = billing.accounts[0] ?? billing.account;
+  const terms = a?.terms ?? billing.settings.default_terms;
+  const owed = toNumber(a?.outstanding ?? billing.totals.outstanding);
+  const overdue = toNumber(billing.totals.overdue);
+  const ahead = toNumber(a?.advance ?? billing.totals.advance);
+  const limit = toNumber(a?.credit_limit ?? 0);
+  const third = terms === "CREDIT"
+    ? { label: "Credit left", value: limit ? money(Math.max(0, limit - owed)) : "No limit set", quiet: !limit, sub: limit ? `of ${money(limit)}` : null }
+    : { label: "Paid ahead", value: ahead ? money(ahead) : "Nothing", quiet: !ahead, sub: null };
+  return (
+    <section className="rp-account" aria-label="Trade account">
+      <div className="rp-account-head">
+        <span className="rp-tile-icon"><Wallet /></span>
+        <div className="min-w-0 flex-[1_1_150px]">
+          <p className="text-[13.5px] font-semibold text-ink">Trade account</p>
+          {a?.account_no ? <p className="font-mono text-[11.5px] text-faint">{a.account_no}</p> : null}
+        </div>
+        {terms ? <span className="rp-terms" title={TERMS[terms].description}>{TERMS[terms].label}</span> : null}
+      </div>
+      <dl className="rp-account-figs">
+        <div><dt>Owes you</dt><dd className={cn(!owed && "is-quiet")}>{owed ? money(owed) : "Nothing"}</dd></div>
+        <div><dt>Overdue</dt><dd className={cn(overdue ? "is-bad" : "is-quiet")}>{overdue ? money(overdue) : "Nothing"}</dd></div>
+        <div><dt>{third.label}</dt><dd className={cn(third.quiet && "is-quiet")}>{third.value}</dd>{third.sub ? <small>{third.sub}</small> : null}</div>
+      </dl>
+      <Link href={href} className="rp-account-link">Invoices, payments & statement<ArrowRight /></Link>
+    </section>
+  );
+}
+
+/** Their latest orders, newest first, each a way into the order. */
+function RecentOrders({ p, orders }: { p: Person; orders: Detail["orders"] | undefined }) {
+  const total = Math.max(p.orders_total, orders?.length ?? 0);
+  return (
+    <section>
+      <div className="rp-section-head">
+        <h3><Truck />Recent orders</h3>
+        {total ? <Link href={`/portal/retailer-orders?retailer=${encodeURIComponent(p.user_id)}`} className="rp-more">All {number(total)}<ArrowRight /></Link> : null}
+      </div>
+      {!orders ? <Skeleton className="h-40 rounded-2xl" /> : !orders.length ? <Empty text={`${firstName(p.name)} hasn't placed an order yet.`} /> : (
+        <ul className="rp-list">
+          {orders.slice(0, RECENT).map((o) => {
+            const s = statusOf(o.status as RetailerStatus, o.handover, true);
+            return (
+              <li key={o.id}>
+                <Link href={`/portal/retailer-orders/${o.id}`} className="rp-row">
+                  <span className="rp-row-icon">{o.handover === "DELIVER" ? <Truck /> : <Store />}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1"><b className="font-mono text-[12.5px] font-medium text-fg">{o.order_no}</b><Badge tone={s.tone}>{s.label}</Badge></span>
+                    <small>{trimNumber(o.tonnes)} t · {o.handover === "DELIVER" ? "Delivery" : "Collect"} · {relative(o.created_at)}</small>
+                  </span>
+                  <span className="rp-row-total">{money(o.total)}</span>
+                  <ArrowRight className="rp-row-go" />
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+type Entry = Detail["history"][number];
+
+/** Everything changed about them, folded away until the owner opens it; the same change made again and again reads once. */
+function HistoryPanel({ history }: { history: Entry[] | undefined }) {
+  const [all, setAll] = React.useState(false);
+  const groups = React.useMemo(() => group(history ?? []), [history]);
+  const shown = all ? groups : groups.slice(0, FIRST_HISTORY);
+  if (!history) return <Skeleton className="h-[60px] rounded-2xl" />;
+  return (
+    <HistoryFold title="History" noun="change" count={history.length} latest={groups[0] ? { text: groups[0].text, at: groups[0].last } : null}>
+      <ol className="relative grid gap-3.5 border-l border-border pl-5">
+        {shown.map((g, i) => (
+          <li key={i} className="relative">
+            <span className={cn("absolute -left-[29px] top-0 grid size-[18px] place-items-center rounded-full border border-border bg-surface text-faint [&_svg]:size-3", g.tone)}>{g.icon}</span>
+            <p className="text-[13px] text-fg">{g.text}{g.count > 1 ? <span className="rp-times">{number(g.count)} times</span> : null}</p>
+            {g.reason ? <p className="text-[12.5px] text-muted">“{g.reason}”</p> : null}
+            <p className="text-[11.5px] text-faint" title={dateTime(g.last)}>
+              {g.actor ? `${g.actor} · ` : ""}{g.count > 1 ? `latest ${relative(g.last)}, first ${relative(g.first)}` : relative(g.last)}
+            </p>
+          </li>
+        ))}
+      </ol>
+      {groups.length > FIRST_HISTORY ? (
+        <button type="button" className="rp-more mt-3.5" onClick={() => setAll((a) => !a)}>
+          {all ? "Show fewer" : `Show ${number(groups.length - FIRST_HISTORY)} more`}<ChevronDown className={cn("transition-transform", all && "rotate-180")} />
+        </button>
+      ) : null}
+    </HistoryFold>
+  );
+}
+
+/** Folds runs of the same change by the same person (a password set five times in a row) into one line. */
+function group(history: Entry[]) {
+  const out: { text: string; icon: React.ReactNode; tone?: string; reason: string | null; actor: string | null; count: number; last: string; first: string }[] = [];
+  for (const h of history) {
+    const e = describe(h);
+    const prev = out[out.length - 1];
+    if (prev && prev.text === e.text && prev.actor === h.actor_name && prev.reason === h.reason) { prev.count += 1; prev.first = h.at; continue; }
+    out.push({ ...e, reason: h.reason, actor: h.actor_name, count: 1, last: h.at, first: h.at });
+  }
+  return out;
+}
+
+function describe(h: Entry): { text: string; icon: React.ReactNode; tone?: string } {
   const label = (a: string | null) => (a && ACCESS[a as Access]?.label) ?? a ?? "";
   switch (h.action) {
     case "sales.team_invited": return { text: `Added as ${label(h.after_access)}${rulesLimit(h)}`, icon: <UserPlus />, tone: "text-good" };
@@ -186,29 +310,19 @@ function describe(h: Detail["history"][number]): { text: string; icon: React.Rea
   }
 }
 
-function limitOf(h: Detail["history"][number]) {
+function limitOf(h: Entry) {
   if (!h.monthly_limit || !h.limit_unit) return null;
   return h.limit_unit === "GHS" ? `${compactMoney(h.monthly_limit)} a month` : `${trimNumber(h.monthly_limit)} t a month`;
 }
 
-function rulesLimit(h: Detail["history"][number]) {
+function rulesLimit(h: Entry) {
   const l = limitOf(h);
   return l ? `, limit ${l}` : "";
 }
 
-function Tile({ label, value, sub }: { label: string; value: string; sub: string }) {
-  return (
-    <div className="min-w-0 rounded-xl border border-border bg-surface p-3">
-      <dt className="truncate text-[11.5px] text-muted">{label}</dt>
-      <dd className="mt-0.5 truncate text-[18px] font-semibold tabular text-ink">{value}</dd>
-      <dd className="truncate text-[11.5px] text-faint">{sub}</dd>
-    </div>
-  );
-}
-
 function Notice({ tone, icon, title, text, action }: { tone: "warn" | "neutral"; icon: React.ReactNode; title: string; text: string; action: React.ReactNode }) {
   return (
-    <div className={cn("flex flex-wrap items-center gap-3 rounded-xl border p-3 [&>svg]:size-5", tone === "warn" ? "border-warn/30 bg-warn-soft text-warn" : "border-border bg-surface-2 text-muted")}>
+    <div className={cn("flex flex-wrap items-center gap-3 rounded-2xl border p-3.5 [&>svg]:size-5", tone === "warn" ? "border-warn/30 bg-warn-soft text-warn" : "border-border bg-surface-2 text-muted")}>
       {icon}
       <div className="min-w-0 flex-1"><p className="text-[13px] font-semibold text-ink">{title}</p><p className="text-[12.5px] text-muted">{text}</p></div>
       {action}
@@ -217,5 +331,5 @@ function Notice({ tone, icon, title, text, action }: { tone: "warn" | "neutral";
 }
 
 function Empty({ text }: { text: string }) {
-  return <p className="rounded-xl border border-dashed border-border px-3 py-4 text-center text-[12.5px] text-muted">{text}</p>;
+  return <p className="rounded-2xl border border-dashed border-border px-3 py-5 text-center text-[12.5px] text-muted">{text}</p>;
 }

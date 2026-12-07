@@ -5,7 +5,7 @@ import { ArrowUpRight, CheckCheck, ClipboardList, Hourglass, Store, Truck } from
 import Link from "next/link";
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
-import { MyOrders } from "@/components/portal/retailers/my-orders";
+import { MyOrders, SortSwitch } from "@/components/portal/retailers/my-orders";
 import { OrderCard } from "@/components/portal/retailers/orders";
 import { SearchBox } from "@/components/toolbar";
 import { useApi } from "@/lib/api";
@@ -24,14 +24,14 @@ export default function RetailerOrders() {
 /* ================================================================== the distributor */
 
 function OwnerOrders() {
-  const [mode, setMode] = useQueryState("mode", parseAsString.withDefault("board"));
+  const [mode, setMode] = useQueryState("mode", parseAsString.withDefault("list"));
   return (
     <div className="portal-lounge">
       <PageHeader eyebrow="Your business" title="Retailer orders"
         description="Orders your retailers place from your stock. Approve them, hand them over, and the bags leave your stock."
         actions={<Button asChild><Link href="/portal/stock"><Store />Your stock<ArrowUpRight /></Link></Button>} />
-      <Segmented value={mode} onChange={(v) => void setMode(v === "board" ? null : v)} options={[{ value: "board", label: "Board" }, { value: "list", label: "Every order" }]} className="w-fit" />
-      {mode === "list" ? <OwnerList /> : <OwnerBoard />}
+      <Segmented value={mode} onChange={(v) => void setMode(v === "list" ? null : v)} options={[{ value: "list", label: "Every order" }, { value: "board", label: "Board" }]} className="w-fit" />
+      {mode === "board" ? <OwnerBoard /> : <OwnerList />}
     </div>
   );
 }
@@ -72,7 +72,8 @@ function OwnerList() {
   const [view, setView] = useQueryState("view", parseAsString.withDefault("ALL"));
   const [who, setWho] = useQueryState("retailer", parseAsString.withDefault(""));
   const [q, setQ] = useQueryState("q", parseAsString.withDefault(""));
-  const list = useApi<RetailerOrderList>("/api/v1/portal/retailer-orders", { view, retailer: who || undefined, q: q || undefined }, { keepPrevious: true, refetchInterval: 30_000 });
+  const [sort, setSort] = useQueryState("sort", parseAsString.withDefault("newest"));
+  const list = useApi<RetailerOrderList>("/api/v1/portal/retailer-orders", { view, retailer: who || undefined, q: q || undefined, sort: sort === "oldest" ? "oldest" : "newest" }, { keepPrevious: true, refetchInterval: 30_000 });
   const c = list.data?.counts;
   const count = (k: (typeof VIEWS)[number]["key"]) => !c ? undefined : k === "open" ? c.waiting + c.approved : c[k];
   return (
@@ -84,8 +85,9 @@ function OwnerList() {
           {list.data?.retailers?.map((r) => <option key={r.id} value={r.id}>{r.name} · {r.orders}</option>)}
         </NativeSelect>
       </div>
-      <div className="-mx-1 overflow-x-auto px-1 pb-1">
-        <Segmented value={view} onChange={(v) => void setView(v === "ALL" ? null : v)} options={VIEWS.map((v) => ({ value: v.value, label: v.label, count: count(v.key) }))} />
+      <div className="mo-toolbar">
+        <div className="mo-tabs"><Segmented value={view} onChange={(v) => void setView(v === "ALL" ? null : v)} options={VIEWS.map((v) => ({ value: v.value, label: v.label, count: count(v.key) }))} /></div>
+        <SortSwitch value={sort} onChange={(v) => void setSort(v === "newest" ? null : v)} />
       </div>
       {!list.data ? <div className="portal-truck-grid">{[1, 2, 3].map((i) => <Skeleton key={i} className="h-48 rounded-2xl" />)}</div>
         : list.data.items.length ? <div className="portal-truck-grid">{list.data.items.map((o, i) => <OrderCard key={o.id} o={o} owner i={i} />)}</div>

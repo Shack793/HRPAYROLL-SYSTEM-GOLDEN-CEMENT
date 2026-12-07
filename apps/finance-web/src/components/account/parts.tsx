@@ -1,10 +1,11 @@
 "use client";
 
-import { Card, CardHeader, cn, dateTime, SegmentedBar } from "@pms/ui";
+import { cn, dateTime, SegmentedBar } from "@pms/ui";
 import { ChevronLeft } from "lucide-react";
 import * as React from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { AccessLink as Link } from "@/components/access-link";
+import { HistoryFold } from "@/components/history-fold";
 
 /*
  * The pieces of an account page, shared by the finance office's distributor account, the sales distributor page and the
@@ -177,7 +178,7 @@ export type ActivityItem = {
   onClick?: () => void;
 };
 
-/** The latest things that happened on the account, newest first, each with a coloured chip for its kind. */
+/** The latest things that happened on the account, newest first, each with a coloured chip for its kind; folded until opened. */
 export function ActivityList({ title = "Recent activity", items, empty = "Nothing yet.", actions, limit = 20 }: {
   title?: React.ReactNode;
   items: ActivityItem[];
@@ -185,33 +186,33 @@ export function ActivityList({ title = "Recent activity", items, empty = "Nothin
   actions?: React.ReactNode;
   limit?: number;
 }) {
+  const first = items[0];
   return (
-    <Card className="self-start">
-      <CardHeader title={title} actions={actions} />
-      {!items.length ? <p className="px-5 pb-5 text-[13px] text-muted">{empty}</p> : (
-        <ol className="grid max-h-[360px] overflow-y-auto px-3 pb-3 scrollbar-thin">
-          {items.slice(0, limit).map((t) => {
-            const inner = (
-              <>
-                <span className={cn("grid size-7 shrink-0 place-items-center rounded-lg [&_svg]:size-3.5", CHIP[t.tone])}>{t.icon}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[13px] text-fg">{t.title}</span>
-                  <span className="block text-[11.5px] text-faint">{dateTime(t.at)}{t.by ? <> · {t.by}</> : null}</span>
-                </span>
-                {t.amount ? <span className="shrink-0 text-[13px] font-medium tabular">{t.amount}</span> : null}
-              </>
-            );
-            return (
-              <li key={t.key}>
-                {t.onClick ? (
-                  <button type="button" onClick={t.onClick} className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-surface-2">{inner}</button>
-                ) : <div className="flex items-center gap-3 rounded-lg px-2 py-2">{inner}</div>}
-              </li>
-            );
-          })}
-        </ol>
-      )}
-    </Card>
+    <HistoryFold className="self-start" title={title} actions={actions} count={Math.min(items.length, limit)} noun="entry"
+      empty={typeof empty === "string" ? empty : undefined}
+      latest={first ? { text: typeof first.title === "string" ? first.title : "", at: first.at } : null}>
+      <ol className="-mx-2 -my-1 grid max-h-[360px] overflow-y-auto scrollbar-thin">
+        {items.slice(0, limit).map((t) => {
+          const inner = (
+            <>
+              <span className={cn("grid size-7 shrink-0 place-items-center rounded-lg [&_svg]:size-3.5", CHIP[t.tone])}>{t.icon}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[13px] text-fg">{t.title}</span>
+                <span className="block text-[11.5px] text-faint">{dateTime(t.at)}{t.by ? <> · {t.by}</> : null}</span>
+              </span>
+              {t.amount ? <span className="shrink-0 text-[13px] font-medium tabular">{t.amount}</span> : null}
+            </>
+          );
+          return (
+            <li key={t.key}>
+              {t.onClick ? (
+                <button type="button" onClick={t.onClick} className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-surface-2">{inner}</button>
+              ) : <div className="flex items-center gap-3 rounded-lg px-2 py-2">{inner}</div>}
+            </li>
+          );
+        })}
+      </ol>
+    </HistoryFold>
   );
 }
 

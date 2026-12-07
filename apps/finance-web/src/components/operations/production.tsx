@@ -4,6 +4,7 @@ import { Button, date, dateTime, Dialog, Field, Input, NativeSelect, Sheet, Skel
 import { Plus, Trash2 } from "lucide-react";
 import * as React from "react";
 import { ConfirmDialog, DecideDialog, Figures, OpsBadge } from "@/components/operations/bits";
+import { HistoryFold } from "@/components/history-fold";
 import { Facts, today } from "@/components/toolbar";
 import { api, useAction, useApi } from "@/lib/api";
 import { useCan } from "@/lib/me";
@@ -97,8 +98,8 @@ export function OrderSheet({ id, onClose }: { id: string | null; onClose: () => 
           ) : null}
 
           {d.transactions.length ? (
-            <section className="grid gap-2">
-              <h3 className="text-[13px] font-semibold text-ink">History</h3>
+            <HistoryFold title="History" count={d.transactions.length} noun="entry"
+              latest={(() => { const t = d.transactions.reduce((m, x) => (!m || x.occurred_at > m.occurred_at ? x : m)); return { text: MOVEMENT_KIND[t.kind] ?? t.kind, at: t.occurred_at }; })()}>
               <ul className="grid gap-2">
                 {d.transactions.map((x) => (
                   <li key={x.id} className="rounded-lg border border-border bg-surface px-3 py-2 text-[13px]">
@@ -108,7 +109,7 @@ export function OrderSheet({ id, onClose }: { id: string | null; onClose: () => 
                   </li>
                 ))}
               </ul>
-            </section>
+            </HistoryFold>
           ) : null}
 
           <div className="flex flex-wrap gap-2 border-t border-border pt-4">

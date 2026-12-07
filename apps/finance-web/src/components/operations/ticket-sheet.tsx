@@ -17,6 +17,7 @@ import {
   AUTO_APPROVED, BRIDGE, bridgeFor, type Item, kg, OPERATION, OPS, OUTCOME, REVIEW, type SlipLookup, type Supplier, type Ticket, type TicketDetail, type TicketHistory, tonnesOf,
 } from "@/lib/operations";
 import { WaybillDialog } from "@/components/operations/waybill-dialog";
+import { HistoryFold } from "@/components/history-fold";
 
 const invalidate = ["/api/v1/operations"];
 /** The plant's weight tolerance against the slip (sales) and the waybill (operations), as set in Settings. */
@@ -601,8 +602,8 @@ function History({ items }: { items: TicketHistory[] }) {
   const list = [...items].reverse();
   const shown = all ? list : list.slice(0, 6);
   return (
-    <section style={{ "--i": 5 } as React.CSSProperties} className="tk-rise tk-card p-4 sm:p-5" aria-label="History">
-      <h3 className="mb-3 flex items-center justify-between text-[13px] font-semibold text-ink">History<span className="text-[11.5px] font-normal text-faint">{items.length} {items.length === 1 ? "event" : "events"} · newest first</span></h3>
+    <HistoryFold style={{ "--i": 5 } as React.CSSProperties} className="tk-rise" title="History" noun="event" count={items.length}
+      latest={list[0] ? { text: list[0].message ?? list[0].action, at: list[0].at } : null}>
       <ol className="tk-history relative grid gap-3.5 pl-7">
         <span className="absolute bottom-2 left-[11px] top-2 w-px bg-border" aria-hidden />
         {shown.map((h, i) => {
@@ -617,7 +618,7 @@ function History({ items }: { items: TicketHistory[] }) {
         })}
       </ol>
       {list.length > 6 ? <button type="button" onClick={() => setAll((x) => !x)} className="mt-3 text-[12.5px] font-medium text-accent-ink hover:underline">{all ? "Show fewer" : `Show all ${list.length}`}</button> : null}
-    </section>
+    </HistoryFold>
   );
 }
 

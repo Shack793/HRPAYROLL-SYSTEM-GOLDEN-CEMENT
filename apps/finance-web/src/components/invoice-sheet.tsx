@@ -15,6 +15,7 @@ import { useCan } from "@/lib/me";
 import { Facts, MiniTable, MoneyInput, Section } from "./toolbar";
 import { ReceiptDialog } from "./receipt-dialog";
 import { BilledWeight } from "@/components/sales/weights";
+import { HistoryFold } from "@/components/history-fold";
 
 type Row = Record<string, string | number | null>;
 export type InvoiceDetailData = {
@@ -120,7 +121,7 @@ export function InvoiceSheet({ id, onClose }: { id: string | null; onClose: () =
             </Section>
           ) : null}
 
-          <Section title="History">
+          <HistoryFold title="History" count={data.timeline.length} latest={newest(data.timeline)}>
             <ol className="relative grid gap-3 border-l border-border pl-5">
               {data.timeline.map((t, i) => (
                 <li key={i} className="relative text-[13px]">
@@ -130,7 +131,7 @@ export function InvoiceSheet({ id, onClose }: { id: string | null; onClose: () =
                 </li>
               ))}
             </ol>
-          </Section>
+          </HistoryFold>
         </div>
       )}
       {inv ? (
@@ -250,4 +251,10 @@ export function WriteOffDialog({ open, onClose, invoice }: { open: boolean; onCl
       </div>
     </Dialog>
   );
+}
+
+/** The newest entry of a timeline, for the folded history's summary. */
+function newest(timeline: { action: string; at: string }[]) {
+  const t = timeline.reduce<{ action: string; at: string } | null>((m, x) => (!m || x.at > m.at ? x : m), null);
+  return t ? { text: humanize(t.action.split(".").pop()), at: t.at } : null;
 }

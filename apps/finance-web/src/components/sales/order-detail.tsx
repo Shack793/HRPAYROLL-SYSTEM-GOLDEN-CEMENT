@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
+import { HistoryFold } from "@/components/history-fold";
 import { MiniTable, Section, today } from "@/components/toolbar";
 import { api, useAction, useApi } from "@/lib/api";
 import { useCan, useRetailer } from "@/lib/me";
@@ -204,20 +205,20 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
               </ul>
             </Card>
           ) : null}
-          <Card className="p-5">
-            <p className="mb-3 text-[13px] font-semibold uppercase tracking-[0.08em] text-muted">What happened</p>
+          <HistoryFold title="What happened" count={events.length}
+            latest={events.length ? { text: eventLabel(events[events.length - 1].kind), at: events[events.length - 1].at } : null}>
             <ol className="relative grid gap-4 border-l border-border pl-5">
               {[...events].reverse().map((e) => (
                 <li key={e.id} className="relative">
                   <span className={cn("absolute -left-[25px] top-1 size-2.5 rounded-full ring-4 ring-surface",
                     ["REJECTED", "CANCELLED", "TRUCK_HELD", "CREDIT_HOLD"].includes(e.kind) ? "bg-bad" : ["RETURNED", "OVERRIDE_REQUESTED", "CLAIM_RAISED"].includes(e.kind) ? "bg-warn" : "bg-accent")} />
-                  <p className="text-[13px] font-medium text-fg">{EVENT_LABEL[e.kind] ?? e.kind.replace(/_/g, " ").toLowerCase()}</p>
+                  <p className="text-[13px] font-medium text-fg">{eventLabel(e.kind)}</p>
                   {e.note ? <p className="text-[12.5px] text-muted">{e.note}</p> : null}
                   <p className="text-[11.5px] text-faint">{e.actorName ? `${e.actorName} · ` : ""}{dateTime(e.at)}</p>
                 </li>
               ))}
             </ol>
-          </Card>
+          </HistoryFold>
         </div>
       </div>
 
@@ -626,3 +627,5 @@ function PayDialog({ open, onClose, detail }: { open: boolean; onClose: () => vo
     </Dialog>
   );
 }
+
+const eventLabel = (kind: string) => EVENT_LABEL[kind] ?? kind.replace(/_/g, " ").toLowerCase();

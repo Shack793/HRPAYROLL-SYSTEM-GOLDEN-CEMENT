@@ -30,6 +30,7 @@ export default function PortalStock() {
   const [adjust, setAdjust] = React.useState<{ sku: string | null } | null>(null);
   const [settings, setSettings] = React.useState<string | null>(null);
   const [recordSku, setRecordSku] = React.useState("");
+  const [recordOpen, setRecordOpen] = React.useState(false);
   const [show, setShow] = React.useState<"stocked" | "all">("stocked");
   const [q, setQ] = React.useState("");
 
@@ -58,7 +59,7 @@ export default function PortalStock() {
   const d = data.data;
   const low = products.filter((p) => p.low || toNumber(p.short) > 0);
   const priced = stocked.filter((p) => p.price != null).length;
-  const toRecord = (sku: string) => { setRecordSku(sku); requestAnimationFrame(() => document.getElementById("record")?.scrollIntoView({ behavior: "smooth", block: "start" })); };
+  const toRecord = (sku: string) => { setRecordSku(sku); setRecordOpen(true); requestAnimationFrame(() => document.getElementById("record")?.scrollIntoView({ behavior: "smooth", block: "start" })); };
 
   return (
     <div className="portal-lounge">
@@ -114,7 +115,7 @@ export default function PortalStock() {
             ) : <EmptyState icon={<PackageOpen />} title={q ? `No product matches “${q}”` : "No products yet"} />}
           </section>
 
-          <StockRecord products={products} sku={recordSku} onSku={setRecordSku} />
+          <StockRecord products={products} sku={recordSku} onSku={setRecordSku} open={recordOpen} onOpenChange={setRecordOpen} />
         </>
       )}
 

@@ -1,8 +1,10 @@
 "use client";
 
 import { Badge, cn, type ColumnDef, DataTable, dateTime, NativeSelect, Segmented } from "@pms/ui";
+import { ScrollText } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
+import { HistoryFold } from "@/components/history-fold";
 import { type Paged, useApi } from "@/lib/api";
 import { MOVE, MOVE_FILTERS, qty, signed, type StockMove, type StockProduct } from "@/lib/stock";
 
@@ -10,7 +12,9 @@ import { MOVE, MOVE_FILTERS, qty, signed, type StockMove, type StockProduct } fr
  * Every bag in and out of the store, newest first, with the balance after it. Lines are never changed or deleted: a
  * mistake is put right by a count or a correction, which shows here too.
  */
-export function StockRecord({ products, sku, onSku }: { products: StockProduct[]; sku: string; onSku: (s: string) => void }) {
+export function StockRecord({ products, sku, onSku, open, onOpenChange }: {
+  products: StockProduct[]; sku: string; onSku: (s: string) => void; open: boolean; onOpenChange: (open: boolean) => void;
+}) {
   const [kind, setKind] = React.useState<string>("ALL");
   const [page, setPage] = React.useState(0);
   const [size, setSize] = React.useState(15);
@@ -41,14 +45,15 @@ export function StockRecord({ products, sku, onSku }: { products: StockProduct[]
     { id: "by", header: "By", cell: ({ row: { original: m } }) => <span className="text-muted">{m.created_name ?? "—"}</span> },
   ], [byId, sku]);
 
+  const newest = moves.data?.items[0];
+  const product = sku ? byId.get(sku)?.name : null;
   return (
-    <section className="portal-panel" aria-label="Stock record" id="record">
-      <div className="portal-section-head">
-        <div>
-          <p className="portal-eyebrow">Stock record</p>
-          <h2>Every bag in and out</h2>
-          <p>Nothing here is ever changed or deleted. A count or a correction puts a mistake right, and shows here too.</p>
-        </div>
+    <HistoryFold id="record" title={product ? `Stock record · ${product}` : "Stock record"} icon={<ScrollText />} noun="entry"
+      count={moves.data?.total ?? 0} open={open} onOpenChange={onOpenChange}
+      empty={moves.isLoading ? "Loading…" : "Your record starts with your first count."}
+      latest={newest ? { text: `${MOVE[newest.kind]?.label ?? newest.kind} ${signed(newest.quantity)}${sku ? "" : ` · ${byId.get(newest.sku)?.name ?? newest.sku}`}`, at: newest.created_at } : null}>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <p className="max-w-[560px] text-[12.5px] text-muted">Every bag in and out. Nothing here is ever changed or deleted: a count or a correction puts a mistake right, and shows here too.</p>
         <NativeSelect aria-label="Product" value={sku} onChange={(e) => onSku(e.target.value)} className="w-auto min-w-[200px]">
           <option value="">All products</option>
           {products.filter((p) => p.stocked).map((p) => <option key={p.sku} value={p.sku}>{p.name}</option>)}
@@ -60,6 +65,6 @@ export function StockRecord({ products, sku, onSku }: { products: StockProduct[]
       <DataTable columns={cols} data={moves.data?.items} loading={moves.isLoading} getRowId={(m) => m.id} dense
         page={page} pageSize={size} total={moves.data?.total} onPageChange={setPage} onPageSizeChange={(s) => { setSize(s); setPage(0); }}
         empty={kind === "ALL" && !sku ? "Your record starts with your first count." : "Nothing like that yet."} />
-    </section>
+    </HistoryFold>
   );
 }
