@@ -54,15 +54,20 @@ export type Actions = {
   markLoaded: boolean;
 };
 export type OrderInvoice = { id: string; invoiceNo: string; kind: string; invoiceDate: string; dueDate: string; total: string; balance: string; status: string };
+/** One thing changed on an approved order: what, as the sales manager approved it, and as it is now. */
+export type OrderChange = { what: string; before: string; after: string };
+/** An approved order changed afterwards: back with the sales manager, who sees each change against what they approved. */
+export type Amendment = { at: string | null; by: string | null; changes: OrderChange[] };
+
 export type OrderDetail = {
   paymentAmount?: string; order: OrderView; lines: LineView[]; slips: SlipView[]; events: EventView[]; checks: Check[]; invoices: OrderInvoice[];
-  claims: ClaimView[]; notices: NoticeView[]; can: Actions; plannedTrucks?: PlannedTruck[];
+  claims: ClaimView[]; notices: NoticeView[]; can: Actions; plannedTrucks?: PlannedTruck[]; amendment?: Amendment | null;
   /** On: loading is automatic; each truck is marked loaded, dispatched and billed at its weigh-out. Off: sales marks orders loaded. */
   weighbridgeDispatch?: boolean;
 };
 export type QueueItem = {
   order: OrderView; lines: { sku: string; description: string; quantity: string; uom: string; kind: string; net: string }[];
-  checks: Check[]; waitingMinutes: number; late: boolean; clear: boolean; ownOrder: boolean;
+  checks: Check[]; waitingMinutes: number; late: boolean; clear: boolean; ownOrder: boolean; amendment?: Amendment | null;
 };
 export type Decision = { order: OrderView; repriced: boolean; message: string | null };
 

@@ -90,7 +90,8 @@ public final class Sales {
 
     public record OrderDetail(OrderView order, List<LineView> lines, List<SlipView> slips, List<EventView> events,
                        List<Check> checks, List<Map<String, Object>> invoices, List<ClaimView> claims, List<NoticeView> notices,
-                       Actions can, List<OrderTruckPlans.PlannedTruck> plannedTrucks, boolean weighbridgeDispatch, BigDecimal paymentAmount) {
+                       Actions can, List<OrderTruckPlans.PlannedTruck> plannedTrucks, boolean weighbridgeDispatch, BigDecimal paymentAmount,
+                       OrderChanges.Amendment amendment) {
     }
 
     /** What the person looking at an order may do with it now. */

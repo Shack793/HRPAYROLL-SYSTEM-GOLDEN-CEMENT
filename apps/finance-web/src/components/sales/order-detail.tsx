@@ -15,7 +15,7 @@ import { useCan, useRetailer } from "@/lib/me";
 import {
   type Decision, EVENT_LABEL, longDay, type OrderDetail as Detail, PAYMENT_LABEL, priced, qty, shortDay, SLIP_META, type SlipView, type Truck as TruckRow, truckCount,
 } from "@/lib/sales";
-import { Checks, OrderBadge, Progress, SlipBadge } from "./bits";
+import { ChangesSinceApproval, Checks, OrderBadge, Progress, SlipBadge } from "./bits";
 import { kg, leftUnweighed, WeighbridgeSection, weighedFull } from "./weights";
 import { OrderJourney, SaveOrder } from "@/components/portal/widgets";
 import { ClaimMedia, FilePreviews, uploadEvidence } from "@/components/portal/claim-media";
@@ -82,13 +82,19 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
             <>
               <Button onClick={() => setDialog("return")}><Undo2 />Return</Button>
               <Button variant="ghost" className="text-bad hover:text-bad" onClick={() => setDialog("reject")}><X />Reject</Button>
-              <Button variant="primary" onClick={() => setDialog("approve")}><CheckCheck />Approve</Button>
+              <Button variant="primary" onClick={() => setDialog("approve")}><CheckCheck />{q.data.amendment ? "Approve again" : "Approve"}</Button>
             </>
           ) : null}
         </div>
       </div>
 
       {!slips.some(s=>s.status!=='CANCELLED') && !!q.data.plannedTrucks?.length ? <Card className="p-5"><h2 className="mb-3 text-sm font-semibold">Selected trucks</h2><div className="grid gap-3 sm:grid-cols-2">{q.data.plannedTrucks.map(t=><div key={`${t.sku}:${t.loadIndex}`} className="rounded-xl border border-border bg-surface-2 p-3"><p className="flex items-center gap-2 font-semibold"><Truck className="size-4 text-accent"/>{t.vehicleReg}</p><p className="mt-1 text-xs text-muted">{lines.find(l=>l.sku===t.sku)?.description??t.sku} · Load {t.loadIndex}</p><p className="mt-1 text-xs">{t.driverName??'Driver to be assigned'}{t.driverPhone?` · ${t.driverPhone}`:''}</p></div>)}</div></Card>:null}
+      {q.data.amendment && !["APPROVED", "REJECTED", "CANCELLED"].includes(o.status) ? (
+        <ChangesSinceApproval amendment={q.data.amendment}
+          title={portal ? "Your changes are waiting for the sales manager" : can.approve ? "Changed after you approved it" : "Changed after approval"}
+          note={portal ? "The order was approved before these changes. The sales manager checks them and approves the order again before it loads."
+            : can.approve ? "Approve it again as it is now, return it to the distributor, or reject it." : "It is back with the sales manager to approve again."} />
+      ) : null}
       {!portal ? <Card className="p-5"><Progress status={o.status} /></Card> : null}
 
       {portal && !retailer && o.paymentMethod !== "CREDIT" && o.status === "SUBMITTED" ? <div className="rounded-xl border border-accent/20 bg-accent/5 p-4"><p className="font-semibold">Waiting for sales manager approval</p><p className="text-sm text-muted">Please don’t pay yet. Once approved, your pro-forma becomes an invoice to pay. The cashier will verify your payment before loading slips are issued.</p></div> : null}
@@ -418,10 +424,11 @@ function ApproveDialog({ open, onClose, base, detail }: { open: boolean; onClose
     onSuccess: (d) => { if (d.repriced) setRepriced(d.message); else onClose(); },
   });
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && onClose()} title={`Approve ${o.orderNo}`} description={`${o.customerName} · ${money(o.total)} · ${truckCount(o.trucks)}`}
-      footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" loading={approve.isPending} onClick={() => approve.mutate(undefined)}><CheckCheck />{repriced ? "Approve at the new price" : "Approve"}</Button></>}>
+    <Dialog open={open} onOpenChange={(v) => !v && onClose()} title={`${detail.amendment ? "Approve the changed" : "Approve"} ${o.orderNo}`} description={`${o.customerName} · ${money(o.total)} · ${truckCount(o.trucks)}`}
+      footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" loading={approve.isPending} onClick={() => approve.mutate(undefined)}><CheckCheck />{repriced ? "Approve at the new price" : detail.amendment ? "Approve with these changes" : "Approve"}</Button></>}>
       <div className="grid gap-4">
         {repriced ? <p className="rounded-lg bg-warn-soft px-3 py-2 text-[13px] text-warn">{repriced}</p> : null}
+        {detail.amendment ? <ChangesSinceApproval amendment={detail.amendment} compact title="What changed since you approved it" /> : null}
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label={o.collection === "DELIVERY" ? "Delivery day" : "Pickup day"} hint={day !== o.requestedDate ? `They asked for ${shortDay(o.requestedDate)}` : "As asked"}>
             <Input type="date" value={day} min={today()} onChange={(e) => setDay(e.target.value)} />

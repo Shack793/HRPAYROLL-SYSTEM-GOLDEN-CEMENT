@@ -54,11 +54,13 @@ public class OrderReads {
     private final com.pms.finance.receivables.ReceivablesApi receipts;
     private final StockPosition stock;
     private final DistributorStock distributorStock;
+    private final OrderChanges changes;
 
     public OrderReads(JdbcClient jdbc, OrderService orders, LoadingService loading, SalesAccess access, CreditControlApi credit,
                       BillingApi billing, SettingsService settings, FinanceClock clock,com.pms.finance.receivables.ReceivablesApi receipts,OrderTruckPlans truckPlans,
-                      StockPosition stock, DistributorStock distributorStock) {
+                      StockPosition stock, DistributorStock distributorStock, OrderChanges changes) {
         this.distributorStock = distributorStock;
+        this.changes = changes;
         this.jdbc = jdbc;
         this.orders = orders;
         this.loading = loading;
@@ -171,7 +173,7 @@ public class OrderReads {
             return m;
         }).toList();
         return new OrderDetail(o, lines, slips, events, checks, invoices, claims(id), notices(id), actions(o, slips), truckPlans.get(id),
-                settings.flag(SettingKey.SALES_WEIGHBRIDGE_DISPATCH), orders.paymentAmount(id));
+                settings.flag(SettingKey.SALES_WEIGHBRIDGE_DISPATCH), orders.paymentAmount(id), changes.of(id).orElse(null));
     }
 
     List<ClaimView> claims(UUID orderId) {
@@ -255,7 +257,9 @@ public class OrderReads {
         for (OrderView o : waiting) {
             List<Check> checks = checks(o);
             long waited = o.submittedAt() == null ? 0 : Duration.between(o.submittedAt(), clock.now()).toMinutes();
-            boolean clear = checks.stream().allMatch(c -> "ok".equals(c.level()));
+            // Changed after the manager approved it: they look at the changes and decide it on its own, never in a batch.
+            OrderChanges.Amendment amended = changes.of(o.id()).orElse(null);
+            boolean clear = amended == null && checks.stream().allMatch(c -> "ok".equals(c.level()));
             List<Map<String, Object>> lines = orders.lines(o.id()).stream().map(l -> {
                 Map<String, Object> m = new LinkedHashMap<>();
                 m.put("sku", l.sku());
@@ -267,7 +271,7 @@ public class OrderReads {
                 return m;
             }).toList();
             out.add(new QueueItem(o, lines, checks, waited, waited > hours * 60L, clear,
-                    access.user().id().equals(o.createdBy())));
+                    access.user().id().equals(o.createdBy()), amended));
         }
         return out;
     }
@@ -506,6 +510,6 @@ public class OrderReads {
     }
 
     public record QueueItem(OrderView order, List<Map<String, Object>> lines, List<Check> checks, long waitingMinutes, boolean late,
-                            boolean clear, boolean ownOrder) {
+                            boolean clear, boolean ownOrder, OrderChanges.Amendment amendment) {
     }
 }

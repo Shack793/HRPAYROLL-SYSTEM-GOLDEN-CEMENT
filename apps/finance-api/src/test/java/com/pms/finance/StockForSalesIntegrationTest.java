@@ -87,42 +87,51 @@ class StockForSalesIntegrationTest {
             return null;
         });
         StockPosition.Line start = line();
-        assertThat(start.free()).isEqualByComparingTo(start.inStore().subtract(start.promised()));
+        assertThat(start.free()).isEqualByComparingTo(start.inStore().subtract(start.promised()).subtract(start.waiting()));
         assertThat(start.free()).isGreaterThanOrEqualTo(new BigDecimal("1000"));
 
-        // a small order fits in what is free; one bigger than what is free says how much production must make
+        // placing an order takes its cement out of the free stock at once; the store goes down only as trucks leave
         Sales.OrderView small = as(owner, () -> orders.create(order(c, 100)));
+        assertThat(line().free()).isEqualByComparingTo(start.free().subtract(new BigDecimal("100")));
+        assertThat(line().waiting()).isEqualByComparingTo(start.waiting().add(new BigDecimal("100")));
+        assertThat(line().inStore()).isEqualByComparingTo(start.inStore());
         assertThat(stockCheck(small)).satisfies(k -> {
             assertThat(k.level()).isEqualTo("ok");
             assertThat(k.text()).startsWith("Enough stock. This order needs 100 bags and ");
         });
-        int big = start.free().intValue() + 500;
-        Sales.OrderView large = as(owner, () -> orders.create(order(c, big)));
-        assertThat(stockCheck(large)).satisfies(k -> {
-            assertThat(k.level()).isEqualTo("warn");
-            assertThat(k.text()).startsWith("Not enough stock. This order needs ").endsWith("The plant must make 500 bags more before this order can load.");
-        });
-        assertThat(as(MANAGER, reads::queue)).filteredOn(q -> q.order().id().equals(large.id())).singleElement()
-                .satisfies(q -> assertThat(q.clear()).isFalse()); // a closer look, not "all checks clear"
-        assertThat(line().waiting()).isGreaterThanOrEqualTo(new BigDecimal(100 + big));
 
         // distributors see a word, never quantities
         assertThat(as(owner, () -> orders.catalog(c.id()))).filteredOn(i -> SKU.equals(i.sku())).singleElement()
                 .satisfies(i -> assertThat(i.stock()).isEqualTo("AVAILABLE"));
-        jdbc.sql("UPDATE inventory.items SET reorder_level = :r WHERE id = :i").param("r", start.free().add(BigDecimal.ONE)).param("i", item.id()).update();
+        jdbc.sql("UPDATE inventory.items SET reorder_level = :r WHERE id = :i").param("r", line().free().add(BigDecimal.ONE)).param("i", item.id()).update();
         assertThat(as(owner, () -> orders.catalog(c.id()))).filteredOn(i -> SKU.equals(i.sku())).singleElement()
                 .satisfies(i -> assertThat(i.stock()).isEqualTo("LIMITED"));
+        jdbc.sql("UPDATE inventory.items SET reorder_level = NULL WHERE id = :i").param("i", item.id()).update();
 
-        // approving the large order promises its cement: nothing is free, the small order is now short, and it is made to order
-        as(MANAGER, () -> orders.approve(large.id(), null));
-        assertThat(line().promised()).isEqualByComparingTo(start.promised().add(new BigDecimal(big)));
+        // first come, first served: the small order sent first is counted ahead of the large one, which says what the plant must make
+        int big = start.free().intValue() + 500;
+        Sales.OrderView large = as(owner, () -> orders.create(order(c, big)));
+        assertThat(stockCheck(large)).satisfies(k -> {
+            assertThat(k.level()).isEqualTo("warn");
+            assertThat(k.text()).startsWith("Not enough stock. This order needs ").contains(" for orders sent before this one.")
+                    .endsWith("The plant must make 600 bags more before this order can load.");
+        });
+        assertThat(stockCheck(small).level()).isEqualTo("ok"); // the later, larger order doesn't push it back
+        assertThat(as(MANAGER, reads::queue)).filteredOn(q -> q.order().id().equals(large.id())).singleElement()
+                .satisfies(q -> assertThat(q.clear()).isFalse()); // a closer look, not "all checks clear"
         assertThat(line().level()).isEqualTo("OUT");
-        assertThat(stockCheck(small).level()).isEqualTo("warn");
         assertThat(as(owner, () -> orders.catalog(c.id()))).filteredOn(i -> SKU.equals(i.sku())).singleElement()
                 .satisfies(i -> assertThat(i.stock()).isEqualTo("MADE_TO_ORDER"));
-        jdbc.sql("UPDATE inventory.items SET reorder_level = NULL WHERE id = :i").param("i", item.id()).update();
+
+        // approving the large order moves its cement from waiting to promised: free doesn't drop twice, and the small order is now short
+        StockPosition.Line beforeApproval = line();
+        as(MANAGER, () -> orders.approve(large.id(), null));
+        assertThat(line().promised()).isEqualByComparingTo(beforeApproval.promised().add(new BigDecimal(big)));
+        assertThat(line().free()).isEqualByComparingTo(beforeApproval.free());
+        assertThat(stockCheck(small).level()).isEqualTo("warn");
         as(MANAGER, () -> orders.cancel(large.id(), "Test over"));
         as(MANAGER, () -> orders.cancel(small.id(), "Test over"));
+        assertThat(line().free()).isEqualByComparingTo(start.free()); // cancelled orders give their cement back
     }
 
     /* ------------------------------------------------------------ helpers */

@@ -5,7 +5,7 @@ import { CheckCheck, ClipboardCheck, Clock, Factory, MapPin, Truck, Undo2, UserR
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import * as React from "react";
-import { Checks } from "@/components/sales/bits";
+import { ChangesSinceApproval, Checks } from "@/components/sales/bits";
 import { NoteDialog } from "@/components/sales/order-detail";
 import { today } from "@/components/toolbar";
 import { api, useAction, useApi } from "@/lib/api";
@@ -127,12 +127,12 @@ const LEVEL: Record<StockLine["level"], { label: string; tone: "good" | "warn" |
   OUT: { label: "None free", tone: "bad", bar: "bg-bad" },
 };
 
-/** Stock beside the queue: what is in the store, what approved orders still have to load, and what is free for the orders waiting here. */
+/** Stock beside the queue: what is in the store, what orders have claimed (approved or waiting), and what is still free. */
 function StockNow({ lines }: { lines: StockLine[] }) {
   return (
     <Card className="mb-6">
       <CardHeader title={<span className="inline-flex items-center gap-2"><Warehouse className="size-4 text-accent" />Cement in the store</span>}
-        description="Free stock is the cement in the store that is not yet set aside for approved orders. You can still approve an order that needs more than this. The plant will make the extra." />
+        description="Free stock is the cement in the store that no order has claimed yet: it goes down as soon as an order is placed. You can still approve an order that needs more than this. The plant will make the extra." />
       <div className="grid gap-px overflow-hidden rounded-b-xl border-t border-border bg-border sm:grid-cols-2 xl:grid-cols-3">
         {lines.map((l) => <StockTile key={l.sku} line={l} />)}
       </div>
@@ -148,7 +148,7 @@ function StockTile({ line: l }: { line: StockLine }) {
   const lv = LEVEL[l.level];
   const amount = (n: number) => l.uom === "TONNE" ? `${n.toLocaleString("en-GH", { maximumFractionDigits: 1 })} t` : qty(Math.round(n), l.uom);
   const promisedShare = inStore > 0 ? Math.min(1, promised / inStore) : 1;
-  const over = waiting - Math.max(0, free);
+  const waitingShare = inStore > 0 ? Math.min(1 - promisedShare, waiting / inStore) : 0;
   return (
     <div className="grid content-start gap-3 bg-surface px-5 py-4">
       <div className="flex items-start justify-between gap-3">
@@ -157,20 +157,20 @@ function StockTile({ line: l }: { line: StockLine }) {
       </div>
       <div>
         <p className="text-[24px] font-semibold leading-none tabular text-ink">{amount(Math.max(0, free))}<span className="ml-1.5 text-[13px] font-medium text-muted">free</span></p>
-        {free < 0 ? <p className="mt-1 text-[12.5px] text-bad">Approved orders need {amount(-free)} more than the store has</p> : null}
+        {free < 0 ? <p className="mt-1 text-[12.5px] text-bad">Orders need {amount(-free)} more than the store has</p> : null}
       </div>
-      <div className="flex h-2 gap-0.5" role="img" aria-label={`${amount(inStore)} in the store: ${amount(Math.min(promised, inStore))} set aside for approved orders, ${amount(Math.max(0, free))} free`}>
+      <div className="flex h-2 gap-0.5" role="img" aria-label={`${amount(inStore)} in the store: ${amount(Math.min(promised, inStore))} set aside for approved orders, ${amount(Math.min(waiting, Math.max(0, inStore - promised)))} held for orders awaiting approval, ${amount(Math.max(0, free))} free`}>
         {inStore === 0 ? <span className="h-full flex-1 rounded-full bg-surface-3" /> : <>
           {promisedShare > 0 ? <span className="h-full rounded-full bg-muted/35" style={{ width: `${promisedShare * 100}%` }} /> : null}
-          {promisedShare < 1 ? <span className={cn("h-full flex-1 rounded-full", lv.bar)} /> : null}
+          {waitingShare > 0 ? <span className="h-full rounded-full bg-warn/45" style={{ width: `${waitingShare * 100}%` }} /> : null}
+          {promisedShare + waitingShare < 1 ? <span className={cn("h-full flex-1 rounded-full", lv.bar)} /> : null}
         </>}
       </div>
       <dl className="grid grid-cols-3 gap-3 text-[12px]">
         <div className="flex flex-col justify-between gap-0.5"><dt className="leading-snug text-faint">Total in the store</dt><dd className="font-medium tabular text-fg">{amount(toNumber(l.inStore))}</dd></div>
         <div className="flex flex-col justify-between gap-0.5"><dt className="leading-snug text-faint">Set aside for approved orders</dt><dd className="font-medium tabular text-fg">{amount(promised)}</dd></div>
-        <div className="flex flex-col justify-between gap-0.5"><dt className="leading-snug text-faint">Needed by orders awaiting approval</dt><dd className={cn("font-medium tabular", over > 0 ? "text-warn" : "text-fg")}>{amount(waiting)}</dd></div>
+        <div className="flex flex-col justify-between gap-0.5"><dt className="leading-snug text-faint">Held for orders awaiting approval</dt><dd className="font-medium tabular text-fg">{amount(waiting)}</dd></div>
       </dl>
-      {waiting > 0 && over > 0 ? <p className="rounded-lg bg-warn-soft px-3 py-1.5 text-[12px] text-warn">Orders awaiting approval need {amount(over)} more than the free stock</p> : null}
     </div>
   );
 }
@@ -193,6 +193,7 @@ function QueueCard({ item: i, focused, selected, onSelect, onApprove, onReturn, 
             <Badge tone={i.late ? "bad" : "neutral"} dot={false}><Clock className="mr-0.5 size-3" />{waited(i.waitingMinutes)}</Badge>
             {o.channel === "OFFICER" ? <Badge tone="violet" dot={false}>By {o.createdName}</Badge> : <Badge tone="accent" dot={false}>Portal</Badge>}
             {i.ownOrder ? <Badge tone="warn" dot={false}>You took this order</Badge> : null}
+            {i.amendment ? <Badge tone="warn" dot={false}>Changed after approval</Badge> : null}
           </div>
           <Link href={`/sales/distributors/${o.customerId}`} className="mt-1 block truncate text-[16px] font-semibold text-ink hover:text-accent">{o.customerName}</Link>
           <Link href={`/sales/intelligence?customer=${o.customerId}`} className="mt-2 inline-block text-xs font-semibold text-accent-ink hover:underline">Relationship & service history →</Link>
@@ -205,6 +206,7 @@ function QueueCard({ item: i, focused, selected, onSelect, onApprove, onReturn, 
             <span className="inline-flex items-center gap-1.5"><Truck className="size-3.5" />{truckCount(o.trucks)} · {toNumber(o.tonnes).toLocaleString("en-GH")} t</span>
           </div>
           {o.notes ? <p className="mt-2 rounded-lg bg-surface-2 px-3 py-2 text-[12.5px] text-fg">“{o.notes}”</p> : null}
+          {i.amendment ? <ChangesSinceApproval amendment={i.amendment} compact className="mt-3" title="What changed since you approved it" /> : null}
         </div>
       </div>
       <div className="min-w-0 lg:border-l lg:border-border lg:pl-5"><Checks checks={i.checks} compact /></div>
@@ -212,7 +214,7 @@ function QueueCard({ item: i, focused, selected, onSelect, onApprove, onReturn, 
         <div className="lg:text-right"><p className="text-[12px] text-muted">Total</p><p className="text-[22px] font-semibold tabular text-ink">{money(o.total)}</p></div>
         {i.ownOrder ? <p className="text-[12px] text-muted lg:text-right">Someone else decides this one.</p> : (
           <div className="grid gap-2 lg:w-full">
-            <Button variant="primary" onClick={onApprove}><CheckCheck />Approve</Button>
+            <Button variant="primary" onClick={onApprove}><CheckCheck />{i.amendment ? "Approve again" : "Approve"}</Button>
             <div className="grid grid-cols-2 gap-2">
               <Button size="sm" onClick={onReturn}><Undo2 />Return</Button>
               <Button size="sm" variant="ghost" className="text-bad hover:text-bad" onClick={onReject}><X />Reject</Button>
@@ -238,11 +240,13 @@ function QuickApprove({ item, onClose }: { item: QueueItem | null; onClose: () =
     onSuccess: (d) => { if (d.repriced) setRepriced(d.message); else onClose(); },
   });
   return (
-    <Dialog open={!!item} onOpenChange={(v) => !v && onClose()} title={o ? `Approve ${o.orderNo}` : "Approve"} description={o ? `${o.customerName} · ${money(o.total)} · ${truckCount(o.trucks)}` : undefined}
-      footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" loading={approve.isPending} onClick={() => approve.mutate(undefined)}><CheckCheck />{repriced ? "Approve at the new price" : "Approve"}</Button></>}>
+    <Dialog open={!!item} onOpenChange={(v) => !v && onClose()} title={o ? `${item?.amendment ? "Approve the changed" : "Approve"} ${o.orderNo}` : "Approve"} description={o ? `${o.customerName} · ${money(o.total)} · ${truckCount(o.trucks)}` : undefined}
+      footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" loading={approve.isPending} onClick={() => approve.mutate(undefined)}><CheckCheck />{repriced ? "Approve at the new price" : item?.amendment ? "Approve with these changes" : "Approve"}</Button></>}>
       {o && item ? (
         <div className="grid gap-4">
           {repriced ? <p className="rounded-lg bg-warn-soft px-3 py-2 text-[13px] text-warn">{repriced}</p> : null}
+          {item.amendment ? <ChangesSinceApproval amendment={item.amendment} compact title="What changed since you approved it"
+            note="Approving issues new loading slips for the order as it is now. Not happy with the changes? Return it to the distributor or reject it." /> : null}
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label={o.collection === "DELIVERY" ? "Delivery day" : "Pickup day"} hint={day !== o.requestedDate ? `They asked for ${shortDay(o.requestedDate)}` : "As asked"}>
               <Input type="date" value={day} min={today()} onChange={(e) => setDay(e.target.value)} />

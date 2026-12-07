@@ -1,9 +1,9 @@
 "use client";
 
-import { Badge, cn } from "@pms/ui";
-import { Check as CheckIcon, CircleAlert, OctagonX } from "lucide-react";
+import { Badge, cn, relative } from "@pms/ui";
+import { ArrowRight, Check as CheckIcon, CircleAlert, OctagonX, PencilLine } from "lucide-react";
 import * as React from "react";
-import { type Check, CHECK_LABEL, type OrderStatus, SLIP_META, type SlipStatus, STATUS_META, STEPS, stepOf } from "@/lib/sales";
+import { type Amendment, type Check, CHECK_LABEL, type OrderStatus, SLIP_META, type SlipStatus, STATUS_META, STEPS, stepOf } from "@/lib/sales";
 
 export function OrderBadge({ status, portal = false, className, review }: { status: OrderStatus; portal?: boolean; className?: string; review?: string | null }) {
   // A retailer's order the distributor hasn't approved yet is a draft to everyone else; say where it is.
@@ -65,6 +65,39 @@ export function Checks({ checks, compact = false }: { checks: Check[]; compact?:
         </li>
       ))}
     </ul>
+  );
+}
+
+/**
+ * An approved order changed afterwards: who changed it and when, and each change against what the sales manager approved,
+ * the approved value struck through beside the new one.
+ */
+export function ChangesSinceApproval({ amendment: a, title = "Changed after approval", note, compact = false, className }: {
+  amendment: Amendment; title?: string; note?: React.ReactNode; compact?: boolean; className?: string;
+}) {
+  return (
+    <section aria-label={title} className={cn("rounded-xl border border-warn/35 bg-warn-soft/60", compact ? "p-3" : "p-4", className)}>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="grid size-6 shrink-0 place-items-center rounded-full bg-warn/15 text-warn [&_svg]:size-3.5"><PencilLine /></span>
+        <p className={cn("font-semibold text-ink", compact ? "text-[12.5px]" : "text-[13.5px]")}>{title}</p>
+        {a.by || a.at ? <p className="text-[12px] text-muted">{[a.by, a.at ? relative(a.at) : null].filter(Boolean).join(" · ")}</p> : null}
+      </div>
+      {note ? <p className={cn("mt-1.5 text-muted", compact ? "text-[12px]" : "text-[12.5px]")}>{note}</p> : null}
+      {a.changes.length ? (
+        <ul className={cn("mt-2.5 grid", compact ? "gap-1" : "gap-1.5")}>
+          {a.changes.map((c) => (
+            <li key={c.what} className={cn("grid items-baseline gap-x-3 gap-y-0.5 sm:grid-cols-[minmax(0,180px)_minmax(0,1fr)]", compact ? "text-[12.5px]" : "text-[13px]")}>
+              <span className="truncate font-medium text-fg">{c.what}</span>
+              <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
+                <span className="text-faint line-through decoration-faint/60" aria-label={`was ${c.before}`}>{c.before}</span>
+                <ArrowRight className="size-3 shrink-0 self-center text-warn" aria-hidden />
+                <span className="font-semibold text-ink" aria-label={`now ${c.after}`}>{c.after}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="mt-2 text-[12.5px] text-muted">Saved again with nothing changed.</p>}
+    </section>
   );
 }
 

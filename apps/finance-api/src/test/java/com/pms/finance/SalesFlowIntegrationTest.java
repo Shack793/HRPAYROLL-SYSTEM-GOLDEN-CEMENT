@@ -15,6 +15,7 @@ import com.pms.finance.platform.security.Roles;
 import com.pms.finance.pricing.internal.PricingService;
 import com.pms.finance.receivables.ReceivablesApi;
 import com.pms.finance.sales.internal.LoadingService;
+import com.pms.finance.sales.internal.OrderChanges;
 import com.pms.finance.sales.internal.OrderReads;
 import com.pms.finance.sales.internal.OrderService;
 import com.pms.finance.sales.internal.Sales;
@@ -934,6 +935,49 @@ class SalesFlowIntegrationTest {
         assertThat(loading.forOrder(order.id())).hasSize(3).filteredOn(s->"ISSUED".equals(s.status())).hasSize(2);
         assertThat(loading.forOrder(order.id())).extracting(Sales.SlipView::truckSeq).doesNotHaveDuplicates();
     }
+
+    @Test void anApprovedOrderChangedAfterwardsShowsTheManagerWhatChangedAgainstWhatTheyApprovedUntilTheyDecide(){
+        CustomerView c=distributor("ACCOUNT");CurrentUser portal=portalUser(c);
+        var order=as(portal,()->orders.create(order(c,600,true)));
+        assertThat(as(MANAGER,()->orders.approve(order.id(),null)).order().status()).isEqualTo("CONFIRMED");
+        assertThat(as(MANAGER,()->reads.detail(order.id())).amendment()).isNull();
+
+        // The distributor doubles it and moves the day: back in the manager's queue, marked, with each change against the approval.
+        var in=order(c,1200,true);
+        var later=new Sales.OrderInput(in.customerId(),in.lines(),in.collection(),in.siteId(),tomorrow.plusDays(1),in.paymentMethod(),"Two more trucks",in.submit());
+        var changed=as(portal,()->orders.update(order.id(),later));
+        assertThat(changed.status()).isEqualTo("SUBMITTED");
+        assertThat(changed.scheduledDate()).as("the manager chooses the day again").isNull();
+        var item=as(MANAGER,()->reads.queue()).stream().filter(q->q.order().id().equals(order.id())).findFirst().orElseThrow();
+        assertThat(item.clear()).as("decided on its own, never in a batch").isFalse();
+        assertThat(item.amendment()).isNotNull();
+        assertThat(item.amendment().by()).isNotBlank();
+        assertThat(item.amendment().at()).isNotNull();
+        assertThat(item.amendment().changes()).extracting(c2->c2.what()+": "+c2.before()+" → "+c2.after()).contains(
+                "Test cement 42.5R, 50 kg: 600 bags → 1,200 bags", "Pickup day: "+day(tomorrow)+" → "+day(tomorrow.plusDays(1)), "Note: None → Two more trucks");
+        assertThat(item.amendment().changes()).extracting(OrderChanges.Change::what).contains("Total");
+        assertThat(as(portal,()->reads.detail(order.id())).events()).extracting(Sales.EventView::note)
+                .anyMatch(n->n!=null&&n.startsWith("Changed after approval, so it needs approving again. Test cement 42.5R, 50 kg: 600 bags → 1,200 bags"));
+
+        // Changed again before the manager looks: still against what they approved, not the last change.
+        as(portal,()->orders.update(order.id(),new Sales.OrderInput(in.customerId(),List.of(new Sales.LineInput("CEM-SALES-50",BigDecimal.valueOf(900))),
+                in.collection(),in.siteId(),tomorrow,in.paymentMethod(),null,in.submit())));
+        assertThat(as(MANAGER,()->reads.detail(order.id())).amendment().changes()).extracting(c2->c2.what()+": "+c2.before()+" → "+c2.after())
+                .contains("Test cement 42.5R, 50 kg: 600 bags → 900 bags").noneMatch(s->s.startsWith("Pickup day")||s.startsWith("Note"));
+
+        // Approved again: the changes are dealt with, and the next change starts from this approval.
+        as(MANAGER,()->orders.approve(order.id(),null));
+        assertThat(as(MANAGER,()->reads.detail(order.id())).amendment()).isNull();
+        assertThat(as(MANAGER,()->reads.queue())).noneMatch(q->q.order().id().equals(order.id()));
+        as(portal,()->orders.update(order.id(),order(c,600,true)));
+        assertThat(as(MANAGER,()->reads.detail(order.id())).amendment().changes()).extracting(c2->c2.what()+": "+c2.before()+" → "+c2.after())
+                .contains("Test cement 42.5R, 50 kg: 900 bags → 600 bags");
+
+        // Rejected: nothing is left waiting.
+        as(MANAGER,()->orders.reject(order.id(),"Plant is full that week"));
+        assertThat(jdbc.sql("SELECT approved_snapshot IS NULL FROM sales.orders WHERE id=:id").param("id",order.id()).query(Boolean.class).single()).isTrue();
+    }
+    private static String day(LocalDate d){return d.format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM yyyy",java.util.Locale.UK));}
 
     private UUID savedTruck(CurrentUser portal,UUID customer,String registration,String kind,String capacity){
         return (UUID)as(portal,()->distributors.saveTruck(customer,null,new com.pms.finance.sales.internal.DistributorService.TruckInput(registration,kind,new BigDecimal(capacity),"Driver "+registration,"+233244000111"))).get("id");

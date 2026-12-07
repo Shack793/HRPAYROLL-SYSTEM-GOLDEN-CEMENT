@@ -96,12 +96,14 @@ public class OrderService {
     private final com.pms.finance.receivables.ReceivablesApi receipts;
     private final StockPosition stock;
     private final DistributorStock distributorStock;
+    private final OrderChanges changes;
 
     public OrderService(JdbcClient jdbc, SalesAccess access, CustomersApi customers, PricingApi pricing, CreditControlApi credit,
                         NumberSeries numbers, AuditService audit, SettingsService settings, FinanceClock clock,
                         ApplicationEventPublisher events, SalesNotices notices, Json json, org.springframework.beans.factory.ObjectProvider<SalesDocuments> documents, com.pms.finance.receivables.ReceivablesApi receipts,OrderTruckPlans truckPlans,
-                        StockPosition stock, DistributorStock distributorStock) {
+                        StockPosition stock, DistributorStock distributorStock, OrderChanges changes) {
         this.jdbc = jdbc;
+        this.changes = changes;
         this.access = access;
         this.customers = customers;
         this.pricing = pricing;
@@ -222,9 +224,15 @@ public class OrderService {
         CustomerView c = customers.get(o.customerId());
         Priced p = price(c, in, false);
         boolean afterApproval = Set.of("CONFIRMED", "CREDIT_HOLD").contains(o.status());
+        // The order as the sales manager approved it, to show them what changed when it comes back to them.
+        Map<String, Object> approved = afterApproval ? changes.snapshot(id) : null;
         if (afterApproval || o.reservationId()!=null) {
             releaseCredit(o, "Order changed after approval");
             cancelSlips(id);
+        }
+        if (afterApproval) {
+            // The day and loading point were the manager's, for the order they approved: they choose again for this one.
+            jdbc.sql("UPDATE sales.orders SET scheduled_date = NULL, loading_point = NULL WHERE id = :id").param("id", id).update();
         }
         jdbc.sql("""
                 UPDATE sales.orders SET collection = :col, site_id = :site, requested_date = :req, payment_method = :pay,
@@ -238,8 +246,14 @@ public class OrderService {
         jdbc.sql("DELETE FROM sales.order_lines WHERE order_id = :id").param("id", id).update();
         writeLines(id, p);
         truckPlans.save(id,o.customerId(),plannedFor(in),p.lines());
-        event(id, "CHANGED", o.status(), o.status(), afterApproval ? "Changed after approval: needs approving again" : null,
-                Map.of("total", p.total(), "before", o.total()));
+        changes.remember(id, approved, access.user().label());
+        List<OrderChanges.Change> changed = changes.of(id).map(OrderChanges.Amendment::changes).orElse(null);
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("total", p.total());
+        data.put("before", o.total());
+        if (changed != null) data.put("changes", changed);
+        event(id, "CHANGED", o.status(), o.status(), afterApproval ? "Changed after approval, so it needs approving again. " + OrderChanges.summary(changed)
+                : changed != null ? "Changed again since it was approved. " + OrderChanges.summary(changed) : null, data);
         audit.record("order.changed", "order", id, Map.of("total", o.total(), "status", o.status()), Map.of("total", p.total()));
         if (afterApproval || "SUBMITTED".equals(o.status())) {
             // Back in the queue with the new details (and new prices).
@@ -813,6 +827,8 @@ public class OrderService {
             throw new ConflictException("Someone else changed this order at the same time. Open it again.");
         }
         event(o.id(), kind, o.status(), to, note, data);
+        // Approved again, rejected or cancelled: the changes since the last approval have been dealt with.
+        if (Set.of("APPROVED", "REJECTED", "CANCELLED").contains(to)) changes.forget(o.id());
         OrderView after = get(o.id());
         if (!o.status().equals(to)) {
             events.publishEvent(new SalesEvents.OrderStatusChanged(Ids.newId(), o.id(), o.orderNo(), o.customerId(), o.customerName(),

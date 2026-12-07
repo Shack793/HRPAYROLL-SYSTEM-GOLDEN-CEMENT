@@ -17,8 +17,10 @@ import org.springframework.stereotype.Component;
 
 /**
  * Finished cement as sales sees it, read from the warehouse's stock records (nothing here moves stock):
- * what is in the store, what approved orders still have to collect ("promised"), what is free for new
- * orders, and what is waiting for approval. Bags for bagged cement, tonnes for bulk.
+ * what is in the store, what approved orders still have to collect ("promised"), what orders waiting for
+ * approval need ("waiting"), and what is free for new orders. An order takes its cement out of the free
+ * stock the moment it is placed; the store itself goes down only as trucks leave. Bags for bagged
+ * cement, tonnes for bulk.
  */
 @Component
 public class StockPosition {
@@ -42,8 +44,9 @@ public class StockPosition {
     }
 
     /**
-     * By product, leaving one order out of what is promised and waiting (the order being decided). An
-     * order counts what it hasn't collected yet: what it ordered less what its trucks have taken.
+     * By product. For the order being decided ({@code except}) the figures leave it out, and count only the
+     * waiting orders sent before it: first come, first served. An order counts what it hasn't collected yet:
+     * what it ordered less what its trucks have taken.
      */
     Map<String, Line> bySku(UUID except) {
         Map<String, Line> out = new LinkedHashMap<>();
@@ -54,6 +57,9 @@ public class StockPosition {
                   JOIN sales.order_lines l ON l.order_id = o.id AND l.kind = 'PRODUCT'
                   JOIN inventory.items i ON i.sku = l.sku
                   WHERE o.status IN ('SUBMITTED', :promised) AND (CAST(:except AS uuid) IS NULL OR o.id <> :except)
+                    -- for the order being decided, only the waiting orders ahead of it in the queue
+                    AND (CAST(:except AS uuid) IS NULL OR o.status <> 'SUBMITTED' OR o.submitted_at <
+                         coalesce((SELECT e.submitted_at FROM sales.orders e WHERE e.id = :except), 'infinity'))
                   GROUP BY o.id, o.status, l.sku
                 ), taken AS (
                   SELECT s.order_id, s.sku,
@@ -73,11 +79,12 @@ public class StockPosition {
                 """).param("promised", PROMISED).param("except", except).query().listOfRows().forEach(r -> {
             BigDecimal inStore = (BigDecimal) r.get("in_store");
             BigDecimal promised = (BigDecimal) r.get("promised");
-            BigDecimal free = inStore.subtract(promised);
+            BigDecimal waiting = (BigDecimal) r.get("waiting");
+            BigDecimal free = inStore.subtract(promised).subtract(waiting);
             BigDecimal reorder = (BigDecimal) r.get("reorder_level");
             String level = free.signum() <= 0 ? "OUT" : reorder != null && free.compareTo(reorder) < 0 ? "LOW" : "OK";
             out.put((String) r.get("sku"), new Line((String) r.get("sku"), (String) r.get("name"), (String) r.get("uom"), inStore, promised,
-                    free, (BigDecimal) r.get("waiting"), reorder, level));
+                    free, waiting, reorder, level));
         });
         return out;
     }
@@ -115,7 +122,8 @@ public class StockPosition {
             Line s = stock.get(sku);
             String who = several ? names.get(sku) + ": " : "";
             String store = " The store has " + amount(s.inStore(), s.uom()) + ", of which " + amount(s.promised(), s.uom())
-                    + " are set aside for approved orders.";
+                    + " are set aside for approved orders"
+                    + (s.waiting().signum() > 0 ? " and " + amount(s.waiting(), s.uom()) + " for orders sent before this one" : "") + ".";
             if (qty.compareTo(s.free()) <= 0) {
                 out.add(new Check("stock-" + sku, "ok", who + "Enough stock. This order needs " + amount(qty, s.uom()) + " and "
                         + amount(s.free(), s.uom()) + " are free." + store));
