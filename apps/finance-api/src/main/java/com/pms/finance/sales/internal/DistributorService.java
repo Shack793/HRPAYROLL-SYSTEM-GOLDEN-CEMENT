@@ -614,15 +614,68 @@ public class DistributorService {
         UUID id = Ids.newId();
         CurrentUser u = access.user();
         jdbc.sql("""
-                INSERT INTO sales.payment_notices (id, order_id, amount, method, reference, paid_on, slip_name, slip_type, slip_bytes, raised_by, raised_name, reference_key)
-                VALUES (:id, :o, :a, :m, :r, :p, :fn, :ft, :fb, :by, :name, :key)
-                """).param("id", id).param("o", orderId).param("a", in.amount()).param("m", method).param("r", in.reference().trim())
+                INSERT INTO sales.payment_notices (id, order_id, customer_id, amount, method, reference, paid_on, slip_name, slip_type, slip_bytes, raised_by, raised_name, reference_key)
+                VALUES (:id, :o, :c, :a, :m, :r, :p, :fn, :ft, :fb, :by, :name, :key)
+                """).param("id", id).param("o", orderId).param("c", o.customerId()).param("a", in.amount()).param("m", method).param("r", in.reference().trim())
                 .param("p", paid).param("fn", slip == null || slip.length == 0 ? null : safeName(filename))
                 .param("ft", slip == null || slip.length == 0 ? null : contentType).param("fb", slip == null || slip.length == 0 ? null : slip)
                 .param("by", u.id()).param("name", u.label()).param("key",key).update();
         orders.event(orderId, "PAYMENT_NOTICE", o.status(), o.status(), "Paid GHS " + SalesNotices.money(in.amount()) + " by "
                 + method.toLowerCase(Locale.ROOT).replace('_', ' ') + " (ref " + in.reference().trim() + ")", Map.of("amount", in.amount()));
         notices.paymentNotice(o, in.amount(), method, in.reference().trim());
+        return Map.of("id", id, "status", "NEW");
+    }
+
+    /**
+     * A wallet top-up: the distributor paid Golden Cement by bank or mobile money and tells us, with the reference and
+     * proof. The cashier checks it like any other payment; once verified, the receipt puts the money in the wallet, and
+     * orders waiting for payment are paid from it, oldest first.
+     */
+    public Map<String, Object> topUpNotice(NoticeInput in, String filename, String contentType, byte[] slip) {
+        if (!access.isPortal()) {
+            throw new BusinessRuleException("PORTAL_ONLY", "Distributors top up their wallet on the portal.");
+        }
+        access.requirePortal(SalesAccess.PAYING, "top up the wallet");
+        UUID customer = access.portalCustomer();
+        if (in.amount() == null || in.amount().signum() <= 0 || in.amount().scale() > 2 || in.amount().precision() - in.amount().scale() > 17) {
+            throw new BusinessRuleException("AMOUNT_REQUIRED", "Enter the amount you paid, with at most two decimal places.");
+        }
+        String method = Objects.toString(in.method(), "").toUpperCase(Locale.ROOT);
+        if (!Set.of("BANK_TRANSFER", "MOMO").contains(method)) {
+            throw new BusinessRuleException("BAD_METHOD", "Choose bank transfer or mobile money.");
+        }
+        if (blank(in.reference()) == null || in.reference().length() > 200) {
+            throw new BusinessRuleException("REFERENCE_REQUIRED", "Enter the bank or mobile money reference.");
+        }
+        LocalDate paid = in.paidOn() == null ? clock.today() : in.paidOn();
+        if (paid.isAfter(clock.today()) || paid.isBefore(clock.today().minusDays(30))) {
+            throw new BusinessRuleException("BAD_DATE", "Enter the day you paid (within the last 30 days).");
+        }
+        if (slip == null || slip.length == 0) throw new BusinessRuleException("PAYMENT_PROOF_REQUIRED", "Attach your payment slip or transfer confirmation.");
+        checkFile(contentType, slip);
+        String key = OrderPaymentVerification.referenceKey(method, in.reference());
+        OrderPaymentVerification.lockReference(jdbc, key);
+        var duplicate = jdbc.sql("SELECT id, order_id, customer_id, amount, paid_on, status FROM sales.payment_notices WHERE reference_key = :key AND status <> 'NOT_FOUND' ORDER BY created_at DESC LIMIT 1")
+                .param("key", key).query(new org.springframework.jdbc.core.ColumnMapRowMapper()).optional();
+        if (duplicate.isPresent()) {
+            var existing = duplicate.get();
+            if (existing.get("order_id") != null || !customer.equals(existing.get("customer_id")) || in.amount().compareTo((BigDecimal) existing.get("amount")) != 0
+                    || !paid.equals(((java.sql.Date) existing.get("paid_on")).toLocalDate())) {
+                throw new BusinessRuleException("PAYMENT_REFERENCE_IN_USE", "This payment reference is already reported. Check your wallet instead of sending it again.");
+            }
+            return Map.of("id", existing.get("id"), "status", existing.get("status"));
+        }
+        UUID id = Ids.newId();
+        CurrentUser u = access.user();
+        jdbc.sql("""
+                INSERT INTO sales.payment_notices (id, order_id, customer_id, amount, method, reference, paid_on, slip_name, slip_type, slip_bytes, raised_by, raised_name, reference_key)
+                VALUES (:id, NULL, :c, :a, :m, :r, :p, :fn, :ft, :fb, :by, :name, :key)
+                """).param("id", id).param("c", customer).param("a", in.amount()).param("m", method).param("r", in.reference().trim())
+                .param("p", paid).param("fn", safeName(filename)).param("ft", contentType).param("fb", slip)
+                .param("by", u.id()).param("name", u.label()).param("key", key).update();
+        audit.record("sales.wallet_top_up_reported", "payment_notice", id, null,
+                Map.of("amount", in.amount(), "method", method, "reference", in.reference().trim()));
+        notices.topUpReported(customer, id, in.amount(), method, in.reference().trim());
         return Map.of("id", id, "status", "NEW");
     }
 
@@ -633,13 +686,13 @@ public class DistributorService {
             throw new BusinessRuleException("FORBIDDEN", "Your role does not allow this.");
         }
         return jdbc.sql("""
-                SELECT n.id, n.order_id, o.order_no, c.id AS customer_id, c.name AS customer_name, c.code AS customer_code, n.amount,
+                SELECT n.id, n.order_id, o.order_no, n.order_id IS NULL AS top_up, c.id AS customer_id, c.name AS customer_name, c.code AS customer_code, n.amount,
                        n.method, n.reference, n.paid_on, CASE WHEN r.status='REVERSED' THEN 'REVERSED' ELSE n.status END AS status, n.raised_name, n.slip_bytes IS NOT NULL AS has_slip, n.created_at,
                        n.receipt_id,n.verified_amount,n.checked_name,n.checked_at,n.check_note,r.receipt_no
-                FROM sales.payment_notices n JOIN sales.orders o ON o.id = n.order_id JOIN customers.customers c ON c.id = o.customer_id
+                FROM sales.payment_notices n LEFT JOIN sales.orders o ON o.id = n.order_id JOIN customers.customers c ON c.id = n.customer_id
                 LEFT JOIN receivables.receipts r ON r.id=n.receipt_id
                 WHERE (CAST(:s AS text) IS NULL OR (CASE WHEN r.status='REVERSED' THEN 'REVERSED' ELSE n.status END) = :s)
-                  AND (NOT :mine OR EXISTS (SELECT 1 FROM sales.assignments a WHERE a.customer_id=o.customer_id AND a.officer_id=:me)) ORDER BY n.created_at DESC, n.id DESC LIMIT 300
+                  AND (NOT :mine OR EXISTS (SELECT 1 FROM sales.assignments a WHERE a.customer_id=n.customer_id AND a.officer_id=:me)) ORDER BY n.created_at DESC, n.id DESC LIMIT 300
                 """).param("s", blank(status) == null || "ALL".equalsIgnoreCase(status) ? null : status.toUpperCase(Locale.ROOT)).param("mine",!access.user().has(Permission.RECEIPTS_RECORD)&&!access.canDecide()).param("me",access.user().id())
                 .query().listOfRows();
     }
@@ -648,15 +701,14 @@ public class DistributorService {
 
     @Transactional(readOnly = true)
     public NamedFile noticeSlip(UUID id) {
-        Map<String, Object> r = jdbc.sql("SELECT order_id FROM sales.payment_notices WHERE id = :id").param("id", id).query().listOfRows()
-                .stream().findFirst().orElseThrow(() -> NotFoundException.of("Payment notice", id));
-        OrderView o = orders.get((UUID) r.get("order_id"));
+        UUID customer = jdbc.sql("SELECT customer_id FROM sales.payment_notices WHERE id = :id").param("id", id).query(UUID.class).optional()
+                .orElseThrow(() -> NotFoundException.of("Payment notice", id));
         if (access.isPortal()) {
-            if (!o.customerId().equals(access.portalCustomer()) || access.isRetailer()) {
+            if (!customer.equals(access.portalCustomer()) || access.isRetailer()) {
                 throw NotFoundException.of("Payment notice", id);
             }
         } else if (!access.user().has(Permission.RECEIPTS_RECORD)) {
-            access.requireCustomer(o.customerId());
+            access.requireCustomer(customer);
         }
         return jdbc.sql("SELECT slip_name, slip_type, slip_bytes FROM sales.payment_notices WHERE id = :id AND slip_bytes IS NOT NULL")
                 .param("id", id).query((rs, i) -> new NamedFile(rs.getString(1), rs.getString(2), rs.getBytes(3))).optional()

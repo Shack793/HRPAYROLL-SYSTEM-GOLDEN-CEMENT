@@ -93,8 +93,8 @@ public class DistributorTeam {
                 """).param("c", c).param("u", userId).query().listOfRows());
         out.put("notices", jdbc.sql("""
                 SELECT n.id, o.id AS order_id, o.order_no, n.amount, n.status, n.method, n.created_at
-                FROM sales.payment_notices n JOIN sales.orders o ON o.id = n.order_id
-                WHERE o.customer_id = :c AND n.raised_by = :u ORDER BY n.created_at DESC LIMIT 6
+                FROM sales.payment_notices n LEFT JOIN sales.orders o ON o.id = n.order_id
+                WHERE n.customer_id = :c AND n.raised_by = :u ORDER BY n.created_at DESC LIMIT 6
                 """).param("c", c).param("u", userId).query().listOfRows());
         out.put("history", jdbc.sql("""
                 SELECT at, actor_name, action, before_state ->> 'access' AS before_access, after_state ->> 'access' AS after_access,

@@ -224,4 +224,12 @@ export type WalletMove = {
   id: string; at: string; amount: string; balance: string | null; kind: "PAID_IN" | "SPENT" | "REVERSED" | "FREED" | "IN" | "OUT";
   title: string; detail?: string | null; reference?: string | null; method?: string | null; orderNo?: string | null; orderId?: string | null; invoiceId?: string | null;
 };
-export type Wallet = WalletSummary & { holds: WalletHold[]; waiting: WalletWaiting[]; history: WalletMove[] };
+/** Money a distributor sent to top up the wallet: being checked (NEW), in the wallet (CONFIRMED), not found, or reversed. */
+export type WalletTopUp = {
+  id: string; amount: string; method: string; reference: string; paidOn: string | null; createdAt: string; raisedName: string | null;
+  checkNote: string | null; checkedAt: string | null; verifiedAmount: string | null; receiptNo: string | null;
+  status: "NEW" | "CONFIRMED" | "NOT_FOUND" | "REVERSED"; hasSlip: boolean;
+};
+/** Where distributors pay Golden Cement, as finance set it in Settings; blank when not set. */
+export type WalletPayTo = { bank: string; momo: string };
+export type Wallet = WalletSummary & { holds: WalletHold[]; waiting: WalletWaiting[]; history: WalletMove[]; topUps: WalletTopUp[]; payTo?: WalletPayTo | null };

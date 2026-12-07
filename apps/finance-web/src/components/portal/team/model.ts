@@ -24,7 +24,7 @@ export type Team = {
 export type Detail = {
   person: Person;
   orders: { id: string; order_no: string; status: string; total: string; tonnes: string; handover: "COLLECT" | "DELIVER"; created_at: string }[];
-  notices: { id: string; order_id: string; order_no: string; amount: string; status: string; method: string; created_at: string }[];
+  notices: { id: string; order_id: string | null; order_no: string | null; amount: string; status: string; method: string; created_at: string }[];
   history: {
     at: string; actor_name: string | null; action: string; before_access: string | null; after_access: string | null; reason: string | null; name: string | null;
     monthly_limit: string | null; limit_unit: string | null;

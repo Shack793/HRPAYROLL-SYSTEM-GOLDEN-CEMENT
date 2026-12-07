@@ -197,6 +197,47 @@ class SalesFlowIntegrationTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void aTopUpLandsInTheWalletOnceTheCashierFindsIt() {
+        CustomerView c=distributor("PREPAID"); CurrentUser portal=portalUser(c);
+        byte[] proof="%PDF-1.4 test proof".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+        var in=new com.pms.finance.sales.internal.DistributorService.NoticeInput(new BigDecimal("25000"),"MOMO","TOPUP-"+Ids.newToken(),LocalDate.now());
+        assertRule(()->as(OFFICER,()->wallet.topUp(in,"proof.pdf","application/pdf",proof)),"PORTAL_ONLY");
+        assertRule(()->as(portal,()->wallet.topUp(in,"proof.pdf","application/pdf",new byte[0])),"PAYMENT_PROOF_REQUIRED");
+        UUID id=(UUID)as(portal,()->wallet.topUp(in,"proof.pdf","application/pdf",proof)).get("id");
+        // Sending the same top-up twice is harmless; the same reference for different money is refused.
+        assertThat(as(portal,()->wallet.topUp(in,"proof.pdf","application/pdf",proof)).get("id")).isEqualTo(id);
+        assertRule(()->as(portal,()->wallet.topUp(new com.pms.finance.sales.internal.DistributorService.NoticeInput(new BigDecimal("1"),"MOMO",in.reference(),LocalDate.now()),
+                "proof.pdf","application/pdf",proof)),"PAYMENT_REFERENCE_IN_USE");
+
+        Map<String,Object> checking=as(portal,()->wallet.wallet());
+        assertThat(receivables.depositBalance(c.id())).isEqualByComparingTo("0");
+        assertThat((BigDecimal)checking.get("checking")).isEqualByComparingTo("25000");
+        assertThat((List<Map<String,Object>>)checking.get("topUps")).singleElement().satisfies(t->assertThat(t.get("status")).isEqualTo("NEW"));
+        assertThat(as(CASHIER,()->distributors.paymentNotices("NEW")))
+                .anySatisfy(n->{assertThat(n.get("id")).isEqualTo(id);assertThat(n.get("top_up")).isEqualTo(true);assertThat(n.get("order_no")).isNull();});
+
+        // The cashier finds it: a receipt lands in the wallet, ready for the next order.
+        as(CASHIER,()->paymentVerification.decide(id,new com.pms.finance.sales.internal.OrderPaymentVerification.Decision("CONFIRMED",new BigDecimal("25000"),"MTN_MOMO",null,"Found on the MTN statement")));
+        assertThat(receivables.depositBalance(c.id())).isEqualByComparingTo("25000");
+        Map<String,Object> after=as(portal,()->wallet.wallet());
+        assertThat((BigDecimal)after.get("available")).isEqualByComparingTo("25000");
+        assertThat((BigDecimal)after.get("checking")).isEqualByComparingTo("0");
+        assertThat((List<Map<String,Object>>)after.get("topUps")).singleElement()
+                .satisfies(t->{assertThat(t.get("status")).isEqualTo("CONFIRMED");assertThat(t.get("receiptNo")).isNotNull();});
+        assertThat((List<Map<String,Object>>)after.get("history"))
+                .anySatisfy(h->{assertThat(h.get("kind")).isEqualTo("PAID_IN");assertThat(h.get("title")).isEqualTo("Wallet top-up");});
+
+        // One the cashier can't find stays out of the wallet, with the reason.
+        UUID missing=(UUID)as(portal,()->wallet.topUp(new com.pms.finance.sales.internal.DistributorService.NoticeInput(new BigDecimal("500"),"BANK_TRANSFER","GONE-"+Ids.newToken(),LocalDate.now()),
+                "proof.pdf","application/pdf",proof)).get("id");
+        as(CASHIER,()->paymentVerification.decide(missing,new com.pms.finance.sales.internal.OrderPaymentVerification.Decision("NOT_FOUND",null,null,null,"No such transfer on the statement")));
+        assertThat(receivables.depositBalance(c.id())).isEqualByComparingTo("25000");
+        assertThat((List<Map<String,Object>>)as(portal,()->wallet.wallet()).get("topUps"))
+                .anySatisfy(t->{assertThat(t.get("id")).isEqualTo(missing);assertThat(t.get("status")).isEqualTo("NOT_FOUND");assertThat(t.get("checkNote")).isEqualTo("No such transfer on the statement");});
+    }
+
+    @Test
     void expiryCancelsOnlyUncollectedTrucksAfterAPartialPickup() {
         CustomerView c=distributor("PREPAID");CurrentUser portal=portalUser(c);
         var o=as(portal,()->orders.create(order(c,1200,true)));as(MANAGER,()->orders.approve(o.id(),null));

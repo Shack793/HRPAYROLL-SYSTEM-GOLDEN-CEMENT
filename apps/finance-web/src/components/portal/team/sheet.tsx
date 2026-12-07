@@ -75,10 +75,10 @@ export function MemberSheet({ team, id, onClose }: { team: Team; id: string | nu
               <ul className="rp-list">
                 {detail.data.notices.map((n) => (
                   <li key={n.id}>
-                    <Link href={`/portal/orders/${n.order_id}`} className="rp-row">
+                    <Link href={n.order_id ? `/portal/orders/${n.order_id}` : "/portal/wallet"} className="rp-row">
                       <span className="rp-row-icon"><ReceiptText /></span>
                       <span className="min-w-0 flex-1">
-                        <span className="flex flex-wrap items-center gap-x-2 gap-y-1"><b className="font-mono text-[12.5px] font-medium text-fg">{n.order_no}</b>
+                        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">{n.order_no ? <b className="font-mono text-[12.5px] font-medium text-fg">{n.order_no}</b> : <b className="text-[12.5px] font-medium text-fg">Wallet top-up</b>}
                           <Badge tone={NOTICE[n.status]?.tone ?? "neutral"}>{NOTICE[n.status]?.label ?? n.status}</Badge></span>
                         <small>{relative(n.created_at)}</small>
                       </span>

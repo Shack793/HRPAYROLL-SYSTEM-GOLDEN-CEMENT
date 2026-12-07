@@ -1,17 +1,23 @@
 package com.pms.finance.sales.internal;
 
 import com.pms.finance.creditcontrol.CreditControlApi;
+import com.pms.finance.platform.settings.SettingKey;
+import com.pms.finance.platform.settings.SettingsService;
 import com.pms.finance.receivables.ReceivablesApi;
 import com.pms.finance.sales.internal.Sales.OrderView;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import java.io.IOException;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -19,7 +25,10 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 /**
  * The distributor's wallet: the money they have paid Golden Cement that no invoice has used yet. It is the customer's
@@ -42,13 +51,18 @@ public class DistributorWallet {
     private final ReceivablesApi receivables;
     private final CreditControlApi credit;
     private final OrderService orders;
+    private final DistributorService distributors;
+    private final SettingsService settings;
 
-    public DistributorWallet(JdbcClient jdbc, SalesAccess access, ReceivablesApi receivables, CreditControlApi credit, OrderService orders) {
+    public DistributorWallet(JdbcClient jdbc, SalesAccess access, ReceivablesApi receivables, CreditControlApi credit, OrderService orders,
+                             DistributorService distributors, SettingsService settings) {
         this.jdbc = jdbc;
         this.access = access;
         this.receivables = receivables;
         this.credit = credit;
         this.orders = orders;
+        this.distributors = distributors;
+        this.settings = settings;
     }
 
     /** The headline figures: in the wallet, held for orders, free to spend, and payments still being checked. */
@@ -64,8 +78,17 @@ public class DistributorWallet {
         Map<String, Object> out = figures(c);
         out.put("holds", holds(c));
         out.put("waiting", waiting(c, (BigDecimal) out.get("available")));
+        out.put("topUps", topUps(c));
+        // Where to pay a top-up: Golden Cement's bank account and mobile money, as finance set them in Settings.
+        out.put("payTo", Map.of("bank", settings.text(SettingKey.COMPANY_BANK_DETAILS), "momo", settings.text(SettingKey.COMPANY_MOMO_DETAILS)));
         out.put("history", history(c));
         return out;
+    }
+
+    /** Tell us about a payment made to top up the wallet: the cashier checks it, then it's in the wallet. */
+    @Transactional
+    public Map<String, Object> topUp(DistributorService.NoticeInput in, String filename, String contentType, byte[] slip) {
+        return distributors.topUpNotice(in, filename, contentType, slip);
     }
 
     @Transactional
@@ -80,8 +103,8 @@ public class DistributorWallet {
         BigDecimal held = credit.reservedDeposits(c);
         Map<String, Object> checking = jdbc.sql("""
                 SELECT coalesce(sum(n.amount), 0) AS amount, count(*) AS count
-                FROM sales.payment_notices n JOIN sales.orders o ON o.id = n.order_id
-                WHERE o.customer_id = :c AND n.status = 'NEW'
+                FROM sales.payment_notices n
+                WHERE n.customer_id = :c AND n.status = 'NEW'
                 """).param("c", c).query().singleRow();
         Map<String, Object> month = jdbc.sql("""
                 SELECT coalesce(sum(l.credit) FILTER (WHERE e.source_type = 'receipt'), 0) AS paid_in,
@@ -100,6 +123,19 @@ public class DistributorWallet {
         out.put("spentThisMonth", month.get("spent"));
         out.put("accountType", jdbc.sql("SELECT account_type FROM customers.customers WHERE id = :c").param("c", c).query(String.class).single());
         return out;
+    }
+
+    /** Top-ups the distributor told us about, newest first: being checked, in the wallet, or not found. */
+    private List<Map<String, Object>> topUps(UUID c) {
+        return jdbc.sql("""
+                SELECT n.id, n.amount, n.method, n.reference, n.paid_on, n.created_at, n.raised_name, n.check_note, n.checked_at,
+                       n.verified_amount, r.receipt_no,
+                       CASE WHEN r.status = 'REVERSED' THEN 'REVERSED' ELSE n.status END AS status,
+                       n.slip_bytes IS NOT NULL AS has_slip
+                FROM sales.payment_notices n LEFT JOIN receivables.receipts r ON r.id = n.receipt_id
+                WHERE n.customer_id = :c AND n.order_id IS NULL
+                ORDER BY n.created_at DESC LIMIT 20
+                """).param("c", c).query().listOfRows().stream().map(DistributorWallet::camel).toList();
     }
 
     /** Money set aside for approved orders that haven't been collected and billed yet. */
@@ -157,6 +193,7 @@ public class DistributorWallet {
                 SELECT x.*, rc.receipt_no, rc.method, rc.reference,
                        (SELECT string_agg(DISTINCT o.order_no, ', ') FROM sales.payment_notices n JOIN sales.orders o ON o.id = n.order_id
                          WHERE n.receipt_id = rc.id) AS paid_for,
+                       EXISTS (SELECT 1 FROM sales.payment_notices n WHERE n.receipt_id = rc.id AND n.order_id IS NULL) AS top_up,
                        inv.id AS invoice_id, inv.invoice_no, inv.order_ref,
                        (SELECT o.id FROM sales.orders o WHERE o.order_no = inv.order_ref AND o.customer_id = :c) AS order_id
                 FROM lines x
@@ -181,7 +218,7 @@ public class DistributorWallet {
             m.put("balance", r.get("balance"));
             if ("receipt".equals(type)) {
                 m.put("kind", "PAID_IN");
-                m.put("title", "Payment received");
+                m.put("title", Boolean.TRUE.equals(r.get("top_up")) ? "Wallet top-up" : "Payment received");
                 m.put("reference", r.get("receipt_no"));
                 m.put("method", r.get("method"));
                 m.put("detail", r.get("reference") == null ? null : "Ref " + r.get("reference"));
@@ -294,6 +331,16 @@ public class DistributorWallet {
         @GetMapping("/api/v1/portal/wallet/summary")
         public Map<String, Object> summary() {
             return wallet.summary();
+        }
+
+        @Operation(summary = "Tell accounts about a bank or mobile money payment made to top up the wallet, with proof")
+        @PostMapping(path = "/api/v1/portal/wallet/top-ups", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+        public Map<String, Object> topUp(@RequestParam BigDecimal amount, @RequestParam String method, @RequestParam String reference,
+                                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate paidOn,
+                                         @RequestPart(value = "file", required = false) MultipartFile file) throws IOException {
+            return wallet.topUp(new DistributorService.NoticeInput(amount, method, reference, paidOn),
+                    file == null ? null : file.getOriginalFilename(), file == null ? null : file.getContentType(),
+                    file == null ? null : file.getBytes());
         }
 
         @Operation(summary = "Pay an order waiting for payment from the wallet's free money")

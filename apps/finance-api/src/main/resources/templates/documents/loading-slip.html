@@ -27,7 +27,6 @@
   <span th:text="${automatic ? 'The gate admits this truck once the order is paid and approved.' : 'The gate admits this truck once the sales officer sends the order for loading.'}">The gate admits this truck once the order is paid and approved.</span>
 </div>
 
-<div class="clearance wait" th:if="${pickupDeadline != null}"><strong>Collect within 48 hours of full payment.</strong> Deadline: <span th:text="${#temporals.format(pickupDeadline, 'd MMM yyyy, HH:mm')}"></span> (Ghana time). Uncollected quantities expire; the unused money goes back to your wallet.</div>
 <div th:if="${pickupAt != null}" style="margin-bottom:10pt">This truck's pickup appointment: <strong th:text="${pickupAt}"></strong></div>
 <div class="gate">
   <table style="width: 100%; border-collapse: collapse;">

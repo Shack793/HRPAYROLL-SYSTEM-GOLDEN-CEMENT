@@ -324,6 +324,31 @@ class SalesNotices {
         }
     }
 
+    /* ------------------------------------------------------------ wallet top-ups */
+
+    /** A distributor says they paid in to top up their wallet: the cashiers check it. */
+    void topUpReported(UUID customerId, UUID noticeId, BigDecimal amount, String method, String reference) {
+        CustomerView c = customers.get(customerId);
+        String body = c.name() + " says they paid GHS " + money(amount) + " by " + method.toLowerCase(Locale.ROOT).replace('_', ' ')
+                + " to top up their wallet (reference " + reference + ").\n\nCheck it and verify it here: " + link("/finance/receivables/notices") + sign();
+        for (String to : emailsOf(Roles.CASHIER)) {
+            send(Message.email(to, "Wallet top-up to check: " + c.name() + ", GHS " + money(amount), body, "payment_notice", noticeId,
+                    "topup:" + noticeId + ":" + to.toLowerCase(Locale.ROOT)));
+        }
+    }
+
+    /** The cashier found (or couldn't find) a top-up: the distributor hears either way. */
+    void topUpChecked(UUID customerId, UUID noticeId, boolean found, BigDecimal amount, String receiptNo, String note) {
+        String subject = found ? "Your wallet is topped up: GHS " + money(amount) : "We couldn't find your wallet top-up";
+        String body = (found
+                ? "Accounts found your payment of GHS " + money(amount) + " (receipt " + receiptNo + "). It's in your wallet now and pays for your next order."
+                : "Accounts couldn't find your top-up payment." + (note == null || note.isBlank() ? "" : "\n\n" + note))
+                + "\n\nOpen your wallet: " + link("/portal/wallet") + sign();
+        for (String to : distributorEmails(customerId)) {
+            send(Message.email(to, subject, body, "payment_notice", noticeId, "topup-check:" + noticeId + ":" + found + ":" + to.toLowerCase(Locale.ROOT)));
+        }
+    }
+
     void paymentNotice(OrderView o, BigDecimal amount, String method, String reference) {
         String body = o.customerName() + " says they paid GHS " + money(amount) + " by " + method.toLowerCase().replace('_', ' ')
                 + " for order " + o.orderNo() + " (reference " + reference + ").\n\nFind the money and post the receipt: "

@@ -1,19 +1,21 @@
 "use client";
 
 import NumberFlow from "@number-flow/react";
-import { Button, cn, dateTime, EmptyState, money, PageHeader, relative, Skeleton, toNumber } from "@pms/ui";
+import { Button, cn, date, dateTime, EmptyState, money, PageHeader, relative, Skeleton, toNumber } from "@pms/ui";
 import {
-  ArrowDownLeft, ArrowRight, ArrowUpRight, CircleDollarSign, Clock3, HandCoins, LockKeyhole, LockKeyholeOpen, PackagePlus, ShieldCheck, Undo2, Wallet as WalletIcon,
+  ArrowDownLeft, ArrowRight, ArrowUpRight, CircleAlert, CircleDollarSign, Clock3, FileText, HandCoins, LockKeyhole, LockKeyholeOpen, PackagePlus, Plus, ShieldCheck, Undo2,
+  Wallet as WalletIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { HistoryFold } from "@/components/history-fold";
 import { PayFromWalletDialog, type WalletPayment } from "@/components/portal/wallet-pay";
+import { TopUpDialog } from "@/components/portal/wallet-top-up";
 import { OrderBadge } from "@/components/sales/bits";
-import { useApi } from "@/lib/api";
+import { url, useApi } from "@/lib/api";
 import { useRetailer } from "@/lib/me";
-import { type OrderStatus, PAYMENT_LABEL, type Wallet, type WalletHold, type WalletMove, type WalletWaiting } from "@/lib/sales";
+import { type OrderStatus, PAYMENT_LABEL, type Wallet, type WalletHold, type WalletMove, type WalletTopUp, type WalletWaiting } from "@/lib/sales";
 
 /**
  * The distributor's wallet: money they have paid Golden Cement that no invoice has used yet. It pays their next orders;
@@ -26,12 +28,12 @@ export default function PortalWallet() {
   React.useEffect(() => { if (retailer) router.replace("/portal/retailer"); }, [retailer, router]);
   const q = useApi<Wallet>(retailer ? null : "/api/v1/portal/wallet", undefined, { refetchInterval: 30_000 });
   const [pay, setPay] = React.useState<WalletPayment | null>(null);
+  const [topUp, setTopUp] = React.useState(false);
   const d = q.data;
 
   return (
     <div className="portal-lounge">
       <PageHeader eyebrow="Account" title="Wallet"
-        description="Money you've paid Golden Cement that hasn't been used for cement yet. Some may be set aside for orders you haven't collected; the rest pays for your next order."
         actions={<Button variant="primary" asChild><Link href="/portal/order"><PackagePlus />Place an order</Link></Button>} />
 
       {q.error ? (
@@ -41,22 +43,24 @@ export default function PortalWallet() {
         <div className="grid gap-5"><Skeleton className="h-[260px] rounded-[26px]" /><Skeleton className="h-40 rounded-[22px]" /></div>
       ) : (
         <>
-          <WalletHero d={d} />
+          <WalletHero d={d} onTopUp={() => setTopUp(true)} />
           {d.waiting.length ? <WaitingPanel rows={d.waiting} available={toNumber(d.available)} onPay={setPay} /> : null}
           <HeldPanel holds={d.holds} />
+          {d.topUps?.length ? <TopUps rows={d.topUps} /> : null}
           <HowItWorks />
           <WalletHistory moves={d.history} />
         </>
       )}
 
       <PayFromWalletDialog payment={pay} onClose={() => setPay(null)} />
+      <TopUpDialog open={topUp} onClose={() => setTopUp(false)} payTo={d?.payTo} />
     </div>
   );
 }
 
 /* ------------------------------------------------------------------ the money */
 
-function WalletHero({ d }: { d: Wallet }) {
+function WalletHero({ d, onTopUp }: { d: Wallet; onTopUp: () => void }) {
   const balance = Math.max(0, toNumber(d.balance));
   const setAside = Math.min(balance, toNumber(d.held));
   const ready = Math.max(0, toNumber(d.available));
@@ -64,11 +68,6 @@ function WalletHero({ d }: { d: Wallet }) {
   const orders = d.holds.length;
   const forOrders = orders === 1 ? "1 order" : `${orders} orders`;
   const readyPct = balance > 0 ? (ready / balance) * 100 : 0;
-  // One plain sentence: what the money in the wallet is doing right now.
-  const sentence = balance <= 0 ? "Your wallet is empty. When you pay more than an order needs, or don't collect all of it, the money stays here for your next order."
-    : setAside <= 0 ? "All of it is ready for your next order."
-      : ready <= 0 ? `All of it is set aside for ${forOrders} you haven't collected yet.`
-        : `${money(setAside)} is set aside for ${forOrders} you haven't collected yet. The other ${money(ready)} is ready for your next order.`;
   return (
     <section className="wallet-hero" aria-label="Your wallet">
       <div className="wallet-hero-grid">
@@ -78,7 +77,6 @@ function WalletHero({ d }: { d: Wallet }) {
             <span className="wallet-currency">GH₵</span>
             <NumberFlow value={balance} format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }} locales="en-GH" className="tabular" />
           </p>
-          <p className="wallet-lede">{sentence}</p>
           {balance > 0 ? (
             <div className="wallet-bar" role="img" aria-label={`${money(setAside)} set aside for your orders and ${money(ready)} ready for a new order`}>
               {setAside > 0 ? <span className="is-held" style={{ width: `${100 - readyPct}%` }} /> : null}
@@ -88,6 +86,10 @@ function WalletHero({ d }: { d: Wallet }) {
           {checking > 0 ? (
             <p className="wallet-checking"><Clock3 aria-hidden />{money(checking)} you told us you paid is being checked by the cashier. It's added here once they confirm it.</p>
           ) : null}
+          <div className="wallet-hero-actions">
+            <Button variant="primary" onClick={onTopUp}><Plus />Top up wallet</Button>
+            <span>By bank or mobile money</span>
+          </div>
         </div>
         <div className="wallet-parts">
           <div className="wallet-part is-held">
@@ -103,7 +105,7 @@ function WalletHero({ d }: { d: Wallet }) {
             <div className="min-w-0">
               <p className="wallet-part-label">Ready for a new order</p>
               <p className="wallet-part-amount tabular">{money(ready)}</p>
-              <p className="wallet-part-note">{ready > 0 ? "Place an order and this pays for it as soon as Golden Cement approves it." : "Pay for your next order as usual, by bank or mobile money."}</p>
+              <p className="wallet-part-note">{ready > 0 ? "Place an order and this pays for it as soon as Golden Cement approves it." : "Top up your wallet, or pay for your next order as usual by bank or mobile money."}</p>
             </div>
           </div>
         </div>
@@ -194,11 +196,58 @@ function HeldPanel({ holds }: { holds: WalletHold[] }) {
 
 const hoursLeft = (h: number) => h <= 0 ? "time's up" : h < 1 ? `${Math.max(1, Math.round(h * 60))} min left` : h < 48 ? `${Math.round(h)} h left` : `${Math.round(h / 24)} days left`;
 
+/* ------------------------------------------------------------------ top-ups */
+
+const TOP_UP_STATE: Record<WalletTopUp["status"], { label: string; tone: string; icon: React.ReactNode }> = {
+  NEW: { label: "Being checked", tone: "is-wait", icon: <Clock3 /> },
+  CONFIRMED: { label: "In your wallet", tone: "is-in", icon: <ArrowDownLeft /> },
+  NOT_FOUND: { label: "Not found", tone: "is-bad", icon: <CircleAlert /> },
+  REVERSED: { label: "Reversed", tone: "is-bad", icon: <Undo2 /> },
+};
+
+/** Top-ups the distributor reported, newest first: what the cashier made of each. */
+function TopUps({ rows }: { rows: WalletTopUp[] }) {
+  const first = rows[0];
+  const waiting = rows.filter((t) => t.status === "NEW").length;
+  return (
+    <HistoryFold title="Your top-ups" noun="top-up" count={rows.length} icon={<Plus />}
+      latest={first ? { text: `${money(first.amount)} ${TOP_UP_STATE[first.status].label.toLowerCase()}${waiting > 1 ? ` · ${waiting} being checked` : ""}`, at: first.createdAt } : null}>
+      <ul className="wallet-moves">
+        {rows.map((t) => {
+          const state = TOP_UP_STATE[t.status];
+          const found = t.status === "CONFIRMED" || t.status === "REVERSED";
+          const amount = found && t.verifiedAmount != null ? t.verifiedAmount : t.amount;
+          return (
+            <li key={t.id} className={cn("wallet-move topup-row", state.tone)}>
+              <span className="wallet-move-icon" aria-hidden>{state.icon}</span>
+              <div className="min-w-0 flex-1">
+                <p className="wallet-move-title">{PAYMENT_LABEL[t.method] ?? t.method}<span className={cn("topup-state", state.tone)}>{state.label}</span></p>
+                <p className="wallet-move-detail">
+                  Ref {t.reference}{t.paidOn ? ` · paid ${date(t.paidOn)}` : ""}{t.receiptNo ? ` · receipt ${t.receiptNo}` : ""}
+                  {t.hasSlip ? <> · <a href={url(`/api/v1/portal/payment-notices/${t.id}/slip`)} target="_blank" rel="noopener"><FileText className="wallet-inline-icon" aria-hidden />Proof</a></> : null}
+                </p>
+                {t.status === "NOT_FOUND" ? <p className="topup-why">{t.checkNote ? `The cashier: “${t.checkNote}”` : "The cashier couldn't find this payment."} Check the reference and send it again.</p> : null}
+                {t.status === "REVERSED" ? <p className="topup-why">Finance reversed this payment, so it was taken back out of your wallet.</p> : null}
+                <p className="wallet-move-when">Sent {dateTime(t.createdAt)}{t.raisedName ? ` by ${t.raisedName}` : ""}</p>
+              </div>
+              <div className="wallet-move-end">
+                <p className="wallet-move-amount tabular">{t.status === "CONFIRMED" ? "+" : ""}{money(amount)}</p>
+                {t.status === "CONFIRMED" && t.verifiedAmount != null && toNumber(t.verifiedAmount) !== toNumber(t.amount)
+                  ? <p className="wallet-move-balance tabular">You reported {money(t.amount)}</p> : null}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </HistoryFold>
+  );
+}
+
 /* ------------------------------------------------------------------ how it works */
 
 function HowItWorks() {
   const steps = [
-    { icon: <ArrowDownLeft />, title: "Money comes in", body: "Payments the cashier verifies land here. Paying more than an order needs leaves the rest here too." },
+    { icon: <ArrowDownLeft />, title: "Money comes in", body: "Top up by bank or mobile money, or pay more than an order needs. Once the cashier finds the payment, it lands here." },
     { icon: <LockKeyhole />, title: "Set aside when approved", body: "When Golden Cement approves an order, its money is set aside for it. Collect the cement within 48 hours." },
     { icon: <LockKeyholeOpen />, title: "Ready again", body: "If you don't collect in time or the order is cancelled, the money for what you didn't collect is ready for another order." },
   ];
