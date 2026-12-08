@@ -1,0 +1,155 @@
+"use client";
+
+import type { SettingView } from "@pms/api-client";
+import { Badge, Button, Card, cn, dateTime, Field, humanize, Input, NativeSelect, PageHeader, Segmented, Skeleton, StatusBadge, EmptyState, Sheet } from "@pms/ui";
+import { Check, ChevronRight, Mail, MessageSquare, RotateCcw, Send } from "lucide-react";
+import { parseAsString, useQueryState } from "nuqs";
+import * as React from "react";
+import { MiniTable, matchesQuery, SearchBox, Toolbar } from "@/components/toolbar";
+import { api, type Paged, useAction, useApi } from "@/lib/api";
+import { useCan, useMe } from "@/lib/me";
+
+type Outbox = { id: string; channel: string; recipient: string; subject: string | null; body: string; relatedType: string | null; status: string; attempts: number; lastError: string | null; createdAt: string; sentAt: string | null };
+const GROUPS: Record<string, string> = { company: "Company", billing: "Billing", sales: "Sales and orders", credit: "Credit and wallets", tax: "Tax", collections: "Collections", notifications: "Notifications", costing: "Costing", security: "Security" };
+
+export default function SettingsPage() {
+  const [tab, setTab] = useQueryState("tab", parseAsString.withDefault("settings"));
+  return (
+    <>
+      <PageHeader title="Settings" />
+      <div className="mb-5"><Segmented value={tab} onChange={setTab} options={[{ value: "settings", label: "Settings" }, { value: "outbox", label: "Messages sent" }, { value: "roles", label: "Roles" }]} /></div>
+      {tab === "settings" ? <SettingsForm /> : tab === "outbox" ? <OutboxView /> : <Roles />}
+    </>
+  );
+}
+
+function SettingsForm() {
+  const can = useCan();
+  const { data, isLoading } = useApi<SettingView[]>("/api/v1/settings");
+  const [q, setQ] = React.useState("");
+  const groups = new Map<string, SettingView[]>();
+  for (const s of (data ?? []).filter((x) => matchesQuery(q, x.label, x.description, x.key, x.group))) groups.set(s.group!, [...(groups.get(s.group!) ?? []), s]);
+  if (!can("SETTINGS_EDIT")) return null;
+  if (isLoading) return <Skeleton className="h-96" />;
+  return (
+    <>
+    <Toolbar><SearchBox value={q} onChange={setQ} placeholder="Find a setting, e.g. TIN or withholding" /></Toolbar>
+    {!groups.size ? <EmptyState title="No setting matches" /> : null}
+    <div className="grid gap-4 xl:grid-cols-2">
+      {[...groups.entries()].map(([g, items]) => (
+        <Card key={g} className="p-5">
+          <h2 className="mb-4 text-[15px] font-semibold">{GROUPS[g] ?? humanize(g)}</h2>
+          <div className="grid gap-4">{items.map((s) => <SettingRow key={s.key} s={s} />)}</div>
+        </Card>
+      ))}
+    </div>
+    </>
+  );
+}
+
+function SettingRow({ s }: { s: SettingView }) {
+  const [v, setV] = React.useState(s.value ?? "");
+  React.useEffect(() => setV(s.value ?? ""), [s.value]);
+  const dirty = v !== (s.value ?? "");
+  const m = useAction((value: string) => api(`/api/v1/settings/${s.key}`, { method: "PUT", body: { value } }), { success: `${s.label} saved`, invalidate: ["/api/v1/settings"] });
+  const control = s.type === "BOOLEAN" ? (
+    <button type="button" role="switch" aria-checked={v === "true"} onClick={() => { const n = v === "true" ? "false" : "true"; setV(n); m.mutate(n); }}
+      className={cn("relative h-6 w-11 rounded-full transition-colors disabled:opacity-50", v === "true" ? "bg-accent" : "bg-surface-3")}>
+      <span className={cn("absolute top-0.5 size-5 rounded-full bg-white shadow transition-[left]", v === "true" ? "left-[22px]" : "left-0.5")} />
+    </button>
+  ) : s.type === "CHOICE" ? (
+    <NativeSelect value={v} onChange={(e) => setV(e.target.value)}>{(s.choices ?? []).map((c) => <option key={c} value={c}>{humanize(c)}</option>)}</NativeSelect>
+  ) : (
+    <Input value={v} type={s.type === "DATE" ? "date" : "text"} inputMode={s.type === "INTEGER" || s.type === "DECIMAL" ? "decimal" : undefined}
+      onChange={(e) => setV(e.target.value)} onKeyDown={(e) => e.key === "Enter" && dirty && m.mutate(v)} className={s.type === "DECIMAL" || s.type === "INTEGER" ? "text-right tabular" : undefined} />
+  );
+  return (
+    <Field label={<span title={s.updatedBy ? `Updated by ${s.updatedBy}, ${dateTime(s.updatedAt)}` : undefined} className="flex items-center gap-2">{s.label}{s.value !== s.defaultValue && s.defaultValue ? <Badge tone="accent" dot={false}>changed</Badge> : null}</span>}>
+      <div className="flex items-center gap-2">
+        <div className="flex-1">{control}</div>
+        {s.type !== "BOOLEAN" && dirty ? <>
+          <Button size="icon-sm" variant="primary" aria-label="Save" loading={m.isPending} onClick={() => m.mutate(v)}><Check /></Button>
+          <Button size="icon-sm" variant="ghost" aria-label="Undo" onClick={() => setV(s.value ?? "")}><RotateCcw /></Button>
+        </> : null}
+      </div>
+    </Field>
+  );
+}
+
+function OutboxView() {
+  const can = useCan();
+  const [selected, setSelected] = React.useState<Outbox | null>(null);
+  const messageTrigger = React.useRef<HTMLButtonElement | null>(null);
+  const [status, setStatus] = React.useState("");
+  const [q, setQ] = React.useState("");
+  const { data } = useApi<Paged<Outbox>>("/api/v1/notifications/outbox", { status, size: 100 });
+  const message = data?.items.find(o => o.id === selected?.id) ?? selected;
+  const retry = useAction((id: string) => api(`/api/v1/notifications/outbox/${id}/retry`, { method: "POST" }), { success: "Queued again", invalidate: ["/api/v1/notifications"] });
+  return (
+    <div className="grid gap-4">
+      <div className="flex flex-wrap items-center gap-2.5"><SearchBox value={q} onChange={setQ} placeholder="Recipient or message" />
+      <Segmented value={status} onChange={setStatus} options={[{ value: "", label: "All" }, { value: "PENDING", label: "Waiting" }, { value: "SENT", label: "Sent" }, { value: "FAILED", label: "Failed" }]} /></div>
+      <p className="text-[12.5px] text-muted">Configure a gateway to send queued messages.</p>
+      <MiniTable rows={(data?.items ?? []).filter((o) => matchesQuery(q, o.recipient, o.subject, o.body, o.channel))} cols={[
+        { h: "To", c: (o) => <div><p className="font-medium">{o.recipient}</p><p className="text-[11.5px] text-faint">{o.channel}</p></div> },
+        { h: "Message", c: (o) => <button type="button" onClick={event => { messageTrigger.current = event.currentTarget; setSelected(o); }} aria-label={`Read message to ${o.recipient}`} aria-haspopup="dialog"
+          className="group flex w-full max-w-[520px] items-center gap-3 rounded-lg px-2 py-1 text-left transition-colors hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+          <span className="min-w-0 flex-1 truncate text-muted group-hover:text-ink">{o.subject ? `${o.subject}: ` : ""}{o.body}</span>
+          <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-accent transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" />
+        </button> },
+        { h: "When", c: (o) => <span className="text-muted">{dateTime(o.sentAt ?? o.createdAt)}</span> },
+        { h: "Status", c: (o) => <span title={o.lastError ?? undefined}><StatusBadge status={o.status} /></span> },
+        { h: "", c: (o) => o.status === "FAILED" && can("SETTINGS_EDIT") ? <Button size="sm" variant="ghost" loading={retry.isPending} onClick={() => retry.mutate(o.id)}><Send />Retry</Button> : null },
+      ]} />
+      <Sheet open={!!message} onOpenChange={open => { if (!open) setSelected(null); }} title="Message details" subtitle={message?.channel === "EMAIL" ? "Email" : "SMS"} className="message-sheet" onCloseAutoFocus={event => { event.preventDefault(); messageTrigger.current?.focus(); }}>
+        {message ? <div className="grid min-w-0 gap-5">
+          <Card className="min-w-0 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span className="flex size-11 items-center justify-center rounded-xl bg-accent-soft text-accent" aria-hidden="true">{message.channel === "EMAIL" ? <Mail className="size-5" /> : <MessageSquare className="size-5" />}</span>
+              <StatusBadge status={message.status} />
+            </div>
+            <p className="mt-4 text-[11px] font-semibold uppercase tracking-wider text-faint">To</p>
+            <p className="mt-1 text-[15px] font-semibold text-ink [overflow-wrap:anywhere]">{message.recipient}</p>
+            <dl className="mt-5 grid grid-cols-1 gap-4 border-t border-border pt-4 text-[13px] sm:grid-cols-2">
+              <div><dt className="text-muted">Created</dt><dd className="mt-1 font-medium text-ink">{dateTime(message.createdAt)}</dd></div>
+              <div><dt className="text-muted">Sent</dt><dd className="mt-1 font-medium text-ink">{message.sentAt ? dateTime(message.sentAt) : "Not sent yet"}</dd></div>
+              <div><dt className="text-muted">Delivery attempts</dt><dd className="mt-1 font-medium text-ink">{message.attempts}</dd></div>
+              {message.relatedType ? <div><dt className="text-muted">Related to</dt><dd className="mt-1 font-medium text-ink [overflow-wrap:anywhere]">{humanize(message.relatedType)}</dd></div> : null}
+            </dl>
+          </Card>
+          <Card className="min-w-0 p-5">
+            <h2 className="border-b border-border pb-4 text-[17px] font-semibold leading-relaxed text-ink [overflow-wrap:anywhere]">{message.subject || "Message"}</h2>
+            <div data-testid="message-body" className="pt-4 whitespace-pre-wrap text-[14px] leading-7 text-fg [overflow-wrap:anywhere]">{message.body}</div>
+          </Card>
+          {message.lastError ? <Card className="min-w-0 p-5"><h2 className="text-[13px] font-semibold text-ink">Delivery issue</h2><p className="mt-2 whitespace-pre-wrap text-[13px] leading-relaxed text-muted [overflow-wrap:anywhere]">{message.lastError}</p></Card> : null}
+          {message.status === "FAILED" && can("SETTINGS_EDIT") ? <div className="flex justify-end"><Button loading={retry.isPending} onClick={() => retry.mutate(message.id)}><Send />Retry delivery</Button></div> : null}
+        </div> : null}
+      </Sheet>
+    </div>
+  );
+}
+
+function Roles() {
+  const me = useMe();
+  const { data } = useApi<Record<string, string[]>>("/api/v1/security/roles");
+  const roles = Object.keys(data ?? {});
+  const perms = [...new Set(Object.values(data ?? {}).flat())].sort();
+  return (
+    <Card className="overflow-x-auto p-0">
+      <p className="px-5 pt-4 text-[13px] text-muted">Your roles are highlighted.</p>
+      <table className="mt-3 w-full text-[12.5px]">
+        <thead><tr className="border-y border-border bg-surface-2 text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-faint">
+          <th className="sticky left-0 bg-surface-2 px-4 py-2">Permission</th>{roles.map((r) => <th key={r} className={cn("px-2 py-2 text-center", me.roles?.includes(r) && "text-accent")}>{humanize(r)}</th>)}
+        </tr></thead>
+        <tbody>
+          {perms.map((p) => (
+            <tr key={p} className="border-b border-border">
+              <td className="sticky left-0 bg-surface px-4 py-1.5 text-fg">{humanize(p)}</td>
+              {roles.map((r) => <td key={r} className={cn("px-2 py-1.5 text-center", me.roles?.includes(r) && "bg-accent-soft/40")}>{data?.[r]?.includes(p) ? <Check className="mx-auto size-4 text-good" /> : <span className="text-border-strong">·</span>}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </Card>
+  );
+}

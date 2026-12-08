@@ -1,0 +1,233 @@
+/*
+ * Cement PMS design tokens. Golden Cement gold on warm ivory and white; one accent for anything you can act
+ * on; colour otherwise means state (paid, due soon, overdue, on hold). Light and dark are both designed.
+ * Apps import this file once:  @import "@pms/ui/styles.css";
+ */
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  /* Golden Cement gold, lightest to deepest (the same in both themes) */
+  --gold-50: #fdf9ef;
+  --gold-100: #f8eed6;
+  --gold-200: #f1dcab;
+  --gold-300: #e6c277;
+  --gold-400: #d6a646;
+  --gold-500: #c08a2c;
+  --gold-600: #a8761f;
+  --gold-700: #8f611a;
+  --gold-800: #6b4812;
+  --gold-900: #4a320c;
+  --bg: #fbf8f1;
+  --surface: #ffffff;
+  --surface-2: #fdfaf3;
+  --surface-3: #f6efe0;
+  --border: #eee4cf;
+  --border-strong: #a8977a;
+  --fg: #2b2318;
+  --ink: #1f1810;
+  --muted: #6b5d48;
+  --faint: #75664f;
+  --accent: #8f611a;
+  --accent-hover: #7a5214;
+  --accent-fg: #ffffff;
+  --accent-soft: #f8eed6;
+  --accent-ink: #7a5212;
+  /* Golden Cement emblem lettering: deeper on white */
+  --gold-1: #cfa041;
+  --gold-2: #a8761f;
+  --gold-3: #7c5310;
+  --good: #0e7a4e;
+  --good-soft: #e2f3ea;
+  --warn: #b54708;
+  --warn-soft: #fdeee0;
+  --bad: #b42318;
+  --bad-soft: #fce7e4;
+  --bad-fg: #ffffff;
+  --good-fg: #ffffff;
+  --violet: #6250d6;
+  --violet-soft: #eeebfc;
+  --chart-1: #a8761f;
+  --chart-2: #d8bf86;
+  --chart-3: #eb6834;
+  --chart-4: #6250d6;
+  --chart-5: #1f8a80;
+  --age-1: #f1bf9b;
+  --age-2: #dd7c4a;
+  --age-3: #a93b26;
+  --spark: #9c8a6a;
+  --glow: rgba(192, 138, 44, 0.18);
+  --shadow-card: 0 1px 2px rgba(61, 42, 11, 0.05), 0 10px 28px -16px rgba(61, 42, 11, 0.18);
+  --shadow-pop: 0 2px 6px rgba(61, 42, 11, 0.07), 0 24px 56px -24px rgba(61, 42, 11, 0.34);
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #12100c;
+  --surface: #1b1711;
+  --surface-2: #17130e;
+  --surface-3: #241e15;
+  --border: #2f281c;
+  --border-strong: #6f6248;
+  --fg: #efe7d6;
+  --ink: #fbf5e8;
+  --muted: #b9ac95;
+  --faint: #a99c84;
+  --accent: #e2b553;
+  --accent-hover: #efc76a;
+  --accent-fg: #1a1407;
+  --accent-soft: #2d2414;
+  --accent-ink: #f2d792;
+  /* Golden Cement emblem lettering: brighter on dark */
+  --gold-1: #f6dc93;
+  --gold-2: #e2b85a;
+  --gold-3: #c18f33;
+  --good: #41cc8f;
+  --good-soft: #0f2a1f;
+  --warn: #f0914f;
+  --warn-soft: #2e1d12;
+  --bad: #f37767;
+  --bad-soft: #301714;
+  --bad-fg: #27100c;
+  --good-fg: #092016;
+  --violet: #9085e9;
+  --violet-soft: #221d43;
+  --chart-1: #e2b553;
+  --chart-2: #8f7a52;
+  --chart-3: #d95926;
+  --chart-4: #9085e9;
+  --chart-5: #4fb8ad;
+  --age-1: #7a4630;
+  --age-2: #c2643f;
+  --age-3: #f28a68;
+  --spark: #6e6250;
+  --glow: rgba(226, 181, 83, 0.2);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px -18px rgba(0, 0, 0, 0.6);
+  --shadow-pop: 0 2px 8px rgba(0, 0, 0, 0.4), 0 28px 64px -24px rgba(0, 0, 0, 0.7);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-fg: var(--fg);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-ink: var(--accent-ink);
+  --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-bad: var(--bad);
+  --color-bad-fg: var(--bad-fg);
+  --color-good-fg: var(--good-fg);
+  --color-bad-soft: var(--bad-soft);
+  --color-violet: var(--violet);
+  --color-violet-soft: var(--violet-soft);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-gold-50: var(--gold-50);
+  --color-gold-100: var(--gold-100);
+  --color-gold-200: var(--gold-200);
+  --color-gold-300: var(--gold-300);
+  --color-gold-400: var(--gold-400);
+  --color-gold-500: var(--gold-500);
+  --color-gold-600: var(--gold-600);
+  --color-gold-700: var(--gold-700);
+  --color-gold-800: var(--gold-800);
+  --color-gold-900: var(--gold-900);
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --shadow-card: var(--shadow-card);
+  --shadow-pop: var(--shadow-pop);
+  --animate-shimmer: shimmer 1.6s linear infinite;
+  --animate-ping-soft: ping-soft 2.2s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes shimmer {
+  from { background-position: -200% 0; }
+  to { background-position: 200% 0; }
+}
+
+@keyframes ping-soft {
+  0% { transform: scale(0.6); opacity: 0.65; }
+  100% { transform: scale(2.1); opacity: 0; }
+}
+
+@keyframes glow-once {
+  0% { box-shadow: 0 0 0 0 var(--glow), var(--shadow-card); border-color: var(--accent); }
+  100% { box-shadow: 0 0 0 6px transparent, var(--shadow-card); }
+}
+
+@keyframes draw {
+  from { stroke-dashoffset: var(--len, 600); }
+  to { stroke-dashoffset: 0; }
+}
+
+@layer base {
+  * { border-color: var(--border); }
+  html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
+  body { background: var(--bg); color: var(--fg); font-family: var(--font-sans); font-feature-settings: "cv11", "ss01"; }
+  ::selection { background: var(--accent-soft); color: var(--accent-ink); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  h1, h2, h3 { color: var(--ink); text-wrap: balance; letter-spacing: -0.02em; }
+}
+
+@layer utilities {
+  .tabular { font-variant-numeric: tabular-nums; }
+  .glow-once { animation: glow-once 1.1s var(--ease-out-expo); }
+  .spotlight { position: relative; isolation: isolate; }
+  .spotlight::before {
+    content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; opacity: 0; transition: opacity 0.3s;
+    background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), var(--glow), transparent 70%);
+  }
+  @media (hover: hover) { .spotlight:hover::before { opacity: 1; } }
+  .skeleton {
+    background: linear-gradient(90deg, var(--surface-3) 0%, var(--surface-2) 40%, var(--surface-3) 80%);
+    background-size: 200% 100%; animation: var(--animate-shimmer);
+  }
+  .draw-line { stroke-dasharray: var(--len, 600); animation: draw 1.2s var(--ease-out-expo) both; }
+  .scrollbar-thin { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glow-once, .draw-line, .skeleton { animation: none !important; }
+  .spotlight::before { display: none; }
+}
+
+/* Shared finish across every finance workflow. */
+@layer base {
+  button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
+  button:not(:disabled), a { touch-action: manipulation; }
+  button:not(:disabled) { cursor: pointer; }
+  table { font-variant-numeric: tabular-nums; }
+  thead { background: var(--surface-2); }
+  tbody tr { transition: background-color 180ms ease; }
+  tbody tr:hover { background: color-mix(in srgb, var(--accent-soft) 50%, transparent); }
+}
+@layer utilities {
+  .premium-card { border-radius: 18px; box-shadow: 0 2px 4px #3d2a0b03, 0 12px 36px -24px #3d2a0b30; }
+  .premium-stat { padding: 22px; border-radius: 18px; min-width: 0; }
+  /* The figure on a stat card: 25px on a laptop, never below 20px or above 26px. */
+  .stat-value { font-size: clamp(20px, 0.9vw + 12px, 26px); }
+  .premium-page-header { padding: 6px 0 28px; }
+  .premium-page-header h1 { font-size: clamp(26px, 3vw, 34px); letter-spacing: -.045em; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}

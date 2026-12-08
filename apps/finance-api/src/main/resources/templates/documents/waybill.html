@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"><head><meta charset="UTF-8"/><title th:text="${number}">Waybill</title><style th:replace="~{documents/_parts :: styles}"></style>
+<style>
+  .copy { page-break-after: always; }
+  .copy.last { page-break-after: auto; }
+  .copy-tag { text-align: right; margin-bottom: 2pt; white-space: nowrap; }
+  .copy-tag span { border: 1px solid #a8761f; border-radius: 10pt; padding: 1.5pt 8pt; font-size: 7.5pt; font-weight: 600; letter-spacing: 1pt; text-transform: uppercase; color: #8f611a; white-space: nowrap; }
+  .receipt { margin-top: 10pt; }
+  .receipt p { margin: 6pt 0 0; }
+  .signatures { width: 100%; margin-top: 18pt; }
+  .verify { page-break-inside: avoid; }
+  .blank { color: #8792a2; }
+</style></head><body>
+<div th:each="copy, s : ${copies}" class="copy" th:classappend="${s.last} ? 'last' : ''">
+<div class="copy-tag"><span th:text="${copy + ' · ' + s.count + ' of ' + s.size}">Customer copy · 1 of 4</span></div>
+<div th:replace="~{documents/_parts :: header(${title}, ${number})}"></div>
+<table class="boxes"><tr><td><div class="box"><div class="label">Consignor / Origin</div><strong th:text="${origin}"></strong></div></td><td><div class="box"><div class="label">Consignee / Delivery destination</div><strong th:text="${consignee}"></strong><p th:text="${destination}"></p></div></td></tr></table>
+<table class="kv">
+<tr><td class="k">Weighed</td><td th:text="${#temporals.format(ticket.weighedAt, 'EEE d MMM yyyy, HH:mm') + ' GMT'}"></td></tr>
+<tr><td class="k">Truck / Trailer</td><td th:text="${ticket.vehicleReg + (ticket.trailerNo != null ? ' / ' + ticket.trailerNo : '')}"></td></tr>
+<tr><td class="k">Driver / Phone</td><td th:text="${(ticket.driverName ?: 'Not recorded') + ' / ' + (ticket.driverPhone ?: 'Not recorded')}"></td></tr>
+<tr><td class="k">Driver's licence</td><td th:if="${ticket.driverLicence != null}" class="mono" th:text="${ticket.driverLicence}"></td><td th:unless="${ticket.driverLicence != null}" class="blank">______________________________</td></tr>
+<tr th:if="${bulk or ticket.sealNos != null}"><td class="k">Seal numbers</td><td th:if="${ticket.sealNos != null}" class="mono" th:text="${ticket.sealNos}"></td><td th:unless="${ticket.sealNos != null}" class="blank">______________________________</td></tr>
+<tr><td class="k">Order / Loading slip</td><td th:text="${(ticket.orderNo ?: 'Not applicable') + ' / ' + (ticket.slipNo ?: 'Not applicable')}"></td></tr>
+<tr><td class="k">Weighbridge ticket / Invoice</td><td th:text="${ticket.ticketNo + ' / ' + (ticket.invoiceNo ?: 'Pending / not applicable')}"></td></tr>
+<tr><td class="k">Scale / Source</td><td th:text="${(ticket.scaleName ?: 'Not recorded') + ' / ' + (ticket.source == 'MANUAL' ? 'Manual entry' : 'Weighbridge software')}"></td></tr>
+</table>
+<table class="lines"><thead><tr><th>Goods</th><th>Quantity</th><th class="num">Gross kg</th><th class="num">Tare kg</th><th class="num">Net kg</th></tr></thead><tbody><tr><td th:text="${ticket.product ?: ticket.material}"></td><td th:text="${quantity}"></td><td class="num" th:text="${#numbers.formatDecimal(ticket.grossKg, 1, 'COMMA', 0, 'POINT')}"></td><td class="num" th:text="${#numbers.formatDecimal(ticket.tareKg, 1, 'COMMA', 0, 'POINT')}"></td><td class="num" th:text="${#numbers.formatDecimal(ticket.netKg, 1, 'COMMA', 0, 'POINT')}"></td></tr></tbody></table>
+<p>This waybill records the consignment and measured truck weights. It is not a tax invoice or a new gate-entry authorisation.</p>
+<div class="box receipt"><strong>Receipt of goods</strong><p>Received quantity: _______________________ Date / time: _______________________</p><p>Shortages, damage or other remarks: __________________________________________</p><p>__________________________________________________________________________</p></div>
+<table class="signatures"><tr><td>Dispatched by<br/><br/>____________________</td><td>Driver / Carrier<br/><br/>____________________</td><td>Received by / Company stamp<br/><br/>__________________________</td></tr></table>
+<table th:replace="~{documents/_parts :: verify('Scan to verify this consignment and current document status.')}"></table>
+</div>
+</body></html>

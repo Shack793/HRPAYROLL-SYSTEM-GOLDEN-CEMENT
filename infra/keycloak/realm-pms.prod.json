@@ -1,0 +1,932 @@
+{
+  "realm": "pms",
+  "enabled": true,
+  "displayName": "Golden Cement Ghana Ltd.",
+  "displayNameHtml": "<strong>Golden Cement</strong> Ghana Ltd.",
+  "loginTheme": "pms",
+  "sslRequired": "all",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": true,
+  "rememberMe": true,
+  "editUsernameAllowed": false,
+  "bruteForceProtected": true,
+  "permanentLockout": false,
+  "failureFactor": 5,
+  "waitIncrementSeconds": 60,
+  "maxFailureWaitSeconds": 900,
+  "maxDeltaTimeSeconds": 43200,
+  "quickLoginCheckMilliSeconds": 1000,
+  "minimumQuickLoginWaitSeconds": 60,
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "revokeRefreshToken": true,
+  "refreshTokenMaxReuse": 0,
+  "otpPolicyType": "totp",
+  "otpPolicyAlgorithm": "HmacSHA1",
+  "otpPolicyDigits": 6,
+  "otpPolicyPeriod": 30,
+  "otpPolicyLookAheadWindow": 1,
+  "internationalizationEnabled": false,
+  "passwordPolicy": "length(12) and maxLength(64) and upperCase(1) and lowerCase(1) and digits(1) and specialChars(1) and notUsername(undefined) and notEmail(undefined) and passwordHistory(5) and passwordBlacklist(pms-blocklist.txt)",
+  "otpPolicyCodeReusable": false,
+  "eventsEnabled": true,
+  "eventsExpiration": 7776000,
+  "eventsListeners": [
+    "jboss-logging",
+    "email"
+  ],
+  "enabledEventTypes": [
+    "LOGIN",
+    "LOGIN_ERROR",
+    "LOGOUT",
+    "LOGOUT_ERROR",
+    "CODE_TO_TOKEN_ERROR",
+    "REFRESH_TOKEN_ERROR",
+    "UPDATE_PASSWORD",
+    "UPDATE_PASSWORD_ERROR",
+    "UPDATE_CREDENTIAL",
+    "UPDATE_CREDENTIAL_ERROR",
+    "REMOVE_CREDENTIAL",
+    "REMOVE_CREDENTIAL_ERROR",
+    "UPDATE_TOTP",
+    "REMOVE_TOTP",
+    "UPDATE_PROFILE",
+    "UPDATE_EMAIL",
+    "RESET_PASSWORD",
+    "RESET_PASSWORD_ERROR",
+    "SEND_RESET_PASSWORD",
+    "SEND_RESET_PASSWORD_ERROR",
+    "EXECUTE_ACTIONS",
+    "EXECUTE_ACTIONS_ERROR",
+    "USER_DISABLED_BY_TEMPORARY_LOCKOUT",
+    "USER_DISABLED_BY_PERMANENT_LOCKOUT",
+    "CLIENT_LOGIN",
+    "CLIENT_LOGIN_ERROR",
+    "PERMISSION_TOKEN_ERROR"
+  ],
+  "adminEventsEnabled": true,
+  "adminEventsDetailsEnabled": true,
+  "smtpServer": {
+    "host": "${SMTP_HOST}",
+    "port": "${SMTP_PORT:587}",
+    "from": "${SMTP_FROM}",
+    "fromDisplayName": "Golden Cement Ghana Ltd.",
+    "replyTo": "${SMTP_REPLY_TO:}",
+    "ssl": "false",
+    "starttls": "true",
+    "auth": "true",
+    "user": "${SMTP_USER}",
+    "password": "${SMTP_PASSWORD}"
+  },
+  "webAuthnPolicyRpEntityName": "Golden Cement Ghana Ltd.",
+  "webAuthnPolicyUserVerificationRequirement": "preferred",
+  "webAuthnPolicyPasswordlessRpEntityName": "Golden Cement Ghana Ltd.",
+  "webAuthnPolicyPasswordlessUserVerificationRequirement": "required",
+  "webAuthnPolicyPasswordlessRequireResidentKey": "Yes",
+  "webAuthnPolicyPasswordlessPasskeysEnabled": true,
+  "browserFlow": "pms browser",
+  "authenticationFlows": [
+    {
+      "alias": "pms browser",
+      "description": "Cement PMS sign-in: password for level 1, a second factor for level 2 (step-up and staff MFA).",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "requirement": "ALTERNATIVE",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "authenticator": "auth-cookie",
+          "authenticatorFlow": false,
+          "autheticatorFlow": false
+        },
+        {
+          "requirement": "ALTERNATIVE",
+          "priority": 20,
+          "userSetupAllowed": false,
+          "authenticatorFlow": true,
+          "autheticatorFlow": true,
+          "flowAlias": "pms browser forms"
+        }
+      ]
+    },
+    {
+      "alias": "pms browser forms",
+      "description": "Levels of authentication, asked for in order.",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "requirement": "CONDITIONAL",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "authenticatorFlow": true,
+          "autheticatorFlow": true,
+          "flowAlias": "pms level 1"
+        },
+        {
+          "requirement": "CONDITIONAL",
+          "priority": 20,
+          "userSetupAllowed": false,
+          "authenticatorFlow": true,
+          "autheticatorFlow": true,
+          "flowAlias": "pms level 2"
+        }
+      ]
+    },
+    {
+      "alias": "pms level 1",
+      "description": "Username and password (or a passkey).",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "authenticator": "conditional-level-of-authentication",
+          "authenticatorFlow": false,
+          "autheticatorFlow": false,
+          "authenticatorConfig": "pms-loa-1"
+        },
+        {
+          "requirement": "REQUIRED",
+          "priority": 20,
+          "userSetupAllowed": false,
+          "authenticator": "auth-username-password-form",
+          "authenticatorFlow": false,
+          "autheticatorFlow": false
+        }
+      ]
+    },
+    {
+      "alias": "pms level 2",
+      "description": "A second factor: authenticator app or security key.",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "authenticator": "conditional-level-of-authentication",
+          "authenticatorFlow": false,
+          "autheticatorFlow": false,
+          "authenticatorConfig": "pms-loa-2"
+        },
+        {
+          "requirement": "REQUIRED",
+          "priority": 20,
+          "userSetupAllowed": false,
+          "authenticatorFlow": true,
+          "autheticatorFlow": true,
+          "flowAlias": "pms second factor"
+        }
+      ]
+    },
+    {
+      "alias": "pms second factor",
+      "description": "Use the second factor the person has; if they have none yet, set up an authenticator app.",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "requirement": "ALTERNATIVE",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "authenticatorFlow": true,
+          "autheticatorFlow": true,
+          "flowAlias": "pms second factor: use"
+        },
+        {
+          "requirement": "ALTERNATIVE",
+          "priority": 20,
+          "userSetupAllowed": false,
+          "authenticatorFlow": true,
+          "autheticatorFlow": true,
+          "flowAlias": "pms second factor: set up"
+        }
+      ]
+    },
+    {
+      "alias": "pms second factor: use",
+      "description": "An authenticator code or a security key, whichever the person has.",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "requirement": "ALTERNATIVE",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "authenticator": "auth-otp-form",
+          "authenticatorFlow": false,
+          "autheticatorFlow": false
+        },
+        {
+          "requirement": "ALTERNATIVE",
+          "priority": 20,
+          "userSetupAllowed": false,
+          "authenticator": "webauthn-authenticator",
+          "authenticatorFlow": false,
+          "autheticatorFlow": false
+        }
+      ]
+    },
+    {
+      "alias": "pms second factor: set up",
+      "description": "Nothing set up yet: the person adds an authenticator app now.",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "authenticator": "auth-otp-form",
+          "authenticatorFlow": false,
+          "autheticatorFlow": false
+        }
+      ]
+    }
+  ],
+  "authenticatorConfig": [
+    {
+      "alias": "pms-loa-1",
+      "config": {
+        "loa-condition-level": "1",
+        "loa-max-age": "36000"
+      }
+    },
+    {
+      "alias": "pms-loa-2",
+      "config": {
+        "loa-condition-level": "2",
+        "loa-max-age": "0"
+      }
+    }
+  ],
+  "attributes": {
+    "frontendUrl": "${KC_FRONTEND_URL:}",
+    "adminEventsExpiration": "7776000"
+  },
+  "roles": {
+    "realm": [
+      {
+        "name": "finance_officer",
+        "description": "Bills, issues invoices, records receipts, requests corrections"
+      },
+      {
+        "name": "cashier",
+        "description": "Records receipts at the cash office"
+      },
+      {
+        "name": "credit_controller",
+        "description": "Credit limits, holds, overrides, collections"
+      },
+      {
+        "name": "finance_supervisor",
+        "description": "Approves credit notes, refunds, journals; closes months"
+      },
+      {
+        "name": "finance_manager",
+        "description": "Approves above supervisor limits; price lists; reopens months"
+      },
+      {
+        "name": "auditor",
+        "description": "Reads everything including the audit trail; changes nothing"
+      },
+      {
+        "name": "executive",
+        "description": "Command centre, read only"
+      },
+      {
+        "name": "customer",
+        "description": "Former name of the distributor role: still honoured, no longer given"
+      },
+      {
+        "name": "system_admin",
+        "description": "Users, settings and integrations; cannot post money"
+      },
+      {
+        "name": "distributor",
+        "description": "Distributor: orders, pays and follows deliveries for their own account in the distributor portal"
+      },
+      {
+        "name": "retailer",
+        "description": "Retailer: orders cement through a distributor's account, added by that distributor; sees only their own orders"
+      },
+      {
+        "name": "sales_manager",
+        "description": "Sales manager: approves distributor orders, assigns distributors, sets targets"
+      },
+      {
+        "name": "sales_officer",
+        "description": "Sales officer: looks after assigned distributors and takes orders for them"
+      },
+      {
+        "name": "appointment_officer",
+        "description": "Appointment officer: keeps the fleet register and books factory trucks out for raw-material pickups and deliveries"
+      },
+      {
+        "name": "weighbridge_operator",
+        "description": "Weighbridge operator: records first and second weighings on weighbridge tickets"
+      },
+      {
+        "name": "raw_material_officer",
+        "description": "Raw material officer: receives weighed material into the warehouse, issues it to production and takes back what is unused"
+      },
+      {
+        "name": "finished_goods_officer",
+        "description": "Finished goods officer: plans production from confirmed orders, records the bags and tonnes made, keeps the bills of quantities"
+      },
+      {
+        "name": "operations_supervisor",
+        "description": "Operations supervisor: approves held tickets, corrections, stock adjustments, counts, losses and bills of quantities"
+      },
+      {
+        "name": "operations_viewer",
+        "description": "Operations viewer: reads plant operations, changes nothing"
+      },
+      {
+        "name": "weighbridge_supervisor",
+        "description": "Review site weighing exceptions and approve receipt adjustments"
+      },
+      {
+        "name": "warehouse_officer",
+        "description": "Confirm material offloads through the site API"
+      },
+      {
+        "name": "gate_officer",
+        "description": "Record checked cement gate exits through the site API"
+      },
+      {
+        "name": "hr_admin",
+        "description": "HR administrator: runs HR & Payroll (employees, payroll, leave and HR settings)"
+      },
+      {
+        "name": "hr_officer",
+        "description": "HR officer: keeps employee records, attendance and leave, and prepares payroll"
+      },
+      {
+        "name": "hr_manager",
+        "description": "HR manager: manages a team in HR & Payroll (their leave, attendance and performance)"
+      },
+      {
+        "name": "employee",
+        "description": "Employee: their own payslips, leave and attendance in HR & Payroll"
+      }
+    ],
+    "client": {
+      "finance-api": [
+        {
+          "name": "billable-events.write",
+          "description": "Post deliveries and other billable events"
+        },
+        {
+          "name": "credit-check",
+          "description": "Ask for a credit decision before loading"
+        },
+        {
+          "name": "payments.write",
+          "description": "Report confirmed payments and payouts"
+        },
+        {
+          "name": "inventory.write",
+          "description": "Report goods received and production costs"
+        },
+        {
+          "name": "products.write",
+          "description": "Sync products"
+        },
+        {
+          "name": "read",
+          "description": "Read customers, open items and documents"
+        }
+      ]
+    }
+  },
+  "clients": [
+    {
+      "clientId": "hr-web",
+      "name": "Golden Cement HR & Payroll",
+      "description": "Laravel HR application; identities must be explicitly linked to existing HR users",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${HR_WEB_CLIENT_SECRET}",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "rootUrl": "${APP_URL}",
+      "baseUrl": "/hr",
+      "redirectUris": [
+        "${APP_URL}/hr/sso/keycloak/callback"
+      ],
+      "webOrigins": [
+        "${APP_URL}"
+      ],
+      "protocol": "openid-connect",
+      "fullScopeAllowed": false,
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "${APP_URL}/##${APP_URL}##${APP_URL}/hr/*",
+        "backchannel.logout.url": "${APP_URL}/hr/sso/keycloak/backchannel-logout",
+        "backchannel.logout.session.required": "true",
+        "backchannel.logout.revoke.offline.tokens": "false"
+      },
+      "defaultClientScopes": [
+        "profile",
+        "email",
+        "roles",
+        "web-origins",
+        "acr",
+        "basic"
+      ]
+    },
+    {
+      "clientId": "finance-web",
+      "name": "Finance & Billing web app",
+      "description": "Next.js back office and BFF (holds tokens server-side)",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${FINANCE_WEB_CLIENT_SECRET}",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "rootUrl": "${APP_URL}",
+      "baseUrl": "/",
+      "redirectUris": [
+        "${APP_URL}/api/auth/callback"
+      ],
+      "webOrigins": [
+        "${APP_URL}"
+      ],
+      "frontchannelLogout": false,
+      "protocol": "openid-connect",
+      "fullScopeAllowed": false,
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "${APP_URL}/",
+        "backchannel.logout.url": "${APP_URL}/api/auth/backchannel-logout",
+        "backchannel.logout.session.required": "true",
+        "backchannel.logout.revoke.offline.tokens": "false",
+        "use.refresh.tokens": "true",
+        "client.use.lightweight.access.token.enabled": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "finance-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "finance-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "customer_id",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "customer_id",
+            "claim.name": "customer_id",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "finance-api",
+      "name": "Finance & Billing API",
+      "description": "Resource server (audience only, no sign-in flows)",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${FINANCE_API_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "protocol": "openid-connect",
+      "attributes": {},
+      "fullScopeAllowed": false
+    },
+    {
+      "clientId": "inventory-service",
+      "name": "Inventory & dispatch",
+      "description": "Service account for the Inventory & dispatch module",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${INVENTORY_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocol": "openid-connect",
+      "fullScopeAllowed": false,
+      "attributes": {
+        "access.token.lifespan": "600"
+      },
+      "protocolMappers": [
+        {
+          "name": "finance-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "finance-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "sales-service",
+      "name": "Sales & orders",
+      "description": "Service account for the Sales & orders module",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${SALES_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocol": "openid-connect",
+      "fullScopeAllowed": false,
+      "attributes": {
+        "access.token.lifespan": "600"
+      },
+      "protocolMappers": [
+        {
+          "name": "finance-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "finance-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "payments-service",
+      "name": "Payments",
+      "description": "Service account for the Payments module",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${PAYMENTS_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocol": "openid-connect",
+      "fullScopeAllowed": false,
+      "attributes": {
+        "access.token.lifespan": "600"
+      },
+      "protocolMappers": [
+        {
+          "name": "finance-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "finance-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "products-service",
+      "name": "Products",
+      "description": "Service account for the Products module",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${PRODUCTS_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocol": "openid-connect",
+      "fullScopeAllowed": false,
+      "attributes": {
+        "access.token.lifespan": "600"
+      },
+      "protocolMappers": [
+        {
+          "name": "finance-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "finance-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "finance-admin",
+      "name": "Finance staff administration",
+      "description": "Service account finance-api uses to manage staff sign-ins (Keycloak admin API, this realm only). Used only behind the STAFF_MANAGE permission.",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${FINANCE_ADMIN_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocol": "openid-connect",
+      "fullScopeAllowed": false,
+      "attributes": {
+        "access.token.lifespan": "300"
+      },
+      "defaultClientScopes": [
+        "kc-admin-api",
+        "roles",
+        "basic",
+        "profile",
+        "email",
+        "acr",
+        "web-origins"
+      ]
+    },
+    {
+      "clientId": "weighbridge-service",
+      "name": "Weighbridge integration",
+      "description": "Read loading slips and submit weighed tickets; no inventory or payment grant.",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${WEIGHBRIDGE_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocol": "openid-connect",
+      "fullScopeAllowed": false,
+      "attributes": {
+        "access.token.lifespan": "600"
+      },
+      "protocolMappers": [
+        {
+          "name": "finance-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "finance-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "service-account-inventory-service",
+      "enabled": true,
+      "serviceAccountClientId": "inventory-service",
+      "clientRoles": {
+        "finance-api": [
+          "billable-events.write",
+          "inventory.write",
+          "read"
+        ]
+      },
+      "realmRoles": [
+        "default-roles-pms"
+      ]
+    },
+    {
+      "username": "service-account-sales-service",
+      "enabled": true,
+      "serviceAccountClientId": "sales-service",
+      "clientRoles": {
+        "finance-api": [
+          "credit-check",
+          "billable-events.write",
+          "read"
+        ]
+      },
+      "realmRoles": [
+        "default-roles-pms"
+      ]
+    },
+    {
+      "username": "service-account-payments-service",
+      "enabled": true,
+      "serviceAccountClientId": "payments-service",
+      "clientRoles": {
+        "finance-api": [
+          "payments.write",
+          "read"
+        ]
+      },
+      "realmRoles": [
+        "default-roles-pms"
+      ]
+    },
+    {
+      "username": "service-account-products-service",
+      "enabled": true,
+      "serviceAccountClientId": "products-service",
+      "clientRoles": {
+        "finance-api": [
+          "products.write",
+          "read"
+        ]
+      },
+      "realmRoles": [
+        "default-roles-pms"
+      ]
+    },
+    {
+      "username": "service-account-finance-admin",
+      "enabled": true,
+      "serviceAccountClientId": "finance-admin",
+      "clientRoles": {
+        "realm-management": [
+          "view-users",
+          "query-users",
+          "manage-users",
+          "view-realm",
+          "view-events"
+        ]
+      },
+      "realmRoles": [
+        "default-roles-pms"
+      ]
+    },
+    {
+      "username": "service-account-weighbridge-service",
+      "enabled": true,
+      "serviceAccountClientId": "weighbridge-service",
+      "clientRoles": {
+        "finance-api": [
+          "billable-events.write",
+          "read"
+        ]
+      },
+      "realmRoles": [
+        "default-roles-pms"
+      ]
+    }
+  ],
+  "components": {
+    "org.keycloak.userprofile.UserProfileProvider": [
+      {
+        "providerId": "declarative-user-profile",
+        "subComponents": {},
+        "config": {
+          "kc.user.profile.config": [
+            "{\"attributes\": [{\"name\": \"username\", \"displayName\": \"${username}\", \"validations\": {\"length\": {\"min\": 3, \"max\": 255}, \"username-prohibited-characters\": {}, \"up-username-not-idn-homograph\": {}}, \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"multivalued\": false}, {\"name\": \"email\", \"displayName\": \"${email}\", \"validations\": {\"email\": {}, \"length\": {\"max\": 255}}, \"required\": {\"roles\": [\"user\"]}, \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"multivalued\": false}, {\"name\": \"firstName\", \"displayName\": \"${firstName}\", \"validations\": {\"length\": {\"max\": 255}, \"person-name-prohibited-characters\": {}}, \"required\": {\"roles\": [\"user\"]}, \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"multivalued\": false}, {\"name\": \"lastName\", \"displayName\": \"${lastName}\", \"validations\": {\"length\": {\"max\": 255}, \"person-name-prohibited-characters\": {}}, \"required\": {\"roles\": [\"user\"]}, \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"multivalued\": false}, {\"name\": \"customer_id\", \"displayName\": \"Customer account (portal users)\", \"permissions\": {\"view\": [\"admin\"], \"edit\": [\"admin\"]}, \"multivalued\": false}], \"groups\": [{\"name\": \"user-metadata\", \"displayHeader\": \"User metadata\", \"displayDescription\": \"Attributes, which refer to user metadata\"}], \"unmanagedAttributePolicy\": \"ADMIN_EDIT\"}"
+          ]
+        }
+      }
+    ]
+  },
+  "scopeMappings": [
+    {
+      "client": "finance-web",
+      "roles": [
+        "finance_officer",
+        "cashier",
+        "credit_controller",
+        "finance_supervisor",
+        "finance_manager",
+        "auditor",
+        "executive",
+        "customer",
+        "system_admin",
+        "distributor",
+        "retailer",
+        "sales_manager",
+        "sales_officer",
+        "appointment_officer",
+        "weighbridge_operator",
+        "raw_material_officer",
+        "finished_goods_officer",
+        "operations_supervisor",
+        "operations_viewer",
+        "hr_admin",
+        "hr_officer",
+        "hr_manager",
+        "employee",
+        "gate_officer"
+      ]
+    },
+    {
+      "client": "hr-web",
+      "roles": [
+        "finance_officer",
+        "cashier",
+        "credit_controller",
+        "finance_supervisor",
+        "finance_manager",
+        "auditor",
+        "executive",
+        "customer",
+        "system_admin",
+        "distributor",
+        "retailer",
+        "sales_manager",
+        "sales_officer",
+        "appointment_officer",
+        "weighbridge_operator",
+        "raw_material_officer",
+        "finished_goods_officer",
+        "operations_supervisor",
+        "operations_viewer",
+        "hr_admin",
+        "hr_officer",
+        "hr_manager",
+        "employee"
+      ]
+    }
+  ],
+  "clientScopeMappings": {
+    "finance-api": [
+      {
+        "client": "inventory-service",
+        "roles": [
+          "billable-events.write",
+          "inventory.write",
+          "read"
+        ]
+      },
+      {
+        "client": "sales-service",
+        "roles": [
+          "credit-check",
+          "billable-events.write",
+          "read"
+        ]
+      },
+      {
+        "client": "payments-service",
+        "roles": [
+          "payments.write",
+          "read"
+        ]
+      },
+      {
+        "client": "products-service",
+        "roles": [
+          "products.write",
+          "read"
+        ]
+      }
+    ],
+    "realm-management": [
+      {
+        "client": "finance-admin",
+        "roles": [
+          "view-users",
+          "query-users",
+          "manage-users",
+          "view-realm",
+          "view-events"
+        ]
+      }
+    ]
+  }
+}

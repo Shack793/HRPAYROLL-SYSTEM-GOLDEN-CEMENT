@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="UTF-8" />
+<title th:text="${batchNo}">Payment advice</title>
+<style th:replace="~{documents/_parts :: styles}"></style>
+</head>
+<body>
+<div th:replace="~{documents/_parts :: footer}"></div>
+<div th:replace="~{documents/_parts :: header(${title}, ${batchNo})}"></div>
+
+<table class="boxes">
+  <tr>
+    <td style="padding-right: 6pt;">
+      <div class="box">
+        <div class="label">Distributor</div>
+        <div class="strong" th:text="${customer.name}">Customer</div>
+        <div class="muted" th:text="'Account ' + ${customer.code} + (${customer.tin} != null ? ' · TIN ' + ${customer.tin} : '')">Account</div>
+      </div>
+    </td>
+    <td style="padding-left: 6pt;">
+      <div class="box">
+        <table class="kv">
+          <tr><td class="k">Date</td><td th:text="${#temporals.format(adviceDate, 'd MMMM yyyy')}">date</td></tr>
+          <tr><td class="k">Paid from</td><td>Credit on your account</td></tr>
+          <tr><td class="k">Invoices paid</td><td th:text="${#lists.size(lines)}">1</td></tr>
+          <tr><td class="k">Prepared</td><td th:text="${by}">by</td></tr>
+        </table>
+      </div>
+    </td>
+  </tr>
+</table>
+
+<p class="muted" style="margin: 0 0 8pt 0;">
+  Money you paid earlier and held as credit on your account has been used to pay the invoices below.
+  No new money has moved: this advice records which invoices that credit settled.
+</p>
+
+<table class="lines">
+  <thead>
+    <tr><th>Invoice</th><th>Invoice date</th><th>Due</th><th>From receipt</th><th class="num">Invoice total</th><th class="num">Paid now</th><th class="num">Still to pay</th></tr>
+  </thead>
+  <tbody>
+    <tr th:each="l : ${lines}">
+      <td class="mono" style="white-space: nowrap;" th:text="${l.invoice_no}">INV</td>
+      <td style="white-space: nowrap;" th:text="${l.invoice_date}">date</td>
+      <td style="white-space: nowrap;" th:text="${l.due_date}">due</td>
+      <td class="mono muted" style="white-space: nowrap;" th:text="${l.source_receipt_no != null ? l.source_receipt_no : 'Account credit'}">RCT</td>
+      <td class="num mono" th:text="${#numbers.formatDecimal(l.total, 1, 'COMMA', 2, 'POINT')}">0.00</td>
+      <td class="num mono strong" th:text="${#numbers.formatDecimal(l.amount, 1, 'COMMA', 2, 'POINT')}">0.00</td>
+      <td class="num mono" th:text="${l.balance_now.signum() > 0 ? #numbers.formatDecimal(l.balance_now, 1, 'COMMA', 2, 'POINT') : 'Paid'}">0.00</td>
+    </tr>
+  </tbody>
+</table>
+
+<table class="totals">
+  <tr class="sum"><td style="width: 55%;"></td><td>Credit applied (GHS)</td>
+      <td class="right mono" th:text="${#numbers.formatDecimal(amount, 1, 'COMMA', 2, 'POINT')}">0.00</td></tr>
+  <tr><td></td><td class="muted">Credit still on your account</td>
+      <td class="right mono" th:text="${#numbers.formatDecimal(creditLeft, 1, 'COMMA', 2, 'POINT')}">0.00</td></tr>
+</table>
+
+<div style="margin-top: 10pt;" th:if="${batch.undone_at != null}"><span class="stamp void">Withdrawn</span></div>
+<div th:replace="~{documents/_parts :: verify('Scan the code to confirm this payment advice is genuine and still stands.')}"></div>
+</body>
+</html>

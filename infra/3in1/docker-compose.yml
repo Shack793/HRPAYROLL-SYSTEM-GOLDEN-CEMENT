@@ -1,0 +1,175 @@
+# Golden Cement 3-in-1 (HR & Payroll + Finance & Billing + Plant Operations)
+# Isolated from the existing golden-cement-test stack and from SmartPort.
+# Only loopback ports are published; the host nginx site golden-cement-3in1 publishes the public names.
+#   docker compose up -d --build
+name: golden-cement-3in1
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: finance
+      POSTGRES_PASSWORD: ${DB_OWNER_PASSWORD}
+      POSTGRES_DB: finance
+      FINANCE_APP_PASSWORD: ${DB_APP_PASSWORD}
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+      - ../test-server/postgres-init.sh:/docker-entrypoint-initdb.d/10-init.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U finance -d finance"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  # Every start, as the owner: HR's own login and schema in the shared database (infra/3in1/hr/db-setup.sh).
+  hr-db-setup:
+    image: postgres:16-alpine
+    environment:
+      PGHOST: postgres
+      PGUSER: finance
+      PGPASSWORD: ${DB_OWNER_PASSWORD}
+      PGDATABASE: finance
+      HR_DB_PASSWORD: ${HR_DB_PASSWORD}
+    volumes:
+      - ./hr/db-setup.sh:/db-setup.sh:ro
+    entrypoint: ["sh", "/db-setup.sh"]
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: "no"
+
+  redis:
+    image: redis:8-alpine
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD}", "--appendonly", "yes"]
+    volumes: [redis-data:/data]
+    restart: unless-stopped
+
+  mailpit:
+    image: axllent/mailpit:latest
+    environment:
+      MP_MAX_MESSAGES: "5000"
+      MP_UI_AUTH: ${MAIL_UI_USERNAME}:${MAIL_UI_PASSWORD}
+    ports: ["127.0.0.1:${MAIL_UI_PORT:-3322}:8025"]
+    restart: unless-stopped
+
+  keycloak:
+    build: { context: ../keycloak }
+    environment:
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
+      KC_HOSTNAME: ${ID_URL}
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+    volumes:
+      - ./realm-pms.json:/opt/keycloak/data/import/realm-pms.json:ro
+    ports: ["127.0.0.1:${ID_PORT:-3321}:8080"]
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: unless-stopped
+
+  finance-api:
+    build: { context: ../../apps/finance-api }
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      FINANCE_DB_URL: jdbc:postgresql://postgres:5432/finance
+      FINANCE_DB_USER: finance_app
+      FINANCE_DB_PASSWORD: ${DB_APP_PASSWORD}
+      FINANCE_DB_OWNER: finance
+      FINANCE_DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD}
+      KEYCLOAK_ISSUER: ${ID_URL}/realms/pms
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/pms/protocol/openid-connect/certs
+      KEYCLOAK_ADMIN_URL: http://keycloak:8080
+      KEYCLOAK_ADMIN_CLIENT_SECRET: ${FINANCE_ADMIN_CLIENT_SECRET}
+      FINANCE_PUBLIC_URL: ${PORTAL_URL}
+      FINANCE_DOCUMENTS_DIR: /var/lib/finance/documents
+      MAIL_HOST: mailpit
+      MAIL_PORT: "1025"
+      MANAGEMENT_PORT: "9090"
+      FINANCE_SEED_DEMODATA: "true"
+      FINANCE_SEED_LIVETRAFFIC: "false"
+      FINANCE_SECURITY_REQUIREMFA: "false"
+      FINANCE_SECURITY_REQUIRESTEPUP: "false"
+    volumes: [documents:/var/lib/finance/documents]
+    healthcheck: { disable: true }
+    depends_on:
+      postgres: { condition: service_healthy }
+      keycloak: { condition: service_started }
+    restart: unless-stopped
+
+  finance-web:
+    build: { context: ../.., dockerfile: apps/finance-web/Dockerfile }
+    environment:
+      APP_URL: ${PORTAL_URL}
+      MODULE_CHOOSER_URL: ${PORTAL_URL}/
+      FINANCE_API_URL: http://finance-api:8080
+      OIDC_ISSUER: ${ID_URL}/realms/pms
+      OIDC_CLIENT_ID: finance-web
+      OIDC_CLIENT_SECRET: ${FINANCE_WEB_CLIENT_SECRET}
+      SESSION_SECRET: ${SESSION_SECRET}
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+      SITE_LABEL: ${SITE_LABEL:-Golden Cement 3-in-1 test}
+      STAFF_TEST_SITE: "true"
+    ports: ["127.0.0.1:${FINANCE_PORT:-3323}:3000"]
+    depends_on: [finance-api, redis]
+    restart: unless-stopped
+
+  hr:
+    build:
+      context: ../../apps/hr
+      dockerfile: Dockerfile
+    environment:
+      APP_NAME: "Golden Cement HR"
+      APP_ENV: production
+      APP_KEY: ${HR_APP_KEY}
+      APP_DEBUG: "false"
+      APP_URL: ${PORTAL_URL}
+      APP_LOG_LEVEL: error
+      LOG_CHANNEL: stderr
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_DATABASE: finance
+      DB_SCHEMA: hr
+      DB_USERNAME: hr
+      DB_PASSWORD: ${HR_DB_PASSWORD}
+      CACHE_STORE: file
+      SESSION_DRIVER: file
+      QUEUE_CONNECTION: sync
+      TRUSTED_PROXIES: "*"
+      MAIL_MAILER: smtp
+      MAIL_HOST: mailpit
+      MAIL_PORT: "1025"
+      MAIL_FROM_ADDRESS: hr@goldencement.test
+      MAIL_FROM_NAME: "Golden Cement HR"
+      KEYCLOAK_BASE_URL: ${ID_URL}
+      KEYCLOAK_REALM: pms
+      KEYCLOAK_CLIENT_ID: hr-web
+      KEYCLOAK_CLIENT_SECRET: ${HR_WEB_CLIENT_SECRET}
+      KEYCLOAK_REDIRECT_URI: ${PORTAL_URL}/hr/sso/keycloak/callback
+      KEYCLOAK_MANAGER_SUBJECT: ${KEYCLOAK_MANAGER_SUBJECT}
+      KEYCLOAK_EMPLOYEE_SUBJECT: ${KEYCLOAK_EMPLOYEE_SUBJECT}
+      FINANCE_APP_URL: /finance
+      PLANT_APP_URL: /operations
+      IS_SAAS: "false"
+      IS_DEMO: "true"
+      VITE_DEV_SERVER: "false"
+      WEBAUTHN_RP_ID: ${PORTAL_HOST}
+      SESSION_SECURE_COOKIE: "true"
+      ASSET_URL: ""
+    ports: ["127.0.0.1:${HR_PORT:-3320}:80"]
+    volumes:
+      - ./hr/bootstrap-demo-users.php:/opt/3in1/bootstrap-demo-users.php:ro
+      # Uploaded documents, photos and exports outlive rebuilds.
+      - hr-storage:/var/www/html/storage/app
+    depends_on:
+      hr-db-setup: { condition: service_completed_successfully }
+      keycloak: { condition: service_started }
+    restart: unless-stopped
+
+volumes:
+  pg-data:
+  hr-storage:
+  redis-data:
+  documents:

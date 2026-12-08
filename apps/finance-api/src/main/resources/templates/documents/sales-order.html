@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="UTF-8" />
+<title th:text="${order.orderNo}">Pro-forma invoice</title>
+<style th:replace="~{documents/_parts :: styles}"></style>
+</head>
+<body>
+<div th:replace="~{documents/_parts :: footer}"></div>
+<div th:replace="~{documents/_parts :: header(${title}, ${order.orderNo})}"></div>
+
+<table class="boxes">
+  <tr>
+    <td style="padding-right: 6pt; width: 50%;">
+      <div class="box">
+        <div class="label">Distributor</div>
+        <div class="strong" th:text="${customer.name}">Distributor</div>
+        <div class="muted">
+          <span th:text="'Account ' + ${customer.code}">Account</span>
+          <span th:if="${customer.tin != null}" th:text="' · TIN ' + ${customer.tin}"></span>
+        </div>
+        <div class="muted" th:if="${order.siteName != null}" th:text="'Deliver to ' + ${order.siteName} + ', ' + ${order.siteAddress}">site</div>
+      </div>
+    </td>
+    <td style="padding-left: 6pt;">
+      <div class="box">
+        <table class="kv">
+          <tr><td class="k" th:text="${order.collection == 'DELIVERY' ? 'Delivery' : 'Pickup'}">Pickup</td>
+              <td class="strong" th:text="${#temporals.format(day, 'EEEE d MMMM yyyy')}">date</td></tr>
+          <tr th:if="${order.loadingPoint != null}"><td class="k">Loading point</td><td th:text="${order.loadingPoint}">1</td></tr>
+          <tr><td class="k">Trucks</td><td th:text="${order.trucks} + ' · ' + ${#numbers.formatDecimal(order.tonnes, 1, 'COMMA', 3, 'POINT')} + ' t'">2</td></tr>
+          <tr><td class="k">Payment</td><td th:text="${payment}">credit</td></tr>
+          <tr th:if="${order.priceValidUntil != null}"><td class="k">Prices held until</td>
+              <td th:text="${#temporals.format(order.priceValidUntil, 'd MMMM yyyy')}">valid</td></tr>
+          <tr><td class="k">Status</td><td th:text="${status}">Submitted</td></tr>
+        </table>
+      </div>
+    </td>
+  </tr>
+</table>
+
+<table class="lines">
+  <thead>
+    <tr><th>Description</th><th class="num">Quantity</th><th>Unit</th><th class="num">Unit price</th><th class="num">Amount</th></tr>
+  </thead>
+  <tbody>
+    <tr th:each="l : ${lines}">
+      <td th:text="${l.description}">CEM II 42.5R 50 kg</td>
+      <td class="num mono" th:text="${#numbers.formatDecimal(l.quantity, 1, 'COMMA', l.uom == 'TONNE' ? 3 : 0, 'POINT')}">600</td>
+      <td th:text="${#strings.toLowerCase(l.uom)}">bag</td>
+      <td class="num mono" th:text="${#numbers.formatDecimal(l.unitPrice, 1, 'COMMA', 2, 'POINT')}">95.00</td>
+      <td class="num mono" th:text="${#numbers.formatDecimal(l.net, 1, 'COMMA', 2, 'POINT')}">57,000.00</td>
+    </tr>
+  </tbody>
+</table>
+
+<table class="lines" th:if="${!#lists.isEmpty(plannedTrucks)}">
+  <thead><tr><th>Product / load</th><th>Selected truck</th><th>Driver</th></tr></thead>
+  <tbody><tr th:each="t : ${plannedTrucks}"><td th:text="${t.sku} + ' / ' + ${t.loadIndex}"></td><td th:text="${t.vehicleReg}"></td><td th:text="${t.driverName != null ? t.driverName : 'To be assigned'}"></td></tr></tbody>
+</table>
+<div class="label" style="margin-top: 10pt;" th:if="${weighbridge != null and !#lists.isEmpty(weighbridge)}">Weighbridge</div>
+<table class="lines" th:if="${weighbridge != null and !#lists.isEmpty(weighbridge)}">
+  <thead><tr><th>Truck</th><th>Loading slip</th><th>Ticket</th><th class="num">Empty (kg)</th><th class="num">Full (kg)</th><th class="num">Cement (kg)</th></tr></thead>
+  <tbody>
+    <tr th:each="w : ${weighbridge}">
+      <td class="mono" th:text="${w.vehicleReg != null ? w.vehicleReg : ''}">GT 8812-21</td>
+      <td class="mono" th:text="${w.slipNo}">LS</td>
+      <td class="mono" th:text="${w.weighbridgeTicket != null ? w.weighbridgeTicket : ''}">WB</td>
+      <td class="num mono" th:text="${w.tareKg != null ? #numbers.formatDecimal(w.tareKg, 1, 'COMMA', 0, 'POINT') : ''}">15,020</td>
+      <td class="num mono" th:text="${w.grossKg != null ? #numbers.formatDecimal(w.grossKg, 1, 'COMMA', 0, 'POINT') : ''}">50,000</td>
+      <td class="num mono" th:text="${w.grossKg != null and w.netKg != null ? #numbers.formatDecimal(w.netKg, 1, 'COMMA', 0, 'POINT') : (w.status == 'DISPATCHED' ? 'Not weighed' : 'Loading')}">34,980</td>
+    </tr>
+  </tbody>
+</table>
+<table class="totals">
+  <tr>
+    <td style="width: 55%;" rowspan="4">
+      <div class="muted" style="margin-top: 4pt; padding-right: 12pt;" th:if="${order.notes != null}" th:text="'Notes: ' + ${order.notes}">notes</div>
+      <div class="muted" style="margin-top: 6pt; padding-right: 12pt;" th:if="${order.status == 'CANCELLED'}">
+        This order is cancelled. Do not pay against this document. Any money already received stays on your account for reconciliation; cancellation does not create a refund.
+      </div>
+      <div class="muted" style="margin-top: 6pt; padding-right: 12pt;" th:if="${!invoice and order.status != 'CANCELLED'}">
+        Pro-forma invoice while the sales manager approves this order. Please don't pay yet: once the order is approved this becomes your invoice to pay, and we'll tell you. It is not a tax invoice or a loading authorisation.
+      </div>
+      <div class="muted" style="margin-top: 6pt; padding-right: 12pt;" th:if="${invoice and order.paymentMethod == 'CREDIT' and order.status != 'CANCELLED'}">
+        Invoice for this approved order, on your account's credit terms. It is not a tax invoice: your tax invoice follows as each truck is dispatched and is due on your terms.
+      </div>
+      <div class="muted" style="margin-top: 6pt; padding-right: 12pt;" th:if="${invoice and order.paymentMethod != 'CREDIT' and order.status != 'CANCELLED'}">
+        Invoice for this approved order. Pay any outstanding balance by bank transfer, bank deposit or mobile money, quoting the order number as the reference, then tell us in the portal. Loading slips are issued once the cashier verifies the payment. It is not a tax invoice: your tax invoice follows as each truck is dispatched.
+      </div>
+    </td>
+    <td class="muted">Net</td>
+    <td class="right mono" th:text="${#numbers.formatDecimal(order.net, 1, 'COMMA', 2, 'POINT')}">0.00</td>
+  </tr>
+  <tr><td class="muted">Taxes (VAT and levies)</td>
+      <td class="right mono" th:text="${#numbers.formatDecimal(order.tax, 1, 'COMMA', 2, 'POINT')}">0.00</td></tr>
+  <tr class="sum"><td>Total (GHS)</td>
+      <td class="right mono" th:text="${#numbers.formatDecimal(order.total, 1, 'COMMA', 2, 'POINT')}">0.00</td></tr>
+</table>
+
+<div th:replace="~{documents/_parts :: verify('Scan the code to see this order and its current status.')}"></div>
+</body>
+</html>

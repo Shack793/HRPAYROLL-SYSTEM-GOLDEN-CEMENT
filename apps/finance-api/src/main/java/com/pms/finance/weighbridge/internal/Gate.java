@@ -1,0 +1,427 @@
+package com.pms.finance.weighbridge.internal;
+
+import com.pms.finance.fleet.FleetApi;
+import com.pms.finance.operations.OperationsAccess;
+import com.pms.finance.platform.FinanceClock;
+import com.pms.finance.platform.Ids;
+import com.pms.finance.platform.NumberSeries;
+import com.pms.finance.platform.audit.AuditService;
+import com.pms.finance.platform.error.BusinessRuleException;
+import com.pms.finance.platform.error.NotFoundException;
+import com.pms.finance.platform.security.CurrentUser;
+import com.pms.finance.platform.security.Permission;
+import com.pms.finance.sales.LoadingApi;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import com.pms.finance.platform.settings.SettingsService;
+import com.pms.finance.platform.settings.SettingKey;
+import java.time.OffsetDateTime;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.regex.Pattern;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * The gate: every truck in and out. A cement truck comes in on its loading slip (the same checks as the
+ * weigh-in) and goes out only once it has been weighed out and dispatched and its documents are checked.
+ * A supplier truck or any other vehicle is recorded with its purpose and can't leave while it is half
+ * weighed.
+ */
+@Service
+@Transactional
+public class Gate {
+
+    private static final Pattern REG = Pattern.compile("^[A-Za-z0-9][A-Za-z0-9 -]{1,18}[A-Za-z0-9]$");
+    private static final Set<String> PURPOSES = Set.of("SUPPLIER_DELIVERY", "OTHER");
+
+    private static final String SELECT = """
+            SELECT p.id, p.pass_no, p.purpose, p.vehicle_reg, p.slip_id, p.slip_no, p.order_no, p.party, p.driver_name, p.note, p.status,
+                   p.entered_at, p.entered_name, p.exited_at, p.exited_name, p.exit_ref,
+                   t.ticket_no, t.outcome AS ticket_status, l.status AS slip_status,
+                   false AS may_exit, NULL::text AS exit_reason, false AS document_required,
+                   round(extract(epoch FROM (coalesce(p.exited_at, now()) - p.entered_at)) / 60)::int AS minutes_on_site,
+                   t.id AS ticket_id, t.tare_kg, t.gross_kg, t.net_kg, t.tare_at, t.gross_at, t.tare_bridge, t.gross_bridge, t.tare_note,
+                   l.loading_point, l.tonnes * 1000 AS expected_kg
+            FROM weighbridge.gate_passes p
+            LEFT JOIN LATERAL (SELECT x.id, x.ticket_no, CASE WHEN (x.gross_kg IS NULL) <> (x.tare_kg IS NULL) THEN 'ONE_WEIGHT' ELSE x.outcome END AS outcome,
+                                      x.tare_kg, x.gross_kg, x.net_kg, x.tare_at, x.gross_at, x.tare_bridge, x.gross_bridge, x.tare_note
+                               FROM weighbridge.tickets x
+                               WHERE x.vehicle_key = p.vehicle_key AND x.voided_at IS NULL
+                                 AND (x.gate_pass_id = p.id OR (x.gate_pass_id IS NULL AND x.weighed_at >= p.entered_at - interval '10 minutes'
+                                 AND (p.exited_at IS NULL OR x.weighed_at <= p.exited_at)
+                                 AND (p.purpose <> 'CEMENT_DISPATCH' OR x.slip_id = p.slip_id)
+                                 AND (p.purpose <> 'SUPPLIER_DELIVERY' OR x.operation = 'RECEIPT')
+                                 AND NOT EXISTS (SELECT 1 FROM weighbridge.gate_passes old
+                                   WHERE old.vehicle_key=p.vehicle_key AND old.id<>p.id AND old.exited_at<=p.entered_at
+                                     AND x.weighed_at<=old.exited_at)))
+                               ORDER BY x.weighed_at DESC LIMIT 1) t ON true
+            LEFT JOIN sales.loading_slips l ON l.id = p.slip_id
+            """;
+
+    private final JdbcClient jdbc;
+    private final LoadingApi loading;
+    private final FleetApi fleet;
+    private final NumberSeries numbers;
+    private final AuditService audit;
+    private final FinanceClock clock;
+    private final OperationsAccess access;
+    private final SettingsService settings;
+    private final Tickets tickets;
+
+    Gate(JdbcClient jdbc, LoadingApi loading, FleetApi fleet, NumberSeries numbers, AuditService audit, FinanceClock clock, OperationsAccess access, SettingsService settings,
+         Tickets tickets) {
+        this.tickets = tickets;
+        this.jdbc = jdbc;
+        this.loading = loading;
+        this.fleet = fleet;
+        this.numbers = numbers;
+        this.audit = audit;
+        this.clock = clock;
+        this.access = access;
+        this.settings = settings;
+    }
+
+    /* ================================================================ reading */
+
+    @Transactional(readOnly = true)
+    public List<PassView> onSite() {
+        return jdbc.sql(SELECT + " WHERE p.status = 'ON_SITE' ORDER BY p.entered_at DESC, p.id DESC").query(PassView.class).list().stream().map(this::withExit).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<PassView> day(LocalDate day) {
+        LocalDate d = day != null ? day : clock.today();
+        return jdbc.sql(SELECT + " WHERE (p.entered_at >= :from AND p.entered_at < :to) OR (p.exited_at >= :from AND p.exited_at < :to) ORDER BY greatest(p.entered_at,p.exited_at) DESC,p.id DESC")
+                .param("from", d.atStartOfDay(clock.zone()).toOffsetDateTime()).param("to", d.plusDays(1).atStartOfDay(clock.zone()).toOffsetDateTime())
+                .query(PassView.class).list().stream().map(this::withExit).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public PassView get(UUID id) {
+        return withExit(raw(id));
+    }
+
+    private PassView raw(UUID id) {
+        return jdbc.sql(SELECT + " WHERE p.id = :id").param("id", id).query(PassView.class).optional()
+                .orElseThrow(() -> NotFoundException.of("Gate pass", id));
+    }
+
+    /** On scanning a loading slip: the slip, whether the truck may come in and why not, and its pass if it is already in. */
+    @Transactional(readOnly = true)
+    public Map<String, Object> check(String ref) {
+        LoadingApi.Slip slip = loading.find(ref).orElseThrow(() -> new NotFoundException("Loading slip " + ref));
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("slip", slip);
+        LoadingApi.GateCheck clearance = loading.gate(slip.slipNo());
+        Optional<PassView> pass = jdbc.sql(SELECT + " WHERE p.slip_id = :s").param("s", slip.id()).query(PassView.class).optional();
+        Optional<LateEntry> late = pass.isPresent() ? Optional.empty() : lateEntry(slip);
+        if (late.isPresent()) {
+            // Weighed in before the gate recorded it: the gate records its entry now, on its own slip.
+            clearance = new LoadingApi.GateCheck(slip, true, List.of(), clearance.cleared());
+            out.put("late", late.get());
+        } else if (!"ISSUED".equals(slip.status()) && clearance.mayEnter()) {
+            clearance = new LoadingApi.GateCheck(slip, false, List.of("This slip has already entered the weighing/loading process. Ask the weighbridge to resolve it."), clearance.cleared());
+        }
+        out.put("gate", clearance);
+        pass.ifPresent(p -> out.put("pass", withExit(p)));
+        return out;
+    }
+
+    /**
+     * The gate's slip search as the officer types or scans: part of the slip or order number, the truck, the customer or the
+     * driver, or the slip's whole QR. Each slip says whether its truck may come in now (and if not, the first reason), or the
+     * gate pass of the truck already in on it. Nothing typed: the slips released for loading.
+     */
+    @Transactional(readOnly = true)
+    public List<SlipMatch> searchSlips(String text) {
+        String q = text == null ? "" : text.strip();
+        Map<UUID, LoadingApi.Slip> found = new LinkedHashMap<>();
+        if (!q.isEmpty()) {
+            loading.find(q).ifPresent(s -> found.put(s.id(), s)); // a scanned QR or the exact number comes first
+        }
+        loading.search(q.isEmpty() ? q : LoadingApi.reference(q), 8).forEach(s -> found.putIfAbsent(s.id(), s));
+        return found.values().stream().map(slip -> {
+            PassView pass = jdbc.sql(SELECT + " WHERE p.slip_id = :s ORDER BY p.entered_at DESC LIMIT 1").param("s", slip.id())
+                    .query(PassView.class).optional().map(p -> "ON_SITE".equals(p.status()) ? withExit(p) : p).orElse(null);
+            if (pass != null || !Set.of("ISSUED", "WEIGHED_IN", "LOADED", "HELD").contains(slip.status())) {
+                return new SlipMatch(slip, false, null, null, pass);
+            }
+            LoadingApi.GateCheck gate = loading.gate(slip.slipNo());
+            if (!"ISSUED".equals(slip.status())) {
+                if (lateEntry(slip).isPresent()) {
+                    return new SlipMatch(slip, true, gate.cleared(), null, null, true);
+                }
+                return new SlipMatch(slip, false, gate.cleared(), "Already at the weighbridge: ask the weighbridge to resolve it.", null);
+            }
+            return new SlipMatch(slip, gate.mayEnter(), gate.cleared(), gate.problems().isEmpty() ? null : gate.problems().getFirst(), null);
+        }).toList();
+    }
+
+    /**
+     * One slip found by the gate's search: may its truck come in now, has sales cleared it, the first thing in the way, and its
+     * gate pass if the truck came in. {@code late}: weighed in before the gate recorded it, so its entry is recorded now.
+     */
+    public record SlipMatch(LoadingApi.Slip slip, boolean ready, Boolean cleared, String problem, PassView pass, boolean late) {
+        public SlipMatch(LoadingApi.Slip slip, boolean ready, Boolean cleared, String problem, PassView pass) {
+            this(slip, ready, cleared, problem, pass, false);
+        }
+    }
+
+    /** A truck the weighbridge weighed in that the gate has no record of: when, on which ticket and bridge. */
+    public record LateEntry(String ticketNo, OffsetDateTime weighedAt, String bridge, String note) {
+    }
+
+    private Optional<LateEntry> lateEntry(LoadingApi.Slip slip) {
+        if (!Set.of("WEIGHED_IN", "LOADED", "HELD", "DISPATCHED").contains(slip.status())) {
+            return Optional.empty();
+        }
+        return jdbc.sql("""
+                SELECT ticket_no, weighed_at, coalesce(tare_bridge, gross_bridge) AS bridge, gate_note AS note FROM weighbridge.tickets
+                WHERE slip_id = :s AND voided_at IS NULL AND gate_pass_id IS NULL AND gate_note IS NOT NULL ORDER BY weighed_at LIMIT 1
+                """).param("s", slip.id()).query(LateEntry.class).optional();
+    }
+
+    /** Trucks weighed coming in that the gate has no record of, for the gate to record late. */
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> unrecorded() {
+        return jdbc.sql("""
+                SELECT t.id, t.ticket_no, t.vehicle_reg, t.operation, t.slip_no, t.order_no, coalesce(t.customer_name, t.supplier_name) AS party,
+                       t.weighed_at, coalesce(t.tare_bridge, t.gross_bridge) AS bridge, t.gate_note, l.token AS slip_token
+                FROM weighbridge.tickets t LEFT JOIN sales.loading_slips l ON l.id = t.slip_id
+                WHERE t.gate_note IS NOT NULL AND t.gate_pass_id IS NULL AND t.voided_at IS NULL AND t.weighed_at > :since
+                  AND NOT EXISTS (SELECT 1 FROM weighbridge.gate_passes g WHERE g.vehicle_key = t.vehicle_key AND g.status = 'ON_SITE')
+                ORDER BY t.weighed_at DESC LIMIT 50
+                """).param("since", clock.now().minusHours(Tickets.OPEN_HOURS)).query().listOfRows();
+    }
+
+    /* ================================================================ in */
+
+    /** A cement truck in on its loading slip: only if sales has released it and it is the truck on the slip. */
+    public PassView admitCement(String ref) {
+        access.require(Permission.GATE_RECORD, "let trucks in");
+        LoadingApi.Slip slip = loading.find(ref).orElseThrow(() -> new NotFoundException("Loading slip " + ref));
+        lockVehicle(slip.vehicleReg());
+        jdbc.sql("SELECT id FROM sales.loading_slips WHERE id=:id FOR UPDATE").param("id", slip.id()).query(UUID.class).single();
+        LoadingApi.Slip latest = loading.find(ref).orElseThrow(() -> new NotFoundException("Loading slip " + ref));
+        if (!java.util.Objects.equals(latest.vehicleReg(), slip.vehicleReg())) throw new BusinessRuleException("TRUCK_CHANGED", "The registration changed. Scan the updated slip.");
+        jdbc.sql(SELECT + " WHERE p.slip_id = :s").param("s", slip.id()).query(PassView.class).optional().ifPresent(p -> {
+            throw new BusinessRuleException("ALREADY_IN", p.vehicleReg() + " came in on slip " + slip.slipNo() + " at "
+                    + p.enteredAt().atZoneSameInstant(clock.zone()).toLocalTime().withNano(0) + ("LEFT".equals(p.status()) ? " and has left." : "."));
+        });
+        if (!"ISSUED".equals(latest.status())) {
+            Optional<LateEntry> late = lateEntry(latest);
+            if (late.isEmpty()) {
+                throw new BusinessRuleException("SLIP_IN_USE", "This slip has already entered the weighing/loading process. Ask the weighbridge to resolve it.");
+            }
+            // The weighbridge already checked the truck against its slip when it weighed it in; the gate records it coming in now.
+            onSiteCheck(latest.vehicleReg());
+            UUID id = insert("CEMENT_DISPATCH", latest.vehicleReg(), latest, latest.customerName(), latest.driverName(),
+                    "Recorded late: weighed in on " + late.get().ticketNo() + " before the gate recorded it.");
+            tickets.gateRecorded(id, latest.vehicleReg());
+            PassView p = get(id);
+            audit.record("gate.cement_in_late", "gate_pass", id, null, Map.of("slip", slip.slipNo(), "truck", slip.vehicleReg(), "ticket", late.get().ticketNo()));
+            return p;
+        }
+        LoadingApi.GateCheck gate = loading.gate(slip.slipNo());
+        if (!gate.mayEnter()) {
+            throw new BusinessRuleException("NOT_CLEARED", slip.vehicleReg() == null ? "Slip " + slip.slipNo() + " can't come in: " + String.join(" ", gate.problems())
+                    : slip.vehicleReg() + " can't come in on slip " + slip.slipNo() + ": " + String.join(" ", gate.problems()));
+        }
+        onSiteCheck(slip.vehicleReg());
+        UUID id = insert("CEMENT_DISPATCH", latest.vehicleReg(), latest, latest.customerName(), latest.driverName(), null);
+        PassView p = get(id);
+        audit.record("gate.cement_in", "gate_pass", id, null, Map.of("slip", slip.slipNo(), "truck", slip.vehicleReg()));
+        return p;
+    }
+
+    /** Any other truck in: a supplier's delivery, or a visitor, fuel, repairs. */
+    public PassView admitOther(OtherEntry in) {
+        access.require(Permission.GATE_RECORD, "let trucks in");
+        if (in == null) throw new BusinessRuleException("ENTRY_REQUIRED", "Enter the vehicle and why it is here.");
+        String purpose = in.purpose() == null ? "" : in.purpose().strip().toUpperCase(java.util.Locale.ROOT);
+        if (!PURPOSES.contains(purpose)) {
+            throw new BusinessRuleException("PURPOSE", "Choose why the truck is here: a supplier delivery or something else.");
+        }
+        String reg = OperationsAccess.requiredText(in.vehicleReg(), 20, "Enter the truck's registration.");
+        if (!REG.matcher(reg).matches()) {
+            throw new BusinessRuleException("BAD_REG", "Enter the registration as on the plate, for example GR 4410-24.");
+        }
+        reg = reg.toUpperCase(java.util.Locale.ROOT);
+        lockVehicle(reg);
+        if (loading.openSlipForVehicle(reg).isPresent()) {
+            throw new BusinessRuleException("CEMENT_TRUCK", reg + " is named on a loading slip: scan the driver's slip instead.");
+        }
+        String party = OperationsAccess.text(in.party(), 120, "Who it is from");
+        if ("SUPPLIER_DELIVERY".equals(purpose) && party == null) {
+            throw new BusinessRuleException("PARTY_REQUIRED", "Enter the supplier delivering.");
+        }
+        String note = OperationsAccess.text(in.note(), 300, "The note");
+        if ("OTHER".equals(purpose) && note == null) {
+            throw new BusinessRuleException("NOTE_REQUIRED", "Say why the vehicle is here, for example fuel delivery or repairs.");
+        }
+        onSiteCheck(reg);
+        UUID id = insert(purpose, reg, null, party, OperationsAccess.text(in.driverName(), 120, "The driver"), note);
+        tickets.gateRecorded(id, reg);
+        PassView p = get(id);
+        audit.record("gate.vehicle_in", "gate_pass", id, null, Map.of("purpose", purpose, "truck", reg));
+        return p;
+    }
+
+    /* ================================================================ out */
+
+    /**
+     * A truck out. A cement truck only once its slip is dispatched, after the document reference (tax invoice
+     * or waybill) has been checked; no truck while it has been weighed only once.
+     */
+    public PassView exit(UUID id, String reference) {
+        access.require(Permission.GATE_RECORD, "let trucks out");
+        PassView before = raw(id);
+        lockVehicle(before.vehicleReg());
+        jdbc.sql("SELECT id FROM weighbridge.gate_passes WHERE id = :id FOR UPDATE").param("id", id).query(UUID.class).single();
+        PassView p = raw(id);
+        // Lock existing visit tickets so review, correction or a second weight cannot change them during this decision.
+        jdbc.sql("SELECT x.id FROM weighbridge.tickets x WHERE " + VISIT + " ORDER BY x.id")
+                .param("key", OperationsAccess.regKey(p.vehicleReg())).param("entered",p.enteredAt()).param("pass",p.id())
+                .query(UUID.class).list().forEach(ticket -> jdbc.sql("SELECT id FROM weighbridge.tickets WHERE id=:id FOR UPDATE")
+                    .param("id",ticket).query(UUID.class).single());
+        ExitCheck state = eligibility(p);
+        if (!state.mayExit()) throw new BusinessRuleException(state.code(),state.reason());
+        String ref = OperationsAccess.text(reference, 512, "The document reference");
+        LoadingApi.Slip slip = p.slipId() == null ? null : loading.slip(p.slipId()).orElseThrow();
+        if (state.documentRequired()) {
+            if (ref == null) throw new BusinessRuleException("DOCUMENT_REQUIRED", "Check this truck's invoice or issued waybill and enter its number.");
+            String normalized = LoadingApi.reference(ref);
+            String canonical=state.invoiceNo()!=null && state.invoiceNo().equalsIgnoreCase(normalized)?state.invoiceNo():
+                state.waybills().stream().filter(no -> no.equalsIgnoreCase(normalized)).findFirst().orElse(null);
+            if (canonical==null) {
+                List<String> permitted = new java.util.ArrayList<>(state.waybills());
+                if (state.invoiceNo()!=null) permitted.add(state.invoiceNo());
+                if (!permitted.isEmpty()) canonical=jdbc.sql("SELECT doc_no FROM documents.documents WHERE verify_token=:token AND doc_no IN (:numbers) AND doc_type IN ('INVOICE','WAYBILL') ORDER BY version DESC LIMIT 1")
+                    .param("token",normalized).param("numbers",permitted).query(String.class).optional().orElse(null);
+            }
+            if (canonical==null) throw new BusinessRuleException("DOCUMENT_MISMATCH", "That document does not match this truck's invoice or an issued waybill for its loading slip.");
+            ref=canonical;
+        } else {
+            ref=OperationsAccess.text(reference,120,"The document reference");
+        }
+        CurrentUser u = access.user();
+        OffsetDateTime now = clock.now();
+        jdbc.sql("""
+                UPDATE weighbridge.gate_passes SET status = 'LEFT', exited_at = :at, exited_by = :by, exited_name = :name, exit_ref = :ref WHERE id = :id
+                """).param("at", now).param("by", u.id()).param("name", u.label()).param("ref", ref).param("id", id).update();
+        if (slip != null && "DISPATCHED".equals(slip.status())) {
+            fleet.deliveryLeft(slip.slipNo(), p.vehicleReg(), now);
+        }
+        PassView after = get(id);
+        audit.record("gate.vehicle_out", "gate_pass", id, Map.of("status", "ON_SITE"), Map.of("status", "LEFT", "document", String.valueOf(ref)));
+        return after;
+    }
+
+    /* ================================================================ rules */
+
+    private void lockVehicle(String reg) { lockVehicle(jdbc,reg); }
+    static void lockVehicle(JdbcClient jdbc,String reg) {
+        jdbc.sql("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))")
+            .param("key","gate-vehicle:"+OperationsAccess.regKey(reg)).query((rs,n)->1).list();
+    }
+
+    /** A visit's tickets: those tied to its pass, and for older tickets the same truck weighed since it came in. */
+    private static final String VISIT = """
+        x.vehicle_key=:key AND x.voided_at IS NULL AND (x.gate_pass_id=:pass OR (x.gate_pass_id IS NULL AND x.weighed_at>=:entered - interval '10 minutes'
+        AND NOT EXISTS (SELECT 1 FROM weighbridge.gate_passes old WHERE old.vehicle_key=x.vehicle_key
+            AND old.id<>:pass AND old.exited_at<=:entered AND x.weighed_at<=old.exited_at)))
+        """;
+    private record VisitTicket(UUID id,String ticketNo,String operation,String outcome,UUID slipId,
+                               BigDecimal grossKg,BigDecimal tareKg,String reviewStatus) {}
+    private List<VisitTicket> visitTickets(PassView p) {
+        return jdbc.sql("SELECT id,ticket_no,operation,outcome,slip_id,gross_kg,tare_kg,review_status FROM weighbridge.tickets x WHERE " + VISIT + " ORDER BY weighed_at DESC,id")
+            .param("key",OperationsAccess.regKey(p.vehicleReg())).param("entered",p.enteredAt()).param("pass",p.id())
+            .query(VisitTicket.class).list();
+    }
+    @Transactional(readOnly=true)
+    public ExitCheck exitCheck(UUID id) { return eligibility(raw(id)); }
+
+    /** One rule for the board, scanner, exit dialog and final API mutation. */
+    private ExitCheck eligibility(PassView p) {
+        if (!"ON_SITE".equals(p.status())) return blocked("ALREADY_LEFT","This gate pass is closed; the vehicle has already left.");
+        LoadingApi.Slip slip=p.slipId()==null?null:loading.slip(p.slipId()).orElse(null);
+        if (p.slipId()!=null && slip==null) return blocked("SLIP_MISSING","The loading slip could not be found. Ask sales to resolve it.");
+        if (slip!=null) {
+            if ("HELD".equals(slip.status())) return blocked("HELD","Held at the weighbridge. The sales manager must resolve the hold.");
+            if (!Set.of("DISPATCHED","CANCELLED").contains(slip.status())) return blocked("NOT_DISPATCHED",
+                "LOADED".equals(slip.status())?"Loaded: to weigh out":"WEIGHED_IN".equals(slip.status())?"At the loading bay":"To weigh in");
+            if ("CANCELLED".equals(slip.status()) && (slip.bagsLoaded()!=null || slip.netKg()!=null))
+                return blocked("LOAD_NOT_CLEARED","A cancelled slip has a recorded load. Resolve it with the weighbridge before exit.");
+        }
+        List<VisitTicket> tickets=visitTickets(p);
+        for (VisitTicket t:tickets) {
+            if ((t.grossKg()==null)!=(t.tareKg()==null)) return blocked("HALF_WEIGHED","Weighed once: weigh again first ("+t.ticketNo()+").");
+            if ("REJECTED".equals(t.reviewStatus())) return blocked("TICKET_REJECTED","The supervisor rejected ticket "+t.ticketNo()+". Correct or void it before exit.");
+            if (Set.of("SALES_HOLD","UNMATCHED","NOT_CLEARED","RECORDED","WEIGHED_IN").contains(t.outcome()))
+                return blocked("TICKET_NOT_CLEARED","Ticket "+t.ticketNo()+" is not cleared ("+Tickets.label(t.outcome())+"). Resolve it at the weighbridge.");
+            if ("DISPATCH".equals(t.operation()) && (slip==null || !slip.id().equals(t.slipId())))
+                return blocked("WRONG_LOADING_SLIP","A dispatch ticket for this vehicle does not match this gate pass's loading slip.");
+        }
+        if ("SUPPLIER_DELIVERY".equals(p.purpose()) && tickets.stream().noneMatch(t -> "RECEIPT".equals(t.operation()) && "RECEIVED".equals(t.outcome())))
+            return blocked("WEIGHING_REQUIRED","Waiting for a completed, recorded material receipt for this visit.");
+        if (slip!=null && "DISPATCHED".equals(slip.status())) {
+            if (settings.flag(SettingKey.SALES_WEIGHBRIDGE_DISPATCH) && tickets.stream().noneMatch(t -> slip.id().equals(t.slipId()) && "DISPATCHED".equals(t.outcome())))
+                return blocked("WEIGHING_REQUIRED","Waiting for this visit's dispatched weighbridge ticket.");
+            List<UUID> ids=tickets.stream().filter(t -> slip.id().equals(t.slipId()) && "DISPATCHED".equals(t.outcome())).map(VisitTicket::id).toList();
+            List<String> waybills=ids.isEmpty()?List.of():jdbc.sql("SELECT doc_no FROM documents.documents WHERE doc_type='WAYBILL' AND subject_id IN (:ids)")
+                .param("ids",ids).query(String.class).list();
+            if (slip.invoiceNo()==null && waybills.isEmpty()) return blocked("DOCUMENT_NOT_READY","The invoice is being issued. Ask the weighbridge to print this truck's waybill before exit.");
+            return new ExitCheck(true,null,"Dispatched: check the invoice or issued waybill",true,slip.invoiceNo(),waybills);
+        }
+        return new ExitCheck(true,null,slip!=null?"Slip cancelled: leaves empty":tickets.isEmpty()?"No weighing required":"Weighing completed",false,null,List.of());
+    }
+    private static ExitCheck blocked(String code,String reason) { return new ExitCheck(false,code,reason,false,null,List.of()); }
+    private PassView withExit(PassView p) {
+        ExitCheck e=eligibility(p);
+        return new PassView(p.id(),p.passNo(),p.purpose(),p.vehicleReg(),p.slipId(),p.slipNo(),p.orderNo(),p.party(),p.driverName(),p.note(),p.status(),
+            p.enteredAt(),p.enteredName(),p.exitedAt(),p.exitedName(),p.exitRef(),p.ticketNo(),p.ticketStatus(),p.slipStatus(),p.minutesOnSite(),e.mayExit(),e.reason(),e.documentRequired(),
+            p.ticketId(),p.tareKg(),p.grossKg(),p.netKg(),p.tareAt(),p.grossAt(),p.tareBridge(),p.grossBridge(),p.tareNote(),p.loadingPoint(),p.expectedKg());
+    }
+    public record ExitCheck(boolean mayExit,String code,String reason,boolean documentRequired,String invoiceNo,List<String> waybills) {}
+
+    private void onSiteCheck(String reg) {
+        jdbc.sql("SELECT pass_no FROM weighbridge.gate_passes WHERE vehicle_key = :k AND status = 'ON_SITE'").param("k", OperationsAccess.regKey(reg))
+                .query(String.class).optional().ifPresent(no -> {
+                    throw new BusinessRuleException("ALREADY_ON_SITE", reg + " is already on site (gate pass " + no + "). Record it out first.");
+                });
+    }
+
+    private UUID insert(String purpose, String reg, LoadingApi.Slip slip, String party, String driver, String note) {
+        CurrentUser u = access.user();
+        UUID id = Ids.newId();
+        OffsetDateTime now = clock.now();
+        jdbc.sql("""
+                INSERT INTO weighbridge.gate_passes (id, pass_no, purpose, vehicle_reg, slip_id, slip_no, order_no, party, driver_name, note,
+                    entered_at, entered_by, entered_name)
+                VALUES (:id, :no, :purpose, :reg, :slip, :slipNo, :orderNo, :party, :driver, :note, :at, :by, :name)
+                """).param("id", id).param("no", numbers.next("GP", now.atZoneSameInstant(clock.zone()).getYear())).param("purpose", purpose)
+                .param("reg", reg).param("slip", slip == null ? null : slip.id()).param("slipNo", slip == null ? null : slip.slipNo())
+                .param("orderNo", slip == null ? null : slip.orderNo()).param("party", party).param("driver", driver).param("note", note)
+                .param("at", now).param("by", u.id()).param("name", u.label()).update();
+        return id;
+    }
+
+    /* ================================================================ shapes */
+
+    public record OtherEntry(String purpose, String vehicleReg, String party, String driverName, String note) {
+    }
+
+    public record PassView(UUID id, String passNo, String purpose, String vehicleReg, UUID slipId, String slipNo, String orderNo, String party,
+                           String driverName, String note, String status, OffsetDateTime enteredAt, String enteredName,
+                           OffsetDateTime exitedAt, String exitedName, String exitRef, String ticketNo, String ticketStatus,
+                           String slipStatus, int minutesOnSite, boolean mayExit, String exitReason, boolean documentRequired,
+                           UUID ticketId, BigDecimal tareKg, BigDecimal grossKg, BigDecimal netKg, OffsetDateTime tareAt, OffsetDateTime grossAt,
+                           String tareBridge, String grossBridge, String tareNote, Integer loadingPoint, BigDecimal expectedKg) {
+    }
+}

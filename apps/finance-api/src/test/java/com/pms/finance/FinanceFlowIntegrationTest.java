@@ -1,0 +1,315 @@
+package com.pms.finance;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.pms.finance.approvals.internal.ApprovalService;
+import com.pms.finance.billing.BillableEvent;
+import com.pms.finance.billing.BillingApi;
+import com.pms.finance.billing.internal.BillingRunService;
+import com.pms.finance.billing.internal.InvoiceService;
+import com.pms.finance.creditcontrol.CreditControlApi;
+import com.pms.finance.customers.CustomersApi.CustomerView;
+import com.pms.finance.customers.internal.CustomerService;
+import com.pms.finance.ledger.AccountPurpose;
+import com.pms.finance.ledger.LedgerApi;
+import com.pms.finance.platform.Ids;
+import com.pms.finance.platform.audit.AuditService;
+import com.pms.finance.platform.error.BusinessRuleException;
+import com.pms.finance.platform.security.CurrentUser;
+import com.pms.finance.platform.security.CurrentUserProvider;
+import com.pms.finance.platform.security.RoleGrants;
+import com.pms.finance.platform.security.Roles;
+import com.pms.finance.pricing.internal.PricingService;
+import com.pms.finance.receivables.ReceivablesApi;
+import com.pms.finance.receivables.internal.CorrectionsService;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.BooleanSupplier;
+import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.flyway.autoconfigure.FlywayMigrationStrategy;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * End-to-end finance rules against a real PostgreSQL (the local cluster, or CI's service container):
+ * billing to cash, the database-enforced ledger controls, segregation of duties, no double billing
+ * under concurrency, and the prepaid wallet.
+ */
+@SpringBootTest
+@ActiveProfiles("test")
+class FinanceFlowIntegrationTest {
+
+    @TestConfiguration
+    static class CleanDatabase {
+        @Bean
+        FlywayMigrationStrategy cleanThenMigrate() {
+            return (Flyway flyway) -> {
+                flyway.clean();
+                flyway.migrate();
+            };
+        }
+    }
+
+    static final CurrentUser OFFICER = person("t-officer", "Test Officer", Roles.FINANCE_OFFICER);
+    static final CurrentUser SUPERVISOR = person("t-supervisor", "Test Supervisor", Roles.FINANCE_SUPERVISOR);
+
+    @Autowired JdbcClient jdbc;
+    @Autowired CustomerService customers;
+    @Autowired PricingService pricing;
+    @Autowired BillingApi billing;
+    @Autowired BillingRunService runs;
+    @Autowired InvoiceService invoices;
+    @Autowired ReceivablesApi receivables;
+    @Autowired com.pms.finance.receivables.internal.ReceivablesQueries transactionLists;
+    @Autowired com.pms.finance.portal.internal.PortalService portalAccounts;
+    @Autowired CorrectionsService corrections;
+    @Autowired ApprovalService approvals;
+    @Autowired CreditControlApi credit;
+    @Autowired LedgerApi ledger;
+    @Autowired AuditService audit;
+    @Autowired com.pms.finance.wallets.internal.WalletService wallets;
+    @Autowired PlatformTransactionManager transactions;
+
+    TransactionTemplate tx;
+    UUID priceList;
+
+    @BeforeEach
+    void setUp() {
+        tx = new TransactionTemplate(transactions);
+        as(OFFICER, () -> {
+            pricing.upsertProduct(new PricingService.ProductInput("CEM-TEST-50", "Test cement 50 kg", "CEMENT_BAGGED", "BAG",
+                    new BigDecimal("50"), null, "STD", true, "LOCAL"));
+            return null;
+        });
+        priceList = jdbc.sql("SELECT id FROM pricing.price_lists WHERE code = 'TEST-STD'").query(UUID.class).optional().orElseGet(() -> {
+            UUID id = Ids.newId();
+            jdbc.sql("INSERT INTO pricing.price_lists (id, code, name) VALUES (:id, 'TEST-STD', 'Test prices')").param("id", id).update();
+            jdbc.sql("""
+                    INSERT INTO pricing.price_list_items (id, price_list_id, sku, uom, min_qty, unit_price, valid_from)
+                    VALUES (:i, :l, 'CEM-TEST-50', 'BAG', 0, 75.00, '2025-01-01')
+                    """).param("i", Ids.newId()).param("l", id).update();
+            return id;
+        });
+    }
+
+    @Test
+    void billToCash() {
+        CustomerView c = customer("ACCOUNT", "PER_DELIVERY");
+        BillableEvent event = delivery(c, "DN-T-1", 100);
+        BillingApi.IntakeResult first = as(OFFICER, () -> billing.ingest(event));
+        assertThat(first.status()).isEqualTo("QUEUED_FOR_BILLING");
+        assertThat(as(OFFICER, () -> billing.ingest(event)).status()).as("the same delivery is recorded once").isEqualTo("DUPLICATE");
+
+        var run = as(OFFICER, () -> runs.run(new BillingRunService.RunScope(null, LocalDate.now().plusDays(1), List.of(c.id()), null)));
+        assertThat(run.drafts()).isEqualTo(1);
+        InvoiceService.Issued issued = as(OFFICER, () -> invoices.issue(run.invoiceIds().getFirst()));
+        // 100 bags x 75.00 = 7,500.00 + 20% (NHIL 2.5 + GETFund 2.5 + VAT 15) = 9,000.00
+        assertThat(issued.total()).isEqualByComparingTo("9000.00");
+        assertThat(ledger.balance(AccountPurpose.RECEIVABLES, c.id(), null, null)).isEqualByComparingTo("9000.00");
+        assertThat(ledger.balance(AccountPurpose.VAT_OUTPUT, null, null, null)).isGreaterThanOrEqualTo(new BigDecimal("1125.00"));
+
+        var receipt = as(OFFICER, () -> receivables.recordReceipt(new ReceivablesApi.RecordReceipt(c.id(), "BANK_TRANSFER",
+                new BigDecimal("4000.00"), null, null, null, null, "FT-T-1", null, OffsetDateTime.now(), null, null, null, null)));
+        assertThat(receipt.applied()).isEqualByComparingTo("4000.00");
+        assertThat(billing.balance(issued.invoiceId()).status()).isEqualTo("PART_PAID");
+        var summary = transactionLists.receiptSummary();
+        assertThat((BigDecimal) summary.get("today_amount")).isGreaterThanOrEqualTo(new BigDecimal("4000.00"));
+        assertThat(((Number) summary.get("today_count")).intValue()).isPositive();
+        assertThat((java.util.List<?>) summary.get("byMethod")).isNotEmpty();
+
+        UUID cn = as(OFFICER, () -> corrections.requestCreditNote(issued.invoiceId(), "PARTIAL", new BigDecimal("600.00"), "Damaged bags"));
+        UUID request = jdbc.sql("SELECT approval_request_id FROM receivables.credit_notes WHERE id = :id").param("id", cn).query(UUID.class).single();
+        assertThatThrownBy(() -> as(OFFICER, () -> approvals.decide(request, true, null)))
+                .as("nobody approves their own request").isInstanceOf(BusinessRuleException.class);
+        as(SUPERVISOR, () -> approvals.decide(request, true, "ok"));
+        BillingApi.InvoiceBalance after = billing.balance(issued.invoiceId());
+        assertThat(after.balance()).isEqualByComparingTo("4400.00");
+        assertThat(ledger.balance(AccountPurpose.RECEIVABLES, c.id(), null, null)).isEqualByComparingTo("4400.00");
+        assertThat(audit.verify()).containsEntry("intact", true);
+        assertTrialBalanceAgrees();
+    }
+
+    @Test
+    void theDatabaseRefusesAnUnbalancedEntry() {
+        UUID id = Ids.newId();
+        assertThatThrownBy(() -> tx.executeWithoutResult(s -> {
+            String period = LocalDate.now().toString().substring(0, 7);
+            jdbc.sql("INSERT INTO ledger.fiscal_periods (period, fiscal_year, starts_on, ends_on) VALUES (:p, 2026, current_date, current_date) ON CONFLICT DO NOTHING")
+                    .param("p", period).update();
+            jdbc.sql("INSERT INTO ledger.journal_entries (id, entry_no, entry_date, period, source_type, total) VALUES (:id, :no, current_date, :p, 'test', 100)")
+                    .param("id", id).param("no", "JE-TEST-" + id).param("p", period).update();
+            jdbc.sql("INSERT INTO ledger.journal_lines (entry_id, line_no, entry_date, account_code, debit) VALUES (:id, 1, current_date, '1000', 100)")
+                    .param("id", id).update();
+            jdbc.sql("INSERT INTO ledger.journal_lines (entry_id, line_no, entry_date, account_code, credit) VALUES (:id, 2, current_date, '4000', 90)")
+                    .param("id", id).update();
+        })).rootCause().hasMessageContaining("does not balance");
+    }
+
+    @Test
+    void postedLinesAndTheAuditTrailCannotBeChanged() {
+        CustomerView c = customer("ACCOUNT", "PER_DELIVERY");
+        as(OFFICER, () -> receivables.recordReceipt(new ReceivablesApi.RecordReceipt(c.id(), "CASH", new BigDecimal("50.00"), null, null,
+                null, null, null, null, OffsetDateTime.now(), null, null, null, null)));
+        assertThatThrownBy(() -> jdbc.sql("UPDATE ledger.journal_lines SET debit = debit + 1").update())
+                .hasMessageContaining("cannot be changed");
+        assertThatThrownBy(() -> jdbc.sql("DELETE FROM platform.audit_log").update()).hasMessageContaining("cannot be changed");
+    }
+
+    @Test
+    void overlappingBillingRunsBillEachDeliveryOnce() throws Exception {
+        CustomerView c = customer("ACCOUNT", "PER_DELIVERY");
+        for (int i = 0; i < 12; i++) {
+            BillableEvent e = delivery(c, "DN-C-" + i, 40);
+            as(OFFICER, () -> billing.ingest(e));
+        }
+        var scope = new BillingRunService.RunScope(null, LocalDate.now().plusDays(1), List.of(c.id()), null);
+        CompletableFuture<Integer> a = CompletableFuture.supplyAsync(() -> as(OFFICER, () -> safeRun(scope)));
+        CompletableFuture<Integer> b = CompletableFuture.supplyAsync(() -> as(OFFICER, () -> safeRun(scope)));
+        int billed = a.get() + b.get();
+        assertThat(billed).isEqualTo(12);
+        long lines = jdbc.sql("""
+                SELECT count(*) FROM billing.invoice_lines l JOIN billing.invoices i ON i.id = l.invoice_id
+                WHERE i.customer_id = :c AND l.active_item_id IS NOT NULL
+                """).param("c", c.id()).query(Long.class).single();
+        assertThat(lines).isEqualTo(12);
+    }
+
+    private int safeRun(BillingRunService.RunScope scope) {
+        try {
+            return runs.run(scope).items();
+        } catch (RuntimeException e) {
+            return 0;
+        }
+    }
+
+    @Test
+    void prepaidCustomersLoadOnlyWhatTheirWalletCovers() {
+        CustomerView c = customer("PREPAID", "PER_DELIVERY");
+        CreditControlApi.CreditDecision refused = as(OFFICER, () -> credit.check(
+                new CreditControlApi.CheckRequest(c.id().toString(), new BigDecimal("9000.00"), null, true, null)));
+        assertThat(refused.decision()).isEqualTo("HOLD");
+        assertThat(refused.reasons()).contains("PAYMENT_REQUIRED");
+
+        as(OFFICER, () -> receivables.recordReceipt(new ReceivablesApi.RecordReceipt(c.id(), "MTN_MOMO", new BigDecimal("10000.00"), null,
+                null, null, null, "MP-T-" + Ids.newToken().substring(0, 6), null, OffsetDateTime.now(), null, List.of(), null, null)));
+        CreditControlApi.CreditDecision ok = as(OFFICER, () -> credit.check(
+                new CreditControlApi.CheckRequest(c.id().toString(), new BigDecimal("9000.00"), null, true, null)));
+        assertThat(ok.decision()).isEqualTo("APPROVED");
+        assertThat(ok.reservationId()).isNotNull();
+
+        BillingApi.IntakeResult r = as(OFFICER, () -> billing.ingest(delivery(c, "DN-P-1", 100)));
+        assertThat(r.status()).isEqualTo("INVOICED");
+        waitFor(() -> "PAID".equals(billing.balance(r.invoiceId()).status()));
+        assertThat(receivables.depositBalance(c.id())).isEqualByComparingTo("1000.00");
+        assertTrialBalanceAgrees();
+    }
+
+    @Test
+    void manualWalletSettlementAppliesCreditAndDoesNotApplyItTwice() {
+        CustomerView c = customer("ACCOUNT", "PER_DELIVERY");
+        as(OFFICER, () -> billing.ingest(delivery(c, "DN-WALLET-MANUAL", 100)));
+        var run = as(OFFICER, () -> runs.run(new BillingRunService.RunScope(null, LocalDate.now().plusDays(1), List.of(c.id()), null)));
+        var issued = as(OFFICER, () -> invoices.issue(run.invoiceIds().getFirst()));
+        as(OFFICER, () -> receivables.recordReceipt(new ReceivablesApi.RecordReceipt(c.id(), "BANK_TRANSFER",
+                new BigDecimal("10000.00"), null, null, null, null, "WALLET-MANUAL-" + Ids.newToken(), null,
+                OffsetDateTime.now(), null, List.of(), null, null)));
+
+        assertThat(as(OFFICER, () -> wallets.settleOpenInvoices(c.id()))).isEqualByComparingTo(issued.total());
+        assertThat(billing.balance(issued.invoiceId()).status()).isEqualTo("PAID");
+        assertThat(receivables.depositBalance(c.id())).isEqualByComparingTo("1000.00");
+        assertThat(as(OFFICER, () -> wallets.settleOpenInvoices(c.id()))).isEqualByComparingTo("0.00");
+        assertThat(receivables.depositBalance(c.id())).isEqualByComparingTo("1000.00");
+        assertTrialBalanceAgrees();
+    }
+
+    @Test
+    void aPaymentIdCannotMoveMoneyBetweenCustomersAndReferenceCaseCannotPostTwice(){
+        CustomerView c=customer("PREPAID","PER_DELIVERY"),other=customer("PREPAID","PER_DELIVERY");
+        String ref="CaseRef-"+Ids.newToken(),payment="payment-"+Ids.newToken();
+        var command=new ReceivablesApi.RecordReceipt(c.id(),"BANK_TRANSFER",new BigDecimal("10000"),null,null,null,null,ref,null,OffsetDateTime.now(),payment,List.of(),null,null);
+        var first=as(OFFICER,()->receivables.recordReceipt(command));
+        assertThat(as(OFFICER,()->receivables.recordReceipt(command)).receiptId()).isEqualTo(first.receiptId());
+        assertThatThrownBy(()->as(OFFICER,()->receivables.recordReceipt(new ReceivablesApi.RecordReceipt(other.id(),"BANK_TRANSFER",new BigDecimal("10000"),null,null,null,null,ref,null,OffsetDateTime.now(),payment,List.of(),null,null))))
+            .isInstanceOf(BusinessRuleException.class).hasMessageContaining("payment ID");
+        assertThatThrownBy(()->as(OFFICER,()->receivables.recordReceipt(new ReceivablesApi.RecordReceipt(c.id(),"BANK_TRANSFER",new BigDecimal("10000"),null,null,null,null,ref.toUpperCase(java.util.Locale.ROOT),null,OffsetDateTime.now(),null,List.of(),null,null))))
+            .isInstanceOf(BusinessRuleException.class).hasMessageContaining("already been receipted");
+        assertThat(receivables.depositBalance(c.id())).isEqualByComparingTo("10000");
+        assertThat(receivables.depositBalance(other.id())).isEqualByComparingTo("0");
+        assertTrialBalanceAgrees();
+    }
+
+    @Test
+    void newBackdatedReceiptsAppearFirstAndEqualTimestampsHaveStablePages(){
+        CustomerView c=customer("PREPAID","PER_DELIVERY");
+        var old=as(OFFICER,()->receivables.recordReceipt(new ReceivablesApi.RecordReceipt(c.id(),"BANK_TRANSFER",new BigDecimal("100"),null,null,null,null,"OLD-"+Ids.newToken(),null,OffsetDateTime.now(),null,List.of(),null,null)));
+        var latest=as(OFFICER,()->receivables.recordReceipt(new ReceivablesApi.RecordReceipt(c.id(),"BANK_TRANSFER",new BigDecimal("200"),null,null,null,null,"NEW-"+Ids.newToken(),null,OffsetDateTime.now().minusDays(1),null,List.of(),null,null)));
+        var first=transactionLists.receipts(c.id(),null,null,null,null,null,0,1);
+        var second=transactionLists.receipts(c.id(),null,null,null,null,null,1,1);
+        assertThat(first.items()).extracting(r->r.id()).containsExactly(latest.receiptId());
+        assertThat(second.items()).extracting(r->r.id()).containsExactly(old.receiptId());
+        assertThat(portalAccounts.receipts(c.id()).getFirst().get("id")).isEqualTo(latest.receiptId());
+        jdbc.sql("UPDATE receivables.receipts SET created_at=date_trunc('second',now()) WHERE customer_id=:c").param("c",c.id()).update();
+        var pageOne=transactionLists.receipts(c.id(),null,null,null,null,null,0,1).items().getFirst().id();
+        var pageTwo=transactionLists.receipts(c.id(),null,null,null,null,null,1,1).items().getFirst().id();
+        assertThat(pageOne).isNotEqualTo(pageTwo);
+        assertThat(transactionLists.receipts(c.id(),null,null,null,null,null,0,1).items().getFirst().id()).isEqualTo(pageOne);
+        assertThat(transactionLists.receipts(c.id(),null,null,null,null,null,1,1).items().getFirst().id()).isEqualTo(pageTwo);
+        assertThat(receivables.depositBalance(c.id())).isEqualByComparingTo("300");
+    }
+
+    /* ---------------------------------------------------------------- helpers */
+
+    private void assertTrialBalanceAgrees() {
+        Map<String, Object> tb = jdbc.sql("SELECT sum(debit) AS d, sum(credit) AS c FROM ledger.journal_lines").query().singleRow();
+        assertThat((BigDecimal) tb.get("d")).isEqualByComparingTo((BigDecimal) tb.get("c"));
+    }
+
+    private CustomerView customer(String type, String policy) {
+        return as(OFFICER, () -> customers.create(new CustomerService.CustomerInput(null, "Test customer " + Ids.newToken().substring(0, 6),
+                null, "DISTRIBUTOR", type, 30, new BigDecimal("1000000"), policy, priceList, true, false, false, null, null, null, null,
+                null, null, null)));
+    }
+
+    private static BillableEvent delivery(CustomerView c, String ref, int bags) {
+        return new BillableEvent(new BillableEvent.Source("inventory", "DELIVERY_NOTE", ref + "-" + c.code()), OffsetDateTime.now(),
+                c.id().toString(), null, List.of(new BillableEvent.DeliveryLine("CEM-TEST-50", BigDecimal.valueOf(bags), "BAG", null, null)), null, Map.of());
+    }
+
+    private static void waitFor(BooleanSupplier condition) {
+        long until = System.currentTimeMillis() + 15_000;
+        while (!condition.getAsBoolean()) {
+            if (System.currentTimeMillis() > until) {
+                throw new AssertionError("condition not met within 15 s");
+            }
+            try {
+                Thread.sleep(100);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+    }
+
+    private static <T> T as(CurrentUser user, java.util.function.Supplier<T> work) {
+        return CurrentUserProvider.runAs(user, work);
+    }
+
+    static CurrentUser person(String id, String name, String role) {
+        Set<String> roles = Set.of(role);
+        return new CurrentUser(id, id, name, null, roles, RoleGrants.permissionsFor(roles), Set.of(), null, "test", "2", false);
+    }
+}

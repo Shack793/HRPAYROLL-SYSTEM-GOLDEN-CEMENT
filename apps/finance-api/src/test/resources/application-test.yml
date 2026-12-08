@@ -1,0 +1,27 @@
+spring:
+  datasource:
+    hikari:
+      maximum-pool-size: 8
+      minimum-idle: 1
+    url: ${FINANCE_TEST_DB_URL:jdbc:postgresql://127.0.0.1:55432/finance_test}
+    username: ${FINANCE_DB_USER:finance}
+    password: ${FINANCE_DB_PASSWORD:finance}
+  flyway:
+    clean-disabled: false
+    default-schema: public
+    schemas: public,platform,approvals,ledger,customers,pricing,documents,notifications,billing,receivables,creditcontrol,wallets,banking,collections,payables,costing,budgets,portal,integration,staff,sales,fleet,inventory,weighbridge,production
+finance:
+  seed:
+    demo-data: false
+    live-traffic: false
+  jobs:
+    enabled: false
+  documents:
+    directory: target/test-documents
+  # No sign-in server in tests, as in CI, even when a local one is running: anything that asks it must cope
+  # with it being away. (Port 9 refuses at once.)
+  identity:
+    admin-url: http://127.0.0.1:9
+logging:
+  level:
+    com.pms.finance: WARN

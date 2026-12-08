@@ -1,0 +1,19 @@
+# Weekly update pull requests; security updates arrive as soon as they are published.
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /apps/finance-api
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Africa/Accra }
+    groups:
+      spring: { patterns: ["org.springframework*"] }
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Africa/Accra }
+    groups:
+      next-react: { patterns: ["next", "react", "react-dom", "@types/react*"] }
+  - package-ecosystem: docker
+    directories: ["/apps/finance-api", "/apps/finance-web", "/infra/keycloak"]
+    schedule: { interval: weekly }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }

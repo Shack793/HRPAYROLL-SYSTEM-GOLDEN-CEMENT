@@ -1,0 +1,196 @@
+"use client";
+
+import { Button, Card, type ColumnDef, DataTable, date, dateTime, Dialog, EmptyState, Field, Input, NativeSelect, PageHeader, Sheet, Textarea, toNumber } from "@pms/ui";
+import { CalendarCheck, Plus } from "lucide-react";
+import { parseAsString, useQueryState } from "nuqs";
+import * as React from "react";
+import { ConfirmDialog, OpsBadge } from "@/components/operations/bits";
+import { DateRange, Facts, Toolbar, today } from "@/components/toolbar";
+import { api, useAction, useApi } from "@/lib/api";
+import { useCan } from "@/lib/me";
+import {
+  type Appointment, type AppointmentOptions, decimalInput, type Driver, isoFromLocal, localFromIso, OPS, PURPOSE, type Purpose, tonnesOf, TRUCK_KIND,
+  type Vehicle,
+} from "@/lib/operations";
+
+const invalidate = ["/api/v1/operations"];
+
+function what(a: Appointment) {
+  if (a.purpose === "RAW_MATERIAL_PICKUP") return `${a.itemCode ?? ""} ${a.expectedTonnes ? tonnesOf(a.expectedTonnes) : ""} from ${a.supplierName ?? ""}`.trim();
+  if (a.purpose === "FINISHED_PRODUCT_DELIVERY") return `${a.orderNo ?? ""} for ${a.customerName ?? ""}`;
+  return a.destination ?? "";
+}
+
+/** Company trucks booked out: raw-material pickups (out and back through the weighbridge) and deliveries to customers. */
+export default function Appointments() {
+  const can = useCan();
+  const [from, setFrom] = useQueryState("from", parseAsString.withDefault(today(-7)));
+  const [to, setTo] = useQueryState("to", parseAsString.withDefault(today(30)));
+  const [status, setStatus] = useQueryState("status", parseAsString.withDefault(""));
+  const [purpose, setPurpose] = useQueryState("purpose", parseAsString.withDefault(""));
+  const [open, setOpen] = useQueryState("open", parseAsString);
+  const [book, setBook] = React.useState<Appointment | "new" | null>(null);
+  const list = useApi<Appointment[]>(`${OPS}/appointments`, { from, to, status: status || undefined, purpose: purpose || undefined }, { keepPrevious: true, refetchInterval: 60_000 });
+  const one = useApi<Appointment>(open ? `${OPS}/appointments/${open}` : null);
+  const current = open ? one.data ?? list.data?.find((a) => a.id === open) ?? null : null;
+  const cols = React.useMemo<ColumnDef<Appointment, unknown>[]>(() => [
+    { accessorKey: "apptNo", header: "Booking", cell: ({ row: { original: a } }) => <div><p className="font-mono text-[12.5px] font-medium text-ink">{a.apptNo}</p><p className="text-[11.5px] text-faint">{PURPOSE[a.purpose]}</p></div> },
+    { accessorKey: "departAt", header: "Leaves · back by", cell: ({ row: { original: a } }) => <div><p className="text-fg">{dateTime(a.departAt)}</p><p className="text-[11.5px] text-faint">{dateTime(a.returnBy)}</p></div> },
+    { accessorKey: "vehicleReg", header: "Truck and driver", cell: ({ row: { original: a } }) => <div><p className="font-mono text-[13px] font-semibold text-ink">{a.vehicleReg}</p><p className="text-[11.5px] text-faint">{a.driverName}</p></div> },
+    { id: "what", header: "What", cell: ({ row: { original: a } }) => <span className="text-muted">{what(a)}</span> },
+    { accessorKey: "status", header: "Status", cell: ({ row: { original: a } }) => <OpsBadge status={a.status} /> },
+  ], []);
+  return (
+    <>
+      <PageHeader eyebrow="Plant operations" title="Truck appointments"
+        actions={can("APPOINTMENTS_MANAGE") ? <Button variant="primary" onClick={() => setBook("new")}><Plus />Book a truck</Button> : null} />
+      <Toolbar>
+        <DateRange from={from} to={to} onChange={(f, t) => { setFrom(f || null); setTo(t || null); }} />
+        <NativeSelect value={purpose} onChange={(e) => setPurpose(e.target.value || null)} className="h-9 w-52" aria-label="Purpose">
+          <option value="">Every purpose</option>{Object.entries(PURPOSE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </NativeSelect>
+        <NativeSelect value={status} onChange={(e) => setStatus(e.target.value || null)} className="h-9 w-44" aria-label="Status">
+          <option value="">Every status</option>
+          {["SCHEDULED", "DEPARTED", "RETURNED", "COMPLETED", "CANCELLED"].map((s) => <option key={s} value={s}>{{ SCHEDULED: "Booked", DEPARTED: "Out", RETURNED: "Back", COMPLETED: "Completed", CANCELLED: "Cancelled" }[s]}</option>)}
+        </NativeSelect>
+      </Toolbar>
+      <Card>
+        <DataTable columns={cols} data={list.data} loading={list.isLoading} getRowId={(a) => a.id} onRowClick={(a) => setOpen(a.id)}
+          empty={<EmptyState icon={<CalendarCheck />} title="No bookings in these dates" />} />
+      </Card>
+      <AppointmentSheet appointment={current} onClose={() => setOpen(null)} onChange={(a) => { setOpen(null); setBook(a); }} />
+      <BookingDialog value={book} onClose={() => setBook(null)} onBooked={(a) => setOpen(a.id)} />
+    </>
+  );
+}
+
+function AppointmentSheet({ appointment: a, onClose, onChange }: { appointment: Appointment | null; onClose: () => void; onChange: (a: Appointment) => void }) {
+  const can = useCan();
+  const [scan, setScan] = useQueryState("scan", parseAsString);
+  const pass = useApi<{appointment:Appointment;direction:string;valid:boolean;message:string}>(scan ? `${OPS}/appointments/scan` : null, {code:scan}, {refetchInterval:5_000});
+  const usePass = useAction(() => api(`${OPS}/appointments/scan`,{body:{code:scan}}), {success:"Appointment QR consumed",invalidate});
+  const [pick, setPick] = React.useState<null | "cancel" | "depart" | "arrive">(null);
+  const base = `${OPS}/appointments/${a?.id}`;
+  const cancel = useAction((reason: string) => api(`${base}/cancel`, { body: { reason } }), { success: "Booking cancelled", invalidate });
+  const depart = useAction(() => api(`${base}/depart`, { body: {} }), { success: "Truck has left", invalidate });
+  const arrive = useAction(() => api(`${base}/arrive`, { body: {} }), { success: "Truck is back", invalidate });
+  const manage = can("APPOINTMENTS_MANAGE");
+  // Pickups and errands are let out here; a delivery leaves on its loading slip, and a pickup comes back on its weighbridge receipt.
+  const leaves = !!a && a.purpose !== "FINISHED_PRODUCT_DELIVERY";
+  const returns = !!a && a.purpose === "OTHER";
+  return (
+    <><Dialog open={!!scan} onOpenChange={o=>!o&&setScan(null)} title="Appointment gate pass" footer={<><Button onClick={()=>setScan(null)}>Close</Button>{(can("GATE_RECORD") || can("APPOINTMENTS_MANAGE")) ? <Button variant="primary" disabled={!pass.data?.valid || usePass.isPending} onClick={()=>usePass.mutate(undefined)}>Confirm truck and use QR</Button>:null}</>}>{pass.data ? <div className="grid gap-3"><p className="font-semibold">{pass.data.appointment.vehicleReg} · {pass.data.direction}</p><p>{pass.data.appointment.driverName} · {pass.data.appointment.apptNo}</p><p>{pass.data.message}</p></div>:<p>{pass.error?.message ?? "Checking appointment…"}</p>}</Dialog>
+    <Sheet open={!!a} onOpenChange={(o) => !o && onClose()} title={a ? <span className="font-mono">{a.apptNo}</span> : "Booking"}
+      subtitle={a ? `${PURPOSE[a.purpose]} · ${a.vehicleReg} · ${a.driverName}` : undefined} actions={a ? <OpsBadge status={a.status} /> : null}>
+      {a ? (
+        <div className="grid gap-5"><a className="text-sm font-medium text-accent hover:underline" href={`/api/bff${OPS}/appointments/${a.id}/pass.pdf`} target="_blank" rel="noopener">Print appointment · incoming and outgoing QR passes</a>
+          <Facts cols={2} items={[
+            ["Leaves", dateTime(a.departAt)], ["Back by", dateTime(a.returnBy)],
+            ["Truck", `${a.vehicleReg} · ${TRUCK_KIND[a.vehicleKind as Vehicle["kind"]] ?? a.vehicleKind} · ${toNumber(a.capacityT)} t`], ["Driver", `${a.driverName}${a.driverPhone ? ` · ${a.driverPhone}` : ""}`],
+            ...(a.purpose === "RAW_MATERIAL_PICKUP"
+              ? [["Collecting", `${a.itemCode} from ${a.supplierName}`], ["Expected", a.expectedTonnes ? tonnesOf(a.expectedTonnes) : null], ["Pickup place", a.pickupLocation], ["Weighbridge ticket", a.tripRef]] as [string, React.ReactNode][]
+              : a.purpose === "FINISHED_PRODUCT_DELIVERY"
+                ? [["Order", `${a.orderNo} · ${a.customerName}`], ["Deliver to", a.destination]] as [string, React.ReactNode][]
+                : [["Going to", a.destination]] as [string, React.ReactNode][]),
+            ["Left", a.departedAt ? dateTime(a.departedAt) : null], ["Back", a.returnedAt ? dateTime(a.returnedAt) : null],
+          ]} />
+          {a.note ? <p className="text-[13px] text-fg">{a.note}</p> : null}
+          {a.cancelReason ? <p className="text-[12.5px] text-muted">Cancelled {dateTime(a.cancelledAt)}: {a.cancelReason}</p> : null}
+          <p className="text-[12px] text-faint">Booked by {a.createdName}, {date(a.createdAt)}</p>
+          {manage ? (
+            <div className="flex flex-wrap gap-2 border-t border-border pt-4">
+              {leaves && a.status === "SCHEDULED" ? <Button variant="primary" onClick={() => setPick("depart")}>Truck has left</Button> : null}
+              {returns && a.status === "DEPARTED" ? <Button variant="primary" onClick={() => setPick("arrive")}>Truck is back</Button> : null}
+              {a.status === "SCHEDULED" ? <Button onClick={() => onChange(a)}>Change</Button> : null}
+              {a.status === "SCHEDULED" ? <Button variant="ghost" className="text-bad hover:text-bad" onClick={() => setPick("cancel")}>Cancel booking</Button> : null}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+      {a ? <>
+        <ConfirmDialog open={pick === "cancel"} onClose={() => setPick(null)} title={`Cancel ${a.apptNo}`} action="Cancel booking" danger note="required" noteLabel="Reason" onConfirm={(r) => cancel.mutateAsync(r)} />
+        <ConfirmDialog open={pick === "depart"} onClose={() => setPick(null)} title={`${a.vehicleReg} has left`} figures={[["Truck", a.vehicleReg], ["Driver", a.driverName], ["Back by", dateTime(a.returnBy)]]} action="Mark as left" onConfirm={() => depart.mutateAsync(undefined)} />
+        <ConfirmDialog open={pick === "arrive"} onClose={() => setPick(null)} title={`${a.vehicleReg} is back`} action="Mark as back" onConfirm={() => arrive.mutateAsync(undefined)} />
+      </> : null}
+    </Sheet></>
+  );
+}
+
+function BookingDialog({ value, onClose, onBooked }: { value: Appointment | "new" | null; onClose: () => void; onBooked: (a: Appointment) => void }) {
+  const editing = value && value !== "new" ? value : null;
+  const options = useApi<AppointmentOptions>(value ? `${OPS}/appointments/options` : null);
+  const vehicles = useApi<Vehicle[]>(value ? `${OPS}/fleet/vehicles` : null);
+  const drivers = useApi<Driver[]>(value ? `${OPS}/fleet/drivers` : null);
+  const blank = { purpose: "RAW_MATERIAL_PICKUP" as Purpose, vehicleId: "", driverId: "", departAt: "", returnBy: "", supplierId: "", itemCode: "", expectedTonnes: "", pickupLocation: "", orderId: "", destination: "", note: "" };
+  const [f, setF] = React.useState(blank);
+  React.useEffect(() => {
+    if (!value) return;
+    setF(editing ? {
+      purpose: editing.purpose, vehicleId: editing.vehicleId, driverId: editing.driverId, departAt: localFromIso(editing.departAt), returnBy: localFromIso(editing.returnBy),
+      supplierId: editing.supplierId ?? "", itemCode: editing.itemCode ?? "", expectedTonnes: editing.expectedTonnes ? String(toNumber(editing.expectedTonnes)) : "",
+      pickupLocation: editing.pickupLocation ?? "", orderId: editing.orderId ?? "", destination: editing.destination ?? "", note: editing.note ?? "",
+    } : blank);
+  }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
+  const raw = options.data?.materials ?? [];
+  const order = options.data?.orders.find((o) => o.id === f.orderId);
+  const trucks = (vehicles.data ?? []).filter((v) => v.status === "AVAILABLE" || v.id === f.vehicleId);
+  const truck = trucks.find((v) => v.id === f.vehicleId);
+  const save = useAction(() => api<Appointment>(editing ? `${OPS}/appointments/${editing.id}` : `${OPS}/appointments`, {
+    method: editing ? "PATCH" : "POST",
+    body: {
+      purpose: f.purpose, vehicleId: f.vehicleId, driverId: f.driverId, departAt: isoFromLocal(f.departAt), returnBy: isoFromLocal(f.returnBy),
+      supplierId: f.purpose === "RAW_MATERIAL_PICKUP" ? f.supplierId || null : null, itemCode: f.purpose === "RAW_MATERIAL_PICKUP" ? f.itemCode || null : null,
+      expectedTonnes: f.purpose === "RAW_MATERIAL_PICKUP" ? f.expectedTonnes || null : null, pickupLocation: f.purpose === "RAW_MATERIAL_PICKUP" ? f.pickupLocation || null : null,
+      orderId: f.purpose === "FINISHED_PRODUCT_DELIVERY" ? f.orderId || null : null, destination: f.purpose === "RAW_MATERIAL_PICKUP" ? null : f.destination || null,
+      note: f.note || null, version: editing?.version ?? null,
+    },
+  }), { success: (a) => editing ? `${a.apptNo} changed` : `${a.apptNo} booked`, invalidate, onSuccess: (a) => { onClose(); onBooked(a); } });
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
+  const ok = !!f.vehicleId && !!f.driverId && !!f.departAt && !!f.returnBy
+    && (f.purpose !== "RAW_MATERIAL_PICKUP" || (!!f.supplierId && !!f.itemCode && toNumber(f.expectedTonnes) > 0))
+    && (f.purpose !== "FINISHED_PRODUCT_DELIVERY" || !!f.orderId) && (f.purpose !== "OTHER" || f.destination.trim().length > 2);
+  return (
+    <Dialog open={!!value} onOpenChange={(o) => !o && onClose()} className="max-w-2xl" title={editing ? `Change ${editing.apptNo}` : "Book a truck"}
+      description="The truck's papers and the driver's licence must be valid until it is due back."
+      footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" disabled={!ok} loading={save.isPending} onClick={() => save.mutate(undefined)}>{editing ? "Save changes" : "Book"}</Button></>}>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Purpose" className="sm:col-span-2">
+          <NativeSelect value={f.purpose} onChange={(e) => setF({ ...f, purpose: e.target.value as Purpose })} disabled={!!editing}>
+            {Object.entries(PURPOSE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </NativeSelect>
+        </Field>
+        <Field label="Truck">
+          <NativeSelect value={f.vehicleId} onChange={set("vehicleId")}>
+            <option value="">Choose…</option>
+            {trucks.map((v) => <option key={v.id} value={v.id}>{v.regNo} · {TRUCK_KIND[v.kind]} · {toNumber(v.capacityT)} t</option>)}
+          </NativeSelect>
+        </Field>
+        <Field label="Driver">
+          <NativeSelect value={f.driverId} onChange={set("driverId")}>
+            <option value="">Choose…</option>
+            {(drivers.data ?? []).filter((d) => d.active).map((d) => <option key={d.id} value={d.id}>{d.name} · licence to {date(d.licenceUntil)}</option>)}
+          </NativeSelect>
+        </Field>
+        <Field label="Pickup / departure date & time" hint="This schedule applies only to the selected truck"><Input type="datetime-local" value={f.departAt} onChange={set("departAt")} /></Field>
+        <Field label="Due back"><Input type="datetime-local" value={f.returnBy} onChange={set("returnBy")} /></Field>
+        {f.purpose === "RAW_MATERIAL_PICKUP" ? <>
+          <Field label="Supplier"><NativeSelect value={f.supplierId} onChange={set("supplierId")}><option value="">Choose…</option>{(options.data?.suppliers ?? []).filter((s) => s.category === "RAW_MATERIAL").map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</NativeSelect></Field>
+          <Field label="Material"><NativeSelect value={f.itemCode} onChange={set("itemCode")}><option value="">Choose…</option>{raw.map((i) => <option key={i.code} value={i.code}>{i.name}</option>)}</NativeSelect></Field>
+          <Field label="Expected tonnes" hint={truck ? `Up to ${toNumber(truck.capacityT)} t on this truck` : undefined}><Input inputMode="decimal" value={f.expectedTonnes} onChange={(e) => setF({ ...f, expectedTonnes: decimalInput(e.target.value) })} className="text-right tabular" /></Field>
+          <Field label="Pickup place (optional)"><Input value={f.pickupLocation} onChange={set("pickupLocation")} maxLength={200} /></Field>
+        </> : null}
+        {f.purpose === "FINISHED_PRODUCT_DELIVERY" ? <>
+          <Field label="Confirmed order" className="sm:col-span-2">
+            <NativeSelect value={f.orderId} onChange={(e) => { const o = options.data?.orders.find((x) => x.id === e.target.value); setF({ ...f, orderId: e.target.value, destination: o?.site_address ?? f.destination }); }}>
+              <option value="">Choose…</option>
+              {(options.data?.orders ?? []).map((o) => <option key={o.id} value={o.id}>{o.order_no} · {o.customer_name} · {tonnesOf(o.tonnes)}{o.bulk ? " bulk" : ""} · {o.booked}/{o.trucks} trucks booked</option>)}
+            </NativeSelect>
+          </Field>
+          {order?.bulk ? <p className="text-[12.5px] text-muted sm:col-span-2">Bulk cement: book a tanker.</p> : null}
+        </> : null}
+        {f.purpose !== "RAW_MATERIAL_PICKUP" ? <Field label={f.purpose === "OTHER" ? "Going to" : "Deliver to"} className="sm:col-span-2"><Input value={f.destination} onChange={set("destination")} maxLength={300} /></Field> : null}
+        <Field label="Note (optional)" className="sm:col-span-2"><Textarea rows={2} value={f.note} onChange={set("note")} maxLength={500} /></Field>
+      </div>
+    </Dialog>
+  );
+}

@@ -1,0 +1,1165 @@
+package com.pms.finance.sales.internal;
+
+import com.pms.finance.creditcontrol.CreditControlApi;
+import com.pms.finance.creditcontrol.CreditControlApi.CreditDecision;
+import com.pms.finance.customers.CustomersApi;
+import com.pms.finance.customers.CustomersApi.CustomerView;
+import com.pms.finance.platform.Amounts;
+import com.pms.finance.platform.FinanceClock;
+import com.pms.finance.platform.Ids;
+import com.pms.finance.platform.Json;
+import com.pms.finance.platform.NumberSeries;
+import com.pms.finance.platform.audit.AuditService;
+import com.pms.finance.platform.error.BusinessRuleException;
+import com.pms.finance.platform.error.ConflictException;
+import com.pms.finance.platform.error.NotFoundException;
+import com.pms.finance.platform.security.CurrentUser;
+import com.pms.finance.platform.settings.SettingKey;
+import com.pms.finance.platform.settings.SettingsService;
+import com.pms.finance.pricing.PricingApi;
+import com.pms.finance.pricing.PricingApi.Product;
+import com.pms.finance.pricing.PricingApi.Quote;
+import com.pms.finance.sales.LoadingApi;
+import com.pms.finance.sales.SalesEvents;
+import com.pms.finance.sales.internal.Sales.CatalogItem;
+import com.pms.finance.sales.internal.Sales.DecisionInput;
+import com.pms.finance.sales.internal.Sales.LineInput;
+import com.pms.finance.sales.internal.Sales.OrderInput;
+import com.pms.finance.sales.internal.Sales.OrderView;
+import com.pms.finance.sales.internal.Sales.Priced;
+import com.pms.finance.sales.internal.Sales.PricedLine;
+import com.pms.finance.sales.internal.Sales.TruckAssignment;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.security.SecureRandom;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * The order lifecycle. Every change goes through {@link #move}, which checks the step is allowed,
+ * writes the timeline and audit trail, and tells the people and modules that care.
+ */
+@Service
+@Transactional
+public class OrderService {
+
+    static final String SELECT = """
+            SELECT o.id, o.order_no, o.customer_id, c.name AS customer_name, c.code AS customer_code, c.account_type,
+                   o.channel, o.status, o.collection, o.site_id, s.name AS site_name, s.address AS site_address,
+                   o.requested_date, o.scheduled_date, o.loading_point, o.payment_method, o.price_fixed_at, o.price_valid_until,
+                   o.net, o.tax, o.total, o.tonnes, o.trucks, o.notes, o.decision_note, o.created_by, o.created_name,
+                   o.submitted_at, o.decided_by, o.decided_name, o.decided_at, o.reservation_id, o.credit_reasons,
+                   o.credit_message, o.proforma_doc_id, o.delivered_at, a.officer_id, a.officer_name, o.version,
+                   o.created_at, o.updated_at, o.fully_paid_at, o.pickup_deadline, o.pickup_expired_at,
+                   o.review_status, o.review_requested_at, o.reviewed_name, o.reviewed_at, o.review_note
+            FROM sales.orders o
+            JOIN customers.customers c ON c.id = o.customer_id
+            LEFT JOIN sales.delivery_sites s ON s.id = o.site_id
+            LEFT JOIN sales.assignments a ON a.customer_id = o.customer_id
+            """;
+
+    private static final Set<String> EDITABLE = Set.of("DRAFT", "SUBMITTED", "RETURNED", "CREDIT_HOLD", "CONFIRMED");
+    private static final Set<String> CANCELLABLE = Set.of("DRAFT", "SUBMITTED", "RETURNED", "APPROVED", "CREDIT_HOLD", "CONFIRMED", "LOADING");
+    /** The sales manager approves first; only then is the order's invoice paid and reported to the cashier. */
+    static final Set<String> PAYABLE = Set.of("APPROVED", "CREDIT_HOLD", "CONFIRMED", "LOADING");
+    /** Approved orders: their pro-forma has become the invoice to pay. */
+    static final Set<String> INVOICED = Set.of("APPROVED", "CREDIT_HOLD", "CONFIRMED", "LOADING", "DISPATCHED", "DELIVERED", "CLOSED");
+    private static final SecureRandom RANDOM = new SecureRandom();
+
+    private final JdbcClient jdbc;
+    private final SalesAccess access;
+    private final OrderTruckPlans truckPlans;
+    private final CustomersApi customers;
+    private final PricingApi pricing;
+    private final CreditControlApi credit;
+    private final NumberSeries numbers;
+    private final AuditService audit;
+    private final SettingsService settings;
+    private final FinanceClock clock;
+    private final ApplicationEventPublisher events;
+    private final SalesNotices notices;
+    private final Json json;
+    private final org.springframework.beans.factory.ObjectProvider<SalesDocuments> documents;
+    private final com.pms.finance.receivables.ReceivablesApi receipts;
+    private final StockPosition stock;
+    private final DistributorStock distributorStock;
+    private final OrderChanges changes;
+
+    public OrderService(JdbcClient jdbc, SalesAccess access, CustomersApi customers, PricingApi pricing, CreditControlApi credit,
+                        NumberSeries numbers, AuditService audit, SettingsService settings, FinanceClock clock,
+                        ApplicationEventPublisher events, SalesNotices notices, Json json, org.springframework.beans.factory.ObjectProvider<SalesDocuments> documents, com.pms.finance.receivables.ReceivablesApi receipts,OrderTruckPlans truckPlans,
+                        StockPosition stock, DistributorStock distributorStock, OrderChanges changes) {
+        this.jdbc = jdbc;
+        this.changes = changes;
+        this.access = access;
+        this.customers = customers;
+        this.pricing = pricing;
+        this.credit = credit;
+        this.numbers = numbers;
+        this.audit = audit;
+        this.settings = settings;
+        this.clock = clock;
+        this.events = events;
+        this.notices = notices;
+        this.json = json;
+        this.documents = documents;
+        this.receipts=receipts;
+        this.truckPlans=truckPlans;
+        this.stock = stock;
+        this.distributorStock = distributorStock;
+    }
+
+    /* ================================================================ reading */
+
+    @Transactional(readOnly = true)
+    public OrderView get(UUID id) {
+        return jdbc.sql(SELECT + " WHERE o.id = :id").param("id", id).query(OrderView.class).optional()
+                .orElseThrow(() -> NotFoundException.of("Order", id));
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<OrderView> byNumber(String orderNo) {
+        return jdbc.sql(SELECT + " WHERE o.order_no = :n").param("n", orderNo).query(OrderView.class).optional();
+    }
+
+    /** What a distributor can order, at their own prices. */
+    @Transactional(readOnly = true)
+    public List<CatalogItem> catalog(UUID customerId) {
+        LocalDate today = clock.today();
+        List<CatalogItem> out = new ArrayList<>();
+        Map<String, String> inStock = stock.availability();
+        for (Product p : pricing.products()) {
+            if (!p.active() || !orderable(p)) {
+                continue;
+            }
+            pricing.tryQuote(customerId, p.sku(), p.baseUom(), BigDecimal.ONE, today).ifPresent(q -> {
+                BigDecimal rate = pricing.tax(q.taxCode(), new BigDecimal("100.00")).totalTax().divide(new BigDecimal("100"), 4, RoundingMode.HALF_UP);
+                out.add(new CatalogItem(p.sku(), p.name(), p.category(), p.baseUom(), p.kgPerUnit(), q.unitPrice(), q.taxCode(), rate,
+                        perTruck(p), q.priceListCode(), inStock.get(p.sku())));
+            });
+        }
+        return out;
+    }
+
+    static boolean orderable(Product p) {
+        return "CEMENT_BAGGED".equals(p.category()) || "CEMENT_BULK".equals(p.category());
+    }
+
+    /** Units in one truckload: bags for bagged cement, tonnes for a bulk tanker. */
+    BigDecimal perTruck(Product p) {
+        return "CEMENT_BULK".equals(p.category()) ? settings.decimal(SettingKey.SALES_BULK_TANKER_TONNES)
+                : new BigDecimal(settings.integer(SettingKey.SALES_BAGS_PER_TRUCK));
+    }
+
+    /** Prices an order without saving it: what the order screen shows while the distributor builds it. */
+    @Transactional(readOnly = true)
+    public Priced quote(OrderInput in) {
+        UUID customerId = access.isPortal() ? access.portalCustomer() : Objects.requireNonNull(in.customerId(), "customerId");
+        access.requireCustomer(customerId);
+        return price(customers.get(customerId), in, false);
+    }
+
+    /* ================================================================ creating and changing */
+
+    public OrderView create(OrderInput in) {
+        CurrentUser u = access.user();
+        UUID customerId;
+        String channel;
+        if (access.isPortal()) {
+            access.requirePortal(SalesAccess.ORDERING, "place orders");
+            requireNotRetailer();
+            customerId = access.portalCustomer();
+            channel = "PORTAL";
+        } else {
+            if (!access.isOfficer()) {
+                throw new BusinessRuleException("FORBIDDEN", "Only sales staff and distributors place orders.");
+            }
+            customerId = Objects.requireNonNull(in.customerId(), "Choose the distributor.");
+            access.requireCustomer(customerId);
+            channel = "OFFICER";
+        }
+        CustomerView c = customers.get(customerId);
+        Priced p = price(c, in, false);
+        UUID id = Ids.newId();
+        String no = numbers.next("SO", clock.today().getYear());
+        jdbc.sql("""
+                INSERT INTO sales.orders (id, order_no, customer_id, channel, status, collection, site_id, requested_date,
+                    payment_method, net, tax, total, tonnes, trucks, notes, created_by, created_name)
+                VALUES (:id, :no, :c, :ch, 'DRAFT', :col, :site, :req, :pay, :net, :tax, :total, :t, :trucks, :notes, :by, :name)
+                """).param("id", id).param("no", no).param("c", customerId).param("ch", channel).param("col", collection(in))
+                .param("site", in.siteId()).param("req", in.requestedDate()).param("pay", paymentMethod(c, in.paymentMethod()))
+                .param("net", p.net()).param("tax", p.tax()).param("total", p.total()).param("t", p.tonnes()).param("trucks", p.trucks())
+                .param("notes", trim(in.notes())).param("by", u.id()).param("name", u.label()).update();
+        writeLines(id, p);
+        truckPlans.save(id,customerId,plannedFor(in),p.lines());
+        event(id, "CREATED", null, "DRAFT", null, Map.of("total", p.total(), "channel", channel));
+        audit.record("order.created", "order", id, null, Map.of("orderNo", no, "customer", c.code(), "total", p.total()));
+        OrderView o = get(id);
+        return Boolean.TRUE.equals(in.submit()) ? submit(id) : o;
+    }
+
+    public OrderView update(UUID id, OrderInput in) {
+        OrderView o = lock(id);
+        guardEditor(o);
+        requireNotRetailer();
+        if (!EDITABLE.contains(o.status())) {
+            throw new BusinessRuleException("NOT_EDITABLE", "This order can't be changed now: it is " + label(o.status()) + ".");
+        }
+        if ("CONFIRMED".equals(o.status()) && slipsBeyond(id, "ISSUED") > 0) {
+            throw new BusinessRuleException("LOADING_STARTED", "A truck for this order is already at the plant, so it can't be changed.");
+        }
+        CustomerView c = customers.get(o.customerId());
+        Priced p = price(c, in, false);
+        boolean afterApproval = Set.of("CONFIRMED", "CREDIT_HOLD").contains(o.status());
+        // The order as the sales manager approved it, to show them what changed when it comes back to them.
+        Map<String, Object> approved = afterApproval ? changes.snapshot(id) : null;
+        if (afterApproval || o.reservationId()!=null) {
+            releaseCredit(o, "Order changed after approval");
+            cancelSlips(id);
+        }
+        if (afterApproval) {
+            // The day and loading point were the manager's, for the order they approved: they choose again for this one.
+            jdbc.sql("UPDATE sales.orders SET scheduled_date = NULL, loading_point = NULL WHERE id = :id").param("id", id).update();
+        }
+        jdbc.sql("""
+                UPDATE sales.orders SET collection = :col, site_id = :site, requested_date = :req, payment_method = :pay,
+                    net = :net, tax = :tax, total = :total, tonnes = :t, trucks = :trucks, notes = :notes,
+                    reservation_id = NULL, updated_at = now()
+                WHERE id = :id
+                """).param("col", collection(in)).param("site", in.siteId()).param("req", in.requestedDate())
+                .param("pay", paymentMethod(c, in.paymentMethod())).param("net", p.net()).param("tax", p.tax()).param("total", p.total())
+                .param("t", p.tonnes()).param("trucks", p.trucks()).param("notes", trim(in.notes()))
+                .param("id", id).update();
+        jdbc.sql("DELETE FROM sales.order_lines WHERE order_id = :id").param("id", id).update();
+        writeLines(id, p);
+        truckPlans.save(id,o.customerId(),plannedFor(in),p.lines());
+        changes.remember(id, approved, access.user().label());
+        List<OrderChanges.Change> changed = changes.of(id).map(OrderChanges.Amendment::changes).orElse(null);
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("total", p.total());
+        data.put("before", o.total());
+        if (changed != null) data.put("changes", changed);
+        event(id, "CHANGED", o.status(), o.status(), afterApproval ? "Changed after approval, so it needs approving again. " + OrderChanges.summary(changed)
+                : changed != null ? "Changed again since it was approved. " + OrderChanges.summary(changed) : null, data);
+        audit.record("order.changed", "order", id, Map.of("total", o.total(), "status", o.status()), Map.of("total", p.total()));
+        if (afterApproval || "SUBMITTED".equals(o.status())) {
+            // Back in the queue with the new details (and new prices).
+            return resubmit(get(id), afterApproval ? "Changed after approval" : "Changed while waiting");
+        }
+        return Boolean.TRUE.equals(in.submit()) ? submit(id) : get(id);
+    }
+
+    public OrderView submit(UUID id) {
+        OrderView o = lock(id);
+        guardEditor(o);
+        requireNotRetailer();
+        if (!Set.of("DRAFT", "RETURNED").contains(o.status())) {
+            throw new BusinessRuleException("NOT_A_DRAFT", "Only a draft or returned order can be sent for approval.");
+        }
+        CustomerView c = customers.get(o.customerId());
+        if (!c.active()) {
+            throw new BusinessRuleException("ACCOUNT_NOT_ACTIVE", c.name() + "'s account is " + c.status().toLowerCase() + ". Contact your sales officer.");
+        }
+        if (o.requestedDate().isBefore(clock.today())) {
+            throw new BusinessRuleException("DATE_PASSED", "The " + (Objects.equals(o.collection(), "DELIVERY") ? "delivery" : "pickup")
+                    + " date has passed. Choose a new date.");
+        }
+        return resubmit(o, null);
+    }
+
+    /** Retailers buy from their distributor's stock: they never place, change or send a Golden Cement order. */
+    private void requireNotRetailer() {
+        if (access.isRetailer()) {
+            throw new BusinessRuleException("RETAILERS_ORDER_FROM_STOCK",
+                    "You order from your distributor's stock, not from Golden Cement. Use Order cement.");
+        }
+    }
+
+    /** Fixes prices for the hold period and puts the order in the sales manager's queue. */
+    private OrderView resubmit(OrderView o, String note) {
+        int holdDays = settings.integer(SettingKey.SALES_PRICE_HOLD_DAYS);
+        jdbc.sql("""
+                UPDATE sales.orders SET price_fixed_at = now(), price_valid_until = :until, submitted_at = now(),
+                    decision_note = NULL, credit_reasons = NULL, credit_message = NULL, updated_at = now() WHERE id = :id
+                """).param("until", clock.today().plusDays(holdDays)).param("id", o.id()).update();
+        OrderView moved = move(get(o.id()), "SUBMITTED", "SUBMITTED", note, Map.of());
+        if (!com.pms.finance.platform.SeedFlag.active()) documents.getObject().order(o.id());
+        notices.submitted(get(o.id()));
+        // Money paid under the earlier rule (before approval) waits on the account until approval takes it.
+        if (o.reservationId() != null && !"CREDIT".equals(o.paymentMethod())) paymentRecorded(o.id());
+        return get(o.id());
+    }
+
+    /* ================================================================ the sales manager's decisions */
+
+    /** Approves (with an optional new date or loading point), then reserves credit or prepaid funds. */
+    public Decision approve(UUID id, DecisionInput in) {
+        OrderView o = lock(id);
+        requireDecider(o);
+        if (!"SUBMITTED".equals(o.status())) {
+            throw new BusinessRuleException("NOT_WAITING", "This order isn't waiting for approval: it is " + label(o.status()) + ".");
+        }
+        // Prices hold for a set time; after that the order is repriced and looked at again.
+        if (o.priceValidUntil() != null && o.priceValidUntil().isBefore(clock.today())) {
+            Priced p = price(customers.get(o.customerId()), inputOf(o), true);
+            if (p.total().compareTo(o.total()) != 0) {
+                jdbc.sql("UPDATE sales.orders SET net = :n, tax = :x, total = :t, price_fixed_at = now(), price_valid_until = :u, updated_at = now() WHERE id = :id")
+                        .param("n", p.net()).param("x", p.tax()).param("t", p.total())
+                        .param("u", clock.today().plusDays(settings.integer(SettingKey.SALES_PRICE_HOLD_DAYS))).param("id", id).update();
+                jdbc.sql("DELETE FROM sales.order_lines WHERE order_id = :id").param("id", id).update();
+                writeLines(id, p);
+                event(id, "REPRICED", "SUBMITTED", "SUBMITTED", "Prices changed since the order was sent",
+                        Map.of("before", o.total(), "after", p.total()));
+                if (!com.pms.finance.platform.SeedFlag.active()) documents.getObject().order(id);
+                return new Decision(get(id), true, "Prices have changed since this order was sent. It now totals GHS "
+                        + Amounts.moneyText(p.total()) + " (was GHS " + Amounts.moneyText(o.total()) + "). Check it and approve again.");
+            }
+        }
+        LocalDate date = in != null && in.scheduledDate() != null ? in.scheduledDate() : o.requestedDate();
+        if (o.pickupDeadline()!=null && date.isAfter(o.pickupDeadline().atZoneSameInstant(clock.zone()).toLocalDate()))
+            throw new BusinessRuleException("PICKUP_WINDOW", "Choose a collection date within 48 hours of full payment.");
+        if (date.isBefore(clock.today())) {
+            throw new BusinessRuleException("DATE_PASSED", "Choose a pickup date from today on.");
+        }
+        Integer point = in != null && in.loadingPoint() != null ? in.loadingPoint() : (bagged(id) ? quietestPoint(date) : null);
+        int points = settings.integer(SettingKey.SALES_LOADING_POINTS);
+        if (point != null && (point < 1 || point > points)) {
+            throw new BusinessRuleException("NO_SUCH_POINT", "Loading points are numbered 1 to " + points + ".");
+        }
+        CurrentUser u = access.user();
+        jdbc.sql("""
+                UPDATE sales.orders SET scheduled_date = :d, loading_point = :p, decided_by = :by, decided_name = :name,
+                    decided_at = now(), decision_note = :note, updated_at = now() WHERE id = :id
+                """).param("d", date).param("p", point).param("by", u.id()).param("name", u.label())
+                .param("note", in == null ? null : trim(in.note())).param("id", id).update();
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("scheduledDate", date.toString());
+        if (point != null) {
+            data.put("loadingPoint", point);
+        }
+        if (!date.equals(o.requestedDate())) {
+            data.put("requestedDate", o.requestedDate().toString());
+        }
+        OrderView approved = move(get(id), "APPROVED", "APPROVED", in == null ? null : trim(in.note()), data);
+        audit.record("order.approved", "order", id, Map.of("status", "SUBMITTED"), Map.of("status", "APPROVED", "scheduledDate", date.toString()));
+        reserve(approved);
+        // Approval turns the pro-forma into the invoice the distributor pays.
+        if (!com.pms.finance.platform.SeedFlag.active()) documents.getObject().order(id, true);
+        return new Decision(get(id), false, null);
+    }
+
+    public OrderView returnOrder(UUID id, String note) {
+        OrderView o = lock(id);
+        requireDecider(o);
+        requireNote(note, "Say what the distributor should change.");
+        if (!"SUBMITTED".equals(o.status())) {
+            throw new BusinessRuleException("NOT_WAITING", "This order isn't waiting for approval.");
+        }
+        releaseCredit(o,"Order returned for changes");
+        jdbc.sql("UPDATE sales.orders SET reservation_id=NULL WHERE id=:id").param("id",id).update();
+        decided(id, note);
+        OrderView r = move(get(id), "RETURNED", "RETURNED", note.trim(), Map.of());
+        audit.record("order.returned", "order", id, Map.of("status", "SUBMITTED"), Map.of("status", "RETURNED", "note", note.trim()));
+        notices.returned(r);
+        return r;
+    }
+
+    public OrderView reject(UUID id, String note) {
+        OrderView o = lock(id);
+        requireDecider(o);
+        requireNote(note, "Say why the order is rejected.");
+        if (!"SUBMITTED".equals(o.status())) {
+            throw new BusinessRuleException("NOT_WAITING", "This order isn't waiting for approval.");
+        }
+        releaseCredit(o,"Order rejected");
+        jdbc.sql("UPDATE sales.orders SET reservation_id=NULL WHERE id=:id").param("id",id).update();
+        decided(id, note);
+        OrderView r = move(get(id), "REJECTED", "REJECTED", note.trim(), Map.of());
+        audit.record("order.rejected", "order", id, Map.of("status", "SUBMITTED"), Map.of("status", "REJECTED", "note", note.trim()));
+        notices.rejected(r);
+        return r;
+    }
+
+    /** Asks credit control again for an order on hold (after a payment or an override). */
+    public OrderView recheck(UUID id) {
+        OrderView o = lock(id);
+        if (!access.isPortal()) {
+            access.requireCustomer(o.customerId());
+        } else if (!o.customerId().equals(access.portalCustomer())) {
+            throw NotFoundException.of("Order", id);
+        } else {
+            access.requireOwnOrder(id, o.createdBy());
+        }
+        if (!"CREDIT_HOLD".equals(o.status())) {
+            throw new BusinessRuleException("NOT_ON_HOLD", "This order isn't waiting for payment or credit.");
+        }
+        return reserve(o);
+    }
+
+    /**
+     * The distributor pays an order waiting for payment from their wallet: the money they have paid in and not yet used
+     * (left over from a cancelled order or one whose collection time ran out, or paid ahead). The wallet covers what it
+     * can; a wallet that covers all of it confirms the order and issues its loading slips, as a verified payment would.
+     */
+    public OrderView payFromWallet(UUID id) {
+        OrderView o = lock(id);
+        if (access.isPortal()) {
+            if (!o.customerId().equals(access.portalCustomer())) {
+                throw NotFoundException.of("Order", id);
+            }
+            access.requirePortal(SalesAccess.PAYING, "pay from the wallet");
+        } else {
+            access.requireCustomer(o.customerId());
+        }
+        if ("SUBMITTED".equals(o.status())) {
+            throw new BusinessRuleException("NOT_APPROVED", "Golden Cement approves this order first. Your wallet pays it as soon as it is approved.");
+        }
+        if (!"CREDIT_HOLD".equals(o.status())) {
+            throw new BusinessRuleException("NOT_WAITING", "This order isn't waiting for payment.");
+        }
+        jdbc.sql("SELECT pg_advisory_xact_lock(hashtext(:k))").param("k", "credit:" + o.customerId()).query().listOfRows();
+        BigDecimal own = o.reservationId() == null ? BigDecimal.ZERO : jdbc.sql("""
+                SELECT coalesce(sum(remaining), 0) FROM creditcontrol.reservations WHERE id = :id AND status = 'ACTIVE' AND expires_at > now()
+                """).param("id", o.reservationId()).query(BigDecimal.class).single();
+        BigDecimal free = receipts.depositBalance(o.customerId()).subtract(credit.reservedDeposits(o.customerId())).max(BigDecimal.ZERO);
+        if (free.signum() <= 0) {
+            throw new BusinessRuleException("WALLET_EMPTY", "Your wallet has nothing free to pay with.");
+        }
+        BigDecimal due = paymentAmount(id);
+        boolean covers = own.add(free).compareTo(o.total()) >= 0;
+        if ("CREDIT".equals(o.paymentMethod()) && !covers) {
+            // An order on credit is only moved to the wallet when the wallet pays all of it.
+            throw new BusinessRuleException("WALLET_SHORT", "Your wallet has GHS " + SalesNotices.money(free)
+                    + " free; this order is GHS " + SalesNotices.money(o.total()) + ". It stays on your credit account.");
+        }
+        if (covers && !"WALLET".equals(o.paymentMethod())) {
+            jdbc.sql("UPDATE sales.orders SET payment_method = 'WALLET', updated_at = now() WHERE id = :id").param("id", id).update();
+        }
+        OrderView after = reserve(get(id));
+        BigDecimal left = paymentAmount(id);
+        BigDecimal used = due.subtract(left).max(BigDecimal.ZERO);
+        if (used.signum() <= 0 && "CREDIT_HOLD".equals(after.status())) {
+            // Nothing could be taken (the account is on hold, for example): undo and say why.
+            String why = jdbc.sql("SELECT credit_message FROM sales.orders WHERE id = :id").param("id", id).query(String.class).optional().orElse(null);
+            throw new BusinessRuleException("WALLET_NOT_USED", "Your wallet couldn't pay this order" + (why == null || why.isBlank() ? "." : ": " + why));
+        }
+        event(id, "WALLET_PAYMENT", o.status(), after.status(), "Paid GHS " + SalesNotices.money(used) + " from the wallet"
+                + (left.signum() > 0 ? "; GHS " + SalesNotices.money(left) + " still to pay" : ""), Map.of("amount", used, "left", left));
+        audit.record("order.wallet_payment", "order", id, Map.of("status", o.status(), "due", due),
+                Map.of("status", after.status(), "paid", used, "left", left));
+        return get(id);
+    }
+
+    /**
+     * The sales manager asks finance to let a held order load over the credit position. Finance
+     * decides it in Approvals; when they approve, the order is confirmed by itself.
+     */
+    public OrderView requestOverride(UUID id, String reason) {
+        OrderView o = lock(id);
+        if(!"CREDIT".equals(o.paymentMethod()))throw new BusinessRuleException("PREPAYMENT_REQUIRED","This order requires cleared payment; a credit override cannot replace it.");
+        if (!access.canDecide()) {
+            throw new BusinessRuleException("NOT_APPROVER", "Only the sales manager asks finance for a credit override.");
+        }
+        if (!"CREDIT_HOLD".equals(o.status())) {
+            throw new BusinessRuleException("NOT_ON_HOLD", "This order isn't waiting for payment or credit.");
+        }
+        requireNote(reason, "Say why this order should load over the credit limit.");
+        if (overrideAsked(id)) {
+            throw new BusinessRuleException("OVERRIDE_ASKED", "Finance already has a request for this order.");
+        }
+        String requestNo = credit.requestOverride(o.customerId(), o.orderNo(), o.total(), reason.trim());
+        event(id, "OVERRIDE_REQUESTED", o.status(), o.status(), "Asked finance for a credit override (" + requestNo + "): " + reason.trim(),
+                Map.of("approval", requestNo));
+        audit.record("order.override_requested", "order", id, null, Map.of("approval", requestNo, "amount", o.total()));
+        return get(id);
+    }
+
+    /** Has the manager already asked finance about this hold? */
+    @Transactional(readOnly = true)
+    public boolean overrideAsked(UUID orderId) {
+        return jdbc.sql("""
+                SELECT count(*) FROM sales.order_events e WHERE e.order_id = :o AND e.kind = 'OVERRIDE_REQUESTED'
+                  AND e.id > coalesce((SELECT max(h.id) FROM sales.order_events h WHERE h.order_id = :o AND h.kind = 'CREDIT_HOLD'), 0)
+                """).param("o", orderId).query(Long.class).single() > 0;
+    }
+
+    /** Run by the hold checker: no access check, acting as the system. */
+    OrderView recheckAsSystem(UUID id) {
+        OrderView o = lock(id);
+        return "CREDIT_HOLD".equals(o.status()) ? reserve(o) : o;
+    }
+
+    /** Recheck live cleared funds at the gate/dispatch, including reversed or reallocated deposits. */
+    String fundingProblem(OrderView o){
+        LoadingApi.Payment p=payment(o,null);
+        return p.cleared()?null:p.message();
+    }
+
+    /**
+     * Where the money for an order stands for loading: on credit, the account must be open; otherwise cleared deposits (less
+     * what other orders hold) must cover every truck still to leave. {@code slipTonnes} prices one truck, when asked about one.
+     */
+    LoadingApi.Payment payment(OrderView o,BigDecimal slipTonnes){
+        var position=credit.position(o.customerId());
+        BigDecimal verified=BigDecimal.ZERO,awaiting=BigDecimal.ZERO;
+        int waiting=0;
+        List<LoadingApi.Receipt> paid=new ArrayList<>();
+        for(Map<String,Object> n:jdbc.sql("""
+                SELECT n.status,n.amount,n.verified_amount,n.method,n.paid_on,r.receipt_no,r.status AS receipt_status
+                FROM sales.payment_notices n LEFT JOIN receivables.receipts r ON r.id=n.receipt_id
+                WHERE n.order_id=:o ORDER BY n.created_at,n.id""").param("o",o.id()).query().listOfRows()){
+            if("CONFIRMED".equals(n.get("status"))&&"POSTED".equals(n.get("receipt_status"))&&n.get("verified_amount")!=null){
+                verified=verified.add((BigDecimal)n.get("verified_amount"));
+                paid.add(new LoadingApi.Receipt((String)n.get("receipt_no"),(BigDecimal)n.get("verified_amount"),(String)n.get("method"),
+                        n.get("paid_on") instanceof java.sql.Date d?d.toLocalDate():(LocalDate)n.get("paid_on")));
+            }else if("NEW".equals(n.get("status"))){
+                awaiting=awaiting.add((BigDecimal)n.get("amount"));
+                waiting++;
+            }
+        }
+        BigDecimal tonnes=jdbc.sql("SELECT coalesce(sum(tonnes),0) FROM sales.loading_slips WHERE order_id=:id AND status NOT IN ('DISPATCHED','CANCELLED')").param("id",o.id()).query(BigDecimal.class).single();
+        BigDecimal needed=share(o,tonnes);
+        BigDecimal truck=slipTonnes==null?null:share(o,slipTonnes);
+        boolean onAccount="CREDIT".equals(o.paymentMethod());
+        BigDecimal limit=onAccount?position.limit():null,headroom=onAccount?position.available():null;
+        if(!position.active()||position.onHold()){
+            return new LoadingApi.Payment(o.paymentMethod(),"ON_HOLD",false,o.total(),truck,needed,null,BigDecimal.ZERO,verified,awaiting,waiting,limit,headroom,paid,
+                    "The distributor account is blocked or on hold.");
+        }
+        if(onAccount){
+            return new LoadingApi.Payment(o.paymentMethod(),"ON_CREDIT",true,o.total(),truck,needed,null,BigDecimal.ZERO,verified,awaiting,waiting,limit,headroom,paid,null);
+        }
+        BigDecimal own=o.reservationId()==null?BigDecimal.ZERO:jdbc.sql("SELECT coalesce(sum(remaining),0) FROM creditcontrol.reservations WHERE id=:id AND status='ACTIVE' AND expires_at>now()").param("id",o.reservationId()).query(BigDecimal.class).single();
+        BigDecimal available=receipts.depositBalance(o.customerId()).subtract(credit.reservedDeposits(o.customerId())).add(own);
+        BigDecimal shortfall=needed.subtract(available).max(BigDecimal.ZERO);
+        if(shortfall.signum()==0){
+            return new LoadingApi.Payment(o.paymentMethod(),"PAID",true,o.total(),truck,needed,available,BigDecimal.ZERO,verified,awaiting,waiting,null,null,paid,null);
+        }
+        String message="Cleared payment is GH₵ "+SalesNotices.money(shortfall)+" short of the GH₵ "+SalesNotices.money(needed)+" still to load"
+                +(waiting>0?" ("+waiting+(waiting==1?" payment is":" payments are")+" waiting for the cashier)":"")
+                +". The cashier must verify the payment before this truck is loaded.";
+        return new LoadingApi.Payment(o.paymentMethod(),"NOT_PAID",false,o.total(),truck,needed,available.max(BigDecimal.ZERO),shortfall,verified,awaiting,waiting,null,null,paid,message);
+    }
+
+    /** What part of the order a number of tonnes is worth. */
+    private static BigDecimal share(OrderView o,BigDecimal tonnes){
+        return o.tonnes().signum()==0?o.total():o.total().multiply(tonnes).divide(o.tonnes(),2,RoundingMode.HALF_UP);
+    }
+    void requireFunding(OrderView o){
+        jdbc.sql("SELECT pg_advisory_xact_lock(hashtext(:k))").param("k","credit:"+o.customerId()).query().listOfRows();
+        String problem=fundingProblem(o);
+        if(problem!=null)throw new BusinessRuleException("PAYMENT_NOT_CLEARED",problem);
+    }
+
+    void paymentReversed(UUID id,String reason){
+        OrderView o=lock(id);
+        if("CREDIT".equals(o.paymentMethod()))return;
+        if("SUBMITTED".equals(o.status())&&o.reservationId()!=null)paymentRecorded(id);
+        if(Set.of("CONFIRMED","LOADING").contains(o.status())&&slipsBeyond(id,"ISSUED")==0&&fundingProblem(o)!=null){
+            releaseCredit(o,"Verified payment reversed");cancelSlips(id);
+            jdbc.sql("UPDATE sales.orders SET reservation_id=NULL,credit_reasons='PAYMENT_REVERSED',credit_message=:m WHERE id=:id").param("m","Payment was reversed: "+reason).param("id",id).update();
+            move(get(id),"CREDIT_HOLD","PAYMENT_REVERSED",reason,Map.of());
+        } else event(id,"PAYMENT_REVERSED",o.status(),o.status(),reason,Map.of());
+    }
+
+    BigDecimal paymentAmount(UUID id) {
+        OrderView o = get(id);
+        Map<String,Object> paid = jdbc.sql("""
+                SELECT coalesce(sum(n.amount) FILTER (WHERE n.status='NEW'),0) AS waiting,
+                    coalesce(sum(coalesce(n.verified_amount,n.amount)) FILTER (WHERE n.status='CONFIRMED' AND r.status='POSTED'),0) AS verified
+                FROM sales.payment_notices n LEFT JOIN receivables.receipts r ON r.id=n.receipt_id WHERE n.order_id=:id
+                """).param("id",id).query().singleRow();
+        // Cleared account credit already reserved for this order reduces the payment too. It overlaps verified notices.
+        BigDecimal reserved = o.reservationId() == null ? BigDecimal.ZERO : jdbc.sql("""
+                SELECT coalesce(sum(amount),0) FROM creditcontrol.reservations WHERE id=:id
+                    AND (status='CONSUMED' OR (status='ACTIVE' AND expires_at>now()))
+                """).param("id",o.reservationId()).query(BigDecimal.class).single();
+        BigDecimal funded = reserved.max((BigDecimal)paid.get("verified"));
+        return o.total().subtract(funded).subtract((BigDecimal)paid.get("waiting")).max(BigDecimal.ZERO);
+    }
+
+    /**
+     * A verified payment counts once the sales manager has approved the order: it confirms an order waiting for payment.
+     * Before approval nothing is set aside; an order still holding money from the earlier pay-first rule gives it back to
+     * the account, where approval takes it.
+     */
+    OrderView paymentRecorded(UUID id){
+        OrderView o=lock(id);
+        if("CREDIT_HOLD".equals(o.status()))return reserve(o);
+        if(!"SUBMITTED".equals(o.status())||o.reservationId()==null||"CREDIT".equals(o.paymentMethod()))return o;
+        jdbc.sql("SELECT pg_advisory_xact_lock(hashtext(:k))").param("k","credit:"+o.customerId()).query().listOfRows();
+        releaseCredit(o,"Payments count once the order is approved");
+        jdbc.sql("UPDATE sales.orders SET reservation_id=NULL WHERE id=:id").param("id",id).update();
+        return get(id);
+    }
+
+    private OrderView reserve(OrderView o) {
+        jdbc.sql("SELECT pg_advisory_xact_lock(hashtext(:k))").param("k","credit:"+o.customerId()).query().listOfRows();
+        releaseCredit(o,"Replacing the provisional payment reservation");
+        jdbc.sql("UPDATE sales.orders SET reservation_id=NULL WHERE id=:id").param("id",o.id()).update();
+        int hours = (int) Math.max(24, Duration.between(clock.now(),
+                o.scheduledDate().plusDays(3).atStartOfDay(clock.zone())).toHours());
+        CreditDecision d = credit.check(new CreditControlApi.CheckRequest(o.customerCode(), o.total(), o.orderNo(), true, hours, !"CREDIT".equals(o.paymentMethod())));
+        if ("APPROVED".equals(d.decision())) {
+            if (!"CREDIT".equals(o.paymentMethod())) startPickupWindow(o);
+            jdbc.sql("UPDATE sales.orders SET reservation_id = :r, credit_reasons = :why, credit_message = NULL, updated_at = now() WHERE id = :id")
+                    .param("r", d.reservationId()).param("why", String.join(",", d.reasons())).param("id", o.id()).update();
+            OrderView confirmed = move(get(o.id()), "CONFIRMED", "CONFIRMED",
+                    d.reasons().contains("OVERRIDE_APPLIED") ? "Credit approved under an override" : null,
+                    Map.of("credit", d.reasons().contains("OVERRIDE_APPLIED") ? "override" : "approved"));
+            issueSlips(confirmed);
+            notices.confirmed(confirmed);
+            return get(o.id());
+        }
+        String message = d.message();
+        if(!"CREDIT".equals(o.paymentMethod())&&d.reasons().contains("PAYMENT_REQUIRED")){
+            BigDecimal available=receipts.depositBalance(o.customerId()).subtract(credit.reservedDeposits(o.customerId())).max(BigDecimal.ZERO).min(o.total());
+            if(available.signum()>0){
+                var partial=credit.check(new CreditControlApi.CheckRequest(o.customerCode(),available,o.orderNo(),true,hours,true));
+                if("APPROVED".equals(partial.decision()))jdbc.sql("UPDATE sales.orders SET reservation_id=:r WHERE id=:id").param("r",partial.reservationId()).param("id",o.id()).update();
+            }
+        }
+        jdbc.sql("UPDATE sales.orders SET credit_reasons = :why, credit_message = :m, updated_at = now() WHERE id = :id")
+                .param("why", String.join(",", d.reasons())).param("m", message).param("id", o.id()).update();
+        if (!"CREDIT_HOLD".equals(o.status())) {
+            OrderView held = move(get(o.id()), "CREDIT_HOLD", "CREDIT_HOLD", message, Map.of("reasons", d.reasons()));
+            notices.creditHold(held);
+            return held;
+        }
+        return get(o.id());
+    }
+
+    private void startPickupWindow(OrderView o) {
+        if (o.fullyPaidAt() != null || "CREDIT".equals(o.paymentMethod())) return;
+        var paid = clock.now();
+        int changed = jdbc.sql("UPDATE sales.orders SET fully_paid_at=:at, pickup_deadline=:due WHERE id=:id AND fully_paid_at IS NULL")
+                .param("at", paid).param("due", paid.plusHours(48)).param("id", o.id()).update();
+        if (changed > 0) {
+            event(o.id(), "PICKUP_DEADLINE_SET", o.status(), o.status(),
+                    "Collect within 48 hours of full payment. Uncollected quantities expire; unused money goes back to your wallet.",
+                    Map.of("deadline", paid.plusHours(48).toString()));
+            notices.pickupDeadline(get(o.id()));
+        }
+    }
+
+    /** Called by the scheduler with one locked order per transaction. In-flight trucks are never cancelled. */
+    public OrderView expirePickup(UUID id) {
+        OrderView o = lock(id);
+        if (o.pickupDeadline() == null || o.pickupDeadline().isAfter(clock.now()) || o.pickupExpiredAt() != null
+                || !Set.of("SUBMITTED", "CREDIT_HOLD", "CONFIRMED", "LOADING").contains(o.status())) return o;
+        long inFlight = jdbc.sql("SELECT count(*) FROM sales.loading_slips WHERE order_id=:o AND status IN ('WEIGHED_IN','LOADED','HELD')")
+                .param("o", id).query(Long.class).single();
+        if (inFlight > 0) return o;
+        long collected = jdbc.sql("SELECT count(*) FROM sales.loading_slips WHERE order_id=:o AND status='DISPATCHED'")
+                .param("o", id).query(Long.class).single();
+        releaseCredit(o, "Collection deadline expired; unused money is back in the wallet");
+        cancelSlips(id);
+        jdbc.sql("UPDATE sales.orders SET pickup_expired_at=:at WHERE id=:id").param("at", clock.now()).param("id", id).update();
+        String to = collected > 0 ? "DISPATCHED" : "CANCELLED";
+        OrderView expired = move(o, to, collected > 0 ? "DISPATCHED" : "CANCELLED",
+                "48-hour collection deadline expired. Uncollected quantities cancelled; the unused money is back in your wallet for another order.", Map.of("expired", true));
+        audit.record("order.pickup_expired", "order", id, Map.of("status", o.status()), Map.of("status", to));
+        notices.pickupExpired(expired);
+        return get(id);
+    }
+
+    /* ================================================================ after approval */
+
+    public OrderView cancel(UUID id, String reason) {
+        OrderView o = lock(id);
+        if (access.isPortal()) {
+            if (!o.customerId().equals(access.portalCustomer())) {
+                throw NotFoundException.of("Order", id);
+            }
+            access.requirePortal(SalesAccess.ORDERING, "cancel orders");
+            access.requireOwnOrder(id, o.createdBy());
+            if ("LOADING".equals(o.status())) {
+                throw new BusinessRuleException("NOT_CANCELLABLE", "This order has been sent for loading. Ask your sales officer to cancel it.");
+            }
+        } else {
+            access.requireCustomer(o.customerId());
+            requireNote(reason, "Say why the order is cancelled.");
+        }
+        if (!CANCELLABLE.contains(o.status())) {
+            throw new BusinessRuleException("NOT_CANCELLABLE", "This order can't be cancelled: it is " + label(o.status()) + ".");
+        }
+        if (slipsBeyond(id, "ISSUED") > 0) {
+            throw new BusinessRuleException("LOADING_STARTED", "A truck for this order is already at the plant. Ask your sales officer.");
+        }
+        releaseCredit(o, "Order cancelled");
+        cancelSlips(id);
+        OrderView c = move(o, "CANCELLED", "CANCELLED", trim(reason), Map.of());
+        audit.record("order.cancelled", "order", id, Map.of("status", o.status()), Map.of("status", "CANCELLED", "reason", String.valueOf(reason)));
+        notices.cancelled(c);
+        return c;
+    }
+
+    /** The sales manager moves a confirmed order to another day or loading point. */
+    public OrderView reschedule(UUID id, DecisionInput in) {
+        OrderView o = lock(id);
+        if (!access.canDecide()) {
+            throw new BusinessRuleException("NOT_APPROVER", "Only the sales manager can move an approved order.");
+        }
+        if (!Set.of("CONFIRMED", "CREDIT_HOLD").contains(o.status()) || in == null || in.scheduledDate() == null) {
+            throw new BusinessRuleException("NOT_SCHEDULABLE", "Choose a new date for a confirmed order.");
+        }
+        if (in.scheduledDate().isBefore(clock.today())) {
+            throw new BusinessRuleException("DATE_PASSED", "Choose a date from today on.");
+        }
+        Integer point = in.loadingPoint() != null ? in.loadingPoint() : o.loadingPoint();
+        jdbc.sql("UPDATE sales.orders SET scheduled_date = :d, loading_point = :p, updated_at = now() WHERE id = :id")
+                .param("d", in.scheduledDate()).param("p", point).param("id", id).update();
+        jdbc.sql("UPDATE sales.loading_slips SET loading_point = :p WHERE order_id = :id AND status = 'ISSUED'")
+                .param("p", point).param("id", id).update();
+        event(id, "RESCHEDULED", o.status(), o.status(), trim(in.note()),
+                Map.of("from", String.valueOf(o.scheduledDate()), "to", in.scheduledDate().toString(), "loadingPoint", String.valueOf(point)));
+        audit.record("order.rescheduled", "order", id, Map.of("scheduledDate", String.valueOf(o.scheduledDate())),
+                Map.of("scheduledDate", in.scheduledDate().toString()));
+        OrderView r = get(id);
+        notices.rescheduled(r);
+        return r;
+    }
+
+    /**
+     * Puts trucks and drivers on the loading slips, and texts each driver their slip. Distributors run their own trucks,
+     * so only they (or their retailer, on their own order) name them; sales staff don't.
+     */
+    public OrderView assignTrucks(UUID id, List<TruckAssignment> assignments) {
+        if (!access.isPortal()) {
+            throw new BusinessRuleException("DISTRIBUTOR_TRUCKS", "Distributors add their own trucks and drivers on the portal.");
+        }
+        OrderView o = lock(id);
+        if (!o.customerId().equals(access.portalCustomer())) {
+            throw NotFoundException.of("Order", id);
+        }
+        access.requirePortal(SalesAccess.ORDERING, "assign trucks");
+        access.requireOwnOrder(id, o.createdBy());
+        if (!Set.of("CONFIRMED", "LOADING").contains(o.status())) {
+            throw new BusinessRuleException("NOT_CONFIRMED", "Trucks are added once the order is confirmed.");
+        }
+        for (TruckAssignment a : assignments == null ? List.<TruckAssignment>of() : assignments) {
+            Map<String, Object> slip = jdbc.sql("SELECT status,vehicle_reg,token,pickup_at FROM sales.loading_slips WHERE id = :s AND order_id = :o FOR UPDATE")
+                    .param("s", a.slipId()).param("o", id).query().listOfRows().stream().findFirst()
+                    .orElseThrow(() -> NotFoundException.of("Loading slip", a.slipId()));
+            if (!"ISSUED".equals(slip.get("status"))) {
+                throw new BusinessRuleException("SLIP_IN_USE", "That truck is already at the plant; its details can't change.");
+            }
+            if (jdbc.sql("SELECT count(*) FROM weighbridge.gate_passes WHERE slip_id = :s").param("s", a.slipId()).query(Long.class).single() > 0) {
+                throw new BusinessRuleException("TRUCK_ALREADY_ADMITTED", "This truck has entered the gate. Its plate cannot be changed.");
+            }
+            String reg = trim(a.vehicleReg());
+            String driver = trim(a.driverName());
+            String phone = trim(a.driverPhone());
+            if (a.truckId() != null) {
+                Map<String, Object> t = jdbc.sql("SELECT reg_no, driver_name, driver_phone FROM sales.trucks WHERE id = :t AND customer_id = :c AND active")
+                        .param("t", a.truckId()).param("c", o.customerId()).query().listOfRows().stream().findFirst()
+                        .orElseThrow(() -> NotFoundException.of("Truck", a.truckId()));
+                reg = (String) t.get("reg_no");
+                driver = driver != null ? driver : (String) t.get("driver_name");
+                phone = phone != null ? phone : (String) t.get("driver_phone");
+            }
+            if (reg == null) {
+                throw new BusinessRuleException("REG_REQUIRED", "Enter the truck's registration number.");
+            }
+            if (a.pickupAt() != null && (a.pickupAt().isBefore(clock.now()) || (o.pickupDeadline() != null && a.pickupAt().isAfter(o.pickupDeadline()))))
+                throw new BusinessRuleException("PICKUP_TIME", "Choose a future pickup time within the order's 48-hour collection window.");
+            String token = slip.get("vehicle_reg") == null || Objects.equals(reg.toUpperCase(), slip.get("vehicle_reg")) ? (String) slip.get("token") : Ids.newToken();
+            jdbc.sql("UPDATE sales.loading_slips SET truck_id = :t, vehicle_reg = :r, driver_name = :d, driver_phone = :p, pickup_at=coalesce(:pickup,pickup_at), token=:token WHERE id = :s")
+                    .param("t", a.truckId()).param("r", reg.toUpperCase()).param("d", driver).param("p", phone).param("pickup", a.pickupAt())
+                    .param("token", token).param("s", a.slipId()).update();
+            audit.record("loading_slip.truck_changed", "loading_slip", a.slipId(), null,
+                    Map.of("vehicleReg", reg.toUpperCase(), "order", o.orderNo()));
+            notices.driverSlip(o, a.slipId());
+            slipChanged(a.slipId());
+        }
+        event(id, "TRUCKS_ASSIGNED", o.status(), o.status(), null, Map.of("trucks", assignments == null ? 0 : assignments.size()));
+        return get(id);
+    }
+
+    /** The distributor confirms the cement arrived. */
+    public OrderView confirmReceipt(UUID id) {
+        OrderView o = lock(id);
+        if (!access.isPortal() || !o.customerId().equals(access.portalCustomer())) {
+            throw NotFoundException.of("Order", id);
+        }
+        access.requireOwnOrder(id, o.createdBy());
+        if (!"DISPATCHED".equals(o.status())) {
+            throw new BusinessRuleException("NOT_DISPATCHED", "Receipt is confirmed once every truck has left the plant.");
+        }
+        return deliver(o, "Receipt confirmed by " + access.user().label());
+    }
+
+    OrderView deliver(OrderView o, String note) {
+        jdbc.sql("UPDATE sales.loading_slips SET received_at = coalesce(received_at, now()) WHERE order_id = :id AND status = 'DISPATCHED'")
+                .param("id", o.id()).update();
+        jdbc.sql("UPDATE sales.orders SET delivered_at = now() WHERE id = :id").param("id", o.id()).update();
+        OrderView done = move(get(o.id()), "DELIVERED", "DELIVERED", note, Map.of());
+        // What the trucks carried goes into the distributor's own store.
+        distributorStock.received(done);
+        return done;
+    }
+
+    /* ================================================================ loading */
+
+    /**
+     * The sales officer releases a confirmed order to the plant: every truck is named and the money
+     * is in place. The gate lets its trucks in from now on.
+     */
+    public OrderView sendForLoading(UUID id, String note) {
+        OrderView o = lock(id);
+        if (access.isPortal() || (!access.isOfficer() && !access.canDecide())) {
+            throw new BusinessRuleException("FORBIDDEN", "Only sales staff send orders for loading.");
+        }
+        access.requireCustomer(o.customerId());
+        if ("LOADING".equals(o.status())) {
+            return o; // sent already
+        }
+        if (!"CONFIRMED".equals(o.status())) {
+            throw new BusinessRuleException("NOT_CONFIRMED", "Only a confirmed order is sent for loading: this one is " + label(o.status()) + ".");
+        }
+        Map<String, Object> slips = jdbc.sql("""
+                SELECT count(*) AS open, count(*) FILTER (WHERE vehicle_reg IS NULL) AS missing
+                FROM sales.loading_slips WHERE order_id = :o AND status = 'ISSUED'
+                """).param("o", id).query().singleRow();
+        int open = ((Number) slips.get("open")).intValue();
+        int missing = ((Number) slips.get("missing")).intValue();
+        if (open == 0) {
+            throw new BusinessRuleException("NO_SLIPS", "This order has no loading slips waiting to load.");
+        }
+        if (missing > 0) {
+            throw new BusinessRuleException("TRUCKS_MISSING", o.customerName() + " hasn't added the truck and driver for "
+                    + (missing == 1 ? "1 loading slip" : missing + " loading slips")
+                    + " yet. Distributors add them on the portal; the gate checks each truck against its slip.");
+        }
+        requireFunding(o);
+        String text = trim(note);
+        if (text != null && text.length() > 1000) {
+            throw new BusinessRuleException("NOTE_TOO_LONG", "Keep the note under 1,000 characters.");
+        }
+        OrderView sent = move(o, "LOADING", "SENT_FOR_LOADING", text, Map.of("trucks", open));
+        audit.record("order.sent_for_loading", "order", id, Map.of("status", "CONFIRMED"), Map.of("status", "LOADING", "trucks", open));
+        // The slips print again showing they are released, for the gate.
+        jdbc.sql("SELECT id FROM sales.loading_slips WHERE order_id = :o AND status = 'ISSUED'").param("o", id).query(UUID.class).list()
+                .forEach(this::slipChanged);
+        notices.sentForLoading(sent);
+        return sent;
+    }
+
+    /* ================================================================ status changes */
+
+    /** The only way an order's status changes: checks the step, records it and tells everyone who cares. */
+    /** The first truck of a confirmed order is on the weighbridge, weighed empty: the order is loading. Called with the order locked. */
+    OrderView startLoading(OrderView o, String slipNo) {
+        OrderView after = move(o, "LOADING", "LOADING_STARTED", slipNo + " weighed in empty at the weighbridge", Map.of("slip", slipNo));
+        audit.record("order.loading_started", "order", o.id(), Map.of("status", "CONFIRMED"), Map.of("status", "LOADING", "slip", slipNo));
+        return after;
+    }
+
+    OrderView move(OrderView o, String to, String kind, String note, Map<String, Object> data) {
+        if (!Sales.NEXT.getOrDefault(o.status(), Set.of()).contains(to)) {
+            throw new BusinessRuleException("BAD_STEP", "An order that is " + label(o.status()) + " can't become " + label(to) + ".");
+        }
+        int n = jdbc.sql("UPDATE sales.orders SET status = :to, version = version + 1, updated_at = now() WHERE id = :id AND version = :v")
+                .param("to", to).param("id", o.id()).param("v", o.version()).update();
+        if (n == 0) {
+            throw new ConflictException("Someone else changed this order at the same time. Open it again.");
+        }
+        event(o.id(), kind, o.status(), to, note, data);
+        // Approved again, rejected or cancelled: the changes since the last approval have been dealt with.
+        if (Set.of("APPROVED", "REJECTED", "CANCELLED").contains(to)) changes.forget(o.id());
+        OrderView after = get(o.id());
+        if (!o.status().equals(to)) {
+            events.publishEvent(new SalesEvents.OrderStatusChanged(Ids.newId(), o.id(), o.orderNo(), o.customerId(), o.customerName(),
+                    o.status(), to, after.total(), after.tonnes(), after.trucks(), after.scheduledDate(), clock.now()));
+        }
+        return after;
+    }
+
+    void event(UUID orderId, String kind, String from, String to, String note, Map<String, Object> data) {
+        CurrentUser u = access.user();
+        jdbc.sql("""
+                INSERT INTO sales.order_events (order_id, actor_id, actor_name, kind, from_status, to_status, note, data)
+                VALUES (:o, :a, :n, :k, :f, :t, :note, CAST(:d AS jsonb))
+                """).param("o", orderId).param("a", u.id()).param("n", u.label()).param("k", kind).param("f", from).param("t", to)
+                .param("note", note).param("d", json.write(data == null ? Map.of() : data)).update();
+    }
+
+    OrderView lock(UUID id) {
+        jdbc.sql("SELECT id FROM sales.orders WHERE id = :id FOR UPDATE").param("id", id).query(UUID.class).optional()
+                .orElseThrow(() -> NotFoundException.of("Order", id));
+        OrderView o = get(id);
+        if (access.isPortal() && !o.customerId().equals(access.portalCustomer())) {
+            throw NotFoundException.of("Order", id);
+        }
+        access.requireSent(o);
+        return o;
+    }
+
+    List<Sales.LineView> lines(UUID orderId) {
+        return jdbc.sql("""
+                SELECT id, line_no, sku, description, quantity, uom, unit_price, list_price, net, tax_code, tax, tonnes, per_truck, kind
+                FROM sales.order_lines WHERE order_id = :o ORDER BY line_no
+                """).param("o", orderId).query(Sales.LineView.class).list();
+    }
+
+    /* ================================================================ pricing */
+
+    Priced price(CustomerView c, OrderInput in, boolean ignoreDate) {
+        if (in.lines() == null || in.lines().isEmpty()) {
+            throw new BusinessRuleException("NO_LINES", "Choose at least one product.");
+        }
+        LocalDate date = in.requestedDate();
+        if (date == null) {
+            throw new BusinessRuleException("DATE_REQUIRED", "Choose a pickup or delivery date.");
+        }
+        if (!ignoreDate && (date.isBefore(clock.today()) || date.isAfter(clock.today().plusDays(60)))) {
+            throw new BusinessRuleException("DATE_OUT_OF_RANGE", "Choose a date between today and 60 days ahead.");
+        }
+        boolean whole = settings.flag(SettingKey.SALES_WHOLE_TRUCKLOADS);
+        LocalDate priceDate = clock.today();
+        List<PricedLine> lines = new ArrayList<>();
+        BigDecimal tonnes = BigDecimal.ZERO;
+        int trucks = 0;
+        Map<String, BigDecimal> merged = new LinkedHashMap<>();
+        for (LineInput l : in.lines()) {
+            if (l == null || l.sku() == null || l.quantity() == null || l.quantity().signum() <= 0) {
+                throw new BusinessRuleException("BAD_LINE", "Each product needs a quantity above zero.");
+            }
+            merged.merge(l.sku(), l.quantity(), BigDecimal::add);
+        }
+        for (Map.Entry<String, BigDecimal> e : merged.entrySet()) {
+            Product p = pricing.product(e.getKey()).filter(Product::active).filter(OrderService::orderable)
+                    .orElseThrow(() -> new BusinessRuleException("UNKNOWN_PRODUCT", e.getKey() + " can't be ordered."));
+            BigDecimal qty = e.getValue();
+            BigDecimal per = perTruck(p);
+            BigDecimal loads = qty.divide(per, 6, RoundingMode.HALF_UP);
+            if ("BAG".equals(p.baseUom()) && qty.stripTrailingZeros().scale() > 0) {
+                throw new BusinessRuleException("WHOLE_BAGS", "Enter a whole number of bags.");
+            }
+            if (whole && !"BAG".equals(p.baseUom()) && loads.stripTrailingZeros().scale() > 0) {
+                throw new BusinessRuleException("WHOLE_TRUCKLOADS", p.name() + " is ordered in whole truckloads of "
+                        + Amounts.quantityText(per) + ("TONNE".equals(p.baseUom()) ? " t" : " bags") + ".");
+            }
+            Quote q = pricing.quote(c.id(), p.sku(), p.baseUom(), qty, priceDate);
+            BigDecimal net = Amounts.money(q.net());
+            BigDecimal tax = pricing.tax(q.taxCode(), net).totalTax();
+            BigDecimal t = pricing.tonnes(p.sku(), qty, p.baseUom());
+            tonnes = tonnes.add(t);
+            trucks += loads.setScale(0, RoundingMode.CEILING).intValueExact();
+            lines.add(new PricedLine(p.sku(), p.name(), qty, p.baseUom(), q.unitPrice(), net, q.taxCode(), tax, t, per, "PRODUCT"));
+        }
+        if ("DELIVERY".equals(collection(in))) {
+            if (in.siteId() == null) {
+                throw new BusinessRuleException("SITE_REQUIRED", "Choose where to deliver.");
+            }
+            String zone = jdbc.sql("SELECT zone FROM sales.delivery_sites WHERE id = :s AND customer_id = :c AND active")
+                    .param("s", in.siteId()).param("c", c.id()).query(String.class).optional()
+                    .orElseThrow(() -> new BusinessRuleException("UNKNOWN_SITE", "That delivery site isn't on this account."));
+            String sku = "SVC-HAUL-ZONE-" + zone;
+            Product haul = pricing.product(sku).orElseThrow(() -> new BusinessRuleException("DELIVERY_NOT_PRICED", "Delivery to zone " + zone + " has no price yet."));
+            Quote q = pricing.quote(c.id(), sku, haul.baseUom(), tonnes, priceDate);
+            BigDecimal net = Amounts.money(q.net());
+            lines.add(new PricedLine(sku, haul.name(), tonnes, haul.baseUom(), q.unitPrice(), net, q.taxCode(),
+                    pricing.tax(q.taxCode(), net).totalTax(), BigDecimal.ZERO, null, "DELIVERY"));
+        }
+        BigDecimal net = lines.stream().map(PricedLine::net).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal tax = lines.stream().map(PricedLine::tax).reduce(BigDecimal.ZERO, BigDecimal::add);
+        return new Priced(lines, Amounts.money(net), Amounts.money(tax), Amounts.money(net.add(tax)), tonnes.setScale(3, RoundingMode.HALF_UP), trucks);
+    }
+
+    private void writeLines(UUID orderId, Priced p) {
+        int n = 1;
+        for (PricedLine l : p.lines()) {
+            jdbc.sql("""
+                    INSERT INTO sales.order_lines (id, order_id, line_no, sku, description, quantity, uom, unit_price, list_price,
+                        net, tax_code, tax, tonnes, per_truck, kind)
+                    VALUES (:id, :o, :n, :sku, :d, :q, :u, :p, :p, :net, :tc, :tax, :t, :per, :k)
+                    """).param("id", Ids.newId()).param("o", orderId).param("n", n++).param("sku", l.sku()).param("d", l.description())
+                    .param("q", l.quantity()).param("u", l.uom()).param("p", l.unitPrice()).param("net", l.net()).param("tc", l.taxCode())
+                    .param("tax", l.tax()).param("t", l.tonnes()).param("per", l.perTruck()).param("k", l.kind()).update();
+        }
+    }
+
+    private OrderInput inputOf(OrderView o) {
+        List<LineInput> lines = lines(o.id()).stream().filter(l -> "PRODUCT".equals(l.kind()))
+                .map(l -> new LineInput(l.sku(), l.quantity())).toList();
+        return new OrderInput(o.customerId(), lines, o.collection(), o.siteId(), o.requestedDate(), o.paymentMethod(), o.notes(), false);
+    }
+
+    /* ================================================================ loading slips */
+
+    private void issueSlips(OrderView o) {
+        int seq = jdbc.sql("SELECT coalesce(max(truck_seq),0)+1 FROM sales.loading_slips WHERE order_id=:id").param("id",o.id()).query(Integer.class).single();
+        for (Sales.LineView l : lines(o.id())) {
+            if (!"PRODUCT".equals(l.kind()) || l.perTruck() == null) {
+                continue;
+            }
+            BigDecimal left = l.quantity();
+            int loadIndex=1;
+            while (left.signum() > 0) {
+                BigDecimal q = left.min(l.perTruck());
+                var selected=truckPlans.forLoad(o.id(),o.customerId(),l.sku(),loadIndex++,l.uom(),pricing.tonnes(l.sku(),q,l.uom()));
+                UUID slipId = Ids.newId();
+                jdbc.sql("""
+                        INSERT INTO sales.loading_slips (id, slip_no, token, order_id, truck_seq, sku, quantity, uom, tonnes, loading_point)
+                        VALUES (:id, :no, :tok, :o, :seq, :sku, :q, :u, :t, :p)
+                        """).param("id", slipId).param("no", numbers.next("LS", clock.today().getYear())).param("tok", token())
+                        .param("o", o.id()).param("seq", seq++).param("sku", l.sku()).param("q", q).param("u", l.uom())
+                        .param("t", pricing.tonnes(l.sku(), q, l.uom())).param("p", o.loadingPoint()).update();
+                if(selected!=null){
+                    jdbc.sql("UPDATE sales.loading_slips SET truck_id=:t,vehicle_reg=:r,driver_name=:d,driver_phone=:p WHERE id=:id")
+                        .param("t",selected.id()).param("r",selected.vehicleReg()).param("d",selected.driverName()).param("p",selected.driverPhone()).param("id",slipId).update();
+                    notices.driverSlip(o,slipId);
+                }
+                slipChanged(slipId);
+                left = left.subtract(q);
+            }
+        }
+    }
+
+    void cancelSlips(UUID orderId) {
+        List<UUID> ids = jdbc.sql("UPDATE sales.loading_slips SET status = 'CANCELLED' WHERE order_id = :o AND status = 'ISSUED' RETURNING id")
+                .param("o", orderId).query(UUID.class).list();
+        ids.forEach(this::slipChanged);
+    }
+
+    void slipChanged(UUID slipId) {
+        Sales.SlipView s = jdbc.sql(LoadingService.SLIP_SELECT + " WHERE l.id = :id").param("id", slipId).query(Sales.SlipView.class).single();
+        UUID customerId = jdbc.sql("SELECT customer_id FROM sales.orders WHERE id = :o").param("o", s.orderId()).query(UUID.class).single();
+        events.publishEvent(new SalesEvents.LoadingSlipChanged(Ids.newId(), s.id(), s.slipNo(), s.orderNo(), customerId, s.status(), s.sku(),
+                s.quantity(), s.uom(), s.vehicleReg(), s.loadingPoint(), s.scheduledDate(), clock.now()));
+    }
+
+    private int slipsBeyond(UUID orderId, String status) {
+        return jdbc.sql("SELECT count(*) FROM sales.loading_slips WHERE order_id = :o AND status NOT IN ('CANCELLED', :s)")
+                .param("o", orderId).param("s", status).query(Integer.class).single();
+    }
+
+    private void releaseCredit(OrderView o, String reason) {
+        if (o.reservationId() != null) {
+            credit.release(o.reservationId(), reason + " (" + o.orderNo() + ")");
+        }
+    }
+
+    private static String token() {
+        byte[] b = new byte[18];
+        RANDOM.nextBytes(b);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(b);
+    }
+
+    /* ================================================================ rules */
+
+    private boolean bagged(UUID orderId) {
+        return lines(orderId).stream().anyMatch(l -> "PRODUCT".equals(l.kind()) && "BAG".equals(l.uom()));
+    }
+
+    /** The loading point with the fewest trucks booked on a day. */
+    int quietestPoint(LocalDate date) {
+        int points = settings.integer(SettingKey.SALES_LOADING_POINTS);
+        Map<Integer, Integer> booked = new LinkedHashMap<>();
+        for (int p = 1; p <= points; p++) {
+            booked.put(p, 0);
+        }
+        jdbc.sql("""
+                SELECT l.loading_point, count(*) AS n FROM sales.loading_slips l JOIN sales.orders o ON o.id = l.order_id
+                WHERE o.scheduled_date = :d AND l.status <> 'CANCELLED' AND l.loading_point IS NOT NULL GROUP BY l.loading_point
+                """).param("d", date).query().listOfRows()
+                .forEach(r -> booked.computeIfPresent(((Number) r.get("loading_point")).intValue(), (k, v) -> ((Number) r.get("n")).intValue()));
+        return booked.entrySet().stream().min(Map.Entry.comparingByValue()).map(Map.Entry::getKey).orElse(1);
+    }
+
+    private void requireDecider(OrderView o) {
+        if (!access.canDecide()) {
+            throw new BusinessRuleException("NOT_APPROVER", "Only the sales manager (or their stand-in) decides orders.");
+        }
+        if (access.user().id().equals(o.createdBy())) {
+            throw new BusinessRuleException("OWN_ORDER", "You took this order, so someone else must decide it.");
+        }
+    }
+
+    private void guardEditor(OrderView o) {
+        access.requireCustomer(o.customerId());
+        if (access.isPortal()) {
+            if ("DRAFT".equals(o.status()) && !o.createdBy().equals(access.user().id()) && !"OWNER".equals(access.portalAccess()))
+                throw NotFoundException.of("Order", o.id());
+            access.requirePortal(SalesAccess.ORDERING, "change orders");
+            access.requireOwnOrder(o.id(), o.createdBy());
+        } else {
+            access.requireCustomer(o.customerId());
+        }
+    }
+
+    private void decided(UUID id, String note) {
+        CurrentUser u = access.user();
+        jdbc.sql("UPDATE sales.orders SET decided_by = :by, decided_name = :name, decided_at = now(), decision_note = :note WHERE id = :id")
+                .param("by", u.id()).param("name", u.label()).param("note", note.trim()).param("id", id).update();
+    }
+
+    private static void requireNote(String note, String message) {
+        if (note == null || note.trim().length() < 3) {
+            throw new BusinessRuleException("NOTE_REQUIRED", message);
+        }
+    }
+
+    /**
+     * The trucks the distributor chose for each load. Distributors run their own trucks, on orders they collect and on
+     * deliveries alike; sales staff never choose them, so an order staff take or change keeps what the distributor chose
+     * (null keeps the saved choice).
+     */
+    private List<OrderTruckPlans.Selection> plannedFor(OrderInput in) {
+        if (!access.isPortal()) {
+            if (in.plannedTrucks() != null && !in.plannedTrucks().isEmpty()) {
+                throw new BusinessRuleException("DISTRIBUTOR_TRUCKS", "Distributors choose their own trucks on the portal.");
+            }
+            return null;
+        }
+        return in.plannedTrucks();
+    }
+
+    private static String collection(OrderInput in) {
+        return "DELIVERY".equalsIgnoreCase(Objects.toString(in.collection(), "")) ? "DELIVERY" : "PICKUP";
+    }
+
+    /** How the distributor will pay, limited to what their account allows. */
+    static String paymentMethod(CustomerView c, String requested) {
+        List<String> allowed = switch (c.accountType()) {
+            case "ACCOUNT" -> List.of("CREDIT", "WALLET", "BANK_TRANSFER", "MOMO");
+            case "PREPAID" -> List.of("WALLET", "BANK_TRANSFER", "MOMO");
+            default -> List.of("BANK_TRANSFER", "MOMO", "CASH", "WALLET");
+        };
+        if (requested == null || requested.isBlank()) {
+            return allowed.getFirst();
+        }
+        String r = requested.trim().toUpperCase();
+        if (!allowed.contains(r)) {
+            throw new BusinessRuleException("PAYMENT_METHOD", "This account pays by " + String.join(", ",
+                    allowed.stream().map(OrderService::label).toList()) + ".");
+        }
+        return r;
+    }
+
+    static String label(String code) {
+        return code == null ? "" : code.toLowerCase().replace('_', ' ');
+    }
+
+    private static String trim(String s) {
+        return s == null || s.isBlank() ? null : s.trim();
+    }
+
+    /** An approval's outcome: {@code repriced} means prices changed and the manager must look again. */
+    public record Decision(OrderView order, boolean repriced, String message) {
+    }
+}

@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="UTF-8" />
+<title th:text="${invoice.invoiceNo}">Invoice</title>
+<style th:replace="~{documents/_parts :: styles}"></style>
+</head>
+<body>
+<div th:replace="~{documents/_parts :: footer}"></div>
+<div th:replace="~{documents/_parts :: header(${title}, ${invoice.invoiceNo})}"></div>
+
+<table class="boxes">
+  <tr>
+    <td style="padding-right: 6pt;">
+      <div class="box">
+        <div class="label">Bill to</div>
+        <div class="strong" th:text="${customer.name}">Customer</div>
+        <div class="muted" th:if="${customer.address != null}" th:text="${customer.address}">Address</div>
+        <div class="muted">
+          <span th:text="'Account ' + ${customer.code}">Account</span>
+          <span th:if="${customer.tin != null}" th:text="' · TIN ' + ${customer.tin}"></span>
+        </div>
+      </div>
+    </td>
+    <td style="padding-left: 6pt;">
+      <div class="box">
+        <table class="kv">
+          <tr><td class="k" th:text="${invoice.kind == 'PROFORMA' ? 'Date' : 'Invoice date'}">Invoice date</td>
+              <td th:text="${invoice.invoiceDate != null ? #temporals.format(invoice.invoiceDate, 'd MMMM yyyy') : ''}">date</td></tr>
+          <tr th:if="${invoice.kind != 'PROFORMA'}"><td class="k">Due date</td>
+              <td class="strong" th:text="${invoice.dueDate != null ? #temporals.format(invoice.dueDate, 'd MMMM yyyy') : ''}">due</td></tr>
+          <tr th:if="${validUntil != null}"><td class="k">Valid until</td>
+              <td class="strong" th:text="${#temporals.format(validUntil, 'd MMMM yyyy')}">valid</td></tr>
+          <tr th:if="${orderRef != null}"><td class="k">Order</td><td class="mono" th:text="${orderRef}">SO</td></tr>
+          <tr th:if="${tonnes != null and tonnes.signum() > 0}"><td class="k">Tonnes</td>
+              <td th:text="${#numbers.formatDecimal(tonnes, 1, 'COMMA', 3, 'POINT')} + ' t'">t</td></tr>
+          <tr><td class="k">Terms</td><td th:text="${customer.termsDays == 0 ? 'Payment before loading' : customer.termsDays + ' days'}">30 days</td></tr>
+        </table>
+      </div>
+    </td>
+  </tr>
+</table>
+
+<table class="lines">
+  <thead>
+    <tr>
+      <th>Description</th>
+      <th class="num">Quantity</th>
+      <th>Unit</th>
+      <th class="num">Unit price</th>
+      <th class="num">Amount</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr th:each="l : ${lines}">
+      <td><span th:text="${l.description}">CEM II 42.5R 50 kg · DN-2026-000123</span>
+        <div th:if="${weighbridge != null and l.sourceRef != null and weighbridge.get(l.sourceRef) != null and l.tonnes != null}" class="faint"
+             style="font-size: 7.5pt; margin-top: 1pt;" th:text="${weighbridge.get(l.sourceRef)}">Truck GT 8812-21 · weighbridge ticket WB-123 · cement 35,000 kg net</div></td>
+      <td class="num mono" th:text="${#numbers.formatDecimal(l.quantity, 1, 'COMMA', l.uom == 'TONNE' ? 3 : 0, 'POINT')}">600</td>
+      <td th:text="${#strings.toLowerCase(l.uom)}">bag</td>
+      <td class="num mono" th:text="${#numbers.formatDecimal(l.unitPrice, 1, 'COMMA', 2, 'POINT')}">95.00</td>
+      <td class="num mono" th:text="${#numbers.formatDecimal(l.net, 1, 'COMMA', 2, 'POINT')}">57,000.00</td>
+    </tr>
+  </tbody>
+</table>
+
+<table class="totals">
+  <tr>
+    <td style="width: 55%;" rowspan="20">
+      <div th:if="${notes != null}" class="muted" style="margin-top: 4pt;" th:text="${notes}">notes</div>
+      <div th:if="${evatReference != null}" class="evat" style="margin-top: 6pt; width: 230pt;">
+        <div class="label">GRA E-VAT</div>
+        <div class="mono" th:text="${evatReference}">ref</div>
+        <div class="mono faint" th:text="${evatSignature}">sig</div>
+        <div th:if="${sandbox}" class="faint">Sandbox signature: not valid for tax purposes.</div>
+      </div>
+    </td>
+    <td class="muted">Subtotal (taxable value)</td>
+    <td class="right mono" th:text="${#numbers.formatDecimal(invoice.subtotal, 1, 'COMMA', 2, 'POINT')}">0.00</td>
+  </tr>
+  <tr th:each="t : ${taxes}">
+    <td class="muted" th:text="${t.component} + ' ' + ${#numbers.formatDecimal(t.rate, 1, 'COMMA', 1, 'POINT')} + '%'">VAT 15%</td>
+    <td class="right mono" th:text="${#numbers.formatDecimal(t.amount, 1, 'COMMA', 2, 'POINT')}">0.00</td>
+  </tr>
+  <tr class="sum">
+    <td>Total (GHS)</td>
+    <td class="right mono" th:text="${#numbers.formatDecimal(invoice.total, 1, 'COMMA', 2, 'POINT')}">0.00</td>
+  </tr>
+  <tr th:if="${invoice.paidTotal.signum() > 0 or invoice.creditedTotal.signum() > 0}">
+    <td class="muted">Paid and credited</td>
+    <td class="right mono" th:text="'-' + ${#numbers.formatDecimal(invoice.paidTotal.add(invoice.creditedTotal), 1, 'COMMA', 2, 'POINT')}">0.00</td>
+  </tr>
+  <tr class="due" th:if="${invoice.kind != 'PROFORMA'}">
+    <td>Balance due</td>
+    <td class="right mono" th:text="${#numbers.formatDecimal(invoice.balance, 1, 'COMMA', 2, 'POINT')}">0.00</td>
+  </tr>
+</table>
+
+<div th:replace="~{documents/_parts :: verify(${invoice.kind == 'PROFORMA' ? 'Pay against this pro-forma using its number as the reference. Scan to confirm it is genuine.' : 'Scan the code to confirm this invoice matches our records and to see whether it has been paid.'})}"></div>
+</body>
+</html>

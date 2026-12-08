@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="UTF-8" />
+<title>Statement of account</title>
+<style th:replace="~{documents/_parts :: styles}"></style>
+</head>
+<body>
+<div th:replace="~{documents/_parts :: footer}"></div>
+<div th:replace="~{documents/_parts :: header(${title}, ${#temporals.format(s.from, 'd MMM yyyy')} + ' to ' + ${#temporals.format(s.to, 'd MMM yyyy')})}"></div>
+
+<table class="boxes">
+  <tr>
+    <td style="padding-right: 6pt;">
+      <div class="box">
+        <div class="label">Distributor</div>
+        <div class="strong" th:text="${s.customer.name}">Customer</div>
+        <div class="muted" th:text="'Account ' + ${s.customer.code} + (${s.customer.tin} != null ? ' · TIN ' + ${s.customer.tin} : '')">Account</div>
+      </div>
+    </td>
+    <td style="padding-left: 6pt;">
+      <div class="box">
+        <table class="kv">
+          <tr><td class="k">Opening balance</td><td class="mono" th:text="${#numbers.formatDecimal(s.opening, 1, 'COMMA', 2, 'POINT')}">0.00</td></tr>
+          <tr><td class="k">Closing balance</td><td class="mono strong" th:text="${#numbers.formatDecimal(s.closing, 1, 'COMMA', 2, 'POINT')}">0.00</td></tr>
+          <tr><td class="k">Of which overdue</td><td class="mono" th:text="${#numbers.formatDecimal(s.overdue, 1, 'COMMA', 2, 'POINT')}">0.00</td></tr>
+          <tr th:if="${s.credit.signum() > 0}"><td class="k">Unused credit</td><td class="mono" th:text="${#numbers.formatDecimal(s.credit, 1, 'COMMA', 2, 'POINT')}">0.00</td></tr>
+        </table>
+      </div>
+    </td>
+  </tr>
+</table>
+
+<table class="lines">
+  <thead>
+    <tr><th>Date</th><th>Document</th><th>Details</th><th class="num">Charges</th><th class="num">Payments and credits</th><th class="num">Balance</th></tr>
+  </thead>
+  <tbody>
+    <tr class="heading"><td colspan="5">Opening balance</td>
+      <td class="num mono" th:text="${#numbers.formatDecimal(s.opening, 1, 'COMMA', 2, 'POINT')}">0.00</td></tr>
+    <tr th:each="l : ${s.lines}">
+      <td th:text="${#temporals.format(l.date, 'd MMM yyyy')}">date</td>
+      <td class="mono" th:text="${l.docNo}">INV</td>
+      <td th:text="${l.description}">details</td>
+      <td class="num mono" th:text="${l.debit.signum() > 0 ? #numbers.formatDecimal(l.debit, 1, 'COMMA', 2, 'POINT') : ''}">0.00</td>
+      <td class="num mono" th:text="${l.credit.signum() > 0 ? #numbers.formatDecimal(l.credit, 1, 'COMMA', 2, 'POINT') : ''}">0.00</td>
+      <td class="num mono" th:text="${#numbers.formatDecimal(l.balance, 1, 'COMMA', 2, 'POINT')}">0.00</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="label" style="margin-top: 14pt;">Amounts owed by age</div>
+<table class="lines">
+  <thead><tr><th class="num">Current</th><th class="num">1–30 days</th><th class="num">31–60 days</th><th class="num">61–90 days</th><th class="num">Over 90 days</th></tr></thead>
+  <tbody><tr>
+    <td class="num mono" th:text="${#numbers.formatDecimal(s.ageing['current'], 1, 'COMMA', 2, 'POINT')}">0</td>
+    <td class="num mono" th:text="${#numbers.formatDecimal(s.ageing['d30'], 1, 'COMMA', 2, 'POINT')}">0</td>
+    <td class="num mono" th:text="${#numbers.formatDecimal(s.ageing['d60'], 1, 'COMMA', 2, 'POINT')}">0</td>
+    <td class="num mono" th:text="${#numbers.formatDecimal(s.ageing['d90'], 1, 'COMMA', 2, 'POINT')}">0</td>
+    <td class="num mono" th:text="${#numbers.formatDecimal(s.ageing['over90'], 1, 'COMMA', 2, 'POINT')}">0</td>
+  </tr></tbody>
+</table>
+<p class="muted" style="margin-top: 12pt;">Please contact the finance office within 14 days if anything on this statement is not as you expect.</p>
+</body>
+</html>

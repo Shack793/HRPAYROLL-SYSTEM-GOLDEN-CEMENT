@@ -1,0 +1,69 @@
+package com.pms.finance.platform.security;
+
+import static com.pms.finance.platform.security.Permission.*;
+
+import java.util.EnumSet;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * The permission matrix. Segregation of duties: administrators manage people, settings and policies
+ * but do not post money; executives manage settings and read financial data; sales approves orders but not credit or prices;
+ * distributors see only their own account, and the retailers they add see only their own orders.
+ */
+public final class RoleGrants {
+
+    private static final Set<Permission> SUPERVISOR = EnumSet.of(
+            FINANCE_VIEW, CUSTOMERS_EDIT, CREDIT_LIMITS_EDIT, PRICING_EDIT, RECEIPTS_REVERSE, CREDIT_CONTROL,
+            WALLETS_MANAGE, COLLECTIONS_WORK, PERIOD_CLOSE, REPORTS_VIEW, EXPORTS, AUDIT_VIEW,
+            COMMAND_CENTRE, COSTING_EDIT, BUDGETS_EDIT, EXECUTIVE_VIEW, EXECUTIVE_MANAGE, SALES_VIEW);
+
+    private static final Map<String, Set<Permission>> GRANTS = Map.ofEntries(
+            Map.entry(Roles.FINANCE_OFFICER, EnumSet.of(
+                    FINANCE_VIEW, CUSTOMERS_EDIT, BILLING_RUN, INVOICE_ISSUE, DEBIT_NOTE_CREATE, PROFORMA_CREATE,
+                    RECEIPTS_RECORD, ALLOCATE, CREDIT_NOTE_REQUEST, WRITE_OFF_REQUEST, REFUND_REQUEST, WALLETS_MANAGE,
+                    BANK_RECONCILE, COLLECTIONS_WORK, MANUAL_JOURNAL, REPORTS_VIEW, EXPORTS, COMMAND_CENTRE,
+                    PAYABLES_EDIT, PAYMENT_RUN)),
+            Map.entry(Roles.CASHIER, EnumSet.of(FINANCE_VIEW, RECEIPTS_RECORD, ALLOCATE, PROFORMA_CREATE)),
+            Map.entry(Roles.CREDIT_CONTROLLER, EnumSet.of(
+                    FINANCE_VIEW, CREDIT_CONTROL, CREDIT_LIMITS_EDIT, COLLECTIONS_WORK, WALLETS_MANAGE, REPORTS_VIEW,
+                    COMMAND_CENTRE, SALES_VIEW)),
+            Map.entry(Roles.FINANCE_SUPERVISOR, SUPERVISOR),
+            Map.entry(Roles.FINANCE_MANAGER, union(SUPERVISOR, EnumSet.of(APPROVAL_POLICIES_EDIT, LEDGER_ADMIN))),
+            Map.entry(Roles.AUDITOR, EnumSet.of(FINANCE_VIEW, REPORTS_VIEW, EXPORTS, AUDIT_VIEW)),
+            Map.entry(Roles.EXECUTIVE, EnumSet.of(FINANCE_VIEW, REPORTS_VIEW, COMMAND_CENTRE, EXECUTIVE_VIEW, SETTINGS_EDIT, SALES_VIEW)),
+            Map.entry(Roles.DISTRIBUTOR, EnumSet.of(PORTAL_SELF, PORTAL_ACCOUNT)),
+            Map.entry(Roles.CUSTOMER, EnumSet.of(PORTAL_SELF, PORTAL_ACCOUNT)),
+            Map.entry(Roles.RETAILER, EnumSet.of(PORTAL_SELF)),
+            Map.entry(Roles.SYSTEM_ADMIN, EnumSet.of(FINANCE_VIEW, SETTINGS_EDIT, APPROVAL_POLICIES_EDIT, LEDGER_ADMIN, AUDIT_VIEW, STAFF_MANAGE)),
+            Map.entry(Roles.SALES_MANAGER, EnumSet.of(FINANCE_VIEW, SALES_VIEW, SALES_ORDERS, SALES_APPROVE, REPORTS_VIEW)),
+            Map.entry(Roles.SALES_OFFICER, EnumSet.of(FINANCE_VIEW, SALES_VIEW, SALES_ORDERS)),
+            Map.entry(Roles.APPOINTMENT_OFFICER, EnumSet.of(OPERATIONS_VIEW, FLEET_MANAGE, APPOINTMENTS_MANAGE)),
+            Map.entry(Roles.WEIGHBRIDGE_OPERATOR, EnumSet.of(OPERATIONS_VIEW, WEIGHBRIDGE_RECORD)),
+            Map.entry(Roles.RAW_MATERIAL_OFFICER, EnumSet.of(OPERATIONS_VIEW, RAW_MATERIALS_MANAGE)),
+            Map.entry(Roles.FINISHED_GOODS_OFFICER, EnumSet.of(OPERATIONS_VIEW, FINISHED_GOODS_MANAGE, BOQ_EDIT)),
+            Map.entry(Roles.OPERATIONS_SUPERVISOR, EnumSet.of(OPERATIONS_VIEW, OPERATIONS_OVERSIGHT, OPERATIONS_APPROVE)),
+            Map.entry(Roles.OPERATIONS_VIEWER, EnumSet.of(OPERATIONS_VIEW, OPERATIONS_OVERSIGHT)),
+            Map.entry(Roles.WEIGHBRIDGE_SUPERVISOR, EnumSet.of(OPERATIONS_VIEW, OPERATIONS_OVERSIGHT, OPERATIONS_APPROVE, WEIGHBRIDGE_VIEW, WEIGHBRIDGE_APPROVE)),
+            Map.entry(Roles.WAREHOUSE_OFFICER, EnumSet.of(OPERATIONS_VIEW, RAW_MATERIALS_MANAGE, WEIGHBRIDGE_VIEW, WAREHOUSE_RECEIVE)),
+            Map.entry(Roles.GATE_OFFICER, EnumSet.of(OPERATIONS_VIEW, GATE_RECORD, WEIGHBRIDGE_VIEW, WEIGHBRIDGE_GATE)));
+
+    private RoleGrants() {
+    }
+
+    public static Set<Permission> permissionsFor(Set<String> roles) {
+        Set<Permission> out = EnumSet.noneOf(Permission.class);
+        roles.forEach(r -> out.addAll(GRANTS.getOrDefault(r, Set.of())));
+        return out;
+    }
+
+    public static Map<String, Set<Permission>> matrix() {
+        return GRANTS;
+    }
+
+    private static Set<Permission> union(Set<Permission> a, Set<Permission> b) {
+        Set<Permission> s = EnumSet.copyOf(a);
+        s.addAll(b);
+        return s;
+    }
+}

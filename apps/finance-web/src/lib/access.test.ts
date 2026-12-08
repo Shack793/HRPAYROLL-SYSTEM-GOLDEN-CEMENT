@@ -1,0 +1,79 @@
+import { describe, expect, it } from "vitest";
+import { canAccessPage, canReviewRequest, homeFor } from "./access";
+
+const viewer = (permissions: string[], roles: string[] = []) => ({ permissions, roles });
+
+describe("role-scoped workspace access", () => {
+  it("keeps executive intelligence behind its own permission and gives executives their cockpit landing page", () => {
+    expect(canAccessPage(viewer(["FINANCE_VIEW", "REPORTS_VIEW", "COMMAND_CENTRE"]), "/executive")).toBe(false);
+    const executive = viewer(["FINANCE_VIEW", "EXECUTIVE_VIEW", "COMMAND_CENTRE"], ["executive"]);
+    expect(canAccessPage(executive, "/executive")).toBe(true);
+    expect(homeFor(executive)).toBe("/executive");
+    expect(canAccessPage(executive, "/finance/billing/invoices")).toBe(false);
+    expect(canAccessPage(viewer(["PORTAL_SELF"]), "/executive")).toBe(false);
+  });
+  it("does not treat FINANCE_VIEW as permission to use every module", () => {
+    const me = viewer(["FINANCE_VIEW", "RECEIPTS_RECORD", "ALLOCATE"]);
+    expect(homeFor(me)).toBe("/finance/receivables/receipts");
+    expect(canAccessPage(me, "/finance/receivables/receipts?new=1")).toBe(true);
+    for (const path of ["/finance", "/finance/settings", "/finance/customers/123", "/finance/billing/runs?new=1", "/finance/approvals", "/unknown"]) expect(canAccessPage(me, path)).toBe(false);
+  });
+  it("keeps explicit auditing, reporting and customer permissions scoped", () => {
+    const auditor = viewer(["FINANCE_VIEW", "AUDIT_VIEW", "REPORTS_VIEW", "EXPORTS"]);
+    expect(homeFor(auditor)).toBe("/finance/reports");
+    expect(canAccessPage(auditor, "/finance/reports/income-statement")).toBe(true);
+    expect(canAccessPage(auditor, "/finance/audit")).toBe(true);
+    expect(canAccessPage(auditor, "/finance/settings")).toBe(false);
+    expect(homeFor(viewer(["PORTAL_SELF", "PORTAL_ACCOUNT"]))).toBe("/portal");
+    expect(canAccessPage(viewer(["PORTAL_SELF"]), "/finance/customers")).toBe(false);
+    expect(homeFor(viewer([]))).toBe("/unavailable?reason=no-access");
+  });
+  it("keeps a distributor's account and retailers away from the retailers it adds", () => {
+    const distributor = viewer(["PORTAL_SELF", "PORTAL_ACCOUNT"]), retailer = viewer(["PORTAL_SELF"]);
+    expect(homeFor(retailer)).toBe("/portal/retailer");
+    for (const page of ["/portal/account", "/portal/account?tab=statement", "/portal/team", "/portal/team/orders"]) {
+      expect(canAccessPage(retailer, page)).toBe(false);
+      expect(canAccessPage(distributor, page)).toBe(true);
+    }
+    for (const page of ["/portal/retailer", "/portal/orders", "/portal/order", "/portal/tracking"]) expect(canAccessPage(retailer, page)).toBe(true);
+  });
+  it("lets every staff member and customer open their own profile without making it a landing page", () => {
+    expect(canAccessPage(viewer(["FINANCE_VIEW", "RECEIPTS_RECORD"]), "/profile?account=success")).toBe(true);
+    expect(canAccessPage(viewer(["PORTAL_SELF"]), "/portal/profile")).toBe(true);
+    expect(canAccessPage(viewer(["PORTAL_SELF"]), "/profile")).toBe(false);
+    expect(homeFor(viewer(["FINANCE_VIEW"]))).toBe("/unavailable?reason=no-access");
+  });
+  it("gives each plant role only its own stage of the line, and keeps it out of finance", () => {
+    const PLANT = ["/operations", "/operations/dashboard", "/operations/approvals", "/operations/appointments", "/operations/gate", "/operations/weighbridge", "/operations/manual-entry",
+      "/operations/manual-records", "/operations/loading", "/operations/register", "/operations/warehouse", "/operations/production", "/operations/fleet"];
+    const roles: [string, string[], string, string[]][] = [
+      ["appointment_officer", ["FLEET_MANAGE", "APPOINTMENTS_MANAGE"], "/operations/appointments", ["/operations/appointments", "/operations/fleet"]],
+      ["gate_officer", ["GATE_RECORD"], "/operations/gate", ["/operations/gate", "/operations/appointments"]],
+      ["weighbridge_operator", ["WEIGHBRIDGE_RECORD"], "/operations/dashboard",
+        ["/operations/appointments", "/operations/dashboard", "/operations/weighbridge", "/operations/manual-entry", "/operations/manual-records", "/operations/loading", "/operations/register"]],
+      ["raw_material_officer", ["RAW_MATERIALS_MANAGE"], "/operations/warehouse", ["/operations/warehouse", "/operations/production"]],
+      ["finished_goods_officer", ["FINISHED_GOODS_MANAGE", "BOQ_EDIT"], "/operations/production", ["/operations/loading", "/operations/warehouse", "/operations/production"]],
+      ["operations_supervisor", ["OPERATIONS_OVERSIGHT", "OPERATIONS_APPROVE"], "/operations/approvals", PLANT.filter((p) => p !== "/operations/manual-entry")],
+      ["operations_viewer", ["OPERATIONS_OVERSIGHT"], "/operations", PLANT.filter((p) => p !== "/operations/approvals" && p !== "/operations/manual-entry")],
+    ];
+    for (const [role, permissions, home, pages] of roles) {
+      const me = viewer(["OPERATIONS_VIEW", ...permissions], [role]);
+      expect(homeFor(me)).toBe(home);
+      for (const page of PLANT) expect([role, page, canAccessPage(me, page)]).toEqual([role, page, pages.includes(page)]);
+      expect(canAccessPage(me, "/profile")).toBe(true);
+      for (const path of ["/finance", "/finance/billing/invoices", "/sales/orders", "/finance/ledger/journals", "/finance/settings"]) expect(canAccessPage(me, path)).toBe(false);
+    }
+    // Working in the plant opens no page by itself.
+    expect(PLANT.some((p) => canAccessPage(viewer(["OPERATIONS_VIEW"], []), p))).toBe(false);
+    expect(canAccessPage(viewer(["OPERATIONS_VIEW", "OPERATIONS_OVERSIGHT"], ["operations_viewer"]), "/operations/weighbridge?status=HELD")).toBe(true);
+    expect(canAccessPage(viewer(["FINANCE_VIEW", "RECEIPTS_RECORD"]), "/operations")).toBe(false);
+    // Finance staff with reports open nothing in the plant.
+    expect(PLANT.filter((p) => canAccessPage(viewer(["FINANCE_VIEW", "REPORTS_VIEW"]), p))).toEqual([]);
+  });
+  it("matches approver seniority without granting approval powers to administrators", () => {
+    expect(canReviewRequest(viewer([], ["finance_manager"]), "finance_supervisor")).toBe(true);
+    expect(canReviewRequest(viewer([], ["finance_supervisor"]), "finance_manager")).toBe(false);
+    expect(canReviewRequest(viewer(["APPROVAL_POLICIES_EDIT"], ["system_admin"]), "credit_controller")).toBe(false);
+    expect(canReviewRequest(viewer([], ["finance_manager"]), "unknown")).toBe(false);
+  });
+});

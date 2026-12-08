@@ -1,0 +1,298 @@
+# Events the Finance & Billing module publishes, and the one it consumes.
+# Exchange finance.events (topic, durable). Messages are JSON; amounts are decimal strings in cedis
+# unless a currency field says otherwise. Each message carries a unique eventId; consumers must
+# ignore an eventId they have already processed (delivery is at least once, from a transactional outbox).
+asyncapi: 3.0.0
+info:
+  title: Cement PMS Finance & Billing events
+  version: 1.0.0
+  description: Published only when finance-api runs with the "rabbit" profile. The REST API in openapi.json is the primary contract.
+defaultContentType: application/json
+servers:
+  local:
+    host: localhost:5672
+    protocol: amqp
+channels:
+  InvoiceIssued:
+    address: invoice.issued
+    description: "An invoice, debit note or pro-forma was issued (numbered, posted, sent for E-VAT signing). Sales can mark orders invoiced."
+    bindings: { amqp: { is: routingKey, exchange: { name: finance.events, type: topic, durable: true } } }
+    messages:
+      InvoiceIssued: { $ref: '#/components/messages/InvoiceIssued' }
+  InvoiceSettled:
+    address: invoice.settled
+    description: "An invoice was paid in full, credited or written off."
+    bindings: { amqp: { is: routingKey, exchange: { name: finance.events, type: topic, durable: true } } }
+    messages:
+      InvoiceSettled: { $ref: '#/components/messages/InvoiceSettled' }
+  InvoiceVoided:
+    address: invoice.voided
+    description: "An issued invoice with no payments was voided; its deliveries can be billed again."
+    bindings: { amqp: { is: routingKey, exchange: { name: finance.events, type: topic, durable: true } } }
+    messages:
+      InvoiceVoided: { $ref: '#/components/messages/InvoiceVoided' }
+  ReceiptPosted:
+    address: receipt.posted
+    description: "Money was received and posted."
+    bindings: { amqp: { is: routingKey, exchange: { name: finance.events, type: topic, durable: true } } }
+    messages:
+      ReceiptPosted: { $ref: '#/components/messages/ReceiptPosted' }
+  ReceiptReversed:
+    address: receipt.reversed
+    description: "A receipt was reversed after approval (for example a returned cheque)."
+    bindings: { amqp: { is: routingKey, exchange: { name: finance.events, type: topic, durable: true } } }
+    messages:
+      ReceiptReversed: { $ref: '#/components/messages/ReceiptReversed' }
+  CreditNoteApproved:
+    address: credit-note.approved
+    description: "A credit note was approved and posted."
+    bindings: { amqp: { is: routingKey, exchange: { name: finance.events, type: topic, durable: true } } }
+    messages:
+      CreditNoteApproved: { $ref: '#/components/messages/CreditNoteApproved' }
+  RefundRequested:
+    address: refund.requested
+    description: "An approved customer refund that the Payments module should pay out. Confirm with POST /api/v1/integration/payouts/confirmed."
+    bindings: { amqp: { is: routingKey, exchange: { name: finance.events, type: topic, durable: true } } }
+    messages:
+      RefundRequested: { $ref: '#/components/messages/RefundRequested' }
+  PayoutRequested:
+    address: payout.requested
+    description: "An approved supplier payment (payment run item) that the Payments module should pay out. Confirm with POST /api/v1/integration/payouts/confirmed."
+    bindings: { amqp: { is: routingKey, exchange: { name: finance.events, type: topic, durable: true } } }
+    messages:
+      PayoutRequested: { $ref: '#/components/messages/PayoutRequested' }
+  CustomerCreditStatusChanged:
+    address: customer.credit-status.changed
+    description: "A customer was put on or released from credit hold. Dispatch and Sales can refresh their view."
+    bindings: { amqp: { is: routingKey, exchange: { name: finance.events, type: topic, durable: true } } }
+    messages:
+      CustomerCreditStatusChanged: { $ref: '#/components/messages/CustomerCreditStatusChanged' }
+  WalletBalanceLow:
+    address: wallet.balance-low
+    description: "A prepaid wallet fell below its warning level."
+    bindings: { amqp: { is: routingKey, exchange: { name: finance.events, type: topic, durable: true } } }
+    messages:
+      WalletBalanceLow: { $ref: '#/components/messages/WalletBalanceLow' }
+  PaymentConfirmed:
+    address: payment.confirmed
+    description: "Consumed: a payment the Payments module confirmed. Bound from exchange payments.events to queue finance.payment-confirmed (dead letters to finance.payment-confirmed.dlq). Same body as POST /api/v1/integration/payments/confirmed; duplicates are ignored by message id and paymentId."
+    bindings: { amqp: { is: routingKey, exchange: { name: payments.events, type: topic, durable: true } } }
+    messages:
+      PaymentConfirmed: { $ref: '#/components/messages/PaymentConfirmed' }
+operations:
+  publishInvoiceIssued:
+    action: send
+    channel: { $ref: '#/channels/InvoiceIssued' }
+  publishInvoiceSettled:
+    action: send
+    channel: { $ref: '#/channels/InvoiceSettled' }
+  publishInvoiceVoided:
+    action: send
+    channel: { $ref: '#/channels/InvoiceVoided' }
+  publishReceiptPosted:
+    action: send
+    channel: { $ref: '#/channels/ReceiptPosted' }
+  publishReceiptReversed:
+    action: send
+    channel: { $ref: '#/channels/ReceiptReversed' }
+  publishCreditNoteApproved:
+    action: send
+    channel: { $ref: '#/channels/CreditNoteApproved' }
+  publishRefundRequested:
+    action: send
+    channel: { $ref: '#/channels/RefundRequested' }
+  publishPayoutRequested:
+    action: send
+    channel: { $ref: '#/channels/PayoutRequested' }
+  publishCustomerCreditStatusChanged:
+    action: send
+    channel: { $ref: '#/channels/CustomerCreditStatusChanged' }
+  publishWalletBalanceLow:
+    action: send
+    channel: { $ref: '#/channels/WalletBalanceLow' }
+  receivePaymentConfirmed:
+    action: receive
+    channel: { $ref: '#/channels/PaymentConfirmed' }
+components:
+  messages:
+    InvoiceIssued:
+      name: invoice.issued
+      payload: { $ref: '#/components/schemas/InvoiceIssued' }
+    InvoiceSettled:
+      name: invoice.settled
+      payload: { $ref: '#/components/schemas/InvoiceSettled' }
+    InvoiceVoided:
+      name: invoice.voided
+      payload: { $ref: '#/components/schemas/InvoiceVoided' }
+    ReceiptPosted:
+      name: receipt.posted
+      payload: { $ref: '#/components/schemas/ReceiptPosted' }
+    ReceiptReversed:
+      name: receipt.reversed
+      payload: { $ref: '#/components/schemas/ReceiptReversed' }
+    CreditNoteApproved:
+      name: credit-note.approved
+      payload: { $ref: '#/components/schemas/CreditNoteApproved' }
+    RefundRequested:
+      name: refund.requested
+      payload: { $ref: '#/components/schemas/RefundRequested' }
+    PayoutRequested:
+      name: payout.requested
+      payload: { $ref: '#/components/schemas/PayoutRequested' }
+    CustomerCreditStatusChanged:
+      name: customer.credit-status.changed
+      payload: { $ref: '#/components/schemas/CustomerCreditStatusChanged' }
+    WalletBalanceLow:
+      name: wallet.balance-low
+      payload: { $ref: '#/components/schemas/WalletBalanceLow' }
+    PaymentConfirmed:
+      name: payment.confirmed
+      payload: { $ref: '#/components/schemas/PaymentConfirmed' }
+  schemas:
+    Money: { type: string, pattern: '^-?\d+\.\d{2}$', examples: ['76140.00'] }
+    InvoicedLine:
+      type: object
+      properties: { sku: { type: string }, quantity: { type: string }, uom: { type: string }, tonnes: { type: string }, net: { $ref: '#/components/schemas/Money' }, revenueAccount: { type: string } }
+    InvoiceIssued:
+      type: object
+      required: [eventId, occurredAt]
+      properties:
+        eventId: { type: string, format: uuid }
+        invoiceId: { type: string, format: uuid }
+        invoiceNo: { type: string }
+        kind: { type: string }
+        customerId: { type: string, format: uuid }
+        accountType: { type: string }
+        invoiceDate: { type: string, format: date }
+        dueDate: { type: string, format: date }
+        subtotal: { $ref: '#/components/schemas/Money' }
+        taxTotal: { $ref: '#/components/schemas/Money' }
+        total: { $ref: '#/components/schemas/Money' }
+        tonnes: { type: string, description: decimal as text }
+        lines: { type: array, items: { $ref: '#/components/schemas/InvoicedLine' } }
+        occurredAt: { type: string, format: date-time }
+    InvoiceSettled:
+      type: object
+      required: [eventId, occurredAt]
+      properties:
+        eventId: { type: string, format: uuid }
+        invoiceId: { type: string, format: uuid }
+        invoiceNo: { type: string }
+        customerId: { type: string, format: uuid }
+        status: { type: string }
+        occurredAt: { type: string, format: date-time }
+    InvoiceVoided:
+      type: object
+      required: [eventId, occurredAt]
+      properties:
+        eventId: { type: string, format: uuid }
+        invoiceId: { type: string, format: uuid }
+        invoiceNo: { type: string }
+        customerId: { type: string, format: uuid }
+        reason: { type: string }
+        occurredAt: { type: string, format: date-time }
+    ReceiptPosted:
+      type: object
+      required: [eventId, occurredAt]
+      properties:
+        eventId: { type: string, format: uuid }
+        receiptId: { type: string, format: uuid }
+        receiptNo: { type: string }
+        customerId: { type: string, format: uuid }
+        method: { type: string }
+        amount: { $ref: '#/components/schemas/Money' }
+        settled: { $ref: '#/components/schemas/Money' }
+        applied: { $ref: '#/components/schemas/Money' }
+        unapplied: { $ref: '#/components/schemas/Money' }
+        paymentId: { type: string }
+        occurredAt: { type: string, format: date-time }
+    ReceiptReversed:
+      type: object
+      required: [eventId, occurredAt]
+      properties:
+        eventId: { type: string, format: uuid }
+        receiptId: { type: string, format: uuid }
+        receiptNo: { type: string }
+        customerId: { type: string, format: uuid }
+        reason: { type: string }
+        occurredAt: { type: string, format: date-time }
+    CreditNoteApproved:
+      type: object
+      required: [eventId, occurredAt]
+      properties:
+        eventId: { type: string, format: uuid }
+        creditNoteId: { type: string, format: uuid }
+        creditNoteNo: { type: string }
+        invoiceId: { type: string, format: uuid }
+        invoiceNo: { type: string }
+        customerId: { type: string, format: uuid }
+        kind: { type: string }
+        total: { $ref: '#/components/schemas/Money' }
+        occurredAt: { type: string, format: date-time }
+    RefundRequested:
+      type: object
+      required: [eventId, occurredAt]
+      properties:
+        eventId: { type: string, format: uuid }
+        refundId: { type: string, format: uuid }
+        refundNo: { type: string }
+        customerId: { type: string, format: uuid }
+        amount: { $ref: '#/components/schemas/Money' }
+        method: { type: string }
+        payeeName: { type: string }
+        payeeAccount: { type: string }
+        occurredAt: { type: string, format: date-time }
+    PayoutRequested:
+      type: object
+      required: [eventId, occurredAt]
+      properties:
+        eventId: { type: string, format: uuid }
+        runItemId: { type: string, format: uuid }
+        runNo: { type: string }
+        supplierId: { type: string, format: uuid }
+        supplierName: { type: string }
+        billNo: { type: string }
+        supplierInvoiceNo: { type: string }
+        currency: { type: string }
+        amount: { $ref: '#/components/schemas/Money' }
+        bankName: { type: string }
+        bankAccount: { type: string }
+        momoNumber: { type: string }
+        occurredAt: { type: string, format: date-time }
+    CustomerCreditStatusChanged:
+      type: object
+      required: [eventId, occurredAt]
+      properties:
+        eventId: { type: string, format: uuid }
+        customerId: { type: string, format: uuid }
+        customerName: { type: string }
+        status: { type: string }
+        reason: { type: string }
+        occurredAt: { type: string, format: date-time }
+    WalletBalanceLow:
+      type: object
+      required: [eventId, occurredAt]
+      properties:
+        eventId: { type: string, format: uuid }
+        customerId: { type: string, format: uuid }
+        customerName: { type: string }
+        balance: { $ref: '#/components/schemas/Money' }
+        threshold: { $ref: '#/components/schemas/Money' }
+        occurredAt: { type: string, format: date-time }
+    PaymentConfirmed:
+      type: object
+      required: [paymentId, customerRef, method, amount]
+      properties:
+        paymentId: { type: string, description: The payment's id in the Payments module; a repeat is recognised and not posted twice }
+        customerRef: { type: string, description: Finance id, customer code (CUS-00012), TIN or the Sales module's id }
+        method: { type: string, enum: [CASH, BANK_TRANSFER, CHEQUE, MTN_MOMO, TELECEL_CASH, AT_MONEY, CARD] }
+        amount: { $ref: '#/components/schemas/Money' }
+        reference: { type: string, description: Bank, cheque or mobile money transaction reference (required except for cash) }
+        payerName: { type: string }
+        paidAt: { type: string, format: date-time }
+        invoiceNumbers: { type: array, items: { type: string }, description: Invoices to settle first; otherwise oldest first }
+        whtAmount: { $ref: '#/components/schemas/Money' }
+        whtCertificateNo: { type: string }
+        vatWithheldAmount: { $ref: '#/components/schemas/Money' }
+        vatWithholdingCertificateNo: { type: string }
+        note: { type: string }

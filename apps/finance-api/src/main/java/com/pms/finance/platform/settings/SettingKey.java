@@ -1,0 +1,138 @@
+package com.pms.finance.platform.settings;
+
+import java.util.List;
+
+/**
+ * Business settings finance can change at runtime (Settings screen). Each has a type, a default and
+ * a group. Every change is written to the audit trail.
+ */
+public enum SettingKey {
+    COMPANY_NAME("company", "Company name", Type.TEXT, "Golden Cement Ghana Ltd.", "Printed on every document, under the logo."),
+    COMPANY_TIN("company", "Company TIN", Type.TEXT, "", "GRA taxpayer identification number."),
+    COMPANY_VAT_NUMBER("company", "VAT registration number", Type.TEXT, "", "Printed on tax invoices."),
+    COMPANY_ADDRESS("company", "Address", Type.TEXT, "Accra, Ghana", "Printed on every document."),
+    COMPANY_PHONE("company", "Phone", Type.TEXT, "", ""),
+    COMPANY_EMAIL("company", "E-mail", Type.TEXT, "", "Reply-to address for statements and reminders."),
+    COMPANY_BANK_DETAILS("company", "Bank details for payment", Type.TEXT, "", "Printed at the foot of invoices, and shown to distributors when they top up their wallet by bank."),
+    COMPANY_MOMO_DETAILS("company", "Mobile money number for payment", Type.TEXT, "", "The MoMo number or merchant ID and name distributors pay into. Shown when they top up their wallet by mobile money."),
+
+    BILLING_START_DATE("billing", "Billing start date", Type.DATE, "", "Billable items before this date are never invoiced."),
+    BILLING_DEFAULT_POLICY("billing", "Default billing policy", Type.CHOICE, "ORDER_ELSE_DAILY",
+            "For new account customers.", List.of("PER_DELIVERY", "PER_ORDER", "ORDER_ELSE_DAILY", "DAILY", "WEEKLY", "MONTHLY")),
+    BILLING_DEFAULT_TERMS_DAYS("billing", "Default payment terms (days)", Type.INTEGER, "30", ""),
+    BILLING_AUTO_ISSUE_CASH_PREPAID("billing", "Invoice cash and prepaid deliveries at once", Type.BOOLEAN, "true",
+            "Cash and prepaid customers are invoiced the moment a delivery is reported."),
+
+    CREDIT_AUTO_HOLD_OVERDUE_DAYS("credit", "Hold accounts overdue by more than (days)", Type.INTEGER, "45",
+            "0 turns automatic holds off."),
+    CREDIT_RESERVATION_TTL_HOURS("credit", "Credit reservation lifetime (hours)", Type.INTEGER, "24", ""),
+    WALLET_LOW_BALANCE("credit", "Prepaid low-balance alert (GHS)", Type.DECIMAL, "20000.00", ""),
+    ALLOCATION_DIFFERENCE_TOLERANCE("credit", "Small differences the allocation desk offers to write off (GHS)", Type.DECIMAL, "5.00",
+            "A balance this small left on an invoice after applying credit can be written off (still approved in Approvals)."),
+    ALLOCATION_NOTIFY_DISTRIBUTOR("credit", "Send the distributor a remittance advice when credit is applied", Type.BOOLEAN, "true",
+            "By e-mail and SMS, with the PDF in their portal."),
+
+    TAX_WHT_GOODS_RATE("tax", "Withholding tax on goods (%)", Type.DECIMAL, "3.00", "Deducted by customers who are withholding agents."),
+    TAX_WHT_SERVICES_RATE("tax", "Withholding tax on services (%)", Type.DECIMAL, "7.50", ""),
+    TAX_WHT_WORKS_RATE("tax", "Withholding tax on works (%)", Type.DECIMAL, "5.00", ""),
+    TAX_VAT_WITHHOLDING_RATE("tax", "VAT withholding rate (%)", Type.DECIMAL, "7.00",
+            "Applied to the taxable value by GRA-appointed VAT withholding agents."),
+    TAX_DEFAULT_CODE("tax", "Default tax code", Type.TEXT, "STD", "Standard rate under the VAT Act 2025 (Act 1151)."),
+
+    COLLECTIONS_REMINDERS_ENABLED("collections", "Send payment reminders", Type.BOOLEAN, "true", ""),
+    NOTIFY_EMAIL_ENABLED("notifications", "Send e-mail", Type.BOOLEAN, "false", "Off: messages are kept in the outbox."),
+    NOTIFY_SMS_ENABLED("notifications", "Send SMS", Type.BOOLEAN, "false", "Off: messages are kept in the outbox."),
+    NOTIFY_SMS_SENDER_ID("notifications", "SMS sender ID", Type.TEXT, "CEMENTCO", ""),
+
+    COSTING_POST_COGS("costing", "Post cost of sales when invoicing", Type.BOOLEAN, "true",
+            "Uses the period's standard cost per tonne."),
+    EVAT_ENABLED("tax", "Sign invoices through GRA E-VAT", Type.BOOLEAN, "false", "Needs GRA E-VAT credentials."),
+
+    SALES_PRICE_HOLD_DAYS("sales", "An order's price holds for (days)", Type.INTEGER, "7",
+            "After this the order is repriced and the sales manager approves it again."),
+    SALES_APPROVAL_HOURS("sales", "Approve orders within (hours)", Type.INTEGER, "2",
+            "Orders waiting longer are marked late in the approval queue."),
+    SALES_WHOLE_TRUCKLOADS("sales", "Orders in whole truckloads only", Type.BOOLEAN, "true", ""),
+    SALES_BAGS_PER_TRUCK("sales", "Bags in a truckload", Type.INTEGER, "600", "50 kg bags: 600 bags is 30 t."),
+    SALES_BULK_TANKER_TONNES("sales", "Tonnes in a bulk tanker", Type.DECIMAL, "35.000", ""),
+    SALES_LOADING_POINTS("sales", "Truck loading points", Type.INTEGER, "4", "Bagged loading points in the tunnel."),
+    SALES_TRUCKS_PER_POINT("sales", "Trucks per loading point a day", Type.INTEGER, "14", "Used to warn when a day is full."),
+    SALES_WEIGHT_TOLERANCE("sales", "Weight tolerance at dispatch (%)", Type.DECIMAL, "0.50",
+            "A truck whose net weight differs more from the bags loaded is held for a supervisor."),
+    SALES_AUTO_DELIVERED_DAYS("sales", "Mark delivered after (days)", Type.INTEGER, "3",
+            "When the distributor hasn't confirmed receipt."),
+    SALES_WEIGHBRIDGE_DISPATCH("sales", "Trucks leave and are billed at the weighbridge", Type.BOOLEAN, "true",
+            "On: loading is automatic. Each truck is marked loaded, dispatched and billed when the weighbridge weighs it out. "
+                    + "Off: the sales officer marks orders loaded, and trucks leave at the slip's weight (before the weighbridge is in use)."),
+
+    OPS_TARE_TOLERANCE_KG("operations", "Company truck empty-weight tolerance (kg)", Type.DECIMAL, "100",
+            "A company truck whose empty weight differs from its stored one by more than this is flagged: material may still be on board."),
+    OPS_TARE_CHECK_KG("operations", "Flag an empty weight off the truck's usual by more than (kg)", Type.DECIMAL, "500",
+            "Compared with the middle of the truck's recent empty weights. Shown at the weighbridge and the gate; it never stops the truck."),
+    OPS_ENTRY_SCALES("operations", "Entry weighbridge (scale names)", Type.TEXT, "",
+            "As the weighbridge software names the scale, separated by commas. Empty: a scale named with ENTRY or IN."),
+    OPS_EXIT_SCALES("operations", "Exit weighbridge (scale names)", Type.TEXT, "",
+            "As the weighbridge software names the scale, separated by commas. Empty: a scale named with EXIT or OUT."),
+    OPS_WAYBILL_TOLERANCE("operations", "Report waybill differences above (%)", Type.DECIMAL, "0.50",
+            "Stock always follows the weighbridge net weight; larger differences from the supplier's waybill are reported."),
+    OPS_SUPPLIER_TICKET_HOURS("operations", "Alert when a supplier truck stays on site over (hours)", Type.INTEGER, "4",
+            "Counted from its first weighing."),
+    OPS_TRIP_TICKET_HOURS("operations", "Alert when a company truck trip stays open over (hours)", Type.INTEGER, "24",
+            "Counted from its departure weighing."),
+    OPS_DOCUMENT_WARNING_DAYS("operations", "Warn before truck papers and driving licences expire (days)", Type.INTEGER, "30", ""),
+
+    SECURITY_DORMANT_DAYS("security", "Suspend staff who haven't signed in for (days)", Type.INTEGER, "60",
+            "0 turns this off. Counted from the first check; customer logins are not affected."),
+    SECURITY_ALERT_EMAIL("security", "Send security alerts to", Type.TEXT, "",
+            "Empty: every system administrator with an e-mail address.");
+
+    public enum Type { TEXT, INTEGER, DECIMAL, BOOLEAN, DATE, CHOICE }
+
+    private final String group;
+    private final String label;
+    private final Type type;
+    private final String defaultValue;
+    private final String description;
+    private final List<String> choices;
+
+    SettingKey(String group, String label, Type type, String defaultValue, String description) {
+        this(group, label, type, defaultValue, description, List.of());
+    }
+
+    SettingKey(String group, String label, Type type, String defaultValue, String description, List<String> choices) {
+        this.group = group;
+        this.label = label;
+        this.type = type;
+        this.defaultValue = defaultValue;
+        this.description = description;
+        this.choices = choices;
+    }
+
+    public String key() {
+        return name().toLowerCase().replace('_', '.');
+    }
+
+    public String group() {
+        return group;
+    }
+
+    public String label() {
+        return label;
+    }
+
+    public Type type() {
+        return type;
+    }
+
+    public String defaultValue() {
+        return defaultValue;
+    }
+
+    public String description() {
+        return description;
+    }
+
+    public List<String> choices() {
+        return choices;
+    }
+}

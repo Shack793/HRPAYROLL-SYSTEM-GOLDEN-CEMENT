@@ -1,0 +1,82 @@
+package com.pms.finance.platform.security;
+
+/**
+ * What a person may do. Keycloak realm roles map to permissions in {@link RoleGrants}; endpoints
+ * check permissions ({@code hasAuthority('PERM_...')}), never role names, so the matrix can change
+ * in one place.
+ */
+public enum Permission {
+    FINANCE_VIEW,
+    CUSTOMERS_EDIT,
+    CREDIT_LIMITS_EDIT,
+    PRICING_EDIT,
+    BILLING_RUN,
+    INVOICE_ISSUE,
+    DEBIT_NOTE_CREATE,
+    PROFORMA_CREATE,
+    RECEIPTS_RECORD,
+    RECEIPTS_REVERSE,
+    ALLOCATE,
+    CREDIT_NOTE_REQUEST,
+    WRITE_OFF_REQUEST,
+    REFUND_REQUEST,
+    CREDIT_CONTROL,
+    WALLETS_MANAGE,
+    BANK_RECONCILE,
+    COLLECTIONS_WORK,
+    MANUAL_JOURNAL,
+    PERIOD_CLOSE,
+    LEDGER_ADMIN,
+    SETTINGS_EDIT,
+    APPROVAL_POLICIES_EDIT,
+    REPORTS_VIEW,
+    EXPORTS,
+    AUDIT_VIEW,
+    COMMAND_CENTRE,
+    EXECUTIVE_VIEW,
+    EXECUTIVE_MANAGE,
+    PAYABLES_EDIT,
+    PAYMENT_RUN,
+    COSTING_EDIT,
+    BUDGETS_EDIT,
+    /** Create, edit, suspend and delete sign-ins for staff and distributors (Keycloak). */
+    STAFF_MANAGE,
+    /** Signs in to the distributor portal: orders, deliveries and claims for their own account. */
+    PORTAL_SELF,
+    /** The distributor account's money: invoices, payments, statement, credit and expenses. Owners only, never retailers. */
+    PORTAL_ACCOUNT,
+    /** Sales dashboards, orders and distributors (read). */
+    SALES_VIEW,
+    /** Take orders for assigned distributors, follow up, prepare distributor applications. */
+    SALES_ORDERS,
+    /** Approve, return or reject orders; assign distributors; set targets; approve applications. */
+    SALES_APPROVE,
+    /** Works in the plant: signs in to the plant workspace. Opens no area by itself; each area needs its own permission. */
+    OPERATIONS_VIEW,
+    /** Sees every plant area, read only: the overview, the weighbridge, stock, production and the fleet. */
+    OPERATIONS_OVERSIGHT,
+    /** Company vehicles and drivers. */
+    FLEET_MANAGE,
+    /** Book company trucks out and record them at the gate. */
+    APPOINTMENTS_MANAGE,
+    /** Weigh trucks in and out (raw-material deliveries and company trips). */
+    WEIGHBRIDGE_RECORD,
+    /** Raw-material warehouse: confirm offloads, issue to production, take back unused material, counts. */
+    RAW_MATERIALS_MANAGE,
+    /** End product: production orders, output into finished goods, finished-goods counts. */
+    FINISHED_GOODS_MANAGE,
+    /** Draft bills of quantities. */
+    BOQ_EDIT,
+    /** Approve plant exceptions; never one's own request. */
+    OPERATIONS_APPROVE,
+    /** The gate: let trucks in (a cement truck on its loading slip) and out once their documents are checked. */
+    GATE_RECORD,
+    WEIGHBRIDGE_VIEW,
+    WEIGHBRIDGE_APPROVE,
+    WAREHOUSE_RECEIVE,
+    WEIGHBRIDGE_GATE;
+
+    public String authority() {
+        return "PERM_" + name();
+    }
+}

@@ -1,0 +1,13 @@
+.git
+.local
+**/node_modules
+**/.next
+**/vendor
+**/target
+.env
+.env.*
+**/.env
+**/.env.*
+!**/.env.example
+infra/3in1/.env
+infra/3in1/realm-pms.json

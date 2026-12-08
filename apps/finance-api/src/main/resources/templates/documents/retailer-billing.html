@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"><head><meta charset="UTF-8" /><title th:text="${title}">Retailer document</title>
+<style>
+@page { size:A4; margin:18mm 16mm 20mm; @bottom-right { content:'Page ' counter(page) ' of ' counter(pages); font-family:Geist; font-size:8pt; color:#756b59; } }
+body { font-family:Geist,sans-serif; color:#27241e; font-size:10pt; line-height:1.5; }
+h1 { font-size:25pt; margin:6pt 0; } h2 { font-size:15pt; margin:0; } p { margin:5pt 0; }
+.eyebrow { color:#926819; text-transform:uppercase; letter-spacing:2px; font-size:8pt; }
+.header { border-bottom:3pt solid #a47b2e; padding-bottom:16pt; margin-bottom:16pt; }
+.number { font-family:'Geist Mono',monospace; color:#926819; font-size:10pt; }
+.box { background:#faf7ef; border:1pt solid #e5dbc7; padding:14pt; margin-bottom:12pt; }
+.muted { color:#756b59; font-size:9pt; } .badge { font-family:'Geist Mono',monospace; color:#795918; font-weight:bold; }
+table { width:100%; border-collapse:collapse; } td,th { padding:9pt 6pt; text-align:left; vertical-align:top; border-bottom:1pt solid #eee5d5; }
+th { background:#f5efdf; color:#756b59; font-size:8pt; text-transform:uppercase; }
+.amount { text-align:right; white-space:nowrap; } .total { margin:16pt 0; padding:13pt; background:#27241e; color:white; font-size:17pt; text-align:right; }
+.facts td { padding:5pt; } .facts td:first-child { color:#756b59; width:35%; }
+.qr { width:65pt; height:65pt; } .verify td { border:0; } .note { margin-top:16pt; font-size:9pt; color:#756b59; }
+</style></head><body>
+<div class="header"><div class="eyebrow">Distributor · retailer trade</div><h1 th:text="${seller.name}">Distributor</h1>
+<p class="muted"><span th:text="${seller.address}"></span><br /><span th:text="${seller.phone}"></span> <span th:text="${seller.email}"></span></p>
+<h2 th:text="${title}">Invoice</h2><p class="number" th:text="${number}">Reference</p></div>
+<div class="box"><div class="eyebrow">Retailer account</div><h2 th:text="${buyer.name}">Retailer</h2>
+<p class="badge" th:text="'Official retailer of ' + ${seller.name}">Official retailer</p><p class="number" th:text="${buyer.account_no}">Account</p>
+<p class="muted" th:text="${buyer.email}"></p></div>
+<table class="facts"><tr th:each="f : ${facts}"><td th:text="${f.label}">Label</td><td th:text="${f.value}">Value</td></tr></table>
+<table th:if="${!#lists.isEmpty(rows)}" style="margin-top:16pt"><thead><tr><th>Detail</th><th>Quantity / event</th><th>Rate / movement</th><th class="amount">Amount / balance</th></tr></thead>
+<tbody><tr th:each="r : ${rows}"><td th:text="${r.name}"></td><td th:text="${r.quantity}"></td><td th:text="${r.price}"></td><td class="amount" th:text="${r.amount}"></td></tr></tbody></table>
+<div class="total" th:if="${total != ''}" th:text="${total}">Total</div>
+<div class="box" th:if="${seller.bank_account != null or seller.momo_number != null}"><div class="eyebrow">Pay this distributor</div>
+<p th:if="${seller.bank_account != null}" th:text="${seller.bank_name} + ' · ' + ${seller.bank_account} + ' · ' + ${seller.bank_holder}"></p>
+<p th:if="${seller.momo_number != null}" th:text="${seller.momo_network} + ' · ' + ${seller.momo_number} + ' · ' + ${seller.momo_holder}"></p>
+<p class="muted" th:text="${seller.payment_note}"></p></div>
+<p class="note" th:text="${note}"></p>
+<table class="verify" th:if="${qr != null}"><tr><td style="width:72pt"><img class="qr" th:src="${qr}" alt="Document verification" /></td><td><p class="badge">Check this document</p><p class="muted">Scan to verify the issuer and current status.</p><p class="muted" th:text="${verifyUrl}"></p></td></tr></table>
+<p class="note">Seller and payment recipient: <strong th:text="${seller.name}"></strong>. This is a distributor-issued trade document.</p>
+</body></html>

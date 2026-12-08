@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="UTF-8" />
+<title>Cash allocation close-out</title>
+<style th:replace="~{documents/_parts :: styles}"></style>
+<style>
+  .tiles { width: 100%; border-collapse: separate; border-spacing: 6pt 0; margin: 0 -6pt 12pt -6pt; }
+  .tiles td { width: 25%; vertical-align: top; }
+  .tile { border: 1px solid #dfe3e8; border-radius: 6pt; padding: 7pt 9pt; }
+  .tile .v { font-family: "Geist Mono", monospace; font-size: 12pt; font-weight: 600; color: #1f1810; }
+  .tile .s { font-size: 7.5pt; color: #8792a2; }
+  .undone td { color: #8792a2; text-decoration: line-through; }
+  .sub { font-size: 7.5pt; color: #8792a2; }
+  .sign { margin-top: 22pt; width: 100%; border-collapse: collapse; }
+  .sign td { width: 50%; padding-right: 18pt; vertical-align: bottom; }
+  .sign .line { border-bottom: 1px solid #586374; height: 22pt; }
+</style>
+</head>
+<body>
+<div th:replace="~{documents/_parts :: footer}"></div>
+<div th:replace="~{documents/_parts :: header(${title}, ${dateLabel})}"></div>
+
+<table class="tiles">
+  <tr>
+    <td><div class="tile"><div class="label">Credit applied</div>
+      <div class="v" th:text="${#numbers.formatDecimal(appliedAmount, 1, 'COMMA', 2, 'POINT')}">0.00</div>
+      <div class="s" th:text="${appliedCount} + (${appliedCount} == 1 ? ' application' : ' applications') + (${autoCount} > 0 ? ', ' + ${autoCount} + ' overnight' : '')">n</div></div></td>
+    <td><div class="tile"><div class="label">Invoices settled</div>
+      <div class="v" th:text="${invoicesSettled}">0</div>
+      <div class="s">paid in full or in part</div></div></td>
+    <td><div class="tile"><div class="label">Undone</div>
+      <div class="v" th:text="${#numbers.formatDecimal(undoneAmount, 1, 'COMMA', 2, 'POINT')}">0.00</div>
+      <div class="s" th:text="${undoneCount} + (${undoneCount} == 1 ? ' application' : ' applications')">n</div></div></td>
+    <td><div class="tile"><div class="label">Still waiting</div>
+      <div class="v" th:text="${stillWaiting != null ? #numbers.formatDecimal(stillWaiting, 1, 'COMMA', 2, 'POINT') : '—'}">0.00</div>
+      <div class="s" th:text="${stillWaitingDistributors != null ? stillWaitingDistributors + ' distributors with free credit' : 'shown for today only'}">n</div></div></td>
+  </tr>
+</table>
+
+<div class="label">By person</div>
+<table class="lines" style="margin-bottom: 12pt;">
+  <thead><tr><th>Applied by</th><th class="num">Applications</th><th class="num">Amount (GHS)</th></tr></thead>
+  <tbody>
+    <tr th:each="p : ${byPerson}">
+      <td th:text="${p.name}">name</td>
+      <td class="num mono" th:text="${p.count}">0</td>
+      <td class="num mono" th:text="${#numbers.formatDecimal(p.amount, 1, 'COMMA', 2, 'POINT')}">0.00</td>
+    </tr>
+    <tr th:if="${#lists.isEmpty(byPerson)}"><td colspan="3" class="muted">No credit was applied on this day.</td></tr>
+  </tbody>
+</table>
+
+<div class="label">Every application</div>
+<table class="lines">
+  <thead><tr><th>Advice</th><th>Distributor</th><th>Invoices</th><th>By</th><th class="num">Amount (GHS)</th></tr></thead>
+  <tbody>
+    <th:block th:each="b : ${batches}">
+      <tr th:classappend="${b.undone_at != null} ? 'undone'">
+        <td class="mono" th:text="${b.batch_no}">RA</td>
+        <td><span th:text="${b.customer_name}">name</span> <span class="sub mono" th:text="${b.customer_code}">code</span></td>
+        <td class="mono sub"><span th:each="l, st : ${b.lines}" th:text="${l.invoice_no} + (${st.last} ? '' : ', ')">INV</span></td>
+        <td th:text="${b.auto} ? 'Overnight' : ${b.created_name}">by</td>
+        <td class="num mono" th:text="${#numbers.formatDecimal(b.amount, 1, 'COMMA', 2, 'POINT')}">0.00</td>
+      </tr>
+      <tr th:if="${b.undone_at != null}"><td></td><td colspan="4" class="sub" th:text="'Undone by ' + ${b.undone_name} + ': ' + ${b.undo_reason}">undone</td></tr>
+    </th:block>
+    <tr th:if="${#lists.isEmpty(batches)}"><td colspan="5" class="muted">Nothing to show.</td></tr>
+  </tbody>
+</table>
+
+<table class="sign">
+  <tr>
+    <td><div class="line"></div><div class="sub">Cashier</div></td>
+    <td><div class="line"></div><div class="sub">Checked by (finance supervisor)</div></td>
+  </tr>
+</table>
+<div class="sub" style="margin-top: 8pt;" th:text="'Printed ' + ${printedAt}">printed</div>
+</body>
+</html>

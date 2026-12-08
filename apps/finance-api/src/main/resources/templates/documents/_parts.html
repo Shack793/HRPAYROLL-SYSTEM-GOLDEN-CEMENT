@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+<style th:fragment="styles">
+  @page { size: A4; margin: 16mm 15mm 18mm 15mm;
+    @bottom-left { content: element(footer); }
+    @bottom-right { content: "Page " counter(page) " of " counter(pages); font-family: "Geist", Helvetica, sans-serif; font-size: 7.5pt; color: #8792a2; } }
+  * { box-sizing: border-box; }
+  body { font-family: "Geist", Helvetica, Arial, sans-serif; font-size: 9pt; color: #141a22; line-height: 1.45; margin: 0; }
+  .mono { font-family: "Geist Mono", "Courier New", monospace; }
+  .muted { color: #586374; }
+  .faint { color: #8792a2; }
+  .right { text-align: right; }
+  .strong { font-weight: 600; }
+  .band { border-bottom: 2px solid #a8761f; padding-bottom: 10pt; margin-bottom: 14pt; }
+  .band table { width: 100%; border-collapse: collapse; }
+  .logo { width: 112pt; height: auto; display: block; margin: 0 0 7pt -4pt; }
+  .company { font-size: 10.5pt; font-weight: 600; color: #1f1810; letter-spacing: -0.1pt; }
+  .doc-title { font-size: 17pt; font-weight: 600; color: #1f1810; letter-spacing: -0.3pt; text-align: right; }
+  .doc-no { font-family: "Geist Mono", monospace; font-size: 10pt; color: #8f611a; text-align: right; }
+  .kv { border-collapse: collapse; }
+  .kv td { padding: 1pt 0; vertical-align: top; }
+  .kv td.k { color: #586374; padding-right: 10pt; white-space: nowrap; }
+  .boxes { width: 100%; border-collapse: separate; border-spacing: 0; margin-bottom: 12pt; }
+  .boxes td { vertical-align: top; width: 50%; }
+  .box { border: 1px solid #dfe3e8; border-radius: 6pt; padding: 8pt 10pt; }
+  .label { font-size: 7pt; letter-spacing: 0.9pt; text-transform: uppercase; color: #8792a2; margin-bottom: 3pt; }
+  table.lines { width: 100%; border-collapse: collapse; margin-top: 4pt; }
+  table.lines th { font-size: 7pt; letter-spacing: 0.7pt; text-transform: uppercase; color: #586374; text-align: left;
+                   border-bottom: 1px solid #c9d0d9; padding: 5pt 6pt; background: #f7f8fa; }
+  table.lines td { border-bottom: 1px solid #e0e4e9; padding: 6pt 6pt; vertical-align: top; }
+  table.lines th.num, table.lines td.num { text-align: right; }
+  .totals { width: 100%; border-collapse: collapse; margin-top: 10pt; }
+  .totals td { padding: 3pt 6pt; }
+  .totals .sum td { border-top: 1.5px solid #1f1810; font-size: 11pt; font-weight: 600; color: #1f1810; padding-top: 6pt; }
+  .totals .due td { font-weight: 600; color: #8f611a; }
+  .verify { margin-top: 16pt; width: 100%; border-collapse: collapse; }
+  .verify td { vertical-align: top; }
+  .qr { width: 78pt; height: 78pt; }
+  .stamp { display: inline-block; border: 1.5px solid #0e7a4e; color: #0e7a4e; border-radius: 4pt; padding: 2pt 7pt;
+           font-weight: 600; font-size: 8pt; letter-spacing: 0.6pt; text-transform: uppercase; }
+  .stamp.void { border-color: #b42318; color: #b42318; }
+  .evat { border: 1px dashed #c9d0d9; border-radius: 6pt; padding: 6pt 8pt; font-size: 7.5pt; }
+  .footer { position: running(footer); font-size: 7.5pt; color: #8792a2; }
+  .heading td { font-weight: 600; color: #1f1810; background: #f7f8fa; }
+</style>
+</head>
+<body>
+
+<div th:fragment="header(title, number)" class="band">
+  <table>
+    <tr>
+      <td style="width: 58%; vertical-align: top;">
+        <img class="logo" th:if="${company.logo != null}" th:src="${company.logo}" alt="Golden Cement Ghana Ltd." />
+        <div class="company" th:text="${company.name}">Golden Cement Ghana Ltd.</div>
+        <div class="muted" th:text="${company.address}">Accra, Ghana</div>
+        <div class="muted">
+          <span th:if="${company.tin != null and company.tin != ''}" th:text="'TIN ' + ${company.tin}">TIN</span>
+          <span th:if="${company.vatNumber != null and company.vatNumber != ''}" th:text="' · VAT ' + ${company.vatNumber}"> · VAT</span>
+        </div>
+        <div class="muted" th:if="${company.phone != null and company.phone != ''}" th:text="${company.phone} + (${company.email} != '' ? ' · ' + ${company.email} : '')">phone</div>
+      </td>
+      <td style="vertical-align: top;">
+        <div class="doc-title" th:text="${title}">Tax invoice</div>
+        <div class="doc-no" th:text="${number}">INV-2026-000001</div>
+      </td>
+    </tr>
+  </table>
+</div>
+
+<table th:fragment="verify(note)" class="verify">
+  <tr>
+    <td>
+      <div class="label">Check this document</div>
+      <div class="muted" th:text="${note}">Scan the code to confirm this document matches our records.</div>
+      <div class="mono faint" style="font-size: 7pt; margin-top: 3pt;" th:text="${verifyUrl}">url</div>
+    </td>
+    <td style="width: 86pt; text-align: right;"><img class="qr" th:if="${qr != null}" th:src="${qr}" alt="QR code" /></td>
+  </tr>
+</table>
+
+<div th:fragment="footer" class="footer">
+  <span th:text="${company.name}">Company</span> · Amounts in Ghana cedis (GHS)
+  <span th:if="${company.bankDetails != null and company.bankDetails != ''}" th:text="' · Pay to: ' + ${company.bankDetails}"></span>
+</div>
+
+</body>
+</html>
