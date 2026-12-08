@@ -23,8 +23,7 @@ export function ArrivingPanel({ items }: { items: Arriving[] }) {
     <section className="portal-panel stock-arriving" aria-label="On the way from Golden Cement">
       <div className="portal-section-head">
         <div>
-          <p className="portal-eyebrow">From Golden Cement</p>
-          <h2>On the way to you</h2>
+          <h2>On the way</h2>
         </div>
       </div>
       <ul className="grid gap-3">
@@ -39,7 +38,7 @@ export function ArrivingPanel({ items }: { items: Arriving[] }) {
                 </p>
                 <p className="text-[12px] text-muted">
                   <Link href={`/portal/orders/${o.id}`} className="font-mono text-fg hover:underline">{o.order_no}</Link>
-                  {" · "}{all ? (o.trucks === 1 ? "The truck has left" : `All ${o.trucks} trucks have left`) : `${o.gone} of ${o.trucks} trucks have left`}
+                  {" · "}{all ? (o.trucks === 1 ? "Truck left" : `${o.trucks} trucks left`) : `${o.gone} of ${o.trucks} trucks left`}
                   {o.dispatched_at ? ` · ${relative(o.dispatched_at)}` : ""}
                 </p>
               </div>

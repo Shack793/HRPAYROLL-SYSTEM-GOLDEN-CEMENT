@@ -56,7 +56,7 @@ export function CountSheet({ open, onOpenChange, products, first }: {
             <div key={p.sku} className={cn("stock-count-row", diff != null && diff !== 0 && "is-diff", diff === 0 && "is-same")}>
               <div className="min-w-0">
                 <p className="truncate text-[13.5px] font-semibold text-ink">{p.name}</p>
-                <p className="text-[12px] text-muted">{p.stocked ? <>Record says <b className="tabular text-fg">{qty(p.inStock, p.uom)}</b></> : "Not in your record yet"}</p>
+                <p className="text-[12px] text-muted">{p.stocked ? <>Record says <b className="tabular text-fg">{qty(p.inStock, p.uom)}</b></> : "Not stocked yet"}</p>
               </div>
               <div className="flex items-center gap-2">
                 <div className="relative w-32">
@@ -73,7 +73,7 @@ export function CountSheet({ open, onOpenChange, products, first }: {
         })}
         {!more && stocked.length < products.length ? (
           <button type="button" onClick={() => setMore(true)} className="flex items-center gap-1.5 text-[12.5px] font-medium text-accent-ink hover:underline">
-            <Plus className="size-3.5" />Add a product you haven't stocked before
+            <Plus className="size-3.5" />Add another product
           </button>
         ) : null}
         <Field label="Note (optional)">
@@ -93,9 +93,9 @@ export function CountSheet({ open, onOpenChange, products, first }: {
 /* ================================================================== adjust */
 
 const REASONS = [
-  { value: "DAMAGED", label: "Damaged", icon: <Ban />, hint: "Bags torn, wet or hardened in your store." },
-  { value: "SOLD_OUTSIDE", label: "Sold outside the app", icon: <ShoppingBag />, hint: "Walk-in customers and sales you didn't record here." },
-  { value: "ADJUSTED", label: "Correction", icon: <Wrench />, hint: "Anything else: say what it was for." },
+  { value: "DAMAGED", label: "Damaged", icon: <Ban />, hint: "Torn, wet or hardened." },
+  { value: "SOLD_OUTSIDE", label: "Sold outside the app", icon: <ShoppingBag />, hint: "Walk-ins and other sales." },
+  { value: "ADJUSTED", label: "Correction", icon: <Wrench />, hint: "Anything else." },
 ] as const;
 
 /** Bags out of the store for a reason (damaged, sold outside the app), or a correction either way. */
@@ -125,7 +125,7 @@ export function AdjustDialog({ open, onOpenChange, products, sku: initial }: {
   });
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} title="Record a change" description="Bags that left your store outside an order, or a correction."
+    <Dialog open={open} onOpenChange={onOpenChange} title="Record a change" description="Outside an order, or a correction."
       footer={<>
         <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
         <Button variant="primary" disabled={!p || n <= 0 || !!problem} loading={save.isPending} onClick={() => save.mutate(undefined)}>

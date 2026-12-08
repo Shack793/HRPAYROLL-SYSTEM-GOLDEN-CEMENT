@@ -45,15 +45,14 @@ export function ProductCard({ p, gc, index, onSettings, onAdjust, onRecord }: {
         <Silo p={p} size={124} />
         <div className="grid min-w-0 flex-1 gap-3">
           <div>
-            <p className="text-[12px] text-muted">In your store</p>
+            <p className="text-[12px] text-muted">In store</p>
             <p className="text-[28px] font-semibold leading-tight tracking-[-0.035em] text-ink tabular">{qty(inStock, p.uom)}</p>
             {tonnesNote ? <p className="text-[11.5px] text-faint">{tonnesNote}</p> : null}
           </div>
           <dl className="grid gap-1.5 text-[12.5px]">
-            <Row swatch="bg-good" label="Free to sell" value={qty(free, p.uom)} strong />
-            <Row swatch="stock-swatch-aside" label="For paid orders" value={qty(aside, p.uom)} />
-            {unpaid ? <Row swatch="stock-swatch-unpaid" label="Ordered, not paid" value={qty(unpaid, p.uom)} muted
-              hint={[toNumber(p.waiting) ? `${qty(p.waiting, p.uom)} to approve` : "", toNumber(p.approved) ? `${qty(p.approved, p.uom)} to be paid` : ""].filter(Boolean).join(" · ")} /> : null}
+            <Row swatch="bg-good" label="Free" value={qty(free, p.uom)} strong />
+            <Row swatch="stock-swatch-aside" label="Paid orders" value={qty(aside, p.uom)} />
+            {unpaid ? <Row swatch="stock-swatch-unpaid" label="Not paid yet" value={qty(unpaid, p.uom)} muted /> : null}
             {keep ? <Row swatch="bg-violet" label="Kept back" value={qty(keep, p.uom)} /> : null}
             {way ? <Row swatch="stock-swatch-way" label="On the way" value={`+${qty(way, p.uom)}`} /> : null}
           </dl>
@@ -65,9 +64,10 @@ export function ProductCard({ p, gc, index, onSettings, onAdjust, onRecord }: {
           <CalendarClock className={cn("mt-px size-4 shrink-0", urgent ? "text-bad" : "text-accent-ink")} />
           <div className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-[12.5px]">
             {perDay > 0
-              ? days != null && days <= 0 ? <p className="font-medium text-bad">Everything left is promised</p>
-                : <p className="font-medium text-fg">Lasts about <b className={cn("tabular", urgent && "text-bad")}>{days} day{days === 1 ? "" : "s"}</b>{p.runsOutOn ? <span className="font-normal text-muted"> · until {inSentence(dayWords(p.runsOutOn))}</span> : null}</p>
-              : <p className="text-muted">No sales in the last 30 days</p>}
+              ? days != null && days <= 0 ? <p className="font-medium text-bad">Nothing free</p>
+                : days != null && days > 90 ? <p className="font-medium text-fg">Lasts <b>3+ months</b></p>
+                : <p className="font-medium text-fg">Lasts <b className={cn("tabular", urgent && "text-bad")}>{days} day{days === 1 ? "" : "s"}</b>{p.runsOutOn ? <span className="font-normal text-muted"> · {inSentence(dayWords(p.runsOutOn))}</span> : null}</p>
+              : <p className="text-muted">No sales in 30 days</p>}
             {perDay > 0 ? <span className="text-[11.5px] text-faint tabular">{qty(Math.round(perDay * 10) / 10, p.uom)} a day</span> : null}
           </div>
         </div>
@@ -79,19 +79,19 @@ export function ProductCard({ p, gc, index, onSettings, onAdjust, onRecord }: {
         {price != null ? (
           <p className="flex flex-wrap items-center gap-1.5 text-fg"><Tag className="size-3.5 text-accent-ink" />
             <span><b className="tabular">{money(price)}</b> {perUnit(p.uom)}</span>
-            {margin != null ? <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold tabular", margin >= 0 ? "bg-good-soft text-good" : "bg-bad-soft text-bad")}>
-              {margin >= 0 ? "+" : "−"}{money(Math.abs(margin))} on Golden Cement</span> : null}
+            {margin != null ? <span title={`Against Golden Cement's ${money(gcPrice ?? 0)}`} className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold tabular", margin >= 0 ? "bg-good-soft text-good" : "bg-bad-soft text-bad")}>
+              {margin >= 0 ? "+" : "−"}{money(Math.abs(margin))} margin</span> : null}
           </p>
         ) : (
-          <button type="button" onClick={onSettings} className="flex items-center gap-1.5 text-warn hover:underline"><Tag className="size-3.5" />No price set: retailers see none</button>
+          <button type="button" onClick={onSettings} className="flex items-center gap-1.5 text-warn hover:underline"><Tag className="size-3.5" />No price set</button>
         )}
-        <span className="text-[11.5px] text-faint">{p.countedAt ? `Counted ${inSentence(dayWords(p.countedAt))}` : "Not counted yet"}</span>
+        {p.countedAt ? <span className="text-[11.5px] text-faint">Counted {inSentence(dayWords(p.countedAt))}</span> : null}
       </div>
 
       {p.reorder ? (
         <Link href={`/portal/order?sku=${encodeURIComponent(p.sku)}&trucks=${p.reorder.trucks}`} className="stock-reorder group">
           <Truck className="size-4 shrink-0" />
-          <span className="min-w-0 flex-1"><b>Order {p.reorder.trucks} truck{p.reorder.trucks === 1 ? "" : "s"}</b> ({qty(p.reorder.quantity, p.uom)}) to cover the next two weeks</span>
+          <span className="min-w-0 flex-1"><b>Reorder {p.reorder.trucks} truck{p.reorder.trucks === 1 ? "" : "s"}</b> · {qty(p.reorder.quantity, p.uom)}</span>
           <ArrowRight className="size-4 shrink-0 transition-transform group-hover:translate-x-0.5" />
         </Link>
       ) : null}
@@ -105,12 +105,11 @@ export function ProductCard({ p, gc, index, onSettings, onAdjust, onRecord }: {
   );
 }
 
-function Row({ swatch, label, value, hint, strong, muted }: { swatch: string; label: string; value: string; hint?: string; strong?: boolean; muted?: boolean }) {
+function Row({ swatch, label, value, strong, muted }: { swatch: string; label: string; value: string; strong?: boolean; muted?: boolean }) {
   return (
-    <div className="flex items-start justify-between gap-3">
+    <div className="flex items-center justify-between gap-3">
       <dt className="min-w-0 text-muted">
         <span className="flex items-center gap-2"><span className={cn("size-2.5 shrink-0 rounded-[3px]", swatch)} aria-hidden />{label}</span>
-        {hint ? <span className="block pl-[18px] text-[11.5px] leading-snug text-faint">{hint}</span> : null}
       </dt>
       <dd className={cn("shrink-0 tabular", strong ? "font-semibold text-good" : muted ? "text-muted" : "text-fg")}>{value}</dd>
     </div>

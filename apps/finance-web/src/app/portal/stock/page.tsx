@@ -12,13 +12,17 @@ import { StockRecord } from "@/components/portal/stock/record";
 import { SILO_KEY } from "@/components/portal/stock/silo";
 import { SearchBox } from "@/components/toolbar";
 import { useApi } from "@/lib/api";
+import { tonnes } from "@/lib/company-stock";
 import { useRetailer } from "@/lib/me";
 import type { CatalogItem } from "@/lib/sales";
 import { dayWords, type StockOverview, type StockProduct } from "@/lib/stock";
 
+const LABEL: Record<string, string> = { free: "Free", keep: "Kept back", aside: "Paid orders", way: "On the way" };
+const KEY = SILO_KEY.map((k) => ({ ...k, label: LABEL[k.key] ?? k.label }));
+
 /**
- * The distributor's stock: everything in their store, what paid retailer orders have set aside, what is free for
- * retailers to order, and what is on its way from Golden Cement. Unpaid orders are shown but take nothing.
+ * The distributor's stock, laid out like the sales manager's: what is in the store, what is free, what paid retailer
+ * orders have set aside, and what orders not paid yet want (shown, never taken off). Deliveries on the way show above.
  */
 export default function PortalStock() {
   const router = useRouter();
@@ -59,6 +63,8 @@ export default function PortalStock() {
   const d = data.data;
   const low = products.filter((p) => p.low || toNumber(p.short) > 0);
   const priced = stocked.filter((p) => p.price != null).length;
+  const unpaidOrders = d ? d.orders.waiting + Math.max(0, d.orders.approved - d.orders.paid) : 0;
+  const t = (v: string | number) => ({ value: toNumber(v), suffix: " t", decimals: toNumber(v) % 1 && toNumber(v) < 100 ? 1 : 0 });
   const toRecord = (sku: string) => { setRecordSku(sku); setRecordOpen(true); requestAnimationFrame(() => document.getElementById("record")?.scrollIntoView({ behavior: "smooth", block: "start" })); };
 
   return (
@@ -80,16 +86,15 @@ export default function PortalStock() {
       ) : (
         <>
           <StatGrid cols={5}>
-            <StatCard label="In your store" value={toNumber(d.totals.tonnes)} suffix=" t" decimals={toNumber(d.totals.tonnes) % 1 ? 1 : 0}
-              sub={`${stocked.length} product${stocked.length === 1 ? "" : "s"}${d.lastCount ? ` · counted ${dayWords(d.lastCount).toLowerCase()}` : ""}`} />
-            <StatCard label="Free to sell" value={toNumber(d.totals.free)} suffix=" t" decimals={toNumber(d.totals.free) % 1 ? 1 : 0} tone="good" />
-            <StatCard label="Set aside for paid orders" value={toNumber(d.totals.setAside)} suffix=" t" decimals={toNumber(d.totals.setAside) % 1 ? 1 : 0}
-              tone={d.orders.waiting ? "warn" : undefined} href="/portal/retailer-orders" onNavigate={(h) => router.push(h)}
-              sub={`${d.orders.paid} paid · ${d.orders.waiting + Math.max(0, d.orders.approved - d.orders.paid)} not paid yet${toNumber(d.totals.unpaid) ? ` (${toNumber(d.totals.unpaid).toLocaleString("en-GH", { maximumFractionDigits: 1 })} t)` : ""}`} />
-            <StatCard label="On the way" value={toNumber(d.totals.onTheWay)} suffix=" t" decimals={toNumber(d.totals.onTheWay) % 1 ? 1 : 0}
-              sub={d.arriving.length ? `${d.arriving.length} deliver${d.arriving.length === 1 ? "y" : "ies"} from Golden Cement` : "Nothing on the way"} />
-            <StatCard label="Worth at your prices" value={toNumber(d.totals.value)} money className="col-span-full sm:col-span-1"
-              sub={priced < stocked.length ? `${stocked.length - priced} product${stocked.length - priced === 1 ? "" : "s"} without a price` : "Every product priced"} />
+            <StatCard label="In store" {...t(d.totals.tonnes)}
+              sub={toNumber(d.totals.onTheWay) ? `+${tonnes(d.totals.onTheWay)} on the way` : d.lastCount ? `Counted ${inSentence(dayWords(d.lastCount))}` : undefined} />
+            <StatCard label="Free to sell" {...t(d.totals.free)} tone="good" />
+            <StatCard label="For paid orders" {...t(d.totals.setAside)} href="/portal/retailer-orders" onNavigate={(h) => router.push(h)}
+              sub={`${d.orders.paid} order${d.orders.paid === 1 ? "" : "s"}`} />
+            <StatCard label="Not paid yet" {...t(d.totals.unpaid)} tone={d.orders.waiting ? "warn" : undefined} href="/portal/retailer-orders" onNavigate={(h) => router.push(h)}
+              sub={`${unpaidOrders} order${unpaidOrders === 1 ? "" : "s"}`} />
+            <StatCard label="Worth" value={Math.round(toNumber(d.totals.value))} prefix="GH₵ " decimals={0} className="col-span-full sm:col-span-1"
+              sub={priced < stocked.length ? `${stocked.length - priced} without a price` : "At your prices"} />
           </StatGrid>
 
           {low.length ? <LowStrip low={low} /> : null}
@@ -99,11 +104,11 @@ export default function PortalStock() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2.5">
                 <SearchBox value={q} onChange={setQ} placeholder="Product" />
-                <Segmented value={show} onChange={setShow} options={[{ value: "stocked", label: "In your store", count: stocked.length }, { value: "all", label: "Every product", count: products.length }]} />
+                <Segmented value={show} onChange={setShow} options={[{ value: "stocked", label: "In store", count: stocked.length }, { value: "all", label: "Every product", count: products.length }]} />
               </div>
               <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] text-muted" aria-label="Key">
-                {SILO_KEY.map((k) => <li key={k.key} className="flex items-center gap-1.5"><span className={`size-2.5 rounded-[3px] ${k.className}`} aria-hidden />{k.label}</li>)}
-                <li className="flex items-center gap-1.5"><span className="stock-swatch-unpaid size-2.5 rounded-[3px]" aria-hidden />Ordered, not paid (takes nothing)</li>
+                {KEY.map((k) => <li key={k.key} className="flex items-center gap-1.5"><span className={`size-2.5 rounded-[3px] ${k.className}`} aria-hidden />{k.label}</li>)}
+                <li className="flex items-center gap-1.5"><span className="stock-swatch-unpaid size-2.5 rounded-[3px]" aria-hidden />Not paid yet</li>
                 <li className="flex items-center gap-1.5"><span className="h-0 w-3.5 border-t-[1.5px] border-dashed border-warn" aria-hidden />Warning level</li>
               </ul>
             </div>
@@ -148,11 +153,11 @@ function LowStrip({ low }: { low: StockProduct[] }) {
 }
 
 const FLOW = [
-  { icon: <Truck />, title: "Golden Cement delivers", text: "Trucks leave the plant for you" },
-  { icon: <PackageCheck />, title: "You confirm receipt", text: "The bags go into your stock" },
-  { icon: <Store />, title: "Your store", text: "Set your price and what to keep back" },
-  { icon: <Users />, title: "Retailers order", text: "Only what's free, at your price" },
-  { icon: <ClipboardCheck />, title: "You hand it over", text: "The bags leave your stock" },
+  { icon: <Truck />, title: "Golden Cement delivers" },
+  { icon: <PackageCheck />, title: "You confirm receipt" },
+  { icon: <Store />, title: "Your store" },
+  { icon: <Users />, title: "Retailers order" },
+  { icon: <ClipboardCheck />, title: "You hand it over" },
 ];
 
 /** Before the first count: how stock works, and the one step that starts it. */
@@ -160,23 +165,25 @@ function FirstCount({ onCount, arriving }: { onCount: () => void; arriving: numb
   return (
     <section className="portal-panel stock-first">
       <div className="grid gap-2 text-center">
-        <p className="portal-eyebrow">Start your stock record</p>
         <h2 className="text-[24px] font-semibold tracking-[-0.03em] text-ink">Count what&apos;s in your store today</h2>
-        <p className="mx-auto max-w-xl text-[13.5px] text-muted">Count what you have now. The record keeps itself after that.</p>
       </div>
       <ol className="stock-flow" aria-label="How your stock works">
         {FLOW.map((f, i) => (
           <li key={f.title} style={{ "--i": i } as React.CSSProperties}>
             <span className="stock-flow-icon">{f.icon}</span>
             <b>{f.title}</b>
-            <small>{f.text}</small>
           </li>
         ))}
       </ol>
       <div className="flex flex-col items-center gap-2">
         <Button variant="primary" size="lg" onClick={onCount}><ClipboardCheck />Count my stock<Kbd>C</Kbd></Button>
-        <p className="text-[12px] text-faint">{arriving ? `${arriving} deliver${arriving === 1 ? "y is" : "ies are"} on the way: confirm receipt when it arrives and it's added too.` : "Takes a minute: one number for each product you keep."}</p>
+        <p className="text-[12px] text-faint">{arriving ? `${arriving} on the way: added when you confirm receipt.` : "One number per product."}</p>
       </div>
     </section>
   );
+}
+
+/** "Today", "Tomorrow" and "Yesterday" read in lower case inside a sentence. */
+function inSentence(day: string) {
+  return /^(Today|Tomorrow|Yesterday)$/.test(day) ? day.toLowerCase() : day;
 }
