@@ -57,7 +57,7 @@ function useGlide(target: number, ms = 450) {
 
 /**
  * The retailer's shop: what their distributor has free right now, at the distributor's price. The order goes to the
- * distributor only, and its bags are set aside for the retailer the moment it is placed.
+ * distributor only, and its bags are set aside for the retailer once they have paid (or on approval, on credit terms).
  */
 export function RetailerShop() {
   const router = useRouter();
@@ -154,7 +154,7 @@ export function RetailerShop() {
   const s = shop.data;
   const distributor = s?.distributor.name ?? "your distributor";
 
-  if (done) return <Placed d={done} onMore={() => { setDone(null); router.replace("/portal/order"); }} />;
+  if (done) return <Placed d={done} credit={s?.paymentTerms?.terms === "CREDIT"} onMore={() => { setDone(null); router.replace("/portal/order"); }} />;
 
   const waiting = open.data?.counts.waiting ?? 0;
   const terms = s?.paymentTerms ? TERMS[s.paymentTerms.terms] : null;
@@ -308,11 +308,10 @@ export function RetailerShop() {
             <div className="grid gap-2.5">
               <p className="portal-eyebrow">What happens next</p>
               <ol className="shop-next">
-                <li>The bags are held for you as soon as you send.</li>
                 <li>{distributor} approves it. You can cancel while it waits for them.</li>
-                <li>{s.paymentTerms?.terms === "CREDIT" ? `It goes on your credit with ${distributor}. Pay by the invoice due date.`
-                  : s.paymentTerms?.terms === "DEPOSIT" ? `You pay ${distributor} the ${s.paymentTerms.depositPercent}% deposit first, and the rest before handover.`
-                  : `You pay ${distributor} first.`}</li>
+                <li>{s.paymentTerms?.terms === "CREDIT" ? `It goes on your credit with ${distributor}, and the bags are held for you. Pay by the invoice due date.`
+                  : s.paymentTerms?.terms === "DEPOSIT" ? `You pay ${distributor} the ${s.paymentTerms.depositPercent}% deposit first, and the rest before handover. The bags are held for you once it's paid in full.`
+                  : `You pay ${distributor}. The bags are held for you once you have paid: until then others can still buy them.`}</li>
                 <li>{handoverStep}</li>
               </ol>
             </div>
@@ -432,7 +431,7 @@ function Item({ p, i, value, onSet, distributor }: { p: ShopProduct; i: number; 
 const COLOURS = ["var(--gold-1)", "var(--good)", "var(--accent)", "var(--gold-2)", "var(--violet)"];
 
 /** The order went to the distributor: what happens next, in their words. */
-function Placed({ d, onMore }: { d: RetailerOrderDetail; onMore: () => void }) {
+function Placed({ d, credit, onMore }: { d: RetailerOrderDetail; credit: boolean; onMore: () => void }) {
   const o = d.order;
   const bits = React.useMemo(() => Array.from({ length: 36 }, (_, i) => ({ x: (i * 37) % 100, d: (i * 53) % 500, r: (i * 71) % 360, c: COLOURS[i % COLOURS.length] })), []);
   return (
@@ -447,7 +446,7 @@ function Placed({ d, onMore }: { d: RetailerOrderDetail; onMore: () => void }) {
           <p className="portal-eyebrow">Sent to {d.distributor.name}</p>
           <h2 className="text-[26px] font-semibold tracking-[-0.03em] text-ink">Order {o.order_no} is in</h2>
           <p className="mx-auto max-w-md text-[13.5px] text-muted">
-            {o.lines.map((l) => `${qty(l.quantity, l.uom)} ${l.description}`).join(", ")} set aside for you. {d.distributor.name} approves it next. Once you have paid them,
+            {o.lines.map((l) => `${qty(l.quantity, l.uom)} ${l.description}`).join(", ")}. {d.distributor.name} approves it next.{credit ? " It goes on your credit, and the bags are held for you once it's approved. Then" : " The bags are held for you once you have paid, so pay soon: until then others can still buy them. Once paid,"}
             {o.handover === "DELIVER" ? ` they deliver to ${o.deliver_to}` : " you collect it"}. We&apos;ll email you at each step.
           </p>
         </div>

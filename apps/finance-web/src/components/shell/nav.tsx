@@ -1,5 +1,5 @@
 import {
-  BellRing, BookCheck, BookOpen, Building, CalendarCheck, ChartColumn, ClipboardCheck, Coins, DoorOpen, Factory, FileText, Gauge, HandCoins, Inbox,
+  BellRing, BookCheck, BookOpen, Boxes, Building, CalendarCheck, ChartColumn, ClipboardCheck, Coins, DoorOpen, Factory, FileText, Gauge, HandCoins, Inbox,
   Landmark, LayoutDashboard, ListChecks, MessageSquareWarning, PackageCheck, PackageSearch, PencilLine, PiggyBank, Receipt, Scale, ScrollText, Settings, ShieldCheck, Store, Sun,
   Tags, Target, Truck, Undo2, UserCog, UserPlus, Users, Wallet, Warehouse,
 } from "lucide-react";
@@ -33,6 +33,7 @@ export const NAV: NavGroup[] = [
       { href: "/sales/day", label: "My day", icon: <Sun />, menuHiddenFor: ["SALES_APPROVE"] },
       { href: "/sales", label: "Sales overview", icon: <Gauge /> },
       { href: "/sales/orders", label: "Orders", icon: <PackageSearch /> },
+      { href: "/sales/stock", label: "Stock", icon: <Boxes />, menuFor: ["SALES_APPROVE"] },
       { href: "/sales/plan", label: "Loading plan", icon: <Warehouse />, badge: "held" },
       { href: "/sales/distributors", label: "Distributors", icon: <Store /> },
       { href: "/sales/claims", label: "Claims", icon: <MessageSquareWarning />, badge: "claims" },

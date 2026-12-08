@@ -80,10 +80,13 @@ export type CatalogItem = {
   stock: StockWord | null;
 };
 export type StockWord = "AVAILABLE" | "LIMITED" | "MADE_TO_ORDER";
-/** A finished product in the store: what is there, what approved orders still have to collect, what is free, and what waits for approval. */
+/**
+ * A finished product in the store: what is there, what paid orders still have to collect (set aside), what is free, and
+ * what orders not paid yet want (waiting for approval or for payment). Unpaid orders take nothing from the free stock.
+ */
 export type StockLine = {
   sku: string; name: string; uom: string; inStore: string; promised: string; free: string; waiting: string;
-  reorderLevel: string | null; level: "OK" | "LOW" | "OUT";
+  awaitingApproval: string; awaitingPayment: string; reorderLevel: string | null; level: "OK" | "LOW" | "OUT";
 };
 export type PricedLine = { sku: string; description: string; quantity: string; uom: string; unitPrice: string; net: string; taxCode: string; tax: string; tonnes: string; perTruck: string | null; kind: string };
 export type Priced = { lines: PricedLine[]; net: string; tax: string; total: string; tonnes: string; trucks: number };

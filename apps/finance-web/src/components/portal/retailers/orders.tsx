@@ -54,7 +54,7 @@ export function Tracker({ o, owner, distributor, pay = null }: { o: RetailerOrde
 
 /* ================================================================== what the store says */
 
-/** Each line against the store: enough in it, after what other approved orders are promised? */
+/** Each line against the store: enough free, after what other paid orders have set aside? Unpaid orders take nothing. */
 export function StoreChecks({ checks, lines }: { checks?: StockCheck[]; lines: RetailerLine[] }) {
   if (!checks?.length) return null;
   return (
@@ -66,7 +66,7 @@ export function StoreChecks({ checks, lines }: { checks?: StockCheck[]; lines: R
           <div key={c.sku} className={cn("ro-check", !c.enough && "is-short")}>
             <span className="flex min-w-0 items-center gap-1.5">{c.enough ? <PackageCheck className="size-3.5 shrink-0" /> : <Ban className="size-3.5 shrink-0" />}
               <span className="truncate">{l?.description ?? c.sku}</span></span>
-            <span className="shrink-0 tabular">{c.enough ? `${qty(c.leftAfter, l?.uom)} left after` : `Only ${qty(Math.max(0, room), l?.uom)} in store`}</span>
+            <span className="shrink-0 tabular">{c.enough ? `${qty(c.leftAfter, l?.uom)} left after` : `Only ${qty(Math.max(0, room), l?.uom)} free`}</span>
           </div>
         );
       })}
@@ -131,9 +131,9 @@ export function OrderActions({ o, can, owner, compact = false, blocked = false, 
   const deliver = o.handover === "DELIVER";
   const act = useAction(({ path, body }: { path: string; body?: unknown }) => api(`/api/v1/portal/retailer-orders/${o.id}/${path}`, { method: "POST", body }), {
     success: (_, { path }) => path === "approve" ? `Approved. ${who} is told it's ${deliver ? "coming" : "ready to collect"}.`
-      : path === "decline" ? `Declined. ${who} is told why, and the bags are free again.`
+      : path === "decline" ? `Declined. ${who} is told why.`
         : path === "hand-over" ? `${o.order_no} ${deliver ? "delivered" : "collected"}. The bags have left your stock.`
-          : owner ? `Cancelled. ${who} is told why.` : "Cancelled. The bags are free again.",
+          : owner ? `Cancelled. ${who} is told why.` : "Cancelled. Your distributor is no longer asked for it.",
     invalidate: REFRESH,
     onSuccess: () => { setAsk(null); onDone?.(); },
   });
@@ -152,7 +152,7 @@ export function OrderActions({ o, can, owner, compact = false, blocked = false, 
       </div>
 
       <Dialog open={ask === "decline"} onOpenChange={(v) => !v && setAsk(null)} title={`Decline ${o.order_no}?`}
-        description={`${who} is told why, and the bags set aside for them are free again.`}
+        description={`${who} is told why. Nothing was set aside for this order, so your free stock stays the same.`}
         footer={<><Button variant="ghost" onClick={() => setAsk(null)}>Keep it</Button>
           <Button variant="danger" disabled={note.trim().length < 3} loading={busy("decline")} onClick={() => act.mutate({ path: "decline", body: { note: note.trim() } })}><X />Decline</Button></>}>
         <div className="grid gap-3">
@@ -173,7 +173,7 @@ export function OrderActions({ o, can, owner, compact = false, blocked = false, 
       </Dialog>
 
       <Dialog open={ask === "cancel"} onOpenChange={(v) => !v && setAsk(null)} title={`Cancel ${o.order_no}?`}
-        description={owner ? `${who} is told why, and the bags are free again.` : "Your distributor is no longer asked for it, and the bags are free for others."}
+        description={owner ? `${who} is told why. If they had paid, their bags are free to sell again.` : "Your distributor is no longer asked for it."}
         footer={<><Button variant="ghost" onClick={() => setAsk(null)}>Keep it</Button>
           <Button variant="danger" disabled={owner && note.trim().length < 3} loading={busy("cancel")} onClick={() => act.mutate({ path: "cancel", body: { note: note.trim() || null } })}><Ban />Cancel it</Button></>}>
         <Field label={owner ? "Why" : "Why (optional)"}><Textarea rows={3} autoFocus value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} /></Field>

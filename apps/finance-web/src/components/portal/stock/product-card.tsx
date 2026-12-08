@@ -9,15 +9,16 @@ import { dayWords, perUnit, qty, type StockProduct } from "@/lib/stock";
 import { Silo } from "./silo";
 
 /**
- * One product in the store: the silo, what is free and promised, how fast it goes and when it would run out, the
- * owner's price against Golden Cement's, and the reorder that would cover the next two weeks.
+ * One product in the store: the silo, what is free and what paid orders have set aside (unpaid orders are shown but take
+ * nothing), how fast it goes and when it would run out, the owner's price against Golden Cement's, and the reorder that
+ * would cover the next two weeks.
  */
 export function ProductCard({ p, gc, index, onSettings, onAdjust, onRecord }: {
   p: StockProduct; gc?: CatalogItem; index: number;
   onSettings: () => void; onAdjust: () => void; onRecord: () => void;
 }) {
   const inStock = toNumber(p.inStock), free = toNumber(p.free), aside = toNumber(p.setAside), keep = toNumber(p.keepBack);
-  const way = toNumber(p.onTheWay), short = toNumber(p.short), perDay = toNumber(p.perDay);
+  const way = toNumber(p.onTheWay), short = toNumber(p.short), perDay = toNumber(p.perDay), unpaid = toNumber(p.unpaid);
   const daily = p.daily.map(toNumber);
   const out = inStock <= 0;
   const price = p.price != null ? toNumber(p.price) : null;
@@ -50,8 +51,9 @@ export function ProductCard({ p, gc, index, onSettings, onAdjust, onRecord }: {
           </div>
           <dl className="grid gap-1.5 text-[12.5px]">
             <Row swatch="bg-good" label="Free to sell" value={qty(free, p.uom)} strong />
-            <Row swatch="stock-swatch-aside" label="Set aside" value={qty(aside, p.uom)}
-              hint={aside ? [toNumber(p.waiting) ? `${qty(p.waiting, p.uom)} waiting` : "", toNumber(p.approved) ? `${qty(p.approved, p.uom)} approved` : ""].filter(Boolean).join(" · ") : undefined} />
+            <Row swatch="stock-swatch-aside" label="For paid orders" value={qty(aside, p.uom)} />
+            {unpaid ? <Row swatch="stock-swatch-unpaid" label="Ordered, not paid" value={qty(unpaid, p.uom)} muted
+              hint={[toNumber(p.waiting) ? `${qty(p.waiting, p.uom)} to approve` : "", toNumber(p.approved) ? `${qty(p.approved, p.uom)} to be paid` : ""].filter(Boolean).join(" · ")} /> : null}
             {keep ? <Row swatch="bg-violet" label="Kept back" value={qty(keep, p.uom)} /> : null}
             {way ? <Row swatch="stock-swatch-way" label="On the way" value={`+${qty(way, p.uom)}`} /> : null}
           </dl>
@@ -103,14 +105,14 @@ export function ProductCard({ p, gc, index, onSettings, onAdjust, onRecord }: {
   );
 }
 
-function Row({ swatch, label, value, hint, strong }: { swatch: string; label: string; value: string; hint?: string; strong?: boolean }) {
+function Row({ swatch, label, value, hint, strong, muted }: { swatch: string; label: string; value: string; hint?: string; strong?: boolean; muted?: boolean }) {
   return (
     <div className="flex items-start justify-between gap-3">
       <dt className="min-w-0 text-muted">
         <span className="flex items-center gap-2"><span className={cn("size-2.5 shrink-0 rounded-[3px]", swatch)} aria-hidden />{label}</span>
         {hint ? <span className="block pl-[18px] text-[11.5px] leading-snug text-faint">{hint}</span> : null}
       </dt>
-      <dd className={cn("shrink-0 tabular", strong ? "font-semibold text-good" : "text-fg")}>{value}</dd>
+      <dd className={cn("shrink-0 tabular", strong ? "font-semibold text-good" : muted ? "text-muted" : "text-fg")}>{value}</dd>
     </div>
   );
 }

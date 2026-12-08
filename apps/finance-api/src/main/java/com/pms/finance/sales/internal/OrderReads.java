@@ -374,7 +374,7 @@ public class OrderReads {
         return out;
     }
 
-    /** Finished cement for sales staff: in store, promised to approved orders, free, and waiting for approval. */
+    /** Finished cement for sales staff: in store, set aside for paid orders, free, and wanted by orders not paid yet. */
     public List<StockPosition.Line> stock() {
         return stock.all();
     }

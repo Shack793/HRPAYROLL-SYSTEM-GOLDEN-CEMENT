@@ -12,6 +12,8 @@ import com.pms.finance.platform.security.CurrentUserProvider;
 import com.pms.finance.platform.security.RoleGrants;
 import com.pms.finance.platform.security.Roles;
 import com.pms.finance.pricing.internal.PricingService;
+import com.pms.finance.receivables.ReceivablesApi;
+import com.pms.finance.sales.internal.CompanyStock;
 import com.pms.finance.sales.internal.OrderReads;
 import com.pms.finance.sales.internal.OrderService;
 import com.pms.finance.sales.internal.Sales;
@@ -33,9 +35,10 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
- * Stock reaches sales and distributors: each order waiting for approval says whether there is free cement for it
- * (what is in the store less what approved orders still have to collect), the sales manager sees the stock position,
- * and distributors see only whether a product is in stock, limited or made to order.
+ * Stock reaches sales and distributors: an order's cement is set aside only once the order is paid (in full, or on the
+ * distributor's credit account); each order says whether there is free cement for it (what is in the store less what
+ * paid orders still have to collect), the sales manager sees the stock position, and distributors see only whether a
+ * product is in stock, limited or made to order.
  */
 @SpringBootTest
 @ActiveProfiles("test")
@@ -51,6 +54,8 @@ class StockForSalesIntegrationTest {
     @Autowired OrderService orders;
     @Autowired OrderReads reads;
     @Autowired InventoryApi inventory;
+    @Autowired ReceivablesApi receivables;
+    @Autowired CompanyStock companyStock;
     @MockitoBean StaffApi staff;
 
     UUID priceList;
@@ -74,12 +79,12 @@ class StockForSalesIntegrationTest {
     }
 
     @Test
-    void salesSeesFreeStockOnEachOrderAndDistributorsOnlyWhetherItIsInStock() {
-        CustomerView c = distributor();
+    void onlyPaidOrdersSetStockAsideAndDistributorsSeeOnlyWhetherItIsInStock() {
+        CustomerView c = distributor("ACCOUNT");
         CurrentUser owner = portal(c);
         InventoryApi.Item item = as(CurrentUser.SYSTEM, () -> inventory.finishedGoodFor(SKU, "BAG")).orElseThrow();
         jdbc.sql("UPDATE inventory.items SET reorder_level = NULL WHERE id = :i").param("i", item.id()).update();
-        // other tests leave orders promised on this product: make at least 1000 bags free
+        // other tests leave paid orders on this product: make at least 1000 bags free
         BigDecimal topUp = new BigDecimal("1000").add(line().free().negate().max(BigDecimal.ZERO));
         as(CurrentUser.SYSTEM, () -> {
             inventory.post(new Posting("OUTPUT", "TEST", Ids.newId(), "TEST", OffsetDateTime.now(), "Test output",
@@ -87,13 +92,14 @@ class StockForSalesIntegrationTest {
             return null;
         });
         StockPosition.Line start = line();
-        assertThat(start.free()).isEqualByComparingTo(start.inStore().subtract(start.promised()).subtract(start.waiting()));
+        assertThat(start.free()).isEqualByComparingTo(start.inStore().subtract(start.promised()));
+        assertThat(start.waiting()).isEqualByComparingTo(start.awaitingApproval().add(start.awaitingPayment()));
         assertThat(start.free()).isGreaterThanOrEqualTo(new BigDecimal("1000"));
 
-        // placing an order takes its cement out of the free stock at once; the store goes down only as trucks leave
-        Sales.OrderView small = as(owner, () -> orders.create(order(c, 100)));
-        assertThat(line().free()).isEqualByComparingTo(start.free().subtract(new BigDecimal("100")));
-        assertThat(line().waiting()).isEqualByComparingTo(start.waiting().add(new BigDecimal("100")));
+        // placing an order sets nothing aside: free stock stays, and the order shows as wanted
+        Sales.OrderView small = as(owner, () -> orders.create(order(c, 100, null)));
+        assertThat(line().free()).isEqualByComparingTo(start.free());
+        assertThat(line().awaitingApproval()).isEqualByComparingTo(start.awaitingApproval().add(new BigDecimal("100")));
         assertThat(line().inStore()).isEqualByComparingTo(start.inStore());
         assertThat(stockCheck(small)).satisfies(k -> {
             assertThat(k.level()).isEqualTo("ok");
@@ -108,30 +114,65 @@ class StockForSalesIntegrationTest {
                 .satisfies(i -> assertThat(i.stock()).isEqualTo("LIMITED"));
         jdbc.sql("UPDATE inventory.items SET reorder_level = NULL WHERE id = :i").param("i", item.id()).update();
 
-        // first come, first served: the small order sent first is counted ahead of the large one, which says what the plant must make
+        // an order larger than what is free says what the plant must make; unpaid orders don't hold stock from each other
         int big = start.free().intValue() + 500;
-        Sales.OrderView large = as(owner, () -> orders.create(order(c, big)));
+        Sales.OrderView large = as(owner, () -> orders.create(order(c, big, null)));
         assertThat(stockCheck(large)).satisfies(k -> {
             assertThat(k.level()).isEqualTo("warn");
-            assertThat(k.text()).startsWith("Not enough stock. This order needs ").contains(" for orders sent before this one.")
-                    .endsWith("The plant must make 600 bags more before this order can load.");
+            assertThat(k.text()).startsWith("Not enough stock. This order needs ")
+                    .endsWith("The plant must make 500 bags more before this order can load.");
         });
-        assertThat(stockCheck(small).level()).isEqualTo("ok"); // the later, larger order doesn't push it back
+        assertThat(stockCheck(small).level()).isEqualTo("ok");
+        assertThat(stockCheck(small).text()).contains("Orders not paid yet want ").contains("the first to pay gets it");
         assertThat(as(MANAGER, reads::queue)).filteredOn(q -> q.order().id().equals(large.id())).singleElement()
                 .satisfies(q -> assertThat(q.clear()).isFalse()); // a closer look, not "all checks clear"
+        assertThat(line().free()).isEqualByComparingTo(start.free());
+        assertThat(as(owner, () -> orders.catalog(c.id()))).filteredOn(i -> SKU.equals(i.sku())).singleElement()
+                .satisfies(i -> assertThat(i.stock()).isEqualTo("AVAILABLE"));
+
+        // an account order pays with its credit: approving it confirms it, and only now is its cement set aside
+        StockPosition.Line beforeApproval = line();
+        assertThat(as(MANAGER, () -> orders.approve(large.id(), null)).order().status()).isEqualTo("CONFIRMED");
+        assertThat(line().promised()).isEqualByComparingTo(beforeApproval.promised().add(new BigDecimal(big)));
+        assertThat(line().free()).isEqualByComparingTo(beforeApproval.free().subtract(new BigDecimal(big)));
+        assertThat(line().awaitingApproval()).isEqualByComparingTo(beforeApproval.awaitingApproval().subtract(new BigDecimal(big)));
+        assertThat(stockCheck(small).level()).isEqualTo("warn");
         assertThat(line().level()).isEqualTo("OUT");
         assertThat(as(owner, () -> orders.catalog(c.id()))).filteredOn(i -> SKU.equals(i.sku())).singleElement()
                 .satisfies(i -> assertThat(i.stock()).isEqualTo("MADE_TO_ORDER"));
-
-        // approving the large order moves its cement from waiting to promised: free doesn't drop twice, and the small order is now short
-        StockPosition.Line beforeApproval = line();
-        as(MANAGER, () -> orders.approve(large.id(), null));
-        assertThat(line().promised()).isEqualByComparingTo(beforeApproval.promised().add(new BigDecimal(big)));
-        assertThat(line().free()).isEqualByComparingTo(beforeApproval.free());
-        assertThat(stockCheck(small).level()).isEqualTo("warn");
         as(MANAGER, () -> orders.cancel(large.id(), "Test over"));
         as(MANAGER, () -> orders.cancel(small.id(), "Test over"));
         assertThat(line().free()).isEqualByComparingTo(start.free()); // cancelled orders give their cement back
+        assertThat(line().waiting()).isEqualByComparingTo(start.waiting());
+
+        // a prepaid order approved and waiting for its money sets nothing aside; the verified payment does
+        CustomerView prepaid = distributor("PREPAID");
+        Sales.OrderView o = as(portal(prepaid), () -> orders.create(order(prepaid, 200, "BANK_TRANSFER")));
+        assertThat(as(MANAGER, () -> orders.approve(o.id(), null)).order().status()).isEqualTo("CREDIT_HOLD");
+        assertThat(line().free()).isEqualByComparingTo(start.free());
+        assertThat(line().awaitingPayment()).isEqualByComparingTo(start.awaitingPayment().add(new BigDecimal("200")));
+        // 200 bags x 75.00 + 20% = 18,000.00
+        as(FINANCE, () -> receivables.recordReceipt(new ReceivablesApi.RecordReceipt(prepaid.id(), "MTN_MOMO", new BigDecimal("18000.00"), null,
+                null, null, null, "MP-ST-" + Ids.newToken().substring(0, 6), null, OffsetDateTime.now(), null, List.of(), null, null)));
+        waitFor(() -> "CONFIRMED".equals(orders.get(o.id()).status()));
+        assertThat(line().promised()).isEqualByComparingTo(start.promised().add(new BigDecimal("200")));
+        assertThat(line().free()).isEqualByComparingTo(start.free().subtract(new BigDecimal("200")));
+        assertThat(line().awaitingPayment()).isEqualByComparingTo(start.awaitingPayment());
+
+        // the sales manager's stock page counts the same way
+        java.util.Map<String, Object> page = as(MANAGER, companyStock::overview);
+        assertThat((List<?>) page.get("products")).map(p -> (java.util.Map<?, ?>) p).filteredOn(p -> SKU.equals(p.get("sku"))).singleElement()
+                .satisfies(p -> {
+                    assertThat((BigDecimal) p.get("setAside")).isEqualByComparingTo(line().promised());
+                    assertThat((BigDecimal) p.get("free")).isEqualByComparingTo(line().free().max(BigDecimal.ZERO));
+                });
+        List<Object> paidIds = ((List<?>) page.get("paid")).stream().<Object>map(p -> ((java.util.Map<?, ?>) p).get("id")).toList();
+        assertThat(paidIds).contains(o.id());
+        assertThat(as(MANAGER, () -> companyStock.moves(SKU, "IN", 0, 10)).items()).isNotEmpty()
+                .allSatisfy(m -> assertThat((BigDecimal) m.get("quantity")).isPositive());
+        assertThat(as(MANAGER, () -> companyStock.moves(null, null, 0, 10)).items()).isNotEmpty();
+        as(MANAGER, () -> orders.cancel(o.id(), "Test over"));
+        assertThat(line().free()).isEqualByComparingTo(start.free());
     }
 
     /* ------------------------------------------------------------ helpers */
@@ -144,15 +185,31 @@ class StockForSalesIntegrationTest {
         return as(MANAGER, () -> reads.detail(o.id())).checks().stream().filter(k -> k.key().equals("stock-" + SKU)).findFirst().orElseThrow();
     }
 
-    private CustomerView distributor() {
+    private CustomerView distributor(String type) {
+        boolean account = "ACCOUNT".equals(type);
         return as(FINANCE, () -> customers.create(new CustomerService.CustomerInput(null, "Stock distributor " + Ids.newToken().substring(0, 6),
-                null, "DISTRIBUTOR", "ACCOUNT", 30, new BigDecimal("100000000"), "PER_DELIVERY", priceList, true, false, false, null, null, null,
-                "Greater Accra", null, null, null)));
+                null, "DISTRIBUTOR", type, account ? 30 : 0, account ? new BigDecimal("100000000") : BigDecimal.ZERO, "PER_DELIVERY", priceList,
+                true, false, false, null, null, null, "Greater Accra", null, null, null)));
     }
 
-    private static Sales.OrderInput order(CustomerView c, int bags) {
+    private static Sales.OrderInput order(CustomerView c, int bags, String payment) {
         return new Sales.OrderInput(c.id(), List.of(new Sales.LineInput(SKU, BigDecimal.valueOf(bags))), "PICKUP", null,
-                LocalDate.now().plusDays(1), null, null, true);
+                LocalDate.now().plusDays(1), payment, null, true);
+    }
+
+    private static void waitFor(java.util.function.BooleanSupplier condition) {
+        long until = System.currentTimeMillis() + 15_000;
+        while (!condition.getAsBoolean()) {
+            if (System.currentTimeMillis() > until) {
+                throw new AssertionError("condition not met within 15 s");
+            }
+            try {
+                Thread.sleep(100);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new AssertionError(e);
+            }
+        }
     }
 
     private static CurrentUser portal(CustomerView c) {

@@ -43,8 +43,9 @@ import org.springframework.web.bind.annotation.RestController;
  * A retailer's order from their distributor's stock. It never reaches Golden Cement: retailers deal with their
  * distributor, and the distributor deals with Golden Cement.
  * <ol>
- *   <li>the retailer orders up to what is free in the distributor's store; the bags are set aside at once;</li>
- *   <li>the distributor approves it (the bags must be in the store) or declines it with a reason (the bags are free again);</li>
+ *   <li>the retailer orders up to what is free in the distributor's store; nothing is set aside yet;</li>
+ *   <li>the distributor approves it (the bags must be in the store) or declines it with a reason;</li>
+ *   <li>the retailer pays (or is on credit terms): only now are the bags set aside for them;</li>
  *   <li>the distributor hands it over (collected, or delivered): the bags leave the store.</li>
  * </ol>
  * The retailer may cancel while it waits; the distributor may cancel it until it is handed over.
@@ -159,7 +160,7 @@ public class RetailerOrders {
         return out;
     }
 
-    /** The retailer orders from their distributor's stock. Its bags are set aside at once. */
+    /** The retailer orders from their distributor's stock. Its bags are set aside once it is paid, not before. */
     public Map<String, Object> place(OrderInput in) {
         UUID c = requireRetailer();
         CurrentUser u = access.user();
@@ -405,7 +406,10 @@ public class RetailerOrders {
         return out;
     }
 
-    /** The owner approves: the bags must be in the store, not promised to another approved order. */
+    /**
+     * The owner approves: the bags must be in the store and not set aside for a paid order. Approving sets nothing aside:
+     * the bags are set aside once the retailer has paid (or straight away on credit terms).
+     */
     public Map<String, Object> approve(UUID id) {
         UUID c = requireOwner();
         stock.lock(c);
@@ -427,7 +431,7 @@ public class RetailerOrders {
         return detail(id);
     }
 
-    /** The owner declines with a reason: the bags are free again. */
+    /** The owner declines with a reason. */
     public Map<String, Object> decline(UUID id, String note) {
         UUID c = requireOwner();
         stock.lock(c);
@@ -457,10 +461,9 @@ public class RetailerOrders {
         if (!Set.of("WAITING", "APPROVED").contains(status)) {
             throw new BusinessRuleException("NOT_OPEN", "DELIVERED".equals(status) ? "This order was handed over already." : "This order is closed.");
         }
-        if ("WAITING".equals(status)) {
-            requireInStore(c, o);
-        }
         billing.requireRelease(c, o);
+        // The bags must be there, and not set aside for another paid order.
+        requireInStore(c, o);
         String no = (String) o.get("order_no");
         String who = (String) o.get("retailer_name");
         for (Map<String, Object> l : lines(id)) {
@@ -533,10 +536,10 @@ public class RetailerOrders {
         }
     }
 
-    /** Each line against the store: what is in it and what other approved orders have promised. */
+    /** Each line against the store: what is in it and what other paid orders have set aside. Unpaid orders take nothing. */
     private List<Map<String, Object>> checks(UUID c, Map<String, Object> o) {
         Map<String, BigDecimal> inStore = stock.inStock(c);
-        Map<String, BigDecimal> promised = stock.held(c, Set.of("APPROVED"), (UUID) o.get("id"));
+        Map<String, BigDecimal> promised = stock.paid(c, (UUID) o.get("id"));
         List<Map<String, Object>> out = new ArrayList<>();
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> ls = (List<Map<String, Object>>) o.get("lines");
@@ -565,7 +568,7 @@ public class RetailerOrders {
                 BigDecimal room = ((BigDecimal) k.get("inStore")).subtract((BigDecimal) k.get("promised")).max(BigDecimal.ZERO);
                 throw new BusinessRuleException("NOT_ENOUGH_STOCK", "Your store has " + DistributorStock.plain(room) + " "
                         + DistributorStock.unit(p, room) + " of " + (p == null ? k.get("sku") : p.name())
-                        + " not promised to other approved orders. Count your stock if that's wrong, or decline it.");
+                        + " that isn't set aside for paid orders. Count your stock if that's wrong, or decline it.");
             }
         }
     }

@@ -59,9 +59,10 @@ public class SalesController {
     private final SalesDashboards dashboards;
     private final SalesDocuments documents;
     private final DocumentsApi docs;
+    private final CompanyStock companyStock;
 
     public SalesController(OrderService orders, OrderReads reads, LoadingService loading, DistributorService distributors,
-                           SalesDashboards dashboards, SalesDocuments documents, DocumentsApi docs) {
+                           SalesDashboards dashboards, SalesDocuments documents, DocumentsApi docs, CompanyStock companyStock) {
         this.orders = orders;
         this.reads = reads;
         this.loading = loading;
@@ -69,6 +70,7 @@ public class SalesController {
         this.dashboards = dashboards;
         this.documents = documents;
         this.docs = docs;
+        this.companyStock = companyStock;
     }
 
     /* ================================================================ dashboards */
@@ -122,10 +124,26 @@ public class SalesController {
         return reads.availability(days);
     }
 
-    @Operation(summary = "Finished cement: in store, promised to approved orders, free for new ones, and waiting for approval")
+    @Operation(summary = "Finished cement: in store, set aside for paid orders, free for new ones, and wanted by orders not paid yet")
     @GetMapping("/stock")
     public List<StockPosition.Line> stock() {
         return reads.stock();
+    }
+
+    @Operation(summary = "The sales manager's stock page: all the plant's finished cement, what paid orders have set aside, what is free, "
+            + "what unpaid orders want, how fast it leaves and is made, and the orders behind it")
+    @GetMapping("/stock/overview")
+    @PreAuthorize("hasAuthority('PERM_SALES_APPROVE')")
+    public Map<String, Object> stockOverview() {
+        return companyStock.overview();
+    }
+
+    @Operation(summary = "Every bag in and out of the plant's store, newest first (kind: IN, OUT, OUTPUT, DISPATCH, COUNT, ADJUSTMENT...)")
+    @GetMapping("/stock/moves")
+    @PreAuthorize("hasAuthority('PERM_SALES_APPROVE')")
+    public PageResult<Map<String, Object>> stockMoves(@RequestParam(required = false) String sku, @RequestParam(required = false) String kind,
+                                                      @RequestParam(defaultValue = "0") int page, @RequestParam(required = false) Integer size) {
+        return companyStock.moves(sku, kind, page, size == null ? 25 : size);
     }
 
     @Operation(summary = "Price an order without saving it")

@@ -17,8 +17,8 @@ import type { CatalogItem } from "@/lib/sales";
 import { dayWords, type StockOverview, type StockProduct } from "@/lib/stock";
 
 /**
- * The distributor's stock: everything in their store, what retailers have been promised, what is free for retailers
- * to order, and what is on its way from Golden Cement. Retailers order only from what is free here.
+ * The distributor's stock: everything in their store, what paid retailer orders have set aside, what is free for
+ * retailers to order, and what is on its way from Golden Cement. Unpaid orders are shown but take nothing.
  */
 export default function PortalStock() {
   const router = useRouter();
@@ -64,7 +64,7 @@ export default function PortalStock() {
   return (
     <div className="portal-lounge">
       <PageHeader eyebrow="Your business" title="Stock"
-        description="Everything in your store. Retailers order only from what's free, and every bag in and out is kept on record."
+        description="Everything in your store. A retailer's bags are set aside only once they pay, so whoever pays first gets them. Retailers order from what's free, and every bag in and out is kept on record."
         actions={d?.started ? <>
           <Button onClick={() => setAdjust({ sku: null })}><SlidersHorizontal />Record a change<Kbd>R</Kbd></Button>
           <Button variant="primary" onClick={() => setCount(true)}><ClipboardCheck />Count stock<Kbd>C</Kbd></Button>
@@ -84,9 +84,9 @@ export default function PortalStock() {
             <StatCard label="In your store" value={toNumber(d.totals.tonnes)} suffix=" t" decimals={toNumber(d.totals.tonnes) % 1 ? 1 : 0}
               sub={`${stocked.length} product${stocked.length === 1 ? "" : "s"}${d.lastCount ? ` · counted ${dayWords(d.lastCount).toLowerCase()}` : ""}`} />
             <StatCard label="Free to sell" value={toNumber(d.totals.free)} suffix=" t" decimals={toNumber(d.totals.free) % 1 ? 1 : 0} tone="good" sub="Retailers can order this now" />
-            <StatCard label="Set aside for retailers" value={toNumber(d.totals.setAside)} suffix=" t" decimals={toNumber(d.totals.setAside) % 1 ? 1 : 0}
+            <StatCard label="Set aside for paid orders" value={toNumber(d.totals.setAside)} suffix=" t" decimals={toNumber(d.totals.setAside) % 1 ? 1 : 0}
               tone={d.orders.waiting ? "warn" : undefined} href="/portal/retailer-orders" onNavigate={(h) => router.push(h)}
-              sub={`${d.orders.waiting} waiting for you · ${d.orders.approved} to hand over`} />
+              sub={`${d.orders.paid} paid · ${d.orders.waiting + Math.max(0, d.orders.approved - d.orders.paid)} not paid yet${toNumber(d.totals.unpaid) ? ` (${toNumber(d.totals.unpaid).toLocaleString("en-GH", { maximumFractionDigits: 1 })} t)` : ""}`} />
             <StatCard label="On the way" value={toNumber(d.totals.onTheWay)} suffix=" t" decimals={toNumber(d.totals.onTheWay) % 1 ? 1 : 0}
               sub={d.arriving.length ? `${d.arriving.length} deliver${d.arriving.length === 1 ? "y" : "ies"} from Golden Cement` : "Nothing on the way"} />
             <StatCard label="Worth at your prices" value={toNumber(d.totals.value)} money className="col-span-full sm:col-span-1"
@@ -104,6 +104,7 @@ export default function PortalStock() {
               </div>
               <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] text-muted" aria-label="Key">
                 {SILO_KEY.map((k) => <li key={k.key} className="flex items-center gap-1.5"><span className={`size-2.5 rounded-[3px] ${k.className}`} aria-hidden />{k.label}</li>)}
+                <li className="flex items-center gap-1.5"><span className="stock-swatch-unpaid size-2.5 rounded-[3px]" aria-hidden />Ordered, not paid (takes nothing)</li>
                 <li className="flex items-center gap-1.5"><span className="h-0 w-3.5 border-t-[1.5px] border-dashed border-warn" aria-hidden />Warning level</li>
               </ul>
             </div>

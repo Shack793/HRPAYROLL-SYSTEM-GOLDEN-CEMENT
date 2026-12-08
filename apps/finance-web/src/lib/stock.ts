@@ -3,6 +3,7 @@ import { toNumber } from "@pms/ui";
 /**
  * The distributor's stock and the retailers who order from it. Golden Cement never sees a retailer's order: the
  * distributor buys from Golden Cement, confirms each delivery into their store, and retailers order from what is free.
+ * A retailer's bags are set aside only once they have paid (or straight away on credit terms).
  */
 
 export type Num = string | number;
@@ -11,7 +12,8 @@ export type StockProduct = {
   sku: string; name: string; category: string | null; uom: "BAG" | "TONNE"; kgPerUnit: Num | null;
   /** Counted, received or priced at least once: on the shelf, not just in the catalogue. */
   stocked: boolean;
-  inStock: Num; waiting: Num; approved: Num; setAside: Num; keepBack: Num; free: Num; short: Num; onTheWay: Num;
+  /** setAside: bags paid retailer orders are owed. waiting/approved: unpaid orders (they take nothing); unpaid is both. */
+  inStock: Num; waiting: Num; approved: Num; unpaid: Num; setAside: Num; keepBack: Num; free: Num; short: Num; onTheWay: Num;
   price: Num | null; alertBelow: Num | null; countedAt: string | null; low: boolean;
   perDay: Num; daysLeft: number | null; runsOutOn: string | null; daily: Num[]; perTruck: Num;
   reorder: { trucks: number; quantity: Num } | null;
@@ -25,9 +27,10 @@ export type Arriving = {
 export type StockOverview = {
   started: boolean;
   products: StockProduct[];
-  totals: { tonnes: Num; free: Num; setAside: Num; onTheWay: Num; value: Num; low: number };
+  totals: { tonnes: Num; free: Num; setAside: Num; unpaid: Num; onTheWay: Num; value: Num; low: number };
   arriving: Arriving[];
-  orders: { waiting: number; approved: number };
+  /** Retailer orders waiting for approval, approved (paid or not), and paid. */
+  orders: { waiting: number; approved: number; paid: number };
   lastCount: string | null;
 };
 

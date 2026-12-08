@@ -16,20 +16,29 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * Finished cement as sales sees it, read from the warehouse's stock records (nothing here moves stock):
- * what is in the store, what approved orders still have to collect ("promised"), what orders waiting for
- * approval need ("waiting"), and what is free for new orders. An order takes its cement out of the free
- * stock the moment it is placed; the store itself goes down only as trucks leave. Bags for bagged
+ * Finished cement as sales sees it, read from the warehouse's stock records (nothing here moves stock): what is in the
+ * store, what paid orders still have to collect ("set aside"), what is free for new orders, and what orders not yet paid
+ * want. An order's cement is set aside only once the order is paid: paid in full, or approved on the distributor's credit
+ * account, which is how an account order pays. Orders waiting for approval or for payment take nothing from the free
+ * stock; whichever is paid first gets the cement. The store itself goes down only as trucks leave. Bags for bagged
  * cement, tonnes for bulk.
  */
 @Component
 public class StockPosition {
 
-    /** Orders that have been approved and haven't left yet: their cement is spoken for. */
-    static final List<String> PROMISED = List.of("APPROVED", "CREDIT_HOLD", "CONFIRMED", "LOADING");
+    /** Paid orders whose trucks haven't all left: their cement is set aside. */
+    static final List<String> PAID = List.of("CONFIRMED", "LOADING");
 
+    /** Approved orders still waiting for their money (APPROVED only for the moment before the payment check). */
+    static final List<String> AWAITING_PAYMENT = List.of("APPROVED", "CREDIT_HOLD");
+
+    /**
+     * One product. {@code promised} is what paid orders still have to collect; {@code free} is the store less that;
+     * {@code waiting} is what orders not yet paid want (waiting for approval plus waiting for payment), shown but not
+     * taken off.
+     */
     public record Line(String sku, String name, String uom, BigDecimal inStore, BigDecimal promised, BigDecimal free, BigDecimal waiting,
-                BigDecimal reorderLevel, String level) {
+                BigDecimal awaitingApproval, BigDecimal awaitingPayment, BigDecimal reorderLevel, String level) {
     }
 
     private final JdbcClient jdbc;
@@ -44,9 +53,8 @@ public class StockPosition {
     }
 
     /**
-     * By product. For the order being decided ({@code except}) the figures leave it out, and count only the
-     * waiting orders sent before it: first come, first served. An order counts what it hasn't collected yet:
-     * what it ordered less what its trucks have taken.
+     * By product, leaving one order out ({@code except}): the order being decided is measured against the rest. An order
+     * counts what it hasn't collected yet: what it ordered less what its trucks have taken.
      */
     Map<String, Line> bySku(UUID except) {
         Map<String, Line> out = new LinkedHashMap<>();
@@ -56,10 +64,7 @@ public class StockPosition {
                   FROM sales.orders o
                   JOIN sales.order_lines l ON l.order_id = o.id AND l.kind = 'PRODUCT'
                   JOIN inventory.items i ON i.sku = l.sku
-                  WHERE o.status IN ('SUBMITTED', :promised) AND (CAST(:except AS uuid) IS NULL OR o.id <> :except)
-                    -- for the order being decided, only the waiting orders ahead of it in the queue
-                    AND (CAST(:except AS uuid) IS NULL OR o.status <> 'SUBMITTED' OR o.submitted_at <
-                         coalesce((SELECT e.submitted_at FROM sales.orders e WHERE e.id = :except), 'infinity'))
+                  WHERE o.status IN ('SUBMITTED', :unpaid, :paid) AND (CAST(:except AS uuid) IS NULL OR o.id <> :except)
                   GROUP BY o.id, o.status, l.sku
                 ), taken AS (
                   SELECT s.order_id, s.sku,
@@ -70,21 +75,23 @@ public class StockPosition {
                   FROM ordered d LEFT JOIN taken t ON t.order_id = d.order_id AND t.sku = d.sku
                 )
                 SELECT i.sku, i.name, i.uom, i.reorder_level, coalesce(b.quantity, 0) AS in_store,
-                       coalesce((SELECT sum(x.qty) FROM still x WHERE x.sku = i.sku AND x.status <> 'SUBMITTED'), 0) AS promised,
-                       coalesce((SELECT sum(x.qty) FROM still x WHERE x.sku = i.sku AND x.status = 'SUBMITTED'), 0) AS waiting
+                       coalesce((SELECT sum(x.qty) FROM still x WHERE x.sku = i.sku AND x.status IN (:paid)), 0) AS paid,
+                       coalesce((SELECT sum(x.qty) FROM still x WHERE x.sku = i.sku AND x.status = 'SUBMITTED'), 0) AS approval,
+                       coalesce((SELECT sum(x.qty) FROM still x WHERE x.sku = i.sku AND x.status IN (:unpaid)), 0) AS payment
                 FROM inventory.items i
                 LEFT JOIN inventory.balances b ON b.item_id = i.id AND b.location = 'FINISHED_GOODS'
                 WHERE i.kind = 'FINISHED_GOOD' AND i.active
                 ORDER BY i.name
-                """).param("promised", PROMISED).param("except", except).query().listOfRows().forEach(r -> {
+                """).param("paid", PAID).param("unpaid", AWAITING_PAYMENT).param("except", except).query().listOfRows().forEach(r -> {
             BigDecimal inStore = (BigDecimal) r.get("in_store");
-            BigDecimal promised = (BigDecimal) r.get("promised");
-            BigDecimal waiting = (BigDecimal) r.get("waiting");
-            BigDecimal free = inStore.subtract(promised).subtract(waiting);
+            BigDecimal paid = (BigDecimal) r.get("paid");
+            BigDecimal approval = (BigDecimal) r.get("approval");
+            BigDecimal payment = (BigDecimal) r.get("payment");
+            BigDecimal free = inStore.subtract(paid);
             BigDecimal reorder = (BigDecimal) r.get("reorder_level");
             String level = free.signum() <= 0 ? "OUT" : reorder != null && free.compareTo(reorder) < 0 ? "LOW" : "OK";
-            out.put((String) r.get("sku"), new Line((String) r.get("sku"), (String) r.get("name"), (String) r.get("uom"), inStore, promised,
-                    free, waiting, reorder, level));
+            out.put((String) r.get("sku"), new Line((String) r.get("sku"), (String) r.get("name"), (String) r.get("uom"), inStore, paid,
+                    free, approval.add(payment), approval, payment, reorder, level));
         });
         return out;
     }
@@ -103,7 +110,7 @@ public class StockPosition {
         return out;
     }
 
-    /** One check per product on an order waiting for approval: is there enough free cement for it? */
+    /** One check per product on an order: is there enough free cement for it once it is paid? */
     List<Check> checks(OrderView o, List<LineView> lines) {
         Map<String, BigDecimal> need = new LinkedHashMap<>();
         Map<String, String> names = new LinkedHashMap<>();
@@ -122,11 +129,12 @@ public class StockPosition {
             Line s = stock.get(sku);
             String who = several ? names.get(sku) + ": " : "";
             String store = " The store has " + amount(s.inStore(), s.uom()) + ", of which " + amount(s.promised(), s.uom())
-                    + " are set aside for approved orders"
-                    + (s.waiting().signum() > 0 ? " and " + amount(s.waiting(), s.uom()) + " for orders sent before this one" : "") + ".";
+                    + " are set aside for paid orders.";
+            String others = s.waiting().signum() > 0 ? " Orders not paid yet want " + amount(s.waiting(), s.uom())
+                    + ": cement is set aside only when an order is paid, so the first to pay gets it." : "";
             if (qty.compareTo(s.free()) <= 0) {
                 out.add(new Check("stock-" + sku, "ok", who + "Enough stock. This order needs " + amount(qty, s.uom()) + " and "
-                        + amount(s.free(), s.uom()) + " are free." + store));
+                        + amount(s.free(), s.uom()) + " are free." + store + others));
             } else {
                 String free = s.free().signum() > 0 ? "only " + amount(s.free(), s.uom()) + " are free." : "no stock is free.";
                 out.add(new Check("stock-" + sku, "warn", who + "Not enough stock. This order needs " + amount(qty, s.uom()) + " but " + free + store

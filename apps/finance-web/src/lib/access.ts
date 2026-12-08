@@ -17,6 +17,8 @@ export const PAGE_ACCESS: Record<string, readonly string[]> = {
   "/sales/approvals": ["SALES_APPROVE", "SALES_ORDERS"],
   "/sales/day": ["SALES_ORDERS"],
   "/sales/orders": ["SALES_VIEW"],
+  // The whole company's finished-cement stock, for the sales manager.
+  "/sales/stock": ["SALES_APPROVE"],
   "/sales/plan": ["SALES_VIEW"],
   "/sales/distributors": ["SALES_VIEW"],
   "/sales/claims": ["SALES_VIEW"],

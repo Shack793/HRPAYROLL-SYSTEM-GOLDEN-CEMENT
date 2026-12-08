@@ -37,9 +37,9 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
- * Retailers buy only from their distributor's own stock: they order up to what is free, the bags are set aside at
- * once, the distributor approves (or declines) and hands it over, and the bags leave the store. Golden Cement never
- * sees a retailer's order. The distributor keeps a stock record of every bag in and out.
+ * Retailers buy only from their distributor's own stock: they order up to what is free, the distributor approves (or
+ * declines), the bags are set aside once the retailer has paid, the distributor hands it over, and the bags leave the
+ * store. Golden Cement never sees a retailer's order. The distributor keeps a stock record of every bag in and out.
  */
 @SpringBootTest
 @ActiveProfiles("test")
@@ -110,12 +110,15 @@ class RetailerIntegrationTest {
         assertThat((BigDecimal) placed.get("tonnes")).isEqualByComparingTo("30");
         UUID amaOrder = (UUID) placed.get("id");
 
-        // Its bags are set aside at once: Esi can only have what is left.
-        assertThat((BigDecimal) item(as(esi, shop::shop)).get("available")).isEqualByComparingTo("300");
+        // Nothing is set aside until a retailer pays: Esi still sees all 900 free and can order too.
+        assertThat((BigDecimal) item(as(esi, shop::shop)).get("available")).isEqualByComparingTo("900");
         UUID esiOrder = (UUID) order(as(esi, () -> shop.place(order(300)))).get("id");
-        assertThat((BigDecimal) item(as(esi, shop::shop)).get("available")).isEqualByComparingTo("0");
-        assertThat(item(as(esi, shop::shop)).get("state")).isEqualTo("OUT");
-        assertRule(() -> as(esi, () -> shop.place(order(1))), "NOT_ENOUGH_STOCK");
+        assertThat((BigDecimal) item(as(esi, shop::shop)).get("available")).isEqualByComparingTo("900");
+        assertThat(item(as(esi, shop::shop)).get("state")).isEqualTo("IN_STOCK");
+        Map<?, ?> wanted = ((List<?>) as(owner, stock::overview).get("products")).stream().map(p -> (Map<?, ?>) p)
+                .filter(p -> SKU.equals(p.get("sku"))).findFirst().orElseThrow();
+        assertThat((BigDecimal) wanted.get("setAside")).isEqualByComparingTo("0");
+        assertThat((BigDecimal) wanted.get("unpaid")).isEqualByComparingTo("900");
 
         // Golden Cement never sees any of it.
         assertThat(jdbc.sql("SELECT count(*) FROM sales.orders WHERE customer_id = :c").param("c", c.id()).query(Long.class).single()).isZero();
@@ -129,14 +132,15 @@ class RetailerIntegrationTest {
         assertRule(() -> as(ama, () -> shop.approve(amaOrder)), "PORTAL_ACCESS");
         assertThatThrownBy(() -> as(esi, () -> shop.detail(amaOrder))).isInstanceOf(NotFoundException.class);
 
-        // Declined: Esi's bags are free again, with the reason.
+        // Declined, with the reason.
         assertRule(() -> as(owner, () -> shop.decline(esiOrder, " ")), "NOTE_REQUIRED");
         assertThat(order(as(owner, () -> shop.decline(esiOrder, "Pay last month's balance first"))).get("decision_note"))
                 .isEqualTo("Pay last month's balance first");
-        assertThat((BigDecimal) item(as(esi, shop::shop)).get("available")).isEqualByComparingTo("300");
+        assertThat((BigDecimal) item(as(esi, shop::shop)).get("available")).isEqualByComparingTo("900");
 
         // Approved, then handed over: the bags leave the store and the record shows it.
         assertThat(order(as(owner, () -> shop.approve(amaOrder))).get("status")).isEqualTo("APPROVED");
+        assertThat((BigDecimal) item(as(esi, shop::shop)).get("available")).isEqualByComparingTo("900"); // approved, not paid: nothing set aside
         assertRule(() -> as(ama, () -> shop.cancel(amaOrder, null)), "NOT_WAITING"); // approved: ask the distributor
         assertThat(as(owner, reads::portalHome).get("toHandOver")).isEqualTo(1L);
         assertRule(() -> as(owner, () -> shop.handOver(amaOrder)), "RETAILER_PAYMENT_REQUIRED");
@@ -144,6 +148,12 @@ class RetailerIntegrationTest {
         Map<String, Object> paid = as(owner, () -> billing.report(new com.pms.finance.sales.internal.RetailerBilling.PaymentInput(
                 ama.id(), invoiceId, new BigDecimal("51000"), "CASH", null, null, null, UUID.randomUUID())));
         as(owner, () -> billing.decidePayment((UUID) paid.get("id"), true, null));
+        // Paid: now Ama's 600 bags are set aside, and others can have only what is left.
+        assertThat((BigDecimal) item(as(esi, shop::shop)).get("available")).isEqualByComparingTo("300");
+        Map<?, ?> aside = ((List<?>) as(owner, stock::overview).get("products")).stream().map(p -> (Map<?, ?>) p)
+                .filter(p -> SKU.equals(p.get("sku"))).findFirst().orElseThrow();
+        assertThat((BigDecimal) aside.get("setAside")).isEqualByComparingTo("600");
+        assertThat((BigDecimal) aside.get("unpaid")).isEqualByComparingTo("0");
         Map<String, Object> handed = as(owner, () -> shop.handOver(amaOrder));
         assertThat(order(handed).get("status")).isEqualTo("DELIVERED");
         assertThat(((List<?>) handed.get("steps")).stream().map(x -> String.valueOf(((Map<?, ?>) x).get("kind"))).toList())

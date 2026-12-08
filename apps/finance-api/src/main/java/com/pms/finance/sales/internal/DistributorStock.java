@@ -51,8 +51,9 @@ import org.springframework.web.bind.annotation.RestController;
  *   <li>a count sets the store to what is really there.</li>
  * </ul>
  * Every movement is a line in the stock record with the balance after it; lines are never changed or removed.
- * A retailer's order sets its bags aside from the moment it is placed, so free stock is what is in the store, less what
- * retailers' orders have set aside, less what the distributor keeps back for themselves.
+ * A retailer's order sets its bags aside only once it is paid: approved and its invoice paid in full, or approved on the
+ * retailer's credit terms. Orders waiting for approval or for payment take nothing; the first to pay gets the bags. Free
+ * stock is what is in the store, less what paid orders have set aside, less what the distributor keeps back.
  */
 @Service
 @Transactional
@@ -84,9 +85,31 @@ public class DistributorStock {
         static final Setting NONE = new Setting(null, BigDecimal.ZERO, null, null);
     }
 
-    /** One product's position: in the store, set aside by retailers' orders (waiting and approved), kept back, free. */
-    record Position(BigDecimal inStock, BigDecimal waiting, BigDecimal approved, BigDecimal keepBack) {
+    /**
+     * A retailer order whose money is in: approved, and its invoice paid in full (confirmed payments and approved credit
+     * notes) or on the retailer's credit terms. Only these set bags aside. {@code r} is the retailer order.
+     */
+    static final String PAID = """
+            r.status = 'APPROVED' AND EXISTS (SELECT 1 FROM sales.retailer_invoices i WHERE i.order_id = r.id AND i.status <> 'VOID'
+              AND (i.terms = 'CREDIT' OR i.total <=
+                coalesce((SELECT sum(x.amount) FROM sales.retailer_allocations x JOIN sales.retailer_payments p ON p.id = x.payment_id
+                          WHERE x.invoice_id = i.id AND p.status = 'CONFIRMED'), 0)
+                + coalesce((SELECT sum(q.amount) FROM sales.retailer_billing_requests q
+                          WHERE q.invoice_id = i.id AND q.kind = 'CREDIT_NOTE' AND q.status = 'APPROVED'), 0)))
+            """;
+
+    /**
+     * One product's position: in the store; what retailers' orders want that isn't paid yet (waiting for approval, or
+     * approved and waiting for payment), shown but not taken off; what paid orders have set aside; kept back; free.
+     */
+    record Position(BigDecimal inStock, BigDecimal waiting, BigDecimal approved, BigDecimal paid, BigDecimal keepBack) {
+        /** Bags paid orders are owed. */
         BigDecimal setAside() {
+            return paid;
+        }
+
+        /** Bags retailers have ordered but not paid for: they take nothing yet. */
+        BigDecimal unpaid() {
             return waiting.add(approved);
         }
 
@@ -95,7 +118,7 @@ public class DistributorStock {
             return inStock.subtract(setAside()).subtract(keepBack).max(BigDecimal.ZERO);
         }
 
-        /** What isn't promised to any retailer yet (keep-back included). */
+        /** What isn't set aside for a paid order (keep-back included). */
         BigDecimal unpromised() {
             return inStock.subtract(setAside()).max(BigDecimal.ZERO);
         }
@@ -145,23 +168,33 @@ public class DistributorStock {
                 .param("c", c).param("s", sku).query(BigDecimal.class).single();
     }
 
-    /** Bags set aside by retailers' orders in these states, per product (leaving one order out). */
-    Map<String, BigDecimal> held(UUID c, Set<String> statuses, UUID except) {
+    /** Bags set aside by paid retailer orders, per product (leaving one order out). */
+    Map<String, BigDecimal> paid(UUID c, UUID except) {
         return sums("""
                 SELECT l.sku, sum(l.quantity) FROM sales.retailer_order_lines l JOIN sales.retailer_orders r ON r.id = l.order_id
-                WHERE r.customer_id = :c AND r.status IN (:st) AND r.id <> :except GROUP BY l.sku
-                """, c, Map.of("st", statuses, "except", except == null ? UUID.randomUUID() : except));
+                WHERE r.customer_id = :c AND r.id <> :except AND """ + " " + PAID + " GROUP BY l.sku", c,
+                Map.of("except", except == null ? UUID.randomUUID() : except));
+    }
+
+    /** Bags retailers' orders want but haven't paid for, per product: waiting for approval, or approved and not paid. */
+    private Map<String, BigDecimal> unpaid(UUID c, boolean approved) {
+        return sums("""
+                SELECT l.sku, sum(l.quantity) FROM sales.retailer_order_lines l JOIN sales.retailer_orders r ON r.id = l.order_id
+                WHERE r.customer_id = :c AND """ + (approved ? " r.status = 'APPROVED' AND NOT (" + PAID + ")" : " r.status = 'WAITING'")
+                + " GROUP BY l.sku", c, null);
     }
 
     Map<String, Position> positions(UUID c) {
         Map<String, BigDecimal> stock = inStock(c);
-        Map<String, BigDecimal> waiting = held(c, Set.of("WAITING"), null);
-        Map<String, BigDecimal> approved = held(c, Set.of("APPROVED"), null);
+        Map<String, BigDecimal> waiting = unpaid(c, false);
+        Map<String, BigDecimal> approved = unpaid(c, true);
+        Map<String, BigDecimal> paid = paid(c, null);
         Map<String, Setting> set = settingsOf(c);
         Map<String, Position> out = new HashMap<>();
         for (String sku : products().keySet()) {
             out.put(sku, new Position(stock.getOrDefault(sku, BigDecimal.ZERO), waiting.getOrDefault(sku, BigDecimal.ZERO),
-                    approved.getOrDefault(sku, BigDecimal.ZERO), set.getOrDefault(sku, Setting.NONE).keepBack()));
+                    approved.getOrDefault(sku, BigDecimal.ZERO), paid.getOrDefault(sku, BigDecimal.ZERO),
+                    set.getOrDefault(sku, Setting.NONE).keepBack()));
         }
         return out;
     }
@@ -195,8 +228,9 @@ public class DistributorStock {
     /* ================================================================ the stock page */
 
     /**
-     * The owner's stock page: each product with what is in the store, set aside, kept back and free; how fast it goes
-     * and when it would run out; what is on the way from Golden Cement; and a suggested reorder.
+     * The owner's stock page: each product with what is in the store, set aside for paid orders, wanted by unpaid ones,
+     * kept back and free; how fast it goes and when it would run out; what is on the way from Golden Cement; and a
+     * suggested reorder.
      */
     @Transactional(readOnly = true)
     public Map<String, Object> overview() {
@@ -222,7 +256,7 @@ public class DistributorStock {
                 .query(String.class).set();
         List<Map<String, Object>> items = new ArrayList<>();
         BigDecimal totalTonnes = BigDecimal.ZERO, value = BigDecimal.ZERO, freeTonnes = BigDecimal.ZERO, asideTonnes = BigDecimal.ZERO,
-                wayTonnes = BigDecimal.ZERO;
+                wayTonnes = BigDecimal.ZERO, unpaidTonnes = BigDecimal.ZERO;
         int low = 0;
         for (Product p : products.values()) {
             Position x = pos.get(p.sku());
@@ -238,8 +272,8 @@ public class DistributorStock {
             boolean isLow = s.alertBelow() != null && x.unpromised().compareTo(s.alertBelow()) < 0;
             Integer daysLeft = perDay.signum() > 0 ? x.unpromised().divide(perDay, 0, RoundingMode.FLOOR).intValue() : null;
             BigDecimal truck = perTruck(p);
-            // Enough to cover the next two weeks at the current pace and every promise, less what is in or on the way.
-            BigDecimal need = perDay.multiply(BigDecimal.valueOf(COVER_DAYS)).add(x.setAside()).add(x.keepBack())
+            // Enough to cover the next two weeks at the current pace and every order (paid or not), less what is in or on the way.
+            BigDecimal need = perDay.multiply(BigDecimal.valueOf(COVER_DAYS)).add(x.setAside()).add(x.unpaid()).add(x.keepBack())
                     .add(isLow ? s.alertBelow() : BigDecimal.ZERO).subtract(x.inStock()).subtract(way);
             int trucks = need.signum() > 0 ? need.divide(truck, 0, RoundingMode.CEILING).intValue() : 0;
             Map<String, Object> m = new LinkedHashMap<>();
@@ -248,10 +282,11 @@ public class DistributorStock {
             m.put("category", p.category());
             m.put("uom", p.baseUom());
             m.put("kgPerUnit", p.kgPerUnit());
-            m.put("stocked", touched.contains(p.sku()) || set.containsKey(p.sku()) || x.setAside().signum() > 0);
+            m.put("stocked", touched.contains(p.sku()) || set.containsKey(p.sku()) || x.setAside().signum() > 0 || x.unpaid().signum() > 0);
             m.put("inStock", x.inStock());
             m.put("waiting", x.waiting());
             m.put("approved", x.approved());
+            m.put("unpaid", x.unpaid());
             m.put("setAside", x.setAside());
             m.put("keepBack", x.keepBack());
             m.put("free", x.free());
@@ -273,6 +308,7 @@ public class DistributorStock {
             freeTonnes = freeTonnes.add(tonnes(p, x.free()));
             asideTonnes = asideTonnes.add(tonnes(p, x.setAside()));
             wayTonnes = wayTonnes.add(tonnes(p, way));
+            unpaidTonnes = unpaidTonnes.add(tonnes(p, x.unpaid()));
             if (s.price() != null) {
                 value = value.add(s.price().multiply(x.inStock()));
             }
@@ -289,14 +325,14 @@ public class DistributorStock {
         totals.put("free", freeTonnes);
         totals.put("setAside", asideTonnes);
         totals.put("onTheWay", wayTonnes);
+        totals.put("unpaid", unpaidTonnes);
         totals.put("value", value);
         totals.put("low", low);
         result.put("totals", totals);
         result.put("arriving", arriving(c));
-        result.put("orders", jdbc.sql("""
-                SELECT count(*) FILTER (WHERE status = 'WAITING') AS waiting, count(*) FILTER (WHERE status = 'APPROVED') AS approved
-                FROM sales.retailer_orders WHERE customer_id = :c
-                """).param("c", c).query().singleRow());
+        result.put("orders", jdbc.sql("SELECT count(*) FILTER (WHERE r.status = 'WAITING') AS waiting, "
+                + "count(*) FILTER (WHERE r.status = 'APPROVED') AS approved, count(*) FILTER (WHERE " + PAID + ") AS paid "
+                + "FROM sales.retailer_orders r WHERE r.customer_id = :c").param("c", c).query().singleRow());
         result.put("lastCount", jdbc.sql("SELECT max(counted_at) FROM sales.distributor_stock WHERE customer_id = :c").param("c", c)
                 .query(OffsetDateTime.class).list().stream().filter(Objects::nonNull).findFirst().orElse(null));
         return result;
@@ -614,7 +650,7 @@ public class DistributorStock {
             this.stock = stock;
         }
 
-        @Operation(summary = "Your stock: each product in the store, set aside for retailers, kept back and free; its pace and what is on the way")
+        @Operation(summary = "Your stock: each product in the store, set aside for paid retailer orders, kept back and free; its pace and what is on the way")
         @GetMapping
         public Map<String, Object> overview() {
             return stock.overview();

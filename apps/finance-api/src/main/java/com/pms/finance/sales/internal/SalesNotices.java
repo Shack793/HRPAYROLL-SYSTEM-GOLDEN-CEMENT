@@ -265,7 +265,7 @@ class SalesNotices {
 
     /** A retailer ordered from the distributor's stock: the owners hear about it. */
     void retailerOrderPlaced(UUID customerId, UUID orderId, String orderNo, String retailer, String summary) {
-        String body = retailer + " ordered from your stock: " + summary + ".\n\nThe bags are set aside for them. Approve or decline it: "
+        String body = retailer + " ordered from your stock: " + summary + ".\n\nNothing is set aside until they pay you. Approve or decline it: "
                 + link("/portal/retailer-orders/" + orderId);
         for (String to : distributorEmails(customerId)) {
             send(Message.email(to, retailer + " ordered " + summary + " (" + orderNo + ")", body + sign(customerId), "retailer_order", orderId,

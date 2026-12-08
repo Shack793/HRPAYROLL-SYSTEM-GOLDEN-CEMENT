@@ -617,6 +617,7 @@
 .stock-silo-alert.is-low { animation:stock-blink 1.4s ease-in-out infinite; }
 @keyframes stock-blink { 0%,100% { opacity:1; } 50% { opacity:.3; } }
 .stock-swatch-aside { background:repeating-linear-gradient(45deg, var(--accent) 0 3px, color-mix(in srgb, var(--accent) 62%, var(--surface)) 3px 5px); }
+.stock-swatch-unpaid { background:transparent; box-shadow:inset 0 0 0 1.5px color-mix(in srgb, var(--muted) 70%, transparent); }
 .stock-swatch-way { background:repeating-linear-gradient(-45deg, color-mix(in srgb, var(--accent) 50%, transparent) 0 1.5px, transparent 1.5px 4px); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); }
 .stock-reorder { display:flex; align-items:center; gap:10px; padding:11px 13px; border-radius:14px; font-size:12.5px; color:var(--accent-ink);
   background:linear-gradient(120deg, var(--accent-soft), color-mix(in srgb, var(--accent-soft) 40%, var(--surface))); border:1px solid color-mix(in srgb, var(--accent) 25%, transparent); transition:transform .2s, box-shadow .2s; }
