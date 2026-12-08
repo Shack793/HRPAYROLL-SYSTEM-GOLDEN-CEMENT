@@ -619,6 +619,35 @@
 .stock-swatch-aside { background:repeating-linear-gradient(45deg, var(--accent) 0 3px, color-mix(in srgb, var(--accent) 62%, var(--surface)) 3px 5px); }
 .stock-swatch-unpaid { background:transparent; box-shadow:inset 0 0 0 1.5px color-mix(in srgb, var(--muted) 70%, transparent); }
 .stock-swatch-way { background:repeating-linear-gradient(-45deg, color-mix(in srgb, var(--accent) 50%, transparent) 0 1.5px, transparent 1.5px 4px); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); }
+/* The stock key beside the approvals queue: one colour per number, in the bar and beside it. Checked for colour-blind separation on both themes. */
+:root { --key-store:#22b07a; --key-paid:#c8323a; --key-unpaid:#eea400; }
+.dark { --key-store:#2bb37d; --key-paid:#cf3e47; --key-unpaid:#cb8f0d; }
+.key-store { --k:var(--key-store); } .key-paid { --k:var(--key-paid); } .key-unpaid { --k:var(--key-unpaid); }
+.stock-now-tile { box-shadow:1px 0 0 var(--border), 0 1px 0 var(--border); }
+.stock-bar { display:flex; align-items:center; gap:2px; height:12px; animation:stock-bar-in .9s cubic-bezier(.2,.8,.2,1) backwards; animation-delay:calc(var(--i, 0) * 90ms + 100ms); }
+@keyframes stock-bar-in { from { clip-path:inset(0 100% 0 0 round 999px); } to { clip-path:inset(0 0 0 0 round 999px); } }
+.stock-bar-part { position:relative; flex-basis:0; min-width:6px; height:8px; border-radius:999px; background:var(--k); cursor:pointer; transition:height .18s ease, opacity .18s ease; }
+.stock-bar-part::after { content:""; position:absolute; inset:-8px 0; }
+.stock-bar-part.key-unpaid, .stock-key-swatch.key-unpaid { background:repeating-linear-gradient(135deg, var(--k) 0 3px, color-mix(in srgb, var(--k) 50%, var(--surface)) 3px 5.5px); }
+.stock-bar[data-hot] .stock-bar-part { opacity:.3; }
+.stock-bar[data-hot] .stock-bar-part.is-hot { opacity:1; height:12px; }
+.stock-bar-empty { flex:1; height:8px; border-radius:999px; background:var(--surface-3); }
+.stock-key-swatch { display:inline-block; width:10px; height:10px; flex-shrink:0; border-radius:3px; background:var(--k); }
+.stock-key { position:relative; display:block; width:100%; padding:6px 8px; border-radius:10px; text-align:left; outline:none; transition:background-color .15s, box-shadow .15s; }
+.stock-key:hover, .stock-key.is-hot { background:color-mix(in srgb, var(--k) 11%, transparent); }
+.stock-key:focus-visible { box-shadow:0 0 0 2px color-mix(in srgb, var(--k) 60%, transparent); }
+.stock-key-go { opacity:0; transform:translate(-2px, 2px); color:var(--muted); transition:opacity .15s, transform .15s; }
+.stock-key:hover .stock-key-go, .stock-key:focus-visible .stock-key-go { opacity:1; transform:none; }
+.stock-tip { position:absolute; bottom:calc(100% + 6px); z-index:5; width:max-content; max-width:min(17rem, 78vw); padding:7px 10px; border-radius:10px;
+  background:var(--ink); color:var(--surface); box-shadow:0 12px 28px -12px #1f181080; pointer-events:none; transform:translateX(-50%); animation:stock-tip-in .14s ease-out; }
+.stock-tip[data-side="start"] { transform:translateX(-14px); }
+.stock-tip[data-side="end"] { transform:translateX(calc(-100% + 14px)); }
+.stock-tip::after { content:""; position:absolute; top:100%; left:50%; margin-left:-5px; border:5px solid transparent; border-top-color:var(--ink); }
+.stock-tip[data-side="start"]::after { left:14px; }
+.stock-tip[data-side="end"]::after { left:auto; right:14px; margin:0 -5px 0 0; }
+.stock-tip .stock-key-swatch { box-shadow:0 0 0 1.5px color-mix(in srgb, var(--surface) 40%, transparent); }
+@keyframes stock-tip-in { from { opacity:0; translate:0 3px; } }
+@media (prefers-reduced-motion:reduce) { .stock-bar, .stock-tip { animation:none; } .stock-bar-part, .stock-key, .stock-key-go { transition:none; } }
 .stock-reorder { display:flex; align-items:center; gap:10px; padding:11px 13px; border-radius:14px; font-size:12.5px; color:var(--accent-ink);
   background:linear-gradient(120deg, var(--accent-soft), color-mix(in srgb, var(--accent-soft) 40%, var(--surface))); border:1px solid color-mix(in srgb, var(--accent) 25%, transparent); transition:transform .2s, box-shadow .2s; }
 .stock-reorder:hover { transform:translateY(-1px); box-shadow:0 8px 20px -14px var(--accent); }

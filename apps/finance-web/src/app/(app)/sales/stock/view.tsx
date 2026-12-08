@@ -3,6 +3,8 @@
 import { Button, EmptyState, PageHeader, Segmented, Skeleton, StatCard, StatGrid, toNumber } from "@pms/ui";
 import { ArrowRight, PackageOpen, TriangleAlert, Warehouse } from "lucide-react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { parseAsString, parseAsStringLiteral, useQueryState } from "nuqs";
 import * as React from "react";
 import { SILO_KEY } from "@/components/portal/stock/silo";
 import { PlantCard } from "@/components/sales/stock/plant-card";
@@ -10,7 +12,7 @@ import { PlantOrders } from "@/components/sales/stock/plant-orders";
 import { PlantRecord } from "@/components/sales/stock/plant-record";
 import { SearchBox } from "@/components/toolbar";
 import { useApi } from "@/lib/api";
-import { type CompanyProduct, type CompanyStockOverview, tonnes } from "@/lib/company-stock";
+import { type CompanyOrder, type CompanyProduct, type CompanyStockOverview, tonnes } from "@/lib/company-stock";
 
 const LABEL: Record<string, string> = { free: "Free", aside: "Paid orders" };
 const KEY = SILO_KEY.filter((k) => k.key in LABEL).map((k) => ({ ...k, label: LABEL[k.key]! }));
@@ -21,18 +23,30 @@ const KEY = SILO_KEY.filter((k) => k.key in LABEL).map((k) => ({ ...k, label: LA
  */
 export default function SalesStock() {
   const data = useApi<CompanyStockOverview>("/api/v1/sales/stock/overview", undefined, { refetchInterval: 30_000 });
-  const [orders, setOrders] = React.useState<"paid" | "unpaid">("paid");
+  const [orders, setOrders] = useQueryState("orders", parseAsStringLiteral(["paid", "unpaid"] as const).withDefault("paid"));
   const [recordSku, setRecordSku] = React.useState("");
   const [recordOpen, setRecordOpen] = React.useState(false);
   const [show, setShow] = React.useState<"stocked" | "all">("stocked");
-  const [q, setQ] = React.useState("");
+  const [q, setQ] = useQueryState("q", parseAsString.withDefault(""));
+  // Arriving from a stock key (?orders=…) opens on the orders once they load.
+  const jump = React.useRef(useSearchParams().has("orders"));
 
   const products = React.useMemo(() => data.data?.products ?? [], [data.data]);
   const stocked = React.useMemo(() => products.filter(isStocked), [products]);
-  const shown = React.useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    return (show === "stocked" && stocked.length ? stocked : products).filter((p) => !needle || p.name.toLowerCase().includes(needle) || p.sku.toLowerCase().includes(needle));
-  }, [products, stocked, show, q]);
+  const needle = q.trim().toLowerCase();
+  const shown = React.useMemo(() => (show === "stocked" && stocked.length ? stocked : products)
+    .filter((p) => !needle || p.name.toLowerCase().includes(needle) || p.sku.toLowerCase().includes(needle)), [products, stocked, show, needle]);
+  /** A search narrows the orders too, to those for a product it finds. */
+  const ofSearch = React.useMemo(() => {
+    if (!needle) return (list: CompanyOrder[]) => list;
+    const skus = new Set(products.filter((p) => p.name.toLowerCase().includes(needle) || p.sku.toLowerCase().includes(needle)).map((p) => p.sku));
+    return (list: CompanyOrder[]) => list.filter((o) => o.lines.some((l) => skus.has(l.sku)));
+  }, [products, needle]);
+  React.useEffect(() => {
+    if (!data.data || !jump.current) return;
+    jump.current = false;
+    requestAnimationFrame(() => document.getElementById("stock-orders")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }, [data.data]);
 
   if (data.error) return <EmptyState title="The stock couldn't be loaded" description={data.error.message} action={<Button onClick={() => void data.refetch()}>Try again</Button>} />;
   const d = data.data;
@@ -65,7 +79,7 @@ export default function SalesStock() {
 
           {low.length ? <LowStrip low={low} /> : null}
 
-          <PlantOrders paid={d.paid} unpaid={d.unpaid} show={orders} onShow={setOrders} />
+          <PlantOrders paid={ofSearch(d.paid)} unpaid={ofSearch(d.unpaid)} show={orders} onShow={setOrders} />
 
           <section aria-label="Products" className="grid gap-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
