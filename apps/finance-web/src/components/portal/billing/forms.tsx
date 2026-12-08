@@ -1,7 +1,9 @@
 "use client";
 import { Button, Dialog, Field, Input, NativeSelect, Sheet, Textarea, toNumber } from "@pms/ui";
 import * as React from "react";
-import { FilePreviews, uploadEvidence } from "@/components/portal/claim-media";
+import { FileDrop } from "@/components/file-drop";
+import { uploadEvidence } from "@/components/portal/claim-media";
+import { EVIDENCE_RULES } from "@/lib/files";
 import { api, useAction } from "@/lib/api";
 import { BILLING, TERMS, type BillingOverview, type BillingSettings, type RetailerInvoice, type RetailerPayment, type Terms, type TradeAccount } from "@/lib/retailer-billing";
 import { accraToday } from "@/lib/stock";
@@ -33,9 +35,8 @@ export function PaymentDialog({ open, onClose, owner, accounts, invoices, retail
       <Field label="Payment method"><NativeSelect value={method} disabled={disabled} onChange={e=>setMethod(e.target.value)}><option value="BANK">Bank transfer</option><option value="MOMO">Mobile money</option>{owner?<option value="CASH">Cash received in person</option>:null}</NativeSelect></Field>
       <Field label={method==="CASH"?"Reference (optional)":"Transaction reference"}><Input value={reference} disabled={disabled} maxLength={120} onChange={e=>setReference(e.target.value)} placeholder="Reference from your bank or mobile money message" /></Field>
       <Field label="Note (optional)"><Textarea rows={2} value={note} disabled={disabled} maxLength={500} onChange={e=>setNote(e.target.value)} /></Field>
-      <Field label="Payment evidence (optional)" hint="Up to 5 JPEG, PNG or PDF files, 5 MB each."><Input type="file" multiple accept="image/jpeg,image/png,application/pdf" disabled={disabled} onChange={e=>setFiles(Array.from(e.target.files??[]).slice(0,5))} /></Field>
-      <FilePreviews files={files} />
-      {submit.isPending&&files.length?<progress className="h-2 w-full" aria-label="Evidence upload" value={progress} max={100} />:null}
+      <FileDrop label="Payment evidence (optional)" files={files} onChange={setFiles} rules={EVIDENCE_RULES} disabled={disabled&&!submit.isPending} busy={submit.isPending&&files.length>0}
+        progress={submit.isPending&&files.length?progress:null} title="Add photos or PDFs of the payment" />
       {saved.current&&!submit.isPending?<p className="rounded-xl bg-warn-soft p-3 text-sm text-warn">Your payment report is saved. Retry to finish uploading the evidence; this will not create another payment.</p>:null}
     </div>
   </Dialog>;

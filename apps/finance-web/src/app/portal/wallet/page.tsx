@@ -3,13 +3,14 @@
 import NumberFlow from "@number-flow/react";
 import { Button, cn, date, dateTime, EmptyState, money, PageHeader, relative, Skeleton, toNumber } from "@pms/ui";
 import {
-  ArrowDownLeft, ArrowRight, ArrowUpRight, CircleAlert, CircleDollarSign, Clock3, FileText, HandCoins, LockKeyhole, LockKeyholeOpen, PackagePlus, Plus, ShieldCheck, Undo2,
+  ArrowDownLeft, ArrowRight, ArrowUpRight, CircleAlert, CircleDollarSign, Clock3, HandCoins, LockKeyhole, LockKeyholeOpen, PackagePlus, Plus, ShieldCheck, Undo2,
   Wallet as WalletIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { HistoryFold } from "@/components/history-fold";
+import { SentFiles } from "@/components/sent-files";
 import { PayFromWalletDialog, type WalletPayment } from "@/components/portal/wallet-pay";
 import { TopUpDialog } from "@/components/portal/wallet-top-up";
 import { OrderBadge } from "@/components/sales/bits";
@@ -224,8 +225,10 @@ function TopUps({ rows }: { rows: WalletTopUp[] }) {
                 <p className="wallet-move-title">{PAYMENT_LABEL[t.method] ?? t.method}<span className={cn("topup-state", state.tone)}>{state.label}</span></p>
                 <p className="wallet-move-detail">
                   Ref {t.reference}{t.paidOn ? ` · paid ${date(t.paidOn)}` : ""}{t.receiptNo ? ` · receipt ${t.receiptNo}` : ""}
-                  {t.hasSlip ? <> · <a href={url(`/api/v1/portal/payment-notices/${t.id}/slip`)} target="_blank" rel="noopener"><FileText className="wallet-inline-icon" aria-hidden />Proof</a></> : null}
                 </p>
+                {t.files?.length ? (
+                  <div className="mt-2"><SentFiles files={t.files} size="sm" label={`Proof for ${t.reference}`} href={(id) => url(`/api/v1/portal/payment-notices/${t.id}/files/${id}`)} /></div>
+                ) : null}
                 {t.status === "NOT_FOUND" ? <p className="topup-why">{t.checkNote ? `The cashier: “${t.checkNote}”` : "The cashier couldn't find this payment."} Check the reference and send it again.</p> : null}
                 {t.status === "REVERSED" ? <p className="topup-why">Finance reversed this payment, so it was taken back out of your wallet.</p> : null}
                 <p className="wallet-move-when">Sent {dateTime(t.createdAt)}{t.raisedName ? ` by ${t.raisedName}` : ""}</p>

@@ -98,24 +98,34 @@ public class SalesIntelligence {
   if(due==null)throw new BusinessRuleException("ACTION","Choose a follow-up day.");
   if(db.sql("UPDATE sales.activities SET due_on=:due,done=:done WHERE id=:id AND (:manager OR officer_id=:me)").param("due",due).param("done",done).param("id",id).param("manager",access.isManager()).param("me",access.user().id()).update()==0)throw new BusinessRuleException("ACTION","This action is not in your portfolio.");
  }
+ /** Photos one field visit can carry. */
+ static final int MAX_VISIT_PHOTOS=6;
  public UUID field(UUID customer,String note,LocalDate due,Double latitude,Double longitude,org.springframework.web.multipart.MultipartFile file) throws java.io.IOException {
+  return field(customer,note,due,latitude,longitude,file==null?List.of():List.of(file));
+ }
+ public UUID field(UUID customer,String note,LocalDate due,Double latitude,Double longitude,List<org.springframework.web.multipart.MultipartFile> files) throws java.io.IOException {
   access.requireCustomer(customer);
   if(note==null||note.isBlank()||note.length()>2000||(latitude!=null&&(latitude < -90||latitude>90||!Double.isFinite(latitude)))||(longitude!=null&&(longitude < -180||longitude>180||!Double.isFinite(longitude)))||((latitude==null)!=(longitude==null)))throw new BusinessRuleException("VISIT","Enter visit notes and a valid optional location.");
-  byte[] bytes=null;String type=null;
-  if(file!=null&&!file.isEmpty()){
-   bytes=file.getBytes();type=file.getContentType();
-   if(bytes.length>5242880||!Set.of("image/jpeg","image/png").contains(type==null?"":type)||!plausiblePhoto(bytes,type))throw new BusinessRuleException("PHOTO","Attach a JPEG or PNG photo up to 5 MB.");
+  List<org.springframework.web.multipart.MultipartFile> photos=(files==null?List.<org.springframework.web.multipart.MultipartFile>of():files).stream().filter(f->f!=null&&!f.isEmpty()).toList();
+  if(photos.size()>MAX_VISIT_PHOTOS)throw new BusinessRuleException("PHOTO","Attach up to "+MAX_VISIT_PHOTOS+" photos.");
+  List<byte[]> bytes=new java.util.ArrayList<>();List<String> types=new java.util.ArrayList<>();
+  for(var f:photos){
+   byte[] b=f.getBytes();String type=f.getContentType();
+   if(b.length>5242880||!Set.of("image/jpeg","image/png").contains(type==null?"":type)||!plausiblePhoto(b,type))throw new BusinessRuleException("PHOTO","Attach JPEG or PNG photos up to 5 MB each.");
+   bytes.add(b);types.add(type);
   }
   UUID id=Ids.newId();db.sql("INSERT INTO sales.activities(id,customer_id,officer_id,officer_name,kind,note,due_on,done,latitude,longitude) VALUES(:id,:c,:me,:name,'VISIT',:note,:due,:done,:lat,:lon)").param("id",id).param("c",customer).param("me",access.user().id()).param("name",access.user().label()).param("note",note).param("due",due).param("done",due==null).param("lat",latitude).param("lon",longitude).update();
-  if(bytes!=null)db.sql("INSERT INTO sales.activity_attachments(id,activity_id,filename,content_type,bytes) VALUES(:id,:a,'visit-photo',:type,:bytes)").param("id",Ids.newId()).param("a",id).param("type",type).param("bytes",bytes).update();return id;
+  for(int i=0;i<bytes.size();i++)db.sql("INSERT INTO sales.activity_attachments(id,activity_id,filename,content_type,bytes) VALUES(:id,:a,:name,:type,:bytes)").param("id",Ids.newId()).param("a",id).param("name","visit-photo-"+(i+1)).param("type",types.get(i)).param("bytes",bytes.get(i)).update();
+  return id;
  }
  public List<Map<String,Object>> timeline(UUID customer){
   access.requireCustomer(customer);
   return db.sql("""
    SELECT 'activity-'||t.id AS id,t.created_at AS at,t.kind,t.note AS description,t.officer_name AS actor,NULL::text AS order_id,
-    (SELECT x.id::text FROM sales.activity_attachments x WHERE x.activity_id=t.id LIMIT 1) AS attachment,t.latitude,t.longitude
+    (SELECT x.id::text FROM sales.activity_attachments x WHERE x.activity_id=t.id ORDER BY x.id LIMIT 1) AS attachment,
+    (SELECT string_agg(x.id::text,',' ORDER BY x.id) FROM sales.activity_attachments x WHERE x.activity_id=t.id) AS attachments,t.latitude,t.longitude
    FROM sales.activities t WHERE t.customer_id=:c
-   UNION ALL SELECT 'event-'||e.id,e.at,e.kind,coalesce(e.note,o.order_no),e.actor_name,o.id::text,NULL,NULL,NULL
+   UNION ALL SELECT 'event-'||e.id,e.at,e.kind,coalesce(e.note,o.order_no),e.actor_name,o.id::text,NULL,NULL,NULL,NULL
    FROM sales.order_events e JOIN sales.orders o ON o.id=e.order_id WHERE o.customer_id=:c AND """+Sales.SENT+"""
     AND e.kind NOT IN (:hidden)
    ORDER BY at DESC LIMIT 100
@@ -146,8 +156,8 @@ public class SalesIntelligence {
   private final SalesIntelligence service;public Controller(SalesIntelligence service){this.service=service;}
   @PostMapping("/actions/{id}") public void action(@PathVariable UUID id,@RequestBody Map<String,String> in){try{service.reschedule(id,LocalDate.parse(in.get("dueOn")),Boolean.parseBoolean(in.getOrDefault("done","false")));}catch(java.time.format.DateTimeParseException|NullPointerException ex){throw new BusinessRuleException("ACTION","Choose a valid follow-up date.");}}
   @GetMapping("/timeline/{customer}") public List<Map<String,Object>> timeline(@PathVariable UUID customer){return service.timeline(customer);}
-  @PostMapping(path="/visits",consumes="multipart/form-data") public Map<String,Object> field(@RequestParam UUID customerId,@RequestParam String note,@RequestParam(required=false) LocalDate dueOn,@RequestParam(required=false) Double latitude,@RequestParam(required=false) Double longitude,@RequestPart(required=false) org.springframework.web.multipart.MultipartFile file) throws java.io.IOException {return Map.of("id",service.field(customerId,note,dueOn,latitude,longitude,file));}
-  @GetMapping("/attachments/{id}") public org.springframework.http.ResponseEntity<byte[]> attachment(@PathVariable UUID id){Map<String,Object> row=service.attachment(id);return org.springframework.http.ResponseEntity.ok().header("Content-Disposition","attachment; filename=visit-photo").contentType(org.springframework.http.MediaType.parseMediaType((String)row.get("content_type"))).body((byte[])row.get("bytes"));}
+  @PostMapping(path="/visits",consumes="multipart/form-data") public Map<String,Object> field(@RequestParam UUID customerId,@RequestParam String note,@RequestParam(required=false) LocalDate dueOn,@RequestParam(required=false) Double latitude,@RequestParam(required=false) Double longitude,@RequestPart(required=false) org.springframework.web.multipart.MultipartFile file,@RequestPart(required=false) List<org.springframework.web.multipart.MultipartFile> files) throws java.io.IOException {List<org.springframework.web.multipart.MultipartFile> all=new java.util.ArrayList<>(files==null?List.of():files);if(file!=null)all.add(file);return Map.of("id",service.field(customerId,note,dueOn,latitude,longitude,all));}
+  @GetMapping("/attachments/{id}") public org.springframework.http.ResponseEntity<byte[]> attachment(@PathVariable UUID id){Map<String,Object> row=service.attachment(id);return org.springframework.http.ResponseEntity.ok().header("Content-Disposition","inline; filename="+row.get("filename")).contentType(org.springframework.http.MediaType.parseMediaType((String)row.get("content_type"))).body((byte[])row.get("bytes"));}
   @GetMapping public Map<String,Object> hub(){return service.hub();}
   @PutMapping("/preferences") public Map<String,Object> preferences(@RequestBody Map<String,Object> in){return service.preferences(in);}
   @PostMapping("/prospects") public Map<String,Object> prospect(@RequestBody Prospect p){return Map.of("id",service.prospect(p));}

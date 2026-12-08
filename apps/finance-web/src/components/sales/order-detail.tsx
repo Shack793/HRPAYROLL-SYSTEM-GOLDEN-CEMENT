@@ -21,7 +21,12 @@ import {
 import { ChangesSinceApproval, Checks, OrderBadge, Progress, SlipBadge } from "./bits";
 import { kg, leftUnweighed, WeighbridgeSection, weighedFull } from "./weights";
 import { OrderJourney, SaveOrder } from "@/components/portal/widgets";
-import { ClaimMedia, FilePreviews, uploadEvidence } from "@/components/portal/claim-media";
+import { ClaimMedia, uploadEvidence } from "@/components/portal/claim-media";
+import { FileDrop } from "@/components/file-drop";
+import { PROOF_RULES } from "@/lib/files";
+
+/** A claim's photos: up to six. */
+const CLAIM_FILES = { ...PROOF_RULES, max: 6 };
 import { type PortalPreferences } from "@/lib/portal";
 import { PayFromWalletDialog, type WalletPayment } from "@/components/portal/wallet-pay";
 
@@ -595,8 +600,8 @@ function ClaimDialog({ open, onClose, detail }: { open: boolean; onClose: () => 
         <Field label="What happened"><NativeSelect value={kind} onChange={(e) => setKind(e.target.value)}><option value="BROKEN">Broken or burst bags</option><option value="SHORT">Fewer bags than the slip</option><option value="OTHER">Something else</option></NativeSelect></Field>
         <Field label="Which truck"><NativeSelect value={slip} onChange={(e) => setSlip(e.target.value)}><option value="">Not sure</option>{detail.slips.filter((s) => s.status === "DISPATCHED").map((s) => <option key={s.id} value={s.id}>{s.vehicleReg ?? s.slipNo}</option>)}</NativeSelect></Field>
         <Field label="How many bags (if known)"><Input inputMode="numeric" value={count} onChange={(e) => setCount(e.target.value.replace(/\D/g, ""))} /></Field>
-        <Field label="Photos (up to 6)"><Input type="file" accept="image/jpeg,image/png,image/webp,image/heic,application/pdf" multiple disabled={busy || !!created.current} onChange={(e) => setFiles(Array.from(e.target.files ?? []).slice(0,6))} /></Field>
-        <div className="sm:col-span-2"><FilePreviews files={files} />{upload.index>0 ? <div role="status" className="text-xs text-muted">{busy ? `Uploading attachment ${upload.index} of ${files.length} · ${upload.percent}%` : created.current ? 'Claim saved. Retry to finish any remaining attachments.' : ''}<progress aria-label="Attachment upload" className="mt-2 h-1.5 w-full" max={100} value={upload.percent} /></div>:null}</div>
+        <div className="sm:col-span-2"><FileDrop label="Photos (up to 6)" files={files} onChange={setFiles} rules={CLAIM_FILES} busy={busy} disabled={!!created.current}
+          title="Add photos of the bags or the slip" progress={busy && upload.index > 0 ? Math.round(((upload.index - 1) * 100 + upload.percent) / Math.max(1, files.length)) : null} />{upload.index>0 ? <p role="status" className="mt-1.5 text-xs text-muted">{busy ? `Sending photo ${upload.index} of ${files.length}` : created.current ? "Claim saved. Press Send again to finish sending the photos." : ""}</p> : null}</div>
         <Field label="Tell us more" className="sm:col-span-2"><Textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder="What you found, and when" /></Field>
       </div>
     </Dialog>
@@ -615,22 +620,21 @@ function PayDialog({ open, onClose, detail }: { open: boolean; onClose: () => vo
   const method = chooses ? picked : o.paymentMethod;
   const [ref, setRef] = React.useState("");
   const [paidOn, setPaidOn] = React.useState(today());
-  const [file, setFile] = React.useState<File | null>(null);
+  const [files, setFiles] = React.useState<File[]>([]);
   const [paymentProgress,setPaymentProgress]=React.useState(0);
-  const paymentFiles=React.useMemo(()=>file?[file]:[],[file]);
-  React.useEffect(() => { if (open) { setRef(""); setFile(null); setPaidOn(today()); } }, [open, amount]);
+  React.useEffect(() => { if (open) { setRef(""); setFiles([]); setPaidOn(today()); setPaymentProgress(0); } }, [open, amount]);
   const save = useAction(() => {
     const fd = new FormData();
     fd.append("amount", String(toNumber(amount)));
     fd.append("method", method);
     fd.append("reference", ref);
     fd.append("paidOn", paidOn);
-    if (file) fd.append("file", file);
+    for (const f of files) fd.append("files", f, f.name);
     return uploadEvidence(`/api/v1/portal/orders/${o.id}/payment-notices`, fd, setPaymentProgress);
   }, { success: "Thank you: accounts will confirm it shortly", invalidate: ["/api/v1/portal"], onSuccess: onClose });
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()} title="Tell us about your payment" description="The cashier verifies your payment and records a receipt. Your order has sales approval. Loading slips follow sufficient verified payment."
-      footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" disabled={!ref.trim() || !file || toNumber(amount) <= 0} loading={save.isPending} onClick={() => save.mutate(undefined)}><HandCoins />Send</Button></>}>
+      footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" disabled={!ref.trim() || !files.length || toNumber(amount) <= 0} loading={save.isPending} onClick={() => save.mutate(undefined)}><HandCoins />Send</Button></>}>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Amount paid (GH₵)" hint="Fixed to the outstanding order amount"><Input inputMode="decimal" value={groupDigits(amount)} readOnly aria-readonly="true" /></Field>
         {chooses
@@ -638,8 +642,10 @@ function PayDialog({ open, onClose, detail }: { open: boolean; onClose: () => vo
           : <Field label="How" hint="Payment method selected on your order"><Input value={PAYMENT_LABEL[method] ?? method} readOnly aria-readonly="true" /></Field>}
         <Field label="Reference" hint="From the bank slip or the MoMo message"><Input value={ref} onChange={(e) => setRef(e.target.value)} /></Field>
         <Field label="Paid on"><Input type="date" value={paidOn} max={today()} onChange={(e) => setPaidOn(e.target.value)} /></Field>
-        <Field label="Payment proof (required)" className="sm:col-span-2"><Input type="file" required disabled={save.isPending} accept="image/jpeg,image/png,image/webp,image/heic,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></Field>
-        <div className="sm:col-span-2"><FilePreviews files={paymentFiles} />{save.isPending ? <p role="status" className="text-xs text-muted">Uploading payment notice · {paymentProgress}%<progress aria-label="Payment notice upload" className="mt-2 h-1.5 w-full" value={paymentProgress} max={100} /></p>:null}</div>
+        <div className="sm:col-span-2">
+          <FileDrop label="Payment proof (required)" files={files} onChange={setFiles} busy={save.isPending} progress={paymentProgress}
+            title={`Add photos or PDFs of ${method === "MOMO" ? "the MoMo message" : "the bank slip or transfer"}`} />
+        </div>
       </div>
     </Dialog>
   );

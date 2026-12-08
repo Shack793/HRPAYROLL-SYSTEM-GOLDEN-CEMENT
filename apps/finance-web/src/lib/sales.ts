@@ -228,7 +228,7 @@ export type WalletMove = {
 export type WalletTopUp = {
   id: string; amount: string; method: string; reference: string; paidOn: string | null; createdAt: string; raisedName: string | null;
   checkNote: string | null; checkedAt: string | null; verifiedAmount: string | null; receiptNo: string | null;
-  status: "NEW" | "CONFIRMED" | "NOT_FOUND" | "REVERSED"; hasSlip: boolean;
+  status: "NEW" | "CONFIRMED" | "NOT_FOUND" | "REVERSED"; hasSlip: boolean; files?: { id: string; filename: string; contentType: string }[];
 };
 /** Where distributors pay Golden Cement, as finance set it in Settings; blank when not set. */
 export type WalletPayTo = { bank: string; momo: string };

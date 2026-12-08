@@ -87,8 +87,13 @@ public class DistributorWallet {
 
     /** Tell us about a payment made to top up the wallet: the cashier checks it, then it's in the wallet. */
     @Transactional
+    public Map<String, Object> topUp(DistributorService.NoticeInput in, List<DistributorService.NamedFile> proof) {
+        return distributors.topUpNotice(in, proof);
+    }
+
+    @Transactional
     public Map<String, Object> topUp(DistributorService.NoticeInput in, String filename, String contentType, byte[] slip) {
-        return distributors.topUpNotice(in, filename, contentType, slip);
+        return topUp(in, slip == null ? List.of() : List.of(new DistributorService.NamedFile(filename, contentType, slip)));
     }
 
     @Transactional
@@ -127,15 +132,31 @@ public class DistributorWallet {
 
     /** Top-ups the distributor told us about, newest first: being checked, in the wallet, or not found. */
     private List<Map<String, Object>> topUps(UUID c) {
-        return jdbc.sql("""
+        List<Map<String, Object>> rows = jdbc.sql("""
                 SELECT n.id, n.amount, n.method, n.reference, n.paid_on, n.created_at, n.raised_name, n.check_note, n.checked_at,
                        n.verified_amount, r.receipt_no,
                        CASE WHEN r.status = 'REVERSED' THEN 'REVERSED' ELSE n.status END AS status,
-                       n.slip_bytes IS NOT NULL AS has_slip
+                       EXISTS (SELECT 1 FROM sales.payment_notice_files f WHERE f.notice_id = n.id) AS has_slip
                 FROM sales.payment_notices n LEFT JOIN receivables.receipts r ON r.id = n.receipt_id
                 WHERE n.customer_id = :c AND n.order_id IS NULL
                 ORDER BY n.created_at DESC LIMIT 20
                 """).param("c", c).query().listOfRows().stream().map(DistributorWallet::camel).toList();
+        if (rows.isEmpty()) {
+            return rows;
+        }
+        // Each top-up's proof, in the order it was sent.
+        Map<Object, List<Map<String, Object>>> files = new LinkedHashMap<>();
+        jdbc.sql("""
+                SELECT f.notice_id, f.id, f.filename, f.content_type FROM sales.payment_notice_files f
+                WHERE f.notice_id IN (:ids) ORDER BY f.notice_id, f.position
+                """).param("ids", rows.stream().map(r -> r.get("id")).toList()).query().listOfRows()
+                .forEach(f -> files.computeIfAbsent(f.get("notice_id"), k -> new ArrayList<>())
+                        .add(Map.of("id", f.get("id"), "filename", f.get("filename"), "contentType", f.get("content_type"))));
+        return rows.stream().map(r -> {
+            Map<String, Object> out = new LinkedHashMap<>(r);
+            out.put("files", files.getOrDefault(r.get("id"), List.of()));
+            return out;
+        }).toList();
     }
 
     /** Money set aside for approved orders that haven't been collected and billed yet. */
@@ -333,14 +354,13 @@ public class DistributorWallet {
             return wallet.summary();
         }
 
-        @Operation(summary = "Tell accounts about a bank or mobile money payment made to top up the wallet, with proof")
+        @Operation(summary = "Tell accounts about a bank or mobile money payment made to top up the wallet, with one to five photos or PDFs (parts named \"files\")")
         @PostMapping(path = "/api/v1/portal/wallet/top-ups", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
         public Map<String, Object> topUp(@RequestParam BigDecimal amount, @RequestParam String method, @RequestParam String reference,
                                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate paidOn,
-                                         @RequestPart(value = "file", required = false) MultipartFile file) throws IOException {
-            return wallet.topUp(new DistributorService.NoticeInput(amount, method, reference, paidOn),
-                    file == null ? null : file.getOriginalFilename(), file == null ? null : file.getContentType(),
-                    file == null ? null : file.getBytes());
+                                         @RequestPart(value = "file", required = false) MultipartFile file,
+                                         @RequestPart(value = "files", required = false) List<MultipartFile> files) throws IOException {
+            return wallet.topUp(new DistributorService.NoticeInput(amount, method, reference, paidOn), SalesController.uploads(file, files));
         }
 
         @Operation(summary = "Pay an order waiting for payment from the wallet's free money")

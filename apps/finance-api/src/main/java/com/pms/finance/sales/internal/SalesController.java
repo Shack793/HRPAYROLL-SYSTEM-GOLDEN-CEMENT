@@ -450,6 +450,18 @@ public class SalesController {
         return file(distributors.noticeSlip(id));
     }
 
+    @GetMapping("/payment-notices/{id}/files")
+    @PreAuthorize("hasAuthority('PERM_SALES_VIEW') or hasAuthority('PERM_RECEIPTS_RECORD')")
+    public List<Map<String, Object>> noticeFiles(@PathVariable UUID id) {
+        return distributors.noticeFiles(id);
+    }
+
+    @GetMapping("/payment-notices/{id}/files/{fileId}")
+    @PreAuthorize("hasAuthority('PERM_SALES_VIEW') or hasAuthority('PERM_RECEIPTS_RECORD')")
+    public ResponseEntity<byte[]> noticeFile(@PathVariable UUID id, @PathVariable UUID fileId) {
+        return file(distributors.noticeFile(id, fileId));
+    }
+
     /* ================================================================ new distributors */
 
     @GetMapping("/applications")
@@ -506,6 +518,16 @@ public class SalesController {
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.inline().filename(d.docNo() + ".pdf").build().toString())
                 .header("Cache-Control", "private, no-store")
                 .body(docs.content(d.id()));
+    }
+
+    /** The files of a multipart form: any sent as "files" (several), and an older client's single "file". */
+    static List<NamedFile> uploads(MultipartFile one, List<MultipartFile> many) throws IOException {
+        List<NamedFile> out = new java.util.ArrayList<>();
+        for (MultipartFile f : many == null ? List.<MultipartFile>of() : many) {
+            if (f != null && !f.isEmpty()) out.add(new NamedFile(f.getOriginalFilename(), f.getContentType(), f.getBytes()));
+        }
+        if (one != null && !one.isEmpty()) out.add(new NamedFile(one.getOriginalFilename(), one.getContentType(), one.getBytes()));
+        return out;
     }
 
     static ResponseEntity<byte[]> file(NamedFile f) {

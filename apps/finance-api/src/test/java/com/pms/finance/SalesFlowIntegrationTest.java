@@ -238,6 +238,57 @@ class SalesFlowIntegrationTest {
     }
 
     @Test
+    void aPaymentIsProvedWithSeveralPhotosOrPdfs() {
+        CustomerView c=distributor("PREPAID"); CurrentUser portal=portalUser(c);
+        var o=as(portal,()->orders.create(order(c,600,true)));
+        as(MANAGER,()->orders.approve(o.id(),null));
+        byte[] pdf="%PDF-1.4 test proof".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+        var in=new com.pms.finance.sales.internal.DistributorService.NoticeInput(new BigDecimal("54000"),"BANK_TRANSFER","MULTI-"+Ids.newToken(),LocalDate.now());
+        List<com.pms.finance.sales.internal.DistributorService.NamedFile> six=java.util.stream.IntStream.range(0,6)
+                .mapToObj(i->new com.pms.finance.sales.internal.DistributorService.NamedFile("p"+i+".pdf","application/pdf",pdf)).toList();
+        assertRule(()->as(portal,()->distributors.paymentNotice(o.id(),in,six)),"TOO_MANY_FILES");
+        assertRule(()->as(portal,()->distributors.paymentNotice(o.id(),in,List.of())),"PAYMENT_PROOF_REQUIRED");
+
+        UUID id=(UUID)as(portal,()->distributors.paymentNotice(o.id(),in,List.of(
+                new com.pms.finance.sales.internal.DistributorService.NamedFile("front.png","image/png",png()),
+                new com.pms.finance.sales.internal.DistributorService.NamedFile("back.png","image/png",png()),
+                new com.pms.finance.sales.internal.DistributorService.NamedFile("statement.pdf","application/pdf",pdf)))).get("id");
+        List<Map<String,Object>> files=as(CASHIER,()->distributors.noticeFiles(id));
+        assertThat(files).extracting(f->f.get("filename")).containsExactly("front.png","back.png","statement.pdf");
+        assertThat(as(portal,()->distributors.noticeFile(id,(UUID)files.get(2).get("id"))).contentType()).isEqualTo("application/pdf");
+        assertThat(as(CASHIER,()->distributors.noticeSlip(id)).filename()).as("older links open the first file").isEqualTo("front.png");
+        assertThat(as(CASHIER,()->distributors.paymentNotices("NEW")))
+                .anySatisfy(n->{assertThat(n.get("id")).isEqualTo(id);assertThat(((Number)n.get("file_count")).intValue()).isEqualTo(3);assertThat(n.get("has_slip")).isEqualTo(true);});
+        assertThat(as(portal,()->reads.detail(o.id())).notices()).singleElement().satisfies(n->assertThat(n.hasSlip()).isTrue());
+        // Another distributor can't open them.
+        assertRule(()->as(portalUser(distributor("PREPAID")),()->distributors.noticeFiles(id)),"NOT_FOUND",true);
+
+        // A wallet top-up takes several files too, and the wallet lists them.
+        var top=new com.pms.finance.sales.internal.DistributorService.NoticeInput(new BigDecimal("1000"),"MOMO","MULTI-TOP-"+Ids.newToken(),LocalDate.now());
+        UUID topId=(UUID)as(portal,()->wallet.topUp(top,List.of(
+                new com.pms.finance.sales.internal.DistributorService.NamedFile("momo-1.png","image/png",png()),
+                new com.pms.finance.sales.internal.DistributorService.NamedFile("momo-2.png","image/png",png())))).get("id");
+        @SuppressWarnings("unchecked")
+        List<Map<String,Object>> topUps=(List<Map<String,Object>>)as(portal,()->wallet.wallet()).get("topUps");
+        assertThat(topUps).anySatisfy(t->{assertThat(t.get("id")).isEqualTo(topId);assertThat((List<?>)t.get("files")).hasSize(2);});
+    }
+
+    /** A real (tiny) PNG, so the photo checks that read the image header accept it. */
+    private static byte[] png() {
+        try {
+            var out=new java.io.ByteArrayOutputStream();
+            javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(4,3,java.awt.image.BufferedImage.TYPE_INT_RGB),"png",out);
+            return out.toByteArray();
+        } catch (java.io.IOException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    private static org.springframework.web.multipart.MultipartFile photo(String name) {
+        return new org.springframework.mock.web.MockMultipartFile("files",name,"image/png",png());
+    }
+
+    @Test
     void expiryCancelsOnlyUncollectedTrucksAfterAPartialPickup() {
         CustomerView c=distributor("PREPAID");CurrentUser portal=portalUser(c);
         var o=as(portal,()->orders.create(order(c,1200,true)));as(MANAGER,()->orders.approve(o.id(),null));
@@ -322,8 +373,15 @@ class SalesFlowIntegrationTest {
         as(OFFICER,()->intelligence.preferences(Map.of("readIds",List.of("test-alert"))));
         assertThat((Map<String,Object>)as(OTHER_OFFICER,()->intelligence.preferences())).doesNotContainValue(List.of("test-alert"));
         assertRule(()->as(OFFICER,()->intelligence.preferences(Map.of("views",Map.of()))),"PREFERENCES");
-        as(OFFICER,()->{try{return intelligence.field(mine.id(),"Visit agreed next load",tomorrow,5.6,-.1,null);}catch(java.io.IOException ex){throw new RuntimeException(ex);}});
+        as(OFFICER,()->{try{return intelligence.field(mine.id(),"Visit agreed next load",tomorrow,5.6,-.1,java.util.List.of());}catch(java.io.IOException ex){throw new RuntimeException(ex);}});
         assertThat(as(OFFICER,()->intelligence.timeline(mine.id()))).anyMatch(row->"VISIT".equals(row.get("kind")));
+        // A visit can carry several photos; seven is too many.
+        List<org.springframework.web.multipart.MultipartFile> two=List.of(photo("shop.png"),photo("stock.png"));
+        as(OFFICER,()->{try{return intelligence.field(mine.id(),"Visit with the shelf photos",null,null,null,two);}catch(java.io.IOException ex){throw new RuntimeException(ex);}});
+        assertThat(as(OFFICER,()->intelligence.timeline(mine.id())))
+                .anySatisfy(row->{assertThat(row.get("description")).isEqualTo("Visit with the shelf photos");assertThat(String.valueOf(row.get("attachments")).split(",")).hasSize(2);});
+        List<org.springframework.web.multipart.MultipartFile> seven=java.util.stream.IntStream.range(0,7).mapToObj(i->photo("p"+i+".png")).toList();
+        assertRule(()->as(OFFICER,()->{try{return intelligence.field(mine.id(),"Too many photos",null,null,null,seven);}catch(java.io.IOException ex){throw new RuntimeException(ex);}}),"PHOTO");
         assertRule(()->as(OTHER_OFFICER,()->intelligence.timeline(mine.id())),"NOT_YOUR_DISTRIBUTOR");
     }
 

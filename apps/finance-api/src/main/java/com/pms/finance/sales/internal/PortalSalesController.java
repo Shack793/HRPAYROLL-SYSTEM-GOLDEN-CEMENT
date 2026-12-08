@@ -155,15 +155,14 @@ public class PortalSalesController {
         return distributors.raiseClaim(id, in);
     }
 
-    @Operation(summary = "Tell accounts about a bank or mobile money payment, with an optional photo of the slip")
+    @Operation(summary = "Tell accounts about a bank or mobile money payment, with one to five photos or PDFs proving it (parts named \"files\")")
     @PostMapping(path = "/orders/{id}/payment-notices", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public Map<String, Object> paymentNotice(@PathVariable UUID id, @RequestParam BigDecimal amount, @RequestParam String method,
                                              @RequestParam String reference,
                                              @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate paidOn,
-                                             @RequestPart(value = "file", required = false) MultipartFile file) throws IOException {
-        return distributors.paymentNotice(id, new NoticeInput(amount, method, reference, paidOn),
-                file == null ? null : file.getOriginalFilename(), file == null ? null : file.getContentType(),
-                file == null ? null : file.getBytes());
+                                             @RequestPart(value = "file", required = false) MultipartFile file,
+                                             @RequestPart(value = "files", required = false) List<MultipartFile> files) throws IOException {
+        return distributors.paymentNotice(id, new NoticeInput(amount, method, reference, paidOn), SalesController.uploads(file, files));
     }
 
     @GetMapping("/orders/{id}/pdf")
@@ -207,6 +206,16 @@ public class PortalSalesController {
     @GetMapping("/payment-notices/{id}/slip")
     public ResponseEntity<byte[]> noticeSlip(@PathVariable UUID id) {
         return SalesController.file(distributors.noticeSlip(id));
+    }
+
+    @GetMapping("/payment-notices/{id}/files")
+    public List<Map<String, Object>> noticeFiles(@PathVariable UUID id) {
+        return distributors.noticeFiles(id);
+    }
+
+    @GetMapping("/payment-notices/{id}/files/{fileId}")
+    public ResponseEntity<byte[]> noticeFile(@PathVariable UUID id, @PathVariable UUID fileId) {
+        return SalesController.file(distributors.noticeFile(id, fileId));
     }
 
     /* ================================================================ trucks and sites */

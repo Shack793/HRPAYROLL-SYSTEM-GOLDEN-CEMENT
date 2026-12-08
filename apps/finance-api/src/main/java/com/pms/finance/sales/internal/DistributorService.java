@@ -40,6 +40,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class DistributorService {
 
     static final long MAX_FILE = 5L * 1024 * 1024;
+    /** Photos or PDFs that can prove one payment. */
+    static final int MAX_PROOFS = 5;
     private static final Set<String> IMAGE_OR_PDF = Set.of("image/jpeg", "image/png", "image/webp", "image/heic", "application/pdf");
     static final Pattern EMAIL = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
     private static final Pattern GHANA_POST = Pattern.compile("^[A-Z]{2}-\\d{3,4}-\\d{3,4}$");
@@ -569,6 +571,11 @@ public class DistributorService {
     /* ================================================================ "I've paid" */
 
     public Map<String, Object> paymentNotice(UUID orderId, NoticeInput in, String filename, String contentType, byte[] slip) {
+        return paymentNotice(orderId, in, slip == null ? List.of() : List.of(new NamedFile(filename, contentType, slip)));
+    }
+
+    /** "I've paid" for an order, with one to five photos or PDFs proving the payment. */
+    public Map<String, Object> paymentNotice(UUID orderId, NoticeInput in, List<NamedFile> proof) {
         OrderView o = orders.lock(orderId);
         if (!access.isPortal() || !o.customerId().equals(access.portalCustomer())) {
             throw NotFoundException.of("Order", orderId);
@@ -597,8 +604,7 @@ public class DistributorService {
         if (paid.isAfter(clock.today()) || paid.isBefore(clock.today().minusDays(30))) {
             throw new BusinessRuleException("BAD_DATE", "Enter the day you paid (within the last 30 days).");
         }
-        if (slip == null || slip.length == 0) throw new BusinessRuleException("PAYMENT_PROOF_REQUIRED", "Attach your payment slip or transfer confirmation.");
-        checkFile(contentType, slip);
+        List<NamedFile> files = checkProof(proof);
         String key=OrderPaymentVerification.referenceKey(method,in.reference());
         OrderPaymentVerification.lockReference(jdbc,key);
         var duplicate=jdbc.sql("SELECT id,order_id,amount,paid_on,status FROM sales.payment_notices WHERE reference_key=:key AND status<>'NOT_FOUND' ORDER BY created_at DESC LIMIT 1").param("key",key).query(new org.springframework.jdbc.core.ColumnMapRowMapper()).optional();
@@ -614,12 +620,11 @@ public class DistributorService {
         UUID id = Ids.newId();
         CurrentUser u = access.user();
         jdbc.sql("""
-                INSERT INTO sales.payment_notices (id, order_id, customer_id, amount, method, reference, paid_on, slip_name, slip_type, slip_bytes, raised_by, raised_name, reference_key)
-                VALUES (:id, :o, :c, :a, :m, :r, :p, :fn, :ft, :fb, :by, :name, :key)
+                INSERT INTO sales.payment_notices (id, order_id, customer_id, amount, method, reference, paid_on, raised_by, raised_name, reference_key)
+                VALUES (:id, :o, :c, :a, :m, :r, :p, :by, :name, :key)
                 """).param("id", id).param("o", orderId).param("c", o.customerId()).param("a", in.amount()).param("m", method).param("r", in.reference().trim())
-                .param("p", paid).param("fn", slip == null || slip.length == 0 ? null : safeName(filename))
-                .param("ft", slip == null || slip.length == 0 ? null : contentType).param("fb", slip == null || slip.length == 0 ? null : slip)
-                .param("by", u.id()).param("name", u.label()).param("key",key).update();
+                .param("p", paid).param("by", u.id()).param("name", u.label()).param("key",key).update();
+        saveProof(id, files);
         orders.event(orderId, "PAYMENT_NOTICE", o.status(), o.status(), "Paid GHS " + SalesNotices.money(in.amount()) + " by "
                 + method.toLowerCase(Locale.ROOT).replace('_', ' ') + " (ref " + in.reference().trim() + ")", Map.of("amount", in.amount()));
         notices.paymentNotice(o, in.amount(), method, in.reference().trim());
@@ -631,7 +636,7 @@ public class DistributorService {
      * proof. The cashier checks it like any other payment; once verified, the receipt puts the money in the wallet, and
      * orders waiting for payment are paid from it, oldest first.
      */
-    public Map<String, Object> topUpNotice(NoticeInput in, String filename, String contentType, byte[] slip) {
+    public Map<String, Object> topUpNotice(NoticeInput in, List<NamedFile> proof) {
         if (!access.isPortal()) {
             throw new BusinessRuleException("PORTAL_ONLY", "Distributors top up their wallet on the portal.");
         }
@@ -651,8 +656,7 @@ public class DistributorService {
         if (paid.isAfter(clock.today()) || paid.isBefore(clock.today().minusDays(30))) {
             throw new BusinessRuleException("BAD_DATE", "Enter the day you paid (within the last 30 days).");
         }
-        if (slip == null || slip.length == 0) throw new BusinessRuleException("PAYMENT_PROOF_REQUIRED", "Attach your payment slip or transfer confirmation.");
-        checkFile(contentType, slip);
+        List<NamedFile> files = checkProof(proof);
         String key = OrderPaymentVerification.referenceKey(method, in.reference());
         OrderPaymentVerification.lockReference(jdbc, key);
         var duplicate = jdbc.sql("SELECT id, order_id, customer_id, amount, paid_on, status FROM sales.payment_notices WHERE reference_key = :key AND status <> 'NOT_FOUND' ORDER BY created_at DESC LIMIT 1")
@@ -668,11 +672,11 @@ public class DistributorService {
         UUID id = Ids.newId();
         CurrentUser u = access.user();
         jdbc.sql("""
-                INSERT INTO sales.payment_notices (id, order_id, customer_id, amount, method, reference, paid_on, slip_name, slip_type, slip_bytes, raised_by, raised_name, reference_key)
-                VALUES (:id, NULL, :c, :a, :m, :r, :p, :fn, :ft, :fb, :by, :name, :key)
+                INSERT INTO sales.payment_notices (id, order_id, customer_id, amount, method, reference, paid_on, raised_by, raised_name, reference_key)
+                VALUES (:id, NULL, :c, :a, :m, :r, :p, :by, :name, :key)
                 """).param("id", id).param("c", customer).param("a", in.amount()).param("m", method).param("r", in.reference().trim())
-                .param("p", paid).param("fn", safeName(filename)).param("ft", contentType).param("fb", slip)
-                .param("by", u.id()).param("name", u.label()).param("key", key).update();
+                .param("p", paid).param("by", u.id()).param("name", u.label()).param("key", key).update();
+        saveProof(id, files);
         audit.record("sales.wallet_top_up_reported", "payment_notice", id, null,
                 Map.of("amount", in.amount(), "method", method, "reference", in.reference().trim()));
         notices.topUpReported(customer, id, in.amount(), method, in.reference().trim());
@@ -687,10 +691,11 @@ public class DistributorService {
         }
         return jdbc.sql("""
                 SELECT n.id, n.order_id, o.order_no, n.order_id IS NULL AS top_up, c.id AS customer_id, c.name AS customer_name, c.code AS customer_code, n.amount,
-                       n.method, n.reference, n.paid_on, CASE WHEN r.status='REVERSED' THEN 'REVERSED' ELSE n.status END AS status, n.raised_name, n.slip_bytes IS NOT NULL AS has_slip, n.created_at,
+                       n.method, n.reference, n.paid_on, CASE WHEN r.status='REVERSED' THEN 'REVERSED' ELSE n.status END AS status, n.raised_name, pf.files > 0 AS has_slip, pf.files AS file_count, n.created_at,
                        n.receipt_id,n.verified_amount,n.checked_name,n.checked_at,n.check_note,r.receipt_no
                 FROM sales.payment_notices n LEFT JOIN sales.orders o ON o.id = n.order_id JOIN customers.customers c ON c.id = n.customer_id
                 LEFT JOIN receivables.receipts r ON r.id=n.receipt_id
+                CROSS JOIN LATERAL (SELECT count(*) AS files FROM sales.payment_notice_files f WHERE f.notice_id = n.id) pf
                 WHERE (CAST(:s AS text) IS NULL OR (CASE WHEN r.status='REVERSED' THEN 'REVERSED' ELSE n.status END) = :s)
                   AND (NOT :mine OR EXISTS (SELECT 1 FROM sales.assignments a WHERE a.customer_id=n.customer_id AND a.officer_id=:me)) ORDER BY n.created_at DESC, n.id DESC LIMIT 300
                 """).param("s", blank(status) == null || "ALL".equalsIgnoreCase(status) ? null : status.toUpperCase(Locale.ROOT)).param("mine",!access.user().has(Permission.RECEIPTS_RECORD)&&!access.canDecide()).param("me",access.user().id())
@@ -699,8 +704,33 @@ public class DistributorService {
 
     public Map<String,Object> markNotice(UUID id,OrderPaymentVerification.Decision in){return paymentVerification.decide(id,in);}
 
+    /** The first file proving a payment (links made before a payment could carry several). */
     @Transactional(readOnly = true)
     public NamedFile noticeSlip(UUID id) {
+        noticeAccess(id);
+        return jdbc.sql("SELECT filename, content_type, bytes FROM sales.payment_notice_files WHERE notice_id = :id ORDER BY position LIMIT 1")
+                .param("id", id).query((rs, i) -> new NamedFile(rs.getString(1), rs.getString(2), rs.getBytes(3))).optional()
+                .orElseThrow(() -> new NotFoundException("No slip was attached"));
+    }
+
+    /** The photos or PDFs proving a payment, in the order they were sent: id, filename, content type and size. */
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> noticeFiles(UUID id) {
+        noticeAccess(id);
+        return jdbc.sql("SELECT id, filename, content_type, octet_length(bytes) AS size FROM sales.payment_notice_files WHERE notice_id = :id ORDER BY position")
+                .param("id", id).query().listOfRows();
+    }
+
+    @Transactional(readOnly = true)
+    public NamedFile noticeFile(UUID id, UUID fileId) {
+        noticeAccess(id);
+        return jdbc.sql("SELECT filename, content_type, bytes FROM sales.payment_notice_files WHERE id = :f AND notice_id = :id")
+                .param("f", fileId).param("id", id).query((rs, i) -> new NamedFile(rs.getString(1), rs.getString(2), rs.getBytes(3))).optional()
+                .orElseThrow(() -> NotFoundException.of("Attachment", fileId));
+    }
+
+    /** The distributor who sent it (not their retailers), their sales officer, and the cashiers see a payment's proof. */
+    private void noticeAccess(UUID id) {
         UUID customer = jdbc.sql("SELECT customer_id FROM sales.payment_notices WHERE id = :id").param("id", id).query(UUID.class).optional()
                 .orElseThrow(() -> NotFoundException.of("Payment notice", id));
         if (access.isPortal()) {
@@ -710,9 +740,32 @@ public class DistributorService {
         } else if (!access.user().has(Permission.RECEIPTS_RECORD)) {
             access.requireCustomer(customer);
         }
-        return jdbc.sql("SELECT slip_name, slip_type, slip_bytes FROM sales.payment_notices WHERE id = :id AND slip_bytes IS NOT NULL")
-                .param("id", id).query((rs, i) -> new NamedFile(rs.getString(1), rs.getString(2), rs.getBytes(3))).optional()
-                .orElseThrow(() -> new NotFoundException("No slip was attached"));
+    }
+
+    /** The photos or PDFs proving a payment: at least one, at most {@link #MAX_PROOFS}, each a real image or PDF up to 5 MB. */
+    static List<NamedFile> checkProof(List<NamedFile> proof) {
+        List<NamedFile> files = proof == null ? List.of() : proof.stream().filter(f -> f != null && f.bytes() != null && f.bytes().length > 0).toList();
+        if (files.isEmpty()) {
+            throw new BusinessRuleException("PAYMENT_PROOF_REQUIRED", "Attach your payment slip or transfer confirmation.");
+        }
+        if (files.size() > MAX_PROOFS) {
+            throw new BusinessRuleException("TOO_MANY_FILES", "Attach up to " + MAX_PROOFS + " photos or PDFs.");
+        }
+        for (NamedFile f : files) {
+            checkFile(f.contentType(), f.bytes());
+        }
+        return files;
+    }
+
+    private void saveProof(UUID noticeId, List<NamedFile> files) {
+        int position = 0;
+        for (NamedFile f : files) {
+            jdbc.sql("""
+                    INSERT INTO sales.payment_notice_files (id, notice_id, position, filename, content_type, bytes)
+                    VALUES (:id, :n, :p, :f, :t, :b)
+                    """).param("id", Ids.newId()).param("n", noticeId).param("p", ++position).param("f", safeName(f.filename()))
+                    .param("t", f.contentType().toLowerCase(Locale.ROOT)).param("b", f.bytes()).update();
+        }
     }
 
     /* ================================================================ new distributors */

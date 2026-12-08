@@ -2,7 +2,7 @@ export type Notice = {
   /** No order on a wallet top-up: the money goes into the distributor's wallet. */
   id: string; order_id: string | null; order_no: string | null; top_up?: boolean; customer_id: string; customer_name: string; customer_code: string;
   amount: string; method: string; reference: string; paid_on: string; status: "NEW" | "CONFIRMED" | "NOT_FOUND" | "REVERSED";
-  raised_name: string; has_slip: boolean; created_at: string; receipt_id: string | null; receipt_no: string | null;
+  raised_name: string; has_slip: boolean; file_count?: number; created_at: string; receipt_id: string | null; receipt_no: string | null;
   verified_amount: string | null; checked_name: string | null; checked_at?: string | null; check_note: string | null;
 };
 /** What the payment was for: the order, or the distributor's wallet. */

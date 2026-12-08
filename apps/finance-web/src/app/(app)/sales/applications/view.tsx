@@ -1,11 +1,13 @@
 "use client";
 
-import { Badge, Button, Card, Dialog, EmptyState, Field, humanize, Input, NativeSelect, PageHeader, relative, Segmented, Sheet, Skeleton, Textarea } from "@pms/ui";
+import { Badge, Button, Card, Dialog, EmptyState, Field, humanize, Input, NativeSelect, PageHeader, relative, Segmented, Sheet, Skeleton, Textarea, toast } from "@pms/ui";
 import { CheckCheck, FileUp, KeyRound, Paperclip, Send, UserPlus, X } from "lucide-react";
 import Link from "next/link";
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
 import { api, useAction, useApi } from "@/lib/api";
+import { addFiles, IMAGE_OR_PDF, MB, PROOF_RULES } from "@/lib/files";
+import { shrinkImage } from "@/lib/shrink-image";
 import { useCan } from "@/lib/me";
 
 type App = {
@@ -63,8 +65,17 @@ function AppSheet({ id, onClose, manager }: { id: string | null; onClose: () => 
   const [opened, setOpened] = React.useState<{ code: string; sent: boolean; password: string | null } | null>(null);
   const fileRef = React.useRef<HTMLInputElement>(null);
   const inv = ["/api/v1/sales/applications"];
-  const upload = useAction((f: File) => { const fd = new FormData(); fd.append("file", f); return api(`/api/v1/sales/applications/${id}/files?kind=${kind}`, { body: fd }); },
-    { success: "Document attached", invalidate: inv });
+  // Several files at once (both sides of a Ghana Card, a certificate page by page), each sent as a document of the chosen kind.
+  const upload = useAction(async (files: File[]) => {
+    for (const f of files) { const fd = new FormData(); fd.append("file", f, f.name); await api(`/api/v1/sales/applications/${id}/files?kind=${kind}`, { body: fd }); }
+    return files.length;
+  }, { success: (n) => n === 1 ? "Document attached" : `${n} documents attached`, invalidate: inv });
+  const attach = async (picked: File[]) => {
+    const ready = await Promise.all(picked.map((f) => shrinkImage(f)));
+    const out = addFiles([], ready, { ...PROOF_RULES, max: 10, totalBytes: 100 * MB });
+    if (out.errors.length) toast.error(out.errors.join(" "));
+    if (out.files.length) upload.mutate(out.files);
+  };
   const submit = useAction(() => api(`/api/v1/sales/applications/${id}/submit`, { body: {} }), { success: "Sent to the sales manager", invalidate: inv });
   const editable = a && a.source !== "SELF" && ["DRAFT", "REJECTED"].includes(a.status);
   return (
@@ -97,8 +108,8 @@ function AppSheet({ id, onClose, manager }: { id: string | null; onClose: () => 
             {["DRAFT", "REJECTED", "SUBMITTED"].includes(a.status) ? (
               <div className="flex flex-wrap items-center gap-2">
                 <NativeSelect className="w-52" value={kind} onChange={(e) => setKind(e.target.value)}>{Object.entries(DOCS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</NativeSelect>
-                <input ref={fileRef} type="file" hidden accept="image/jpeg,image/png,image/webp,image/heic,application/pdf" onChange={(e) => { const f = e.target.files?.[0]; if (f) upload.mutate(f); e.target.value = ""; }} />
-                <Button loading={upload.isPending} onClick={() => fileRef.current?.click()}><FileUp />Attach</Button>
+                <input ref={fileRef} type="file" hidden multiple accept={IMAGE_OR_PDF.join(",")} onChange={(e) => { void attach(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
+                <Button loading={upload.isPending} onClick={() => fileRef.current?.click()}><FileUp />Attach files</Button>
               </div>
             ) : null}
           </div>

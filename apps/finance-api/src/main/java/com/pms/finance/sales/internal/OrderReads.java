@@ -191,7 +191,7 @@ public class OrderReads {
 
     private List<NoticeView> notices(UUID orderId) {
         return jdbc.sql("""
-                SELECT n.id,n.amount,n.method,n.reference,n.paid_on,CASE WHEN r.status='REVERSED' THEN 'REVERSED' ELSE n.status END AS status,n.raised_name,n.slip_bytes IS NOT NULL AS has_slip,n.created_at,
+                SELECT n.id,n.amount,n.method,n.reference,n.paid_on,CASE WHEN r.status='REVERSED' THEN 'REVERSED' ELSE n.status END AS status,n.raised_name,EXISTS (SELECT 1 FROM sales.payment_notice_files f WHERE f.notice_id=n.id) AS has_slip,n.created_at,
                        n.receipt_id,r.receipt_no,n.verified_amount,n.check_note
                 FROM sales.payment_notices n LEFT JOIN receivables.receipts r ON r.id=n.receipt_id WHERE n.order_id = :o ORDER BY n.created_at DESC, n.id DESC
                 """).param("o", orderId).query(NoticeView.class).list();
