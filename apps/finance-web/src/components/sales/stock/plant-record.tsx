@@ -52,14 +52,13 @@ export function PlantRecord({ products, sku, onSku, open, onOpenChange }: {
       empty={moves.isLoading ? "Loading…" : "Nothing has moved in the store yet."}
       latest={newest ? { text: `${PLANT_MOVE[newest.kind]?.label ?? newest.kind} ${signed(newest.quantity)}${sku ? "" : ` · ${byId.get(newest.sku)?.name ?? newest.sku}`}`, at: newest.created_at } : null}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <p className="max-w-[560px] text-[12.5px] text-muted">Every bag in and out of the plant&apos;s store. The warehouse keeps this record; nothing in it is ever changed or deleted.</p>
+        <div className="-mx-1 overflow-x-auto px-1 pb-1">
+          <Segmented value={kind} onChange={setKind} options={PLANT_MOVE_FILTERS.map((f) => ({ value: f.value, label: f.label }))} />
+        </div>
         <NativeSelect aria-label="Product" value={sku} onChange={(e) => onSku(e.target.value)} className="w-auto min-w-[200px]">
           <option value="">All products</option>
           {products.map((p) => <option key={p.sku} value={p.sku}>{p.name}</option>)}
         </NativeSelect>
-      </div>
-      <div className="-mx-1 mb-3 overflow-x-auto px-1 pb-1">
-        <Segmented value={kind} onChange={setKind} options={PLANT_MOVE_FILTERS.map((f) => ({ value: f.value, label: f.label }))} />
       </div>
       <DataTable columns={cols} data={moves.data?.items} loading={moves.isLoading} getRowId={(m) => m.id} dense
         page={page} pageSize={size} total={moves.data?.total} onPageChange={setPage} onPageSizeChange={(s) => { setSize(s); setPage(0); }}

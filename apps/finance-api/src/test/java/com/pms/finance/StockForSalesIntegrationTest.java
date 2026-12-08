@@ -103,7 +103,7 @@ class StockForSalesIntegrationTest {
         assertThat(line().inStore()).isEqualByComparingTo(start.inStore());
         assertThat(stockCheck(small)).satisfies(k -> {
             assertThat(k.level()).isEqualTo("ok");
-            assertThat(k.text()).startsWith("Enough stock. This order needs 100 bags and ");
+            assertThat(k.text()).startsWith("Enough: needs 100 bags, ").endsWith(" free.");
         });
 
         // distributors see a word, never quantities
@@ -119,11 +119,10 @@ class StockForSalesIntegrationTest {
         Sales.OrderView large = as(owner, () -> orders.create(order(c, big, null)));
         assertThat(stockCheck(large)).satisfies(k -> {
             assertThat(k.level()).isEqualTo("warn");
-            assertThat(k.text()).startsWith("Not enough stock. This order needs ")
-                    .endsWith("The plant must make 500 bags more before this order can load.");
+            assertThat(k.text()).startsWith("Short: needs ").endsWith("The plant must make 500 bags more.");
         });
         assertThat(stockCheck(small).level()).isEqualTo("ok");
-        assertThat(stockCheck(small).text()).contains("Orders not paid yet want ").contains("the first to pay gets it");
+        assertThat(line().free()).isEqualByComparingTo(start.free());
         assertThat(as(MANAGER, reads::queue)).filteredOn(q -> q.order().id().equals(large.id())).singleElement()
                 .satisfies(q -> assertThat(q.clear()).isFalse()); // a closer look, not "all checks clear"
         assertThat(line().free()).isEqualByComparingTo(start.free());

@@ -1,18 +1,20 @@
 "use client";
 
-import { Badge, Button, Card, CardHeader, cn, Dialog, EmptyState, Field, Input, money, NativeSelect, PageHeader, Skeleton, StatCard, StatGrid, Textarea, toNumber } from "@pms/ui";
+import { Badge, Button, Card, CardHeader, cn, Dialog, EmptyState, Field, Input, money, NativeSelect, PageHeader, Segmented, Skeleton, StatCard, StatGrid, Textarea, toNumber } from "@pms/ui";
 import { ArrowRight, CheckCheck, ClipboardCheck, Clock, Factory, MapPin, Truck, Undo2, UserRound, Warehouse, X } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import * as React from "react";
 import { ChangesSinceApproval, Checks } from "@/components/sales/bits";
 import { NoteDialog } from "@/components/sales/order-detail";
-import { today } from "@/components/toolbar";
+import { matchesQuery, SearchBox, today } from "@/components/toolbar";
 import { api, useAction, useApi } from "@/lib/api";
 import { useCan } from "@/lib/me";
 import { type Decision, type QueueItem, qty, shortDay, type StockLine, truckCount, waited } from "@/lib/sales";
 
-/** The sales manager's queue: newest first, each order with the facts that matter, decided in one or two clicks. */
+type Show = "all" | "late" | "clear" | "review";
+
+/** The sales manager's queue: oldest first, each order with the facts that matter, decided in one or two clicks. */
 export default function ApprovalsView() {
   const can = useCan();
   const params = useSearchParams();
@@ -34,16 +36,31 @@ export default function ApprovalsView() {
     document.getElementById(`q-${focus}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [focus, queue.data]);
 
-  const items = queue.data ?? [];
+  // Oldest first: the order that has waited longest is decided first.
+  const items = React.useMemo(() => [...(queue.data ?? [])].sort((a, b) => b.waitingMinutes - a.waitingMinutes), [queue.data]);
   const clear = items.filter((i) => i.clear && !i.ownOrder);
   const late = items.filter((i) => i.late).length;
   const value = items.reduce((s, i) => s + toNumber(i.order.total), 0);
   const tonnes = items.reduce((s, i) => s + toNumber(i.order.tonnes), 0);
   const trucks = items.reduce((s, i) => s + i.order.trucks, 0);
   const standIn = !can("SALES_APPROVE");
-  const [show, setShow] = React.useState<null | "late" | "clear" | "review">(null);
-  const shown = show === "late" ? items.filter((i) => i.late) : show === "clear" ? clear : show === "review" ? items.filter((i) => !(i.clear && !i.ownOrder)) : items;
-  const pick = (k: "late" | "clear" | "review") => setShow(show === k ? null : k);
+  const [show, setShow] = React.useState<Show>("all");
+  const [q, setQ] = React.useState("");
+  const [sku, setSku] = React.useState("");
+  const [from, setFrom] = React.useState("");
+  const [how, setHow] = React.useState("");
+  const products = React.useMemo(() => {
+    const m = new Map<string, string>();
+    items.forEach((i) => i.lines.forEach((l) => { if (l.kind === "PRODUCT") m.set(l.sku, l.description); }));
+    return [...m].sort((a, b) => a[1].localeCompare(b[1]));
+  }, [items]);
+  const shown = items.filter((i) => (show === "late" ? i.late : show === "clear" ? i.clear && !i.ownOrder : show === "review" ? !(i.clear && !i.ownOrder) : true)
+    && (!sku || i.lines.some((l) => l.sku === sku)) && (!from || i.order.channel === from) && (!how || i.order.collection === how)
+    && matchesQuery(q, i.order.orderNo, i.order.customerName, i.order.customerCode, i.order.officerName, i.order.createdName, i.order.siteName, ...i.lines.map((l) => l.description)));
+  const clearShown = shown.filter((i) => i.clear && !i.ownOrder);
+  const filtered = show !== "all" || !!q || !!sku || !!from || !!how;
+  const reset = () => { setShow("all"); setQ(""); setSku(""); setFrom(""); setHow(""); };
+  const pick = (k: Show) => setShow(show === k ? "all" : k);
 
   return (
     <>
@@ -56,40 +73,56 @@ export default function ApprovalsView() {
 
       {standIn ? (
         <div className="mb-5 flex items-center gap-3 rounded-xl border border-accent/30 bg-accent-soft px-4 py-3 text-[13.5px] text-fg">
-          <UserRound className="size-4 text-accent" />You see this queue on the days you stand in for the sales manager. Orders you took yourself go to someone else.
+          <UserRound className="size-4 text-accent" />Standing in for the sales manager. Orders you took go to someone else.
         </div>
       ) : null}
 
       <StatGrid className="mb-6">
         <StatCard label="Waiting" value={queue.data ? items.length : null} tone={late ? "bad" : undefined} onClick={late ? () => pick("late") : undefined} active={show === "late"}
-          sub={late ? <span className="text-bad">{late} waiting over 2 hours</span> : "None waiting long"} />
+          sub={late ? <span className="text-bad">{late} over 2 hours</span> : "None over 2 hours"} />
         <StatCard label="Value" value={queue.data ? value : null} money sub={`${tonnes.toLocaleString("en-GH", { maximumFractionDigits: 0 })} t · ${truckCount(trucks)}`} />
         <StatCard label="All checks clear" value={queue.data ? clear.length : null} tone={clear.length ? "good" : undefined} onClick={() => pick("clear")} active={show === "clear"}
-          sub="Can be approved together" />
+          sub="Approve together" />
         <StatCard label="Need a closer look" value={queue.data ? items.length - clear.length : null} tone={items.length - clear.length ? "warn" : undefined}
-          onClick={() => pick("review")} active={show === "review"} sub="Money, stock, size, capacity or price" />
+          onClick={() => pick("review")} active={show === "review"} />
       </StatGrid>
 
       {stock.data?.length ? <StockNow lines={stock.data} all={can("SALES_APPROVE")} /> : null}
-      {show ? (
-        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-accent-soft px-3 py-1.5 text-[12.5px] text-accent-ink">
-          <span className="min-w-0 flex-1">{shown.length} order{shown.length === 1 ? "" : "s"} {show === "late" ? "waiting over 2 hours" : show === "clear" ? "with every check clear" : "that need a closer look"}</span>
-          <button type="button" onClick={() => setShow(null)} className="font-semibold hover:underline">Show all</button>
-        </div>
-      ) : null}
 
-      {clear.length > 1 ? (
-        <div className="mb-3 flex items-center gap-3 text-[13px]">
-          <label className="inline-flex cursor-pointer items-center gap-2 font-medium text-fg">
-            <input type="checkbox" className="size-4 accent-[var(--accent)]" checked={selected.size === clear.length && clear.length > 0}
-              onChange={(e) => setSelected(e.target.checked ? new Set(clear.map((c) => c.order.id)) : new Set())} />
-            Select all {clear.length} with clear checks
-          </label>
+      {items.length ? (
+        <div className="mb-4 flex flex-wrap items-center gap-2.5">
+          <SearchBox value={q} onChange={setQ} placeholder="Search orders" className="sm:w-52" />
+          <Segmented value={show} onChange={setShow} options={[
+            { value: "all", label: "All", count: items.length }, { value: "late", label: "Over 2 h", count: late },
+            { value: "clear", label: "Clear", count: clear.length }, { value: "review", label: "Needs a look", count: items.length - clear.length },
+          ]} />
+          {products.length > 1 ? (
+            <NativeSelect aria-label="Product" value={sku} onChange={(e) => setSku(e.target.value)} className="w-[165px] truncate">
+              <option value="">All products</option>
+              {products.map(([k, name]) => <option key={k} value={k}>{name}</option>)}
+            </NativeSelect>
+          ) : null}
+          <NativeSelect aria-label="Placed by" value={from} onChange={(e) => setFrom(e.target.value)} className="w-[140px]">
+            <option value="">All sources</option><option value="PORTAL">Portal</option><option value="OFFICER">Sales officers</option>
+          </NativeSelect>
+          <NativeSelect aria-label="Pickup or delivery" value={how} onChange={(e) => setHow(e.target.value)} className="w-[170px]">
+            <option value="">Pickup & delivery</option><option value="PICKUP">Pickup</option><option value="DELIVERY">Delivery</option>
+          </NativeSelect>
+          {filtered ? <Button size="sm" variant="ghost" onClick={reset}><X />Clear</Button> : null}
+          {clearShown.length > 1 ? (
+            <label className="ml-auto inline-flex cursor-pointer items-center gap-2 text-[13px] font-medium text-fg">
+              <input type="checkbox" className="size-4 accent-[var(--accent)]" checked={clearShown.every((c) => selected.has(c.order.id))}
+                onChange={(e) => setSelected(e.target.checked ? new Set(clearShown.map((c) => c.order.id)) : new Set())} />
+              Select all clear ({clearShown.length})
+            </label>
+          ) : null}
         </div>
       ) : null}
 
       {queue.isLoading ? <div className="grid gap-3"><Skeleton className="h-44" /><Skeleton className="h-44" /></div> : !items.length ? (
         <Card><EmptyState icon={<ClipboardCheck />} title="Nothing waiting" /></Card>
+      ) : !shown.length ? (
+        <Card><EmptyState icon={<ClipboardCheck />} title="No order matches" action={<Button onClick={reset}>Clear filters</Button>} /></Card>
       ) : (
         <div className="grid gap-3">
           {shown.map((i) => (
@@ -127,12 +160,11 @@ const LEVEL: Record<StockLine["level"], { label: string; tone: "good" | "warn" |
   OUT: { label: "None free", tone: "bad", bar: "bg-bad" },
 };
 
-/** Stock beside the queue: what is in the store, what paid orders have set aside, what is free, and what unpaid orders want. */
+/** Stock beside the queue: what is free, what paid orders have set aside, and what unpaid orders want (they take nothing). */
 function StockNow({ lines, all }: { lines: StockLine[]; all: boolean }) {
   return (
     <Card className="mb-6">
-      <CardHeader title={<span className="inline-flex items-center gap-2"><Warehouse className="size-4 text-accent" />Cement in the store</span>}
-        description="An order's cement is set aside only once it is paid. Orders waiting for approval or payment take nothing, so whoever pays first gets it. You can still approve an order that needs more than is free: the plant makes the extra."
+      <CardHeader title={<span className="inline-flex items-center gap-2"><Warehouse className="size-4 text-accent" />Stock</span>}
         actions={all ? <Button size="sm" variant="ghost" asChild><Link href="/sales/stock">All stock<ArrowRight /></Link></Button> : undefined} />
       <div className="grid gap-px overflow-hidden rounded-b-xl border-t border-border bg-border sm:grid-cols-2 xl:grid-cols-3">
         {lines.map((l) => <StockTile key={l.sku} line={l} />)}
@@ -157,18 +189,18 @@ function StockTile({ line: l }: { line: StockLine }) {
       </div>
       <div>
         <p className="text-[24px] font-semibold leading-none tabular text-ink">{amount(Math.max(0, free))}<span className="ml-1.5 text-[13px] font-medium text-muted">free</span></p>
-        {free < 0 ? <p className="mt-1 text-[12.5px] text-bad">Paid orders need {amount(-free)} more than the store has</p> : null}
+        {free < 0 ? <p className="mt-1 text-[12.5px] text-bad">Paid orders need {amount(-free)} more</p> : null}
       </div>
-      <div className="flex h-2 gap-0.5" role="img" aria-label={`${amount(inStore)} in the store: ${amount(Math.min(promised, inStore))} set aside for paid orders, ${amount(Math.max(0, free))} free`}>
+      <div className="flex h-2 gap-0.5" role="img" aria-label={`${amount(inStore)} in store: ${amount(Math.min(promised, inStore))} for paid orders, ${amount(Math.max(0, free))} free`}>
         {inStore === 0 ? <span className="h-full flex-1 rounded-full bg-surface-3" /> : <>
           {promisedShare > 0 ? <span className="h-full rounded-full bg-muted/35" style={{ width: `${promisedShare * 100}%` }} /> : null}
           {promisedShare < 1 ? <span className={cn("h-full flex-1 rounded-full", lv.bar)} /> : null}
         </>}
       </div>
       <dl className="grid grid-cols-3 gap-3 text-[12px]">
-        <div className="flex flex-col justify-between gap-0.5"><dt className="leading-snug text-faint">Total in the store</dt><dd className="font-medium tabular text-fg">{amount(toNumber(l.inStore))}</dd></div>
-        <div className="flex flex-col justify-between gap-0.5"><dt className="leading-snug text-faint">Set aside for paid orders</dt><dd className="font-medium tabular text-fg">{amount(promised)}</dd></div>
-        <div className="flex flex-col justify-between gap-0.5"><dt className="leading-snug text-faint" title="Waiting for approval or payment. Not taken off the free stock.">Wanted by unpaid orders</dt><dd className="font-medium tabular text-muted">{amount(waiting)}</dd></div>
+        <div className="grid gap-0.5"><dt className="text-faint">In store</dt><dd className="font-medium tabular text-fg">{amount(toNumber(l.inStore))}</dd></div>
+        <div className="grid gap-0.5"><dt className="text-faint">Paid orders</dt><dd className="font-medium tabular text-fg">{amount(promised)}</dd></div>
+        <div className="grid gap-0.5"><dt className="text-faint" title="Waiting for approval or payment: takes nothing">Not paid yet</dt><dd className="font-medium tabular text-muted">{amount(waiting)}</dd></div>
       </dl>
     </div>
   );
@@ -195,8 +227,8 @@ function QueueCard({ item: i, focused, selected, onSelect, onApprove, onReturn, 
             {i.amendment ? <Badge tone="warn" dot={false}>Changed after approval</Badge> : null}
           </div>
           <Link href={`/sales/distributors/${o.customerId}`} className="mt-1 block truncate text-[16px] font-semibold text-ink hover:text-accent">{o.customerName}</Link>
-          <Link href={`/sales/intelligence?customer=${o.customerId}`} className="mt-2 inline-block text-xs font-semibold text-accent-ink hover:underline">Relationship & service history →</Link>
-          <p className="text-[12.5px] text-muted">{o.customerCode} · {o.accountType === "ACCOUNT" ? "credit account" : o.accountType.toLowerCase()}{o.officerName ? ` · ${o.officerName}` : ""}</p>
+          <p className="text-[12.5px] text-muted">{o.customerCode} · {o.accountType === "ACCOUNT" ? "credit account" : o.accountType.toLowerCase()}{o.officerName ? ` · ${o.officerName}` : ""}
+            {" · "}<Link href={`/sales/intelligence?customer=${o.customerId}`} className="font-medium text-accent-ink hover:underline">History</Link></p>
           <ul className="mt-3 grid gap-1 text-[13px]">
             {i.lines.filter((l) => l.kind === "PRODUCT").map((l) => <li key={l.sku} className="flex justify-between gap-3"><span className="truncate text-fg">{l.description}</span><span className="shrink-0 tabular text-muted">{qty(l.quantity, l.uom)}</span></li>)}
           </ul>
@@ -245,14 +277,14 @@ function QuickApprove({ item, onClose }: { item: QueueItem | null; onClose: () =
         <div className="grid gap-4">
           {repriced ? <p className="rounded-lg bg-warn-soft px-3 py-2 text-[13px] text-warn">{repriced}</p> : null}
           {item.amendment ? <ChangesSinceApproval amendment={item.amendment} compact title="What changed since you approved it"
-            note="Approving issues new loading slips for the order as it is now. Not happy with the changes? Return it to the distributor or reject it." /> : null}
+            note="Approving issues new loading slips." /> : null}
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label={o.collection === "DELIVERY" ? "Delivery day" : "Pickup day"} hint={day !== o.requestedDate ? `They asked for ${shortDay(o.requestedDate)}` : "As asked"}>
               <Input type="date" value={day} min={today()} onChange={(e) => setDay(e.target.value)} />
             </Field>
             {bagged ? (
-              <Field label="Loading point" hint="Left empty: the quietest point that day">
-                <NativeSelect value={point} onChange={(e) => setPoint(e.target.value)}><option value="">Quietest</option>{[1, 2, 3, 4].map((p) => <option key={p} value={p}>Point {p}</option>)}</NativeSelect>
+              <Field label="Loading point">
+                <NativeSelect value={point} onChange={(e) => setPoint(e.target.value)}><option value="">Quietest point</option>{[1, 2, 3, 4].map((p) => <option key={p} value={p}>Point {p}</option>)}</NativeSelect>
               </Field>
             ) : null}
           </div>

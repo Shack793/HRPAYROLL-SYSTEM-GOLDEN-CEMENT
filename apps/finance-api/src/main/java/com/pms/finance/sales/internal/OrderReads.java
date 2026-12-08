@@ -297,16 +297,15 @@ public class OrderReads {
         Position p = credit.position(o.customerId());
         BigDecimal need = o.total();
         if (!p.active()) {
-            out.add(new Check("account", "stop", "The account is not active."));
+            out.add(new Check("account", "stop", "Account not active."));
         }
         if (p.onHold()) {
-            out.add(new Check("hold", "stop", "Finance has put this account on credit hold."));
+            out.add(new Check("hold", "stop", "Finance put this account on credit hold."));
         }
         if ("CREDIT".equals(o.paymentMethod())) {
             if ("CREDIT_HOLD".equals(o.status()) || p.available().compareTo(need) < 0) {
                 BigDecimal shortBy = need.subtract(p.available()).max(BigDecimal.ZERO);
-                out.add(new Check("cover", "warn", "Over the credit limit by GHS " + SalesNotices.money(shortBy)
-                        + " (GHS " + SalesNotices.money(p.available().max(BigDecimal.ZERO)) + " available). It will wait for payment or a credit override."));
+                out.add(new Check("cover", "warn", "GHS " + SalesNotices.money(shortBy) + " over the credit limit. Waits for payment or an override."));
             } else {
                 out.add(new Check("cover", "ok", "Within credit: GHS " + SalesNotices.money(p.available()) + " available."));
             }
@@ -320,24 +319,21 @@ public class OrderReads {
                     FROM sales.payment_notices n LEFT JOIN receivables.receipts r ON r.id = n.receipt_id WHERE n.order_id = :o
                     """).param("o", o.id()).query().singleRow();
             BigDecimal verified = (BigDecimal) paid.get("verified"), waiting = (BigDecimal) paid.get("waiting");
-            String cashier = verified.signum() > 0 ? "Cashier verified GHS " + SalesNotices.money(verified) + " for this order. " : "";
+            String cashier = verified.signum() > 0 ? "GHS " + SalesNotices.money(verified) + " verified. " : "";
             if (available.compareTo(need) < 0 && "SUBMITTED".equals(o.status()) && verified.signum() == 0 && waiting.signum() == 0) {
                 // Approval comes first: the money is asked for afterwards, so an unpaid order is expected here.
-                out.add(new Check("cover", "ok", "Paid after approval: approving sends " + o.customerName() + " the invoice for GHS "
-                        + SalesNotices.money(need) + ". GHS " + SalesNotices.money(need.subtract(available).max(BigDecimal.ZERO)) + " remains to pay" + (available.signum() > 0 ? " (GHS "
-                        + SalesNotices.money(available) + " already on account)" : "") + ". It is confirmed once the cashier verifies the money."));
+                out.add(new Check("cover", "ok", "Paid after approval: GHS " + SalesNotices.money(need.subtract(available).max(BigDecimal.ZERO)) + " to pay"
+                        + (available.signum() > 0 ? " (GHS " + SalesNotices.money(available) + " on account)." : ".")));
             } else if (available.compareTo(need) < 0) {
-                out.add(new Check("cover", "warn", cashier + "Needs GHS " + SalesNotices.money(need.subtract(available).max(BigDecimal.ZERO))
-                        + " more paid in before loading (GHS " + SalesNotices.money(available.max(BigDecimal.ZERO)) + " on account)."
-                        + (waiting.signum() > 0 ? " GHS " + SalesNotices.money(waiting) + " reported, waiting for the cashier." : "")));
+                out.add(new Check("cover", "warn", cashier + "GHS " + SalesNotices.money(need.subtract(available).max(BigDecimal.ZERO)) + " still to pay before loading."
+                        + (waiting.signum() > 0 ? " GHS " + SalesNotices.money(waiting) + " with the cashier." : "")));
             } else {
-                out.add(new Check("cover", "ok", verified.signum() > 0 ? cashier + "Paid in full."
-                        : "Paid in: GHS " + SalesNotices.money(available) + " on account covers it."));
+                out.add(new Check("cover", "ok", verified.signum() > 0 ? "Paid in full." : "Covered by GHS " + SalesNotices.money(available) + " on account."));
             }
         }
         if (p.overdue().signum() > 0) {
             out.add(new Check("overdue", p.oldestOverdueDays() > 30 ? "stop" : "warn", "GHS " + SalesNotices.money(p.overdue())
-                    + " overdue, the oldest " + p.oldestOverdueDays() + (p.oldestOverdueDays() == 1 ? " day." : " days.")));
+                    + " overdue (oldest " + p.oldestOverdueDays() + (p.oldestOverdueDays() == 1 ? " day)." : " days).")));
         }
         Map<String, Object> history = jdbc.sql("""
                 SELECT count(*) AS n, coalesce(avg(tonnes), 0) AS avg_t FROM sales.orders
@@ -346,28 +342,28 @@ public class OrderReads {
         long n = ((Number) history.get("n")).longValue();
         BigDecimal avg = new BigDecimal(history.get("avg_t").toString()).setScale(1, RoundingMode.HALF_UP);
         if (n == 0) {
-            out.add(new Check("size", "warn", "First order from this distributor in six months."));
+            out.add(new Check("size", "warn", "First order in six months."));
         } else if (avg.signum() > 0 && o.tonnes().compareTo(avg.multiply(new BigDecimal("2"))) > 0) {
-            out.add(new Check("size", "warn", "About " + o.tonnes().divide(avg, 1, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
-                    + "× their usual order (usually " + Amounts.quantityText(avg) + " t)."));
+            out.add(new Check("size", "warn", o.tonnes().divide(avg, 1, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
+                    + "× their usual " + Amounts.quantityText(avg) + " t."));
         } else {
-            out.add(new Check("size", "ok", "In line with their usual order (" + Amounts.quantityText(avg) + " t on average)."));
+            out.add(new Check("size", "ok", "Usual size (" + Amounts.quantityText(avg) + " t average)."));
         }
         LocalDate day = o.scheduledDate() != null ? o.scheduledDate() : o.requestedDate();
         if (day.isBefore(clock.today())) {
-            out.add(new Check("date", "stop", "The requested date (" + DAY.format(day) + ") has passed: choose a new one when approving."));
+            out.add(new Check("date", "stop", DAY.format(day) + " has passed. Pick a new date."));
         } else {
             int capacity = capacity();
             int booked = trucksOn(day, o.id());
-            String text = booked + " of " + capacity + " truck slots booked on " + DAY.format(day) + "; this order adds " + o.trucks() + ".";
+            String text = DAY.format(day) + ": " + booked + " of " + capacity + " truck slots booked, this adds " + o.trucks() + ".";
             out.add(new Check("capacity", booked + o.trucks() > capacity ? "warn" : "ok",
-                    booked + o.trucks() > capacity ? "That day is full: " + text + " Pick another date." : text));
+                    booked + o.trucks() > capacity ? DAY.format(day) + " is full (" + booked + " of " + capacity + " slots). Pick another date." : text));
         }
         if (o.priceValidUntil() != null) {
             if (o.priceValidUntil().isBefore(clock.today())) {
-                out.add(new Check("price", "warn", "Prices were held until " + DAY.format(o.priceValidUntil()) + ". Approving reprices it at today's list."));
+                out.add(new Check("price", "warn", "Held until " + DAY.format(o.priceValidUntil()) + ". Approving uses today's prices."));
             } else {
-                out.add(new Check("price", "ok", "Prices held until " + DAY.format(o.priceValidUntil()) + "."));
+                out.add(new Check("price", "ok", "Held until " + DAY.format(o.priceValidUntil()) + "."));
             }
         }
         out.addAll(stock.checks(o, orders.lines(o.id())));

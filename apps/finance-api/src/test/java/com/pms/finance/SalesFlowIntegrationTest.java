@@ -851,7 +851,7 @@ class SalesFlowIntegrationTest {
         var paidFirst=as(portal,()->orders.create(withPayment(order(c,600,true),"BANK_TRANSFER")));
         assertRule(()->tellPaid(portal,paidFirst,paidFirst.total().toPlainString(),"FIRST-"+Ids.newToken()),"NOT_APPROVED_YET");
         assertThat(cover(paidFirst.id()).level()).isEqualTo("ok");
-        assertThat(cover(paidFirst.id()).text()).startsWith("Paid after approval: approving sends "+c.name()+" the invoice for GHS ");
+        assertThat(cover(paidFirst.id()).text()).startsWith("Paid after approval: GHS ");
         assertThat(as(MANAGER,()->orders.approve(paidFirst.id(),null)).order().status()).isEqualTo("CREDIT_HOLD");
         verifyPaid(tellPaid(portal,paidFirst,paidFirst.total().toPlainString(),"FIRST-"+Ids.newToken()),paidFirst.total().toPlainString());
         assertThat(orders.get(paidFirst.id()).status()).isEqualTo("CONFIRMED");

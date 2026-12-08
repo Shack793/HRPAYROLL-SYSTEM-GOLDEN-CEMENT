@@ -25,12 +25,7 @@ export function PlantOrders({ paid, unpaid, show, onShow }: {
   return (
     <section id="stock-orders" className="portal-panel scroll-mt-24" aria-label="Orders against the stock">
       <div className="portal-section-head">
-        <div>
-          <p className="portal-eyebrow">Orders against the stock</p>
-          <h2>{show === "paid" ? "Set aside for paid orders" : "Ordered, not paid yet"}</h2>
-          <p>{show === "paid" ? "These orders are paid (or approved on credit), so their cement is kept for them until it loads. The next to load is first."
-            : "These orders take nothing from the stock until they are paid. Whoever pays first gets the cement."}</p>
-        </div>
+        <h2>Orders</h2>
         <Segmented value={show} onChange={onShow}
           options={[{ value: "paid", label: "Paid", count: paid.length }, { value: "unpaid", label: "Not paid yet", count: unpaid.length }]} />
       </div>
@@ -38,7 +33,7 @@ export function PlantOrders({ paid, unpaid, show, onShow }: {
         <ul className="grid gap-3">
           {visible.map((o) => <OrderRow key={o.id} o={o} paid={show === "paid"} />)}
         </ul>
-      ) : <p className="rounded-2xl bg-surface-2 px-4 py-6 text-center text-[13px] text-muted">{show === "paid" ? "No paid order is waiting to load." : "Every open order is paid."}</p>}
+      ) : <p className="rounded-2xl bg-surface-2 px-4 py-6 text-center text-[13px] text-muted">{show === "paid" ? "No paid order to load." : "Every open order is paid."}</p>}
       {list.length > SHOWN ? (
         <div className="mt-3 flex justify-center">
           <Button size="sm" variant="ghost" onClick={() => setAll((a) => !a)}>{all ? "Show fewer" : `Show all ${list.length}`}</Button>

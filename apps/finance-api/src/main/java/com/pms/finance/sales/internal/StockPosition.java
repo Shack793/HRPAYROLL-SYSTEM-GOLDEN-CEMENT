@@ -128,17 +128,12 @@ public class StockPosition {
         need.forEach((sku, qty) -> {
             Line s = stock.get(sku);
             String who = several ? names.get(sku) + ": " : "";
-            String store = " The store has " + amount(s.inStore(), s.uom()) + ", of which " + amount(s.promised(), s.uom())
-                    + " are set aside for paid orders.";
-            String others = s.waiting().signum() > 0 ? " Orders not paid yet want " + amount(s.waiting(), s.uom())
-                    + ": cement is set aside only when an order is paid, so the first to pay gets it." : "";
             if (qty.compareTo(s.free()) <= 0) {
-                out.add(new Check("stock-" + sku, "ok", who + "Enough stock. This order needs " + amount(qty, s.uom()) + " and "
-                        + amount(s.free(), s.uom()) + " are free." + store + others));
+                out.add(new Check("stock-" + sku, "ok", who + "Enough: needs " + amount(qty, s.uom()) + ", " + amount(s.free(), s.uom()) + " free."));
             } else {
-                String free = s.free().signum() > 0 ? "only " + amount(s.free(), s.uom()) + " are free." : "no stock is free.";
-                out.add(new Check("stock-" + sku, "warn", who + "Not enough stock. This order needs " + amount(qty, s.uom()) + " but " + free + store
-                        + " The plant must make " + amount(qty.subtract(s.free().max(BigDecimal.ZERO)), s.uom()) + " more before this order can load."));
+                String free = s.free().signum() > 0 ? "only " + amount(s.free(), s.uom()) + " free" : "none free";
+                out.add(new Check("stock-" + sku, "warn", who + "Short: needs " + amount(qty, s.uom()) + ", " + free + ". The plant must make "
+                        + amount(qty.subtract(s.free().max(BigDecimal.ZERO)), s.uom()) + " more."));
             }
         });
         return out;

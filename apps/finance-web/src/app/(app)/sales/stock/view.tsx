@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, EmptyState, PageHeader, relative, Segmented, Skeleton, StatCard, StatGrid, toNumber } from "@pms/ui";
+import { Button, EmptyState, PageHeader, Segmented, Skeleton, StatCard, StatGrid, toNumber } from "@pms/ui";
 import { ArrowRight, PackageOpen, TriangleAlert, Warehouse } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
@@ -12,7 +12,8 @@ import { SearchBox } from "@/components/toolbar";
 import { useApi } from "@/lib/api";
 import { type CompanyProduct, type CompanyStockOverview, tonnes } from "@/lib/company-stock";
 
-const KEY = SILO_KEY.filter((k) => k.key === "free" || k.key === "aside");
+const LABEL: Record<string, string> = { free: "Free", aside: "Paid orders" };
+const KEY = SILO_KEY.filter((k) => k.key in LABEL).map((k) => ({ ...k, label: LABEL[k.key]! }));
 
 /**
  * All of Golden Cement's finished cement, for the sales manager: what is in the plant's store, what paid orders have set
@@ -44,7 +45,6 @@ export default function SalesStock() {
   return (
     <div className="portal-lounge">
       <PageHeader eyebrow="Sales" title="Stock"
-        description="All the finished cement in the plant's store. An order's cement is set aside only once it is paid, so whoever pays first gets it. Distributors buy from what's free."
         actions={<Button asChild><Link href="/sales/plan"><Warehouse />Loading plan</Link></Button>} />
 
       {!d ? (
@@ -54,13 +54,13 @@ export default function SalesStock() {
         <>
           <StatGrid cols={5}>
             <StatCard label="In the store" {...t(d.totals.tonnes)}
-              sub={`Made ${tonnes(d.totals.madeToday)} · loaded ${tonnes(d.totals.leftToday)} today${d.lastMove ? ` · moved ${relative(d.lastMove)}` : ""}`} />
-            <StatCard label="Free to sell" {...t(d.totals.free)} tone="good" sub="Distributors can buy this now" />
-            <StatCard label="Set aside for paid orders" {...t(d.totals.setAside)} onClick={() => toOrders(true)} active={orders === "paid" && !!d.paid.length}
-              sub={d.paid.length ? `${d.paid.length} paid order${d.paid.length === 1 ? "" : "s"} still to load` : "No paid order waiting to load"} />
-            <StatCard label="Ordered, not paid" {...t(d.totals.unpaid)} tone={d.unpaid.length ? "warn" : undefined} onClick={() => toOrders(false)} active={orders === "unpaid"}
-              sub={d.unpaid.length ? `${d.unpaid.length} order${d.unpaid.length === 1 ? "" : "s"} · nothing set aside yet` : "Every open order is paid"} />
-            <StatCard label="Worth at distributor prices" value={Math.round(toNumber(d.totals.value))} prefix="GH₵ " decimals={0} className="col-span-full sm:col-span-1" sub="What's in the store, before VAT" />
+              sub={`Made ${tonnes(d.totals.madeToday)} · loaded ${tonnes(d.totals.leftToday)} today`} />
+            <StatCard label="Free to sell" {...t(d.totals.free)} tone="good" />
+            <StatCard label="For paid orders" {...t(d.totals.setAside)} onClick={() => toOrders(true)} active={orders === "paid" && !!d.paid.length}
+              sub={`${d.paid.length} order${d.paid.length === 1 ? "" : "s"} to load`} />
+            <StatCard label="Not paid yet" {...t(d.totals.unpaid)} tone={d.unpaid.length ? "warn" : undefined} onClick={() => toOrders(false)} active={orders === "unpaid"}
+              sub={`${d.unpaid.length} order${d.unpaid.length === 1 ? "" : "s"}`} />
+            <StatCard label="Worth" value={Math.round(toNumber(d.totals.value))} prefix="GH₵ " decimals={0} className="col-span-full sm:col-span-1" sub="Distributor prices, before VAT" />
           </StatGrid>
 
           {low.length ? <LowStrip low={low} /> : null}
@@ -75,7 +75,7 @@ export default function SalesStock() {
               </div>
               <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] text-muted" aria-label="Key">
                 {KEY.map((k) => <li key={k.key} className="flex items-center gap-1.5"><span className={`size-2.5 rounded-[3px] ${k.className}`} aria-hidden />{k.label}</li>)}
-                <li className="flex items-center gap-1.5"><span className="stock-swatch-unpaid size-2.5 rounded-[3px]" aria-hidden />Ordered, not paid (takes nothing)</li>
+                <li className="flex items-center gap-1.5"><span className="stock-swatch-unpaid size-2.5 rounded-[3px]" aria-hidden />Not paid yet</li>
                 <li className="flex items-center gap-1.5"><span className="h-0 w-3.5 border-t-[1.5px] border-dashed border-warn" aria-hidden />Warning level</li>
               </ul>
             </div>
@@ -106,9 +106,7 @@ function LowStrip({ low }: { low: CompanyProduct[] }) {
       <span className="stock-low-icon" aria-hidden><TriangleAlert /></span>
       <div className="min-w-0 flex-1">
         <p className="text-[13.5px] font-semibold text-ink">{low.length === 1 ? `${low[0]!.name} is running low` : `${low.length} products are running low`}</p>
-        <p className="text-[12.5px] text-muted">{short.length
-          ? `Paid orders need more ${short.map((p) => p.name.replace(/^Cement\s+/i, "")).join(" and ")} than the store has: the plant must make it before they can all load.`
-          : "Distributors can still buy what's free, and paid orders keep their cement. Tell production before it runs out."}</p>
+        {short.length ? <p className="text-[12.5px] text-muted">Paid orders need more than the store has.</p> : null}
       </div>
       <Button size="sm" asChild><Link href="/sales/plan"><Warehouse />Loading plan<ArrowRight /></Link></Button>
     </section>
