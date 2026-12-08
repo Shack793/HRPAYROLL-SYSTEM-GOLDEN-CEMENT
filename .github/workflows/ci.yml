@@ -37,7 +37,7 @@ jobs:
         run: ./mvnw -B -ntp verify
         env:
           FINANCE_TEST_DB_URL: jdbc:postgresql://127.0.0.1:55432/finance_test
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: module-docs, path: apps/finance-api/target/spring-modulith-docs, if-no-files-found: ignore }
 
