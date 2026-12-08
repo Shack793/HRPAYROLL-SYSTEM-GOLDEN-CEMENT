@@ -43,7 +43,7 @@ function EarlierOrders() {
   return (
     <>
       <PageHeader title={retailer ? "Earlier orders" : "Orders"}
-        description={retailer ? "Everything you've ordered through your distributor, and where each one is." : undefined}
+       
         actions={canOrder ? <Button variant="primary" asChild><Link href="/portal/order"><PackagePlus />{retailer ? "Order cement" : "Place an order"}</Link></Button> : null} />
       <div className="mb-4 flex flex-wrap items-center gap-2.5">
         <SearchBox value={q} onChange={(v) => { setQ(v || null); setPage(null); }} placeholder="Order number" />

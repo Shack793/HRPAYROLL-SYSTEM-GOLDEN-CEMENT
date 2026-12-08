@@ -30,7 +30,7 @@ export function ProformaInvoices() {
             ) },
           ]} />
         </div>
-      ) : <p className="text-sm text-muted">Submit an order to see its pro-forma here. After sales manager approval, download the invoice to pay.</p>}
+      ) : <p className="text-sm text-muted">Pro-formas of your orders show here.</p>}
     </Card>
   );
 }

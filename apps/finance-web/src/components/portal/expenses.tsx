@@ -11,7 +11,7 @@ export function DistributorExpenses() {
   const form = React.useRef<HTMLFormElement>(null);
   const save = useAction((body: Record<string, unknown>) => api("/api/v1/portal/expenses", {body}), {success: "Expense recorded", invalidate: ["/api/v1/portal/expenses"], onSuccess: () => form.current?.reset()});
   const paid = useAction((id: string) => api(`/api/v1/portal/expenses/${id}/paid`, {body: {}}), {success: "Marked paid", invalidate: ["/api/v1/portal/expenses"]});
-  return <Card className="mb-6 p-5"><h2 className="font-semibold">Business utilities and truck expenses</h2><p className="mb-4 text-sm text-muted">Track your own costs in GHS. Recording a cost or marking it paid does not transfer money or change your cement account balance.</p>
+  return <Card className="mb-6 p-5"><h2 className="font-semibold">Business utilities and truck expenses</h2><p className="mb-4 text-sm text-muted">Your own costs, for your records only.</p>
     {canWrite ? <form ref={form} className="mb-5 grid gap-3 sm:grid-cols-3" onSubmit={e => {e.preventDefault(); const d = new FormData(e.currentTarget); save.mutate({category:d.get("category"), description:d.get("description"), amount:d.get("amount"), expenseDate:d.get("expenseDate"), dueDate:d.get("dueDate") || null, reference:d.get("reference"), vehicleReg:d.get("vehicleReg"), paid:d.get("paid") === "on"});}}>
       <Field label="Category"><NativeSelect name="category">{["BILL","TRUCK_FUNDING","FUEL","MAINTENANCE","OTHER"].map(k => <option key={k} value={k}>{k.replaceAll("_", " ")}</option>)}</NativeSelect></Field>
       <Field label="Description"><Input name="description" required maxLength={500}/></Field><Field label="Amount (GHS)"><Input name="amount" type="number" min="0.01" step="0.01" required/></Field>

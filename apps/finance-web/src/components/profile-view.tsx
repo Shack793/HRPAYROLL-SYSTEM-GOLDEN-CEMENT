@@ -93,13 +93,12 @@ export function ProfileView({ signedInAt, sessionEndsAt, accountUrl, portal = fa
           <CardHeader title="Personal details" />
           <dl className="grid gap-x-6 gap-y-4 px-5 pb-5 sm:grid-cols-2">
             <Detail icon={<UserRound />} label="Name" value={me.name} />
-            <Detail icon={<Mail />} label="Email" value={me.email ?? "—"} hint="Used to sign in and for statements and approvals." />
-            <Detail icon={<LockKeyhole />} label="Username" value={me.username} hint="Usernames can't be changed. Ask IT if yours is wrong." />
+            <Detail icon={<Mail />} label="Email" value={me.email ?? "—"} />
+            <Detail icon={<LockKeyhole />} label="Username" value={me.username} />
             {portal ? (
-              <Detail icon={<Building />} label="Distributor account" value={customer.data ? `${customer.data.customer.name} · ${customer.data.customer.code}` : "—"}
-                hint="Linked by the finance office; only they can change it." />
+              <Detail icon={<Building />} label="Distributor account" value={customer.data ? `${customer.data.customer.name} · ${customer.data.customer.code}` : "—"} />
             ) : (
-              <Detail icon={<ShieldCheck />} label="Role" value={roles.map((r) => ROLES[r].label).join(", ") || "—"} hint="Roles are assigned by the finance manager or IT." />
+              <Detail icon={<ShieldCheck />} label="Role" value={roles.map((r) => ROLES[r].label).join(", ") || "—"} />
             )}
           </dl>
           <div className="border-t border-border px-5 py-3.5">
@@ -110,14 +109,14 @@ export function ProfileView({ signedInAt, sessionEndsAt, accountUrl, portal = fa
         <Card>
           <CardHeader title="Sign-in and security" />
           <div className="grid divide-y divide-border">
-            <SecurityRow icon={<KeyRound />} title="Password" text="12 to 64 characters with upper and lower case, a number and a symbol; not your username or email, not a commonly guessed password, and not one of your last 5."
+            <SecurityRow icon={<KeyRound />} title="Password" text="12+ characters: upper and lower case, a number and a symbol."
               action={<Button asChild size="sm"><a href={go("UPDATE_PASSWORD")}>Change password</a></Button>} />
             <SecurityRow icon={<Smartphone />} title={<span className="flex flex-wrap items-center gap-2">Authenticator app{me.mfaRequired && !portal ? <Badge tone="violet" dot={false}>Required by your organisation</Badge> : null}</span>}
-              text={me.mfaRequired && !portal ? "Staff sign in with a password and a six-digit code from an app such as Google or Microsoft Authenticator." : "Six-digit codes from an app such as Google or Microsoft Authenticator. Approvals that ask for a second factor need it."}
+              text={me.mfaRequired && !portal ? "A six-digit code at every sign-in." : "Six-digit codes from Google or Microsoft Authenticator."}
               action={<Button asChild size="sm"><a href={go("CONFIGURE_TOTP")}>Set up</a></Button>} />
-            <SecurityRow icon={<Fingerprint />} title="Security key or passkey" text="A hardware key or this device's passkey: a faster second factor, and a passkey can also replace your password at sign-in."
+            <SecurityRow icon={<Fingerprint />} title="Security key or passkey" text="A faster second factor."
               action={<Button asChild size="sm"><a href={go("webauthn-register")}>Add</a></Button>} />
-            <SecurityRow icon={<MonitorSmartphone />} title="Devices and sign-in methods" text="See where you are signed in, sign out other devices, or remove an authenticator."
+            <SecurityRow icon={<MonitorSmartphone />} title="Devices and sign-in methods" text="Where you are signed in."
               action={<Button asChild size="sm" variant="ghost"><a href={`${accountUrl}/account-security/device-activity`} target="_blank" rel="noopener">Open<ExternalLink /></a></Button>} />
           </div>
         </Card>
@@ -153,7 +152,7 @@ export function ProfileView({ signedInAt, sessionEndsAt, accountUrl, portal = fa
             <div className="grid gap-3 px-5 pb-5 text-[13.5px]">
               <p className="flex justify-between gap-3"><span className="text-muted">Signed in</span><span className="font-medium text-fg">{dateTime(new Date(signedInAt))}</span></p>
               <p className="flex justify-between gap-3"><span className="text-muted">Ends by</span><span className="font-medium text-fg">{time(new Date(sessionEndsAt))}</span></p>
-              <p className="text-[12.5px] text-muted">For security you are signed out after 30 minutes without activity.</p>
+              <p className="text-[12.5px] text-muted">Signed out after 30 idle minutes.</p>
               <Button className="justify-self-start" size="sm" onClick={signOut}><LogOut />Sign out</Button>
             </div>
           </Card>

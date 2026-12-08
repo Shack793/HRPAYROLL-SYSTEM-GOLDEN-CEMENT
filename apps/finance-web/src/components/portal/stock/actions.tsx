@@ -46,8 +46,8 @@ export function CountSheet({ open, onOpenChange, products, first }: {
   return (
     <Sheet open={open} onOpenChange={onOpenChange} width="max-w-xl"
       title={first ? "Count what's in your store" : "Count your stock"}
-      subtitle={first ? "This opens your stock record. From now on, deliveries you confirm add to it and orders you hand over take from it."
-        : "Type what you counted. Anything different from the record is corrected, and the difference is kept in the record."}>
+      subtitle={first ? "Deliveries add to it; handovers take from it."
+        : "Differences are corrected and kept on record."}>
       <div className="grid gap-3">
         {shown.map((p) => {
           const v = counted[p.sku] ?? "";
@@ -197,7 +197,7 @@ export function SettingsSheet({ p, gc, onOpenChange }: { p: StockProduct | null;
   });
 
   return (
-    <Sheet open={!!p} onOpenChange={onOpenChange} width="max-w-lg" title={p?.name ?? ""} subtitle="Your price to retailers, what you keep back for yourself, and when to warn you.">
+    <Sheet open={!!p} onOpenChange={onOpenChange} width="max-w-lg" title={p?.name ?? ""} subtitle="Price, reserve and low-stock alert.">
       {p && preview ? (
         <div className="grid gap-5">
           <div className="flex items-center gap-4 rounded-2xl bg-surface-2 p-4">
@@ -209,7 +209,7 @@ export function SettingsSheet({ p, gc, onOpenChange }: { p: StockProduct | null;
             </div>
           </div>
 
-          <Field label={`Your price ${perUnit(p.uom)}`} hint="What retailers pay you. Leave it empty and they see no price.">
+          <Field label={`Your price ${perUnit(p.uom)}`} hint="Empty: retailers see no price.">
             <div className="relative">
               <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[13px] text-faint">GH₵</span>
               <Input inputMode="decimal" value={price} onChange={(e) => setPrice(clean(e.target.value, "TONNE"))} className="pl-12 text-[15px] font-semibold tabular" placeholder="0.00" />

@@ -17,7 +17,7 @@ export function RetailerActivity() {
   const a = activity.data;
   return <div className="grid gap-5">
     <section className="portal-panel">
-      <div className="portal-section-head"><div><p className="portal-eyebrow">Your business</p><h2>Your store and retailers</h2><p>Retailers buy from your stock. Their orders stay with you.</p></div><Button asChild><Link href="/portal/stock"><Store />Stock</Link></Button></div>
+      <div className="portal-section-head"><div><h2>Your store and retailers</h2></div><Button asChild><Link href="/portal/stock"><Store />Stock</Link></Button></div>
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[
         ["Retailers", `${a.retailers.active} active`],
         ["Ordered this month", `${toNumber(a.month.tonnes).toLocaleString("en-GH")} t · ${number(a.month.orders)} orders`],

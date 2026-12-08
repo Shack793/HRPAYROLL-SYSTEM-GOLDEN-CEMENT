@@ -195,7 +195,7 @@ export function OrderForm({ mode, customerId, edit, from, start = null, accountT
   return (
     <div className={cn("grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]", mode === "portal" && "portal-form portal-enter")}>
       <div className="grid min-w-0 gap-6">
-        {mode === 'portal' ? <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface p-4"><p className="text-xs text-muted" role="status">{recovered ? 'Your unfinished order was restored on this device.' : draftSaved ? 'Draft saved on this device.' : 'Your progress is saved on this device as you order.'}</p>{(recovered || draftSaved) ? <Button size="sm" onClick={() => { setTrucks({}); setChosenVehicles({}); setNotes(''); setRecovered(false); setDraftSaved(false); if (draftKey) try { localStorage.removeItem(draftKey); } catch {} }}>Clear local draft</Button> : null}</div> : null}
+        {mode === 'portal' ? <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface p-4"><p className="text-xs text-muted" role="status">{recovered ? 'Unfinished order restored.' : draftSaved ? 'Draft saved on this device.' : 'Saved on this device as you go.'}</p>{(recovered || draftSaved) ? <Button size="sm" onClick={() => { setTrucks({}); setChosenVehicles({}); setNotes(''); setRecovered(false); setDraftSaved(false); if (draftKey) try { localStorage.removeItem(draftKey); } catch {} }}>Clear local draft</Button> : null}</div> : null}
         {mode === "staff" && !edit ? (
           <Card className="p-5">
             <Field label="Distributor">
@@ -248,7 +248,7 @@ export function OrderForm({ mode, customerId, edit, from, start = null, accountT
           {mode!=='portal'?(
             <div className="mt-5 flex items-start gap-3 border-t border-border pt-5 text-[13px] text-muted">
               <Truck className="mt-0.5 size-4 shrink-0 text-accent"/>
-              <p><span className="font-semibold text-ink">The distributor brings their own trucks.</span> Once the order is confirmed, they add a truck and driver for each load on the portal, and each driver gets their loading slip by text.</p>
+              <p><span className="font-semibold text-ink">The distributor brings their own trucks.</span></p>
             </div>
           ):<div className="mt-5 border-t border-border pt-5">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="flex items-center gap-2 text-sm font-semibold"><Truck className="size-4 text-accent"/>Trucks to load</h3>{mode==='portal'?<Link className="text-xs font-medium text-accent hover:underline" href="/portal/trucks">Manage trucks</Link>:null}</div>
@@ -363,9 +363,9 @@ export function OrderForm({ mode, customerId, edit, from, start = null, accountT
               <div className={cn("rounded-lg px-3 py-2.5 text-[12.5px]", walletFree >= total ? "bg-good-soft text-good" : walletFree > 0 ? "bg-accent-soft text-accent-ink" : "bg-surface-2 text-muted")}>
                 <p className="flex items-center gap-1.5 font-semibold"><Wallet className="size-3.5 shrink-0" />Ready in your wallet: {money(walletFree)}</p>
                 <p className="mt-0.5 opacity-90">{walletFree >= total
-                  ? `It pays all of this order as soon as it's approved. ${money(walletFree - total)} stays ready for your next order.`
-                  : walletFree > 0 ? `It pays ${money(walletFree)} as soon as the order is approved; pay the other ${money(total - walletFree)} by bank or mobile money.`
-                    : "Nothing ready right now: pay by bank or mobile money once the order is approved."}</p>
+                  ? `It pays all of this on approval. ${money(walletFree - total)} stays in the wallet.`
+                  : walletFree > 0 ? `It pays ${money(walletFree)} on approval; pay the other ${money(total - walletFree)} by bank or mobile money.`
+                    : "Empty. Pay by bank or mobile money once approved."}</p>
               </div>
             ) : position && lines.length ? (
               <div className={cn("rounded-lg px-3 py-2.5 text-[12.5px]", short > 0 ? "bg-warn-soft text-warn" : "bg-good-soft text-good")}>
@@ -384,8 +384,8 @@ export function OrderForm({ mode, customerId, edit, from, start = null, accountT
             ) : null}
 
             <p className="flex items-start gap-2 text-[12px] text-faint"><ShieldCheck className="mt-0.5 size-3.5 shrink-0" />
-              {toDistributor ? `${retailer!.distributor} checks it first. Golden Cement sees it once they approve.`
-                : editingAfterApproval ? "Changing an approved order sends it back to the sales manager, and its loading slips are replaced." : "Prices are held for 7 days from when you send the order."}</p>
+              {toDistributor ? `${retailer!.distributor} approves it first.`
+                : editingAfterApproval ? "Changes go back to the sales manager for approval." : "Prices are held for 7 days."}</p>
 
             <div className="grid gap-2">
               {!edit || ["DRAFT", "RETURNED"].includes(edit.order.status) ? (
@@ -405,7 +405,7 @@ export function OrderForm({ mode, customerId, edit, from, start = null, accountT
         </Card>
         {date ? <p className="mt-3 flex items-center justify-center gap-1.5 text-[12px] text-faint"><CalendarDays className="size-3.5" />{shortDay(date)}</p> : null}
       </aside>
-      <Dialog open={review} onOpenChange={setReview} title="Review your order" description={toDistributor ? `Check the details before sending it to ${retailer!.distributor} for approval.` : "Check the details before sending it to the sales manager."}
+      <Dialog open={review} onOpenChange={setReview} title="Review your order" description={toDistributor ? `Sends to ${retailer!.distributor} for approval.` : "Sends to the sales manager for approval."}
         footer={<><Button variant="ghost" onClick={() => setReview(false)}>Keep editing</Button><Button variant="primary" disabled={!ready || quote.isFetching || !!quote.error || !quote.data} loading={save.isPending} onClick={() => save.mutate(!edit || ['DRAFT','RETURNED'].includes(edit.order.status))}><Send />Confirm and send</Button></>}>
         <dl className="grid gap-4 text-sm"><div><dt className="text-muted">Load</dt><dd className="mt-1 text-ink">{quote.data ? `${number(quote.data.tonnes)} t · ${truckCount(quote.data.trucks)}` : 'Calculating…'}</dd></div><div><dt className="text-muted">Day & destination</dt><dd className="mt-1 text-ink">{shortDay(date)} · {collection === 'PICKUP' ? 'Collect at Tsopoli' : sites.data?.find(s => s.id === siteId)?.name}</dd></div><div><dt className="text-muted">Trucks</dt><dd className="mt-1 text-ink">{plannedTrucks.length?plannedTrucks.map(p=>fleet.data?.find(t=>t.id===p.truckId)?.reg_no).join(', '):'Assign later'}{plannedTrucks.length>0&&plannedTrucks.length<loadSlots.length?` · ${loadSlots.length-plannedTrucks.length} to assign later`:''}</dd></div>{retailer ? <div><dt className="text-muted">Paid by</dt><dd className="mt-1 text-ink">{retailer.distributor}</dd></div> : <div><dt className="text-muted">Payment</dt><dd className="mt-1 text-ink">{PAYMENT_LABEL[payment]}</dd></div>}{priced ? <div className="border-t border-border pt-4"><dt className="text-muted">Total including tax</dt><dd className="mt-1 text-2xl font-semibold text-ink">{quote.data ? money(quote.data.total) : '…'}</dd></div> : null}</dl>
       </Dialog>

@@ -118,7 +118,7 @@ function AppSheet({ id, onClose, manager }: { id: string | null; onClose: () => 
       <AppForm open={edit} onClose={() => setEdit(false)} value={a ?? undefined} onSaved={() => setEdit(false)} />
       <DecideDialog id={id} self={a?.source === "SELF"} mode={decide} onClose={() => setDecide(null)} onApproved={(r) => setOpened(r)} />
       <Dialog open={!!opened} onOpenChange={(o) => !o && setOpened(null)} title={`Account ${opened?.code ?? ""} is open`} footer={<Button variant="primary" onClick={() => setOpened(null)}>Done</Button>}>
-        {opened?.sent ? <p className="text-[13.5px]">The owner has been emailed a link to choose a password for the distributor portal. Finance sets a credit limit if one is needed.</p> : (
+        {opened?.sent ? <p className="text-[13.5px]">The owner has been emailed a link to set a password.</p> : (
           <div className="grid gap-3 text-[13.5px]"><p>The invitation email couldn't be sent. Give the owner this temporary password:</p>
             <p className="flex items-center gap-2 rounded-lg bg-surface-3 px-3 py-2 font-mono text-[15px]"><KeyRound className="size-4 text-faint" />{opened?.password}</p></div>
         )}
@@ -138,7 +138,7 @@ function DecideDialog({ id, self, mode, onClose, onApproved }: { id: string | nu
   });
   return (
     <Dialog open={!!mode} onOpenChange={(o) => !o && onClose()} title={mode === "approve" ? "Approve and open the account" : "Decline this application"}
-      description={mode === "approve" ? (self ? "Opens the distributor account on prepaid terms, gives it to the officer you choose, and invites the owner to the portal." : "Opens the distributor account on prepaid or cash terms as applied, gives it to the officer, and invites the owner to the portal.") : self ? "The applicant is emailed your reason and can register again." : "The officer sees your reason and can fix and resend it."}
+      description={mode === "approve" ? (self ? "Opens the account on prepaid terms and invites the owner." : "Opens the account on the terms applied for and invites the owner.") : self ? "The applicant is emailed your reason." : "The officer sees your reason."}
       footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant={mode === "approve" ? "primary" : "danger"} disabled={(mode === "decline" && note.trim().length < 3) || (self && mode === "approve" && !officerId)} loading={go.isPending} onClick={() => go.mutate(undefined)}>{mode === "approve" ? "Approve" : "Decline"}</Button></>}>
       {self && mode === "approve" ? (
         <Field label="Sales officer" hint="Looks after this distributor from now on">

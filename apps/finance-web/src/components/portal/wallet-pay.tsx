@@ -27,8 +27,8 @@ export function PayFromWalletDialog({ payment, onClose }: { payment: WalletPayme
   });
   return (
     <Dialog open={!!payment} onOpenChange={(v) => !v && onClose()} title={p ? `Pay ${p.orderNo} from your wallet` : "Pay from your wallet"}
-      description={left > 0 ? "Your wallet pays part of this order now. Pay the rest by bank or mobile money, then tell us with “I've paid”."
-        : "Your wallet pays all of it. The order is confirmed straight away and its loading slips are issued."}
+      description={left > 0 ? "Your wallet pays part now. Pay the rest, then tap “I've paid”."
+        : "Your wallet pays it all. The order is confirmed at once."}
       footer={<><Button variant="ghost" onClick={onClose}>Back</Button>
         <Button variant="primary" loading={pay.isPending} disabled={!p || pays <= 0} onClick={() => pay.mutate(undefined)}><Wallet />Pay {money(pays)}</Button></>}>
       {p ? (
@@ -40,9 +40,9 @@ export function PayFromWalletDialog({ payment, onClose }: { payment: WalletPayme
             <div className="is-total"><dt>Left to pay</dt><dd>{money(left)}</dd></div>
           </dl>
           <p className="text-[13px] text-muted">
-            {p.onCredit ? "This order moves off your credit account and is paid from your wallet instead. " : ""}
-            {left > 0 ? "What the wallet pays is held for this order now; it loads once the rest is verified."
-              : "Collect it within 48 hours. Anything you don't collect comes back to your wallet for another order."}
+            {p.onCredit ? "Moves off credit to your wallet. " : ""}
+            {left > 0 ? "Held for this order. It loads once the rest is verified."
+              : "Collect within 48 hours or it returns to your wallet."}
           </p>
         </div>
       ) : null}

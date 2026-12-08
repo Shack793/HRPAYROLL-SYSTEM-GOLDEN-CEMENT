@@ -31,7 +31,7 @@ test('with the weighbridge on, sales never sends for loading or marks loaded: we
 
  await page.goto(`/sales/orders/${real.order.id}`,{waitUntil:'domcontentloaded'});
  await expect(page.getByText('Ready to load',{exact:true})).toBeVisible();
- await expect(page.getByText('Loading starts when the first truck is weighed empty',{exact:false})).toBeVisible();
+ await expect(page.getByText('Paid and approved. Trucks come with their loading slips.',{exact:false})).toBeVisible();
  await expect(page.getByRole('button',{name:'Send for loading'})).toHaveCount(0);
  await expect(page.getByRole('button',{name:'Mark as loaded'})).toHaveCount(0);
  await expect(page.getByText('Weighed so far')).toHaveCount(0);

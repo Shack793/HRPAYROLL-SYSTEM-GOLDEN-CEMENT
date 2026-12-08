@@ -154,7 +154,7 @@ export function SlipSearch({
             ) : !res.data ? (
               <p className="flex items-center justify-center gap-2 px-3 py-6 text-[13px] text-muted"><Loader2 className="size-4 animate-spin" />Searching…</p>
             ) : !items.length ? (
-              <p className="px-3 py-6 text-center text-[13px] text-muted">{q ? <>No loading slip matches <span className="font-mono text-fg">{q}</span>.</> : kind === "gate" ? "No trucks expected: no slips are released for loading." : "No trucks released for loading."}</p>
+              <p className="px-3 py-6 text-center text-[13px] text-muted">{q ? <>No loading slip matches <span className="font-mono text-fg">{q}</span>.</> : kind === "gate" ? "No trucks expected." : "No trucks released for loading."}</p>
             ) : groups}
           </div>
           {items.length ? (

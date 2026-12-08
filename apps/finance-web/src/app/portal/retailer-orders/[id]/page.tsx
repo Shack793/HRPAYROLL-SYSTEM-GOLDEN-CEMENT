@@ -84,7 +84,7 @@ export default function RetailerOrderPage() {
         <div className="grid gap-5">
           {owner && (o.status === "WAITING" || o.status === "APPROVED") && d.checks?.length ? (
             <section className="portal-panel grid gap-3" aria-label="Your store">
-              <div className="portal-section-head !mb-0"><div><h2>Your store</h2><p>{short ? "Not enough for this order right now." : "Enough for this order, after the others you've approved."}</p></div>
+              <div className="portal-section-head !mb-0"><div><h2>Your store</h2><p>{short ? "Not enough for this order right now." : "Enough for this order."}</p></div>
                 <Link href="/portal/stock" className="text-xs text-accent-ink">Stock →</Link></div>
               <StoreChecks checks={d.checks} lines={o.lines} />
             </section>
@@ -99,7 +99,7 @@ export default function RetailerOrderPage() {
           {!owner ? (
             <section className="portal-panel grid gap-3" aria-label="Your distributor">
               <h2 className="text-[15px] font-semibold text-ink">{d.distributor.name}</h2>
-              <p className="text-[12.5px] text-muted">You pay them directly. Call them about anything on this order.</p>
+              <p className="text-[12.5px] text-muted">You pay them directly.</p>
               <div className="flex flex-wrap gap-2">
                 {d.distributor.phone ? <Button asChild><a href={`tel:${d.distributor.phone}`}><Phone />{d.distributor.phone}</a></Button> : null}
                 {d.distributor.email ? <Button variant="ghost" asChild><a href={`mailto:${d.distributor.email}`}><Mail />Email</a></Button> : null}

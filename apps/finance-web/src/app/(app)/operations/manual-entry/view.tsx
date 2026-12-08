@@ -280,7 +280,7 @@ export default function ManualEntry() {
       } else {
         const q = [...readQueue(), { body: b, queuedAt: new Date().toISOString() }];
         writeQueue(q); setQueue(q);
-        toast.warning("No connection: kept on this device", { description: "It will be sent, with its own time, as soon as the connection returns." });
+        toast.warning("No connection: kept on this device", { description: "Sent when the connection returns." });
         reset();
       }
     } finally {
@@ -400,12 +400,12 @@ export default function ManualEntry() {
               </>
             ) : completing && !form.supplierId && !form.itemCode ? (
               <p className="rounded-xl border border-accent/30 bg-accent-soft px-3 py-2 text-[13px] text-accent-ink">
-                {open!.supplierName ? `From ${open!.supplierName}${open!.material ? `, ${open!.material}` : ""}, as weighed at the first bridge.` : "The supplier and material are matched on the ticket after it is logged."}
+                {open!.supplierName ? `From ${open!.supplierName}${open!.material ? `, ${open!.material}` : ""}, as weighed at the first bridge.` : "Supplier and material are matched after logging."}
               </p>
             ) : companyPickup ? (
               <p className="rounded-xl border border-accent/30 bg-accent-soft px-3 py-2 text-[13px] text-accent-ink">
-                {lookedUp?.pickup ? `On pickup ${lookedUp.pickup.apptNo}${lookedUp.pickup.supplierName ? ` from ${lookedUp.pickup.supplierName}` : ""}: the supplier and material come from the booking.`
-                  : "A company truck with no pickup booked: the ticket is recorded and matched to its supplier afterwards."}
+                {lookedUp?.pickup ? `On pickup ${lookedUp.pickup.apptNo}${lookedUp.pickup.supplierName ? ` from ${lookedUp.pickup.supplierName}` : ""}.`
+                  : "No pickup booked. Matched to its supplier later."}
               </p>
             ) : (
               <div className="grid gap-4 sm:grid-cols-2">
@@ -483,7 +483,7 @@ export default function ManualEntry() {
               </p>
             ) : null}
             <NetHero net={net} expected={operation === "DISPATCH" && s ? toNumber(s.tonnes) * 1000 : null}
-              waiting={other && !completing && !both ? `Type the ${other === "gross" ? "loaded" : "empty"} weight too, or leave it for the ${BRIDGE[bridgeFor(operation, other)].toLowerCase()}.` : null} />
+              waiting={other && !completing && !both ? `Optional: the ${other === "gross" ? "loaded" : "empty"} weight.` : null} />
           </FormCard>
           {error ? <p role="alert" className="order-3 rounded-xl border border-bad/30 bg-bad-soft px-3 py-2.5 text-[13px] text-bad">{error}</p> : null}
         </form>

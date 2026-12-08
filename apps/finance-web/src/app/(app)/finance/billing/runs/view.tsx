@@ -180,7 +180,7 @@ function RunWizard({ open, onClose }: { open: boolean; onClose: () => void }) {
             <span className="grid size-10 place-items-center rounded-full bg-good-soft text-good"><CircleCheck className="size-5" /></span>
             <div className="flex-1">
               <p className="font-semibold text-ink">{result.runNo}: {result.drafts} drafts created for {money(result.total)}</p>
-              <p className="text-[13px] text-muted">Drafts can still be checked and discarded. Issuing numbers them, posts them to the ledger and sends them for GRA E-VAT signing.</p>
+              <p className="text-[13px] text-muted">Issuing numbers them, posts them and sends them for GRA E-VAT signing.</p>
             </div>
           </div>
           {outcomes ? (

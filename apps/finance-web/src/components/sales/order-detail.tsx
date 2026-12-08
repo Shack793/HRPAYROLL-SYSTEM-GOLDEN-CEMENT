@@ -105,13 +105,13 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
       {q.data.amendment && !["APPROVED", "REJECTED", "CANCELLED"].includes(o.status) ? (
         <ChangesSinceApproval amendment={q.data.amendment}
           title={portal ? "Your changes are waiting for the sales manager" : can.approve ? "Changed after you approved it" : "Changed after approval"}
-          note={portal ? "The order was approved before these changes. The sales manager checks them and approves the order again before it loads."
-            : can.approve ? "Approve it again as it is now, return it to the distributor, or reject it." : "It is back with the sales manager to approve again."} />
+          note={portal ? "The sales manager approves it again before loading."
+            : can.approve ? "Approve again, return or reject." : "Back with the sales manager."} />
       ) : null}
       {!portal ? <Card className="p-5"><Progress status={o.status} /></Card> : null}
 
-      {portal && !retailer && o.paymentMethod !== "CREDIT" && o.status === "SUBMITTED" ? <div className="rounded-xl border border-accent/20 bg-accent/5 p-4"><p className="font-semibold">Waiting for sales manager approval</p><p className="text-sm text-muted">Please don’t pay yet. Once approved, your pro-forma becomes an invoice to pay. The cashier will verify your payment before loading slips are issued.</p></div> : null}
-      {portal && can.payNotice && o.status !== "CREDIT_HOLD" ? <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-accent/20 bg-accent/5 p-4"><div><p className="font-semibold">Your approved order invoice</p><p className="text-sm text-muted">Need to report a payment? Send its transaction reference for cashier verification.</p></div><Button variant="primary" onClick={()=>setDialog("pay")}><HandCoins />I've paid</Button></div> : null}
+      {portal && !retailer && o.paymentMethod !== "CREDIT" && o.status === "SUBMITTED" ? <div className="rounded-xl border border-accent/20 bg-accent/5 p-4"><p className="font-semibold">Waiting for sales manager approval</p><p className="text-sm text-muted">Don’t pay yet. Once approved, you get an invoice to pay.</p></div> : null}
+      {portal && can.payNotice && o.status !== "CREDIT_HOLD" ? <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-accent/20 bg-accent/5 p-4"><div><p className="font-semibold">Your approved order invoice</p><p className="text-sm text-muted">Paid? Send the transaction reference.</p></div><Button variant="primary" onClick={()=>setDialog("pay")}><HandCoins />I've paid</Button></div> : null}
       {portal && can.payFromWallet && walletSummary.data ? <WalletOffer detail={q.data} available={toNumber(walletSummary.data.available)} onPay={setWalletPay} /> : null}
       <Banners detail={q.data} portal={portal} retailer={retailer} onPay={() => setDialog("pay")} onRecheck={() => act.mutate({ path: "recheck", ok: "Checked again" })}
         onReceived={() => setReceivedReview(true)} onOverride={() => setDialog("override")}
@@ -119,7 +119,7 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
 
       {portal ? <OrderJourney status={o.status} events={events} review={o.reviewStatus} /> : null}
       <PickupWindow order={o} slips={slips} portal={portal} retailer={retailer} />
-      {portal && can.confirmReceipt ? <div className="portal-panel mb-6 flex flex-wrap items-center justify-between gap-4"><div><p className="text-lg font-semibold text-ink">Has your delivery arrived?</p><p className="mt-1 text-xs text-muted">Confirm receipt or tell us about missing or damaged bags.</p></div><div className="flex flex-wrap gap-2"><Button variant="primary" loading={act.isPending} onClick={() => setReceivedReview(true)}><PackageCheck />Confirm receipt</Button>{can.claim ? <Button onClick={() => setDialog('claim')}>Report an issue</Button> : null}</div></div> : null}
+      {portal && can.confirmReceipt ? <div className="portal-panel mb-6 flex flex-wrap items-center justify-between gap-4"><div><p className="text-lg font-semibold text-ink">Has your delivery arrived?</p><p className="mt-1 text-xs text-muted">Confirm, or report missing or damaged bags.</p></div><div className="flex flex-wrap gap-2"><Button variant="primary" loading={act.isPending} onClick={() => setReceivedReview(true)}><PackageCheck />Confirm receipt</Button>{can.claim ? <Button onClick={() => setDialog('claim')}>Report an issue</Button> : null}</div></div> : null}
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="grid gap-6">
           <Section title="Products">
@@ -234,7 +234,7 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
         </div>
       </div>
 
-      <Dialog open={receivedReview} onOpenChange={setReceivedReview} title="Confirm your delivery" description="Confirm only when the delivery has arrived. You can report damaged or missing bags separately."
+      <Dialog open={receivedReview} onOpenChange={setReceivedReview} title="Confirm your delivery" description="Only once it has arrived."
         footer={<><Button onClick={() => setReceivedReview(false)}>Back</Button><Button variant="primary" loading={act.isPending} onClick={() => act.mutate({path:'received',ok:'Delivery confirmed'}, {onSuccess:()=>setReceivedReview(false)})}>Confirm received</Button></>}><p className="text-sm text-muted">{o.orderNo} · {o.tonnes} t · {truckCount(o.trucks)}</p></Dialog>
       <ApproveDialog open={dialog === "approve"} onClose={() => setDialog(null)} base={base} detail={q.data} />
       <NoteDialog open={dialog === "return"} onClose={() => setDialog(null)} title="Send back for changes" label="What should change?" action="Send back"
@@ -299,31 +299,31 @@ function Banners({ detail, portal, retailer = false, onPay, onRecheck, onReceive
   }
   if (o.status === "SUBMITTED" && portal) {
     out.push(box("accent", <Send />, "With our sales manager", retailer
-      ? `${o.reviewedName ? `${o.reviewedName} approved it. ` : ""}Golden Cement's sales team confirms it next.${can.edit ? " You can still change it." : ""}`
-      : "We'll tell you by email as soon as it's approved. You can still change it."));
+      ? `${o.reviewedName ? `${o.reviewedName} approved it. ` : ""}Golden Cement confirms it next.`
+      : "We'll email you once it's approved."));
   }
   if (unassigned && can.assignTrucks) {
     out.push(box("accent", <Truck />, `Add ${unassigned === 1 ? "the truck" : `${unassigned} trucks`} and driver${unassigned === 1 ? "" : "s"}`,
-      "Each driver gets their loading slip by text message. The gate checks the truck against the slip.", <Button size="sm" variant="primary" onClick={onTrucks}><Truck />Add trucks</Button>));
+      "Each driver gets their loading slip by text.", <Button size="sm" variant="primary" onClick={onTrucks}><Truck />Add trucks</Button>));
   }
   if (o.status === "CONFIRMED" && !unassigned && can.sendForLoading) {
     out.push(box("accent", <Factory />, "Ready to send for loading",
-      "Every truck is named. Send it for loading and the gate lets these trucks in; the distributor is told.",
+      "Every truck is named.",
       <Button size="sm" variant="primary" onClick={onSend}><Factory />Send for loading</Button>));
   }
   if (unassigned && !portal && ["CONFIRMED", "LOADING"].includes(o.status)) {
     // Distributors run their own trucks: staff only see whether they have named them.
     out.push(box("accent", <Truck />, `Waiting for ${o.customerName}'s ${unassigned === 1 ? "truck" : `${unassigned} trucks`}`,
-      `The distributor adds a truck and driver for ${unassigned === 1 ? "the loading slip" : `each of the ${unassigned} loading slips`} on the portal. Each driver gets their slip by text, and the gate checks the truck against it.`));
+      `They add ${unassigned === 1 ? "a truck and driver" : "trucks and drivers"} on the portal.`));
   }
   if (o.status === "CONFIRMED" && !portal && !unassigned && detail.weighbridgeDispatch) {
     out.push(box("accent", <Factory />, "Ready to load",
-      "Paid and approved. Trucks come to the gate with their loading slips. Loading starts when the first truck is weighed empty, and each truck is dispatched and invoiced when it is weighed full."));
+      "Paid and approved. Trucks come with their loading slips."));
   }
   if (o.status === "CONFIRMED" && portal && !(unassigned && can.assignTrucks)) {
     out.push(box("good", <CheckCheck />, "Confirmed: ready to load", detail.weighbridgeDispatch
-      ? "Send your trucks to the Tsopoli gate with their loading slips. Each truck is weighed empty, loaded, weighed full and then leaves. We text you as each one leaves."
-      : "Your sales officer sends it for loading on the day. We'll tell you when it's on its way."));
+      ? "Send your trucks to the Tsopoli gate with their loading slips. We text you as each leaves."
+      : "We'll tell you when it's on its way."));
   }
   if (o.status === "LOADING" && (detail.weighbridgeDispatch || portal)) {
     // Loading is automatic: each truck is marked loaded, dispatched and billed at its weigh-out.
@@ -337,23 +337,23 @@ function Banners({ detail, portal, retailer = false, onPay, onRecheck, onReceive
       </div>));
   } else if (o.status === "LOADING" && !portal) {
     out.push(box("accent", <PackageCheck />, "Sent for loading",
-      can.markLoaded ? "Mark it loaded once the trucks are loaded. They leave for delivery and are billed, and the distributor is asked to confirm receipt."
+      can.markLoaded ? "Mark it loaded once the trucks are full."
         : "The trucks are being loaded at the plant.",
       can.markLoaded ? <Button size="sm" variant="primary" onClick={onLoaded}><PackageCheck />Mark as loaded</Button> : undefined));
   }
   if (o.status === "DISPATCHED" && !portal) {
-    out.push(box("good", <Truck />, "On the way", "Every truck has left the plant. The distributor confirms receipt when it arrives."));
+    out.push(box("good", <Truck />, "On the way", "Every truck has left the plant."));
   }
   if (held.length && !portal) {
     out.push(box("bad", <MessageSquareWarning />, `${held.length === 1 ? "A truck is" : `${held.length} trucks are`} held at the weighbridge`, held.map((h) => `${h.slipNo}: ${h.holdReason}`).join(" ")));
   }
   if (o.status === "DISPATCHED" && portal) {
-    out.push(box("good", <PackageCheck />, "On its way", "Let us know when the cement arrives, or report short or broken bags.",
+    out.push(box("good", <PackageCheck />, "On its way", "Tell us when it arrives.",
       <>{can.confirmReceipt ? <Button size="sm" variant="primary" loading={busy} onClick={onReceived}><PackageCheck />It arrived</Button> : null}
         {can.claim ? <Button size="sm" onClick={onClaim}><MessageSquareWarning />Report a problem</Button> : null}</>));
   }
   if (o.status === "DELIVERED" && portal && can.claim) {
-    out.push(box("good", <PackageCheck />, "Delivered", "Something wrong with the delivery? Tell us within 14 days.", <Button size="sm" onClick={onClaim}><MessageSquareWarning />Report a problem</Button>));
+    out.push(box("good", <PackageCheck />, "Delivered", "Report a problem within 14 days.", <Button size="sm" onClick={onClaim}><MessageSquareWarning />Report a problem</Button>));
   }
   // Each notice is built in order above; its position is a stable key for this render.
   return out.length ? <div className="grid gap-3">{out.map((n, i) => <React.Fragment key={i}>{n}</React.Fragment>)}</div> : null;
@@ -479,7 +479,7 @@ function LoadedDialog({ open, onClose, detail, onSubmit }: { open: boolean; onCl
   const chosen = selected.filter(id => eligible.includes(id));
   return (
     <Dialog open={open} onOpenChange={(v) => !busy && !v && onClose()} title={`Mark ${detail.order.orderNo} as loaded`}
-      description="Select all trucks that have loaded. Unselected trucks stay available for later pickup."
+      description="Unselected trucks stay for later pickup."
       footer={<><Button variant="ghost" disabled={busy} onClick={onClose}>Back</Button>
         <Button variant="primary" disabled={!chosen.length} loading={busy} onClick={async () => {
           setBusy(true);
@@ -542,7 +542,7 @@ function TrucksDialog({ open, onClose, base, detail, portal }: { open: boolean; 
   };
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()} title="Trucks and drivers" className="max-w-2xl"
-      description="Set each truck’s pickup time and registration. Plates may be amended until gate entry; changed plates receive a new loading QR."
+      description="Plates can change until gate entry; a new plate gets a new QR."
       footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" loading={save.isPending} onClick={() => save.mutate(undefined)}><Truck />Save trucks</Button></>}>
       <div className="grid gap-4">
         {slips.map((s) => {
@@ -634,7 +634,7 @@ function PayDialog({ open, onClose, detail }: { open: boolean; onClose: () => vo
     return uploadEvidence(`/api/v1/portal/orders/${o.id}/payment-notices`, fd, setPaymentProgress);
   }, { success: "Thank you: accounts will confirm it shortly", invalidate: ["/api/v1/portal"], onSuccess: onClose });
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && onClose()} title="Tell us about your payment" description="The cashier verifies your payment and records a receipt. Your order has sales approval. Loading slips follow sufficient verified payment."
+    <Dialog open={open} onOpenChange={(v) => !v && onClose()} title="Tell us about your payment" description="The cashier verifies it. Loading slips follow."
       footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" disabled={!ref.trim() || !files.length || toNumber(amount) <= 0} loading={save.isPending} onClick={() => save.mutate(undefined)}><HandCoins />Send</Button></>}>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Amount paid (GH₵)" hint="Fixed to the outstanding order amount"><Input inputMode="decimal" value={groupDigits(amount)} readOnly aria-readonly="true" /></Field>
@@ -674,8 +674,8 @@ function WalletOffer({ detail, available, onPay }: { detail: Detail; available: 
       <span className="order-wallet-icon" aria-hidden><Wallet /></span>
       <div className="min-w-0 flex-1">
         <p className="font-semibold text-ink">{all ? "Your wallet can pay this order" : `Your wallet can pay ${money(pays)} of it`}</p>
-        <p><b>{money(available)}</b> in your wallet is ready to use.{" "}
-          {all ? (onCredit ? "Paying from it takes this order off your credit and confirms it now." : "Paying from it confirms the order and issues its loading slips now.")
+        <p><b>{money(available)}</b> ready in your wallet.{" "}
+          {all ? (onCredit ? "Paying moves it off credit and confirms it." : "Paying confirms it at once.")
             : `Pay the other ${money(due - pays)} by bank or mobile money.`}</p>
       </div>
       <Button variant="primary" size="sm" onClick={() => onPay({ id: o.id, orderNo: o.orderNo, total: o.total, due, walletPays: pays, onCredit })}><Wallet />Pay {money(pays)} from wallet</Button>

@@ -29,7 +29,7 @@ export default function TrialBalancePage() {
       <Toolbar>
         <SearchBox value={q} onChange={(v) => setQ(v || null)} placeholder="Account code or name" />
         <Segmented value={type} onChange={(v) => setType(v || null)} options={[{ value: "", label: "All" }, ...ORDER.map((t) => ({ value: t, label: TITLE[t] }))]} />
-        {filtered ? <span className="text-[12.5px] text-muted">Showing matching accounts; the totals below are for the whole trial balance.</span> : null}
+        {filtered ? <span className="text-[12.5px] text-muted">Totals cover the whole trial balance.</span> : null}
       </Toolbar>
       {isLoading || !data ? <Skeleton className="h-96" /> : (
         <Card className="overflow-hidden">

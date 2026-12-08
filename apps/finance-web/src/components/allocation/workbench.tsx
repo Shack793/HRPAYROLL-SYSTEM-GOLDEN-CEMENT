@@ -200,16 +200,16 @@ function Bench({ wb }: { wb: WB }) {
           <div className="grid w-full grid-cols-3 gap-3 sm:w-auto sm:gap-5 sm:text-right">
             <Figure label="On account" value={cents(wb.credit)} />
             <Figure label="Held for loading" value={cents(wb.held)} muted={cents(wb.held) === 0}
-              hint="Kept for trucks being loaded against held orders. The desk never spends it." />
+              hint="Kept for trucks being loaded. Never applied here." />
             <Figure label="Free to apply" value={available} tone="violet" />
           </div>
         </div>
 
         {available <= 0 ? (
           <EmptyState icon={<HandCoins />} title={cents(wb.credit) > 0 ? "All of this credit is held for trucks being loaded" : "No credit on account"}
-            description={cents(wb.credit) > 0 ? "It becomes free once those orders are invoiced or released." : "Credit appears here when a payment is more than what is owed."} />
+            description={cents(wb.credit) > 0 ? "Frees up once those orders are invoiced or released." : undefined} />
         ) : !wb.invoices.length ? (
-          <EmptyState icon={<Check />} title="Nothing open to pay" description="The credit stays on account for the next invoice." />
+          <EmptyState icon={<Check />} title="Nothing open to pay" />
         ) : (
           <>
             <div className="flex flex-wrap gap-2 border-b border-border px-5 py-3.5">
@@ -246,7 +246,7 @@ function Bench({ wb }: { wb: WB }) {
               <AllocationMap sources={wb.sources} invoices={shownOnMap} flows={flows} armed={armed} onArm={setArmed} onAssign={assign}
                 more={wb.invoices.length - shownOnMap.length} />
             </div>
-            {short.length ? <p className="border-b border-border px-5 py-2 text-[12.5px] text-bad">A receipt is asked for more than it has left. Lower the amounts or let the oldest receipts pay.</p> : null}
+            {short.length ? <p className="border-b border-border px-5 py-2 text-[12.5px] text-bad">A receipt is short. Lower the amounts.</p> : null}
 
             <div ref={list} tabIndex={0} aria-label="Open invoices. Arrow keys move, Space pays in full, Shift+Space a range, Enter applies."
               className="max-h-[440px] overflow-y-auto outline-none scrollbar-thin focus-visible:ring-2 focus-visible:ring-accent/30">
@@ -302,7 +302,7 @@ function Bench({ wb }: { wb: WB }) {
             <span className="grid size-9 place-items-center rounded-lg bg-violet-soft text-violet"><MoonStar className="size-4" /></span>
             <div>
               <p className="text-[13.5px] font-semibold text-fg">Apply new credit every night</p>
-              <p className="text-[12px] text-muted">At 02:00, free credit pays the oldest invoices (skipping any under a claim). Never money held for loading.</p>
+              <p className="text-[12px] text-muted">02:00 daily, oldest invoices first.</p>
             </div>
           </div>
           <button type="button" role="switch" aria-checked={wb.autoApply} disabled={!mayApply || auto.isPending} onClick={() => auto.mutate(!wb.autoApply)}
@@ -467,7 +467,7 @@ function BeforeAfter({ wb, o, left }: { wb: WB; o: ReturnType<typeof outcome>; l
                   ? <Link key={h.id} href={`/sales/orders/${h.id}`} className={cn(cls, "hover:bg-surface-2")}>{inner}</Link>
                   : <div key={h.id} className={cls}>{inner}</div>;
               })}
-              {prepaid.length ? <p className="text-[11.5px] text-faint">A prepaid order is waiting: this credit could pay it instead of old invoices.</p> : null}
+              {prepaid.length ? <p className="text-[11.5px] text-faint">A prepaid order is waiting on this credit.</p> : null}
             </div>
           ) : null}
         </div>

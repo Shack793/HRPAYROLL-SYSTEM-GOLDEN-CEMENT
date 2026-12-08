@@ -91,7 +91,7 @@ test('unfinished orders recover and submission requires review with a fresh quot
   await expect(page.getByText("You're offline. Your draft stays on this device.")).toBeVisible();
   await page.context().setOffline(false);
   await page.reload();
-  await expect(page.getByText('Your unfinished order was restored on this device.')).toBeVisible();
+  await expect(page.getByText('Unfinished order restored.')).toBeVisible();
   await expect(page.getByRole('textbox',{name:'Notes for the plant (optional)'})).toHaveValue('Recovered browser draft');
   let payload:any=null;
   await page.route('**/api/bff/api/v1/portal/orders',async route=>{

@@ -206,15 +206,15 @@ function MemberSheet({ id, onClose, label, onEdit, onDialog }: {
 
           <Section title="Sign-in and security">
             <div className="grid divide-y divide-border rounded-xl border border-border bg-surface">
-              <Row icon={<KeyRound />} title="Password" text="Set a new temporary password. They choose their own at next sign-in, and current sessions end."
+              <Row icon={<KeyRound />} title="Password" text="Issue a temporary password. Current sessions end."
                 action={<Button size="sm" onClick={() => onDialog("reset", m)}>Reset password</Button>} />
               {secondFactors.map((c) => (
                 <Row key={c.id} icon={c.type === "otp" ? <Smartphone /> : <Fingerprint />} title={CREDENTIAL[c.type] ?? humanize(c.type)}
-                  text={`${c.label ? `${c.label} · ` : ""}added ${c.createdAt ? date(c.createdAt) : "—"}. Remove it if the phone or key is lost.`}
+                  text={`${c.label ? `${c.label} · ` : ""}added ${c.createdAt ? date(c.createdAt) : "—"}.`}
                   action={<Button size="sm" variant="ghost" loading={act.isPending} onClick={() => act.mutate({ path: `/api/v1/staff/${m.id}/credentials/${c.id}`, method: "DELETE", done: `${CREDENTIAL[c.type] ?? "Sign-in method"} removed` })}>Remove</Button>} />
               ))}
               {!secondFactors.length ? (
-                <Row icon={<ShieldOff />} title="No second factor" text="They sign in with a password only. Ask for an authenticator app at their next sign-in."
+                <Row icon={<ShieldOff />} title="No second factor" text="Password only."
                   action={m.requiredActions.includes("CONFIGURE_TOTP") ? <Badge tone="warn">Requested</Badge>
                     : <Button size="sm" loading={act.isPending} onClick={() => act.mutate({ path: `/api/v1/staff/${m.id}/require`, body: { actions: ["CONFIGURE_TOTP"] }, done: `${m.name} will set up an authenticator at next sign-in` })}>Require it</Button>} />
               ) : null}
@@ -241,7 +241,7 @@ function MemberSheet({ id, onClose, label, onEdit, onDialog }: {
                   <Button variant="secondary" loading={act.isPending} onClick={() => act.mutate({ path: `/api/v1/staff/${m.id}/reactivate`, done: `${m.name} is active again` })}><UserCheck />Reactivate</Button>
                 )}
                 <Button variant="danger" onClick={() => onDialog("delete", m)}><Trash2 />Delete</Button>
-                <p className="text-[12px] text-faint sm:col-span-2">Suspending stops sign-in at once and keeps everything for later. Deleting removes the sign-in for good; the audit trail keeps what they did.</p>
+                <p className="text-[12px] text-faint sm:col-span-2">Suspend pauses sign-in. Delete removes it for good; the audit trail stays.</p>
               </div>
             </Section>
           ) : null}
@@ -345,7 +345,7 @@ function MemberForm({ state, onClose, roles, onCreated }: {
   return (
     <Dialog open={!!state} onOpenChange={(o) => !o && onClose()} className="max-w-2xl"
       title={editing ? `Edit ${editing.name}` : customer ? "Add a distributor login" : "Add a staff member"}
-      description={editing ? undefined : customer ? "A sign-in for the distributor portal, tied to one distributor account." : "They receive a temporary password and choose their own at first sign-in."}
+      description={editing ? undefined : customer ? "A portal sign-in for one distributor." : "They change the password at first sign-in."}
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={!valid} loading={save.isPending} onClick={() => save.mutate(undefined)}>{editing ? "Save" : "Create account"}</Button></>}>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="First name"><Input autoFocus value={f.firstName} onChange={set("firstName")} /></Field>
@@ -355,7 +355,7 @@ function MemberForm({ state, onClose, roles, onCreated }: {
           <Input value={f.username} onChange={set("username")} disabled={!!editing} className="font-mono" />
         </Field>
         {customer ? (
-          <Field label="Distributor" className="sm:col-span-2" hint="They will see only this distributor's invoices, payments and statements.">
+          <Field label="Distributor" className="sm:col-span-2" hint="They see only this distributor's account.">
             <CustomerPicker value={linked} onChange={setLinked} />
           </Field>
         ) : (
@@ -375,7 +375,7 @@ function MemberForm({ state, onClose, roles, onCreated }: {
         {!editing ? (
           <label className="flex items-start gap-3 text-[13.5px] sm:col-span-2">
             <input type="checkbox" checked={f.twoFactor} onChange={(e) => setF({ ...f, twoFactor: e.target.checked })} className="mt-0.5 size-4 accent-[var(--accent)]" />
-            <span><span className="font-medium text-fg">Require an authenticator app</span><span className="block text-[12px] text-muted">They set it up at first sign-in. Recommended for everyone who can approve or move money.</span></span>
+            <span><span className="font-medium text-fg">Require an authenticator app</span><span className="block text-[12px] text-muted">Recommended for anyone who approves or moves money.</span></span>
           </label>
         ) : null}
       </div>
@@ -395,7 +395,7 @@ function SuspendDialog({ member, onClose }: { member: Member | null; onClose: ()
   });
   return (
     <Dialog open={!!member} onOpenChange={(o) => !o && onClose()} title={`Suspend ${member?.name ?? ""}?`}
-      description="They can't sign in until reactivated, and their current sessions end now. Nothing is deleted."
+      description="Sign-in stops until reactivated. Nothing is deleted."
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="danger" disabled={reason.trim().length < 3} loading={m.isPending} onClick={() => m.mutate(undefined)}><Ban />Suspend</Button></>}>
       <div className="grid gap-3">
         <div className="flex flex-wrap gap-1.5">
@@ -415,7 +415,7 @@ function DeleteDialog({ member, onClose, onDeleted }: { member: Member | null; o
   });
   return (
     <Dialog open={!!member} onOpenChange={(o) => !o && onClose()} title={`Delete ${member?.name ?? ""}?`}
-      description="The sign-in is removed for good and can't be restored. Their work stays in the books and the audit trail. To keep the option of coming back, suspend instead."
+      description="Removed for good. Their work stays in the books. Suspend instead to keep the option."
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="danger" disabled={confirm.trim().toLowerCase() !== member?.username} loading={m.isPending} onClick={() => m.mutate(undefined)}><Trash2 />Delete for good</Button></>}>
       <Field label={<span>Type <span className="font-mono font-semibold">{member?.username}</span> to confirm</span>}>
         <Input autoFocus value={confirm} onChange={(e) => setConfirm(e.target.value)} className="font-mono" autoComplete="off" />
@@ -432,7 +432,7 @@ function ResetDialog({ member, onClose }: { member: Member | null; onClose: () =
   });
   return (
     <Dialog open={!!member} onOpenChange={(o) => !o && onClose()} title={password ? "New temporary password" : `Reset ${member?.name ?? ""}'s password?`}
-      description={password ? "Shown only once. They choose their own at next sign-in." : "They get a temporary password, choose their own at next sign-in, and are signed out everywhere now."}
+      description={password ? "Shown only once. They choose their own at next sign-in." : "They're signed out everywhere and change it at next sign-in."}
       footer={password ? <Button variant="primary" onClick={onClose}>Done</Button>
         : <><Button onClick={onClose}>Cancel</Button><Button variant="primary" loading={m.isPending} onClick={() => m.mutate(undefined)}><KeyRound />Reset password</Button></>}>
       {password ? (

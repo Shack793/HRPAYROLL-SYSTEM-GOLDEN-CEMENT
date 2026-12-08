@@ -60,8 +60,8 @@ export function MemberSheet({ team, id, onClose }: { team: Team; id: string | nu
               <span className="rp-tile-icon is-violet"><Crown /></span>
               <div className="min-w-0 flex-1">
                 <p className="text-[13.5px] font-semibold text-ink">Owner</p>
-                <p className="text-[12.5px] text-muted">Runs the account with you: money, invoices, payments and retailers.</p>
-                {p.primary_owner && p.user_id !== team.me ? <p className="mt-1.5 text-[12px] text-faint">The main owner can only be changed by Golden Cement's sales team.</p> : null}
+                <p className="text-[12.5px] text-muted">Runs the account with you.</p>
+                {p.primary_owner && p.user_id !== team.me ? <p className="mt-1.5 text-[12px] text-faint">Only Golden Cement's sales team can change the main owner.</p> : null}
               </div>
               {can ? <Button size="sm" onClick={() => ask("demote", [p])}><UserRoundCheck />Make retailer</Button> : null}
             </section>
@@ -145,7 +145,7 @@ function Hero({ team, p, can }: { team: Team; p: Person; can: boolean }) {
           <span className="rp-tile-icon"><Gauge /></span>
           <div className="min-w-0 flex-1">
             {limit && p.monthly_limit != null ? <LimitMeter p={p} />
-              : <><p className="text-[13px] font-semibold text-fg">No monthly limit</p><p className="text-[12px] text-muted">Up to your free stock. You approve each order.</p></>}
+              : <><p className="text-[13px] font-semibold text-fg">No monthly limit</p><p className="text-[12px] text-muted">You approve each order.</p></>}
           </div>
           {can ? <Button size="sm" variant="ghost" className="shrink-0" onClick={() => ask("rules", [p])}>{limit ? "Change" : "Set a limit"}</Button> : null}
         </div>

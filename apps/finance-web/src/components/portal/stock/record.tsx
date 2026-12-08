@@ -53,7 +53,6 @@ export function StockRecord({ products, sku, onSku, open, onOpenChange }: {
       empty={moves.isLoading ? "Loading…" : "Your record starts with your first count."}
       latest={newest ? { text: `${MOVE[newest.kind]?.label ?? newest.kind} ${signed(newest.quantity)}${sku ? "" : ` · ${byId.get(newest.sku)?.name ?? newest.sku}`}`, at: newest.created_at } : null}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <p className="max-w-[560px] text-[12.5px] text-muted">Every bag in and out. Nothing here is ever changed or deleted: a count or a correction puts a mistake right, and shows here too.</p>
         <NativeSelect aria-label="Product" value={sku} onChange={(e) => onSku(e.target.value)} className="w-auto min-w-[200px]">
           <option value="">All products</option>
           {products.filter((p) => p.stocked).map((p) => <option key={p.sku} value={p.sku}>{p.name}</option>)}

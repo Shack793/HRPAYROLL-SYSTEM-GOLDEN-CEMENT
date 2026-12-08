@@ -64,7 +64,6 @@ export default function PortalStock() {
   return (
     <div className="portal-lounge">
       <PageHeader eyebrow="Your business" title="Stock"
-        description="Everything in your store. A retailer's bags are set aside only once they pay, so whoever pays first gets them. Retailers order from what's free, and every bag in and out is kept on record."
         actions={d?.started ? <>
           <Button onClick={() => setAdjust({ sku: null })}><SlidersHorizontal />Record a change<Kbd>R</Kbd></Button>
           <Button variant="primary" onClick={() => setCount(true)}><ClipboardCheck />Count stock<Kbd>C</Kbd></Button>
@@ -83,7 +82,7 @@ export default function PortalStock() {
           <StatGrid cols={5}>
             <StatCard label="In your store" value={toNumber(d.totals.tonnes)} suffix=" t" decimals={toNumber(d.totals.tonnes) % 1 ? 1 : 0}
               sub={`${stocked.length} product${stocked.length === 1 ? "" : "s"}${d.lastCount ? ` · counted ${dayWords(d.lastCount).toLowerCase()}` : ""}`} />
-            <StatCard label="Free to sell" value={toNumber(d.totals.free)} suffix=" t" decimals={toNumber(d.totals.free) % 1 ? 1 : 0} tone="good" sub="Retailers can order this now" />
+            <StatCard label="Free to sell" value={toNumber(d.totals.free)} suffix=" t" decimals={toNumber(d.totals.free) % 1 ? 1 : 0} tone="good" />
             <StatCard label="Set aside for paid orders" value={toNumber(d.totals.setAside)} suffix=" t" decimals={toNumber(d.totals.setAside) % 1 ? 1 : 0}
               tone={d.orders.waiting ? "warn" : undefined} href="/portal/retailer-orders" onNavigate={(h) => router.push(h)}
               sub={`${d.orders.paid} paid · ${d.orders.waiting + Math.max(0, d.orders.approved - d.orders.paid)} not paid yet${toNumber(d.totals.unpaid) ? ` (${toNumber(d.totals.unpaid).toLocaleString("en-GH", { maximumFractionDigits: 1 })} t)` : ""}`} />
@@ -136,7 +135,6 @@ function LowStrip({ low }: { low: StockProduct[] }) {
       <span className="stock-low-icon" aria-hidden><TriangleAlert /></span>
       <div className="min-w-0 flex-1">
         <p className="text-[13.5px] font-semibold text-ink">{low.length === 1 ? `${low[0]!.name} is running low` : `${low.length} products are running low`}</p>
-        <p className="text-[12.5px] text-muted">Retailers can still order what's free. Order from Golden Cement before it runs out.</p>
       </div>
       <div className="flex flex-wrap gap-2">
         {low.slice(0, 3).map((p) => (
@@ -164,7 +162,7 @@ function FirstCount({ onCount, arriving }: { onCount: () => void; arriving: numb
       <div className="grid gap-2 text-center">
         <p className="portal-eyebrow">Start your stock record</p>
         <h2 className="text-[24px] font-semibold tracking-[-0.03em] text-ink">Count what&apos;s in your store today</h2>
-        <p className="mx-auto max-w-xl text-[13.5px] text-muted">Your retailers order from your stock, not from Golden Cement. Count what you have now, and from then on the record keeps itself.</p>
+        <p className="mx-auto max-w-xl text-[13.5px] text-muted">Count what you have now. The record keeps itself after that.</p>
       </div>
       <ol className="stock-flow" aria-label="How your stock works">
         {FLOW.map((f, i) => (

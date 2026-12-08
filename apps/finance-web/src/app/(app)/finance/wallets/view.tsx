@@ -36,7 +36,7 @@ export default function WalletsPage() {
 
   return (
     <>
-      <PageHeader title="Distributor wallets" description="Money distributors have paid in that no invoice has used yet. It pays their next orders; what an approved order is waiting to collect is held for it." />
+      <PageHeader title="Distributor wallets" />
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <StatCard label="Held in wallets" money value={total} sub={`${rows.length} distributor${rows.length === 1 ? "" : "s"} · free to spend`} />
         <StatCard label="Running low" value={low.length} sub={low.length ? low.map((w) => w.name).join(", ") : "Every wallet is above its warning level"} />

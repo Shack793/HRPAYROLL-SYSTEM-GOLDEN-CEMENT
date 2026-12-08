@@ -38,7 +38,7 @@ test('the sales officer sends a confirmed order for loading, then marks it loade
  const send=page.getByRole('dialog');
  await send.getByRole('textbox').fill('Both trucks at the gate');
  await send.getByRole('button',{name:'Send for loading'}).click();
- await expect(page.getByText('Mark it loaded once the trucks are loaded',{exact:false})).toBeVisible();
+ await expect(page.getByText('Mark it loaded once the trucks are full',{exact:false})).toBeVisible();
 
  await page.getByRole('button',{name:'Mark as loaded'}).first().click();
  const loaded=page.getByRole('dialog');

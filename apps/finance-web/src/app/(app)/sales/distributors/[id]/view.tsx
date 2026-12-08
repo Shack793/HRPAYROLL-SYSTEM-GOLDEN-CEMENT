@@ -111,7 +111,7 @@ export default function DistributorPage() {
 
       <div className={SPLIT}>
         <Card>
-          <CardHeader title="Twelve months" description="Confirmed orders by the month they load"
+          <CardHeader title="Twelve months"
             actions={<Segmented value={unit} onChange={setUnit} options={[{ value: "tonnes", label: "Tonnes" }, { value: "value", label: "Value" }]} />} />
           <MonthlyChart rows={months} series={[{ key: unit, label: unit === "tonnes" ? "Tonnes" : "Value", color: "var(--chart-1)" }]}
             format={unit === "tonnes" ? (v) => `${v.toLocaleString("en-GH")} t` : (v) => money(v)}
@@ -119,7 +119,7 @@ export default function DistributorPage() {
             extra={[{ key: unit === "tonnes" ? "value" : "tonnes", label: unit === "tonnes" ? "Value" : "Tonnes", format: unit === "tonnes" ? (v) => money(v) : (v) => `${v.toLocaleString("en-GH")} t` }, { key: "orders", label: "Orders", format: String }]} />
         </Card>
         <Card>
-          <CardHeader title="Orders by stage" description="Every order this distributor has sent" />
+          <CardHeader title="Orders by stage" />
           {stages.length ? (
             <Breakdown parts={STAGES.map((s) => ({ key: s.key, label: s.label, color: s.color, value: count(s.statuses) }))}
               format={(v) => `${v.toLocaleString("en-GH")} order${v === 1 ? "" : "s"}`} onPick={pick} picked={stage} />

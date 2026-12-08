@@ -50,7 +50,7 @@ export default function MyDay() {
     <>
       <div className="mb-6 grid gap-6">
         <DashboardHero title="My day"
-          description={<>Hello{first ? `, ${first}` : ""} · {number(k.distributors)} distributors · {data.needsYou.length ? `${data.needsYou.length} need${data.needsYou.length === 1 ? "s" : ""} you` : "nothing waiting on you"} · {data.loadingToday.length} trucks loading today</>}>
+          description={<>Hello{first ? `, ${first}` : ""} · {number(k.distributors)} distributors · {data.needsYou.length ? `${data.needsYou.length} need${data.needsYou.length === 1 ? "s" : ""} you` : "nothing waiting on you"} · {data.loadingToday.length} truck{data.loadingToday.length === 1 ? "" : "s"} loading today</>}>
           <HeroLink href="/sales/applications?new=1">New distributor</HeroLink>
           <Button variant="primary" asChild><Link href="/sales/orders/new"><PackagePlus />Take an order</Link></Button>
         </DashboardHero>
@@ -59,7 +59,7 @@ export default function MyDay() {
 
       {activeStandIn ? (
         <Link href="/sales/approvals" className="mb-5 flex items-center gap-3 rounded-xl border border-accent/35 bg-accent-soft px-4 py-3 text-[13.5px] text-fg hover:border-accent">
-          <ClipboardCheck className="size-4 text-accent" /><span className="flex-1">You're standing in for the sales manager until {date(activeStandIn.until_date)}. Orders waiting for approval are yours to decide.</span><span className="font-semibold text-accent">Open approvals</span>
+          <ClipboardCheck className="size-4 text-accent" /><span className="flex-1">You're standing in for the sales manager until {date(activeStandIn.until_date)}.</span><span className="font-semibold text-accent">Open approvals</span>
         </Link>
       ) : nextStandIn ? (
         <p className="mb-5 rounded-xl border border-border bg-surface-2 px-4 py-3 text-[13px] text-muted">You'll stand in for the sales manager from {date(nextStandIn.from_date)} to {date(nextStandIn.until_date)}.</p>

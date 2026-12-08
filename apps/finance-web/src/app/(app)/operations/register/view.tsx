@@ -90,7 +90,7 @@ export default function Register() {
 
       <div className={`${SPLIT} mb-5`}>
         <Card>
-          <CardHeader title="Trucks by hour" description={busiest.month ? `Busiest at ${hh(busiest.month)}: ${busiest.out + busiest.in} weighing${busiest.out + busiest.in === 1 ? "" : "s"}. Click an hour to see its tickets.` : "Weighings each hour, Ghana time"} />
+          <CardHeader title="Trucks by hour" description={busiest.month ? `Busiest at ${hh(busiest.month)}: ${busiest.out + busiest.in} weighing${busiest.out + busiest.in === 1 ? "" : "s"}.` : "Weighings each hour, Ghana time"} />
           {!d ? <Skeleton className="mx-5 mb-5 h-[220px]" /> : (
             <MonthlyChart rows={hours} height={220} whole
               series={[{ key: "out", label: "Cement out", color: "var(--chart-1)" }, { key: "in", label: "Material in", color: "var(--chart-5)" }]}
@@ -100,7 +100,7 @@ export default function Register() {
           )}
         </Card>
         <Card>
-          <CardHeader title="Cement out by product" description="Net tonnes weighed out. Click a product to see its trucks." />
+          <CardHeader title="Cement out by product" />
           {!d ? <Skeleton className="mx-5 mb-5 h-40" /> : products.length ? (
             <Breakdown parts={products} format={(v) => tonnesOf(v)} picked={product}
               onPick={(k) => { setProduct(k); setOp(k ? "DISPATCH" : null); if (k) toTable(); }} />
@@ -122,9 +122,9 @@ export default function Register() {
               { h: "Check", c: (r) => { const [label, tone] = RECONCILIATION[r.check]; return <Badge tone={tone}>{label}</Badge>; } },
             ]} />
             {problems ? (
-              <p className="mt-3 flex items-start gap-2 text-[12.5px] text-bad"><TriangleAlert className="mt-0.5 size-4 shrink-0" />A truck that left without a billing line, or billed for a different quantity, needs finance to look at it before the day is closed.</p>
+              <p className="mt-3 flex items-start gap-2 text-[12.5px] text-bad"><TriangleAlert className="mt-0.5 size-4 shrink-0" />Finance must check these before the day closes.</p>
             ) : rec.length ? (
-              <p className="mt-3 flex items-center gap-2 text-[12.5px] text-good"><CircleCheck className="size-4" />Every truck that left is on a billing line for what it carried.</p>
+              <p className="mt-3 flex items-center gap-2 text-[12.5px] text-good"><CircleCheck className="size-4" />Every truck that left is billed.</p>
             ) : null}
           </div>
         )}

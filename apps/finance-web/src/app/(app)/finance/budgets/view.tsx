@@ -77,7 +77,7 @@ export default function BudgetsPage() {
                 </div>
               );
             })}
-            {v?.rows.length ? <p className="text-[11.5px] text-faint">Bars show actual; the black tick is the budget to date.</p> : null}
+            {v?.rows.length ? <p className="text-[11.5px] text-faint">Bar: actual · tick: budget to date</p> : null}
           </div>
         </Card>
         <Card>

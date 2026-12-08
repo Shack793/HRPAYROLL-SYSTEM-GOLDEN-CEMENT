@@ -21,9 +21,8 @@ export function ApprovalsPanel({ id }: { id?: string }) {
     <section id={id} className="portal-panel scroll-mt-24" aria-label="Retailer orders to deal with">
       <div className="portal-section-head">
         <div>
-          <p className="portal-eyebrow">From your stock</p>
+          <p className="portal-eyebrow">Retailer orders</p>
           <h2>{waiting.length ? `${waiting.length} order${waiting.length === 1 ? "" : "s"} waiting for you` : `${approved.length} to hand over`}</h2>
-          <p>Approve to promise the bags; hand over when they're collected or delivered.</p>
         </div>
         <Link href="/portal/retailer-orders" className="text-xs text-accent-ink">The board →</Link>
       </div>

@@ -57,7 +57,6 @@ export function BridgesBoardCard({ onTicket }: { onTicket: (id: string) => void 
       <div className="flex flex-wrap items-center justify-between gap-3 px-5 pb-3 pt-4">
         <div className="min-w-0">
           <h3 className="flex items-center gap-2 text-[15px] font-semibold leading-tight text-ink"><Scale className="size-4 text-accent" />The two bridges</h3>
-          <p className="mt-0.5 text-[12.5px] text-muted">Empty in at the entry bridge, loaded out at the exit bridge; deliveries the other way round.</p>
         </div>
         <Segmented value={focus || "BOTH"} onChange={(v) => setFocus(v === "BOTH" ? null : v)}
           options={[{ value: "BOTH", label: "Both" }, { value: "ENTRY", label: "Entry bridge", count: lanes?.waiting.ENTRY.length },
@@ -66,7 +65,7 @@ export function BridgesBoardCard({ onTicket }: { onTicket: (id: string) => void 
       {d && d.unrecorded > 0 ? (
         <p className="mx-5 mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-warn/30 bg-warn-soft px-3 py-2 text-[12.5px] text-warn">
           <DoorOpen className="size-4 shrink-0" />
-          <span><span className="font-semibold tabular">{d.unrecorded}</span> {d.unrecorded === 1 ? "truck was" : "trucks were"} weighed in with no gate record of coming in. The gate records {d.unrecorded === 1 ? "it" : "them"} late.</span>
+          <span><span className="font-semibold tabular">{d.unrecorded}</span> {d.unrecorded === 1 ? "truck" : "trucks"} weighed in with no gate record.</span>
           {gate ? <Link href="/operations/gate" className="ml-auto inline-flex items-center gap-1 font-semibold hover:underline">Gate<ArrowRight className="size-3.5" /></Link> : null}
         </p>
       ) : null}

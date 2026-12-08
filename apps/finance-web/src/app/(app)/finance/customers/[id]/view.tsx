@@ -113,14 +113,14 @@ export default function CustomerPage() {
 
       <div className={SPLIT}>
         <Card>
-          <CardHeader title="Twelve months" description="Billed and paid each month. Click a month to see its open invoices." />
+          <CardHeader title="Twelve months" />
           <MonthlyChart rows={data.monthly.map((m) => ({ month: m.month, billed: toNumber(m.billed), paid: toNumber(m.paid), tonnes: toNumber(m.tonnes) }))}
             series={[{ key: "billed", label: "Billed", color: "var(--chart-1)" }, { key: "paid", label: "Paid", color: "var(--chart-2)" }]}
             format={(v) => money(v)} axisFormat={(v) => compactMoney(v, false)} extra={[{ key: "tonnes", label: "Tonnes", format: (v) => tonnes(v) }]}
             onMonth={(m) => { setMonth(month === m ? null : m); focus(); }} picked={month} />
         </Card>
         <Card>
-          <CardHeader title="Ageing" description="What is owed, by how late it is" />
+          <CardHeader title="Ageing" />
           <Breakdown parts={ageing} format={(v) => money(v)} onPick={pickAge} picked={age}>
             {data.holds.map((h) => (
               <div key={h.id} className="rounded-lg border border-warn/30 bg-warn-soft px-3 py-2.5 text-[13px]">
@@ -255,7 +255,7 @@ function LinkDialog({ open, onClose, id, email }: { open: boolean; onClose: () =
   });
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()} title="Send a read-only account link"
-      description="Anyone with this link can view the account until it expires or is revoked."
+      description="Anyone with the link can view it until it expires."
       footer={url ? <Button variant="primary" onClick={onClose}>Done</Button> : <><Button onClick={onClose}>Cancel</Button><Button variant="primary" loading={m.isPending} onClick={() => m.mutate(undefined)}>Create link</Button></>}>
       {url ? (
         <div className="grid gap-3">

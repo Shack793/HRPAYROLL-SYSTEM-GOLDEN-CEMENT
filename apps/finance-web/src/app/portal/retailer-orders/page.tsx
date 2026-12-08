@@ -28,7 +28,7 @@ function OwnerOrders() {
   return (
     <div className="portal-lounge">
       <PageHeader eyebrow="Your business" title="Retailer orders"
-        description="Orders your retailers place from your stock. Approve them, hand them over, and the bags leave your stock."
+        
         actions={<Button asChild><Link href="/portal/stock"><Store />Your stock<ArrowUpRight /></Link></Button>} />
       <Segmented value={mode} onChange={(v) => void setMode(v === "list" ? null : v)} options={[{ value: "list", label: "Every order" }, { value: "board", label: "Board" }]} className="w-fit" />
       {mode === "board" ? <OwnerBoard /> : <OwnerList />}
@@ -44,7 +44,7 @@ function OwnerBoard() {
   const cols = [
     { key: "waiting", title: "Waiting for you", icon: <Hourglass className="size-4 text-warn" />, items: b.waiting, empty: "Nothing waiting. New orders land here." },
     { key: "approved", title: "To hand over", icon: <Truck className="size-4 text-accent-ink" />, items: b.approved, empty: "Nothing to hand over." },
-    { key: "done", title: "Done lately", icon: <CheckCheck className="size-4 text-good" />, items: b.done, empty: "Handed over, declined and cancelled orders show here for 30 days." },
+    { key: "done", title: "Done lately", icon: <CheckCheck className="size-4 text-good" />, items: b.done, empty: "Nothing in the last 30 days." },
   ];
   return (
     <div className="ro-board">

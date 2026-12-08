@@ -574,7 +574,7 @@ function ManualPanel({ t, detail, onPhoto, onOpen }: { t: Ticket; detail: Ticket
                 : <span className="text-warn">Waiting for the supervisor</span>}
           </dd></div>
           {detail.corrects ? <div><dt className="text-[11.5px] text-muted">Corrects</dt><dd className="mt-0.5 text-[13.5px]"><TicketLink t={detail.corrects} onOpen={onOpen} /></dd></div> : null}
-          {t.duplicateAck ? <div className="sm:col-span-2"><dt className="text-[11.5px] text-muted">Duplicate warning</dt><dd className="mt-0.5 text-[13px] text-warn">Logged past a possible-duplicate warning: check Manual records.</dd></div> : null}
+          {t.duplicateAck ? <div className="sm:col-span-2"><dt className="text-[11.5px] text-muted">Duplicate warning</dt><dd className="mt-0.5 text-[13px] text-warn">Possible duplicate. Check Manual records.</dd></div> : null}
         </dl>
         {t.hasPhoto ? (
           <button type="button" onClick={onPhoto} className="group grid w-full justify-items-center gap-1.5 rounded-xl border border-border bg-surface p-2 sm:w-36" aria-label="View the evidence photo">
@@ -649,8 +649,8 @@ function MatchDialog({ ticket, open, onClose }: { ticket: Ticket; open: boolean;
   { success: (t) => `${t.ticketNo}: ${OUTCOME[t.outcome][0].toLowerCase()}`, invalidate });
   return (
     <ConfirmDialog open={open} onClose={onClose} title={ticket.outcome === "NOT_CLEARED" ? `Try ${ticket.ticketNo} again` : `Match ${ticket.ticketNo}`}
-      description={ticket.outcome === "NOT_CLEARED" ? "Once sales has released the truck, the ticket weighs it in or dispatches it." : receipt
-        ? "Name the supplier and the material: the net weight then goes into the store." : "Scan or type the driver's loading slip: the ticket then moves it along."}
+      description={ticket.outcome === "NOT_CLEARED" ? "Works once sales releases the truck." : receipt
+        ? "The net weight then goes into the store." : "Scan or type the driver's loading slip."}
       action={ticket.outcome === "NOT_CLEARED" ? "Try again" : "Match"} onConfirm={() => save.mutateAsync(undefined)}
       disabled={receipt ? !(supplierId || ticket.supplierId) || !(itemCode || ticket.itemId) : !slip.trim()}>
       {receipt ? (

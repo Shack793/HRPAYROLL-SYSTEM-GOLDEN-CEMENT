@@ -163,7 +163,7 @@ function TaxTab({ codes }: { codes?: TaxCode[] }) {
             </div>
           );
         })}
-        <p className="text-[12.5px] text-muted">From 1 January 2026 (VAT Act 2025, Act 1151) VAT, NHIL and GETFund are all charged on the same base, 20% in total, and the COVID-19 levy no longer applies. Invoices dated earlier keep the rules of their date.</p>
+        <p className="text-[12.5px] text-muted">From 1 Jan 2026 (Act 1151): VAT, NHIL and GETFund on one base, 20% in total. Earlier invoices keep their rules.</p>
       </div>
       <Card>
         <CardHeader title="Work it out" />

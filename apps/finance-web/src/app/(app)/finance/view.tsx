@@ -115,7 +115,7 @@ function Figures({ data, onNavigate }: { data: Snapshot; onNavigate: (href: stri
         } />
       <StatCard label="Dispatched today" value={toNumber(data.dispatched.tonnes)} decimals={1} suffix="t"
         delta={pctChange(data.dispatched.tonnes, data.dispatched.yesterday)} deltaLabel="vs this time yesterday"
-        sub={`${number(data.dispatched.bags)} bags · ${tonnes(data.dispatched.bulk_tonnes)} bulk · ${data.dispatched.deliveries} trucks`}
+        sub={`${number(data.dispatched.bags)} bags · ${tonnes(data.dispatched.bulk_tonnes)} bulk · ${data.dispatched.deliveries} truck${data.dispatched.deliveries === 1 ? "" : "s"}`}
         trend={nums(data.series.tonnes)} trendLabels={data.series.labels} trendFormat={(v) => tonnes(v)}
         href="/finance/billing/unbilled" onNavigate={onNavigate} />
     </div>

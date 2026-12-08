@@ -103,7 +103,7 @@ export function TeamActionsProvider({ team, children }: { team: Team | undefined
       <RenameDialog person={k === "rename" ? people[0] : null} onClose={close} />
       <RulesDialog person={k === "rules" ? people[0] : null} onClose={close} />
       <Dialog open={k === "demote"} onOpenChange={(o) => !o && close()} title={`Make ${who(people)} a retailer?`}
-        description="They keep their sign-in and their orders, and from now on order through your account like your other retailers."
+        description="They keep their sign-in and orders."
         footer={<><Button variant="ghost" onClick={close}>Back</Button>
           <Button variant="primary" loading={demote.isPending} onClick={() => demote.mutate(people)}><UserRoundCheck />Make retailer</Button></>}>
         <p className="rounded-lg bg-surface-2 px-3 py-2 text-[12.5px] text-muted">
@@ -111,7 +111,7 @@ export function TeamActionsProvider({ team, children }: { team: Team | undefined
         </p>
       </Dialog>
       <Dialog open={k === "signout"} onOpenChange={(o) => !o && close()} title={`Sign ${who(people)} out everywhere?`}
-        description="Every phone and computer they're signed in on is signed out now. They can sign straight back in with their password: to stop that, suspend them."
+        description="Signs them out everywhere. To stop them signing back in, suspend them."
         footer={<><Button variant="ghost" onClick={close}>Back</Button><Button variant="primary" loading={signOut.isPending} onClick={() => signOut.mutate(people)}><LogOut />Sign out</Button></>}>
         <p className="text-[13px] text-muted">Use this for a lost phone or a shared computer.</p>
       </Dialog>
@@ -121,7 +121,7 @@ export function TeamActionsProvider({ team, children }: { team: Team | undefined
           <p className="text-[13.5px] text-fg">We've emailed <span className="font-medium">{legacy.email}</span> a link to choose a password. The link works for 3 days.</p>
         ) : (
           <div className="grid gap-3 text-[13.5px]">
-            <p>Give <span className="font-medium">{legacy?.email}</span> this temporary password; they choose their own when they first sign in.</p>
+            <p>Give <span className="font-medium">{legacy?.email}</span> this temporary password. They change it at first sign-in.</p>
             <p className="flex items-center gap-2 rounded-lg bg-surface-3 px-3 py-2 font-mono text-[15px]"><KeyRound className="size-4 text-faint" />{legacy?.temporaryPassword}</p>
           </div>
         )}
@@ -146,9 +146,9 @@ function InviteDialog({ open, full, onClose, onDone }: { open: boolean; full: bo
   const submit = () => { if (ready && !save.isPending) save.mutate(undefined); };
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()} title="Add a retailer"
-      description="A shop or builder who buys cement through your account. Set the password they'll sign in with; they choose their own the first time."
+      description="They change this password on first sign-in."
       footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" disabled={!ready} loading={save.isPending} onClick={submit}><UserPlus />Add retailer</Button></>}>
-      {full ? <p className="mb-3 rounded-lg bg-warn-soft px-3 py-2 text-[12.5px] text-warn">You've reached the most retailers an account can have. Delete one to make room.</p> : null}
+      {full ? <p className="mb-3 rounded-lg bg-warn-soft px-3 py-2 text-[12.5px] text-warn">Retailer limit reached. Delete one to add another.</p> : null}
       <form className="grid gap-3 sm:grid-cols-2" autoComplete="off" onSubmit={(e) => { e.preventDefault(); submit(); }}>
         <Field label="First name"><Input autoFocus autoComplete="off" value={f.firstName} onChange={(e) => setF({ ...f, firstName: e.target.value })} /></Field>
         <Field label="Last name"><Input autoComplete="off" value={f.lastName} onChange={(e) => setF({ ...f, lastName: e.target.value })} /></Field>
@@ -200,7 +200,7 @@ function RulesDialog({ person, onClose }: { person: Person | null; onClose: () =
   const changed = rules.unit !== before.unit || (rules.unit !== "NONE" && Number(rules.amount) !== Number(before.amount));
   return (
     <Dialog open={!!person} onOpenChange={(o) => !o && onClose()} title={`Monthly limit for ${person?.name ?? ""}`}
-      description="Changes apply to their next order. Orders already waiting for you stay waiting."
+      description="Applies from their next order."
       footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" disabled={!changed || !rulesOk(rules)} loading={save.isPending} onClick={() => save.mutate(undefined)}><Gauge />Save limit</Button></>}>
       <RulesFields value={rules} onChange={setRules} name={person?.name} />
     </Dialog>
@@ -236,7 +236,7 @@ function SuspendDialog({ people, busy, onClose, onConfirm }: { people: Person[];
   React.useEffect(() => { if (open) setReason(""); }, [open]);
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()} title={`Suspend ${who(people)}?`}
-      description="They stay on your team but can't sign in until you resume them. They're signed out now."
+      description="They can't sign in until you resume them."
       footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="danger" loading={busy} onClick={() => onConfirm(reason.trim())}><PauseCircle />Suspend</Button></>}>
       <Field label="Why? (optional)" hint="Only owners see this.">
         <Textarea value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} placeholder="Say why, so the other owners know" className="min-h-16" />
@@ -310,7 +310,7 @@ function HandoverDialog({ handover, onClose }: { handover: Handover | null; onCl
   const copy = (text: string, what: string) => navigator.clipboard?.writeText(text).then(() => toast.success(`${what} copied`), () => toast.error("Couldn't copy; select the text instead"));
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()} title={handover.reset ? "Password changed" : `${first} can sign in now`}
-      description="Give them these details in person, by phone or on WhatsApp. This is the only time the password is shown."
+      description="Shown only once. Share it in person or by phone."
       footer={<><Button variant="ghost" onClick={onClose}>Done</Button><Button variant="primary" onClick={() => copy(message, "Sign-in details")}><Copy />Copy sign-in details</Button></>}>
       <dl className="grid gap-px overflow-hidden rounded-xl border border-border bg-border text-[13.5px]">
         {[["Sign in at", `${origin}/`], ["Email", handover.email], ["Password", handover.password]].map(([k, v]) => (

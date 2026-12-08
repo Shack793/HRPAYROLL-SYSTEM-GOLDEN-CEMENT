@@ -20,7 +20,7 @@ test(`distributor waits for approval and reports ${method} with locked fields an
  await page.route(`**/api/bff/api/v1/portal/orders/${detail.order.id}/payment-notices`,async r=>{sent=true;expect(r.request().method()).toBe('POST');expect(r.request().postData()).toContain('BROWSER-TRANSFER');expect(r.request().postData()).toContain(method);expect(r.request().postData()).toContain('proof.pdf');await r.fulfill({json:{id:'test-notice',status:'NEW'}});});
  await page.goto(`/portal/orders/${detail.order.id}`,{waitUntil:'domcontentloaded'});
  await expect(page.getByRole('link',{name:'Pro-forma invoice',exact:true})).toBeVisible({timeout:20000});
- await expect(page.getByText("Please don’t pay yet.", {exact:false})).toBeVisible();
+ await expect(page.getByText("Don’t pay yet.", {exact:false})).toBeVisible();
  await expect(page.getByRole('button',{name:"I've paid",exact:true})).toHaveCount(0);
  detail.order={...detail.order,status:"CREDIT_HOLD",decidedAt:new Date().toISOString()};detail.can.payNotice=true;
  await page.reload({waitUntil:"domcontentloaded"});

@@ -26,7 +26,7 @@ export function PaymentDialog({ open, onClose, owner, accounts, invoices, retail
     return saved.current;
   },{success:owner&&method==="CASH"?"Cash received. Your retailer's receipt is ready.":"Payment reported. A receipt follows once your distributor confirms it.",invalidate:REFRESH,onSuccess:onClose});
   const disabled=submit.isPending||!!saved.current;
-  return <Dialog open={open} onOpenChange={v=>!v&&!submit.isPending&&onClose()} title={owner?"Record a retailer payment":"Report your payment"} description="The money goes directly to the distributor. A reported transfer is checked before it counts as paid."
+  return <Dialog open={open} onOpenChange={v=>!v&&!submit.isPending&&onClose()} title={owner?"Record a retailer payment":"Report your payment"} description="It counts as paid once checked."
     footer={<><Button variant="ghost" disabled={submit.isPending} onClick={onClose}>Close</Button><Button variant="primary" loading={submit.isPending} disabled={(!saved.current&&(toNumber(amount)<=0||(!who&&owner)||(method!=="CASH"&&reference.trim().length<3)||!day))} onClick={()=>submit.mutate(undefined)}>{saved.current?"Retry remaining upload":owner&&method==="CASH"?"Record cash received":"Report payment"}</Button></>}>
     <div className="grid gap-4">
       {owner?<Field label="Retailer"><NativeSelect value={who} disabled={disabled} onChange={e=>{setWho(e.target.value);setInvoice("");}}><option value="">Choose a retailer</option>{accounts.map(a=><option value={a.retailer_id} key={a.id}>{a.name} · {a.account_no}</option>)}</NativeSelect></Field>:null}
@@ -37,7 +37,7 @@ export function PaymentDialog({ open, onClose, owner, accounts, invoices, retail
       <Field label="Note (optional)"><Textarea rows={2} value={note} disabled={disabled} maxLength={500} onChange={e=>setNote(e.target.value)} /></Field>
       <FileDrop label="Payment evidence (optional)" files={files} onChange={setFiles} rules={EVIDENCE_RULES} disabled={disabled&&!submit.isPending} busy={submit.isPending&&files.length>0}
         progress={submit.isPending&&files.length?progress:null} title="Add photos or PDFs of the payment" />
-      {saved.current&&!submit.isPending?<p className="rounded-xl bg-warn-soft p-3 text-sm text-warn">Your payment report is saved. Retry to finish uploading the evidence; this will not create another payment.</p>:null}
+      {saved.current&&!submit.isPending?<p className="rounded-xl bg-warn-soft p-3 text-sm text-warn">Payment saved. Retry to finish uploading the evidence.</p>:null}
     </div>
   </Dialog>;
 }
@@ -49,13 +49,13 @@ export function BillingSettingsSheet({ open,onClose,settings }: {open:boolean;on
   const set=(k:string,v:string)=>setForm(f=>({...f,[k]:v}));
   const save=useAction(()=>api(`${BILLING}/settings`,{method:"PUT",body:{tradingName:form.trading_name,address:form.address,phone:form.phone,email:form.email,bankName:form.bank_name,bankAccount:form.bank_account,bankHolder:form.bank_holder,momoNetwork:form.momo_network,momoNumber:form.momo_number,momoHolder:form.momo_holder,paymentNote:form.payment_note,defaultTerms:form.default_terms,depositPercent:form.deposit_percent,creditDays:Number(form.credit_days),confirmDestinations:confirmed}}),{success:"Billing details saved. Issued documents keep their original details.",invalidate:REFRESH,onSuccess:onClose});
   const fields=[['trading_name','Trading name'],['address','Business address'],['phone','Phone'],['email','Email'],['bank_name','Bank name'],['bank_account','Bank account number'],['bank_holder','Bank account holder'],['momo_network','Mobile money network'],['momo_number','Mobile money number'],['momo_holder','Mobile money registered name']] as const;
-  return <Sheet open={open} onOpenChange={v=>!v&&onClose()} title="Your retailer billing details" subtitle="Your business name, where retailers pay you, and the terms for future invoices." width="max-w-xl"><div className="grid gap-4">
+  return <Sheet open={open} onOpenChange={v=>!v&&onClose()} title="Your retailer billing details" subtitle="Business details, where retailers pay you, and terms." width="max-w-xl"><div className="grid gap-4">
     {fields.map(([key,label])=><Field key={key} label={label}><Input value={form[key]??""} maxLength={key==="address"?400:160} onChange={e=>set(key,e.target.value)} /></Field>)}
     <Field label="Payment instructions"><Textarea rows={2} value={form.payment_note??""} maxLength={500} onChange={e=>set("payment_note",e.target.value)} /></Field>
-    <label className="flex items-start gap-2 rounded-xl border border-border p-3 text-sm"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)} className="mt-1 accent-[var(--accent)]" />I confirm that these bank and mobile money destinations belong to my business and the recipient names are correct.</label>
+    <label className="flex items-start gap-2 rounded-xl border border-border p-3 text-sm"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)} className="mt-1 accent-[var(--accent)]" />These accounts belong to my business and the names are correct.</label>
     <Field label="Default terms"><NativeSelect value={form.default_terms??"PREPAID"} onChange={e=>set("default_terms",e.target.value)}>{Object.entries(TERMS).map(([key,t])=><option key={key} value={key}>{t.label}</option>)}</NativeSelect></Field>
     <div className="grid grid-cols-2 gap-3"><Field label="Deposit (%)"><Input type="number" min="0.01" max="100" step="0.01" value={form.deposit_percent??"30"} onChange={e=>set("deposit_percent",e.target.value)} /></Field><Field label="Credit days"><Input type="number" min="0" max="90" value={form.credit_days??"7"} onChange={e=>set("credit_days",e.target.value)} /></Field></div>
-    <p className="text-xs text-muted">Credit also requires an individual retailer credit limit. These terms apply to future invoices; issued invoices retain their agreed terms.</p>
+    <p className="text-xs text-muted">Applies to new invoices only. Credit also needs a credit limit.</p>
     <Button variant="primary" loading={save.isPending} disabled={!!(form.bank_account||form.momo_number)&&!confirmed} onClick={()=>save.mutate(undefined)}>Save billing details</Button>
   </div></Sheet>;
 }
@@ -67,7 +67,7 @@ export function TermsDialog({account,onClose,defaultTerms}:{account:TradeAccount
   return <Dialog open={!!account} onOpenChange={v=>!v&&onClose()} title={`Payment terms for ${account?.name??"retailer"}`} footer={<Button variant="primary" loading={save.isPending} disabled={terms==="CREDIT"&&toNumber(limit)<=0} onClick={()=>save.mutate(undefined)}>Save payment terms</Button>}><div className="grid gap-4">
     <Field label="Payment terms"><NativeSelect value={terms} onChange={e=>setTerms(e.target.value as Terms)}>{Object.entries(TERMS).map(([k,t])=><option key={k} value={k}>{t.label}</option>)}</NativeSelect></Field><p className="text-sm text-muted">{TERMS[terms].description}</p>
     <Field label="Credit limit (GHS)"><Input type="number" min="0" step="0.01" value={limit} onChange={e=>setLimit(e.target.value)} /></Field>
-    <p className="text-xs text-muted">This is separate from the monthly ordering limit. An overdue invoice blocks further credit handovers.</p>
+    <p className="text-xs text-muted">An overdue invoice blocks credit handovers.</p>
   </div></Dialog>;
 }
 
@@ -78,7 +78,7 @@ export function CorrectionDialog({open,onClose,data,retailer}:{open:boolean;onCl
   const invoices=data.invoices.filter(i=>i.retailer_id===who&&i.status!=="VOID"&&toNumber(i.total)>toNumber(i.credited));
   const payments=data.payments.filter(p=>p.account_id===account?.id&&p.status==="CONFIRMED");
   const save=useAction(()=>api(`${BILLING}/requests`,{body:{retailerId:who,kind,invoiceId:invoice||null,paymentId:payment||null,amount,reason}}),{success:"Request sent for another account owner's approval.",invalidate:REFRESH,onSuccess:onClose});
-  return <Dialog open={open} onOpenChange={v=>!v&&onClose()} title="Request an account adjustment" description="Another account owner must review this. Original payments and documents remain on record."
+  return <Dialog open={open} onOpenChange={v=>!v&&onClose()} title="Request an account adjustment" description="Another owner reviews this."
     footer={<Button variant="primary" loading={save.isPending} disabled={!who||toNumber(amount)<=0||reason.trim().length<3||(kind==="CREDIT_NOTE"&&!invoice)||(kind==="REVERSAL"&&!payment)} onClick={()=>save.mutate(undefined)}>Send for approval</Button>}>
     <div className="grid gap-4"><Field label="Retailer"><NativeSelect value={who} onChange={e=>{setWho(e.target.value);setInvoice("");setPayment("");}}><option value="">Choose a retailer</option>{data.accounts.map(a=><option key={a.id} value={a.retailer_id}>{a.name}</option>)}</NativeSelect></Field>
     <Field label="Adjustment"><NativeSelect value={kind} onChange={e=>{setKind(e.target.value);setAmount("");}}><option value="CREDIT_NOTE">Credit note</option><option value="REFUND">Refund unused credit</option><option value="REVERSAL">Reverse a payment</option></NativeSelect></Field>
@@ -95,7 +95,7 @@ export function AllocateDialog({payment,onClose,invoices}:{payment:RetailerPayme
   const rows=invoices.filter(i=>i.account_id===payment?.account_id&&i.status!=="VOID"&&toNumber(i.balance)>0);
   const entries=Object.entries(amounts).filter(([,v])=>toNumber(v)>0);
   const save=useAction(()=>api(`${BILLING}/payments/${payment!.id}/allocations`,{body:{allocations:entries.map(([invoiceId,amount])=>({invoiceId,amount}))}}),{success:"Payment allocated. Invoice balances updated.",invalidate:REFRESH,onSuccess:onClose});
-  return <Dialog open={!!payment} onOpenChange={v=>!v&&onClose()} title="Apply payment credit" description="Split unused money from this payment across the retailer's invoices. The server checks available credit and every invoice balance."
+  return <Dialog open={!!payment} onOpenChange={v=>!v&&onClose()} title="Apply payment credit" description="Split unused money across the retailer's invoices."
     footer={<Button variant="primary" loading={save.isPending} disabled={!entries.length} onClick={()=>save.mutate(undefined)}>Apply allocations</Button>}><div className="grid gap-3">
     {rows.length?rows.map(i=><Field key={i.id} label={`${i.invoice_no} · GHS ${toNumber(i.balance).toFixed(2)} due`}><Input type="number" min="0" max={toNumber(i.balance)} step="0.01" value={amounts[i.id]??""} onChange={e=>setAmounts(a=>({...a,[i.id]:e.target.value}))} /></Field>):<p className="text-sm text-muted">No open invoices. The money stays on the retailer's account.</p>}
   </div></Dialog>;

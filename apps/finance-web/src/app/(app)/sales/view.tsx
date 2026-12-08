@@ -188,7 +188,7 @@ export default function SalesOverview() {
           </div>
         </Card>
       </div>
-      <p className="mt-6 flex items-center gap-2 text-[12px] text-faint"><Gauge className="size-3.5" />Sold means approved and confirmed or beyond, counted on the pickup or delivery day.</p>
+      <p className="mt-6 flex items-center gap-2 text-[12px] text-faint"><Gauge className="size-3.5" />Sold: confirmed or later, on the pickup or delivery day.</p>
     </>
   );
 }

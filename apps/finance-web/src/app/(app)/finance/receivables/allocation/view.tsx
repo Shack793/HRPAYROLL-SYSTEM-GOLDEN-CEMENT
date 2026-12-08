@@ -79,7 +79,6 @@ export default function AllocationPage() {
   return (
     <>
       <PageHeader title="Cash allocation"
-        description="Credit already on account, applied to the invoices it should settle. Money held for trucks being loaded is never used."
         actions={
           <div className="flex items-center gap-2">
             {can("ALLOCATE") ? <Button variant="secondary" size="sm" loading={runNight.isPending} onClick={() => runNight.mutate(undefined)} title="Run the nightly auto-apply now"><MoonStar />Run auto-apply</Button> : null}
@@ -92,10 +91,10 @@ export default function AllocationPage() {
           sub={s ? (toNumber(s.held) > 0 ? `${number(s.distributors)} distributor${s.distributors === 1 ? "" : "s"} · ${compactMoney(s.held)} held for loading` : `${number(s.distributors)} distributor${s.distributors === 1 ? "" : "s"} · they owe ${compactMoney(s.owed)}`) : undefined} />
         <StatCard label="Oldest unused credit" value={s ? s.oldestCreditDays : null} suffix={s && s.oldestCreditDays === 1 ? " day" : " days"} tone={s && s.oldestCreditDays >= 7 ? "warn" : undefined}
           onClick={() => pick("old")} active={filter === "old"}
-          sub={s ? (rows.length || queue.data?.rows.length ? `${(queue.data?.rows ?? []).filter((r) => r.creditDays >= 3).length} waiting 3 days or more` : "Nothing waiting") : undefined} />
+          sub={s ? (rows.length || queue.data?.rows.length ? `${(queue.data?.rows ?? []).filter((r) => r.creditDays >= 3).length} over 3 days` : undefined) : undefined} />
         <StatCard label="Orders it would release" value={s ? s.releasableOrders : null} tone={s && s.releasableOrders ? "good" : undefined}
           onClick={() => pick("release")} active={filter === "release"}
-          sub={s ? (s.releasableOrders ? `${compactMoney(s.releasableValue)} of held credit orders` : "No held order waits on this credit") : undefined} />
+          sub={s ? (s.releasableOrders ? `${compactMoney(s.releasableValue)} on hold` : undefined) : undefined} />
         <StatCard label="Applied today" value={s ? toNumber(s.appliedAmount) : null} money tone="good"
           onClick={() => { setLogDate(today()); setTab("log"); }} active={tab === "log"}
           sub={s ? `${s.appliedCount} application${s.appliedCount === 1 ? "" : "s"} · ${number(s.invoicesSettled)} invoice${s.invoicesSettled === 1 ? "" : "s"}${s.undoneCount ? ` · ${s.undoneCount} undone` : ""}` : undefined} />
@@ -122,7 +121,7 @@ export default function AllocationPage() {
               <div className="px-1 pb-2"><SearchBox value={q} onChange={setQ} placeholder="Find in the worklist…" className="w-full sm:w-full" /></div>
               {queue.isLoading ? <div className="grid gap-2 p-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-16" />)}</div> : null}
               {queue.data && !rows.length ? (
-                <p className="px-2 pb-3 pt-1 text-[13px] text-muted">{queue.data.rows.length ? "No distributor matches." : "Every distributor's free credit is applied."}</p>
+                <p className="px-2 pb-3 pt-1 text-[13px] text-muted">{queue.data.rows.length ? "No distributor matches." : "All credit applied."}</p>
               ) : null}
               <div className="grid max-h-[calc(100vh-330px)] min-h-[120px] gap-1 overflow-y-auto scrollbar-thin">
                 {rows.map((r, idx) => <WorkRow key={r.id} r={r} rank={sort === "impact" ? idx + 1 : null} on={customerId === r.id} onClick={() => open(r.id)} />)}
@@ -134,7 +133,7 @@ export default function AllocationPage() {
             </Card>
             <div ref={bench} className="min-w-0 scroll-mt-20">
             {customerId ? <Workbench key={customerId} customerId={customerId} /> : (
-              <Card><EmptyState icon={<HandCoins />} title="Choose a distributor" description="The worklist puts first the credit that frees held orders and clears overdue." /></Card>
+              <Card><EmptyState icon={<HandCoins />} title="Choose a distributor" /></Card>
             )}
             </div>
           </div>

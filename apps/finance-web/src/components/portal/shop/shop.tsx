@@ -127,7 +127,7 @@ export function RetailerShop() {
   const overLimit = limit != null && limit > 0 && usedAfter > limit;
   const addressed = deliverTo.trim().length >= 3;
   const problem = !lines.length ? "Choose how much you want." : over.length ? `${over[0]!.p.name}: only ${qty(over[0]!.p.available, over[0]!.p.uom)} free now.`
-    : limit != null && st?.limitUnit === "GHS" && total == null ? "Ask your distributor to set prices before ordering against your money limit."
+    : limit != null && st?.limitUnit === "GHS" && total == null ? "Ask your distributor to set prices first."
     : handover === "DELIVER" && !addressed ? "Say where to deliver it." : overLimit ? "This order is over your monthly limit." : null;
 
   const place = useAction(() => api<RetailerOrderDetail>("/api/v1/portal/shop/orders", { body: {

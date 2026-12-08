@@ -103,7 +103,7 @@ export function InvoiceSheet({ id, onClose }: { id: string | null; onClose: () =
           </Section>
 
           <Section title="Payments and credits">
-            <MiniTable empty="Nothing has been paid or credited against this invoice yet." rows={[
+            <MiniTable empty="Nothing paid or credited yet." rows={[
               ...data.allocations.map((a) => ({ kind: a.kind === "DEPOSIT" ? "Prepaid wallet" : a.receipt_no ? `Receipt ${a.receipt_no}` : humanize(String(a.kind)), detail: a.method ? paymentMethod(String(a.method)) : "", at: (a.received_at ?? a.created_at) as string, amount: a.amount, href: a.receipt_id ? `/finance/receivables/receipts?open=${a.receipt_id}` : null })),
               ...data.creditNotes.map((c) => ({ kind: `Credit note ${c.cn_no ?? ""}`, detail: `${humanize(String(c.status))} · ${c.reason ?? ""}`, at: c.created_at as string ?? c.requested_at as string, amount: c.total, href: null })),
               ...data.writeOffs.map((w) => ({ kind: "Write-off", detail: `${humanize(String(w.status))} · ${w.reason ?? ""}`, at: w.created_at as string, amount: w.amount, href: null })),

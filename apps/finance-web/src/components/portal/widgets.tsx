@@ -29,13 +29,13 @@ export function CreditPanel({ position, overdue = 0 }: { position: Position; ove
   const [amount, setAmount] = React.useState('');
   const preview = Math.max(0, Number(amount) || 0);
   return <section className="portal-panel" aria-label="Credit and wallet">
-    <div className="portal-section-head"><div><p className="portal-eyebrow">Your buying power</p><h2>{account ? 'Credit, clearly' : 'Your prepaid wallet'}</h2></div><Link href="/portal/account" aria-label="Open account" className="portal-icon-button"><ArrowRight /></Link></div>
-    <p className="text-[30px] font-semibold tracking-tight text-ink tabular">{money(available)}</p><p className="text-xs text-muted mt-1">Available for your next order</p>
+    <div className="portal-section-head"><div><h2>{account ? 'Credit' : 'Wallet'}</h2></div><Link href="/portal/account" aria-label="Open account" className="portal-icon-button"><ArrowRight /></Link></div>
+    <p className="text-[30px] font-semibold tracking-tight text-ink tabular">{money(available)}</p><p className="text-xs text-muted mt-1">Available</p>
     <div className="portal-credit-bar" aria-hidden="true"><span style={{ width: `${available/scale*100}%`, background:'var(--accent)' }} /><span style={{ width:`${reserved/scale*100}%`, background:'var(--gold-2)' }} /><span style={{ width:`${used/scale*100}%`, background:'var(--muted)' }} /></div>
     <div className="portal-credit-legend"><span><i style={{ background:'var(--accent)' }} />Available</span><span><i style={{ background:'var(--gold-2)' }} />Reserved {money(reserved)}</span>{account ? <span><i style={{ background:'var(--muted)' }} />Used {money(used)}</span> : null}</div>
     {overdue > 0 ? <Link href="/portal/account" className="mt-4 flex items-start gap-2 rounded-xl bg-bad-soft p-3 text-xs text-bad"><CircleAlert className="size-4 shrink-0" />{money(overdue)} overdue · Review invoices</Link> : null}
-    {position.onHold ? <p className="mt-4 rounded-xl bg-warn-soft p-3 text-xs text-warn">Your account has a credit hold. Contact your sales officer before arranging another load.</p> : null}
-    <div className="mt-5 border-t border-border pt-4"><Field label="Plan your next order (GH₵)"><Input type="number" min="0" inputMode="decimal" placeholder="Enter an order value" value={amount} onChange={e => setAmount(e.target.value)} /></Field><p className={`mt-2 text-xs ${preview > available ? 'text-warn' : 'text-muted'}`} aria-live="polite">{preview > available ? `${money(preview-available)} additional cover would be needed.` : `${money(available-preview)} would remain available.`}</p><p className="mt-1 text-[10px] text-faint">Preview only · approval and account checks still apply</p></div>
+    {position.onHold ? <p className="mt-4 rounded-xl bg-warn-soft p-3 text-xs text-warn">On credit hold. Call your sales officer.</p> : null}
+    <div className="mt-5 border-t border-border pt-4"><Field label="Try an order value (GH₵)"><Input type="number" min="0" inputMode="decimal" placeholder="Enter an order value" value={amount} onChange={e => setAmount(e.target.value)} /></Field><p className={`mt-2 text-xs ${preview > available ? 'text-warn' : 'text-muted'}`} aria-live="polite">{preview > available ? `${money(preview-available)} short` : `${money(available-preview)} left`}</p></div>
   </section>;
 }
 
@@ -47,7 +47,7 @@ export function TruckBoard({ compact = false }: { compact?: boolean }) {
   const filtered = all.filter(s => (filter === 'ALL' || (filter === 'PLANT' ? ['ISSUED','WEIGHED_IN','LOADED','HELD'].includes(s.status) : s.status === 'DISPATCHED')) && [s.vehicleReg,s.driverName,s.orderNo,s.slipNo].join(' ').toLowerCase().includes(search.toLowerCase()));
   const rows = compact ? filtered.slice(0,3) : filtered;
   return <section className={compact ? 'portal-panel' : ''} aria-label="Truck operations">
-    <div className="portal-section-head"><div><h2>{compact ? 'Your trucks, in focus' : 'Your truck board'}</h2><p>Recorded plant stages · refreshed every 15 seconds{!compact ? ' · latest 40 active/recent trucks' : ''}</p></div>{compact ? <Link href="/portal/tracking" className="text-xs font-semibold text-accent-ink">View all trucks →</Link> : <Button size="sm" loading={q.isFetching} onClick={() => q.refetch()}><RefreshCw />Refresh</Button>}</div>
+    <div className="portal-section-head"><div><h2>{compact ? 'Your trucks, in focus' : 'Your truck board'}</h2></div>{compact ? <Link href="/portal/tracking" className="text-xs font-semibold text-accent-ink">View all trucks →</Link> : <Button size="sm" loading={q.isFetching} onClick={() => q.refetch()}><RefreshCw />Refresh</Button>}</div>
     {!compact ? <Input className="mb-4 max-w-md" aria-label="Find a truck" placeholder="Registration, driver, order or slip" value={search} onChange={e=>setSearch(e.target.value)} /> : null}
     {!compact ? <div className="mb-5 flex flex-wrap gap-2">{[['ALL','All trucks'],['PLANT','At the plant'],['ROAD','Dispatched']].map(([value,label]) => <Button key={value} size="sm" variant={filter===value ? 'primary' : 'secondary'} onClick={() => setFilter(value)}>{label}</Button>)}</div> : null}
     {q.error ? <EmptyState title="Truck updates are unavailable" action={<Button onClick={() => q.refetch()}>Try again</Button>} /> : !q.data ? <Skeleton className="h-52" /> : !rows.length ? <EmptyState icon={<Truck />} title="No trucks in this view" /> : <div className="portal-truck-grid">{rows.map(s => {
@@ -159,7 +159,7 @@ export function SaveOrder({ orderId }: { orderId: string }) {
   const [name,setName]=React.useState('');
   const templates=prefs.data?.templates ?? [];
   const existing=templates.some(t=>t.orderId===orderId);
-  return <><Button size="sm" disabled={!prefs.data || existing} onClick={()=>setOpen(true)}><Bookmark />{existing ? 'Saved to favourites' : 'Save as favourite'}</Button><Dialog open={open} onOpenChange={setOpen} title="Save this order" description="Reuse its products, delivery site and payment method. Prices and availability are checked again."
+  return <><Button size="sm" disabled={!prefs.data || existing} onClick={()=>setOpen(true)}><Bookmark />{existing ? 'Saved to favourites' : 'Save as favourite'}</Button><Dialog open={open} onOpenChange={setOpen} title="Save this order" description="Prices and stock are checked again when you reuse it."
     footer={<Button variant="primary" disabled={!name.trim() || templates.length >=12 || prefs.save.isPending} onClick={()=>prefs.save.mutate({key:'templates',value:[...templates,{name:name.trim(),orderId}]},{onSuccess:()=>setOpen(false)})}>Save favourite</Button>}><Field label="Name"><Input maxLength={80} placeholder="Weekly site delivery" value={name} onChange={e=>setName(e.target.value)} /></Field>{templates.length>=12 ? <p className="mt-3 text-xs text-warn">Remove a favourite before saving another.</p> : null}</Dialog></>;
 }
 
@@ -169,7 +169,7 @@ export function SavedOrders() {
   if(!home.data || !prefs.data) return <Skeleton className="h-56" />;
   if(!['OWNER','BUYER'].includes(home.data.access)) return <EmptyState title="Ordering is managed by your buying team" />;
   const rows=prefs.data.templates ?? [];
-  return <section className="portal-panel"><div className="portal-section-head"><div><h2>Your favourite orders</h2><p>Saved across devices · always repriced before sending</p></div><Link href="/portal/orders" className="text-xs font-medium text-accent-ink">Choose an order to save →</Link></div>{!rows.length ? <EmptyState icon={<Bookmark />} title="Make your next order quicker" /> : <div className="portal-saved-grid">{rows.map((t,i)=><article className="portal-truck" key={`${t.orderId}-${i}`}><SavedOrderPreview orderId={t.orderId} /><h3 className="text-lg font-semibold text-ink break-words">{t.name}</h3><p className="text-xs text-muted">Products, site and payment method from your saved order.</p><div className="flex items-center justify-between gap-3"><Button variant="primary" asChild><Link href={`/portal/order?from=${t.orderId}`}><Copy />Use this order</Link></Button><Button size="icon-sm" aria-label={`Remove ${t.name}`} disabled={prefs.save.isPending} onClick={()=>prefs.save.mutate({key:'templates',value:rows.filter((_,index)=>i!==index)})}><Trash2 /></Button></div></article>)}</div>}</section>;
+  return <section className="portal-panel"><div className="portal-section-head"><div><h2>Your favourite orders</h2></div><Link href="/portal/orders" className="text-xs font-medium text-accent-ink">Choose an order to save →</Link></div>{!rows.length ? <EmptyState icon={<Bookmark />} title="Make your next order quicker" /> : <div className="portal-saved-grid">{rows.map((t,i)=><article className="portal-truck" key={`${t.orderId}-${i}`}><SavedOrderPreview orderId={t.orderId} /><h3 className="text-lg font-semibold text-ink break-words">{t.name}</h3><p className="text-xs text-muted">Products, site and payment method from your saved order.</p><div className="flex items-center justify-between gap-3"><Button variant="primary" asChild><Link href={`/portal/order?from=${t.orderId}`}><Copy />Use this order</Link></Button><Button size="icon-sm" aria-label={`Remove ${t.name}`} disabled={prefs.save.isPending} onClick={()=>prefs.save.mutate({key:'templates',value:rows.filter((_,index)=>i!==index)})}><Trash2 /></Button></div></article>)}</div>}</section>;
 }
 
 export function AnimatedValue({ value, kind = 'money' }: { value:number; kind?:'money'|'tonnes'|'number' }) {
@@ -189,7 +189,7 @@ export function AnimatedValue({ value, kind = 'money' }: { value:number; kind?:'
 
 function SavedOrderPreview({orderId}:{orderId:string}) {
  const q=useApi<import('@/lib/sales').OrderDetail>(`/api/v1/portal/orders/${orderId}`);
- if(q.error)return <p className="text-xs text-warn">Original order unavailable. Remove this favourite or choose another order.</p>;
+ if(q.error)return <p className="text-xs text-warn">Original order unavailable. Remove this favourite.</p>;
  if(!q.data)return <Skeleton className="h-28" />;
  const o=q.data.order;
  return <><div className="portal-truck-scene"><TruckArt bulk={q.data.lines.some(l=>l.kind==='PRODUCT'&&l.uom==='TONNE')} /></div><p className="font-mono text-xs text-faint">{o.orderNo}</p><ul className="grid gap-1 text-xs text-muted">{q.data.lines.filter(l=>l.kind==='PRODUCT').map(l=><li key={l.id}>{qty(l.quantity,l.uom)} · {l.description}</li>)}</ul><p className="text-xs text-muted">{o.collection==='DELIVERY'?o.siteName??'Delivery':'Pickup at Tsopoli'} · {o.trucks} trucks</p></>;

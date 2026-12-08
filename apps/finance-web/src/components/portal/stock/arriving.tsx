@@ -25,7 +25,6 @@ export function ArrivingPanel({ items }: { items: Arriving[] }) {
         <div>
           <p className="portal-eyebrow">From Golden Cement</p>
           <h2>On the way to you</h2>
-          <p>Confirm each delivery when it arrives: its bags go into your stock.</p>
         </div>
       </div>
       <ul className="grid gap-3">

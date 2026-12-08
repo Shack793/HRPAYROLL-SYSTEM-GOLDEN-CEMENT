@@ -169,7 +169,7 @@ function RetailersPage({ team, loading, error, refresh, refreshing }: { team?: T
       ) : !retailers.length ? (
         <Card className="p-2">
           <EmptyState icon={<Store />} title="No retailers yet"
-            description="Add the shops and builders you supply. Each gets their own sign-in to order cement through your account; their orders come to you to approve first."
+            description="Shops and builders get their own sign-in. Their orders come to you first."
             action={owner ? <Button variant="primary" onClick={() => ask("invite")}><UserPlus />Add your first retailer</Button> : undefined} />
         </Card>
       ) : !rows.length ? (
@@ -242,11 +242,11 @@ function HowItWorks({ team, owners, onOpen }: { team: Team; owners: Person[]; on
             </ul>
           </div>
         </div>
-        <p className="mt-5 border-t border-border pt-4 text-[13px] text-muted">Retailers see the prices you set in <Link href="/portal/stock" className="text-accent-ink underline">Stock</Link>. Their orders stay between you and them, and never go to Golden Cement.</p>
+        <p className="mt-5 border-t border-border pt-4 text-[13px] text-muted">Retailers see the prices you set in <Link href="/portal/stock" className="text-accent-ink underline">Stock</Link>.</p>
       </Card>
       <Card className="p-5">
         <p className="mb-1 text-[14px] font-semibold text-ink">Who runs this account</p>
-        <p className="mb-3 text-[12.5px] text-muted">Owners see everything. To add or change an owner, ask Golden Cement's sales team.</p>
+        <p className="mb-3 text-[12.5px] text-muted">Owners see everything. Golden Cement's sales team adds owners.</p>
         <ul className="grid gap-2">
           {owners.map((p) => (
             <li key={p.user_id} className="flex items-center gap-3 rounded-xl border border-border p-2.5">
@@ -259,9 +259,6 @@ function HowItWorks({ team, owners, onOpen }: { team: Team; owners: Person[]; on
             </li>
           ))}
         </ul>
-        {owners.some((p) => !p.primary_owner) ? (
-          <p className="mt-3 text-[12px] text-faint">Owners added before retailers existed keep running the account until you make them retailers.</p>
-        ) : null}
         <p className="mt-3 text-[12px] text-faint">{trimNumber(team.seats.used)} of {team.seats.limit} places used, owners included.</p>
       </Card>
     </div>

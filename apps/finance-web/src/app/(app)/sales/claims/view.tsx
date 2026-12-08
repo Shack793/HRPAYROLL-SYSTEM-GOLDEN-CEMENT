@@ -72,7 +72,7 @@ function DecideDialog({ value, onClose }: { value: { claim: ClaimView; status: "
   const accept = value?.status === "ACCEPTED";
   return (
     <Dialog open={!!value} onOpenChange={(o) => !o && onClose()} title={accept ? `Accept ${value?.claim.claimNo}` : `Don't accept ${value?.claim.claimNo ?? ""}`}
-      description={accept ? "Finance raises the credit note against the order's invoice. Say what was agreed." : "The distributor sees your reason."}
+      description={accept ? "Finance raises the credit note." : "The distributor sees your reason."}
       footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant={accept ? "primary" : "danger"} disabled={!accept && text.trim().length < 3} loading={save.isPending} onClick={() => save.mutate(undefined)}>{accept ? "Accept" : "Don't accept"}</Button></>}>
       <Field label={accept ? "What was agreed" : "Why"}><Textarea rows={3} autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder={accept ? "For example: credit 14 bags at the invoice price" : ""} /></Field>
     </Dialog>

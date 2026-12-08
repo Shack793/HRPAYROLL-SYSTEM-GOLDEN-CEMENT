@@ -38,10 +38,10 @@ export function SettleAll({ open, onOpenChange }: { open: boolean; onOpenChange:
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange} width="max-w-3xl" title="Settle all suggested"
-      subtitle="Each distributor's free credit to their oldest invoices, skipping invoices under a claim. Money held for loading is left alone."
+      subtitle="Free credit to the oldest invoices. Claims and loading money are skipped."
       actions={!result ? <Button variant="primary" disabled={!chosen.length || go.isPending} loading={go.isPending} onClick={() => go.mutate(undefined)}>Apply {money(total)}</Button> : null}>
       {plan.isLoading ? <div className="grid gap-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-14" />)}</div> : null}
-      {plan.data && !rows.length ? <EmptyState icon={<Check />} title="Nothing to settle" description="Every distributor's free credit is already applied." /> : null}
+      {plan.data && !rows.length ? <EmptyState icon={<Check />} title="Nothing to settle" /> : null}
 
       {result ? (
         <div className="grid gap-2">

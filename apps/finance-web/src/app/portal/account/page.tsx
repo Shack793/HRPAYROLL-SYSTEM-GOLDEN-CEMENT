@@ -118,7 +118,7 @@ export default function PortalAccount() {
             meter={limit > 0 && b.exposure !== undefined ? (toNumber(b.exposure) / limit) * 100 : null}
             sub={`Limit ${money(b.creditLimit, { decimals: false })} · ${s.customer.termsDays}-day terms`} />
         ) : (
-          <StatCard label="Set aside for loading" value={toNumber(b.reserved)} money sub="Held for trucks being loaded" />
+          <StatCard label="Set aside for loading" value={toNumber(b.reserved)} money  />
         )}
         {account ? (
           <StatCard label="Paid in advance" value={toNumber(b.credit)} money tone={toNumber(b.credit) > 0 ? "violet" : undefined}
@@ -127,12 +127,12 @@ export default function PortalAccount() {
           <StatCard label="Invoices to pay" value={b.open_invoices} onClick={b.open_invoices ? () => show(age === "open" ? null : "open", null) : undefined} active={age === "open"}
             sub={b.open_invoices ? `${money(b.owed)} outstanding` : "Nothing outstanding"} />
         )}
-        <StatCard label="You pay in" value={o?.averageDaysToPay ? Math.round(toNumber(o.averageDaysToPay)) : null} suffix="days" sub="On average, from invoice to payment" />
+        <StatCard label="You pay in" value={o?.averageDaysToPay ? Math.round(toNumber(o.averageDaysToPay)) : null} suffix="days" sub="On average" />
       </StatGrid>
 
       <div className={SPLIT}>
         <Card>
-          <CardHeader title="Twelve months" description="Billed and paid each month. Click a month to see its invoices." />
+          <CardHeader title="Twelve months" />
           {o ? (
             <MonthlyChart rows={o.monthly.map((m) => ({ month: m.month, billed: toNumber(m.billed), paid: toNumber(m.paid), tonnes: toNumber(m.tonnes) }))}
               series={[{ key: "billed", label: "Billed", color: "var(--chart-1)" }, { key: "paid", label: "Paid", color: "var(--chart-2)" }]}
@@ -141,7 +141,7 @@ export default function PortalAccount() {
           ) : <Skeleton className="mx-5 mb-5 h-[250px]" />}
         </Card>
         <Card>
-          <CardHeader title="What you owe, by age" description="Click a row to see those invoices" />
+          <CardHeader title="What you owe, by age" />
           {!o ? <Skeleton className="mx-5 mb-5 h-40" /> : ageing.some((a) => a.value > 0) ? (
             <Breakdown parts={ageing} format={(v) => money(v)} onPick={(k) => show(k, month)} picked={age} />
           ) : <p className="px-5 pb-5 text-[13px] text-muted">Nothing owed. Thank you.</p>}
@@ -158,7 +158,7 @@ export default function PortalAccount() {
         </div>
         <ActivityList items={activity} empty={o ? "No invoices or payments yet." : "Loading…"} />
       </div>
-      <p className="text-center text-[12.5px] text-faint">Pay by bank transfer or mobile money and quote your invoice number, or your customer code {s.customer.code}. Payments show here once received.</p>
+      <p className="text-center text-[12.5px] text-faint">Quote your invoice number or {s.customer.code} when you pay.</p>
       <InvoiceDetail id={open} onClose={() => setOpen(null)} />
     </div>
   );

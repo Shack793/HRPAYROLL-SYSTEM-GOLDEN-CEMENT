@@ -107,7 +107,7 @@ function PeriodPanel({ p, can }: { p: Period; can: (x: string) => boolean }) {
                   {i.link ? <Button size="sm" variant="ghost" asChild><Link href={i.link}>Open<ArrowRight /></Link></Button> : null}
                 </div>
               ))}
-              {!c.issues?.length ? <div className="flex items-center gap-3 px-5 py-6 text-[13.5px] text-good"><CircleCheck className="size-5" />Every check passes: billing, banking, approvals and payables are all clear for this month.</div> : null}
+              {!c.issues?.length ? <div className="flex items-center gap-3 px-5 py-6 text-[13.5px] text-good"><CircleCheck className="size-5" />All checks pass for this month.</div> : null}
             </div>
           </Card>
         </>

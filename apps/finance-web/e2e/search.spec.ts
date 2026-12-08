@@ -21,7 +21,7 @@ test("lists that had no search can now be searched and filtered", async ({ page 
   // Trial balance: find an account; grand totals stay whole.
   await page.goto("/finance/ledger/trial-balance");
   await page.getByPlaceholder("Account code or name").fill("receivable");
-  await expect(page.getByText("the totals below are for the whole trial balance")).toBeVisible();
+  await expect(page.getByText("Totals cover the whole trial balance.")).toBeVisible();
   await expect(page.locator("tbody tr").filter({ hasText: "Trade receivables" })).toHaveCount(1);
   await expect(page.locator("tbody tr").filter({ hasText: "Cash on hand" })).toHaveCount(0);
 
