@@ -144,6 +144,29 @@ test("manual entry logs the exit bridge's loaded weight onto the ticket the entr
   expect(posted).not.toHaveProperty("supervisor");
 });
 
+test("manual entry at the exit bridge starts from the loaded weight the loading bay noted: the operator only logs it", async ({ page }) => {
+  let posted: Record<string, unknown> | null = null;
+  await page.route(`${OPS}/weighbridge/truck?*`, (r) => r.fulfill({ json: {
+    reg: "GR 4521-22", found: true, lastSeenAt: minutesAgo(20), lastTare: "15000.0", recentTares: ["15000.0"], recentGrosses: [], bayConfirms: true,
+    cementSlip: slip({ status: "LOADED" }), gate: { slip: slip({ status: "LOADED" }), mayEnter: true, problems: [], cleared: true }, openTicket: weighedIn(),
+    bayGrossKg: "45000.0",
+  } }));
+  await page.route(`${OPS}/weighbridge/manual`, async (r) => {
+    posted = r.request().postDataJSON();
+    await r.fulfill({ status: 201, json: weighedIn({ grossKg: "45000.0", netKg: "30000.0", outcome: "DISPATCHED", status: "EXITED", grossBridge: "EXIT", grossAt: now,
+      grossBy: "Yaw Mensah", grossSource: "MANUAL", reviewStatus: "APPROVED", reviewedName: "Approved automatically", reviewedAt: now, operatorName: "Yaw Mensah" }) });
+  });
+  // Sent on from the loading bay: the truck and the exit bridge come with the link.
+  await login(page, "weighbridge", "/operations/manual-entry?reg=GR%204521-22&bridge=EXIT");
+  await expect(page.getByLabel("Truck number")).toHaveValue("GR 4521-22");
+  await expect(page.getByLabel("Loaded weight (gross), kg")).toHaveValue("45,000");
+  await expect(page.getByText("from the loading bay")).toBeVisible();
+  await expect(page.getByText("30,000 kg").first()).toBeVisible();
+  await page.getByRole("button", { name: /Log loaded weight/ }).click();
+  await expect(page.getByText("TSP-IN-1 logged").first()).toBeVisible();
+  expect(posted).toMatchObject({ vehicleReg: "GR 4521-22", operation: "DISPATCH", bridge: "EXIT", grossKg: "45000", tareKg: null });
+});
+
 test("the gate records a truck the weighbridge weighed in before the gate saw it, and shows each visit's weights", async ({ page }) => {
   const ROOT = `${OPS}/gate`;
   const late = slip({ id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", slipNo: "LS-2026-000107", orderNo: "SO-2026-000107", vehicleReg: "GW 5521-24", customerName: "Tema Distributor" });

@@ -370,6 +370,40 @@ class WeighbridgeIntegrationTest {
     }
 
     @Test
+    void theBayMarksATruckLoadedWithItsLoadedWeightAndTheExitBridgeStartsFromIt() {
+        CustomerView c = distributor();
+        String reg = reg("GB");
+        Sales.OrderView o = confirmedOrder(c, reg);
+        Sales.SlipView slip = loading.forOrder(o.id()).get(0);
+        TicketView in = as(OPERATOR, () -> tickets.manual(dispatch(reg, null, null, null, null)));
+
+        // Who may mark it loaded: packing or the weighbridge operator, never sales; the weight is checked against the empty one.
+        assertRule(() -> as(OFFICER, () -> bay.confirm(slip.id(), null, new BigDecimal("45000"))), "FORBIDDEN");
+        assertRule(() -> as(OPERATOR, () -> bay.confirm(slip.id(), null, new BigDecimal("14000"))), "BAD_GROSS");
+        assertRule(() -> as(OPERATOR, () -> bay.confirm(slip.id(), null, new BigDecimal("200000"))), "BAD_GROSS");
+        assertThat(loading.get(slip.id()).status()).as("a refused weight marks nothing").isEqualTo("WEIGHED_IN");
+
+        assertThat(as(OPERATOR, () -> bay.confirm(slip.id(), new BigDecimal("600"), new BigDecimal("45200"))).status()).isEqualTo("LOADED");
+        Map<String, Object> truck = as(OPERATOR, () -> tickets.truck(reg));
+        assertThat((BigDecimal) truck.get("bayGrossKg")).isEqualByComparingTo("45200");
+        assertThat(((TicketView) truck.get("openTicket")).id()).isEqualTo(in.id());
+        assertThat(((TicketView) truck.get("openTicket")).grossKg()).as("only a note until the exit bridge logs it").isNull();
+        // Still loaded, still on the bridge's way: the weight may be noted again.
+        as(PACKING, () -> bay.confirm(slip.id(), null, new BigDecimal("45000")));
+        assertThat((BigDecimal) as(OPERATOR, () -> tickets.truck(reg)).get("bayGrossKg")).isEqualByComparingTo("45000");
+        assertThat(rows(bay.board(null).get("lanes")).stream().flatMap(l -> rows(l.get("trucks")).stream())
+                .filter(t -> t.get("ticket") != null && in.ticketNo().equals(((Map<?, ?>) t.get("ticket")).get("ticket_no"))).findFirst())
+                .hasValueSatisfying(t -> assertThat((BigDecimal) ((Map<?, ?>) t.get("ticket")).get("bay_gross_kg")).isEqualByComparingTo("45000"));
+
+        // The exit bridge logs it: dispatched on the bridge's weight, and the bay's stays a note.
+        TicketView out = as(OPERATOR, () -> tickets.manual(byHand("EXIT", reg, "DISPATCH", "45000", null, null)));
+        assertThat(out.id()).isEqualTo(in.id());
+        assertThat(out.netKg()).isEqualByComparingTo("30000");
+        assertThat(loading.get(slip.id()).status()).isEqualTo("DISPATCHED");
+        assertRule(() -> as(OPERATOR, () -> bay.confirm(slip.id(), null, new BigDecimal("45000"))), "NOT_ON_BAY");
+    }
+
+    @Test
     void manualEntryWeighsATruckOnTheSlipItIsHereForAndClosesWhatItLeftUnfinished() {
         CustomerView c = distributor();
         String reg = reg("GV");

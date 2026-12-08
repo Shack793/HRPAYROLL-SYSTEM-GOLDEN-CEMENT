@@ -2700,6 +2700,13 @@
                   "file": {
                     "type": "string",
                     "format": "binary"
+                  },
+                  "files": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    }
                   }
                 }
               }
@@ -3847,7 +3854,7 @@
         "tags": [
           "Distributor registration"
         ],
-        "summary": "Register a new distributor with the business registration and the owner's Ghana Card; a confirmation link is emailed",
+        "summary": "Register a new distributor with the business registration and the owner's Ghana Card (up to three files each, such as both sides of the card); a confirmation link is emailed",
         "operationId": "register",
         "requestBody": {
           "content": {
@@ -4021,6 +4028,85 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PriceChange"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/wallet/top-ups": {
+      "post": {
+        "tags": [
+          "Distributor portal"
+        ],
+        "summary": "Tell accounts about a bank or mobile money payment made to top up the wallet, with one to five photos or PDFs (parts named \"files\")",
+        "operationId": "topUp",
+        "parameters": [
+          {
+            "name": "amount",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "method",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "reference",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "paidOn",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "files": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
                 }
               }
             }
@@ -5247,7 +5333,7 @@
         "tags": [
           "Distributor portal"
         ],
-        "summary": "Tell accounts about a bank or mobile money payment, with an optional photo of the slip",
+        "summary": "Tell accounts about a bank or mobile money payment, with one to five photos or PDFs proving it (parts named \"files\")",
         "operationId": "paymentNotice",
         "parameters": [
           {
@@ -5302,6 +5388,13 @@
                   "file": {
                     "type": "string",
                     "format": "binary"
+                  },
+                  "files": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    }
                   }
                 }
               }
@@ -5316,6 +5409,38 @@
                 "schema": {
                   "type": "object",
                   "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/orders/{id}/pay-from-wallet": {
+      "post": {
+        "tags": [
+          "Distributor portal"
+        ],
+        "summary": "Pay an order waiting for payment from the wallet's free money",
+        "operationId": "pay",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderView"
                 }
               }
             }
@@ -6594,7 +6719,7 @@
         "tags": [
           "Loading bay"
         ],
-        "summary": "Packing confirms the bags on a truck that is weighed in (bags: up to the slip; left out, the slip's count)",
+        "summary": "Marks a weighed-in truck loaded (bags: up to the slip; left out, the slip's count) with its loaded weight if known; a loaded truck may have its loaded weight noted until it is weighed out",
         "operationId": "loaded",
         "parameters": [
           {
@@ -6611,7 +6736,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Bags"
+                "$ref": "#/components/schemas/Loaded"
               }
             }
           }
@@ -10616,7 +10741,7 @@
         "tags": [
           "Sales"
         ],
-        "summary": "Finished cement: in store, promised to approved orders, free for new ones, and waiting for approval",
+        "summary": "Finished cement: in store, set aside for paid orders, free for new ones, and wanted by orders not paid yet",
         "operationId": "stock",
         "responses": {
           "200": {
@@ -10628,6 +10753,86 @@
                   "items": {
                     "$ref": "#/components/schemas/Line"
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sales/stock/overview": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "summary": "The sales manager's stock page: all the plant's finished cement, what paid orders have set aside, what is free, what unpaid orders want, how fast it leaves and is made, and the orders behind it",
+        "operationId": "stockOverview",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sales/stock/moves": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "summary": "Every bag in and out of the plant's store, newest first (kind: IN, OUT, OUTPUT, DISPATCH, COUNT, ADJUSTMENT...)",
+        "operationId": "stockMoves",
+        "parameters": [
+          {
+            "name": "sku",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResultMapStringObject"
                 }
               }
             }
@@ -10767,6 +10972,82 @@
         "parameters": [
           {
             "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sales/payment-notices/{id}/files": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "noticeFiles",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sales/payment-notices/{id}/files/{fileId}": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "noticeFile",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "fileId",
             "in": "path",
             "required": true,
             "schema": {
@@ -12034,6 +12315,50 @@
         }
       }
     },
+    "/api/v1/portal/wallet": {
+      "get": {
+        "tags": [
+          "Distributor portal"
+        ],
+        "summary": "The distributor's wallet: money paid in and not yet used, what is held for orders, and its history",
+        "operationId": "wallet_1",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/wallet/summary": {
+      "get": {
+        "tags": [
+          "Distributor portal"
+        ],
+        "summary": "The wallet's headline figures, for the order form and home",
+        "operationId": "summary_1",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/portal/tracking": {
       "get": {
         "tags": [
@@ -12202,7 +12527,7 @@
         "tags": [
           "Distributor portal"
         ],
-        "operationId": "summary_1",
+        "operationId": "summary_2",
         "responses": {
           "200": {
             "description": "OK",
@@ -12223,7 +12548,7 @@
         "tags": [
           "Distributor portal"
         ],
-        "summary": "Your stock: each product in the store, set aside for retailers, kept back and free; its pace and what is on the way",
+        "summary": "Your stock: each product in the store, set aside for paid retailer orders, kept back and free; its pace and what is on the way",
         "operationId": "overview_2",
         "responses": {
           "200": {
@@ -12482,7 +12807,7 @@
         "tags": [
           "Distributor portal"
         ],
-        "summary": "Retailer orders (view: OPEN, WAITING, APPROVED, DELIVERED, CLOSED or ALL): a retailer's own, or every retailer's for the owner",
+        "summary": "Retailer orders (view: OPEN, WAITING, APPROVED, DELIVERED, CLOSED or ALL; sort: newest or oldest): a retailer's own, or every retailer's for the owner",
         "operationId": "list_8",
         "parameters": [
           {
@@ -12503,6 +12828,14 @@
           },
           {
             "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
             "in": "query",
             "required": false,
             "schema": {
@@ -12952,6 +13285,82 @@
         "parameters": [
           {
             "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/payment-notices/{id}/files": {
+      "get": {
+        "tags": [
+          "Distributor portal"
+        ],
+        "operationId": "noticeFiles_1",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/payment-notices/{id}/files/{fileId}": {
+      "get": {
+        "tags": [
+          "Distributor portal"
+        ],
+        "operationId": "noticeFile_1",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "fileId",
             "in": "path",
             "required": true,
             "schema": {
@@ -13667,7 +14076,7 @@
           "Weighbridge"
         ],
         "summary": "Live figures: today against the same time yesterday, hour by hour, and what is waiting",
-        "operationId": "summary_2",
+        "operationId": "summary_3",
         "responses": {
           "200": {
             "description": "OK",
@@ -13959,7 +14368,7 @@
         "tags": [
           "Production"
         ],
-        "operationId": "summary_3",
+        "operationId": "summary_4",
         "responses": {
           "200": {
             "description": "OK",
@@ -14070,7 +14479,7 @@
           "Warehouse and stock"
         ],
         "summary": "Stock by material and place, today's receipts and dispatches, and what needs attention",
-        "operationId": "summary_4",
+        "operationId": "summary_5",
         "responses": {
           "200": {
             "description": "OK",
@@ -14389,7 +14798,7 @@
           "Fleet and appointments"
         ],
         "summary": "Trucks available, in maintenance and out; papers and licences running out",
-        "operationId": "summary_5",
+        "operationId": "summary_6",
         "responses": {
           "200": {
             "description": "OK",
@@ -19599,10 +20008,13 @@
           }
         }
       },
-      "Bags": {
+      "Loaded": {
         "type": "object",
         "properties": {
           "bags": {
+            "type": "number"
+          },
+          "grossKg": {
             "type": "number"
           }
         }
@@ -20946,22 +21358,6 @@
           }
         }
       },
-      "Loaded": {
-        "type": "object",
-        "properties": {
-          "bagsLoaded": {
-            "type": "number"
-          },
-          "loadingPoint": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "at": {
-            "type": "string",
-            "format": "date-time"
-          }
-        }
-      },
       "DeliveryReversed": {
         "type": "object",
         "properties": {
@@ -22201,6 +22597,30 @@
           }
         }
       },
+      "PageResultMapStringObject": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": {}
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "Member": {
         "type": "object",
         "properties": {
@@ -22285,6 +22705,41 @@
           },
           "markLoaded": {
             "type": "boolean"
+          },
+          "payFromWallet": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Amendment": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "by": {
+            "type": "string"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Change"
+            }
+          }
+        }
+      },
+      "Change": {
+        "type": "object",
+        "properties": {
+          "what": {
+            "type": "string"
+          },
+          "before": {
+            "type": "string"
+          },
+          "after": {
+            "type": "string"
           }
         }
       },
@@ -22490,6 +22945,9 @@
           },
           "paymentAmount": {
             "type": "number"
+          },
+          "amendment": {
+            "$ref": "#/components/schemas/Amendment"
           }
         }
       },
@@ -22593,6 +23051,9 @@
           },
           "ownOrder": {
             "type": "boolean"
+          },
+          "amendment": {
+            "$ref": "#/components/schemas/Amendment"
           }
         }
       },
@@ -22661,30 +23122,6 @@
           "totals": {
             "type": "object",
             "additionalProperties": {}
-          }
-        }
-      },
-      "PageResultMapStringObject": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "additionalProperties": {}
-            }
-          },
-          "page": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "size": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "total": {
-            "type": "integer",
-            "format": "int64"
           }
         }
       },

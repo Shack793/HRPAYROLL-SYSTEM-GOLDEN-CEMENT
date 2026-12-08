@@ -1,8 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 
 /**
- * The loading bay: the day's trucks by loading point, found by their slip (typed or scanned), filtered by stage and point, and
- * marked loaded by packing so the exit bridge may weigh them out. The plant API is answered here, so nothing is written.
+ * The loading bay: the day's trucks by loading point, found by their slip (typed or scanned), filtered by stage and point. A truck
+ * with its empty weight opens, to be marked loaded with its bags and loaded weight; the exit bridge then weighs it out from that
+ * weight. The plant API is answered here, so nothing is written.
  */
 
 const OPS = "**/api/bff/api/v1/operations";
@@ -30,9 +31,9 @@ function slip(over: Record<string, unknown> = {}) {
   };
 }
 const ticket = (slipId: string, no: string) => ({ slip_id: slipId, ticket_no: no, status: "WEIGHED_IN", source: "SCALE", first_kg: "15000.0", gross_kg: null,
-  first_at: minutesAgo(12), hold_reason: null });
+  first_at: minutesAgo(12), hold_reason: null, bay_gross_kg: null as string | null });
 
-test("the loading bay finds a truck by its slip, filters by stage and point, and packing marks it loaded", async ({ page }) => {
+test("the loading bay finds a truck by its slip, filters by stage and point, and packing opens it to mark it loaded", async ({ page }) => {
   const loading = slip({ slipNo: "LS-2026-000777", vehicleReg: "GR 4521-22", status: "WEIGHED_IN", weighedInAt: minutesAgo(12) });
   const loaded = slip({ vehicleReg: "GT 1100-25", status: "LOADED", customerName: "Ho Traders", loadedAt: minutesAgo(3), bagsLoaded: "600" });
   const coming = slip({ vehicleReg: "AS 3301-21", customerName: "Kumasi Cement Hub" });
@@ -83,15 +84,51 @@ test("the loading bay finds a truck by its slip, filters by stage and point, and
   await page.getByRole("button", { name: "Clear", exact: true }).click();
   await page.screenshot({ path: "test-results/loading-bay.png", animations: "disabled", fullPage: true });
 
-  // Packing marks the bagged truck loaded, two bags short; the exit bridge may then weigh it out.
-  const card = page.getByRole("listitem").filter({ hasText: "GR 4521-22" });
-  await card.getByRole("button", { name: "Mark loaded" }).click();
+  // Only a truck with its empty weight opens. Packing marks the bagged one loaded inside, two bags short, with its loaded weight.
+  await expect(page.getByRole("button", { name: "Open AS 3301-21" })).toHaveCount(0);
+  await expect(page.getByRole("listitem").filter({ hasText: "GR 4521-22" }).getByText("Mark loaded")).toBeVisible();
+  await page.getByRole("button", { name: "Open GR 4521-22" }).click();
   const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("15,000 kg")).toBeVisible();
   await expect(dialog.getByLabel("Bags put on the truck")).toHaveValue("600");
   await dialog.getByLabel("Bags put on the truck").fill("598");
   await expect(dialog.getByText("2 short of the slip: the customer is billed for 598.")).toBeVisible();
-  await dialog.getByRole("button", { name: "Mark loaded" }).click();
-  await expect.poll(() => posted).toEqual({ bags: "598" });
+  await dialog.getByLabel("Gross, kg").fill("14000");
+  await expect(dialog.getByText("More than the empty weight of 15,000 kg.")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Mark as loaded" })).toBeDisabled();
+  await dialog.getByLabel("Gross, kg").fill("44900");
+  await expect(dialog.getByText("29,900 kg").first()).toBeVisible();
+  await expect(dialog.getByText("As expected")).toBeVisible();
+  await page.screenshot({ path: "test-results/loading-bay-sheet.png", animations: "disabled" });
+  await dialog.getByRole("button", { name: "Mark as loaded" }).click();
+  await expect.poll(() => posted).toEqual({ bags: "598", grossKg: "44900" });
+});
+
+test("the weighbridge operator opens a loaded truck, sees the weight the bay noted, and goes on to weigh it out", async ({ page }) => {
+  const onBay = slip({ vehicleReg: "GR 4521-22", status: "WEIGHED_IN", weighedInAt: minutesAgo(12) });
+  const loaded = slip({ vehicleReg: "GT 1100-25", status: "LOADED", weighedInAt: minutesAgo(30), loadedAt: minutesAgo(3), bagsLoaded: "600" });
+  await page.route(`${OPS}/loading-bay?*`, (r) => r.fulfill({ json: {
+    date: now.slice(0, 10), weighbridgeDispatch: true, lanes: [
+      { point: 1, label: "Loading point 1", trucks: [{ slip: onBay, ticket: ticket(onBay.id, "WBM-1") }, { slip: loaded, ticket: { ...ticket(loaded.id, "WBM-2"), bay_gross_kg: "45000.0" } }] },
+      { point: null, label: "Bulk spouts", trucks: [] },
+    ],
+  } }));
+  await login(page, "weighbridge", "/operations/loading");
+
+  // The weighbridge may mark a truck loaded too.
+  await page.getByRole("button", { name: "Open GR 4521-22" }).click();
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Mark as loaded" })).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Close" }).first().click();
+
+  const card = page.getByRole("listitem").filter({ hasText: "GT 1100-25" });
+  await expect(card.getByText("45,000 kg")).toBeVisible();
+  await expect(card.getByText("30,000 kg")).toBeVisible();
+  await page.getByRole("button", { name: "Open GT 1100-25" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("Noted by the bay")).toBeVisible();
+  await expect(dialog.getByText("30,000 kg")).toBeVisible();
+  await expect(dialog.getByText(/Manual entry brings up GT 1100-25 with 45,000 kg/)).toBeVisible();
+  await expect(dialog.getByRole("link", { name: "Weigh out" })).toHaveAttribute("href", "/operations/manual-entry?reg=GT%201100-25&bridge=EXIT");
 });
 
 test("the loading bay fits a phone: filters stack and the lanes run one under another", async ({ page }) => {

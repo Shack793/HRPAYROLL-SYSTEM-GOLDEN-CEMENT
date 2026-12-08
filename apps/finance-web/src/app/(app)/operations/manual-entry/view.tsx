@@ -27,6 +27,7 @@ const STATION_KEY = "gc.weighbridge.station";
 const REG = /^[A-Za-z0-9][A-Za-z0-9 -]{1,18}[A-Za-z0-9]$/;
 const FROM_SLIP = "From the loading slip";
 const FROM_HISTORY = "From the truck's history";
+const FROM_BAY = "From the loading bay";
 
 /** A scanned or typed loading slip: its number, the token in its QR code, or the QR's check link. Anything else is a plate. */
 function slipRef(text: string): string {
@@ -180,7 +181,8 @@ export default function ManualEntry() {
     setForm((f) => {
       const patch: Partial<Form> = {};
       for (const [k, v] of Object.entries(values) as [keyof Form, string | undefined][]) {
-        if (v && v !== f[k] && (!f[k].trim() || (from === FROM_SLIP && filledFrom.current[k] === FROM_HISTORY))) patch[k] = v;
+        const replaces = (from === FROM_SLIP && filledFrom.current[k] === FROM_HISTORY) || (from === FROM_BAY && filledFrom.current[k] === FROM_BAY);
+        if (v && v !== f[k] && (!f[k].trim() || replaces)) patch[k] = v;
       }
       if (!Object.keys(patch).length) return f;
       setFilled((x) => ({ ...x, ...Object.fromEntries(Object.keys(patch).map((k) => [k, from])) }));
@@ -204,6 +206,13 @@ export default function ManualEntry() {
     }, FROM_HISTORY);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lookedUp?.reg, correcting, takes, !!stop, completing]);
+
+  // At the exit bridge, the loaded weight the loading bay noted: the operator checks it against the bridge and logs it.
+  const bayGross = !correcting && operation === "DISPATCH" && takes === "gross" && completing && !stop && !bayWait ? lookedUp?.bayGrossKg : undefined;
+  React.useEffect(() => {
+    if (bayGross) fillIn({ gross: String(toNumber(bayGross)) }, FROM_BAY);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bayGross]);
 
   // A scanned slip brings its truck up; a used one is refused here.
   const scanProblem = !scanned ? "" : scan.error ? (scan.error.status === 404 ? `There is no loading slip ${scanned}.` : scan.error.message)
@@ -666,7 +675,7 @@ function WeightField({ label, sub, optional, value, filled, error, history, auto
   const id = React.useId();
   const field = useGroupedField(value, onChange, 3);
   return (
-    <Field htmlFor={id} label={<span className="flex flex-wrap items-center gap-2">{label}{sub ? <span className="rounded-full bg-surface-3 px-1.5 text-[10.5px] font-medium text-muted">{sub}</span> : null}{optional ? <span className="text-[11.5px] font-normal text-faint">optional</span> : null}{filled ? <span className="rounded-full bg-accent-soft px-1.5 text-[10.5px] font-medium text-accent-ink">from history</span> : null}</span>} error={error}>
+    <Field htmlFor={id} label={<span className="flex flex-wrap items-center gap-2">{label}{sub ? <span className="rounded-full bg-surface-3 px-1.5 text-[10.5px] font-medium text-muted">{sub}</span> : null}{optional ? <span className="text-[11.5px] font-normal text-faint">optional</span> : null}{filled ? <span className="rounded-full bg-accent-soft px-1.5 text-[10.5px] font-medium text-accent-ink">{filled === FROM_BAY ? "from the loading bay" : "from history"}</span> : null}</span>} error={error}>
       <div className="grid gap-1.5">
         <Input id={id} aria-label={label} {...field} onBlur={onBlur} autoFocus={autoFocus} className={cn("h-11 text-right text-[17px] font-semibold tabular", optional && !value && "border-dashed")} placeholder="0" />
         {history?.length ? <div className="flex flex-wrap gap-1">{history.slice(0, 4).map((h) => (

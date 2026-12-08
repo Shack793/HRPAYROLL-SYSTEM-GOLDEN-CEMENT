@@ -135,6 +135,8 @@ export type TruckLookup = {
   supersedes?: { ticket_no: string; slip_no: string; weighed_at: string }[];
   /** Its weighing still waiting for the other bridge; the next weight completes it. */
   openTicket?: Ticket;
+  /** The loaded weight the loading bay noted when it marked the truck loaded: the exit bridge starts from it. */
+  bayGrossKg?: string;
   /** Its usual empty weight: a company truck's stored one, or the middle of its last few. */
   usualTare?: { kg: string; tolerance: string; basis: string };
 };
@@ -222,8 +224,9 @@ export const GATE_PURPOSE: Record<GatePurpose, string> = {
 
 /* ------------------------------------------------------------------ the loading bay */
 
+/** A bay truck's ticket: its empty weight (first_kg), the loaded weight once the exit bridge logs it, and the loaded weight the bay noted. */
 export type BayTicket = { slip_id: string; ticket_no: string; status: Outcome; source: TicketSource; first_kg: string | null; gross_kg: string | null;
-  first_at: string; hold_reason: string | null };
+  first_at: string; hold_reason: string | null; bay_gross_kg: string | null };
 
 export type BayLane = { point: number | null; label: string; trucks: { slip: LoadingSlip; ticket: BayTicket | null }[] };
 

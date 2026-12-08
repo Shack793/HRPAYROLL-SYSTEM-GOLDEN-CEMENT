@@ -1,11 +1,13 @@
 "use client";
 
-import { Button, Card, cn, EmptyState, Field, Input, NativeSelect, PageHeader, relative, Segmented, Skeleton, StatCard, StatGrid, toNumber } from "@pms/ui";
-import { Check, Info, PackageCheck, Truck, X } from "lucide-react";
+import { Button, Card, cn, Dialog, EmptyState, Field, Input, NativeSelect, PageHeader, relative, Segmented, Skeleton, StatCard, StatGrid, time, toNumber } from "@pms/ui";
+import { Check, ChevronRight, Info, PackageCheck, Scale, Truck, X } from "lucide-react";
+import Link from "next/link";
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
+import { useGroupedField } from "@/components/grouped-field";
 import { HistoryFold } from "@/components/history-fold";
-import { ConfirmDialog, OpsBadge } from "@/components/operations/bits";
+import { OpsBadge } from "@/components/operations/bits";
 import { OperationsNav, OperationsError, RefreshStatus } from "@/components/operations/workspace";
 import { matchesQuery, SearchBox, today } from "@/components/toolbar";
 import { api, useAction, useApi } from "@/lib/api";
@@ -42,12 +44,15 @@ export default function LoadingBay() {
   const [stage, setStage] = useQueryState("stage", parseAsString.withDefault("all"));
   const [point, setPoint] = useQueryState("point", parseAsString.withDefault(""));
   const [sku, setSku] = useQueryState("product", parseAsString.withDefault(""));
-  const [loading, setLoading] = React.useState<LoadingSlip | null>(null);
+  const [openId, setOpenId] = React.useState<string | null>(null);
   const board = useApi<LoadingBoard>(`${OPS}/loading-bay`, { date }, { refetchInterval: 10_000, keepPrevious: true });
   const b = board.data;
   const all = React.useMemo(() => b?.lanes.flatMap((l) => l.trucks) ?? [], [b]);
   const count = (s: Exclude<Stage, "all">) => all.filter((t) => STAGE_OF[t.slip.status] === s).length;
-  const confirm = can("FINISHED_GOODS_MANAGE") && !!b?.weighbridgeDispatch;
+  // Packing or the weighbridge marks a truck loaded, when the weighbridge dispatches the loads.
+  const canLoad = (can("FINISHED_GOODS_MANAGE") || can("WEIGHBRIDGE_RECORD")) && !!b?.weighbridgeDispatch;
+  const opened = openId ? all.find((t) => t.slip.id === openId) ?? null : null;
+  const openedLane = openId ? b?.lanes.find((l) => l.trucks.some((t) => t.slip.id === openId))?.label : undefined;
   const products = React.useMemo(() => [...new Map(all.map((t) => [t.slip.sku, t.slip.product])).entries()], [all]);
 
   // The search and the point and product filters set what is counted; the stage then narrows what is shown.
@@ -122,17 +127,17 @@ export default function LoadingBay() {
       ) : (
         <div className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {shown.map(({ lane, trucks }) => (
-            <Lane key={lane.label} lane={lane} trucks={trucks} confirm={confirm} onLoad={setLoading} exact={exact} foldGone={stage !== "gone" && !q} />
+            <Lane key={lane.label} lane={lane} trucks={trucks} canLoad={canLoad} onOpen={setOpenId} exact={exact} foldGone={stage !== "gone" && !q} />
           ))}
         </div>
       )}
-      <MarkLoaded slip={loading} onClose={() => setLoading(null)} />
+      <TruckSheet truck={opened} lane={openedLane} canLoad={canLoad} canWeigh={can("WEIGHBRIDGE_RECORD")} onClose={() => setOpenId(null)} />
     </div>
   );
 }
 
-function Lane({ lane, trucks: list, confirm, onLoad, exact, foldGone }: {
-  lane: BayLane; trucks: BayTruck[]; confirm: boolean; onLoad: (s: LoadingSlip) => void; exact: string[]; foldGone: boolean;
+function Lane({ lane, trucks: list, canLoad, onOpen, exact, foldGone }: {
+  lane: BayLane; trucks: BayTruck[]; canLoad: boolean; onOpen: (id: string) => void; exact: string[]; foldGone: boolean;
 }) {
   const trucks = [...list].sort((a, b) => (ORDER[a.slip.status] ?? 9) - (ORDER[b.slip.status] ?? 9));
   const live = trucks.filter((t) => !["DISPATCHED", "CANCELLED"].includes(t.slip.status));
@@ -140,7 +145,7 @@ function Lane({ lane, trucks: list, confirm, onLoad, exact, foldGone }: {
   const busy = lane.trucks.filter((t) => t.slip.status === "WEIGHED_IN" || t.slip.status === "LOADED").length;
   const done = lane.trucks.filter((t) => t.slip.status === "DISPATCHED").length;
   const total = lane.trucks.filter((t) => t.slip.status !== "CANCELLED").length;
-  const card = (t: BayTruck) => <TruckCard key={t.slip.id} truck={t} confirm={confirm} onLoad={onLoad} found={exact.includes(t.slip.id)} />;
+  const card = (t: BayTruck) => <TruckCard key={t.slip.id} truck={t} canLoad={canLoad} onOpen={onOpen} found={exact.includes(t.slip.id)} />;
   return (
     <Card className="flex min-w-0 flex-col overflow-hidden">
       <div className="grid gap-2.5 border-b border-border px-4 pb-3 pt-3.5">
@@ -181,15 +186,31 @@ function stepOf(status: string): number {
   return status === "DISPATCHED" ? 3 : status === "LOADED" || status === "HELD" ? 2 : status === "WEIGHED_IN" ? 1 : 0;
 }
 
-function TruckCard({ truck: { slip: s, ticket }, confirm, onLoad, found }: { truck: BayTruck; confirm: boolean; onLoad: (s: LoadingSlip) => void; found: boolean }) {
+
+/** The loaded weight to show: the exit bridge's once logged, else what the bay noted. */
+function weights(s: LoadingSlip, ticket: BayTruck["ticket"]) {
+  const tare = ticket?.first_kg ?? s.tareKg;
+  const logged = s.grossKg ?? ticket?.gross_kg ?? null;
+  const gross = logged ?? ticket?.bay_gross_kg ?? null;
+  const net = s.netKg ? toNumber(s.netKg) : gross && tare ? toNumber(gross) - toNumber(tare) : null;
+  return { tare, gross, net, fromBay: !logged && !!gross };
+}
+
+/** A truck on the bay. Once it has its empty weight it opens, to mark it loaded and see its weights. */
+function TruckCard({ truck: { slip: s, ticket }, canLoad, onOpen, found }: { truck: BayTruck; canLoad: boolean; onOpen: (id: string) => void; found: boolean }) {
   const done = s.status === "DISPATCHED" || s.status === "CANCELLED";
   const now = s.status === "WEIGHED_IN";
   const step = stepOf(s.status);
+  const w = weights(s, ticket);
+  const openable = !!w.tare;
   return (
-    <li className={cn("grid gap-2.5 rounded-xl border bg-surface p-3 text-[12.5px] transition-[box-shadow,border-color]",
+    <li className={cn("group relative grid gap-2.5 rounded-xl border bg-surface p-3 text-[12.5px] transition-[box-shadow,border-color,transform]",
       found ? "border-accent shadow-[0_0_0_3px_var(--color-accent-soft)]"
         : now ? "border-accent/40 shadow-[0_0_0_3px_var(--color-accent-soft)]" : s.status === "LOADED" ? "border-violet/40" : s.status === "HELD" ? "border-bad/40" : "border-border",
-      done && "bg-surface-2/60")}>
+      done && "bg-surface-2/60",
+      openable && "hover:-translate-y-px hover:border-accent/60 hover:shadow-card has-[>button:focus-visible]:ring-2 has-[>button:focus-visible]:ring-accent/40")}>
+      {openable ? <button type="button" onClick={() => onOpen(s.id)} className="absolute inset-0 z-[1] cursor-pointer rounded-xl outline-none"
+        aria-label={`Open ${s.vehicleReg ?? s.slipNo}`} aria-haspopup="dialog" /> : null}
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="truncate font-mono text-[15px] font-semibold tracking-wide text-ink">{s.vehicleReg ?? "Truck not named"}</p>
@@ -200,64 +221,175 @@ function TruckCard({ truck: { slip: s, ticket }, confirm, onLoad, found }: { tru
 
       <p className="text-fg"><span className="font-semibold tabular">{qty(s.bagsLoaded ?? s.quantity, s.uom)}</span> <span className="text-muted">{s.product}</span></p>
 
-      {s.status !== "CANCELLED" ? (
-        <ol className="grid grid-cols-3 gap-1" aria-label={`${STEPS[Math.max(0, step - 1)] ?? "Expected"}`}>
-          {STEPS.map((label, i) => {
-            const reached = i < step;
-            const current = i === step && now;
-            return (
-              <li key={label} className="grid gap-1">
-                <span className={cn("h-1 rounded-full", reached ? (s.status === "HELD" && i === 1 ? "bg-bad" : "bg-accent") : current ? "truck-track-live bg-accent/40" : "bg-surface-3")} />
-                <span className={cn("truncate text-[10.5px]", reached ? "font-medium text-fg" : "text-faint")}>{label}</span>
-              </li>
-            );
-          })}
-        </ol>
-      ) : null}
+      {s.status !== "CANCELLED" ? <Steps step={step} status={s.status} /> : null}
 
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-[11.5px]">
         <dt className="text-faint">Slip</dt><dd className="truncate text-right font-mono text-fg">{s.slipNo}</dd>
         {ticket ? <><dt className="text-faint">Ticket</dt><dd className="truncate text-right font-mono text-fg">{ticket.ticket_no}</dd></> : null}
-        {ticket?.first_kg ? <><dt className="text-faint">Empty</dt><dd className="text-right tabular text-fg">{kg(ticket.first_kg)}</dd></> : null}
-        {s.netKg ? <><dt className="text-faint">Net</dt><dd className="text-right tabular text-fg">{kg(s.netKg)}</dd></> : null}
+        {w.tare ? <><dt className="text-faint">Empty</dt><dd className="text-right tabular text-fg">{kg(w.tare)}</dd></> : null}
+        {w.gross ? <><dt className="text-faint">Gross</dt><dd className="text-right tabular text-fg">{w.fromBay ? <span className="mr-1.5 text-[10.5px] text-faint">bay</span> : null}{kg(w.gross)}</dd></> : null}
+        {w.net !== null ? <><dt className="text-faint">Net</dt><dd className="text-right font-semibold tabular text-fg">{kg(w.net)}</dd></> : null}
         <dt className="text-faint">Driver</dt><dd className="truncate text-right text-fg">{s.driverName ?? "—"}</dd>
       </dl>
 
       {s.status === "HELD" && s.holdReason ? <p className="rounded-lg bg-bad-soft px-2 py-1.5 text-[11.5px] text-bad">{s.holdReason}</p> : null}
-      {now ? (
-        <div className="grid gap-2">
-          <p className="flex items-center gap-2 text-[11.5px] font-medium text-accent-ink"><span className="bay-live" aria-hidden="true" />
-            Loading{ticket ? ` · in ${relative(ticket.first_at)}` : ""}</p>
-          {confirm ? <Button size="sm" variant="primary" className="w-full" onClick={() => onLoad(s)}><Check />Mark loaded</Button> : null}
+      {now || s.status === "LOADED" || openable ? (
+        <div className="flex items-center justify-between gap-2">
+          {now ? (
+            <p className="flex min-w-0 items-center gap-2 text-[11.5px] font-medium text-accent-ink"><span className="bay-live" aria-hidden="true" />
+              <span className="truncate">Loading{ticket ? ` · in ${relative(ticket.first_at)}` : ""}</span></p>
+          ) : s.status === "LOADED" ? (
+            <p className="flex min-w-0 items-center gap-2 rounded-lg bg-violet-soft px-2.5 py-1.5 text-[11.5px] font-medium text-violet">
+              <PackageCheck className="size-3.5 shrink-0" /><span className="truncate">Loaded{s.loadedAt ? ` ${relative(s.loadedAt)}` : ""} · to the exit bridge</span></p>
+          ) : <span />}
+          {openable ? (
+            now && canLoad
+              ? <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-accent px-2.5 py-1 text-[11.5px] font-semibold text-accent-fg shadow-sm transition group-hover:bg-accent-hover" aria-hidden="true">Mark loaded<ChevronRight className="size-3.5" /></span>
+              : <span className="inline-flex shrink-0 items-center gap-0.5 text-[11.5px] font-medium text-faint transition group-hover:text-accent-ink" aria-hidden="true">Open<ChevronRight className="size-3.5" /></span>
+          ) : null}
         </div>
-      ) : s.status === "LOADED" ? (
-        <p className="flex items-center gap-2 rounded-lg bg-violet-soft px-2.5 py-1.5 text-[11.5px] font-medium text-violet">
-          <PackageCheck className="size-3.5 shrink-0" /><span className="truncate">Loaded{s.loadedAt ? ` ${relative(s.loadedAt)}` : ""} · to the exit bridge</span></p>
       ) : null}
     </li>
   );
 }
 
-/** Packing marks the truck loaded, with the bags put on it (fewer if short, never more). The exit bridge then takes its loaded weight. */
-function MarkLoaded({ slip, onClose }: { slip: LoadingSlip | null; onClose: () => void }) {
-  const [bags, setBags] = React.useState("");
-  React.useEffect(() => { if (slip) setBags(String(toNumber(slip.quantity))); }, [slip]);
-  const save = useAction(() => api<LoadingSlip>(`${OPS}/loading-bay/slips/${slip!.id}/loaded`, { body: { bags: slip!.uom === "BAG" ? bags : null } }),
-    { success: (s) => `${s.vehicleReg}: loaded, ${qty(s.bagsLoaded ?? s.quantity, s.uom)}`, invalidate: ["/api/v1/operations"] });
-  if (!slip) return null;
-  const bagged = slip.uom === "BAG";
-  const n = toNumber(bags);
-  const max = toNumber(slip.quantity);
-  const ok = !bagged || (Number.isInteger(n) && n > 0 && n <= max);
+function Steps({ step, status, at }: { step: number; status: string; at?: (string | null | undefined)[] }) {
   return (
-    <ConfirmDialog open={!!slip} onClose={onClose} title={`Mark loaded: ${slip.vehicleReg}`}
-      figures={[["Customer", slip.customerName], ["On the slip", `${qty(slip.quantity, slip.uom)} ${slip.product}`], ["Slip", slip.slipNo]]}
-      action="Mark loaded" disabled={!ok} onConfirm={() => save.mutateAsync(undefined)}>
-      {bagged ? (
-        <Field label="Bags put on the truck" hint={n < max && n > 0 ? `${max - n} short of the slip: the customer is billed for ${n}.` : "Whole bags, up to the slip."}>
-          <Input inputMode="numeric" autoFocus value={bags} onChange={(e) => setBags(e.target.value.replace(/[^0-9]/g, ""))} className="text-right tabular" />
-        </Field>
-      ) : null}
-    </ConfirmDialog>
+    <ol className={cn("grid grid-cols-3", at ? "gap-2.5" : "gap-1")} aria-label={`${STEPS[Math.max(0, step - 1)] ?? "Expected"}`}>
+      {STEPS.map((label, i) => {
+        const reached = i < step;
+        const current = i === step && status === "WEIGHED_IN";
+        return (
+          <li key={label} className="grid min-w-0 gap-1">
+            <span className={cn(at ? "h-1.5" : "h-1", "rounded-full", reached ? (status === "HELD" && i === 1 ? "bg-bad" : "bg-accent") : current ? "truck-track-live bg-accent/40" : "bg-surface-3")} />
+            <span className={cn("truncate", at ? "text-[12px]" : "text-[10.5px]", reached ? "font-medium text-fg" : current ? "font-medium text-accent-ink" : "text-faint")}>{label}</span>
+            {at ? <span className="truncate text-[11px] tabular text-faint">{at[i] ? `${time(at[i])} · ${relative(at[i]!)}` : current ? "Now" : "—"}</span> : null}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/**
+ * A truck opened from the bay: where it is, what it carries, and its weights. On the bay it is marked loaded here, with the
+ * bags put on it and, when known, its loaded weight; the net follows. The exit bridge then weighs it out from that weight.
+ */
+function TruckSheet({ truck, lane, canLoad, canWeigh, onClose }: {
+  truck: BayTruck | null; lane?: string; canLoad: boolean; canWeigh: boolean; onClose: () => void;
+}) {
+  const s = truck?.slip ?? null;
+  const ticket = truck?.ticket ?? null;
+  const [bags, setBags] = React.useState("");
+  const [gross, setGross] = React.useState("");
+  React.useEffect(() => {
+    if (!s) return;
+    setBags(String(toNumber(s.bagsLoaded ?? s.quantity)));
+    setGross(ticket?.bay_gross_kg ? String(toNumber(ticket.bay_gross_kg)) : "");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s?.id]);
+  const grossField = useGroupedField(gross, setGross, 1);
+  const save = useAction((body: { bags?: string | null; grossKg?: string | null }) => api<LoadingSlip>(`${OPS}/loading-bay/slips/${s!.id}/loaded`, { body }),
+    { success: (x, body) => `${x.vehicleReg}: ${body.bags !== undefined ? "loaded" : "loaded weight noted"}${body.grossKg ? `, ${kg(body.grossKg)}` : ""}`, invalidate: ["/api/v1/operations"] });
+  if (!s) return null;
+
+  const onBay = s.status === "WEIGHED_IN";
+  const loaded = s.status === "LOADED";
+  const w = weights(s, ticket);
+  const tare = toNumber(w.tare);
+  const logged = s.grossKg ?? ticket?.gross_kg ?? null;
+  const editable = canLoad && (onBay || loaded) && !logged;
+  const bagged = s.uom === "BAG";
+  const max = toNumber(s.quantity);
+  const n = toNumber(bags);
+  const bagsOk = !bagged || !onBay || (Number.isInteger(n) && n > 0 && n <= max);
+  const perUnit = max > 0 ? (toNumber(s.tonnes) * 1000) / max : 0;
+  const expectedNet = (bagged ? (onBay ? n : toNumber(s.bagsLoaded ?? s.quantity)) : max) * perUnit;
+  const g = toNumber(gross);
+  const grossNow = editable ? (gross ? g : null) : w.gross ? toNumber(w.gross) : null;
+  const net = logged && s.netKg ? toNumber(s.netKg) : grossNow !== null && tare ? grossNow - tare : null;
+  const grossError = editable && gross ? (g < 500 || g > 150000 ? "Between 500 and 150,000 kg." : g <= tare ? `More than the empty weight of ${kg(tare)}.` : "") : "";
+  const noted = ticket?.bay_gross_kg ? toNumber(ticket.bay_gross_kg) : null;
+  const changed = loaded && editable && !!gross && noted !== g;
+  const busy = save.isPending;
+  const diff = net !== null && expectedNet > 0 ? net - expectedNet : null;
+  const weighOut = `/operations/manual-entry?reg=${encodeURIComponent(s.vehicleReg ?? "")}&bridge=EXIT`;
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && !busy && onClose()} className="max-w-xl"
+      title={<span className="flex flex-wrap items-center gap-2.5"><span className="font-mono tracking-wide">{s.vehicleReg ?? "Truck not named"}</span><OpsBadge status={s.status} context="slip" /></span>}
+      description={`${s.customerName}${lane ? ` · ${lane}` : ""}`}
+      footer={<>
+        <Button variant="ghost" onClick={onClose} disabled={busy}>Close</Button>
+        {onBay && editable ? (
+          <Button variant="primary" loading={busy} disabled={!bagsOk || !!grossError}
+            onClick={() => save.mutate({ bags: bagged ? bags : null, grossKg: gross || null })}><Check />Mark as loaded</Button>
+        ) : null}
+        {changed ? <Button loading={busy} disabled={!!grossError} onClick={() => save.mutate({ grossKg: gross })}>Save weight</Button> : null}
+        {loaded && canWeigh && s.vehicleReg ? (
+          <Button variant={changed ? "secondary" : "primary"} asChild><Link href={weighOut}><Scale />Weigh out</Link></Button>
+        ) : null}
+      </>}>
+      <div className="grid gap-5">
+        <Steps step={stepOf(s.status)} status={s.status} at={[s.weighedInAt ?? ticket?.first_at, s.loadedAt, s.dispatchedAt]} />
+
+        <div className="grid gap-3 rounded-xl border border-border bg-surface-2/60 p-3.5">
+          <p className="text-[14.5px] text-fg"><span className="font-semibold tabular">{qty(s.bagsLoaded ?? s.quantity, s.uom)}</span> <span className="text-muted">{s.product}</span></p>
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-[12.5px] sm:grid-cols-4">
+            <Fact label="Slip" mono>{s.slipNo}</Fact>
+            <Fact label="Order" mono>{s.orderNo}</Fact>
+            <Fact label="Ticket" mono>{ticket?.ticket_no ?? "—"}</Fact>
+            <Fact label="Driver">{s.driverName ?? "—"}{s.driverPhone ? <span className="block text-[11.5px] text-faint">{s.driverPhone}</span> : null}</Fact>
+          </dl>
+        </div>
+
+        {onBay && editable && bagged ? (
+          <Field label="Bags put on the truck" hint={n < max && n > 0 ? `${max - n} short of the slip: the customer is billed for ${n}.` : "Whole bags, up to the slip."}>
+            <Input inputMode="numeric" autoFocus value={bags} onChange={(e) => setBags(e.target.value.replace(/[^0-9]/g, ""))} className="text-right tabular sm:max-w-[220px]" aria-label="Bags put on the truck" />
+          </Field>
+        ) : null}
+        <div className="grid gap-3 sm:grid-cols-3">
+          <WeightTile label="Empty" value={w.tare ? kg(w.tare) : "—"} note="Entry bridge" />
+          {editable ? (
+            <Field label={<span className="flex items-center gap-1.5">Gross<span className="text-[11px] font-normal text-faint">optional</span></span>} error={grossError || undefined}
+              hint={grossError ? undefined : loaded && noted !== null && !changed ? "Noted by the bay" : expectedNet > 0 ? `About ${kg(Math.round(tare + expectedNet))}` : undefined}>
+              <Input aria-label="Gross, kg" {...grossField} placeholder="0" autoFocus={onBay && !bagged}
+                className="h-12 rounded-xl text-right text-[18px] font-semibold tabular" />
+            </Field>
+          ) : (
+            <WeightTile label="Gross" value={w.gross ? kg(w.gross) : "—"} note={logged ? "Exit bridge" : w.gross ? "Noted by the bay" : "At the exit bridge"} pending={!w.gross} />
+          )}
+          <WeightTile label="Net" value={net !== null && net > 0 ? kg(net) : "—"} strong pending={net === null}
+            note={diff !== null && net! > 0 ? `${diff === 0 ? "As expected" : `${diff > 0 ? "+" : "−"}${kg(Math.abs(Math.round(diff)))} on ${kg(Math.round(expectedNet))}`}` : expectedNet > 0 ? `Expected ${kg(Math.round(expectedNet))}` : "Gross less empty"} />
+        </div>
+
+        {s.status === "HELD" && s.holdReason ? <p className="rounded-xl bg-bad-soft px-3 py-2.5 text-[12.5px] text-bad">{s.holdReason}</p> : null}
+        {loaded && !logged ? (
+          <p className="flex items-start gap-2 rounded-xl border border-violet/30 bg-violet-soft px-3 py-2.5 text-[12.5px] text-violet">
+            <PackageCheck className="mt-0.5 size-4 shrink-0" />
+            <span>To the exit bridge: Manual entry brings up {s.vehicleReg}{w.gross ? ` with ${kg(w.gross)}` : ""}, ready to log.</span>
+          </p>
+        ) : null}
+      </div>
+    </Dialog>
+  );
+}
+
+function Fact({ label, mono, children }: { label: string; mono?: boolean; children: React.ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-[11px] text-faint">{label}</dt>
+      <dd className={cn("truncate text-fg", mono && "font-mono text-[12px]")}>{children}</dd>
+    </div>
+  );
+}
+
+function WeightTile({ label, value, note, strong, pending }: { label: string; value: string; note: string; strong?: boolean; pending?: boolean }) {
+  return (
+    <div className={cn("grid content-start gap-1 rounded-xl border p-3", strong && !pending ? "border-accent/30 bg-accent-soft/60" : "border-border bg-surface", pending && "border-dashed")}>
+      <p className="text-[12px] font-medium text-muted">{label}</p>
+      <p className={cn("text-[18px] font-semibold leading-tight tabular", pending ? "text-faint" : "text-ink")}>{value}</p>
+      <p className="truncate text-[11px] text-faint">{note}</p>
+    </div>
   );
 }

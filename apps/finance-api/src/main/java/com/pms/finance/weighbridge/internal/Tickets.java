@@ -1368,7 +1368,12 @@ public class Tickets {
                  WHERE t.vehicle_key = :k AND t.voided_at IS NULL AND (t.gross_kg IS NULL) <> (t.tare_kg IS NULL)
                    AND t.weighed_at > :since AND (t.gate_pass_id IS NULL OR gp.status = 'ON_SITE')
                  ORDER BY t.weighed_at DESC LIMIT 1""").param("k", key).param("since", clock.now().minusHours(OPEN_HOURS))
-                .query(TicketView.class).optional().ifPresent(t -> out.put("openTicket", t));
+                .query(TicketView.class).optional().ifPresent(t -> {
+                    out.put("openTicket", t);
+                    // The loaded weight the loading bay noted: the exit bridge starts from it.
+                    jdbc.sql("SELECT bay_gross_kg FROM weighbridge.tickets WHERE id = :id").param("id", t.id()).query().listOfRows().stream()
+                            .map(r -> r.get("bay_gross_kg")).filter(java.util.Objects::nonNull).findFirst().ifPresent(g -> out.put("bayGrossKg", g));
+                });
         usualTare(reg, null, clock.now()).ifPresent(u -> out.put("usualTare", u));
         return out;
     }

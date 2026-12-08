@@ -24,8 +24,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The loading bay: the day's cement trucks by loading point (bags) and the bulk spouts, each with its
- * weighbridge ticket. Packing confirms the bags put on a truck that has been weighed in; the truck then
- * goes to the weigh-out.
+ * weighbridge ticket. Packing (or the weighbridge operator) marks a weighed-in truck loaded, with the bags put on
+ * it and, when it has it, the loaded weight; the truck then goes to the weigh-out, which starts from that weight.
  */
 @Service
 @Transactional
@@ -55,7 +55,7 @@ public class LoadingBay {
         if (!slips.isEmpty()) {
             jdbc.sql("""
                     SELECT DISTINCT ON (slip_id) slip_id, ticket_no, outcome AS status, source, tare_kg AS first_kg, gross_kg, weighed_at AS first_at,
-                           outcome_note AS hold_reason FROM weighbridge.tickets
+                           outcome_note AS hold_reason, bay_gross_kg FROM weighbridge.tickets
                     WHERE slip_id IN (:ids) AND voided_at IS NULL ORDER BY slip_id, weighed_at DESC
                     """).param("ids", slips.stream().map(LoadingApi.Slip::id).toList()).query().listOfRows()
                     .forEach(r -> tickets.put((UUID) r.get("slip_id"), r));
@@ -94,14 +94,30 @@ public class LoadingBay {
 
     /** Packing confirms the bags on a truck that is weighed in; fewer than the slip if short, never more. */
     public LoadingApi.Slip confirm(UUID slipId, BigDecimal bags) {
-        access.require(Permission.FINISHED_GOODS_MANAGE, "confirm what was loaded");
-        LoadingApi.Slip s = loading.slip(slipId).orElseThrow(() -> NotFoundException.of("Loading slip", slipId));
-        if ("LOADED".equals(s.status())) {
-            return s;
+        return confirm(slipId, bags, null);
+    }
+
+    /**
+     * Marks a weighed-in truck loaded: the bags put on it (fewer than the slip if short, never more) and, if given, its
+     * loaded weight for the exit bridge to start from. A truck already loaded may have that weight noted or changed
+     * until it is weighed out.
+     */
+    public LoadingApi.Slip confirm(UUID slipId, BigDecimal bags, BigDecimal grossKg) {
+        if (!access.user().has(Permission.FINISHED_GOODS_MANAGE) && !access.user().has(Permission.WEIGHBRIDGE_RECORD)) {
+            throw new BusinessRuleException("FORBIDDEN", "Your role does not allow you to mark a truck loaded.");
         }
-        if (!"WEIGHED_IN".equals(s.status())) {
+        LoadingApi.Slip s = loading.slip(slipId).orElseThrow(() -> NotFoundException.of("Loading slip", slipId));
+        boolean already = "LOADED".equals(s.status());
+        if (!already && !"WEIGHED_IN".equals(s.status())) {
             throw new BusinessRuleException("NOT_ON_BAY", s.vehicleReg() + " (slip " + s.slipNo() + ") is " + Tickets.label(s.status())
                     + ": a truck is loaded after it is weighed in empty.");
+        }
+        BigDecimal noted = grossKg == null ? null : noteGross(s, grossKg);
+        if (already) {
+            if (noted != null) {
+                audit.record("loading_bay.gross_noted", "loading_slip", slipId, Map.of(), Map.of("grossKg", noted.toPlainString()));
+            }
+            return s;
         }
         BigDecimal count = null;
         if (s.bagged()) {
@@ -112,8 +128,33 @@ public class LoadingBay {
             }
         }
         LoadingApi.Slip after = loading.loaded(s.slipNo(), count);
-        audit.record("loading_bay.loaded", "loading_slip", slipId, Map.of("status", s.status()),
-                Map.of("status", after.status(), "bags", String.valueOf(count), "at", OffsetDateTime.now().toString()));
+        Map<String, Object> state = new LinkedHashMap<>();
+        state.put("status", after.status());
+        state.put("bags", String.valueOf(count));
+        state.put("grossKg", noted == null ? "" : noted.toPlainString());
+        state.put("at", OffsetDateTime.now().toString());
+        audit.record("loading_bay.loaded", "loading_slip", slipId, Map.of("status", s.status()), state);
         return after;
+    }
+
+    /** Notes the loaded weight on the truck's open ticket, the one with its empty weight and no loaded weight yet. */
+    private BigDecimal noteGross(LoadingApi.Slip s, BigDecimal grossKg) {
+        BigDecimal gross = grossKg.setScale(1, java.math.RoundingMode.HALF_UP);
+        if (gross.compareTo(new BigDecimal("500")) < 0 || gross.compareTo(new BigDecimal("150000")) > 0) {
+            throw new BusinessRuleException("BAD_GROSS", "Enter the loaded weight in kg, between 500 and 150,000.");
+        }
+        List<Map<String, Object>> open = jdbc.sql("""
+                SELECT id, tare_kg FROM weighbridge.tickets
+                WHERE slip_id = :slip AND voided_at IS NULL AND gross_kg IS NULL AND tare_kg IS NOT NULL
+                ORDER BY weighed_at DESC LIMIT 1""").param("slip", s.id()).query().listOfRows();
+        if (open.isEmpty()) {
+            throw new BusinessRuleException("NO_EMPTY_WEIGHT", s.vehicleReg() + " has no empty weight waiting on slip " + s.slipNo() + ".");
+        }
+        BigDecimal tare = (BigDecimal) open.get(0).get("tare_kg");
+        if (gross.compareTo(tare) <= 0) {
+            throw new BusinessRuleException("BAD_GROSS", "The loaded weight must be more than the empty weight of " + tare.stripTrailingZeros().toPlainString() + " kg.");
+        }
+        jdbc.sql("UPDATE weighbridge.tickets SET bay_gross_kg = :g WHERE id = :id").param("g", gross).param("id", open.get(0).get("id")).update();
+        return gross;
     }
 }
