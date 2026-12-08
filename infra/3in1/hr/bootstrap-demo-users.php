@@ -30,6 +30,11 @@ if (!$company) {
     throw new RuntimeException('HR demo company was not seeded');
 }
 
+// Re-sync the per-company employee/manager/hr roles on every boot so permission
+// changes in the User model reach an existing demo database.
+$companyModel = \App\Models\User::find($company->id);
+$companyModel->companyDefaultData($companyModel);
+
 $companyRole = \App\Models\Role::where('name', 'company')
     ->where('guard_name', 'web')
     ->first();
@@ -92,6 +97,77 @@ $employee = \App\Models\User::firstOrCreate(
 );
 
 $employee->assignRole($employeeRole);
+
+// Ensure the demo employee has an HR profile plus the shift/policy that
+// attendance clock-in and face verification require.
+$demoBranch = \App\Models\Branch::firstOrCreate(
+    ['name' => 'Main Plant', 'created_by' => $company->id],
+    ['city' => 'Accra', 'country' => 'Ghana', 'status' => 'active', 'created_by' => $company->id]
+);
+
+$demoDepartment = \App\Models\Department::firstOrCreate(
+    ['name' => 'Production', 'branch_id' => $demoBranch->id],
+    ['created_by' => $company->id, 'status' => 'active']
+);
+
+$demoDesignation = \App\Models\Designation::firstOrCreate(
+    ['name' => 'Production Officer', 'department_id' => $demoDepartment->id],
+    ['created_by' => $company->id, 'status' => 'active']
+);
+
+$demoShift = \App\Models\Shift::firstOrCreate(
+    ['name' => 'Morning Shift', 'created_by' => $company->id],
+    [
+        'start_time' => '08:00:00',
+        'end_time' => '17:00:00',
+        'break_duration' => 60,
+        'break_start_time' => '12:00:00',
+        'break_end_time' => '13:00:00',
+        'grace_period' => 15,
+        'is_night_shift' => false,
+        'status' => 'active',
+        'created_by' => $company->id,
+    ]
+);
+
+$demoPolicy = \App\Models\AttendancePolicy::firstOrCreate(
+    ['name' => 'Standard Attendance Policy', 'created_by' => $company->id],
+    [
+        'description' => 'Default demo attendance policy',
+        'late_arrival_grace' => 15,
+        'early_departure_grace' => 15,
+        'overtime_rate_per_hour' => 150.00,
+        'status' => 'active',
+        'created_by' => $company->id,
+    ]
+);
+
+$demoEmployee = \App\Models\Employee::where('user_id', $employee->id)->first();
+if (!$demoEmployee) {
+    $demoEmployee = \App\Models\Employee::create([
+        'employee_id' => \App\Models\Employee::generateEmployeeId(),
+        'user_id' => $employee->id,
+        'branch_id' => $demoBranch->id,
+        'department_id' => $demoDepartment->id,
+        'designation_id' => $demoDesignation->id,
+        'shift_id' => $demoShift->id,
+        'attendance_policy_id' => $demoPolicy->id,
+        'date_of_joining' => now()->toDateString(),
+        'employment_type' => 'Full-time',
+        'employee_status' => 'active',
+        'created_by' => $company->id,
+    ]);
+} else {
+    $demoEmployee->fill([
+        'branch_id' => $demoEmployee->branch_id ?: $demoBranch->id,
+        'department_id' => $demoEmployee->department_id ?: $demoDepartment->id,
+        'designation_id' => $demoEmployee->designation_id ?: $demoDesignation->id,
+        'shift_id' => $demoEmployee->shift_id ?: $demoShift->id,
+        'attendance_policy_id' => $demoEmployee->attendance_policy_id ?: $demoPolicy->id,
+        'employee_status' => $demoEmployee->employee_status ?: 'active',
+    ]);
+    $demoEmployee->save();
+}
 
 $identities = [
     'manager@example.com' => getenv('KEYCLOAK_MANAGER_SUBJECT'),
