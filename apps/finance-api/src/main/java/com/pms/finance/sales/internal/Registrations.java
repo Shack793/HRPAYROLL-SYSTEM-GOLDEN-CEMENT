@@ -11,7 +11,7 @@ import com.pms.finance.platform.security.CurrentUser;
 import com.pms.finance.platform.security.CurrentUserProvider;
 import java.time.Duration;
 import java.time.OffsetDateTime;
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -52,6 +52,8 @@ public class Registrations {
     static final List<String> REGIONS = List.of("Ahafo", "Ashanti", "Bono", "Bono East", "Central", "Eastern", "Greater Accra", "North East",
             "Northern", "Oti", "Savannah", "Upper East", "Upper West", "Volta", "Western", "Western North");
     private static final Set<String> KINDS = Set.of("REGISTRATION", "GHANA_CARD", "TIN");
+    /** Files each document can take. */
+    static final int FILES_PER_DOCUMENT = 3;
     private static final CurrentUser SIGN_UP = CurrentUser.system("Distributor registration");
 
     private final JdbcClient jdbc;
@@ -223,13 +225,18 @@ public class Registrations {
     /** The business registration and the owner's Ghana Card are needed; the TIN certificate may follow. */
     private static List<Upload> documents(List<Upload> files) {
         List<Upload> present = files.stream().filter(f -> f != null && f.bytes() != null && f.bytes().length > 0).toList();
-        Set<String> seen = new HashSet<>();
+        Map<String, Integer> perKind = new HashMap<>();
         for (Upload f : present) {
-            if (!KINDS.contains(f.kind()) || !seen.add(f.kind())) {
-                throw new BusinessRuleException("BAD_DOCUMENT", "Attach each document once.");
+            if (!KINDS.contains(f.kind())) {
+                throw new BusinessRuleException("BAD_DOCUMENT", "Attach the documents the form asks for.");
+            }
+            // A document may take a few files: both sides of the Ghana Card, or a certificate photographed page by page.
+            if (perKind.merge(f.kind(), 1, Integer::sum) > FILES_PER_DOCUMENT) {
+                throw new BusinessRuleException("BAD_DOCUMENT", "Attach up to " + FILES_PER_DOCUMENT + " files for each document.");
             }
             DistributorService.checkFile(f.contentType(), f.bytes());
         }
+        Set<String> seen = perKind.keySet();
         if (!seen.contains("REGISTRATION") || !seen.contains("GHANA_CARD")) {
             throw new BusinessRuleException("DOCUMENTS_REQUIRED", "Attach the business registration certificate and the owner's Ghana Card.");
         }

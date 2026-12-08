@@ -19,7 +19,8 @@ public class TeamOrders {
         access.requirePortal(Set.of("OWNER","BUYER","ACCOUNTS","VIEWER"),"view team orders");
         Map<String,Object> p=new HashMap<>();p.put("customer",access.portalCustomer());p.put("me",access.user().id());p.put("owner","OWNER".equals(access.portalAccess()));return p;
     }
-    private static final String SCOPE=" WHERE o.customer_id=:customer AND o.channel='PORTAL' AND (o.status<>'DRAFT' OR o.created_by=:me OR :owner)";
+    /** The owner sees everyone's portal orders; a retailer only their own. */
+    private static final String SCOPE=" WHERE o.customer_id=:customer AND o.channel='PORTAL' AND (o.created_by=:me OR :owner)";
     @GetMapping
     public PageResult<Sales.OrderView> orders(@RequestParam(defaultValue="ALL") String status,@RequestParam(required=false) String creator,
                                               @RequestParam(required=false) String q,@RequestParam(defaultValue="0") int page,@RequestParam(required=false) Integer size) {

@@ -1,5 +1,6 @@
 package com.pms.finance.sales.internal;
 
+import com.pms.finance.platform.Amounts;
 import com.pms.finance.customers.CustomersApi;
 import com.pms.finance.customers.CustomersApi.CustomerView;
 import com.pms.finance.notifications.NotificationsApi;
@@ -114,29 +115,38 @@ class SalesNotices {
             case "CASH" -> "Pay by bank or mobile money and tell us in the portal, or pay at the cashier.";
             default -> "Pay what is overdue, or ask your sales officer about your credit limit.";
         };
-        toDistributor(o, "Order " + o.orderNo() + " is approved: payment needed",
-                "Order " + o.orderNo() + " is approved, but we can't load it yet.\n\n" + msg + "\n\n" + how
-                        + "\nAs soon as the money arrives the order is confirmed and you get your loading slips.\n\n"
-                        + "Order: " + portal(o), "credit-hold");
+        if (!"CREDIT".equals(o.paymentMethod())) {
+            // Approved first, paid second: the pro-forma is now the invoice to pay.
+            toDistributor(o, "Order " + o.orderNo() + " is approved: your invoice is ready to pay",
+                    "The sales manager approved order " + o.orderNo() + ". Your pro-forma is now your invoice, totalling GHS " + money(o.total())
+                            + ". Pay any outstanding balance by bank transfer, bank deposit or mobile money, quoting " + o.orderNo() + " as the reference.\n\n" + msg
+                            + "\n\nThen tell us in the portal with the payment reference (\"I've paid\"). As soon as the cashier verifies it,"
+                            + " the order is confirmed and you get your loading slips.\n\nInvoice and order: " + portal(o), "credit-hold");
+        } else {
+            toDistributor(o, "Order " + o.orderNo() + " is approved: payment needed",
+                    "Order " + o.orderNo() + " is approved, but we can't load it yet.\n\n" + msg + "\n\n" + how
+                            + "\nAs soon as the money arrives the order is confirmed and you get your loading slips.\n\n"
+                            + "Order: " + portal(o), "credit-hold");
+        }
         officer(o, "Order " + o.orderNo() + " is waiting for payment or credit", o.customerName() + ": " + msg, "credit-hold");
     }
 
     void pickupDeadline(OrderView o) {
         toDistributor(o, "Collect " + o.orderNo() + " within 48 hours",
                 "Full payment has been verified. Collect by " + o.pickupDeadline() + ". Uncollected quantities will be cancelled after this deadline."
-                + " Unused payment stays on your account as credit for another order; it is not refunded.\n" + portal(o), "pickup-deadline");
+                + " Any unused money goes back to your wallet in the portal, ready for another order.\n" + portal(o), "pickup-deadline");
     }
 
     void pickupExpired(OrderView o) {
         String body="The 48-hour collection deadline for " + o.orderNo() + " has passed. Uncollected truck quantities are cancelled."
-                + " Loads already collected remain on record. Unused payment remains account credit for another order; no automatic refund is made.\n" + portal(o);
+                + " Loads already collected remain on record. The unused money is back in your wallet in the portal, ready for another order.\n" + portal(o);
         toDistributor(o,"Collection deadline expired: " + o.orderNo(),body,"pickup-expired");
         officer(o,"Uncollected quantities cancelled: " + o.orderNo(),body,"pickup-expired");
     }
 
     void cancelled(OrderView o) {
         toDistributor(o, "Order " + o.orderNo() + " cancelled", "Order " + o.orderNo() + " has been cancelled.\n\n" + summary(o)
-                + "\nUnused payment remains available on your account as credit for another order. No automatic refund is made.", "cancelled");
+                + "\nAny money you paid for it is back in your wallet in the portal, ready for another order.", "cancelled");
         officer(o, "Order " + o.orderNo() + " cancelled", o.customerName() + ": " + summaryLine(o), "cancelled");
     }
 
@@ -245,10 +255,47 @@ class SalesNotices {
             for (String to : emailsOf(Roles.FINANCE_SUPERVISOR)) {
                 email(to, "Credit note needed: claim " + claimNo, "Sales accepted claim " + claimNo + " from " + o.customerName()
                         + " on order " + o.orderNo() + ".\n\n" + (resolution == null ? "" : resolution + "\n\n")
-                        + "Raise the credit note against the invoice for this order: " + link("/billing/invoices?q=" + o.orderNo()),
+                        + "Raise the credit note against the invoice for this order: " + link("/finance/billing/invoices?q=" + o.orderNo()),
                         o, "claim-cn:" + claimNo);
             }
         }
+    }
+
+    /* ------------------------------------------------------------ retailers' orders (never Golden Cement's business) */
+
+    /** A retailer ordered from the distributor's stock: the owners hear about it. */
+    void retailerOrderPlaced(UUID customerId, UUID orderId, String orderNo, String retailer, String summary) {
+        String body = retailer + " ordered from your stock: " + summary + ".\n\nNothing is set aside until they pay you. Approve or decline it: "
+                + link("/portal/retailer-orders/" + orderId);
+        for (String to : distributorEmails(customerId)) {
+            send(Message.email(to, retailer + " ordered " + summary + " (" + orderNo + ")", body + sign(customerId), "retailer_order", orderId,
+                    "retailer-order:" + orderId + ":placed:" + to));
+        }
+    }
+
+    /** The distributor approved, declined, handed over or cancelled a retailer's order: the retailer hears about it. */
+    void retailerOrderChanged(UUID customerId, UUID orderId, String orderNo, String retailerId, String step, String text) {
+        String to = jdbc.sql("SELECT email FROM sales.distributor_users WHERE customer_id = :c AND user_id = :u AND active")
+                .param("c", customerId).param("u", retailerId).query(String.class).optional().orElse(null);
+        if (to == null) {
+            return;
+        }
+        send(Message.email(to, "Your order " + orderNo + ": " + step, text + "\n\nSee it here: " + link("/portal/retailer-orders/" + orderId)
+                + sign(customerId), "retailer_order", orderId, "retailer-order:" + orderId + ":" + step));
+    }
+
+    void retailerBilling(UUID customer, String retailer, UUID subject, String step, String title, String text, boolean toOwners) {
+        String destination = link("/portal/retailer-billing");
+        List<String> recipients = toOwners ? List.copyOf(distributorEmails(customer)) : jdbc.sql(
+                "SELECT email FROM sales.distributor_users WHERE customer_id=:c AND user_id=:u AND active AND deleted_at IS NULL")
+                .param("c",customer).param("u",retailer).query(String.class).list();
+        for (String to : recipients) send(Message.email(to,title,text+"\n\nOpen your trade account: "+destination+sign(customer),
+                "retailer_billing",subject,"retailer-billing:"+subject+":"+step+":"+to));
+    }
+
+    /** Signed by the distributor: retailers deal with them, not with Golden Cement. */
+    private String sign(UUID customerId) {
+        return "\n\n" + customers.get(customerId).name();
     }
 
     void paymentReversed(OrderView o,String receiptNo,String reason){
@@ -277,10 +324,35 @@ class SalesNotices {
         }
     }
 
+    /* ------------------------------------------------------------ wallet top-ups */
+
+    /** A distributor says they paid in to top up their wallet: the cashiers check it. */
+    void topUpReported(UUID customerId, UUID noticeId, BigDecimal amount, String method, String reference) {
+        CustomerView c = customers.get(customerId);
+        String body = c.name() + " says they paid GHS " + money(amount) + " by " + method.toLowerCase(Locale.ROOT).replace('_', ' ')
+                + " to top up their wallet (reference " + reference + ").\n\nCheck it and verify it here: " + link("/finance/receivables/notices") + sign();
+        for (String to : emailsOf(Roles.CASHIER)) {
+            send(Message.email(to, "Wallet top-up to check: " + c.name() + ", GHS " + money(amount), body, "payment_notice", noticeId,
+                    "topup:" + noticeId + ":" + to.toLowerCase(Locale.ROOT)));
+        }
+    }
+
+    /** The cashier found (or couldn't find) a top-up: the distributor hears either way. */
+    void topUpChecked(UUID customerId, UUID noticeId, boolean found, BigDecimal amount, String receiptNo, String note) {
+        String subject = found ? "Your wallet is topped up: GHS " + money(amount) : "We couldn't find your wallet top-up";
+        String body = (found
+                ? "Accounts found your payment of GHS " + money(amount) + " (receipt " + receiptNo + "). It's in your wallet now and pays for your next order."
+                : "Accounts couldn't find your top-up payment." + (note == null || note.isBlank() ? "" : "\n\n" + note))
+                + "\n\nOpen your wallet: " + link("/portal/wallet") + sign();
+        for (String to : distributorEmails(customerId)) {
+            send(Message.email(to, subject, body, "payment_notice", noticeId, "topup-check:" + noticeId + ":" + found + ":" + to.toLowerCase(Locale.ROOT)));
+        }
+    }
+
     void paymentNotice(OrderView o, BigDecimal amount, String method, String reference) {
         String body = o.customerName() + " says they paid GHS " + money(amount) + " by " + method.toLowerCase().replace('_', ' ')
                 + " for order " + o.orderNo() + " (reference " + reference + ").\n\nFind the money and post the receipt: "
-                + link("/receivables/receipts");
+                + link("/finance/receivables/receipts");
         for (String to : emailsOf(Roles.CASHIER)) {
             email(to, "Payment to check: " + o.customerName() + ", GHS " + money(amount), body, o, "notice:" + reference);
         }
@@ -413,14 +485,15 @@ class SalesNotices {
                 "order:" + o.id() + ":" + step + ":" + o.version() + ":" + to.toLowerCase(Locale.ROOT)));
     }
 
-    /** The account's email plus every active person the owner added (viewers only hear about confirmed orders). */
+    /** The account's email plus every active owner. */
     Set<String> distributorEmails(UUID customerId) {
         Set<String> out = new LinkedHashSet<>();
         CustomerView c = customers.get(customerId);
         if (c.email() != null && !c.email().isBlank()) {
             out.add(c.email().trim().toLowerCase(Locale.ROOT));
         }
-        jdbc.sql("SELECT email FROM sales.distributor_users WHERE customer_id = :c AND active AND access IN ('OWNER','BUYER')")
+        // Retailers buy from the distributor's stock: Golden Cement's orders are the owners' business only.
+        jdbc.sql("SELECT email FROM sales.distributor_users WHERE customer_id = :c AND active AND access = 'OWNER'")
                 .param("c", customerId).query(String.class).list()
                 .forEach(e -> out.add(e.trim().toLowerCase(Locale.ROOT)));
         return out;
@@ -473,7 +546,7 @@ class SalesNotices {
                         b.append("  ").append(l.get("description")).append('\n');
                     }
                 });
-        b.append("  Total GHS ").append(money(o.total())).append(" (").append(o.tonnes().stripTrailingZeros().toPlainString())
+        b.append("  Total GHS ").append(money(o.total())).append(" (").append(Amounts.quantityText(o.tonnes()))
                 .append(" t, ").append(o.trucks()).append(o.trucks() == 1 ? " truck" : " trucks").append(")\n");
         LocalDate d = o.scheduledDate() != null ? o.scheduledDate() : o.requestedDate();
         b.append("  ").append("DELIVERY".equals(o.collection()) ? "Delivery " : "Pickup ").append(DAY.format(d)).append('\n');
@@ -481,11 +554,11 @@ class SalesNotices {
     }
 
     private static String summaryLine(OrderView o) {
-        return o.tonnes().stripTrailingZeros().toPlainString() + " t, GHS " + money(o.total());
+        return Amounts.quantityText(o.tonnes()) + " t, GHS " + money(o.total());
     }
 
     private static String qty(BigDecimal q, String uom) {
-        String n = q.stripTrailingZeros().toPlainString();
+        String n = Amounts.quantityText(q);
         return switch (uom) {
             case "BAG" -> n + " bags";
             case "TONNE" -> n + " t";

@@ -75,10 +75,43 @@ public class ReceivablesQueries {
         return new ReceiptList(items, page == null ? 0 : page, PageResult.limit(size), total, Amounts.money(sum));
     }
 
+    /** The cashier's figures: received today and this month (by method), money left on account, and reversals. */
+    public Map<String, Object> receiptSummary() {
+        LocalDate today = clock.today();
+        OffsetDateTime dayStart = today.atStartOfDay(clock.zone()).toOffsetDateTime();
+        OffsetDateTime monthStart = today.withDayOfMonth(1).atStartOfDay(clock.zone()).toOffsetDateTime();
+        OffsetDateTime lastMonthStart = today.withDayOfMonth(1).minusMonths(1).atStartOfDay(clock.zone()).toOffsetDateTime();
+        // Last month up to the same day and time, so the comparison is like for like.
+        OffsetDateTime lastMonthSameTime = clock.now().minusMonths(1);
+        Map<String, Object> out = new LinkedHashMap<>(jdbc.sql("""
+                SELECT coalesce(sum(settled_amount) FILTER (WHERE status = 'POSTED' AND received_at >= :day), 0) AS today_amount,
+                       count(*) FILTER (WHERE status = 'POSTED' AND received_at >= :day) AS today_count,
+                       coalesce(sum(settled_amount) FILTER (WHERE status = 'POSTED' AND received_at >= :month), 0) AS month_amount,
+                       count(*) FILTER (WHERE status = 'POSTED' AND received_at >= :month) AS month_count,
+                       coalesce(sum(settled_amount) FILTER (WHERE status = 'POSTED' AND received_at >= :lastMonth AND received_at < :lastMonthSameTime), 0) AS last_month_to_date,
+                       coalesce(sum(settled_amount) FILTER (WHERE status = 'REVERSED' AND received_at >= :month), 0) AS reversed_amount,
+                       count(*) FILTER (WHERE status = 'REVERSED' AND received_at >= :month) AS reversed_count
+                FROM receivables.receipts WHERE received_at >= :lastMonth
+                """).param("day", dayStart).param("month", monthStart).param("lastMonth", lastMonthStart)
+                .param("lastMonthSameTime", lastMonthSameTime).query().singleRow());
+        out.putAll(jdbc.sql("""
+                SELECT coalesce(sum(left_over), 0) AS unapplied_amount, count(*) FILTER (WHERE left_over > 0.004) AS unapplied_count
+                FROM (SELECT r.settled_amount - coalesce((SELECT sum(a.amount) FROM receivables.allocations a
+                                                           WHERE a.receipt_id = r.id AND a.reversed_at IS NULL), 0) AS left_over
+                      FROM receivables.receipts r WHERE r.status = 'POSTED') x
+                """).query().singleRow());
+        out.put("byMethod", jdbc.sql("""
+                SELECT method, sum(settled_amount) AS amount, count(*) AS receipts FROM receivables.receipts
+                WHERE status = 'POSTED' AND received_at >= :month GROUP BY method ORDER BY 2 DESC
+                """).param("month", monthStart).query().listOfRows());
+        return out;
+    }
+
     public Map<String, Object> receiptDetail(UUID id) {
         Receipt r = receipts.receipt(id);
         List<Map<String, Object>> allocations = jdbc.sql("""
-                SELECT a.id, a.invoice_id, i.invoice_no, i.invoice_date, a.amount, a.kind, a.created_at, a.reversed_at
+                SELECT a.id, a.invoice_id, i.invoice_no, i.invoice_date, i.order_ref, a.amount, a.kind, a.created_at, a.reversed_at,
+                       (SELECT sum(l.tonnes) FROM billing.invoice_lines l WHERE l.invoice_id = i.id) AS tonnes
                 FROM receivables.allocations a JOIN billing.invoices i ON i.id = a.invoice_id
                 WHERE a.receipt_id = :id ORDER BY a.created_at DESC, a.id DESC
                 """).param("id", id).query().listOfRows();
@@ -124,7 +157,9 @@ public class ReceivablesQueries {
         String union = """
                 SELECT invoice_date AS doc_date, kind AS doc_type, invoice_no AS doc_no,
                        CASE WHEN kind = 'DEBIT_NOTE' THEN 'Debit note' ELSE 'Invoice' END
-                         || coalesce(' · order ' || order_ref, '') AS description,
+                         || coalesce(' · order ' || order_ref, '')
+                         || coalesce(' · ' || to_char(NULLIF((SELECT sum(l.tonnes) FROM billing.invoice_lines l WHERE l.invoice_id = invoices.id), 0),
+                                                      'FM999,999,990.00') || ' t of cement', '') AS description,
                        total AS debit, 0::numeric AS credit, issued_at AS sort_at
                 FROM billing.invoices WHERE customer_id = :c AND kind IN ('INVOICE','DEBIT_NOTE') AND invoice_no IS NOT NULL
                   AND status NOT IN ('DRAFT','DISCARDED')

@@ -40,6 +40,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class DistributorService {
 
     static final long MAX_FILE = 5L * 1024 * 1024;
+    /** Photos or PDFs that can prove one payment. */
+    static final int MAX_PROOFS = 5;
     private static final Set<String> IMAGE_OR_PDF = Set.of("image/jpeg", "image/png", "image/webp", "image/heic", "application/pdf");
     static final Pattern EMAIL = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
     private static final Pattern GHANA_POST = Pattern.compile("^[A-Z]{2}-\\d{3,4}-\\d{3,4}$");
@@ -55,9 +57,12 @@ public class DistributorService {
     private final FinanceClock clock;
     private final SalesNotices notices;
     private final OrderPaymentVerification paymentVerification;
+    private final DistributorStock stock;
 
     public DistributorService(JdbcClient jdbc, SalesAccess access, OrderService orders, CustomersApi customers, CreditControlApi credit,
-                              StaffApi staff, NumberSeries numbers, AuditService audit, FinanceClock clock, SalesNotices notices, OrderPaymentVerification paymentVerification) {
+                              StaffApi staff, NumberSeries numbers, AuditService audit, FinanceClock clock, SalesNotices notices,
+                              OrderPaymentVerification paymentVerification, DistributorStock stock) {
+        this.stock = stock;
         this.jdbc = jdbc;
         this.access = access;
         this.orders = orders;
@@ -85,6 +90,9 @@ public class DistributorService {
                        (SELECT coalesce(sum(o.tonnes), 0) FROM sales.orders o WHERE o.customer_id = c.id AND o.status IN (:sold)
                           AND coalesce(o.scheduled_date, o.requested_date) >= date_trunc('month', current_date) - interval '1 month'
                           AND coalesce(o.scheduled_date, o.requested_date) < date_trunc('month', current_date)) AS last_month_tonnes,
+                       (SELECT coalesce(sum(o.tonnes), 0) FROM sales.orders o WHERE o.customer_id = c.id AND o.status IN (:sold)
+                          AND coalesce(o.scheduled_date, o.requested_date) >= date_trunc('month', current_date) - interval '1 month'
+                          AND coalesce(o.scheduled_date, o.requested_date) <= current_date - interval '1 month') AS last_month_to_date_tonnes,
                        (SELECT count(*) FROM sales.orders o WHERE o.customer_id = c.id AND o.status IN (:active)) AS open_orders
                 FROM customers.customers c LEFT JOIN sales.assignments a ON a.customer_id = c.id
                 WHERE (CAST(:q AS text) IS NULL OR c.name ILIKE :q OR c.code ILIKE :q OR c.region ILIKE :q)
@@ -108,7 +116,7 @@ public class DistributorService {
         out.put("trucks", trucks(customerId));
         out.put("team", teamOf(customerId));
         out.put("activities", activities(customerId));
-        out.put("orders", jdbc.sql(OrderService.SELECT + " WHERE o.customer_id = :c ORDER BY o.created_at DESC, o.id DESC LIMIT 20")
+        out.put("orders", jdbc.sql(OrderService.SELECT + " WHERE o.customer_id = :c AND " + Sales.SENT + " ORDER BY o.created_at DESC, o.id DESC LIMIT 100")
                 .param("c", customerId).query(OrderView.class).list());
         out.put("monthly", jdbc.sql("""
                 SELECT to_char(date_trunc('month', coalesce(scheduled_date, requested_date)), 'YYYY-MM') AS month,
@@ -117,6 +125,17 @@ public class DistributorService {
                   AND coalesce(scheduled_date, requested_date) >= date_trunc('month', current_date) - interval '11 months'
                 GROUP BY 1 ORDER BY 1
                 """).param("c", customerId).param("sold", Sales.SOLD).query().listOfRows());
+        out.put("stages", jdbc.sql("""
+                SELECT status, count(*) AS orders, coalesce(sum(tonnes), 0) AS tonnes, coalesce(sum(total), 0) AS value
+                FROM sales.orders o WHERE customer_id = :c AND status <> 'DRAFT' AND """ + Sales.SENT + """
+                GROUP BY status
+                """).param("c", customerId).query().listOfRows());
+        // Last month up to this day, so a month just started is compared like for like.
+        out.put("lastMonthToDateTonnes", jdbc.sql("""
+                SELECT coalesce(sum(tonnes), 0) FROM sales.orders WHERE customer_id = :c AND status IN (:sold)
+                  AND coalesce(scheduled_date, requested_date) >= date_trunc('month', current_date) - interval '1 month'
+                  AND coalesce(scheduled_date, requested_date) <= current_date - interval '1 month'
+                """).param("c", customerId).param("sold", Sales.SOLD).query(BigDecimal.class).single());
         return out;
     }
 
@@ -293,6 +312,9 @@ public class DistributorService {
 
     public Map<String, Object> saveSite(UUID customerId, UUID siteId, SiteInput in) {
         UUID c = own(customerId, true);
+        if (siteId != null && access.isRetailer()) {
+            access.requireOwner("change the account's saved sites"); // retailers add their own; changing others' is the owner's
+        }
         if (in.name() == null || in.name().isBlank() || in.address() == null || in.address().isBlank()) {
             throw new BusinessRuleException("SITE_DETAILS", "Give the site a name and an address.");
         }
@@ -332,6 +354,9 @@ public class DistributorService {
 
     public void removeSite(UUID customerId, UUID siteId) {
         UUID c = own(customerId, true);
+        if (siteId != null && access.isRetailer()) {
+            access.requireOwner("change the account's saved sites"); // retailers add their own; changing others' is the owner's
+        }
         if (jdbc.sql("UPDATE sales.delivery_sites SET active = false WHERE id = :id AND customer_id = :c").param("id", siteId).param("c", c).update() == 0) {
             throw NotFoundException.of("Site", siteId);
         }
@@ -349,6 +374,9 @@ public class DistributorService {
 
     public Map<String, Object> saveTruck(UUID customerId, UUID truckId, TruckInput in) {
         UUID c = own(customerId, true);
+        if (truckId != null && access.isRetailer()) {
+            access.requireOwner("change the account's saved trucks"); // retailers add their own; changing others' is the owner's
+        }
         String reg = blank(in.regNo());
         if (reg == null) {
             throw new BusinessRuleException("REG_REQUIRED", "Enter the registration number, for example GR 4521-22.");
@@ -389,6 +417,9 @@ public class DistributorService {
 
     public void removeTruck(UUID customerId, UUID truckId) {
         UUID c = own(customerId, true);
+        if (truckId != null && access.isRetailer()) {
+            access.requireOwner("change the account's saved trucks"); // retailers add their own; changing others' is the owner's
+        }
         if (jdbc.sql("UPDATE sales.trucks SET active = false WHERE id = :id AND customer_id = :c").param("id", truckId).param("c", c).update() == 0) {
             throw NotFoundException.of("Truck", truckId);
         }
@@ -396,83 +427,12 @@ public class DistributorService {
 
     /* ================================================================ the distributor's own people */
 
-    @Transactional(readOnly = true)
-    public List<Map<String, Object>> team() {
-        return teamOf(access.portalCustomer());
-    }
-
     private List<Map<String, Object>> teamOf(UUID customerId) {
         return jdbc.sql("""
-                SELECT user_id, name, email, access, active, created_at FROM sales.distributor_users
-                WHERE customer_id = :c ORDER BY active DESC, name
+                SELECT user_id, name, email, access, active, primary_owner, suspended_at, last_seen_at, created_at
+                FROM sales.distributor_users
+                WHERE customer_id = :c AND deleted_at IS NULL ORDER BY primary_owner DESC, active DESC, name
                 """).param("c", customerId).query().listOfRows();
-    }
-
-    /** The account owner adds someone from their business, with what they may do. */
-    public Map<String, Object> invite(TeamInput in) {
-        access.requirePortal(Set.of("OWNER"), "add people");
-        UUID c = access.portalCustomer();
-        String level = level(in.access());
-        String email = Objects.toString(in.email(), "").trim().toLowerCase(Locale.ROOT);
-        if (!EMAIL.matcher(email).matches()) {
-            throw new BusinessRuleException("EMAIL_INVALID", "Enter their email address: it is how they sign in.");
-        }
-        long count = jdbc.sql("SELECT count(*) FROM sales.distributor_users WHERE customer_id = :c AND active").param("c", c).query(Long.class).single();
-        if (count >= 20) {
-            throw new BusinessRuleException("TEAM_FULL", "An account can have up to 20 people. Remove someone first.");
-        }
-        StaffApi.PortalLogin login = staff.createDistributorLogin(c, in.firstName(), in.lastName(), email);
-        String name = (Objects.toString(in.firstName(), "").trim() + " " + Objects.toString(in.lastName(), "").trim()).trim();
-        jdbc.sql("""
-                INSERT INTO sales.distributor_users (user_id, customer_id, name, email, access, invited_by)
-                VALUES (:u, :c, :n, :e, :a, :by)
-                """).param("u", login.id()).param("c", c).param("n", name).param("e", email).param("a", level)
-                .param("by", access.user().id()).update();
-        audit.record("sales.team_invited", "user", login.id(), null, Map.of("email", email, "access", level));
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("userId", login.id());
-        out.put("email", email);
-        out.put("access", level);
-        out.put("invitationSent", login.invitationSent());
-        out.put("temporaryPassword", login.temporaryPassword());
-        return out;
-    }
-
-    public Map<String, Object> changeAccess(String userId, String newAccess) {
-        access.requirePortal(Set.of("OWNER"), "change what people may do");
-        UUID c = access.portalCustomer();
-        if (userId.equals(access.user().id())) {
-            throw new BusinessRuleException("SELF", "You can't change your own access.");
-        }
-        String level = level(newAccess);
-        String before = jdbc.sql("SELECT access FROM sales.distributor_users WHERE user_id = :u AND customer_id = :c")
-                .param("u", userId).param("c", c).query(String.class).optional().orElseThrow(() -> NotFoundException.of("Person", userId));
-        jdbc.sql("UPDATE sales.distributor_users SET access = :a WHERE user_id = :u").param("a", level).param("u", userId).update();
-        audit.record("sales.team_access", "user", userId, Map.of("access", before), Map.of("access", level));
-        return Map.of("userId", userId, "access", level);
-    }
-
-    public void setActive(String userId, boolean active) {
-        access.requirePortal(Set.of("OWNER"), "remove people");
-        UUID c = access.portalCustomer();
-        if (userId.equals(access.user().id())) {
-            throw new BusinessRuleException("SELF", "You can't remove yourself.");
-        }
-        int n = jdbc.sql("UPDATE sales.distributor_users SET active = :a WHERE user_id = :u AND customer_id = :c")
-                .param("a", active).param("u", userId).param("c", c).update();
-        if (n == 0) {
-            throw NotFoundException.of("Person", userId);
-        }
-        staff.setDistributorLoginEnabled(userId, active);
-        audit.record(active ? "sales.team_restored" : "sales.team_removed", "user", userId, null, Map.of("active", active));
-    }
-
-    private static String level(String a) {
-        String level = Objects.toString(a, "BUYER").toUpperCase(Locale.ROOT);
-        if (!Set.of("OWNER", "BUYER", "ACCOUNTS", "VIEWER").contains(level)) {
-            throw new BusinessRuleException("BAD_ACCESS", "Choose owner, buyer, accounts or viewer.");
-        }
-        return level;
     }
 
     /* ================================================================ claims */
@@ -480,8 +440,9 @@ public class DistributorService {
     @Transactional(readOnly = true)
     public List<ClaimView> claims(String status) {
         if (access.isPortal()) {
-            return jdbc.sql(OrderReads.CLAIM_SELECT + " WHERE o.customer_id = :c ORDER BY k.created_at DESC")
-                    .param("c", access.portalCustomer()).query(ClaimView.class).list();
+            return jdbc.sql(OrderReads.CLAIM_SELECT + " WHERE o.customer_id = :c AND (NOT :retailer OR o.created_by = :me) ORDER BY k.created_at DESC")
+                    .param("c", access.portalCustomer()).param("retailer", access.isRetailer()).param("me", access.user().id())
+                    .query(ClaimView.class).list();
         }
         boolean mine = !access.canDecide() && access.isOfficer();
         return jdbc.sql(OrderReads.CLAIM_SELECT + """
@@ -498,6 +459,7 @@ public class DistributorService {
             throw NotFoundException.of("Order", orderId);
         }
         access.requirePortal(SalesAccess.ORDERING, "report problems with deliveries");
+        access.requireOwnOrder(orderId, o.createdBy());
         boolean recent = o.deliveredAt() == null || o.deliveredAt().isAfter(clock.now().minusDays(14));
         if (!(Set.of("DISPATCHED", "DELIVERED").contains(o.status()) || ("CLOSED".equals(o.status()) && recent))) {
             throw new BusinessRuleException("NOT_DELIVERED", "Claims are raised once the cement has left the plant, within 14 days of delivery.");
@@ -524,13 +486,15 @@ public class DistributorService {
         orders.event(orderId, "CLAIM_RAISED", o.status(), o.status(), no + ": " + in.description().trim(), Map.of("claim", no, "kind", kind));
         audit.record("sales.claim_raised", "claim", id, null, Map.of("claimNo", no, "order", o.orderNo(), "kind", kind));
         notices.claimRaised(o, no, kind, in.description().trim());
+        stock.settleClaims(orderId); // short or broken bags on a received order come off the distributor's store
         return claim(id);
     }
 
     public Map<String, Object> addClaimPhoto(UUID claimId, String filename, String contentType, byte[] bytes) {
         ClaimView k = claim(claimId);
         OrderView o = orders.get(k.orderId());
-        if (!access.isPortal() || !o.customerId().equals(access.portalCustomer())) {
+        if (!access.isPortal() || !o.customerId().equals(access.portalCustomer())
+                || (access.isRetailer() && !access.user().id().equals(o.createdBy()))) {
             throw NotFoundException.of("Claim", claimId);
         }
         if (!"OPEN".equals(k.status())) {
@@ -596,7 +560,7 @@ public class DistributorService {
     private void guardClaim(ClaimView k) {
         OrderView o = orders.get(k.orderId());
         if (access.isPortal()) {
-            if (!o.customerId().equals(access.portalCustomer())) {
+            if (!o.customerId().equals(access.portalCustomer()) || (access.isRetailer() && !access.user().id().equals(o.createdBy()))) {
                 throw NotFoundException.of("Claim", k.id());
             }
         } else {
@@ -607,13 +571,22 @@ public class DistributorService {
     /* ================================================================ "I've paid" */
 
     public Map<String, Object> paymentNotice(UUID orderId, NoticeInput in, String filename, String contentType, byte[] slip) {
+        return paymentNotice(orderId, in, slip == null ? List.of() : List.of(new NamedFile(filename, contentType, slip)));
+    }
+
+    /** "I've paid" for an order, with one to five photos or PDFs proving the payment. */
+    public Map<String, Object> paymentNotice(UUID orderId, NoticeInput in, List<NamedFile> proof) {
         OrderView o = orders.lock(orderId);
         if (!access.isPortal() || !o.customerId().equals(access.portalCustomer())) {
             throw NotFoundException.of("Order", orderId);
         }
         access.requirePortal(SalesAccess.PAYING, "tell us about payments");
-        if (!Set.of("SUBMITTED","APPROVED","CREDIT_HOLD","CONFIRMED","LOADING").contains(o.status()) || "CREDIT".equals(o.paymentMethod())) {
-            throw new BusinessRuleException("PAYMENT_NOT_ALLOWED", "Payment notices are accepted only for active orders using an upfront payment method.");
+        if (Set.of("SUBMITTED", "RETURNED").contains(o.status()) && !"CREDIT".equals(o.paymentMethod())) {
+            throw new BusinessRuleException("NOT_APPROVED_YET", "Please don't pay yet: the sales manager approves the order first. "
+                    + "Approval turns your pro-forma into the invoice to pay, and we'll tell you.");
+        }
+        if (!OrderService.PAYABLE.contains(o.status()) || !Set.of("BANK_TRANSFER","MOMO").contains(o.paymentMethod())) {
+            throw new BusinessRuleException("PAYMENT_NOT_ALLOWED", "Payment notices are accepted only for approved orders using an upfront payment method.");
         }
         if (in.amount() == null || in.amount().signum() <= 0 || in.amount().scale()>2 || in.amount().precision()-in.amount().scale()>17) {
             throw new BusinessRuleException("AMOUNT_REQUIRED", "Enter the amount paid.");
@@ -622,6 +595,8 @@ public class DistributorService {
         if (!Set.of("BANK_TRANSFER", "BANK_DEPOSIT", "MOMO").contains(method)) {
             throw new BusinessRuleException("BAD_METHOD", "Choose bank transfer, bank deposit or mobile money.");
         }
+        // A wallet order the wallet couldn't cover in full: the rest comes by bank or mobile money.
+        if (!"WALLET".equals(o.paymentMethod()) && !method.equals(o.paymentMethod())) throw new BusinessRuleException("PAYMENT_METHOD_MISMATCH", "Use the payment method selected on this order.");
         if (blank(in.reference()) == null || in.reference().length()>200) {
             throw new BusinessRuleException("REFERENCE_REQUIRED", "Enter the bank or mobile money reference.");
         }
@@ -629,9 +604,7 @@ public class DistributorService {
         if (paid.isAfter(clock.today()) || paid.isBefore(clock.today().minusDays(30))) {
             throw new BusinessRuleException("BAD_DATE", "Enter the day you paid (within the last 30 days).");
         }
-        if (slip != null && slip.length > 0) {
-            checkFile(contentType, slip);
-        }
+        List<NamedFile> files = checkProof(proof);
         String key=OrderPaymentVerification.referenceKey(method,in.reference());
         OrderPaymentVerification.lockReference(jdbc,key);
         var duplicate=jdbc.sql("SELECT id,order_id,amount,paid_on,status FROM sales.payment_notices WHERE reference_key=:key AND status<>'NOT_FOUND' ORDER BY created_at DESC LIMIT 1").param("key",key).query(new org.springframework.jdbc.core.ColumnMapRowMapper()).optional();
@@ -641,18 +614,72 @@ public class DistributorService {
                 throw new BusinessRuleException("PAYMENT_REFERENCE_IN_USE","This payment reference is already reported. Check the existing notice instead of submitting it again.");
             return Map.of("id",existing.get("id"),"status",existing.get("status"));
         }
+        BigDecimal expected = orders.paymentAmount(orderId);
+        if (expected.signum() <= 0 || in.amount().compareTo(expected) != 0)
+            throw new BusinessRuleException("PAYMENT_AMOUNT_CHANGED", "The payment amount is fixed to the outstanding order amount. Refresh the order before reporting payment.");
         UUID id = Ids.newId();
         CurrentUser u = access.user();
         jdbc.sql("""
-                INSERT INTO sales.payment_notices (id, order_id, amount, method, reference, paid_on, slip_name, slip_type, slip_bytes, raised_by, raised_name, reference_key)
-                VALUES (:id, :o, :a, :m, :r, :p, :fn, :ft, :fb, :by, :name, :key)
-                """).param("id", id).param("o", orderId).param("a", in.amount()).param("m", method).param("r", in.reference().trim())
-                .param("p", paid).param("fn", slip == null || slip.length == 0 ? null : safeName(filename))
-                .param("ft", slip == null || slip.length == 0 ? null : contentType).param("fb", slip == null || slip.length == 0 ? null : slip)
-                .param("by", u.id()).param("name", u.label()).param("key",key).update();
+                INSERT INTO sales.payment_notices (id, order_id, customer_id, amount, method, reference, paid_on, raised_by, raised_name, reference_key)
+                VALUES (:id, :o, :c, :a, :m, :r, :p, :by, :name, :key)
+                """).param("id", id).param("o", orderId).param("c", o.customerId()).param("a", in.amount()).param("m", method).param("r", in.reference().trim())
+                .param("p", paid).param("by", u.id()).param("name", u.label()).param("key",key).update();
+        saveProof(id, files);
         orders.event(orderId, "PAYMENT_NOTICE", o.status(), o.status(), "Paid GHS " + SalesNotices.money(in.amount()) + " by "
                 + method.toLowerCase(Locale.ROOT).replace('_', ' ') + " (ref " + in.reference().trim() + ")", Map.of("amount", in.amount()));
         notices.paymentNotice(o, in.amount(), method, in.reference().trim());
+        return Map.of("id", id, "status", "NEW");
+    }
+
+    /**
+     * A wallet top-up: the distributor paid Golden Cement by bank or mobile money and tells us, with the reference and
+     * proof. The cashier checks it like any other payment; once verified, the receipt puts the money in the wallet, and
+     * orders waiting for payment are paid from it, oldest first.
+     */
+    public Map<String, Object> topUpNotice(NoticeInput in, List<NamedFile> proof) {
+        if (!access.isPortal()) {
+            throw new BusinessRuleException("PORTAL_ONLY", "Distributors top up their wallet on the portal.");
+        }
+        access.requirePortal(SalesAccess.PAYING, "top up the wallet");
+        UUID customer = access.portalCustomer();
+        if (in.amount() == null || in.amount().signum() <= 0 || in.amount().scale() > 2 || in.amount().precision() - in.amount().scale() > 17) {
+            throw new BusinessRuleException("AMOUNT_REQUIRED", "Enter the amount you paid, with at most two decimal places.");
+        }
+        String method = Objects.toString(in.method(), "").toUpperCase(Locale.ROOT);
+        if (!Set.of("BANK_TRANSFER", "MOMO").contains(method)) {
+            throw new BusinessRuleException("BAD_METHOD", "Choose bank transfer or mobile money.");
+        }
+        if (blank(in.reference()) == null || in.reference().length() > 200) {
+            throw new BusinessRuleException("REFERENCE_REQUIRED", "Enter the bank or mobile money reference.");
+        }
+        LocalDate paid = in.paidOn() == null ? clock.today() : in.paidOn();
+        if (paid.isAfter(clock.today()) || paid.isBefore(clock.today().minusDays(30))) {
+            throw new BusinessRuleException("BAD_DATE", "Enter the day you paid (within the last 30 days).");
+        }
+        List<NamedFile> files = checkProof(proof);
+        String key = OrderPaymentVerification.referenceKey(method, in.reference());
+        OrderPaymentVerification.lockReference(jdbc, key);
+        var duplicate = jdbc.sql("SELECT id, order_id, customer_id, amount, paid_on, status FROM sales.payment_notices WHERE reference_key = :key AND status <> 'NOT_FOUND' ORDER BY created_at DESC LIMIT 1")
+                .param("key", key).query(new org.springframework.jdbc.core.ColumnMapRowMapper()).optional();
+        if (duplicate.isPresent()) {
+            var existing = duplicate.get();
+            if (existing.get("order_id") != null || !customer.equals(existing.get("customer_id")) || in.amount().compareTo((BigDecimal) existing.get("amount")) != 0
+                    || !paid.equals(((java.sql.Date) existing.get("paid_on")).toLocalDate())) {
+                throw new BusinessRuleException("PAYMENT_REFERENCE_IN_USE", "This payment reference is already reported. Check your wallet instead of sending it again.");
+            }
+            return Map.of("id", existing.get("id"), "status", existing.get("status"));
+        }
+        UUID id = Ids.newId();
+        CurrentUser u = access.user();
+        jdbc.sql("""
+                INSERT INTO sales.payment_notices (id, order_id, customer_id, amount, method, reference, paid_on, raised_by, raised_name, reference_key)
+                VALUES (:id, NULL, :c, :a, :m, :r, :p, :by, :name, :key)
+                """).param("id", id).param("c", customer).param("a", in.amount()).param("m", method).param("r", in.reference().trim())
+                .param("p", paid).param("by", u.id()).param("name", u.label()).param("key", key).update();
+        saveProof(id, files);
+        audit.record("sales.wallet_top_up_reported", "payment_notice", id, null,
+                Map.of("amount", in.amount(), "method", method, "reference", in.reference().trim()));
+        notices.topUpReported(customer, id, in.amount(), method, in.reference().trim());
         return Map.of("id", id, "status", "NEW");
     }
 
@@ -663,34 +690,82 @@ public class DistributorService {
             throw new BusinessRuleException("FORBIDDEN", "Your role does not allow this.");
         }
         return jdbc.sql("""
-                SELECT n.id, n.order_id, o.order_no, c.id AS customer_id, c.name AS customer_name, c.code AS customer_code, n.amount,
-                       n.method, n.reference, n.paid_on, CASE WHEN r.status='REVERSED' THEN 'REVERSED' ELSE n.status END AS status, n.raised_name, n.slip_bytes IS NOT NULL AS has_slip, n.created_at,
+                SELECT n.id, n.order_id, o.order_no, n.order_id IS NULL AS top_up, c.id AS customer_id, c.name AS customer_name, c.code AS customer_code, n.amount,
+                       n.method, n.reference, n.paid_on, CASE WHEN r.status='REVERSED' THEN 'REVERSED' ELSE n.status END AS status, n.raised_name, pf.files > 0 AS has_slip, pf.files AS file_count, n.created_at,
                        n.receipt_id,n.verified_amount,n.checked_name,n.checked_at,n.check_note,r.receipt_no
-                FROM sales.payment_notices n JOIN sales.orders o ON o.id = n.order_id JOIN customers.customers c ON c.id = o.customer_id
+                FROM sales.payment_notices n LEFT JOIN sales.orders o ON o.id = n.order_id JOIN customers.customers c ON c.id = n.customer_id
                 LEFT JOIN receivables.receipts r ON r.id=n.receipt_id
+                CROSS JOIN LATERAL (SELECT count(*) AS files FROM sales.payment_notice_files f WHERE f.notice_id = n.id) pf
                 WHERE (CAST(:s AS text) IS NULL OR (CASE WHEN r.status='REVERSED' THEN 'REVERSED' ELSE n.status END) = :s)
-                  AND (NOT :mine OR EXISTS (SELECT 1 FROM sales.assignments a WHERE a.customer_id=o.customer_id AND a.officer_id=:me)) ORDER BY n.created_at DESC, n.id DESC LIMIT 300
+                  AND (NOT :mine OR EXISTS (SELECT 1 FROM sales.assignments a WHERE a.customer_id=n.customer_id AND a.officer_id=:me)) ORDER BY n.created_at DESC, n.id DESC LIMIT 300
                 """).param("s", blank(status) == null || "ALL".equalsIgnoreCase(status) ? null : status.toUpperCase(Locale.ROOT)).param("mine",!access.user().has(Permission.RECEIPTS_RECORD)&&!access.canDecide()).param("me",access.user().id())
                 .query().listOfRows();
     }
 
     public Map<String,Object> markNotice(UUID id,OrderPaymentVerification.Decision in){return paymentVerification.decide(id,in);}
 
+    /** The first file proving a payment (links made before a payment could carry several). */
     @Transactional(readOnly = true)
     public NamedFile noticeSlip(UUID id) {
-        Map<String, Object> r = jdbc.sql("SELECT order_id FROM sales.payment_notices WHERE id = :id").param("id", id).query().listOfRows()
-                .stream().findFirst().orElseThrow(() -> NotFoundException.of("Payment notice", id));
-        OrderView o = orders.get((UUID) r.get("order_id"));
+        noticeAccess(id);
+        return jdbc.sql("SELECT filename, content_type, bytes FROM sales.payment_notice_files WHERE notice_id = :id ORDER BY position LIMIT 1")
+                .param("id", id).query((rs, i) -> new NamedFile(rs.getString(1), rs.getString(2), rs.getBytes(3))).optional()
+                .orElseThrow(() -> new NotFoundException("No slip was attached"));
+    }
+
+    /** The photos or PDFs proving a payment, in the order they were sent: id, filename, content type and size. */
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> noticeFiles(UUID id) {
+        noticeAccess(id);
+        return jdbc.sql("SELECT id, filename, content_type, octet_length(bytes) AS size FROM sales.payment_notice_files WHERE notice_id = :id ORDER BY position")
+                .param("id", id).query().listOfRows();
+    }
+
+    @Transactional(readOnly = true)
+    public NamedFile noticeFile(UUID id, UUID fileId) {
+        noticeAccess(id);
+        return jdbc.sql("SELECT filename, content_type, bytes FROM sales.payment_notice_files WHERE id = :f AND notice_id = :id")
+                .param("f", fileId).param("id", id).query((rs, i) -> new NamedFile(rs.getString(1), rs.getString(2), rs.getBytes(3))).optional()
+                .orElseThrow(() -> NotFoundException.of("Attachment", fileId));
+    }
+
+    /** The distributor who sent it (not their retailers), their sales officer, and the cashiers see a payment's proof. */
+    private void noticeAccess(UUID id) {
+        UUID customer = jdbc.sql("SELECT customer_id FROM sales.payment_notices WHERE id = :id").param("id", id).query(UUID.class).optional()
+                .orElseThrow(() -> NotFoundException.of("Payment notice", id));
         if (access.isPortal()) {
-            if (!o.customerId().equals(access.portalCustomer())) {
+            if (!customer.equals(access.portalCustomer()) || access.isRetailer()) {
                 throw NotFoundException.of("Payment notice", id);
             }
         } else if (!access.user().has(Permission.RECEIPTS_RECORD)) {
-            access.requireCustomer(o.customerId());
+            access.requireCustomer(customer);
         }
-        return jdbc.sql("SELECT slip_name, slip_type, slip_bytes FROM sales.payment_notices WHERE id = :id AND slip_bytes IS NOT NULL")
-                .param("id", id).query((rs, i) -> new NamedFile(rs.getString(1), rs.getString(2), rs.getBytes(3))).optional()
-                .orElseThrow(() -> new NotFoundException("No slip was attached"));
+    }
+
+    /** The photos or PDFs proving a payment: at least one, at most {@link #MAX_PROOFS}, each a real image or PDF up to 5 MB. */
+    static List<NamedFile> checkProof(List<NamedFile> proof) {
+        List<NamedFile> files = proof == null ? List.of() : proof.stream().filter(f -> f != null && f.bytes() != null && f.bytes().length > 0).toList();
+        if (files.isEmpty()) {
+            throw new BusinessRuleException("PAYMENT_PROOF_REQUIRED", "Attach your payment slip or transfer confirmation.");
+        }
+        if (files.size() > MAX_PROOFS) {
+            throw new BusinessRuleException("TOO_MANY_FILES", "Attach up to " + MAX_PROOFS + " photos or PDFs.");
+        }
+        for (NamedFile f : files) {
+            checkFile(f.contentType(), f.bytes());
+        }
+        return files;
+    }
+
+    private void saveProof(UUID noticeId, List<NamedFile> files) {
+        int position = 0;
+        for (NamedFile f : files) {
+            jdbc.sql("""
+                    INSERT INTO sales.payment_notice_files (id, notice_id, position, filename, content_type, bytes)
+                    VALUES (:id, :n, :p, :f, :t, :b)
+                    """).param("id", Ids.newId()).param("n", noticeId).param("p", ++position).param("f", safeName(f.filename()))
+                    .param("t", f.contentType().toLowerCase(Locale.ROOT)).param("b", f.bytes()).update();
+        }
     }
 
     /* ================================================================ new distributors */
@@ -874,7 +949,9 @@ public class DistributorService {
         StaffApi.PortalLogin login = staff.createDistributorLogin(c.id(), (String) a.get("contact_first"), (String) a.get("contact_last"),
                 (String) a.get("email"));
         jdbc.sql("""
-                INSERT INTO sales.distributor_users (user_id, customer_id, name, email, access, invited_by) VALUES (:u, :c, :n, :e, 'OWNER', :by)
+                INSERT INTO sales.distributor_users (user_id, customer_id, name, email, access, invited_by, primary_owner)
+                VALUES (:u, :c, :n, :e, 'OWNER', :by,
+                        NOT EXISTS (SELECT 1 FROM sales.distributor_users WHERE customer_id = :c AND primary_owner AND deleted_at IS NULL))
                 """).param("u", login.id()).param("c", c.id()).param("n", a.get("contact_first") + " " + a.get("contact_last"))
                 .param("e", a.get("email")).param("by", u.id()).update();
         jdbc.sql("""
@@ -967,9 +1044,6 @@ public class DistributorService {
     }
 
     public record TruckInput(String regNo, String kind, BigDecimal capacityT, String driverName, String driverPhone) {
-    }
-
-    public record TeamInput(String firstName, String lastName, String email, String access) {
     }
 
     public record ClaimInput(UUID slipId, String kind, BigDecimal quantity, String description) {

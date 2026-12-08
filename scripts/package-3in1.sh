@@ -31,7 +31,6 @@ if [[ ! -f "$SECRETS_FILE" ]]; then
     {
         printf 'PORTAL_HOST=%s\n' "$PORTAL_HOST"
         printf 'PORTAL_URL=https://%s\n' "$PORTAL_HOST"
-        printf 'FINANCE_URL=https://%s/finance\n' "$PORTAL_HOST"
         printf 'ID_URL=https://id.%s\n' "$PORTAL_HOST"
         printf 'ID_HOST=id.%s\n' "$PORTAL_HOST"
         printf 'MAIL_HOST=mail.%s\n' "$PORTAL_HOST"
@@ -91,4 +90,4 @@ tar -czf "$STATE_DIR/golden-cement-3in1.tar.gz" -C "$RELEASE_DIR" src
 chmod 600 "$STATE_DIR/golden-cement-3in1.tar.gz"
 printf 'Prepared isolated test release at %s\n' "$STATE_DIR/golden-cement-3in1.tar.gz"
 printf 'Release ref (HR, Finance and Plant): %s\n' "$FINANCE_REF"
-printf 'Test URL: %s\nFinance & Plant: %s\nSign-in: %s\n' "$PORTAL_URL" "$FINANCE_URL" "$ID_URL"
+printf 'Test URL: %s (Finance %s/finance, Operations %s/operations, HR %s/hr)\nSign-in: %s\n' "$PORTAL_URL" "$PORTAL_URL" "$PORTAL_URL" "$PORTAL_URL" "$ID_URL"

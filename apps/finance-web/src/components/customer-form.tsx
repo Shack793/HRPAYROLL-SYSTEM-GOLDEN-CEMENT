@@ -60,7 +60,7 @@ export function CustomerForm({ open, onClose, customer }: { open: boolean; onClo
     : api<CustomerView>("/api/v1/customers", { body: body() }), {
     success: (c) => editing ? "Distributor saved" : `${c.code} opened for ${c.name}`,
     invalidate: ["/api/v1/customers", "/api/v1/credit"],
-    onSuccess: (c) => { onClose(); if (!editing) router.push(`/customers/${c.id}`); },
+    onSuccess: (c) => { onClose(); if (!editing) router.push(`/finance/customers/${c.id}`); },
   });
 
   const valid = f.name.trim().length >= 2 && (f.accountType !== "ACCOUNT" || editing || toNumber(f.creditLimit) >= 0) && (!f.tin || /^[A-Z][0-9]{10}$/i.test(f.tin.trim()));

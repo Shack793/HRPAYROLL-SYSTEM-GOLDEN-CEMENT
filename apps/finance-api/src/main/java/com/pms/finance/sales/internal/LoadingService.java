@@ -1,5 +1,6 @@
 package com.pms.finance.sales.internal;
 
+import com.pms.finance.platform.Amounts;
 import com.pms.finance.billing.BillableEvent;
 import com.pms.finance.billing.BillingApi;
 import com.pms.finance.billing.BillingEvents;
@@ -14,6 +15,7 @@ import com.pms.finance.sales.internal.Sales.OrderView;
 import com.pms.finance.sales.internal.Sales.SlipView;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -82,7 +84,7 @@ public class LoadingService {
     /** By slip number (LS-2026-000123) or the token in its QR code. */
     @Transactional(readOnly = true)
     public SlipView find(String ref) {
-        return jdbc.sql(SLIP_SELECT + " WHERE l.slip_no = :r OR l.token = :r").param("r", ref.trim()).query(SlipView.class).optional()
+        return jdbc.sql(SLIP_SELECT + " WHERE l.slip_no = :r OR l.token = :r").param("r", com.pms.finance.sales.LoadingApi.reference(ref)).query(SlipView.class).optional()
                 .orElseThrow(() -> new NotFoundException("Loading slip " + ref));
     }
 
@@ -98,21 +100,25 @@ public class LoadingService {
         OrderView o = orders.get(s.orderId());
         List<String> problems = new ArrayList<>();
         if (o.pickupDeadline() != null && !o.pickupDeadline().isAfter(clock.now()) && "ISSUED".equals(s.status())) {
-            problems.add("The 48-hour collection deadline has expired. Unused payment remains account credit.");
+            problems.add("The 48-hour collection time ran out " + when(o.pickupDeadline()) + ". Send the driver to the sales office.");
+        }
+        if ("HELD".equals(s.status())) {
+            problems.add("This truck is held at the weighbridge. The sales manager must resolve the hold.");
         }
         if ("CANCELLED".equals(s.status())) {
             problems.add("This slip was cancelled.");
         } else if ("DISPATCHED".equals(s.status())) {
-            problems.add("This slip was already used: the truck left at " + s.dispatchedAt() + ".");
+            problems.add(s.dispatchedAt() == null ? "This slip was already used: the truck has left."
+                    : "This slip was already used: the truck left " + when(s.dispatchedAt()) + ".");
         }
         if (!Set.of("CONFIRMED", "LOADING").contains(o.status())) {
             problems.add("The order is " + OrderService.label(o.status()) + ".");
         }
-        if ("CONFIRMED".equals(o.status())) {
+        if ("CONFIRMED".equals(o.status()) && !settings.flag(SettingKey.SALES_WEIGHBRIDGE_DISPATCH)) {
             problems.add("Not yet sent for loading by the sales officer.");
         }
         if (o.scheduledDate() != null && o.scheduledDate().isAfter(clock.today())) {
-            problems.add("Booked for " + o.scheduledDate() + ", not today.");
+            problems.add("Booked for " + day(o.scheduledDate()) + ", not today.");
         }
         com.pms.finance.sales.LoadingApi.Payment payment = orders.payment(o, s.tonnes());
         if (!payment.cleared()) {
@@ -120,6 +126,25 @@ public class LoadingService {
         }
         return new GateCheck(s, o.orderNo(), o.customerName(), o.customerCode(), o.scheduledDate(), o.loadingPoint(),
                 problems.isEmpty(), problems, payment);
+    }
+
+    private static final java.time.format.DateTimeFormatter DATE = java.time.format.DateTimeFormatter.ofPattern("EEE d MMM yyyy", java.util.Locale.UK);
+    private static final java.time.format.DateTimeFormatter CLOCK = java.time.format.DateTimeFormatter.ofPattern("HH:mm", java.util.Locale.UK);
+
+    /** A moment the way the people at the plant say it: "today at 12:02", "yesterday at 18:40", "on Mon 30 Nov 2026 at 12:02". */
+    String when(OffsetDateTime at) {
+        java.time.ZonedDateTime local = at.atZoneSameInstant(clock.zone());
+        LocalDate d = local.toLocalDate(), today = clock.today();
+        String time = local.format(CLOCK);
+        if (d.equals(today)) return "today at " + time;
+        if (d.equals(today.minusDays(1))) return "yesterday at " + time;
+        if (d.equals(today.plusDays(1))) return "tomorrow at " + time;
+        return "on " + local.format(DATE) + " at " + time;
+    }
+
+    /** A day in words: "tomorrow (Tue 8 Dec 2026)" or "Tue 8 Dec 2026". */
+    String day(LocalDate d) {
+        return d.equals(clock.today().plusDays(1)) ? "tomorrow (" + d.format(DATE) + ")" : d.format(DATE);
     }
 
     /* ================================================================ weighbridge and packing */
@@ -137,7 +162,8 @@ public class LoadingService {
         if (!Set.of("CONFIRMED", "LOADING").contains(o.status())) {
             throw new BusinessRuleException("ORDER_NOT_CONFIRMED", "Order " + o.orderNo() + " is " + OrderService.label(o.status()) + ": don't load.");
         }
-        if ("CONFIRMED".equals(o.status())) {
+        boolean automatic = settings.flag(SettingKey.SALES_WEIGHBRIDGE_DISPATCH);
+        if ("CONFIRMED".equals(o.status()) && !automatic) {
             throw new BusinessRuleException("NOT_SENT_FOR_LOADING", "Order " + o.orderNo() + " hasn't been sent for loading yet: the sales officer sends it first.");
         }
         if (o.pickupDeadline() != null && !o.pickupDeadline().isAfter(clock.now()) && "ISSUED".equals(s.status()))
@@ -154,6 +180,10 @@ public class LoadingService {
                 UPDATE sales.loading_slips SET status = 'WEIGHED_IN', tare_kg = :t, vehicle_reg = coalesce(vehicle_reg, :r),
                     weighbridge_ticket = coalesce(:k, weighbridge_ticket), weighed_in_at = coalesce(:at, now()) WHERE id = :id
                 """).param("t", in.tareKg()).param("r", reg).param("k", in.ticket()).param("at", in.at()).param("id", s.id()).update();
+        if ("CONFIRMED".equals(o.status())) {
+            // Nobody sends the order for loading: the first truck weighed in empty starts it.
+            o = orders.startLoading(o, s.slipNo());
+        }
         orders.event(o.id(), "WEIGHED_IN", o.status(), o.status(), s.slipNo() + " weighed in: " + (reg != null ? reg : s.vehicleReg()),
                 Map.of("slip", s.slipNo()));
         orders.slipChanged(s.id());
@@ -174,7 +204,7 @@ public class LoadingService {
                 UPDATE sales.loading_slips SET status = 'LOADED', bags_loaded = :b, loading_point = coalesce(:p, loading_point),
                     loaded_at = coalesce(:at, now()) WHERE id = :id
                 """).param("b", bags).param("p", in.loadingPoint()).param("at", in.at()).param("id", s.id()).update();
-        orders.event(s.orderId(), "LOADED", null, null, s.slipNo() + ": " + bags.stripTrailingZeros().toPlainString() + " loaded", Map.of("slip", s.slipNo()));
+        orders.event(s.orderId(), "LOADED", null, null, s.slipNo() + ": " + Amounts.quantityText(bags) + " loaded", Map.of("slip", s.slipNo()));
         orders.slipChanged(s.id());
         return get(s.id());
     }
@@ -227,10 +257,14 @@ public class LoadingService {
      * Once the weighbridge dispatches, this step is automatic at each truck's weigh-out.
      */
     public OrderView markLoaded(UUID orderId, String note) {
-        return markLoaded(orderId, note, null);
+        return markLoaded(orderId, note, (UUID)null);
     }
 
     public OrderView markLoaded(UUID orderId, String note, UUID slipId) {
+        return markLoadedBatch(orderId, note, slipId == null ? List.of() : List.of(slipId));
+    }
+
+    public OrderView markLoadedBatch(UUID orderId, String note, List<UUID> slipIds) {
         OrderView o = orders.lock(orderId);
         if (access.isPortal() || (!access.isOfficer() && !access.canDecide())) {
             throw new BusinessRuleException("FORBIDDEN", "Only sales staff mark orders as loaded.");
@@ -247,11 +281,14 @@ public class LoadingService {
             throw new BusinessRuleException("LOADED_AT_WEIGHBRIDGE", "The weighbridge marks each truck of " + o.orderNo()
                     + " loaded when it is weighed out, then dispatches and bills it.");
         }
-        if (slipId == null) {
-            throw new BusinessRuleException("TRUCK_REQUIRED", "Select one truck to mark as loaded.");
-        }
-        slips = slips.stream().filter(s -> s.id().equals(slipId)).toList();
-        if (slips.isEmpty()) throw NotFoundException.of("Loading slip", slipId);
+        if (slipIds == null || slipIds.isEmpty() || slipIds.stream().anyMatch(java.util.Objects::isNull))
+            throw new BusinessRuleException("TRUCK_REQUIRED", "Select at least one truck to mark as loaded.");
+        Set<UUID> selected = new java.util.HashSet<>(slipIds);
+        if (selected.size() != slipIds.size()) throw new BusinessRuleException("DUPLICATE_TRUCK", "Select each truck only once.");
+        slips = slips.stream().filter(s -> selected.contains(s.id())).toList();
+        if (slips.size() != selected.size()) throw new BusinessRuleException("INVALID_TRUCK", "Every selected loading slip must belong to this order.");
+        if (slips.stream().anyMatch(s -> !Set.of("ISSUED","WEIGHED_IN","LOADED","HELD").contains(s.status())))
+            throw new BusinessRuleException("TRUCK_NOT_OPEN", "A selected truck is no longer available for loading. Refresh the order.");
         List<String> held = slips.stream().filter(x -> "HELD".equals(x.status())).map(SlipView::slipNo).toList();
         if (!held.isEmpty()) {
             throw new BusinessRuleException("TRUCK_HELD", String.join(", ", held) + (held.size() == 1 ? " is" : " are")
@@ -345,7 +382,8 @@ public class LoadingService {
         }
         BillingApi.IntakeResult r = billing.ingest(new BillableEvent(new BillableEvent.Source("sales", "LOADING_SLIP", s.slipNo()),
                 at != null ? at : clock.now(), o.customerCode(), o.orderNo(), billed,
-                new BillableEvent.Weighbridge(s.weighbridgeTicket(), s.netKg(), s.vehicleReg()), attributes));
+                // Only a weighed truck carries a net weight to billing: one marked loaded by hand left at the slip's plan.
+                new BillableEvent.Weighbridge(s.weighbridgeTicket(), s.grossKg() != null ? s.netKg() : null, s.vehicleReg()), attributes));
         jdbc.sql("""
                 UPDATE sales.loading_slips SET status = 'DISPATCHED', dispatched_at = coalesce(:at, now()), hold_reason = NULL,
                     invoice_id = coalesce(:inv, invoice_id), invoice_no = coalesce(:no, invoice_no) WHERE id = :id
@@ -414,7 +452,7 @@ public class LoadingService {
     }
 
     private static String kg(BigDecimal v) {
-        return v.setScale(0, RoundingMode.HALF_UP).toPlainString();
+        return Amounts.quantityText(v.setScale(0, RoundingMode.HALF_UP));
     }
 
     Optional<SlipView> optional(UUID id) {

@@ -3,7 +3,6 @@ package com.pms.finance.receivables.internal;
 import com.pms.finance.approvals.ApprovalsApi;
 import com.pms.finance.platform.FinanceClock;
 import com.pms.finance.platform.PageResult;
-import com.pms.finance.receivables.ReceivablesApi.Allocation;
 import com.pms.finance.receivables.ReceivablesApi.ReceiptResult;
 import com.pms.finance.receivables.ReceivablesApi.RecordReceipt;
 import com.pms.finance.receivables.internal.ReceivablesQueries.ReceiptList;
@@ -64,6 +63,11 @@ public class ReceivablesController {
         return queries.receipts(customerId, method, status, from, to, q, page, size);
     }
 
+    @GetMapping("/receipts/summary")
+    public Map<String, Object> receiptSummary() {
+        return queries.receiptSummary();
+    }
+
     @GetMapping("/receipts/{id}")
     public Map<String, Object> receipt(@PathVariable UUID id) {
         return queries.receiptDetail(id);
@@ -94,12 +98,7 @@ public class ReceivablesController {
         return queries.openItems(customerId);
     }
 
-    @PostMapping("/customers/{customerId}/apply-credit")
-    @PreAuthorize("hasAuthority('PERM_ALLOCATE')")
-    public Map<String, Object> applyCredit(@PathVariable UUID customerId, @RequestBody(required = false) ApplyInput in) {
-        BigDecimal applied = receipts.applyDeposits(customerId, in == null ? null : in.allocations());
-        return Map.of("applied", applied, "credit", receipts.depositBalance(customerId));
-    }
+    // Applying credit on account is the cash allocation desk's (allocation module): it keeps money held for loading trucks.
 
     @GetMapping("/customers/{customerId}/statement")
     public Statement statement(@PathVariable UUID customerId,
@@ -175,9 +174,6 @@ public class ReceivablesController {
     @PreAuthorize("hasAuthority('PERM_RECEIPTS_RECORD')")
     public void markRefundPaid(@PathVariable UUID id, @RequestBody Map<String, String> body) {
         receipts.confirmRefundPayout(id, body.get("payoutRef"), body.get("method"), OffsetDateTime.now(clock.zone()));
-    }
-
-    public record ApplyInput(List<Allocation> allocations) {
     }
 
     public record CreditNoteInput(UUID invoiceId, String kind, BigDecimal amount, String reason) {

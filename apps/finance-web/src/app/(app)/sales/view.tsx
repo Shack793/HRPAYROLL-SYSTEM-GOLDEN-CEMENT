@@ -1,12 +1,13 @@
 "use client";
 
-import { Badge, Button, Card, CardHeader, cn, compactMoney, Meter, MiniBars, money, PageHeader, pctChange, relative, Ring, SegmentedBar, Skeleton, StatCard, toNumber } from "@pms/ui";
-import { ArrowRight, Ban, ClipboardCheck, Gauge, Phone, Scale, Truck, Warehouse } from "lucide-react";
+import { Badge, Button, Card, CardHeader, cn, compactMoney, Meter, MiniBars, money, relative, Ring, SegmentedBar, Skeleton, StatCard, toNumber, number } from "@pms/ui";
+import { ArrowRight, ClipboardCheck, Gauge, Phone, Scale } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { DashboardHero, HeroLink } from "@/components/dashboard-hero";
+import { SalesShortcuts } from "@/components/sales/workspace";
 import { useApi } from "@/lib/api";
 import { type OrderStatus, type QueueItem, shortDay, STATUS_META, waited } from "@/lib/sales";
-import { CementStockCard } from "@/components/sales/stock-card";
 
 type Overview = {
   today: string;
@@ -44,11 +45,16 @@ export default function SalesOverview() {
 
   return (
     <>
-      <PageHeader eyebrow="Sales" title="Sales overview"
-        actions={<><Button asChild><Link href="/sales/plan"><Warehouse />Loading plan</Link></Button><Button variant="primary" asChild><Link href="/sales/approvals"><ClipboardCheck />Approvals{k.waiting ? ` · ${k.waiting}` : ""}</Link></Button></>} />
+      <div className="mb-6 grid gap-6">
+        <DashboardHero title="Sales overview">
+          <HeroLink href="/sales/plan">Loading plan</HeroLink>
+          <Button variant="primary" asChild><Link href="/sales/approvals"><ClipboardCheck />Approvals{k.waiting ? ` · ${k.waiting}` : ""}</Link></Button>
+        </DashboardHero>
+        <SalesShortcuts />
+      </div>
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Waiting for you" icon={<ClipboardCheck />} value={k.waiting} href="/sales/approvals" onNavigate={router.push}
+        <StatCard label="Waiting for you" value={k.waiting} href="/sales/approvals" onNavigate={router.push}
           sub={k.waiting ? <span className={k.late ? "text-bad" : undefined}>{k.late ? `${k.late} over 2 hours · ` : ""}oldest {k.oldest_waiting ? relative(k.oldest_waiting) : "—"}</span> : "Queue is clear"} />
         <div className="premium-card flex items-center gap-4 rounded-xl border border-border bg-surface p-5 shadow-card">
           <Ring value={Math.min(100, pct)} size={74} tone={pct >= 100 ? "good" : pct >= 70 ? "accent" : "warn"}><span className="text-[15px] font-semibold tabular">{pct}%</span></Ring>
@@ -58,9 +64,9 @@ export default function SalesOverview() {
             <p className="text-[12px] text-faint">of {target.toLocaleString("en-GH")} t target · {compactMoney(k.month_value)}</p>
           </div>
         </div>
-        <StatCard label="Loading today" icon={<Truck />} value={k.today_trucks} suffix=" trucks" href="/sales/plan" onNavigate={router.push}
+        <StatCard label="Loading today" value={k.today_trucks} suffix=" trucks" href="/sales/plan" onNavigate={router.push}
           sub={`${toNumber(k.today_tonnes).toLocaleString("en-GH", { maximumFractionDigits: 0 })} t${k.held_trucks ? ` · ${k.held_trucks} held at the weighbridge` : ""}`} />
-        <StatCard label="Waiting for payment" icon={<Ban />} value={k.credit_holds} href="/sales/orders?status=CREDIT_HOLD" onNavigate={router.push}
+        <StatCard label="Waiting for payment" value={k.credit_holds} href="/sales/orders?status=CREDIT_HOLD" onNavigate={router.push}
           sub={k.credit_holds ? `${money(k.credit_hold_value, { decimals: false })} approved, not yet covered` : "No approved order is stuck"} />
       </div>
 
@@ -91,8 +97,6 @@ export default function SalesOverview() {
           </div>
         </Card>
       </div>
-
-      <CementStockCard holds className="mb-6" />
 
       <div className="mb-6 grid items-start gap-6 xl:grid-cols-2">
         <Card>
@@ -126,7 +130,7 @@ export default function SalesOverview() {
                     <span className="tabular text-muted"><span className="font-semibold text-ink">{toNumber(t.tonnes).toLocaleString("en-GH", { maximumFractionDigits: 0 })} t</span>{tg ? ` of ${tg.toLocaleString("en-GH")}` : ""}</span>
                   </div>
                   <Meter value={tg ? Math.min(100, (toNumber(t.tonnes) / tg) * 100) : null} />
-                  <p className="text-[11.5px] text-faint">{t.active} of {t.distributors} distributors ordered · {t.orders} orders · {t.activities} calls and visits</p>
+                  <p className="text-[11.5px] text-faint">{t.active} of {number(t.distributors)} distributors ordered · {number(t.orders)} orders · {t.activities} calls and visits</p>
                 </li>
               );
             })}
@@ -143,7 +147,7 @@ export default function SalesOverview() {
               <li key={d.id}>
                 <Link href={`/sales/distributors/${d.id}`} className="flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-surface-2">
                   <span className="w-5 text-center text-[12px] font-semibold text-faint tabular">{n + 1}</span>
-                  <span className="min-w-0 flex-1"><span className="block truncate text-[13.5px] font-medium text-fg">{d.name}</span><span className="text-[11.5px] text-faint">{d.orders} orders · {compactMoney(d.value)}</span></span>
+                  <span className="min-w-0 flex-1"><span className="block truncate text-[13.5px] font-medium text-fg">{d.name}</span><span className="text-[11.5px] text-faint">{number(d.orders)} orders · {compactMoney(d.value)}</span></span>
                   <span className="text-[13px] font-semibold tabular text-ink">{toNumber(d.tonnes).toLocaleString("en-GH", { maximumFractionDigits: 0 })} t</span>
                 </Link>
               </li>
@@ -184,7 +188,7 @@ export default function SalesOverview() {
           </div>
         </Card>
       </div>
-      <p className="mt-6 flex items-center gap-2 text-[12px] text-faint"><Gauge className="size-3.5" />Sold means approved and confirmed or beyond, counted on the pickup or delivery day.</p>
+      <p className="mt-6 flex items-center gap-2 text-[12px] text-faint"><Gauge className="size-3.5" />Sold: confirmed or later, on the pickup or delivery day.</p>
     </>
   );
 }

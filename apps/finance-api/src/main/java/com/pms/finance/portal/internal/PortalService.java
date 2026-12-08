@@ -114,11 +114,60 @@ public class PortalService {
         return out;
     }
 
+    /**
+     * The distributor's own account at a glance: what they owe by age, twelve months of billing and payments,
+     * how quickly they usually pay, and their latest invoices and payments. Internal notes and holds stay out.
+     */
+    public Map<String, Object> overview(UUID customerId) {
+        LocalDate today = clock.today();
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("ageing", jdbc.sql("""
+                SELECT coalesce(sum(b) FILTER (WHERE d <= 0), 0) AS current, coalesce(sum(b) FILTER (WHERE d BETWEEN 1 AND 30), 0) AS d1_30,
+                       coalesce(sum(b) FILTER (WHERE d BETWEEN 31 AND 60), 0) AS d31_60, coalesce(sum(b) FILTER (WHERE d > 60), 0) AS d61_plus,
+                       coalesce(max(d), 0) AS oldest_days
+                FROM (SELECT total - paid_total - credited_total - written_off_total AS b, CAST(:today AS date) - due_date AS d
+                      FROM billing.invoices WHERE customer_id = :c AND status IN ('ISSUED','PART_PAID')) x
+                """).param("c", customerId).param("today", today).query().singleRow());
+        out.put("monthly", jdbc.sql("""
+                WITH m AS (SELECT to_char(d, 'YYYY-MM') AS month FROM generate_series(date_trunc('month', CAST(:today AS date)) - interval '11 months',
+                                  date_trunc('month', CAST(:today AS date)), interval '1 month') d),
+                     b AS (SELECT to_char(invoice_date, 'YYYY-MM') AS month, sum(total) AS billed, sum(
+                              (SELECT coalesce(sum(l.tonnes), 0) FROM billing.invoice_lines l WHERE l.invoice_id = i.id)) AS tonnes
+                           FROM billing.invoices i WHERE customer_id = :c AND kind = 'INVOICE' AND status NOT IN ('DRAFT','DISCARDED','VOID') GROUP BY 1),
+                     p AS (SELECT to_char((received_at AT TIME ZONE 'Africa/Accra')::date, 'YYYY-MM') AS month, sum(settled_amount) AS paid
+                           FROM receivables.receipts WHERE customer_id = :c AND status = 'POSTED' GROUP BY 1)
+                SELECT m.month, coalesce(b.billed, 0) AS billed, coalesce(p.paid, 0) AS paid, coalesce(b.tonnes, 0) AS tonnes
+                FROM m LEFT JOIN b ON b.month = m.month LEFT JOIN p ON p.month = m.month ORDER BY m.month
+                """).param("c", customerId).param("today", today).query().listOfRows());
+        out.put("averageDaysToPay", jdbc.sql("""
+                SELECT round(sum(a.amount * ((r.received_at AT TIME ZONE 'Africa/Accra')::date - i.invoice_date)) / nullif(sum(a.amount), 0), 1)
+                FROM receivables.allocations a JOIN receivables.receipts r ON r.id = a.receipt_id JOIN billing.invoices i ON i.id = a.invoice_id
+                WHERE a.customer_id = :c AND a.kind = 'RECEIPT' AND a.reversed_at IS NULL AND r.received_at > now() - interval '365 days'
+                """).param("c", customerId).query(BigDecimal.class).optional().orElse(null));
+        out.put("timeline", jdbc.sql("""
+                (SELECT 'INVOICE' AS type, issued_at AS at, invoice_no AS ref, total AS amount, status AS detail, id, document_id AS doc
+                 FROM billing.invoices WHERE customer_id = :c AND issued_at IS NOT NULL AND invoice_no IS NOT NULL ORDER BY issued_at DESC LIMIT 15)
+                UNION ALL
+                (SELECT 'RECEIPT', received_at, receipt_no, settled_amount, CASE WHEN status = 'REVERSED' THEN 'reversed' ELSE replace(lower(method), '_', ' ') END, id, document_id
+                 FROM receivables.receipts WHERE customer_id = :c AND status IN ('POSTED','REVERSED') ORDER BY created_at DESC, id DESC LIMIT 15)
+                UNION ALL
+                (SELECT 'APPLIED', created_at, batch_no, amount, CASE WHEN undone_at IS NULL THEN invoices || CASE WHEN invoices = 1 THEN ' invoice' ELSE ' invoices' END ELSE 'withdrawn' END, id, document_id
+                 FROM receivables.allocation_batches WHERE customer_id = :c ORDER BY created_at DESC LIMIT 15)
+                ORDER BY at DESC LIMIT 20
+                """).param("c", customerId).query().listOfRows());
+        return out;
+    }
+
     public List<Map<String, Object>> invoices(UUID customerId, String status) {
         return jdbc.sql("""
                 SELECT id, invoice_no, kind, invoice_date, due_date, valid_until, total, paid_total + credited_total + written_off_total AS settled,
-                       total - paid_total - credited_total - written_off_total AS balance, status, order_ref, document_id
-                FROM billing.invoices WHERE customer_id = :c AND invoice_no IS NOT NULL AND status NOT IN ('DRAFT','DISCARDED')
+                       total - paid_total - credited_total - written_off_total AS balance, status, order_ref, document_id,
+                       (SELECT sum(l.tonnes) FROM billing.invoice_lines l WHERE l.invoice_id = i.id) AS tonnes,
+                       (SELECT count(DISTINCT b.source_ref) FROM billing.invoice_lines l JOIN billing.billable_items b ON b.id = l.billable_item_id
+                         WHERE l.invoice_id = i.id AND b.source_type = 'LOADING_SLIP') AS trucks,
+                       (SELECT count(DISTINCT b.source_ref) FROM billing.invoice_lines l JOIN billing.billable_items b ON b.id = l.billable_item_id
+                         WHERE l.invoice_id = i.id AND b.source_type = 'LOADING_SLIP' AND b.net_kg IS NOT NULL) AS weighed_trucks
+                FROM billing.invoices i WHERE customer_id = :c AND invoice_no IS NOT NULL AND status NOT IN ('DRAFT','DISCARDED')
                   AND (CAST(:s AS text) IS NULL OR status = :s OR (:s = 'OPEN' AND status IN ('ISSUED','PART_PAID')))
                 ORDER BY coalesce(issued_at,created_at) DESC, id DESC LIMIT 500
                 """).param("c", customerId).param("s", status).query().listOfRows();
@@ -133,8 +182,10 @@ public class PortalService {
                 .orElseThrow(() -> NotFoundException.of("Invoice", invoiceId));
         Map<String, Object> out = new LinkedHashMap<>(inv);
         out.put("lines", jdbc.sql("""
-                SELECT description, quantity, uom, tonnes, unit_price, net_amount, tax_amount, line_total, source_ref, delivery_date
-                FROM billing.invoice_lines WHERE invoice_id = :id ORDER BY line_no
+                SELECT l.description, l.quantity, l.uom, l.tonnes, l.unit_price, l.net_amount, l.tax_amount, l.line_total, l.source_ref,
+                       l.delivery_date, b.vehicle, b.weighbridge_ticket, b.net_kg, b.source_type = 'LOADING_SLIP' AS truck
+                FROM billing.invoice_lines l LEFT JOIN billing.billable_items b ON b.id = l.billable_item_id
+                WHERE l.invoice_id = :id ORDER BY l.line_no
                 """).param("id", invoiceId).query().listOfRows());
         out.put("taxes", jdbc.sql("SELECT component, rate, amount FROM billing.invoice_taxes WHERE invoice_id = :id").param("id", invoiceId)
                 .query().listOfRows());
@@ -147,8 +198,13 @@ public class PortalService {
 
     public List<Map<String, Object>> receipts(UUID customerId) {
         return jdbc.sql("""
-                SELECT id, receipt_no, received_at, method, amount, wht_amount, vat_withheld_amount, settled_amount, reference, status, document_id
-                FROM receivables.receipts WHERE customer_id = :c ORDER BY created_at DESC, id DESC LIMIT 500
+                SELECT r.id, r.receipt_no, r.received_at, r.method, r.amount, r.wht_amount, r.vat_withheld_amount, r.settled_amount, r.reference,
+                       r.status, r.document_id,
+                       (SELECT string_agg(i.invoice_no, ', ' ORDER BY i.invoice_date, i.invoice_no) FROM receivables.allocations a
+                          JOIN billing.invoices i ON i.id = a.invoice_id WHERE a.receipt_id = r.id AND a.reversed_at IS NULL) AS paid_for,
+                       (SELECT sum(l.tonnes) FROM receivables.allocations a JOIN billing.invoice_lines l ON l.invoice_id = a.invoice_id
+                          WHERE a.receipt_id = r.id AND a.reversed_at IS NULL) AS tonnes
+                FROM receivables.receipts r WHERE r.customer_id = :c ORDER BY r.created_at DESC, r.id DESC LIMIT 500
                 """).param("c", customerId).query().listOfRows();
     }
 
@@ -209,9 +265,10 @@ public class PortalService {
         return id;
     }
 
+    /** The account's money (invoices, receipts, statement): the distributor's owner only, never the retailers they add. */
     @Tag(name = "Distributor portal")
     @RestController
-    @PreAuthorize("hasAuthority('PERM_PORTAL_SELF')")
+    @PreAuthorize("hasAuthority('PERM_PORTAL_ACCOUNT')")
     static class PortalController {
 
         private final PortalService s;
@@ -225,6 +282,11 @@ public class PortalService {
         @GetMapping("/api/v1/portal/summary")
         public Map<String, Object> summary() {
             return s.summary(me());
+        }
+
+        @GetMapping("/api/v1/portal/overview")
+        public Map<String, Object> overview() {
+            return s.overview(me());
         }
 
         @GetMapping("/api/v1/portal/invoices")

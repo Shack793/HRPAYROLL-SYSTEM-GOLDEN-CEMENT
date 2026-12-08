@@ -1,5 +1,6 @@
 package com.pms.finance.inventory.internal;
 
+import com.pms.finance.platform.Amounts;
 import com.pms.finance.inventory.InventoryApi;
 import com.pms.finance.inventory.InventoryApi.Item;
 import com.pms.finance.inventory.InventoryApi.Posting;
@@ -76,7 +77,7 @@ public class StockControl {
             throw new BusinessRuleException("BAD_QUANTITY", item.name() + " is counted in whole " + StockLedger.unit(item) + ".");
         }
         if (qty.signum() < 0 && ledger.balance(item.id(), location).add(qty).signum() < 0) {
-            throw new BusinessRuleException("NOT_ENOUGH", "There is only " + ledger.balance(item.id(), location).stripTrailingZeros().toPlainString()
+            throw new BusinessRuleException("NOT_ENOUGH", "There is only " + Amounts.quantityText(ledger.balance(item.id(), location))
                     + " " + StockLedger.unit(item) + " of " + item.name() + " there.");
         }
         String note = OperationsAccess.requiredText(in.note(), 500, "Explain the adjustment.");

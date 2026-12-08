@@ -2,21 +2,22 @@
 
 import { Badge, Button, cn, dateTime, Dialog, Field, Input, NativeSelect, relative, Sheet, Skeleton, time, toast, toNumber } from "@pms/ui";
 import {
-  ArrowDownToLine, ArrowUpFromLine, Ban, Camera, Check, ChevronLeft, ChevronRight, ClipboardCheck, Copy, ExternalLink, FileText, Link2, PackageCheck,
+  ArrowDownToLine, ArrowUpFromLine, Ban, Camera, Check, ChevronLeft, ChevronRight, CircleCheck, ClipboardCheck, Copy, DoorOpen, ExternalLink, FileText, Link2, PackageCheck,
   PencilLine, Phone, Printer, Radio, Receipt, Scale, ShieldCheck, Sparkles, Truck, TriangleAlert, Undo2, X,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
-import { financePath } from "@/lib/paths";
 import { createPortal } from "react-dom";
 import { ConfirmDialog } from "@/components/operations/bits";
 import { canAccessPage } from "@/lib/access";
 import { api, url, useAction, useApi } from "@/lib/api";
 import { useCan, useMe } from "@/lib/me";
-import { type Item, kg, OPERATION, OPS, OUTCOME, REVIEW, type SlipLookup, type Supplier, type Ticket, type TicketDetail, type TicketHistory, tonnesOf } from "@/lib/operations";
-import { PaymentCard } from "@/components/operations/payment-card";
+import {
+  AUTO_APPROVED, BRIDGE, bridgeFor, type Item, kg, OPERATION, OPS, OUTCOME, REVIEW, type SlipLookup, type Supplier, type Ticket, type TicketDetail, type TicketHistory, tonnesOf,
+} from "@/lib/operations";
 import { WaybillDialog } from "@/components/operations/waybill-dialog";
+import { HistoryFold } from "@/components/history-fold";
 
 const invalidate = ["/api/v1/operations"];
 /** The plant's weight tolerance against the slip (sales) and the waybill (operations), as set in Settings. */
@@ -28,10 +29,18 @@ export function OutcomeBadge({ t }: { t: Pick<Ticket, "outcome" | "voidedAt"> })
   return <Badge tone={tone}>{label}</Badge>;
 }
 
-export function SourceBadge({ t }: { t: Pick<Ticket, "source"> }) {
-  return t.source === "SCALE"
+export function SourceBadge({ t }: { t: Pick<Ticket, "source"> & Partial<Pick<Ticket, "reviewStatus">> }) {
+  return t.source === "SCALE" && t.reviewStatus
+    ? <span className="inline-flex items-center gap-1 text-[11.5px] font-medium text-warn" title="One weight came from the scale, the other was logged by hand"><PencilLine className="size-3" />Scale + manual</span>
+    : t.source === "SCALE"
     ? <span className="inline-flex items-center gap-1 text-[11.5px] font-medium text-accent-ink"><Radio className="size-3" />Scale</span>
     : <span className="inline-flex items-center gap-1 text-[11.5px] font-medium text-warn"><PencilLine className="size-3" />Manual</span>;
+}
+
+/** Which weight of a scale ticket was logged by hand (one bridge down), if one was. */
+function handWeight(t: Ticket): "gross" | "tare" | null {
+  if (t.source !== "SCALE" || !t.reviewStatus) return null;
+  return t.grossSource === "MANUAL" ? "gross" : t.tareSource === "MANUAL" ? "tare" : null;
 }
 
 /** Who the ticket was for: the customer on a cement dispatch, the supplier (or company trip) on a receipt. */
@@ -108,7 +117,7 @@ export function TicketSheet({ id, onClose, siblings, onNavigate }: {
   const [viewId, setViewId] = React.useState<string | null>(id);
   React.useEffect(() => setViewId(id), [id]);
   const detail = useApi<TicketDetail>(viewId ? `${OPS}/weighbridge/tickets/${viewId}` : null, undefined, { refetchInterval: viewId ? 8_000 : undefined });
-  const [step, setStep] = React.useState<null | "approve" | "reject" | "void" | "match" | "waybill">(null);
+  const [step, setStep] = React.useState<null | "void" | "match" | "waybill">(null);
   const [printing, setPrinting] = React.useState(false);
   const [photo, setPhoto] = React.useState(false);
   const [flash, setFlash] = React.useState(false);
@@ -134,16 +143,15 @@ export function TicketSheet({ id, onClose, siblings, onNavigate }: {
   const prev = at > 0 ? siblings![at - 1] : null;
   const next = at >= 0 && at < siblings!.length - 1 ? siblings![at + 1] : null;
 
-  const review = useAction((x: { decision: "APPROVED" | "REJECTED"; note: string }) =>
-    api<{ results: { ok: boolean; error?: string }[] }>(`${OPS}/weighbridge/manual/review`, { body: { ids: [viewId], decision: x.decision, note: x.note || null } }),
-  { success: (r, x) => r.results[0]?.ok ? (x.decision === "APPROVED" ? "Entry approved" : "Entry rejected") : r.results[0]?.error ?? "Not reviewed", invalidate });
   const voidIt = useAction((reason: string) => api<Ticket>(`${OPS}/weighbridge/tickets/${viewId}/void`, { body: { reason } }), { success: (v) => `${v.ticketNo} voided`, invalidate });
 
-  const manual = t?.source === "MANUAL";
+  // Logged by hand, whole or one weighing of it: approved as it is logged, and corrected or voided the same way. Its operator may
+  // take back their own entry; a supervisor, anyone's.
+  const manual = !!t && (t.source === "MANUAL" || !!t.reviewStatus);
   const live = !!t && !t.voidedAt;
   const own = !!t && t.operatorId === me.id;
-  const mayReview = live && manual && can("OPERATIONS_APPROVE") && !own && t!.reviewStatus !== "APPROVED";
-  const mayWithdraw = live && manual && ((own && t!.reviewStatus === "PENDING") || can("OPERATIONS_APPROVE"));
+  const asLogged = !!t && (t.reviewStatus === "PENDING" || (t.reviewStatus === "APPROVED" && t.reviewedName === AUTO_APPROVED));
+  const mayWithdraw = live && manual && ((own && asLogged) || can("OPERATIONS_APPROVE"));
   const dispatched = !!t && (t.outcome === "DISPATCHED" || t.outcome === "SALES_HOLD");
   const mayMatch = live && can("WEIGHBRIDGE_RECORD") && ["UNMATCHED", "NOT_CLEARED", "RECORDED"].includes(t!.outcome) && !!(t!.grossKg || t!.tareKg)
     && !(t!.outcome === "RECORDED" && (t!.slipId || t!.itemId));
@@ -166,11 +174,10 @@ export function TicketSheet({ id, onClose, siblings, onNavigate }: {
       else if (e.key === "ArrowRight" && next) { e.preventDefault(); go(next); }
       else if (e.key.toLowerCase() === "p" && t) { e.preventDefault(); setPrinting(true); }
       else if (e.key.toLowerCase() === "c" && t) { e.preventDefault(); copy(t.ticketNo, "Ticket number"); }
-      else if (e.key.toLowerCase() === "a" && mayReview) { e.preventDefault(); setStep("approve"); }
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [viewId, step, photo, prev, next, t, mayReview, go]);
+  }, [viewId, step, photo, prev, next, t, go]);
 
   return (
     <Sheet open={!!id} onOpenChange={(o) => !o && onClose()} width="max-w-3xl"
@@ -213,24 +220,24 @@ export function TicketSheet({ id, onClose, siblings, onNavigate }: {
               {t.outcomeNote}{t.outcome === "SALES_HOLD" ? " The sales manager releases the truck as weighed or sends it back to reload; this ticket follows." : ""}
             </Notice>
           ) : null}
+          {!t.voidedAt && t.gateNote && !t.gatePassId ? (
+            <Notice i={0} tone="warn" icon={<DoorOpen />}>{t.gateNote} The gate records its entry late from its board.</Notice>
+          ) : null}
+          {!t.voidedAt && t.tareNote ? <Notice i={0} tone="warn" icon={<Scale />}>{t.tareNote} Noted only: the ticket went ahead.</Notice> : null}
 
           <Journey t={t} />
           <ScaleCard t={t} flash={flash} />
-          {t.operation === "DISPATCH" && t.slipNo && !t.voidedAt && (t.outcome === "NOT_CLEARED" || t.outcome === "WEIGHED_IN") ? <SlipMoney slipNo={t.slipNo} /> : null}
+          {t.operation === "DISPATCH" && t.slipNo && !t.voidedAt && (t.outcome === "NOT_CLEARED" || t.outcome === "WEIGHED_IN") ? <SlipClearance slipNo={t.slipNo} /> : null}
           <Details t={t} />
           {manual ? <ManualPanel t={t} detail={detail.data!} onPhoto={() => setPhoto(true)} onOpen={go} /> : null}
           <History items={detail.data!.history} />
 
           <div className="sticky -bottom-5 z-10 -mx-6 mt-2 flex flex-wrap items-center gap-2 border-t border-border bg-surface/95 px-6 py-3 backdrop-blur">
-            {mayReview ? <>
-              <Button variant="primary" onClick={() => setStep("approve")}><Check />Approve<Kbd>A</Kbd></Button>
-              {t.reviewStatus !== "REJECTED" ? <Button onClick={() => setStep("reject")}><X />Reject</Button> : null}
-            </> : null}
-            {mayMatch ? <Button variant={mayReview ? "secondary" : "primary"} onClick={() => setStep("match")}><Link2 />{t.outcome === "NOT_CLEARED" ? "Try again" : "Match"}</Button> : null}
-            {mayWithdraw ? <Button onClick={() => { onClose(); router.push(`/plant/manual-entry?correct=${encodeURIComponent(t.ticketNo)}`); }}><Undo2 />Correct</Button> : null}
+            {mayMatch ? <Button variant="primary" onClick={() => setStep("match")}><Link2 />{t.outcome === "NOT_CLEARED" ? "Try again" : "Match"}</Button> : null}
+            {mayWithdraw ? <Button onClick={() => { onClose(); router.push(`/operations/manual-entry?correct=${encodeURIComponent(t.ticketNo)}`); }}><Undo2 />Correct</Button> : null}
             {mayWithdraw && !dispatched ? <Button variant="ghost" className="text-bad hover:text-bad" onClick={() => setStep("void")}><Ban />Void</Button> : null}
             <span className="flex-1" />
-            <Button variant="ghost" onClick={() => copy(`${window.location.origin}${financePath(`/plant/weighbridge?ticket=${t.id}`)}`, "Link")}><Link2 />Copy link</Button>
+            <Button variant="ghost" onClick={() => copy(`${window.location.origin}/operations/weighbridge?ticket=${t.id}`, "Link")}><Link2 />Copy link</Button>
             <Button onClick={() => setPrinting(true)}><Printer />Print<Kbd>P</Kbd></Button>{t.grossKg && t.tareKg && t.netKg && toNumber(t.netKg) > 0 && !t.voidedAt && t.reviewStatus !== "REJECTED" && (t.operation !== "DISPATCH" || t.outcome === "DISPATCHED")
               ? <Button onClick={() => setStep("waybill")}><FileText />Waybill</Button> : null}
           </div>
@@ -238,12 +245,6 @@ export function TicketSheet({ id, onClose, siblings, onNavigate }: {
       )}
 
       {t ? <>
-        <ConfirmDialog open={step === "approve"} onClose={() => setStep(null)} title={`Approve ${t.ticketNo}`}
-          description={`${t.operatorName} logged it by hand: ${t.reason}.`} figures={[["Truck", t.vehicleReg], ["Net", kg(t.netKg)], ["For", party(t)]]}
-          action="Approve" note="optional" onConfirm={(note) => review.mutateAsync({ decision: "APPROVED", note })} />
-        <ConfirmDialog open={step === "reject"} onClose={() => setStep(null)} title={`Reject ${t.ticketNo}`}
-          description="The entry stays on record as not accepted. Correct or void it once you know what happened." action="Reject" danger note="required"
-          noteLabel="Why" onConfirm={(note) => review.mutateAsync({ decision: "REJECTED", note })} />
         <ConfirmDialog open={step === "void"} onClose={() => setStep(null)} title={`Void ${t.ticketNo}`}
           description={t.outcome === "RECEIVED" ? "The ticket stays, struck through, and its material comes out of the store again." : "The ticket stays on record, struck through."}
           action="Void ticket" danger note="required" noteLabel="Reason" onConfirm={(reason) => voidIt.mutateAsync(reason)} />
@@ -377,12 +378,51 @@ function ScaleCard({ t, flash }: { t: Ticket; flash: boolean }) {
           <Legend active={false} onEnter={() => setHover(null)} swatch="" label="Gross (loaded)" value={shownGross} right />
         </div>
       </div>
+      <Weighings t={t} />
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border pt-3 text-[12px] text-faint">
         {t.source === "SCALE" ? <><Radio className="size-3.5 text-accent" />Sent by the weighbridge software{t.scaleName ? ` (${t.scaleName})` : ""} · status {t.status.toLowerCase()}</>
           : <><PencilLine className="size-3.5 text-warn" />Logged by hand by {t.operatorName}</>}
+        {t.gatePassNo ? <span className="inline-flex items-center gap-1"><DoorOpen className="size-3.5" />Gate pass <span className="font-mono">{t.gatePassNo}</span>{t.gatePassStatus === "LEFT" ? ", left" : ", on site"}</span> : null}
         <span className="ml-auto">{relative(t.createdAt)}</span>
       </p>
     </section>
+  );
+}
+
+/**
+ * The ticket's two weighings in the order the truck took them: the entry bridge first, the exit bridge as it leaves. Each says
+ * its bridge, when, who, and whether the scale sent it or it was logged by hand; the second carries the exit bridge's own
+ * ticket number when its software numbered it apart. A weight still to come says where it will be taken.
+ */
+function Weighings({ t }: { t: Ticket }) {
+  const order: ("tare" | "gross")[] = t.operation === "DISPATCH" ? ["tare", "gross"] : ["gross", "tare"];
+  const rows = order.map((w, i) => {
+    const value = w === "gross" ? t.grossKg : t.tareKg;
+    const said = w === "gross" ? t.grossBridge : t.tareBridge;
+    const source = (w === "gross" ? t.grossSource : t.tareSource) ?? (value ? t.source : null);
+    return {
+      w, value, source, second: i === 1,
+      bridge: said ? BRIDGE[said] : value ? "Weighbridge" : BRIDGE[bridgeFor(t.operation, w)],
+      at: (w === "gross" ? t.grossAt : t.tareAt) ?? (value ? t.weighedAt : null),
+      by: w === "gross" ? t.grossBy : t.tareBy,
+    };
+  });
+  return (
+    <ol className="grid gap-1.5" aria-label="Weighings">
+      {rows.map((r) => (
+        <li key={r.w} className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-3 py-2 text-[12.5px]", r.value ? "bg-surface-2" : "border border-dashed border-border")}>
+          <span className={cn("grid size-6 shrink-0 place-items-center rounded-full [&_svg]:size-3.5", !r.value ? "bg-surface-3 text-faint" : r.source === "MANUAL" ? "bg-warn-soft text-warn" : "bg-accent-soft text-accent-ink")}>
+            {!r.value ? <Scale /> : r.source === "MANUAL" ? <PencilLine /> : <Radio />}
+          </span>
+          <span className="min-w-[8.5rem] font-medium text-ink">{r.bridge}<span className="font-normal text-muted"> · {r.w === "gross" ? "loaded" : "empty"}</span></span>
+          {r.value ? <>
+            <span className="font-semibold tabular text-ink">{kg(r.value)}</span>
+            <span className="text-faint">{r.at ? time(r.at) : ""}{r.by ? ` · ${r.by}` : ""}{r.source === "MANUAL" ? " · by hand" : ""}</span>
+            {r.second && t.secondTicketNo ? <span className="ml-auto inline-flex items-center gap-1 text-faint">its ticket <span className="font-mono text-muted">{t.secondTicketNo}</span></span> : null}
+          </> : <span className="text-faint">{t.voidedAt ? "Not weighed" : `Waiting: weighed ${r.w === "gross" ? "loaded" : "empty"} at the ${r.bridge.toLowerCase()}`}</span>}
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -433,11 +473,21 @@ function Gauge({ net, expected, against }: { net: number; expected: number; agai
 
 /* ------------------------------------------------------------------ what it was for */
 
-/** The money behind the truck's slip, for a truck waiting at the weighbridge or refused there. */
-function SlipMoney({ slipNo }: { slipNo: string }) {
+/** Whether sales has cleared the truck's load, for a truck waiting at the weighbridge or refused there. No money: only yes or no, and why. */
+function SlipClearance({ slipNo }: { slipNo: string }) {
   const q = useApi<SlipLookup>(`${OPS}/weighbridge/slip`, { ref: slipNo }, { refetchInterval: 15_000 });
-  const p = q.data?.gate.payment;
-  return p ? <PaymentCard payment={p} /> : null;
+  const g = q.data?.gate;
+  if (!g) return null;
+  return g.mayEnter ? (
+    <p className="flex items-center gap-2 rounded-xl border border-good/30 bg-good-soft px-3 py-2.5 text-[13px] font-medium text-good">
+      <CircleCheck className="size-4 shrink-0" />Cleared to load. Sales has released this truck.
+    </p>
+  ) : (
+    <div className="flex items-start gap-2 rounded-xl border border-bad/30 bg-bad-soft px-3 py-2.5 text-[13px] text-bad">
+      <Ban className="mt-0.5 size-4 shrink-0" />
+      <div><p className="font-semibold">Don&apos;t load</p>{g.problems.map((p) => <p key={p}>{p}</p>)}</div>
+    </div>
+  );
 }
 
 function Details({ t }: { t: Ticket }) {
@@ -505,22 +555,26 @@ function Driver({ t }: { t: Ticket }) {
 
 function ManualPanel({ t, detail, onPhoto, onOpen }: { t: Ticket; detail: TicketDetail; onPhoto: () => void; onOpen: (id: string) => void }) {
   const [label, tone] = t.reviewStatus ? REVIEW[t.reviewStatus] : ["", "neutral" as const];
+  const hand = handWeight(t);
   return (
     <section style={{ "--i": 4 } as React.CSSProperties} className="tk-rise tk-card grid gap-4 border-warn/25 bg-warn-soft/30 p-4 sm:p-5" aria-label="Manual entry">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="flex items-center gap-2 text-[13px] font-semibold text-ink"><PencilLine className="size-4 text-warn" />Logged by hand</h3>
+        <h3 className="flex items-center gap-2 text-[13px] font-semibold text-ink"><PencilLine className="size-4 text-warn" />
+          {hand ? `${hand === "gross" ? "Loaded" : "Empty"} weight logged by hand` : "Logged by hand"}</h3>
         {t.reviewStatus && !t.voidedAt ? <Badge tone={tone}>{label}</Badge> : null}
       </div>
       <div className="grid gap-4 sm:grid-cols-[1fr_auto]">
         <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
-          <div><dt className="text-[11.5px] text-muted">Why</dt><dd className="mt-0.5 text-[13.5px] font-medium text-ink">{t.reason}</dd></div>
+          {t.reason ? <div><dt className="text-[11.5px] text-muted">Why</dt><dd className="mt-0.5 text-[13.5px] font-medium text-ink">{t.reason}</dd></div> : null}
           <div><dt className="text-[11.5px] text-muted">Logged by</dt><dd className="mt-0.5 text-[13.5px] font-medium text-ink">{t.operatorName} <span className="font-normal text-faint">· {relative(t.createdAt)}</span></dd></div>
           {t.supervisor ? <div><dt className="text-[11.5px] text-muted">Authorised by</dt><dd className="mt-0.5 text-[13.5px] font-medium text-ink">{t.supervisor}</dd></div> : null}
-          <div><dt className="text-[11.5px] text-muted">Review</dt><dd className="mt-0.5 text-[13.5px] font-medium text-ink">
-            {t.reviewedAt ? <>{t.reviewedName} <span className="font-normal text-faint">· {relative(t.reviewedAt)}</span>{t.reviewNote ? <span className="block text-[12.5px] font-normal text-muted">“{t.reviewNote}”</span> : null}</> : <span className="text-warn">Waiting for the supervisor</span>}
+          <div><dt className="text-[11.5px] text-muted">{t.reviewStatus === "REJECTED" ? "Rejected" : "Approved"}</dt><dd className="mt-0.5 text-[13.5px] font-medium text-ink">
+            {t.reviewedName === AUTO_APPROVED ? "As it was logged"
+              : t.reviewedAt ? <>{t.reviewedName} <span className="font-normal text-faint">· {relative(t.reviewedAt)}</span>{t.reviewNote ? <span className="block text-[12.5px] font-normal text-muted">“{t.reviewNote}”</span> : null}</>
+                : <span className="text-warn">Waiting for the supervisor</span>}
           </dd></div>
           {detail.corrects ? <div><dt className="text-[11.5px] text-muted">Corrects</dt><dd className="mt-0.5 text-[13.5px]"><TicketLink t={detail.corrects} onOpen={onOpen} /></dd></div> : null}
-          {t.duplicateAck ? <div className="sm:col-span-2"><dt className="text-[11.5px] text-muted">Duplicate warning</dt><dd className="mt-0.5 text-[13px] text-warn">Logged past a possible-duplicate warning: check Manual records.</dd></div> : null}
+          {t.duplicateAck ? <div className="sm:col-span-2"><dt className="text-[11.5px] text-muted">Duplicate warning</dt><dd className="mt-0.5 text-[13px] text-warn">Possible duplicate. Check Manual records.</dd></div> : null}
         </dl>
         {t.hasPhoto ? (
           <button type="button" onClick={onPhoto} className="group grid w-full justify-items-center gap-1.5 rounded-xl border border-border bg-surface p-2 sm:w-36" aria-label="View the evidence photo">
@@ -548,8 +602,8 @@ function History({ items }: { items: TicketHistory[] }) {
   const list = [...items].reverse();
   const shown = all ? list : list.slice(0, 6);
   return (
-    <section style={{ "--i": 5 } as React.CSSProperties} className="tk-rise tk-card p-4 sm:p-5" aria-label="History">
-      <h3 className="mb-3 flex items-center justify-between text-[13px] font-semibold text-ink">History<span className="text-[11.5px] font-normal text-faint">{items.length} {items.length === 1 ? "event" : "events"} · newest first</span></h3>
+    <HistoryFold style={{ "--i": 5 } as React.CSSProperties} className="tk-rise" title="History" noun="event" count={items.length}
+      latest={list[0] ? { text: list[0].message ?? list[0].action, at: list[0].at } : null}>
       <ol className="tk-history relative grid gap-3.5 pl-7">
         <span className="absolute bottom-2 left-[11px] top-2 w-px bg-border" aria-hidden />
         {shown.map((h, i) => {
@@ -564,7 +618,7 @@ function History({ items }: { items: TicketHistory[] }) {
         })}
       </ol>
       {list.length > 6 ? <button type="button" onClick={() => setAll((x) => !x)} className="mt-3 text-[12.5px] font-medium text-accent-ink hover:underline">{all ? "Show fewer" : `Show all ${list.length}`}</button> : null}
-    </section>
+    </HistoryFold>
   );
 }
 
@@ -595,8 +649,8 @@ function MatchDialog({ ticket, open, onClose }: { ticket: Ticket; open: boolean;
   { success: (t) => `${t.ticketNo}: ${OUTCOME[t.outcome][0].toLowerCase()}`, invalidate });
   return (
     <ConfirmDialog open={open} onClose={onClose} title={ticket.outcome === "NOT_CLEARED" ? `Try ${ticket.ticketNo} again` : `Match ${ticket.ticketNo}`}
-      description={ticket.outcome === "NOT_CLEARED" ? "Once sales has released the truck, the ticket weighs it in or dispatches it." : receipt
-        ? "Name the supplier and the material: the net weight then goes into the store." : "Scan or type the driver's loading slip: the ticket then moves it along."}
+      description={ticket.outcome === "NOT_CLEARED" ? "Works once sales releases the truck." : receipt
+        ? "The net weight then goes into the store." : "Scan or type the driver's loading slip."}
       action={ticket.outcome === "NOT_CLEARED" ? "Try again" : "Match"} onConfirm={() => save.mutateAsync(undefined)}
       disabled={receipt ? !(supplierId || ticket.supplierId) || !(itemCode || ticket.itemId) : !slip.trim()}>
       {receipt ? (
@@ -629,9 +683,9 @@ function PrintTicket({ t }: { t: Ticket }) {
     <div className="print-ticket" aria-hidden>
       <header>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={financePath("/brand/golden-cement-logo.webp")} alt="" />
+        <img src="/brand/golden-cement-logo.webp" alt="" />
         <div><strong>Golden Cement Ghana Ltd.</strong><span>Tsopoli plant · Weighbridge ticket</span></div>
-        <div className="print-ticket-no"><span>{t.source === "MANUAL" ? "Manual entry" : "Weighbridge"}</span><strong>{t.ticketNo}</strong></div>
+        <div className="print-ticket-no"><span>{t.source === "MANUAL" ? "Manual entry" : "Weighbridge"}</span><strong>{t.ticketNo}</strong>{t.secondTicketNo ? <span>Exit bridge {t.secondTicketNo}</span> : null}</div>
       </header>
       <dl>
         <div><dt>Date</dt><dd>{dateTime(t.weighedAt)}</dd></div>
@@ -645,12 +699,12 @@ function PrintTicket({ t }: { t: Ticket }) {
       </dl>
       <table>
         <tbody>
-          <tr><th>Gross</th><td>{kg(t.grossKg)}</td></tr>
-          <tr><th>Tare</th><td>{kg(t.tareKg)}</td></tr>
+          <tr><th>Gross{t.grossBridge ? ` · ${BRIDGE[t.grossBridge].toLowerCase()}${t.grossAt ? `, ${time(t.grossAt)}` : ""}` : ""}</th><td>{kg(t.grossKg)}</td></tr>
+          <tr><th>Tare{t.tareBridge ? ` · ${BRIDGE[t.tareBridge].toLowerCase()}${t.tareAt ? `, ${time(t.tareAt)}` : ""}` : ""}</th><td>{kg(t.tareKg)}</td></tr>
           <tr className="net"><th>Net</th><td>{kg(t.netKg)}</td></tr>
         </tbody>
       </table>
-      {t.source === "MANUAL" ? <p className="note">Logged by hand by {t.operatorName}: {t.reason}{t.supervisor ? `, authorised by ${t.supervisor}` : ""}.</p> : null}
+      {t.reviewStatus ? <p className="note">{handWeight(t) ? `${handWeight(t) === "gross" ? "Loaded" : "Empty"} weight logged` : "Logged"} by hand by {t.operatorName}{t.reason ? `: ${t.reason}` : ""}{t.supervisor ? `, authorised by ${t.supervisor}` : ""}.</p> : null}
       <footer><span>Weighbridge operator</span><span>Driver</span><span>Printed {time(new Date().toISOString())}</span></footer>
       <p className="mark"><ShieldCheck className="size-3" /> Recorded weights never change. <FileText className="size-3" /> {t.ticketNo}</p>
     </div>

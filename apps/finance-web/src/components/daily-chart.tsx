@@ -34,7 +34,7 @@ export function DailyChart({ data }: { data: Day[] }) {
             <XAxis dataKey="day" tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={24}
               tick={{ fill: "var(--faint)", fontSize: 11 }} />
             <YAxis tickLine={false} axisLine={false} width={56} tick={{ fill: "var(--faint)", fontSize: 11 }}
-              tickFormatter={(v: number) => (view === "money" ? compactMoney(v, false) : `${Math.round(v)} t`)} />
+              tickFormatter={(v: number) => (view === "money" ? compactMoney(v, false) : `${Math.round(v).toLocaleString("en-GH")} t`)} />
             <Tooltip cursor={{ fill: "var(--surface-3)", opacity: 0.6 }} content={<ChartTip view={view} />} />
             {view === "money" ? (
               <>

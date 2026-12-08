@@ -2,10 +2,10 @@
 /*
  * One local address for the whole system, so a single forwarded port (VS Code's Ports panel, or any tunnel)
  * serves everything the way production does behind nginx (infra/3in1/nginx-site.conf.template):
- *   /finance...                   Finance, Sales and Plant (web app on 3000)
  *   /realms/... and /resources/... Keycloak's sign-in pages and their files (8180)
  *   /admin...                     refused: Keycloak's admin console never goes through a tunnel
- *   everything else               HR & Payroll (8000), which owns "/" (the shared home) and /hr
+ *   /hr... and HR's root files    HR & Payroll (8000): see HR_PATHS
+ *   everything else               the web app (3000): / (welcome), /finance, /operations, /sales, /portal, /executive, /api
  * Started by `scripts/dev-stack.py --public-url ...`. On its own:
  *   node scripts/dev-gateway.mjs        (GATEWAY_PORT, FINANCE_PORT, KEYCLOAK_PORT, HR_PORT change the ports)
  * Nothing about a request (bodies, cookies, tokens) is logged.
@@ -21,12 +21,15 @@ const HR = Number(process.env.HR_PORT ?? 8000);
 /** Headers that describe one hop only; never passed on (an upgrade request keeps its own, see below). */
 const HOP = new Set(["connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailer", "transfer-encoding", "upgrade"]);
 
+/** HR's pages, and what it serves from the site root: the same list as infra/3in1/nginx-site.conf.template. */
+const HR_PATHS = /^\/(?:(?:hr|build|js|images|models|storage|translations|cookie-consent|email-templates|page)(?:\/|$)|(?:initial-locale|logo\.svg|up)$)/;
+
 function upstreamFor(url) {
   const path = (url ?? "/").split("?")[0];
   if (path === "/admin" || path.startsWith("/admin/")) return null;
-  if (path === "/finance" || path.startsWith("/finance/")) return FINANCE;
   if (path.startsWith("/realms/") || path.startsWith("/resources/")) return KEYCLOAK;
-  return HR;
+  if (HR_PATHS.test(path)) return HR;
+  return FINANCE;
 }
 
 /** The request's headers for the app behind, saying where it really came from; a tunnel's own values win. */

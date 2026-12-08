@@ -1,5 +1,6 @@
 package com.pms.finance.weighbridge.internal;
 
+import com.pms.finance.platform.Amounts;
 import com.pms.finance.operations.OperationsAccess;
 import com.pms.finance.platform.FinanceClock;
 import com.pms.finance.platform.audit.AuditService;
@@ -106,7 +107,7 @@ public class LoadingBay {
         if (s.bagged()) {
             count = bags != null ? bags : s.quantity();
             if (count.signum() <= 0 || count.stripTrailingZeros().scale() > 0 || count.compareTo(s.quantity()) > 0) {
-                throw new BusinessRuleException("BAD_BAGS", "Enter the whole bags put on the truck, up to the " + s.quantity().stripTrailingZeros().toPlainString()
+                throw new BusinessRuleException("BAD_BAGS", "Enter the whole bags put on the truck, up to the " + Amounts.quantityText(s.quantity())
                         + " on the slip.");
             }
         }

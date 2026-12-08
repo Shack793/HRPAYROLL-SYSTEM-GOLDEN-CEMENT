@@ -39,7 +39,13 @@ class GateController {
         return gate.onSite();
     }
 
-    @Operation(summary = "Trucks that came in on a day")
+    @Operation(summary = "Trucks weighed coming in that the gate has no record of: the gate records their entry late")
+    @GetMapping("/unrecorded")
+    List<Map<String, Object>> unrecorded() {
+        return gate.unrecorded();
+    }
+
+    @Operation(summary = "Vehicles that arrived or departed on a day")
     @GetMapping("/passes")
     List<PassView> passes(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
         return gate.day(date);
@@ -65,6 +71,18 @@ class GateController {
     @PreAuthorize("hasAuthority('PERM_GATE_RECORD')")
     PassView other(@RequestBody OtherEntry in) {
         return gate.admitOther(in);
+    }
+
+    @Operation(summary = "Arrival clearance's loading-slip search: whether each truck may come in now, or its pass if it is already in")
+    @GetMapping("/slips")
+    List<Gate.SlipMatch> slips(@RequestParam(required = false) String q) {
+        return gate.searchSlips(q);
+    }
+
+    @Operation(summary = "May this vehicle leave now? The same rule the exit applies, with the invoice or waybills a dispatched truck must show")
+    @GetMapping("/passes/{id}/exit-check")
+    Gate.ExitCheck exitCheck(@PathVariable UUID id) {
+        return gate.exitCheck(id);
     }
 
     @Operation(summary = "Let a truck out (a cement truck once dispatched, with its document checked)")

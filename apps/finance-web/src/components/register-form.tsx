@@ -1,20 +1,22 @@
 "use client";
 
 import { Button, Field, Input, NativeSelect } from "@pms/ui";
-import { Building2, CircleCheck, FileCheck2, FileText, FileUp, MailCheck, MapPin, UserRound, X } from "lucide-react";
+import { Building2, CircleCheck, FileText, MailCheck, MapPin, UserRound } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
+import { FileDrop } from "@/components/file-drop";
 import { Steps } from "@/components/public-shell";
-import { financePath } from "@/lib/paths";
+import { MB, PROOF_RULES } from "@/lib/files";
 
 const REGIONS = ["Greater Accra", "Ashanti", "Central", "Eastern", "Western", "Western North", "Volta", "Oti", "Bono", "Bono East", "Ahafo", "Northern", "Savannah", "North East", "Upper East", "Upper West"];
-const TYPES = "image/jpeg,image/png,image/webp,image/heic,application/pdf";
-const MAX = 5 * 1024 * 1024;
+/** Each document takes up to three files (both sides of the Ghana Card, a certificate page by page). */
 const DOCUMENTS = [
-  { name: "registration", label: "Business registration certificate", required: true },
-  { name: "ghanaCard", label: "Owner's Ghana Card", required: true },
-  { name: "tinCertificate", label: "TIN certificate", required: false },
+  { name: "registration", label: "Business registration certificate", required: true, hint: "Every page, if it has more than one", title: "Add the registration certificate" },
+  { name: "ghanaCard", label: "Owner's Ghana Card", required: true, hint: "Front and back", title: "Add photos of the Ghana Card" },
+  { name: "tinCertificate", label: "TIN certificate", required: false, hint: undefined, title: "Add the TIN certificate" },
 ] as const;
+/** All the documents together, so the form fits in one upload. */
+const ALL_DOCUMENTS = 18 * MB;
 const REQUIRED: Record<string, string> = {
   businessName: "Enter the business name.", contactFirst: "Enter your first name.", contactLast: "Enter your last name.",
   email: "Enter your email address.", phone: "Enter a phone number.", region: "Choose your region.", address: "Enter the business address.",
@@ -32,7 +34,7 @@ export function RegisterForm() {
   const [busy, setBusy] = React.useState(false);
   const [errors, setErrors] = React.useState<Errors>({});
   const [sentTo, setSentTo] = React.useState<string | null>(null);
-  const [files, setFiles] = React.useState<Record<string, File | null>>({});
+  const [files, setFiles] = React.useState<Record<string, File[]>>({});
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -40,20 +42,17 @@ export function RegisterForm() {
     const found: Errors = {};
     for (const [name, message] of Object.entries(REQUIRED)) if (!String(form.get(name) ?? "").trim()) found[name] = message;
     for (const d of DOCUMENTS) {
-      const f = files[d.name];
-      if (d.required && !f) found.documents ??= `Attach the ${d.label.toLowerCase()}.`;
-      if (f && f.size > MAX) found.documents = `The ${d.label.toLowerCase()} is larger than 5 MB.`;
+      if (d.required && !files[d.name]?.length) found.documents ??= `Attach the ${d.label.toLowerCase()}.`;
     }
     setErrors(found);
     if (Object.keys(found).length) return;
     for (const d of DOCUMENTS) {
       form.delete(d.name);
-      const f = files[d.name];
-      if (f) form.append(d.name, f, f.name);
+      for (const f of files[d.name] ?? []) form.append(d.name, f, f.name);
     }
     setBusy(true);
     try {
-      const res = await fetch(financePath("/api/register"), { method: "POST", body: form, headers: { "x-pms-csrf": "1" } });
+      const res = await fetch("/api/register", { method: "POST", body: form, headers: { "x-pms-csrf": "1" } });
       const body = (await res.json().catch(() => ({}))) as { detail?: string; code?: string };
       if (res.ok) {
         setSentTo(String(form.get("email") ?? "").trim().toLowerCase());
@@ -109,11 +108,15 @@ export function RegisterForm() {
           <Field className="content-start" label="GhanaPost digital address (optional)" error={errors.digitalAddress}><Input name="digitalAddress" maxLength={20} placeholder="GA-123-4567" /></Field>
           <Field className="content-start sm:col-span-2" label="Business address" error={errors.address}><Input name="address" maxLength={300} autoComplete="street-address" placeholder="Street, area and town" /></Field>
         </Section>
-        <Section icon={<FileText />} title="Documents" hint="PDF or photo, up to 5 MB each" single>
-          {DOCUMENTS.map((d) => (
-            <DocumentTile key={d.name} name={d.name} label={d.label} required={d.required} file={files[d.name] ?? null}
-              onChange={(f) => setFiles((all) => ({ ...all, [d.name]: f }))} />
-          ))}
+        <Section icon={<FileText />} title="Documents" hint="PDFs or photos, up to 3 for each, 5 MB each" single>
+          {DOCUMENTS.map((d) => {
+            const others = DOCUMENTS.filter((o) => o.name !== d.name).flatMap((o) => files[o.name] ?? []).reduce((sum, f) => sum + f.size, 0);
+            return (
+              <FileDrop key={d.name} compact label={`${d.label}${d.required ? "" : " (optional)"}`} hint={d.hint} files={files[d.name] ?? []} busy={busy}
+                rules={{ ...PROOF_RULES, max: 3, totalBytes: Math.max(0, ALL_DOCUMENTS - others) }} title={d.title}
+                onChange={(next) => setFiles((all) => ({ ...all, [d.name]: next }))} />
+            );
+          })}
           {errors.documents ? <p className="text-[12.5px] text-bad">{errors.documents}</p> : null}
         </Section>
         {/* Left empty by people; robots that fill every field are ignored. */}
@@ -142,29 +145,6 @@ function Section({ icon, title, hint, single, children }: { icon: React.ReactNod
   );
 }
 
-function DocumentTile({ name, label, required, file, onChange }: { name: string; label: string; required: boolean; file: File | null; onChange: (f: File | null) => void }) {
-  const input = React.useRef<HTMLInputElement>(null);
-  const size = file ? (file.size >= 1024 * 1024 ? `${(file.size / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(file.size / 1024))} KB`) : "";
-  return (
-    <div className={`relative flex items-center gap-3 rounded-xl border px-3.5 py-3 transition-colors ${file ? "border-border bg-surface" : "border-dashed border-border-strong bg-surface-2"}`}>
-      <span className={`grid size-9 shrink-0 place-items-center rounded-lg ${file ? "bg-good-soft text-good" : "bg-surface-3 text-faint"}`}>
-        {file ? <FileCheck2 className="size-4" /> : <FileUp className="size-4" />}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-[13px] font-medium text-fg">{label}{required ? "" : " (optional)"}</span>
-        <span className="block truncate text-[12px] text-muted">{file ? `${file.name} · ${size}` : "No file chosen"}</span>
-      </span>
-      {file ? (
-        <button type="button" aria-label={`Remove ${label}`} onClick={() => { onChange(null); if (input.current) input.current.value = ""; }}
-          className="grid size-8 place-items-center rounded-lg text-faint hover:bg-surface-3 hover:text-ink"><X className="size-4" /></button>
-      ) : null}
-      <Button type="button" size="sm" onClick={() => input.current?.click()}>{file ? "Change" : "Choose file"}</Button>
-      <input ref={input} type="file" name={name} accept={TYPES} className="sr-only" tabIndex={-1} aria-label={label}
-        onChange={(e) => onChange(e.target.files?.[0] ?? null)} />
-    </div>
-  );
-}
-
 /** The button on the e-mailed link's page: pressing it sends the registration to the sales manager. */
 export function ConfirmRegistration({ token }: { token: string }) {
   const [busy, setBusy] = React.useState(false);
@@ -175,7 +155,7 @@ export function ConfirmRegistration({ token }: { token: string }) {
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch(financePath("/api/register/confirm"), {
+      const res = await fetch("/api/register/confirm", {
         method: "POST", headers: { "content-type": "application/json", "x-pms-csrf": "1" }, body: JSON.stringify({ token }),
       });
       const body = (await res.json().catch(() => ({}))) as { appNo?: string; detail?: string };

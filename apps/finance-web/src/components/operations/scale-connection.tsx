@@ -22,7 +22,7 @@ export function ScaleConnection({ onTicket }: { onTicket: (id: string) => void }
       <div className="flex flex-wrap gap-1"><RefreshStatus updatedAt={connection.dataUpdatedAt} refreshing={connection.isFetching} onRefresh={() => connection.refetch()} />
         <Button size="sm" onClick={() => setSetup(true)}><Settings2 />Connection guide</Button></div>
     </div>
-    {connection.error ? <OperationsError message="Connection status could not be refreshed. The displayed data may be out of date." retry={() => connection.refetch()} /> : null}
+    {connection.error ? <OperationsError message="Couldn't refresh. Data may be out of date." retry={() => connection.refetch()} /> : null}
     {!data ? connection.error ? null : <Skeleton className="h-48" /> : <div className="ops-intake">
       <div className="ops-connection">
         {!data.gateways.length ? <><div className="ops-connection-label"><PlugZap className="size-4 text-muted" />Awaiting gateway connection</div>
@@ -31,7 +31,7 @@ export function ScaleConnection({ onTicket }: { onTicket: (id: string) => void }
           return <div key={g.source} className="mb-4 last:mb-0"><div className="ops-connection-label"><span className="ops-health-dot" data-state={state} />{LABEL[state]}</div>
             <p className="mt-2 text-xs text-muted">{g.source} · Seen {relative(g.lastSeenAt)}</p>
             <div className="mt-3 flex flex-wrap gap-2"><Badge tone={g.pending ? "warn" : "neutral"}>{g.pending} queued</Badge><Badge tone={g.parked ? "bad" : "neutral"}>{g.parked} held</Badge>{g.scanErrors > 0 ? <Badge tone="warn">{g.scanErrors} source issues</Badge> : null}</div>
-            {g.parked > 0 ? <p className="mt-3 text-xs leading-relaxed text-warn">Resolve the held truck in plant operations, then retry its retained record on the site gateway.</p> : null}
+            {g.parked > 0 ? <p className="mt-3 text-xs leading-relaxed text-warn">Resolve the held truck, then retry it on the gateway.</p> : null}
           </div>;
         })}
         <div className="ops-intake-reading">{latest ? Number(latest.netKg ?? latest.weightKg).toLocaleString("en-GH", { maximumFractionDigits: 1 }) : "—"}<small>kg</small></div>

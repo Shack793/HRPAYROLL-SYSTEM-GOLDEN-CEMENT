@@ -7,8 +7,9 @@
  *   - replaces every client secret;
  *   - removes the password-grant developer client;
  *   - points both web clients (hr-web and finance-web) at the 3-in-1 public URLs;
- *   - adds an HR-only demo sign-in (`employee`);
- *   - gives `manager` the plant supervisor role so one login opens all three workspaces.
+ *   - adds an HR-only demo sign-in (`employee`).
+ *
+ * Every demo sign-in keeps only its own job's roles: `manager` is the finance manager and nothing else.
  *
  * Output contains secrets. Write it outside the repository.
  *
@@ -30,7 +31,6 @@ const need = (name) => {
 };
 
 const portalUrl = need('PORTAL_URL').replace(/\/$/, '');
-const financeUrl = (process.env.FINANCE_URL || `${portalUrl}/finance`).replace(/\/$/, '');
 const password = need('TEST_USER_PASSWORD');
 const SECRETS = {
   'finance-web': need('FINANCE_WEB_CLIENT_SECRET'),
@@ -58,14 +58,14 @@ for (const c of realm.clients) {
   }
   c.directAccessGrantsEnabled = false;
   if (c.clientId === 'finance-web') {
-    c.rootUrl = financeUrl;
+    c.rootUrl = portalUrl;
     c.baseUrl = '/';
-    c.redirectUris = [`${financeUrl}/api/auth/callback`];
+    c.redirectUris = [`${portalUrl}/api/auth/callback`];
     c.webOrigins = [portalUrl];
     c.attributes = {
       ...c.attributes,
       'post.logout.redirect.uris': `${portalUrl}/*`,
-      'backchannel.logout.url': `${financeUrl}/api/auth/backchannel-logout`,
+      'backchannel.logout.url': `${portalUrl}/api/auth/backchannel-logout`,
     };
   }
   if (c.clientId === 'hr-web') {
@@ -85,11 +85,6 @@ for (const u of realm.users) {
   if (u.username.startsWith('service-account-')) continue;
   u.credentials = [{ type: 'password', value: password, temporary: false }];
   u.requiredActions = [];
-}
-
-const manager = realm.users.find((u) => u.username === 'manager');
-if (manager) {
-  manager.realmRoles = Array.from(new Set([...(manager.realmRoles ?? []), 'operations_supervisor', 'hr_manager', 'employee']));
 }
 
 const employeeId = '9f1c2b3a-4d5e-4f60-8a71-2b3c4d5e6f70';

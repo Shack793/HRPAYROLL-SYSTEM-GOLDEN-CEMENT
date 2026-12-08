@@ -157,7 +157,8 @@ public class DocumentService implements DocumentsApi {
         String type = (String) row.get("doc_type");
         UUID subject = (UUID) row.get("subject_id");
         out.put("sha256", row.get("sha256"));
-        out.put("issuedBy", settings.text(SettingKey.COMPANY_NAME));
+        out.put("issuedBy", statusSources.orderedStream().filter(s -> s.supports(type)).findFirst()
+                .flatMap(s -> s.issuer(type, subject)).orElseGet(() -> settings.text(SettingKey.COMPANY_NAME)));
         out.put("status", statusSources.orderedStream().filter(s -> s.supports(type)).findFirst()
                 .flatMap(s -> s.status(type, subject)).orElse("ON_RECORD"));
         out.put("valid", true);

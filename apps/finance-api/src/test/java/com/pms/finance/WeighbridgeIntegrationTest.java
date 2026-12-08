@@ -79,11 +79,14 @@ class WeighbridgeIntegrationTest {
     @Autowired com.pms.finance.weighbridge.internal.Waybills waybills;
     @Autowired com.pms.finance.fleet.internal.AppointmentPasses appointmentPasses;
     @Autowired Gate gate;
+    @Autowired com.pms.finance.weighbridge.internal.Bridges bridges;
     @Autowired LoadingBay bay;
     @Autowired Register register;
     @Autowired Appointments appointments;
     @Autowired InventoryApi inventory;
+    @Autowired com.pms.finance.payables.internal.PayablesService payables;
     @Autowired PlatformTransactionManager txm;
+    @Autowired com.pms.finance.platform.settings.SettingsService settings;
     @MockitoBean StaffApi staff;
 
     UUID priceList;
@@ -126,7 +129,7 @@ class WeighbridgeIntegrationTest {
         assertThat(tickets.searchSlips(slip.slipNo().substring(slip.slipNo().length() - 6))).anySatisfy(m -> {
             assertThat(m.slip().slipNo()).isEqualTo(slip.slipNo());
             assertThat(m.ready()).isTrue();
-            assertThat(m.payment()).isEqualTo("ON_CREDIT");
+            assertThat(m.cleared()).isTrue();
         });
         assertThat(tickets.searchSlips(reg.replaceAll("[\\s-]", "").toLowerCase())).first().satisfies(m -> assertThat(m.slip().slipNo()).isEqualTo(slip.slipNo()));
         assertThat(tickets.searchSlips(null)).isNotNull();
@@ -143,7 +146,7 @@ class WeighbridgeIntegrationTest {
         assertThat(loading.get(slip.id()).status()).isEqualTo("WEIGHED_IN");
         assertThat(scale(no, reg, "DISPATCH", null, "15000", null).version()).as("the same post again changes nothing").isEqualTo(in.version());
         assertRule(() -> as(GATE, () -> gate.exit(pass.id(), "INV-1")), "NOT_DISPATCHED");
-        assertRule(()->as(MANAGER,()->orders.assignTrucks(o.id(),List.of(new Sales.TruckAssignment(slip.id(),null,"CHANGED-PLATE","Driver",null)))),"SLIP_IN_USE");
+        assertRule(()->as(owner(o),()->orders.assignTrucks(o.id(),List.of(new Sales.TruckAssignment(slip.id(),null,"CHANGED-PLATE","Driver",null)))),"SLIP_IN_USE");
 
         as(PACKING, () -> bay.confirm(slip.id(), new BigDecimal("600")));
         TicketView out = scale(no, reg, "DISPATCH", "45000", null, null);
@@ -196,7 +199,13 @@ class WeighbridgeIntegrationTest {
         assertRule(() -> as(SUPERVISOR, () -> tickets.voidTicket(in.id(), "Wrong truck")), "SCALE_TICKET");
 
         assertRule(() -> as(GATE, () -> gate.exit(pass.id(), null)), "DOCUMENT_REQUIRED");
-        assertThat(as(GATE, () -> gate.exit(pass.id(), "INV-" + slip.slipNo())).status()).isEqualTo("LEFT");
+        assertRule(() -> as(GATE, () -> gate.exit(pass.id(), "INV-WRONG-TRUCK")), "DOCUMENT_MISMATCH");
+        assertThat(gate.get(pass.id()).mayExit()).isTrue();
+        String waybillToken=jdbc.sql("SELECT verify_token FROM documents.documents WHERE doc_type='WAYBILL' AND subject_id=:id ORDER BY version DESC LIMIT 1").param("id",out.id()).query(String.class).single();
+        Gate.PassView departed=as(GATE,()->gate.exit(pass.id(),"https://plant.example/verify/"+waybillToken));
+        assertThat(departed.status()).isEqualTo("LEFT");
+        assertThat(departed.exitRef()).isEqualTo("WB-"+no);
+        assertRule(() -> as(GATE, () -> gate.exit(pass.id(), "WB-" + no)), "ALREADY_LEFT");
 
         Map<String, Object> day = as(SUPERVISOR, () -> register.day(today));
         assertThat(rows(day.get("reconciliation"))).filteredOn(r -> slip.slipNo().equals(r.get("slip_no"))).singleElement().satisfies(r -> {
@@ -217,18 +226,29 @@ class WeighbridgeIntegrationTest {
         Sales.OrderView o = confirmedOrder(c, reg);
         Sales.SlipView slip = loading.forOrder(o.id()).get(0);
 
-        TicketView t = scale(scaleNo(), reg, "DISPATCH", null, "15000", slip.slipNo());
-        assertThat(t.outcome()).isEqualTo("NOT_CLEARED");
-        assertThat(t.outcomeNote()).contains("sent for loading");
-        assertThat(loading.get(slip.id()).status()).isEqualTo("ISSUED");
+        // Before the weighbridge dispatches, the sales officer releases the order: until then its truck is recorded, not loaded.
+        as(FINANCE, () -> settings.update("sales.weighbridge.dispatch", "false"));
+        TicketView t;
+        try {
+            t = scale(scaleNo(), reg, "DISPATCH", null, "15000", slip.slipNo());
+            assertThat(t.outcome()).isEqualTo("NOT_CLEARED");
+            assertThat(t.outcomeNote()).contains("sent for loading");
+            assertThat(loading.get(slip.id()).status()).isEqualTo("ISSUED");
+        } finally {
+            as(FINANCE, () -> settings.update("sales.weighbridge.dispatch", "true"));
+        }
 
-        as(MANAGER, () -> orders.sendForLoading(o.id(), null));
+        // With the weighbridge dispatching (the default), a confirmed order needs nobody: the weigh-in starts loading.
         assertThat(as(OPERATOR, () -> tickets.match(t.id(), null)).outcome()).isEqualTo("WEIGHED_IN");
         assertThat(loading.get(slip.id()).status()).isEqualTo("WEIGHED_IN");
+        assertThat(orders.get(o.id()).status()).isEqualTo("LOADING");
 
         // A ticket the scale couldn't place waits for the operator to match it.
         TicketView lost = scale(scaleNo(), reg("GX"), "DISPATCH", null, "14800", null);
         assertThat(lost.outcome()).isEqualTo("UNMATCHED");
+        // The queue's "not matched or not cleared" pill lists it.
+        assertThat(as(OPERATOR, () -> tickets.list(new Tickets.Filter(null, null, null, "UNRESOLVED", null, null, null, null))))
+                .extracting(TicketView::id).contains(lost.id()).doesNotContain(t.id());
     }
 
     @Test
@@ -239,7 +259,7 @@ class WeighbridgeIntegrationTest {
         Sales.OrderView o = as(OFFICER, () -> orders.create(order(c, 1200)));
         as(MANAGER, () -> orders.approve(o.id(), null));
         List<Sales.SlipView> slips = loading.forOrder(o.id());
-        as(OFFICER, () -> orders.assignTrucks(o.id(), List.of(
+        as(owner(o), () -> orders.assignTrucks(o.id(), List.of(
                 new Sales.TruckAssignment(slips.get(0).id(), null, first, "Kojo Annan", null),
                 new Sales.TruckAssignment(slips.get(1).id(), null, second, "Fiifi Quaye", null))));
         as(MANAGER, () -> orders.sendForLoading(o.id(), null));
@@ -290,25 +310,31 @@ class WeighbridgeIntegrationTest {
     /* ================================================================ manual entry */
 
     @Test
-    void manualEntryRecordsAWeighingWithoutTheScaleAndWaitsForTheSupervisorsReview() {
+    void manualEntryRecordsAWeighingWithoutTheScaleApprovedAsItIsLogged() {
         CustomerView c = distributor();
         String reg = reg("GM");
         Sales.OrderView o = confirmedOrder(c, reg);
         Sales.SlipView slip = loading.forOrder(o.id()).get(0);
 
-        // Like the scale, Manual Entry won't dispatch a truck sales hasn't released.
-        assertRule(() -> as(OPERATOR, () -> tickets.manual(dispatch(reg, slip.slipNo(), "Weighbridge software offline", null, null))), "NOT_CLEARED");
-        as(MANAGER, () -> orders.sendForLoading(o.id(), null));
-        assertRule(() -> as(OPERATOR, () -> tickets.manual(dispatch(reg, slip.slipNo(), "Scale down", null, null))), "SUPERVISOR_REQUIRED");
-        assertRule(() -> as(OPERATOR, () -> tickets.manual(dispatch(reg, slip.slipNo(), "Camera failure", null, null))), "PHOTO_REQUIRED");
+        // Like the scale, Manual Entry won't dispatch a truck sales hasn't released, while sales still releases orders.
+        as(FINANCE, () -> settings.update("sales.weighbridge.dispatch", "false"));
+        try {
+            assertRule(() -> as(OPERATOR, () -> tickets.manual(dispatch(reg, slip.slipNo(), "Weighbridge software offline", null, null))), "NOT_CLEARED");
+        } finally {
+            as(FINANCE, () -> settings.update("sales.weighbridge.dispatch", "true"));
+        }
+        // No reason, supervisor or photo is asked for; a reason an older form still sends must be a real one.
         assertRule(() -> as(OPERATOR, () -> tickets.manual(dispatch(reg, slip.slipNo(), "Other", null, null))), "REASON_DETAIL");
-        assertRule(() -> as(SUPERVISOR, () -> tickets.manual(dispatch(reg, slip.slipNo(), "Scale down", "Akosua Darko", null))), "FORBIDDEN");
+        assertRule(() -> as(SUPERVISOR, () -> tickets.manual(dispatch(reg, slip.slipNo(), null, null, null))), "FORBIDDEN");
 
-        ManualEntry entry = dispatch(reg, slip.slipNo(), "Camera failure", null, PNG);
+        ManualEntry entry = dispatch(reg, slip.slipNo(), null, null, PNG);
         TicketView t = as(OPERATOR, () -> tickets.manual(entry));
         assertThat(t.ticketNo()).startsWith("WBM-");
         assertThat(t.source()).isEqualTo("MANUAL");
-        assertThat(t.reviewStatus()).isEqualTo("PENDING");
+        // Approved as it is logged: no supervisor signs it off.
+        assertThat(t.reviewStatus()).isEqualTo("APPROVED");
+        assertThat(t.reviewedName()).isEqualTo("Approved automatically");
+        assertThat(t.reason()).isNull();
         assertThat(t.hasPhoto()).isTrue();
         assertThat(tickets.photo(t.id())).hasValueSatisfying(p -> assertThat(p.contentType()).isEqualTo("image/png"));
         // It takes effect at once: the truck is dispatched and billed.
@@ -317,18 +343,14 @@ class WeighbridgeIntegrationTest {
         assertThat(as(OPERATOR, () -> tickets.manual(entry)).id()).as("queued offline and sent twice: logged once").isEqualTo(t.id());
         assertThat(as(OPERATOR, () -> tickets.truck(reg)).get("duplicate")).isNotNull();
 
-        // The supervisor signs it off; nobody reviews their own entry, and a rejection says why.
-        assertRule(() -> as(OPERATOR, () -> tickets.review(new Tickets.Review(List.of(t.id()), "APPROVED", null))), "FORBIDDEN");
-        assertRule(() -> as(SUPERVISOR, () -> tickets.review(new Tickets.Review(List.of(t.id()), "REJECTED", null))), "NOTE_REQUIRED");
-        List<Map<String, Object>> done = as(SUPERVISOR, () -> tickets.review(new Tickets.Review(List.of(t.id()), "APPROVED", "Camera photo checked")));
-        assertThat(done).singleElement().satisfies(r -> assertThat(r.get("ok")).isEqualTo(true));
-        assertThat(tickets.get(t.id()).reviewStatus()).isEqualTo("APPROVED");
-        assertRule(() -> as(OPERATOR, () -> tickets.voidTicket(t.id(), "Changed my mind")), "NOT_APPROVER");
+        // Another operator can't withdraw it; once the truck has left on it, nobody voids it (it is corrected instead).
+        assertRule(() -> as(OTHER_OPERATOR, () -> tickets.voidTicket(t.id(), "Not mine")), "NOT_APPROVER");
+        assertRule(() -> as(OPERATOR, () -> tickets.voidTicket(t.id(), "Changed my mind")), "DISPATCHED");
         assertRule(() -> as(SUPERVISOR, () -> tickets.voidTicket(t.id(), "Wrong weights")), "DISPATCHED");
 
         Map<String, Object> stats = as(SUPERVISOR, () -> tickets.manualStats(today, today));
         assertThat(((Number) stats.get("total")).longValue()).isPositive();
-        assertThat((List<?>) stats.get("reasons")).isNotEmpty();
+        assertThat((List<?>) stats.get("reasons")).noneMatch(r -> ((Map<?, ?>) r).get("label") == null);
     }
 
     @Test
@@ -341,11 +363,14 @@ class WeighbridgeIntegrationTest {
         assertThat(t.receivedKg()).isEqualByComparingTo("25000");
         assertThat(inventory.balance(m.itemId(), InventoryApi.RAW_MATERIALS)).isEqualByComparingTo(before.add(new BigDecimal("25")));
 
-        // Its operator withdraws it while it waits for review; another operator can't.
+        // Its operator can withdraw their own entry; another operator can't.
         assertRule(() -> as(OTHER_OPERATOR, () -> tickets.voidTicket(t.id(), "Not mine")), "NOT_APPROVER");
+        String grn = "GRN-" + t.ticketNo();
+        waitFor(() -> jdbc.sql("SELECT count(*) FROM payables.goods_received WHERE grn_no = :g").param("g", grn).query(Long.class).single() == 1);
         TicketView voided = as(OPERATOR, () -> tickets.voidTicket(t.id(), "Logged the wrong truck"));
         assertThat(voided.voidedAt()).isNotNull();
         assertThat(inventory.balance(m.itemId(), InventoryApi.RAW_MATERIALS)).isEqualByComparingTo(before);
+        waitFor(() -> jdbc.sql("SELECT voided_at IS NOT NULL FROM payables.goods_received WHERE grn_no = :g").param("g", grn).query(Boolean.class).single());
         assertRule(() -> as(OPERATOR, () -> tickets.voidTicket(t.id(), "Again")), "ALREADY_VOIDED");
 
         // A correction replaces an entry in one step: the original is voided and linked, the store takes the right weight.
@@ -393,6 +418,27 @@ class WeighbridgeIntegrationTest {
         assertThat(out.supplierName()).isEqualTo(m.supplierName());
         assertThat(inventory.balance(m.itemId(), InventoryApi.RAW_MATERIALS)).isEqualByComparingTo(before.add(new BigDecimal("25")));
         assertThat(as(GATE, () -> gate.exit(pass.id(), null)).status()).isEqualTo("LEFT");
+
+        // Finance has it as goods received from the supplier: the weighed tonnes, valued later by the supplier's bill.
+        String grn = "GRN-" + out.ticketNo();
+        waitFor(() -> jdbc.sql("SELECT count(*) FROM payables.goods_received WHERE grn_no = :g").param("g", grn).query(Long.class).single() == 1);
+        Map<String, Object> note = jdbc.sql("""
+                SELECT supplier_id, ticket_no, posted_entry_id, lines -> 0 ->> 'sku' AS sku, (lines -> 0 ->> 'quantity')::numeric AS tonnes
+                FROM payables.goods_received WHERE grn_no = :g
+                """).param("g", grn).query().singleRow();
+        assertThat(note).containsEntry("supplier_id", m.supplierId()).containsEntry("ticket_no", out.ticketNo()).containsEntry("sku", m.itemCode());
+        assertThat(note.get("posted_entry_id")).isNull();
+        assertThat((BigDecimal) note.get("tonnes")).isEqualByComparingTo("25");
+
+        // The supplier's bill is matched against what was weighed: more tonnes than weighed is a variance; the right tonnes
+        // match and go into stock at the bill's price.
+        UUID over = as(FINANCE, () -> payables.createBill(bill(m, "A-" + no, grn, "26")));
+        assertThat(jdbc.sql("SELECT match_status || ': ' || coalesce(match_notes, '') FROM payables.bills WHERE id = :b").param("b", over)
+                .query(String.class).single()).isEqualTo("VARIANCE: " + grn + ": billed 26 but received 25");
+        UUID right = as(FINANCE, () -> payables.createBill(bill(m, "B-" + no, grn, "25")));
+        assertThat(jdbc.sql("SELECT match_status FROM payables.bills WHERE id = :b").param("b", right).query(String.class).single()).isEqualTo("MATCHED");
+        assertThat(jdbc.sql("SELECT account_code FROM payables.bill_lines WHERE bill_id = :b").param("b", right).query(String.class).single())
+                .isEqualTo(com.pms.finance.ledger.AccountPurpose.INVENTORY_RAW);
     }
 
     @Test
@@ -462,8 +508,381 @@ class WeighbridgeIntegrationTest {
         assertThat(scale(no, reg, "DISPATCH", "44000", null, null).outcome()).isEqualTo("DISPATCHED");
         assertThat(jdbc.sql("SELECT count(*) FROM billing.billable_items WHERE source_module = 'sales' AND source_ref = :s")
                 .param("s", slip.slipNo()).query(Long.class).single()).isEqualTo(2);
-        as(GATE, () -> gate.exit(pass.id(), "WB-" + slip.slipNo()));
+        as(OPERATOR, () -> waybills.pdf(tickets.byNumber(no).orElseThrow().id()));
+        as(GATE, () -> gate.exit(pass.id(), "WB-" + no));
         assertThat(appointments.get(appt.id()).status()).isEqualTo("DEPARTED");
+    }
+
+    /* ================================================================ entry and exit weighbridges */
+
+    @Test
+    void theExitBridgesOwnTicketCompletesTheVisitsTicketAndTheGateSeesEveryStep() {
+        CustomerView c = distributor();
+        String reg = reg("GE");
+        Sales.OrderView o = confirmedOrder(c, reg);
+        Sales.SlipView slip = loading.forOrder(o.id()).get(0);
+        as(MANAGER, () -> orders.sendForLoading(o.id(), null));
+        Gate.PassView pass = as(GATE, () -> gate.admitCement(slip.token()));
+        String entryNo = scaleNo(), exitNo = scaleNo();
+
+        // The entry bridge's software calls its only weight "gross": the bridge says it is the empty weight.
+        TicketView in = bridge("ENTRY", entryNo, reg, "DISPATCH", "15000", null, "Gate scale 1");
+        assertThat(in.tareKg()).isEqualByComparingTo("15000");
+        assertThat(in.grossKg()).isNull();
+        assertThat(in.tareBridge()).isEqualTo("ENTRY");
+        assertThat(in.tareAt()).isNotNull();
+        assertThat(in.outcome()).isEqualTo("WEIGHED_IN");
+        assertThat(in.gatePassId()).isEqualTo(pass.id());
+        assertThat(in.gateNote()).isNull();
+        assertThat(gate.get(pass.id())).satisfies(p -> {
+            assertThat(p.ticketNo()).isEqualTo(entryNo);
+            assertThat(p.tareKg()).isEqualByComparingTo("15000");
+            assertThat(p.tareBridge()).isEqualTo("ENTRY");
+            assertThat(p.mayExit()).isFalse();
+        });
+        assertThat(rows(bridges.board().get("toWeighOut"))).filteredOn(r -> ((TicketView) r.get("ticket")).id().equals(in.id())).singleElement()
+                .satisfies(r -> {
+                    assertThat(r.get("stage")).isEqualTo("LOADING");
+                    assertThat(r.get("bridge")).isEqualTo("EXIT");
+                });
+        as(PACKING, () -> bay.confirm(slip.id(), new BigDecimal("600")));
+        assertThat(rows(bridges.board().get("toWeighOut"))).filteredOn(r -> ((TicketView) r.get("ticket")).id().equals(in.id())).singleElement()
+                .satisfies(r -> assertThat(r.get("stage")).isEqualTo("READY"));
+
+        // The exit bridge prints its own number; named only by its scale, it is joined to the visit's ticket.
+        TicketView out = bridge(null, exitNo, reg, "DISPATCH", "45000", null, "Exit weighbridge");
+        assertThat(out.id()).isEqualTo(in.id());
+        assertThat(out.ticketNo()).isEqualTo(entryNo);
+        assertThat(out.secondTicketNo()).isEqualTo(exitNo);
+        assertThat(out.netKg()).isEqualByComparingTo("30000");
+        assertThat(out.grossBridge()).isEqualTo("EXIT");
+        assertThat(out.grossAt()).isNotNull();
+        assertThat(out.outcome()).isEqualTo("DISPATCHED");
+        assertThat(tickets.byNumber(exitNo)).as("no second ticket").isEmpty();
+        assertThat(loading.get(slip.id()).netKg()).isEqualByComparingTo("30000");
+        assertThat(bridge(null, exitNo, reg, "DISPATCH", "45000", null, "Exit weighbridge").version()).as("sent again").isEqualTo(out.version());
+        assertThatThrownBy(() -> bridge(null, exitNo, reg, "DISPATCH", "45200", null, "Exit weighbridge")).isInstanceOf(ConflictException.class);
+        assertThat(rows(bridges.board().get("toWeighOut"))).noneMatch(r -> ((TicketView) r.get("ticket")).id().equals(in.id()));
+        assertThat(rows(bridges.board().get("recent"))).filteredOn(r -> in.id().equals(r.get("id"))).extracting(r -> r.get("bridge"))
+                .containsExactlyInAnyOrder("ENTRY", "EXIT");
+        assertThat(((List<?>) tickets.detail(in.id()).get("history")).toString()).contains("exit bridge", exitNo);
+
+        // Weighed once each way: the gate lets it out on its waybill.
+        assertThat(gate.get(pass.id())).satisfies(p -> {
+            assertThat(p.netKg()).isEqualByComparingTo("30000");
+            assertThat(p.grossBridge()).isEqualTo("EXIT");
+        });
+        as(OPERATOR, () -> waybills.pdf(in.id()));
+        assertThat(gate.get(pass.id()).mayExit()).isTrue();
+        assertThat(as(GATE, () -> gate.exit(pass.id(), "WB-" + entryNo)).status()).isEqualTo("LEFT");
+    }
+
+    @Test
+    void aDeliveryWeighsInLoadedAtTheEntryBridgeAndOutEmptyAtTheExit() {
+        Material m = material();
+        String reg = reg("GR");
+        BigDecimal before = inventory.balance(m.itemId(), InventoryApi.RAW_MATERIALS);
+        Gate.PassView pass = as(GATE, () -> gate.admitOther(new Gate.OtherEntry("SUPPLIER_DELIVERY", reg, m.supplierName(), "Kweku", null)));
+        String entryNo = scaleNo();
+        TicketView in = as(SOFTWARE, () -> tickets.ingest(new ScaleTicket(entryNo, null, reg, "RECEIPT", new BigDecimal("40000"), null, "PENDING", null,
+                m.supplierCode(), m.itemCode(), null, "WB-88", new BigDecimal("25000"), null, "Kweku", null, null, "Bridge A", null, "ENTRY")));
+        assertThat(in.grossBridge()).isEqualTo("ENTRY");
+        assertThat(in.gatePassId()).isEqualTo(pass.id());
+        assertRule(() -> as(GATE, () -> gate.exit(pass.id(), null)), "HALF_WEIGHED");
+        TicketView out = bridge("EXIT", scaleNo(), reg, "RECEIPT", null, "15000", "Bridge B");
+        assertThat(out.id()).isEqualTo(in.id());
+        assertThat(out.tareBridge()).isEqualTo("EXIT");
+        assertThat(out.outcome()).isEqualTo("RECEIVED");
+        assertThat(inventory.balance(m.itemId(), InventoryApi.RAW_MATERIALS)).isEqualByComparingTo(before.add(new BigDecimal("25")));
+        assertThat(as(GATE, () -> gate.exit(pass.id(), null)).status()).isEqualTo("LEFT");
+    }
+
+    @Test
+    void oneWeighingByHandCompletesTheVisitsTicketAndBringsItToReview() {
+        // The entry bridge is down: its empty weight by hand; the exit bridge's scale completes that ticket.
+        CustomerView c = distributor();
+        String reg = reg("GM");
+        Sales.OrderView o = confirmedOrder(c, reg);
+        Sales.SlipView slip = loading.forOrder(o.id()).get(0);
+        as(MANAGER, () -> orders.sendForLoading(o.id(), null));
+        as(GATE, () -> gate.admitCement(slip.token()));
+        assertRule(() -> as(OPERATOR, () -> tickets.manual(byHand("EXIT", reg, "DISPATCH", "45000", null, slip.slipNo()))), "NO_EMPTY_WEIGHT");
+        ManualEntry empty = byHand("ENTRY", reg, "DISPATCH", null, "15000", slip.slipNo());
+        TicketView in = as(OPERATOR, () -> tickets.manual(empty));
+        assertThat(in.source()).isEqualTo("MANUAL");
+        assertThat(in.tareSource()).isEqualTo("MANUAL");
+        assertThat(in.tareBridge()).isEqualTo("ENTRY");
+        assertThat(in.grossKg()).isNull();
+        assertThat(in.outcome()).isEqualTo("WEIGHED_IN");
+        assertThat(as(OPERATOR, () -> tickets.manual(empty)).id()).as("queued offline and sent again").isEqualTo(in.id());
+        assertRule(() -> as(OPERATOR, () -> tickets.manual(byHand("ENTRY", reg, "DISPATCH", null, "15100", slip.slipNo()))), "ALREADY_WEIGHED");
+        assertRule(() -> as(OPERATOR, () -> tickets.manual(dispatch(reg, slip.slipNo(), "Weighbridge software offline", null, null))), "OPEN_WEIGHING");
+        as(PACKING, () -> bay.confirm(slip.id(), null));
+        TicketView out = bridge("EXIT", scaleNo(), reg, "DISPATCH", "45000", null, "Exit");
+        assertThat(out.id()).isEqualTo(in.id());
+        assertThat(out.grossSource()).isEqualTo("SCALE");
+        assertThat(out.outcome()).isEqualTo("DISPATCHED");
+        assertThat(out.reviewStatus()).isEqualTo("APPROVED"); // the weighing by hand was approved as it was logged
+
+        // The exit bridge is down: the software's empty weight, then the loaded weight by hand on the same ticket.
+        String reg2 = reg("GN");
+        Sales.OrderView o2 = confirmedOrder(c, reg2);
+        Sales.SlipView slip2 = loading.forOrder(o2.id()).get(0);
+        as(MANAGER, () -> orders.sendForLoading(o2.id(), null));
+        as(GATE, () -> gate.admitCement(slip2.token()));
+        TicketView scaleIn = bridge("ENTRY", scaleNo(), reg2, "DISPATCH", null, "15000", "Entry");
+        assertThat(scaleIn.reviewStatus()).isNull();
+        as(PACKING, () -> bay.confirm(slip2.id(), null));
+        assertRule(() -> as(OPERATOR, () -> tickets.manual(byHand("EXIT", reg2, "DISPATCH", "14000", null, slip2.slipNo()))), "GROSS_NOT_ABOVE_TARE");
+        TicketView byHand = as(OPERATOR, () -> tickets.manual(byHand("EXIT", reg2, "DISPATCH", "45000", null, slip2.slipNo())));
+        assertThat(byHand.id()).isEqualTo(scaleIn.id());
+        assertThat(byHand.source()).isEqualTo("SCALE");
+        assertThat(byHand.grossSource()).isEqualTo("MANUAL");
+        assertThat(byHand.grossBridge()).isEqualTo("EXIT");
+        assertThat(byHand.operatorName()).as("who logged the weight by hand, for the review").isNotEqualTo(scaleIn.operatorName()).isNotNull();
+        assertThat(byHand.grossBy()).isEqualTo(byHand.operatorName());
+        assertThat(byHand.tareBy()).isEqualTo(scaleIn.tareBy());
+        assertThat(byHand.reason()).isEqualTo("Scale down");
+        // Approved as it is logged: nothing waits for the supervisor.
+        assertThat(byHand.reviewStatus()).isEqualTo("APPROVED");
+        assertThat(byHand.reviewedName()).isEqualTo("Approved automatically");
+        assertThat(byHand.outcome()).isEqualTo("DISPATCHED");
+        assertThat(as(SUPERVISOR, () -> tickets.list(new Tickets.Filter(null, null, "MANUAL", null, "PENDING", null, null, null))))
+                .noneMatch(t -> t.id().equals(scaleIn.id()));
+        assertThat(tickets.get(scaleIn.id()).reviewStatus()).isEqualTo("APPROVED");
+    }
+
+    @Test
+    void anEmptyWeightFarFromTheTrucksUsualOneIsNotedNeverBlocked() {
+        CustomerView c = distributor();
+        String reg = reg("GU");
+        scaleReceipt(scaleNo(), reg, "40000", "14000");
+        scaleReceipt(scaleNo(), reg, "40000", "14100");
+        Sales.OrderView o = confirmedOrder(c, reg);
+        Sales.SlipView slip = loading.forOrder(o.id()).get(0);
+        as(MANAGER, () -> orders.sendForLoading(o.id(), null));
+        Gate.PassView pass = as(GATE, () -> gate.admitCement(slip.token()));
+        TicketView in = bridge("ENTRY", scaleNo(), reg, "DISPATCH", null, "15600", "Entry");
+        assertThat(in.usualTareKg()).isEqualByComparingTo("14050");
+        assertThat(in.tareNote()).contains("1,550 kg heavier than usual").contains("check nothing extra is on board");
+        assertThat(in.outcome()).isEqualTo("WEIGHED_IN");
+        assertThat(gate.get(pass.id()).tareNote()).isEqualTo(in.tareNote());
+        assertThat((Object) tickets.truck(reg).get("usualTare")).isNotNull();
+    }
+
+    @Test
+    void aTruckWeighedInWithoutAGateEntryIsFlaggedAndTheGateRecordsItLate() {
+        CustomerView c = distributor();
+        String reg = reg("GL");
+        Sales.OrderView o = confirmedOrder(c, reg);
+        Sales.SlipView slip = loading.forOrder(o.id()).get(0);
+        as(MANAGER, () -> orders.sendForLoading(o.id(), null));
+        String no = scaleNo();
+        TicketView in = bridge("ENTRY", no, reg, "DISPATCH", null, "15000", "Entry");
+        assertThat(in.gatePassId()).isNull();
+        assertThat(in.gateNote()).contains("No gate entry").contains(reg);
+        assertThat(gate.unrecorded()).anyMatch(r -> in.id().equals(r.get("id")));
+        Map<String, Object> check = as(GATE, () -> gate.check(slip.token()));
+        assertThat(((com.pms.finance.sales.LoadingApi.GateCheck) check.get("gate")).mayEnter()).isTrue();
+        assertThat(((Gate.LateEntry) check.get("late")).ticketNo()).isEqualTo(no);
+        assertThat(as(GATE, () -> gate.searchSlips(slip.slipNo()))).first().satisfies(m -> {
+            assertThat(m.late()).isTrue();
+            assertThat(m.ready()).isTrue();
+        });
+        Gate.PassView pass = as(GATE, () -> gate.admitCement(slip.token()));
+        assertThat(pass.note()).contains("Recorded late");
+        assertThat(pass.ticketNo()).isEqualTo(no);
+        assertThat(tickets.get(in.id())).satisfies(t -> {
+            assertThat(t.gatePassId()).isEqualTo(pass.id());
+            assertThat(t.gateNote()).isNull();
+        });
+        assertThat(gate.unrecorded()).noneMatch(r -> in.id().equals(r.get("id")));
+        assertRule(() -> as(GATE, () -> gate.admitCement(slip.token())), "ALREADY_IN");
+        as(PACKING, () -> bay.confirm(slip.id(), null));
+        assertThat(bridge("EXIT", scaleNo(), reg, "DISPATCH", "45000", null, "Exit").outcome()).isEqualTo("DISPATCHED");
+        as(OPERATOR, () -> waybills.pdf(in.id()));
+        assertThat(as(GATE, () -> gate.exit(pass.id(), "WB-" + no)).status()).isEqualTo("LEFT");
+    }
+
+    @Test
+    void anExitWeightNotAboveTheEmptyOneIsKeptApartAndTheTruckStays() {
+        CustomerView c = distributor();
+        String reg = reg("GX");
+        Sales.OrderView o = confirmedOrder(c, reg);
+        Sales.SlipView slip = loading.forOrder(o.id()).get(0);
+        as(MANAGER, () -> orders.sendForLoading(o.id(), null));
+        Gate.PassView pass = as(GATE, () -> gate.admitCement(slip.token()));
+        TicketView in = bridge("ENTRY", scaleNo(), reg, "DISPATCH", null, "15000", "Entry");
+        TicketView odd = bridge("EXIT", scaleNo(), reg, "DISPATCH", "14000", null, "Exit");
+        assertThat(odd.id()).isNotEqualTo(in.id());
+        assertThat(odd.outcome()).isEqualTo("RECORDED");
+        assertThat(odd.outcomeNote()).contains("Not joined to " + in.ticketNo());
+        assertThat(tickets.get(in.id()).grossKg()).isNull();
+        assertThat(loading.get(slip.id()).status()).isEqualTo("WEIGHED_IN");
+        assertRule(() -> as(GATE, () -> gate.exit(pass.id(), null)), "NOT_DISPATCHED");
+    }
+
+    /* ================================================================ gate audit regressions */
+
+    @Test
+    void gateAcceptsThePrintedQrAndSerializesDuplicateVehicleEntries() {
+        CustomerView c=distributor(); String reg=reg("QA");
+        Sales.OrderView order=confirmedOrder(c,reg);
+        as(MANAGER,()->orders.sendForLoading(order.id(),null));
+        Sales.SlipView slip=loading.forOrder(order.id()).getFirst();
+        String qr="https://plant.example/verify/"+slip.token()+"?source=driver";
+        assertThat(((com.pms.finance.sales.LoadingApi.GateCheck)as(GATE,()->gate.check(qr)).get("gate")).mayEnter()).isTrue();
+        // Arrival clearance's dropdown: the scanned QR puts its slip first, and part of the number finds it, ready to come in.
+        assertThat(as(GATE,()->gate.searchSlips(qr))).first().satisfies(m->{
+            assertThat(m.slip().slipNo()).isEqualTo(slip.slipNo()); assertThat(m.ready()).isTrue(); assertThat(m.cleared()).isTrue(); assertThat(m.pass()).isNull();
+        });
+        assertThat(as(GATE,()->gate.searchSlips(slip.slipNo().substring(slip.slipNo().length()-6)))).anySatisfy(m->assertThat(m.slip().id()).isEqualTo(slip.id()));
+        Gate.PassView pass=as(GATE,()->gate.admitCement(qr));
+        assertThat(pass.vehicleReg()).isEqualTo(reg); assertThat(pass.mayExit()).isFalse();
+        // Once in, the dropdown shows the truck inside on its pass instead of offering it again.
+        assertThat(as(GATE,()->gate.searchSlips(slip.slipNo()))).first().satisfies(m->{
+            assertThat(m.ready()).isFalse(); assertThat(m.pass()).isNotNull(); assertThat(m.pass().passNo()).isEqualTo(pass.passNo());
+            assertThat(m.pass().status()).isEqualTo("ON_SITE"); assertThat(m.pass().exitReason()).isNotBlank();
+        });
+        assertRule(()->as(GATE,()->gate.admitCement(slip.slipNo().toLowerCase())),"ALREADY_IN");
+        assertRule(()->as(GATE,()->gate.admitOther(new Gate.OtherEntry("OTHER",reg,"Visitor","Driver","Repairs"))),"CEMENT_TRUCK");
+        assertRule(()->as(OPERATOR,()->gate.admitOther(new Gate.OtherEntry("OTHER",reg("QB"),null,null,"Visitor"))),"FORBIDDEN");
+    }
+
+    @Test
+    void completedButUnmatchedSupplierTicketsNeverClearTheGate() {
+        Material m=material(); String reg=reg("QC");
+        Gate.PassView pass=as(GATE,()->gate.admitOther(new Gate.OtherEntry("SUPPLIER_DELIVERY",reg,m.supplierName(),"Driver",null)));
+        assertRule(()->as(GATE,()->gate.exit(pass.id(),null)),"WEIGHING_REQUIRED");
+        TicketView unmatched=scaleReceipt(scaleNo(),reg,"40000","15000");
+        assertThat(unmatched.outcome()).isEqualTo("UNMATCHED");
+        assertThat(gate.get(pass.id()).mayExit()).isFalse();
+        assertRule(()->as(GATE,()->gate.exit(pass.id(),null)),"TICKET_NOT_CLEARED");
+        as(OPERATOR,()->tickets.match(unmatched.id(),new Tickets.Match(null,m.supplierId(),m.itemCode())));
+        assertThat(gate.get(pass.id()).mayExit()).isTrue();
+        assertThat(as(GATE,()->gate.exit(pass.id(),null)).status()).isEqualTo("LEFT");
+    }
+
+    @Test
+    void anotherVisitsReceiptCannotBeReusedWhenTheTruckReturnsQuickly() {
+        Material m=material(); String reg=reg("QD"); OffsetDateTime now=OffsetDateTime.now();
+        UUID old=historicPass(reg,"SUPPLIER_DELIVERY",now.minusMinutes(5),now.minusMinutes(1));
+        as(SOFTWARE,()->tickets.ingest(new ScaleTicket(scaleNo(),now.minusMinutes(2),reg,"RECEIPT",new BigDecimal("40000"),new BigDecimal("15000"),"EXITED",null,
+            m.supplierCode(),m.itemCode(),null,"OLD-WB",null,null,"Driver",null,null,"Tsopoli",null)));
+        Gate.PassView fresh=as(GATE,()->gate.admitOther(new Gate.OtherEntry("SUPPLIER_DELIVERY",reg,m.supplierName(),"Driver",null)));
+        assertThat(fresh.ticketNo()).isNull(); assertThat(fresh.mayExit()).isFalse();
+        assertRule(()->as(GATE,()->gate.exit(fresh.id(),null)),"WEIGHING_REQUIRED");
+        assertThat(gate.get(old).status()).isEqualTo("LEFT");
+    }
+
+    @Test
+    void aSupervisorRejectedReceiptCannotClearAVisit() {
+        Material m=material();String reg=reg("QE");
+        Gate.PassView pass=as(GATE,()->gate.admitOther(new Gate.OtherEntry("SUPPLIER_DELIVERY",reg,m.supplierName(),"Driver",null)));
+        TicketView receipt=as(OPERATOR,()->tickets.manual(receipt(reg,m,"40000","15000",null)));
+        assertThat(gate.get(pass.id()).mayExit()).isTrue();
+        as(SUPERVISOR,()->tickets.review(new Tickets.Review(List.of(receipt.id()),"REJECTED","Wrong material")));
+        assertThat(gate.exitCheck(pass.id()).mayExit()).isFalse();
+        assertRule(()->as(GATE,()->gate.exit(pass.id(),null)),"TICKET_REJECTED");
+    }
+
+    @Test
+    void aCancelledUnloadedTruckCanLeaveEmptyAndItsPassCannotBeReused() {
+        CustomerView c=distributor();String reg=reg("QF");
+        Sales.OrderView order=confirmedOrder(c,reg); as(MANAGER,()->orders.sendForLoading(order.id(),null));
+        Sales.SlipView slip=loading.forOrder(order.id()).getFirst();
+        Gate.PassView pass=as(GATE,()->gate.admitCement(slip.slipNo()));
+        as(MANAGER,()->orders.cancel(order.id(),"Customer cancelled before weighing"));
+        assertThat(gate.get(pass.id()).mayExit()).isTrue();
+        assertThat(as(GATE,()->gate.exit(pass.id(),null)).status()).isEqualTo("LEFT");
+        assertRule(()->as(GATE,()->gate.exit(pass.id(),null)),"ALREADY_LEFT");
+        assertRule(()->as(GATE,()->gate.admitCement(slip.slipNo())),"ALREADY_IN");
+    }
+
+    @Test
+    void aTruckAlreadyBeingWeighedCannotAcquireANewEntryOnThatSlip() {
+        CustomerView c=distributor();String reg=reg("QG");Sales.OrderView order=confirmedOrder(c,reg);
+        as(MANAGER,()->orders.sendForLoading(order.id(),null));Sales.SlipView slip=loading.forOrder(order.id()).getFirst();
+        // Weighed while inside on another gate pass, so not flagged as missing a gate entry: the slip is in use and admits nobody.
+        historicPass(reg,"OTHER",OffsetDateTime.now().minusMinutes(5),null);
+        String no=scaleNo();scale(no,reg,"DISPATCH",null,"15000",null);
+        assertThat(((com.pms.finance.sales.LoadingApi.GateCheck)gate.check(slip.slipNo()).get("gate")).mayEnter()).isFalse();
+        assertThat(gate.check(slip.slipNo())).doesNotContainKey("late");
+        assertRule(()->as(GATE,()->gate.admitCement(slip.slipNo())),"SLIP_IN_USE");
+        as(PACKING,()->bay.confirm(slip.id(),new BigDecimal("600")));
+        scale(no,reg,"DISPATCH","55000",null,null);
+        assertThat(loading.get(slip.id()).status()).isEqualTo("HELD");
+        assertThat(((com.pms.finance.sales.LoadingApi.GateCheck)gate.check(slip.slipNo()).get("gate")).mayEnter()).isFalse();
+
+        // Weighed coming in with no gate entry: the gate may record that same truck once, late, and never again.
+        CustomerView c2=distributor();String reg2=reg("QH");Sales.OrderView order2=confirmedOrder(c2,reg2);
+        as(MANAGER,()->orders.sendForLoading(order2.id(),null));Sales.SlipView slip2=loading.forOrder(order2.id()).getFirst();
+        scale(scaleNo(),reg2,"DISPATCH",null,"15000",null);
+        assertThat(gate.check(slip2.slipNo())).containsKey("late");
+        Gate.PassView late=as(GATE,()->gate.admitCement(slip2.slipNo()));
+        assertThat(late.vehicleReg()).isEqualTo(reg2);
+        assertThat(((com.pms.finance.sales.LoadingApi.GateCheck)gate.check(slip2.slipNo()).get("gate")).mayEnter()).isFalse();
+        assertRule(()->as(GATE,()->gate.admitCement(slip2.slipNo())),"ALREADY_IN");
+    }
+
+    @Test
+    void gateHistoryIncludesAnOvernightDepartureOnTheDayItActuallyLeft() {
+        String reg=reg("QH"); OffsetDateTime yesterday=today.minusDays(1).atTime(23,50).atOffset(java.time.ZoneOffset.UTC);
+        UUID pass=historicPass(reg,"OTHER",yesterday,null);
+        as(GATE,()->gate.exit(pass,"Visitor signed out"));
+        assertThat(gate.day(today)).extracting(Gate.PassView::id).contains(pass);
+        assertThat(gate.day(today.minusDays(1))).extracting(Gate.PassView::id).contains(pass);
+        assertThat(gate.onSite()).extracting(Gate.PassView::id).doesNotContain(pass);
+    }
+
+    @Test
+    void simultaneousEntriesForEquivalentPlatesProduceOnePassAndAClearRefusal() throws Exception {
+        String reg=reg("QI");
+        try(var pool=java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            java.util.concurrent.Callable<String> enter=()->{
+                try { as(GATE,()->gate.admitOther(new Gate.OtherEntry("OTHER",reg,null,"Driver","Visitor"))); return "ADMITTED"; }
+                catch(BusinessRuleException e) {return e.code();}
+            };
+            var one=pool.submit(enter);var two=pool.submit(enter);
+            assertThat(List.of(one.get(),two.get())).containsExactlyInAnyOrder("ADMITTED","ALREADY_ON_SITE");
+        }
+        assertThat(gate.onSite().stream().filter(p->p.vehicleReg().equals(reg))).hasSize(1);
+    }
+
+    @Test
+    void aNewWeighingCannotRacePastTheGateExitDecision() throws Exception {
+        String reg=reg("QJ");Gate.PassView pass=as(GATE,()->gate.admitOther(new Gate.OtherEntry("OTHER",reg,null,"Driver","Site visit")));
+        var recorded=new java.util.concurrent.CountDownLatch(1);var commit=new java.util.concurrent.CountDownLatch(1);
+        try(var pool=java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            var weighing=pool.submit(()->new TransactionTemplate(txm).execute(tx->{
+                TicketView t=scale(scaleNo(),reg,"DISPATCH","45000","15000",null);
+                recorded.countDown();
+                try { if(!commit.await(5,java.util.concurrent.TimeUnit.SECONDS)) throw new AssertionError("Gate test did not release weighing"); }
+                catch(InterruptedException e) {Thread.currentThread().interrupt();throw new RuntimeException(e);}
+                return t;
+            }));
+            assertThat(recorded.await(5,java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            var exit=pool.submit(()->{
+                try {as(GATE,()->gate.exit(pass.id(),null));return "LEFT";}
+                catch(BusinessRuleException e) {return e.code();}
+            });
+            try {assertThatThrownBy(()->exit.get(200,java.util.concurrent.TimeUnit.MILLISECONDS)).isInstanceOf(java.util.concurrent.TimeoutException.class);}
+            finally {commit.countDown();}
+            assertThat(weighing.get().outcome()).isEqualTo("UNMATCHED");
+            assertThat(exit.get()).isEqualTo("TICKET_NOT_CLEARED");
+        } finally {commit.countDown();}
+        assertThat(gate.get(pass.id()).status()).isEqualTo("ON_SITE");
+    }
+
+    private UUID historicPass(String reg,String purpose,OffsetDateTime entered,OffsetDateTime exited) {
+        UUID id=Ids.newId();
+        jdbc.sql("""
+            INSERT INTO weighbridge.gate_passes(id,pass_no,purpose,vehicle_reg,status,entered_at,entered_by,entered_name,exited_at,exited_by,exited_name)
+            VALUES(:id,:no,:purpose,:reg,:status,:entered,'test-gate','Test gate',:exited,:by,:name)
+            """).param("id",id).param("no","GP-AUDIT-"+Ids.newToken()).param("purpose",purpose).param("reg",reg)
+            .param("status",exited==null?"ON_SITE":"LEFT").param("entered",entered).param("exited",exited)
+            .param("by",exited==null?null:"test-gate").param("name",exited==null?null:"Test gate").update();
+        return id;
     }
 
     /* ================================================================ helpers */
@@ -472,6 +891,17 @@ class WeighbridgeIntegrationTest {
         return as(SOFTWARE, () -> tickets.ingest(new ScaleTicket(no, null, reg, operation, gross == null ? null : new BigDecimal(gross),
                 tare == null ? null : new BigDecimal(tare), gross != null ? "EXITED" : "PENDING", slipRef, null, null, null, null, null, null, null,
                 null, null, "Tsopoli", null)));
+    }
+
+    private TicketView bridge(String bridge, String no, String reg, String operation, String gross, String tare, String scaleName) {
+        return as(SOFTWARE, () -> tickets.ingest(new ScaleTicket(no, null, reg, operation, gross == null ? null : new BigDecimal(gross),
+                tare == null ? null : new BigDecimal(tare), "PENDING", null, null, null, null, null, null, null, null, null, null, scaleName, "Yaw", bridge)));
+    }
+
+    /** One weighing logged by hand at a bridge while its scale is down. */
+    private static ManualEntry byHand(String bridge, String reg, String operation, String gross, String tare, String slipRef) {
+        return new ManualEntry(reg, operation, gross == null ? null : new BigDecimal(gross), tare == null ? null : new BigDecimal(tare), slipRef, null, null,
+                null, null, "Kofi Asante", null, null, "Scale down", "Akosua Darko", null, null, null, null, "t-" + Ids.newId(), null, bridge);
     }
 
     private TicketView scaleReceipt(String no, String reg, String gross, String tare) {
@@ -490,6 +920,12 @@ class WeighbridgeIntegrationTest {
     }
 
     record Material(UUID supplierId, String supplierCode, String supplierName, UUID itemId, String itemCode) {
+    }
+
+    private com.pms.finance.payables.internal.PayablesService.BillInput bill(Material m, String invoice, String grn, String tonnes) {
+        return new com.pms.finance.payables.internal.PayablesService.BillInput(m.supplierId(), "INV-" + invoice, today, today.plusDays(30), null, null,
+                null, null, List.of(new com.pms.finance.payables.internal.PayablesService.BillLine("Limestone", null, grn, m.itemCode(),
+                new BigDecimal(tonnes), new BigDecimal("120"), "EXEMPT")));
     }
 
     private Material material() {
@@ -526,7 +962,7 @@ class WeighbridgeIntegrationTest {
         Sales.OrderView o = as(OFFICER, () -> orders.create(order(c, 600)));
         as(MANAGER, () -> orders.approve(o.id(), null));
         Sales.SlipView slip = loading.forOrder(o.id()).get(0);
-        as(OFFICER, () -> orders.assignTrucks(o.id(), List.of(new Sales.TruckAssignment(slip.id(), null, reg, "Kofi Asante", "+233244000111"))));
+        as(owner(o), () -> orders.assignTrucks(o.id(), List.of(new Sales.TruckAssignment(slip.id(), null, reg, "Kofi Asante", "+233244000111"))));
         return orders.get(o.id());
     }
 
@@ -561,6 +997,14 @@ class WeighbridgeIntegrationTest {
     static CurrentUser person(String id, String name, String role) {
         Set<String> roles = Set.of(role);
         return new CurrentUser(id, id, name, null, roles, RoleGrants.permissionsFor(roles), Set.of(), null, "test", "2", false);
+    }
+
+    /** The order's distributor, on the portal: distributors name their own trucks. */
+    private static CurrentUser owner(Sales.OrderView o) {
+        Set<String> roles = Set.of(Roles.DISTRIBUTOR);
+        String id = "t-owner-" + o.customerId();
+        return new CurrentUser(id, id, "Owner of " + o.customerName(), null, roles, RoleGrants.permissionsFor(roles), Set.of(), o.customerId(),
+                "finance-web", "1", false);
     }
 
     private static <T> T as(CurrentUser user, Supplier<T> work) {

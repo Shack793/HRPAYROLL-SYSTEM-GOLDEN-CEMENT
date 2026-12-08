@@ -1,115 +1,266 @@
 "use client";
 
-import { Badge, Button, Card, Dialog, EmptyState, Field, Input, NativeSelect, PageHeader, relative, Skeleton } from "@pms/ui";
-import { KeyRound, ShieldCheck, UserPlus, Users } from "lucide-react";
-import * as React from "react";
+import { Button, Card, cn, compactMoney, EmptyState, LiveDot, NativeSelect, PageHeader, Segmented, Skeleton, StatCard, StatGrid, toNumber, number } from "@pms/ui";
+import { Check, ClipboardList, Eye, EyeOff, LayoutGrid, LayoutList, LogOut, PauseCircle, PlayCircle, RefreshCw, SearchX, ShieldCheck, Store, UserPlus, X } from "lucide-react";
 import Link from "next/link";
-import { api, useAction, useApi } from "@/lib/api";
+import { parseAsString, useQueryState } from "nuqs";
+import * as React from "react";
+import { createPortal } from "react-dom";
+import { SearchBox } from "@/components/toolbar";
+import { ApprovalsPanel } from "@/components/portal/retailers/approvals";
+import { TeamActionsProvider, useTeamActions } from "@/components/portal/team/actions";
+import { Avatar, Chips, MemberCard, MemberRow, PersonMenu, Presence } from "@/components/portal/team/members";
+import { changeable, isRetailer, OWNER_ONLY, RETAILER_CAN, SHOW, SORTS, trimNumber, type Person, type SortKey, type Team } from "@/components/portal/team/model";
+import { MemberSheet } from "@/components/portal/team/sheet";
+import { useApi } from "@/lib/api";
 
-type Person = { user_id: string; name: string; email: string; access: Access; active: boolean; created_at: string };
-type Access = "OWNER" | "BUYER" | "ACCOUNTS" | "VIEWER";
-type Team = { access: Access | "NONE"; me: string; people: Person[] };
+const QUICK_FILTERS = ["ordered", "limited"] as const;
 
-const ACCESS: Record<Access, { label: string; what: string }> = {
-  OWNER: { label: "Owner", what: "Everything, including adding and removing people" },
-  BUYER: { label: "Buyer", what: "Places and changes orders, adds trucks, reports problems" },
-  ACCOUNTS: { label: "Accounts", what: "Sees invoices and statements, tells us about payments" },
-  VIEWER: { label: "Viewer", what: "Sees orders and deliveries; changes nothing" },
-};
-
-/** The account owner adds people from their business, each with what they may do in the portal. */
-export default function PortalTeam() {
-  const team = useApi<Team>("/api/v1/portal/team");
-  const [invite, setInvite] = React.useState(false);
-  const [created, setCreated] = React.useState<{ email: string; invitationSent: boolean; temporaryPassword: string | null } | null>(null);
-  const owner = team.data?.access === "OWNER";
-  const change = useAction((a: { id: string; access: Access }) => api(`/api/v1/portal/team/${a.id}/access`, { method: "PUT", body: { access: a.access } }),
-    { success: "Access changed", invalidate: ["/api/v1/portal/team"] });
-  const toggle = useAction((a: { id: string; active: boolean }) => api(`/api/v1/portal/team/${a.id}/${a.active ? "restore" : "remove"}`, { body: {} }),
-    { success: (_o, a) => a.active ? "Access restored" : "Removed: they can no longer sign in", invalidate: ["/api/v1/portal/team"] });
-
+/**
+ * The account owner's retailers: the shops and builders who order cement through this account. Orders waiting for
+ * the owner's approval come first (retailer orders stay with the distributor); then
+ * each retailer with their monthly limit, this month and their sign-in. Owners add retailers, change their limits, set passwords, suspend, resume, sign out and delete them,
+ * and set the prices of their stock.
+ */
+export default function PortalRetailers() {
+  const team = useApi<Team>("/api/v1/portal/team", undefined, { refetchInterval: 30_000 });
   return (
-    <>
-      <PageHeader title="Your team" description="Give your people the access they need. Buyer members can place orders for this distributor account."
-        actions={owner ? <Button variant="primary" onClick={() => setInvite(true)}><UserPlus />Add someone</Button> : null} />
-      <div className="mb-4 flex justify-end"><Button asChild><Link href="/portal/team/dashboard">Open team dashboard →</Link></Button></div>
-      <Link href="/portal/team/orders" className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-accent/20 bg-accent-soft p-5 transition hover:border-accent"><div><p className="text-xs font-semibold uppercase tracking-widest text-accent">Shared ordering workspace</p><h2 className="mt-1 text-lg font-semibold text-ink">Team Orders</h2><p className="mt-1 text-sm text-muted">See who placed each order, track progress and manage the next step together.</p></div><span className="text-sm font-semibold text-accent">View team orders →</span></Link>
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <Card className="overflow-hidden">
-          {!team.data ? <Skeleton className="m-5 h-40" /> : !team.data.people.length ? (
-            <EmptyState icon={<Users />} title="Just you so far"
-              action={owner ? <Button variant="primary" onClick={() => setInvite(true)}><UserPlus />Add someone</Button> : undefined} />
-          ) : (
-            <ul className="divide-y divide-border">
-              {team.data.people.map((p) => (
-                <li key={p.user_id} className="flex flex-wrap items-center gap-4 px-5 py-4">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent-soft text-[13px] font-semibold text-accent-ink">
-                    {p.name.split(/\s+/).map((x) => x[0]).slice(0, 2).join("").toUpperCase()}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="font-medium text-fg">{p.name}{p.user_id === team.data!.me ? <span className="text-faint"> (you)</span> : null}</p>
-                    <p className="truncate text-[12.5px] text-muted">{p.email} · added {relative(p.created_at)}</p>
-                  </div>
-                  {!p.active ? <Badge tone="neutral">Removed</Badge> : null}
-                  {owner && p.user_id !== team.data!.me ? (
-                    <div className="flex items-center gap-2">
-                      <NativeSelect aria-label={`Access for ${p.name}`} className="h-8 w-36 text-[13px]" value={p.access} disabled={!p.active}
-                        onChange={(e) => change.mutate({ id: p.user_id, access: e.target.value as Access })}>
-                        {(Object.keys(ACCESS) as Access[]).map((a) => <option key={a} value={a}>{ACCESS[a].label}</option>)}
-                      </NativeSelect>
-                      <Button size="sm" variant="ghost" className={p.active ? "text-bad hover:text-bad" : ""} onClick={() => toggle.mutate({ id: p.user_id, active: !p.active })}>
-                        {p.active ? "Remove" : "Restore"}
-                      </Button>
-                    </div>
-                  ) : <Badge tone="accent" dot={false}>{ACCESS[p.access].label}</Badge>}
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-        <Card className="p-5">
-          <p className="mb-3 flex items-center gap-2 text-[13px] font-semibold text-ink"><ShieldCheck className="size-4 text-accent" />Who can do what</p>
-          <dl className="grid gap-3">
-            {(Object.keys(ACCESS) as Access[]).map((a) => (
-              <div key={a}><dt className="text-[13px] font-medium text-fg">{ACCESS[a].label}</dt><dd className="text-[12.5px] text-muted">{ACCESS[a].what}</dd></div>
-            ))}
-          </dl>
-        </Card>
-      </div>
-      <InviteDialog open={invite} onClose={() => setInvite(false)} onDone={(r) => { setInvite(false); setCreated(r); }} />
-      <Dialog open={!!created} onOpenChange={(o) => !o && setCreated(null)} title="Added" footer={<Button variant="primary" onClick={() => setCreated(null)}>Done</Button>}>
-        {created?.invitationSent ? (
-          <p className="text-[13.5px] text-fg">We've emailed <span className="font-medium">{created.email}</span> a link to choose a password. The link works for 3 days.</p>
-        ) : (
-          <div className="grid gap-3 text-[13.5px]">
-            <p>The invitation email could not be sent. Give <span className="font-medium">{created?.email}</span> this temporary password; they choose their own when they first sign in.</p>
-            <p className="flex items-center gap-2 rounded-lg bg-surface-3 px-3 py-2 font-mono text-[15px]"><KeyRound className="size-4 text-faint" />{created?.temporaryPassword}</p>
-          </div>
-        )}
-        <p className="mt-4 text-sm text-muted">After signing in, team members land on their dashboard with the actions allowed by their access.</p><Link className="mt-2 inline-block text-sm font-medium text-accent" href="/portal/team/dashboard">Open team dashboard →</Link>
-      </Dialog>
-    </>
+    <TeamActionsProvider team={team.data}>
+      <RetailersPage team={team.data} loading={team.isLoading} error={team.error?.message} refresh={() => void team.refetch()} refreshing={team.isFetching} />
+    </TeamActionsProvider>
   );
 }
 
-function InviteDialog({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone: (r: { email: string; invitationSent: boolean; temporaryPassword: string | null }) => void }) {
-  const [f, setF] = React.useState({ firstName: "", lastName: "", email: "", access: "BUYER" as Access });
-  React.useEffect(() => { if (open) setF({ firstName: "", lastName: "", email: "", access: "BUYER" }); }, [open]);
-  const save = useAction(() => api<{ email: string; invitationSent: boolean; temporaryPassword: string | null }>("/api/v1/portal/team", { body: f }),
-    { invalidate: ["/api/v1/portal/team"], onSuccess: onDone });
+function RetailersPage({ team, loading, error, refresh, refreshing }: { team?: Team; loading: boolean; error?: string; refresh: () => void; refreshing: boolean }) {
+  const { ask, busy } = useTeamActions();
+  const [q, setQ] = useQueryState("q", parseAsString.withDefault(""));
+  const [rawShow, setShow] = useQueryState("show", parseAsString.withDefault(""));
+  const [rawSort, setSort] = useQueryState("sort", parseAsString.withDefault("name"));
+  const [view, setView] = useQueryState("view", parseAsString.withDefault("cards"));
+  const [openId, setOpenId] = useQueryState("person", parseAsString);
+  const [add, setAdd] = useQueryState("add", parseAsString);
+  const [picked, setPicked] = React.useState<Set<string>>(new Set());
+  // The bulk bar is drawn on the body: the portal's entrance animation leaves a transform that would pin it to the page.
+  const [mounted, setMounted] = React.useState(false);
+  React.useEffect(() => setMounted(true), []);
+
+  const owner = team?.access === "OWNER";
+  const people = React.useMemo(() => team?.people ?? [], [team]);
+  const retailers = React.useMemo(() => people.filter(isRetailer), [people]);
+  const owners = people.filter((p) => !isRetailer(p));
+  const seats = team?.seats ?? { used: people.length, limit: 20 };
+  const show = SHOW[rawShow] ? rawShow : "";
+  const sort: SortKey = rawSort in SORTS ? (rawSort as SortKey) : "name";
+
+  // ?add=1 (from the home page) opens "Add a retailer" once; ?show=approvals scrolls to what's waiting.
+  React.useEffect(() => {
+    if (add && owner) { ask("invite"); void setAdd(null); }
+  }, [add, owner]); // eslint-disable-line react-hooks/exhaustive-deps
+  const scrolled = React.useRef(false);
+  React.useEffect(() => {
+    if (rawShow !== "approvals" || !team || scrolled.current) return;
+    scrolled.current = true;
+    requestAnimationFrame(() => document.getElementById("approvals")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }, [rawShow, team]);
+
+  const rows = React.useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    return retailers
+      .filter((p) => !needle || p.name.toLowerCase().includes(needle) || p.email.toLowerCase().includes(needle))
+      .filter((p) => !show || SHOW[show].test(p))
+      .sort(SORTS[sort].cmp);
+  }, [retailers, q, show, sort]);
+
+  // Only people still listed stay picked.
+  React.useEffect(() => {
+    setPicked((s) => {
+      const keep = new Set([...s].filter((id) => retailers.some((p) => p.user_id === id && changeable(team, p))));
+      return keep.size === s.size ? s : keep;
+    });
+  }, [retailers, team]);
+
+  const count = (k: string) => retailers.filter(SHOW[k].test).length;
+  const pick = (k: string) => setShow(show === k ? null : k);
+  const active = retailers.filter((p) => p.active).length;
+  const monthTonnes = retailers.reduce((n, p) => n + toNumber(p.tonnes_month), 0);
+  const monthOrders = retailers.reduce((n, p) => n + p.orders_month, 0);
+  const monthValue = retailers.reduce((n, p) => n + toNumber(p.value_month), 0);
+  const pending = team?.pending ?? 0;
+  const online = count("online");
+  const selectable = rows.filter((p) => changeable(team, p));
+  const chosen = retailers.filter((p) => picked.has(p.user_id));
+  const toggle = (id: string, on: boolean) => setPicked((s) => { const n = new Set(s); if (on) n.add(id); else n.delete(id); return n; });
+  const filtered = !!(q || show);
+  const clearAll = () => { setQ(null); setShow(null); };
+  const toApprovals = () => { void setShow("approvals"); document.getElementById("approvals")?.scrollIntoView({ behavior: "smooth", block: "start" }); };
+
+  if (error) return <EmptyState icon={<Store />} title="Your retailers couldn't be loaded" description={error} action={<Button onClick={refresh}><RefreshCw />Try again</Button>} />;
+
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()} title="Add someone from your business" description="They get an email to set a password and sign in."
-      footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" disabled={!f.firstName.trim() || !f.lastName.trim() || !f.email.includes("@")} loading={save.isPending} onClick={() => save.mutate(undefined)}><UserPlus />Add</Button></>}>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="First name"><Input autoFocus value={f.firstName} onChange={(e) => setF({ ...f, firstName: e.target.value })} /></Field>
-        <Field label="Last name"><Input value={f.lastName} onChange={(e) => setF({ ...f, lastName: e.target.value })} /></Field>
-        <Field label="Email" className="sm:col-span-2"><Input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
-        <Field label="What they may do" className="sm:col-span-2" hint={ACCESS[f.access].what}>
-          <NativeSelect value={f.access} onChange={(e) => setF({ ...f, access: e.target.value as Access })}>
-            {(Object.keys(ACCESS) as Access[]).map((a) => <option key={a} value={a}>{ACCESS[a].label}</option>)}
+    <div className={cn("min-w-0", chosen.length && "pb-44 md:pb-24")}>
+      <PageHeader eyebrow="Your business" title="Your retailers"
+        actions={
+          <>
+            <Button asChild><Link href="/portal/retailer-orders"><ClipboardList />Retailer orders</Link></Button>
+            {owner ? <Button variant="primary" onClick={() => ask("invite")} disabled={!team}><UserPlus />Add a retailer</Button> : null}
+          </>
+        } />
+
+      <StatGrid cols={5} className="mb-5 grid-cols-2 gap-3 sm:gap-4">
+        <StatCard label="Waiting for your approval" value={team ? pending : null} tone={pending ? "warn" : undefined} onClick={toApprovals} active={rawShow === "approvals"}
+          sub={pending ? "Approve and hand over from your stock" : "Nothing waiting"} />
+        <StatCard label="Retailers" value={team ? active : null} onClick={() => { setShow(null); }}
+          meter={team ? Math.round((seats.used / seats.limit) * 100) : null}
+          sub={team ? `${retailers.length - active ? `${retailers.length - active} suspended · ` : ""}${Math.max(0, seats.limit - seats.used)} places free` : undefined} />
+        <StatCard label="Ordered this month" value={team ? monthTonnes : null} suffix=" t" decimals={monthTonnes % 1 ? 1 : 0}
+          onClick={() => { pick("ordered"); void setSort("month"); }} active={show === "ordered"}
+          sub={monthOrders ? `${number(monthOrders)} order${monthOrders === 1 ? "" : "s"} · ${compactMoney(monthValue)}` : "No retailer orders yet this month"} />
+        <StatCard label="Waiting to sign in" value={team ? count("invited") : null} tone={count("invited") ? "warn" : undefined} onClick={() => pick("invited")} active={show === "invited"}
+          sub={count("invited") ? "Share their password to get them started" : "Everyone has signed in"} />
+        <StatCard label="Suspended" value={team ? count("suspended") : null} onClick={() => pick("suspended")} active={show === "suspended"} className="col-span-2 lg:col-span-1"
+          sub={count("suspended") ? "Can't sign in until resumed" : "Nobody is suspended"} />
+      </StatGrid>
+
+      {team && (pending > 0 || rawShow === "approvals") ? <div className="mb-6"><ApprovalsPanel id="approvals" /></div> : null}
+
+      {show ? (
+        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-accent-soft px-3 py-1.5 text-[12.5px] text-accent-ink">
+          <span className="min-w-0 flex-1">{rows.length} retailer{rows.length === 1 ? "" : "s"} {SHOW[show].label}</span>
+          <button type="button" onClick={() => setShow(null)} className="font-semibold hover:underline">Show all</button>
+        </div>
+      ) : null}
+
+      <div className="mb-4 flex flex-wrap items-center gap-2.5">
+        <SearchBox value={q} onChange={(v) => setQ(v || null)} placeholder="Name or email" />
+        <div className="-mx-1 max-w-full overflow-x-auto px-1 scrollbar-thin">
+          <Segmented value={(QUICK_FILTERS as readonly string[]).includes(show) ? show : "ALL"} onChange={(v) => setShow(v === "ALL" ? null : v)}
+            options={[
+              { value: "ALL", label: <span className="whitespace-nowrap">All</span>, count: retailers.length },
+              { value: "ordered", label: <span className="whitespace-nowrap">Ordered this month</span>, count: count("ordered") },
+              { value: "limited", label: <span className="whitespace-nowrap">With a limit</span>, count: count("limited") },
+            ]} />
+        </div>
+        {online ? (
+          <button type="button" onClick={() => pick("online")} aria-pressed={show === "online"}
+            className={cn("inline-flex h-8 items-center gap-2 rounded-full border px-3 text-[12.5px] font-medium transition-colors",
+              show === "online" ? "border-good bg-good-soft text-good" : "border-border text-muted hover:border-border-strong hover:text-fg")}>
+            <LiveDot />{online} online now
+          </button>
+        ) : null}
+        <div className="ml-auto flex items-center gap-2">
+          {owner && selectable.length ? (
+            <label className="hidden items-center gap-2 text-[12.5px] text-muted sm:flex">
+              <input type="checkbox" className="size-4 accent-[var(--accent)]" aria-label="Select every retailer shown"
+                checked={selectable.length > 0 && selectable.every((p) => picked.has(p.user_id))}
+                onChange={(e) => setPicked(e.target.checked ? new Set(selectable.map((p) => p.user_id)) : new Set())} />
+              Select all
+            </label>
+          ) : null}
+          <NativeSelect aria-label="Sort" value={sort} onChange={(e) => setSort(e.target.value === "name" ? null : e.target.value)} className="h-8 w-40 text-[13px]">
+            {(Object.keys(SORTS) as SortKey[]).map((k) => <option key={k} value={k}>{SORTS[k].label}</option>)}
           </NativeSelect>
-        </Field>
+          <Segmented value={view === "list" ? "list" : "cards"} onChange={(v) => setView(v === "cards" ? null : v)}
+            options={[{ value: "cards", label: <LayoutGrid className="size-4" aria-label="Cards" /> }, { value: "list", label: <LayoutList className="size-4" aria-label="List" /> }]} />
+        </div>
       </div>
-    </Dialog>
+
+      {loading || !team ? (
+        <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-60 rounded-2xl" />)}</div>
+      ) : !retailers.length ? (
+        <Card className="p-2">
+          <EmptyState icon={<Store />} title="No retailers yet"
+            description="Shops and builders get their own sign-in. Their orders come to you first."
+            action={owner ? <Button variant="primary" onClick={() => ask("invite")}><UserPlus />Add your first retailer</Button> : undefined} />
+        </Card>
+      ) : !rows.length ? (
+        <Card className="p-2">
+          <EmptyState icon={<SearchX />} title="No retailer matches" description="Try another name, or clear the filters."
+            action={<Button onClick={clearAll}><X />Clear filters</Button>} />
+        </Card>
+      ) : view === "list" ? (
+        <Card className="overflow-hidden">
+          <ul className="divide-y divide-border">
+            {rows.map((p) => (
+              <MemberRow key={p.user_id} team={team} p={p} selected={picked.has(p.user_id)}
+                onSelect={changeable(team, p) ? (on) => toggle(p.user_id, on) : undefined} onOpen={owner ? () => setOpenId(p.user_id) : undefined} />
+            ))}
+          </ul>
+        </Card>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
+          {rows.map((p) => (
+            <MemberCard key={p.user_id} team={team} p={p} selected={picked.has(p.user_id)} onWaiting={toApprovals}
+              onSelect={changeable(team, p) ? (on) => toggle(p.user_id, on) : undefined} onOpen={owner ? () => setOpenId(p.user_id) : undefined} />
+          ))}
+          {owner && !filtered && seats.used < seats.limit ? (
+            <button type="button" onClick={() => ask("invite")}
+              className="flex min-h-60 flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border text-muted transition-colors hover:border-accent hover:bg-accent-soft/40 hover:text-accent-ink">
+              <span className="grid size-11 place-items-center rounded-full bg-surface-2"><UserPlus className="size-5" /></span>
+              <span className="text-[13.5px] font-semibold">Add a retailer</span>
+              <span className="text-[12px]">{seats.limit - seats.used} places left</span>
+            </button>
+          ) : null}
+        </div>
+      )}
+
+      {team ? <HowItWorks team={team} owners={owners} onOpen={(id) => setOpenId(id)} /> : null}
+
+      {team ? <MemberSheet team={team} id={openId} onClose={() => setOpenId(null)} /> : null}
+
+      {chosen.length && mounted ? createPortal(
+        <div role="toolbar" aria-label="Change the retailers you picked"
+          className="fixed inset-x-3 bottom-[calc(80px+env(safe-area-inset-bottom))] z-40 md:bottom-4 mx-auto flex max-w-3xl flex-wrap items-center gap-2 rounded-2xl border border-border bg-surface/95 px-3 py-2.5 shadow-pop backdrop-blur animate-in fade-in-0 slide-in-from-bottom-3">
+          <span className="px-1 text-[13px] font-semibold text-ink">{chosen.length} picked</span>
+          <div className="ml-auto flex flex-wrap items-center gap-1.5">
+            {chosen.some((p) => p.active) ? <Button size="sm" disabled={busy} onClick={() => ask("suspend", chosen.filter((p) => p.active))}><PauseCircle />Suspend</Button> : null}
+            {chosen.some((p) => !p.active) ? <Button size="sm" disabled={busy} onClick={() => ask("resume", chosen.filter((p) => !p.active))}><PlayCircle />Resume</Button> : null}
+            {chosen.some((p) => p.active) ? <Button size="sm" disabled={busy} aria-label="Sign out everywhere" onClick={() => ask("signout", chosen.filter((p) => p.active))}><LogOut /><span className="hidden sm:inline">Sign out</span></Button> : null}
+            <Button size="icon-sm" variant="ghost" aria-label="Clear selection" onClick={() => setPicked(new Set())}><X /></Button>
+          </div>
+        </div>, document.body,
+      ) : null}
+
+      {refreshing && team ? <span className="sr-only" aria-live="polite">Updating</span> : null}
+    </div>
+  );
+}
+
+/** What retailers can and can't see, the prices switch, and who owns the account. */
+function HowItWorks({ team, owners, onOpen }: { team: Team; owners: Person[]; onOpen: (id: string) => void }) {
+  return (
+    <div className="mt-6 grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+      <Card className="p-5">
+        <p className="mb-4 flex items-center gap-2 text-[14px] font-semibold text-ink"><ShieldCheck className="size-4 text-accent" />What retailers can do</p>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <ul className="grid content-start gap-2 text-[13px] text-fg">
+            {RETAILER_CAN.map((t) => <li key={t} className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-good" />{t}</li>)}
+          </ul>
+          <div>
+            <p className="mb-2 text-[12px] font-semibold uppercase tracking-[0.08em] text-muted">Stays with you</p>
+            <ul className="grid gap-2 text-[13px] text-muted">
+              {OWNER_ONLY.map((t) => <li key={t} className="flex gap-2"><EyeOff className="mt-0.5 size-4 shrink-0 text-faint" />{t}</li>)}
+            </ul>
+          </div>
+        </div>
+        <p className="mt-5 border-t border-border pt-4 text-[13px] text-muted">Retailers see the prices you set in <Link href="/portal/stock" className="text-accent-ink underline">Stock</Link>.</p>
+      </Card>
+      <Card className="p-5">
+        <p className="mb-1 text-[14px] font-semibold text-ink">Who runs this account</p>
+        <p className="mb-3 text-[12.5px] text-muted">Owners see everything. Golden Cement's sales team adds owners.</p>
+        <ul className="grid gap-2">
+          {owners.map((p) => (
+            <li key={p.user_id} className="flex items-center gap-3 rounded-xl border border-border p-2.5">
+              <Avatar p={p} />
+              <div className="min-w-0 flex-1">
+                <button type="button" onClick={() => onOpen(p.user_id)} className="block max-w-full truncate text-left text-[13.5px] font-semibold text-ink hover:text-accent">{p.name}</button>
+                <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[12px]"><Chips team={team} p={p} />{!p.primary_owner && p.user_id !== team.me ? <Presence p={p} /> : null}</div>
+              </div>
+              <PersonMenu team={team} p={p} onOpen={() => onOpen(p.user_id)} />
+            </li>
+          ))}
+        </ul>
+        <p className="mt-3 text-[12px] text-faint">{trimNumber(team.seats.used)} of {team.seats.limit} places used, owners included.</p>
+      </Card>
+    </div>
   );
 }

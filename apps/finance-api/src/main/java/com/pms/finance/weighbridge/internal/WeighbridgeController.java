@@ -40,8 +40,10 @@ class WeighbridgeController {
     private final Tickets tickets;
     private final Register register;
     private final GatewayMonitor monitor;
+    private final Bridges bridges;
 
-    WeighbridgeController(Tickets tickets, Register register, GatewayMonitor monitor, Waybills waybills) {
+    WeighbridgeController(Tickets tickets, Register register, GatewayMonitor monitor, Waybills waybills, Bridges bridges) {
+        this.bridges = bridges;
         this.waybills = waybills;
         this.tickets = tickets;
         this.register = register;
@@ -52,6 +54,12 @@ class WeighbridgeController {
     @GetMapping("/connection")
     Map<String, Object> connection() {
         return monitor.status();
+    }
+
+    @Operation(summary = "The entry and exit weighbridges: trucks each is waiting for, and what each weighed in the last 12 hours")
+    @GetMapping("/bridges")
+    Map<String, Object> bridges() {
+        return bridges.board();
     }
 
     @Operation(summary = "Live figures: today against the same time yesterday, hour by hour, and what is waiting")

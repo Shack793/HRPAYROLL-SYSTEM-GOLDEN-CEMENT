@@ -16,8 +16,14 @@ public interface PayablesApi {
     /** The Payments module paid a payment-run item. */
     void confirmPayout(UUID runItemId, String payoutRef, OffsetDateTime paidAt);
 
+    /** {@code ticketNo}: the weighbridge ticket it was weighed on, when it came through the weighbridge. */
     record GoodsReceived(String grnNo, String poRef, String supplierRef, LocalDate receivedOn, String currency,
-                         String inventory, List<ReceivedLine> lines) {
+                         String inventory, List<ReceivedLine> lines, String ticketNo) {
+
+        public GoodsReceived(String grnNo, String poRef, String supplierRef, LocalDate receivedOn, String currency,
+                             String inventory, List<ReceivedLine> lines) {
+            this(grnNo, poRef, supplierRef, receivedOn, currency, inventory, lines, null);
+        }
 
         public record ReceivedLine(String sku, String description, BigDecimal quantity, String uom, BigDecimal unitCost) {
         }

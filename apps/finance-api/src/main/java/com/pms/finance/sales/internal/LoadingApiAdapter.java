@@ -50,7 +50,7 @@ class LoadingApiAdapter implements LoadingApi {
         if (ref == null || ref.isBlank()) {
             return Optional.empty();
         }
-        return jdbc.sql(SELECT + " WHERE l.slip_no = :r OR l.token = :r").param("r", ref.strip()).query(Slip.class).optional();
+        return jdbc.sql(SELECT + " WHERE l.slip_no = :r OR l.token = :r").param("r", LoadingApi.reference(ref)).query(Slip.class).optional();
     }
 
     @Override
@@ -100,11 +100,34 @@ class LoadingApiAdapter implements LoadingApi {
     public GateCheck gate(String ref) {
         LoadingService.GateCheck g = loading.gate(ref);
         Slip slip = slip(g.slip().id()).orElseThrow();
-        List<String> problems = new java.util.ArrayList<>(g.problems());
+        // The plant has no business with the money: the payment's figures stay with sales and finance, and the reason is said plainly.
+        List<String> problems = new java.util.ArrayList<>(g.problems().stream()
+                .map(p -> p.equals(g.payment().message()) ? notCleared(g.payment().status()) : p).toList());
+        if (!g.payment().cleared() && !problems.contains(notCleared(g.payment().status()))) {
+            problems.add(notCleared(g.payment().status()));
+        }
         if (slip.vehicleReg() == null && "ISSUED".equals(slip.status())) {
             problems.add("No truck is named on this slip yet.");
         }
-        return new GateCheck(slip, problems.isEmpty(), problems, g.payment());
+        return new GateCheck(slip, problems.isEmpty(), problems, g.payment().cleared());
+    }
+
+    /** Why sales hasn't cleared a load, without its figures. */
+    static String notCleared(String status) {
+        return "ON_HOLD".equals(status) ? "Sales hasn't cleared this load: the customer's account is on hold. Send the driver to the sales office."
+                : "Sales hasn't cleared this load: the payment isn't confirmed yet. Send the driver to the sales office.";
+    }
+
+    /** A load refused for its payment reaches the plant without the payment's figures. */
+    private static <T> T plainly(java.util.function.Supplier<T> call) {
+        try {
+            return call.get();
+        } catch (BusinessRuleException e) {
+            if ("PAYMENT_NOT_CLEARED".equals(e.code())) {
+                throw new BusinessRuleException("PAYMENT_NOT_CLEARED", notCleared(e.getMessage() != null && e.getMessage().contains("on hold") ? "ON_HOLD" : "NOT_PAID"));
+            }
+            throw e;
+        }
     }
 
     @Override
@@ -121,7 +144,7 @@ class LoadingApiAdapter implements LoadingApi {
 
     @Override
     public Slip weighedIn(String ref, String vehicleReg, BigDecimal tareKg, String ticketNo, OffsetDateTime at) {
-        Sales.SlipView s = loading.weighedIn(ref, new LoadingService.WeighIn(vehicleReg, tareKg, ticketNo, at));
+        Sales.SlipView s = plainly(() -> loading.weighedIn(ref, new LoadingService.WeighIn(vehicleReg, tareKg, ticketNo, at)));
         return slip(s.id()).orElseThrow();
     }
 
@@ -133,7 +156,7 @@ class LoadingApiAdapter implements LoadingApi {
 
     @Override
     public WeighOut weighedOut(String ref, BigDecimal grossKg, BigDecimal tareKg, String ticketNo, OffsetDateTime at) {
-        LoadingService.WeighOutResult r = loading.weighedOut(ref, new LoadingService.WeighOut(grossKg, tareKg, ticketNo, at));
+        LoadingService.WeighOutResult r = plainly(() -> loading.weighedOut(ref, new LoadingService.WeighOut(grossKg, tareKg, ticketNo, at)));
         return new WeighOut(slip(r.slip().id()).orElseThrow(), r.held(), r.holdReason(), r.invoiceNo());
     }
 

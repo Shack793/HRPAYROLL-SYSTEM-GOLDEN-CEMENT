@@ -79,7 +79,9 @@ public class ReceivablesDocuments implements DocumentsApi.StatusSource, com.pms.
         model.put("customer", c);
         model.put("currency", properties.baseCurrency());
         model.put("allocations", jdbc.sql("""
-                SELECT i.invoice_no, i.invoice_date, a.amount FROM receivables.allocations a
+                SELECT i.invoice_no, i.invoice_date, i.order_ref, a.amount,
+                       (SELECT sum(l.tonnes) FROM billing.invoice_lines l WHERE l.invoice_id = i.id) AS tonnes
+                FROM receivables.allocations a
                 JOIN billing.invoices i ON i.id = a.invoice_id WHERE a.receipt_id = :id ORDER BY i.invoice_date
                 """).param("id", receiptId).query().listOfRows());
         model.put("unapplied", r.settledAmount().subtract(r.applied()));

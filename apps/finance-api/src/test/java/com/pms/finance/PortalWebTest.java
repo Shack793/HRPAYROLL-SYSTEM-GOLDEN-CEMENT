@@ -52,6 +52,19 @@ class PortalWebTest {
     }
 
     @Test
+    void aCustomerSeesTwelveMonthsAndTheirAgeing() throws Exception {
+        CustomerView c = newCustomer();
+        mvc.perform(get("/api/v1/portal/overview").with(customerUser(c)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.monthly.length()").value(12))
+                .andExpect(jsonPath("$.monthly[0].billed").exists())
+                .andExpect(jsonPath("$.monthly[0].paid").exists())
+                .andExpect(jsonPath("$.ageing.current").exists())
+                .andExpect(jsonPath("$.ageing.oldest_days").value(0))
+                .andExpect(jsonPath("$.timeline.length()").value(0));
+    }
+
+    @Test
     void anotherCustomersDocumentIsNotFound() throws Exception {
         CustomerView c = newCustomer();
         mvc.perform(get("/api/v1/portal/documents/" + Ids.newId()).with(customerUser(c)))
@@ -80,7 +93,8 @@ class PortalWebTest {
     private static RequestPostProcessor customerUser(CustomerView c) {
         return jwt().jwt(j -> j.subject("portal-" + c.code()).claim("preferred_username", "portal-" + c.code())
                         .claim("customer_id", c.id().toString()).claim("realm_access", Map.of("roles", List.of(Roles.CUSTOMER))))
-                .authorities(new SimpleGrantedAuthority("PERM_PORTAL_SELF"), new SimpleGrantedAuthority("ROLE_customer"));
+                .authorities(new SimpleGrantedAuthority("PERM_PORTAL_SELF"), new SimpleGrantedAuthority("PERM_PORTAL_ACCOUNT"),
+                        new SimpleGrantedAuthority("ROLE_customer"));
     }
 
     private static CurrentUser officer() {

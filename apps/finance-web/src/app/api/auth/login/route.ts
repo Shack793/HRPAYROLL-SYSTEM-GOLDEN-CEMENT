@@ -4,7 +4,6 @@ import { ACCOUNT_ACTIONS, type AccountAction, oidc, redirectUri, sealTransaction
 import { clientIp } from "@/server/client-ip";
 import { env } from "@/server/env";
 import { rateLimit, tooMany } from "@/server/rate-limit";
-import { FINANCE_BASE_PATH } from "@/lib/paths";
 
 /**
  * Starts sign-in: Authorization Code with PKCE. The verifier, state and nonce travel in an encrypted cookie.
@@ -51,13 +50,13 @@ export async function GET(request: NextRequest) {
   });
   const res = NextResponse.redirect(url);
   res.cookies.set("pms_auth", await sealTransaction({ verifier, state, nonce, returnTo, action }), {
-    httpOnly: true, secure: env.secureCookies, sameSite: "lax", path: `${FINANCE_BASE_PATH}/api/auth`, maxAge: 600,
+    httpOnly: true, secure: env.secureCookies, sameSite: "lax", path: "/api/auth", maxAge: 600,
   });
   return res;
 }
 
 function safeReturn(v: string | null): string {
-  if (!v || !v.startsWith("/") || v.startsWith("//")) return "/";
-  if (v === FINANCE_BASE_PATH) return "/";
-  return v.startsWith(`${FINANCE_BASE_PATH}/`) ? v.slice(FINANCE_BASE_PATH.length) : v;
+  // Only this site's own pages; "/" is the welcome page, which sends a signed-in person on to their own work.
+  if (!v || !v.startsWith("/") || v.startsWith("//") || v.startsWith("/\\")) return "/";
+  return v;
 }

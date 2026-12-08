@@ -10,8 +10,8 @@ export const dynamic = "force-dynamic";
 
 type Verified = { valid: boolean; docType: string; docNo: string; docDate: string; partyName: string; amount: string | null; currency: string; status: string; issuedBy: string; sha256: string };
 
-const TYPE: Record<string, string> = { INVOICE: "Tax invoice", RECEIPT: "Official receipt", CREDIT_NOTE: "Credit note", STATEMENT: "Statement of account", DEBIT_NOTE: "Debit note", PROFORMA: "Pro-forma invoice" };
-const STATUS: Record<string, string> = { ISSUED: "Issued, not yet paid", PART_PAID: "Part paid", PAID: "Paid in full", VOID: "Cancelled (void)", CREDITED: "Credited", POSTED: "Valid", REVERSED: "Reversed: no longer valid", APPROVED: "Valid", ON_RECORD: "On record" };
+const TYPE: Record<string, string> = { LOADING_SLIP: "Loading slip", WAYBILL: "Weighbridge waybill", SALES_ORDER: "Sales order", RETAILER_INVOICE: "Retailer sales invoice", RETAILER_RECEIPT: "Distributor payment receipt", RETAILER_CARD: "Official retailer trade card", RETAILER_CREDIT_NOTE: "Retailer credit note", RETAILER_REFUND: "Refund payment record", RETAILER_REVERSAL: "Payment reversal", INVOICE: "Tax invoice", RECEIPT: "Official receipt", CREDIT_NOTE: "Credit note", STATEMENT: "Statement of account", DEBIT_NOTE: "Debit note", PROFORMA: "Pro-forma invoice", REMITTANCE: "Payment advice" };
+const STATUS: Record<string, string> = { CANCELLED: "Cancelled: not valid for loading", HELD: "Held: sales must resolve this before release", LOADED: "Loaded: awaiting weigh-out", WEIGHED_IN: "Weighed in: at the loading bay", DISPATCHED: "Dispatched at weigh-out", REJECTED: "Rejected: do not rely on this document", ACTIVE: "Active retailer", SUSPENDED: "Retailer relationship is inactive", CONFIRMED: "Payment confirmed", SETTLED: "Refund paid", ISSUED: "Issued, not yet paid", PART_PAID: "Part paid", PAID: "Paid in full", VOID: "Cancelled (void)", CREDITED: "Credited", POSTED: "Valid", REVERSED: "Reversed: no longer valid", APPROVED: "Valid", APPLIED: "Valid", UNDONE: "Withdrawn: no longer valid", ON_RECORD: "On record" };
 
 /** What anyone gets on scanning the QR code on an invoice, receipt or credit note: proof it is genuine and its current state. */
 export default async function VerifyPage({ params }: { params: Promise<{ token: string }> }) {
@@ -23,7 +23,8 @@ export default async function VerifyPage({ params }: { params: Promise<{ token: 
     }).catch(() => null);
     if (res?.ok) doc = (await res.json()) as Verified;
   }
-  const bad = doc && ["VOID", "REVERSED"].includes(doc.status);
+  const usedSlip = doc?.docType === "LOADING_SLIP" && doc.status === "DISPATCHED";
+  const bad = doc && (["VOID", "REVERSED", "UNDONE", "SUSPENDED", "CANCELLED", "HELD", "REJECTED"].includes(doc.status) || usedSlip);
   const amount = doc?.amount ? new Intl.NumberFormat("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(doc.amount)) : null;
 
   return (
@@ -37,7 +38,7 @@ export default async function VerifyPage({ params }: { params: Promise<{ token: 
               <div className={`flex items-center gap-3 px-6 py-5 ${bad ? "bg-warn-soft text-warn" : "bg-good-soft text-good"}`}>
                 {bad ? <CircleX className="size-7" /> : <CircleCheck className="size-7" />}
                 <div>
-                  <p className="text-[16px] font-semibold">{bad ? "Genuine, but no longer valid" : "Genuine document"}</p>
+                  <p className="text-[16px] font-semibold">{usedSlip ? "Loading slip already used" : doc.status === "HELD" ? "Held: not cleared for release" : bad ? "Genuine, but no longer valid" : "Genuine document"}</p>
                   <p className="text-[13px] opacity-90">Issued by {doc.issuedBy}</p>
                 </div>
               </div>
@@ -47,6 +48,7 @@ export default async function VerifyPage({ params }: { params: Promise<{ token: 
                 <Row k="Date" v={new Date(`${doc.docDate}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })} />
                 {amount ? <Row k="Amount" v={`${doc.currency === "GHS" ? "GH₵" : doc.currency} ${amount}`} strong /> : null}
                 <Row k="Status now" v={STATUS[doc.status] ?? doc.status} />
+                {doc.docType === "LOADING_SLIP" ? <p className="text-xs text-muted">The gate checks current clearance before admitting a truck. A genuine printed slip alone does not grant entry.</p> : null}
               </dl>
               <div className="border-t border-border bg-surface-2 px-6 py-4">
                 <p className="text-[11.5px] text-muted">Fingerprint of the original PDF (SHA-256). If your copy was altered, its fingerprint will differ.</p>
@@ -61,7 +63,7 @@ export default async function VerifyPage({ params }: { params: Promise<{ token: 
             </div>
           )}
         </div>
-        <p className="mt-5 text-center text-[12px] text-faint"><a href="/finance/privacy" className="hover:text-accent hover:underline">How we use personal data</a></p>
+        <p className="mt-5 text-center text-[12px] text-faint"><a href="/privacy" className="hover:text-accent hover:underline">How we use personal data</a></p>
       </div>
     </main>
   );

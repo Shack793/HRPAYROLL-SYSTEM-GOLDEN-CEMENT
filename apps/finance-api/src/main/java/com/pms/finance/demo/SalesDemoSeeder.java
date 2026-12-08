@@ -480,8 +480,8 @@ public class SalesDemoSeeder {
                     "Tankers to the Spintex plant")));
             approve(o, null);
             override(o, "Motorway pour scheduled; Ready-Mix has paid on time all year");
-            assign(EFUA, o, "Accra Ready-Mix Concrete");
-            // Confirmed with its tankers named: Efua sends it for loading in the morning.
+            assign(portal("seed-portal-" + readyMix, "Accra Ready-Mix Concrete", readyMix), o, "Accra Ready-Mix Concrete");
+            // Confirmed with the tankers Ready-Mix named on the portal: Efua sends it for loading in the morning.
             backdate(o.id(), 6 * 60);
         });
         // Coastal Roads: three of their trucks to Winneba today; one gone, one held at the weighbridge, one being loaded.
@@ -491,7 +491,7 @@ public class SalesDemoSeeder {
                     "Our trucks to the Winneba site: it's needed before the concrete pour on Friday")));
             approve(o, 3);
             override(o, "Government road contract: the ministry payment is in the pipeline");
-            assign(EFUA, o, "Coastal Roads Contractors");
+            assign(portal("seed-portal-" + coastal, "Coastal Roads Contractors", coastal), o, "Coastal Roads Contractors");
             sendForLoading(o, "Coastal Roads Contractors", null);
             List<Sales.SlipView> slips = loading.forOrder(o.id());
             Sales.SlipView a = slips.get(0);
@@ -635,7 +635,6 @@ public class SalesDemoSeeder {
         as(OFFICER_OF.getOrDefault(customer, EFUA), () -> orders.sendForLoading(o.id(), note));
     }
 
-    /** Puts the distributor's own trucks on the order's slips. */
     /* ================================================================ the gate and the weighbridge */
 
     /** The truck named on the slip comes in at the gate. */
@@ -667,6 +666,7 @@ public class SalesDemoSeeder {
                 .map(p -> gate.exit(p.id(), document)).orElse(null));
     }
 
+    /** The distributor names their own trucks on the order's slips, on the portal. */
     private void assign(CurrentUser who, Sales.OrderView o, String customer) {
         List<String[]> trucks = TRUCKS.getOrDefault(customer, List.of());
         List<Sales.SlipView> slips = loading.forOrder(o.id());

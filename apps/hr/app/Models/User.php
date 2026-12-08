@@ -106,11 +106,34 @@ class User extends BaseAuthenticatable implements MustVerifyEmail
         } else {
             // Non-SaaS: Company is the top level
             if ($this->type == 'company') {
-                return $this->id;
+                return $this->parentCompanyId() ?? $this->id;
             } else {
                 return $this->created_by;
             }
         }
+    }
+
+    /** Remembers parentCompanyId() for this model instance: [type, created_by, result] of the last lookup. */
+    private ?array $parentCompanyLookup = null;
+
+    /**
+     * The company this company-type login works inside, when another company created it: an HR administrator who
+     * signs in through the shared sign-in gets the company role, but the data (employees, payroll, settings) belongs
+     * to the company that owns HR. Null for the company itself.
+     */
+    public function parentCompanyId(): ?int
+    {
+        // Looked up once per instance, again only if the sign-in sync changes the login's type or creator.
+        if ($this->parentCompanyLookup === null || $this->parentCompanyLookup[0] !== $this->type
+            || $this->parentCompanyLookup[1] !== $this->created_by) {
+            $parent = null;
+            if ($this->type === 'company' && $this->created_by && (int) $this->created_by !== (int) $this->id) {
+                $parent = static::whereKey($this->created_by)->where('type', 'company')->value('id');
+            }
+            $this->parentCompanyLookup = [$this->type, $this->created_by, $parent === null ? null : (int) $parent];
+        }
+
+        return $this->parentCompanyLookup[2];
     }
 
     /**

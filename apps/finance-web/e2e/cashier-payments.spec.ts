@@ -1,10 +1,9 @@
-import { financePath } from "../src/lib/paths";
 import {expect,test,type Page} from "@playwright/test";
 const first={id:"cashier-test-1",order_id:"order1",order_no:"SO-TEST-101",customer_id:"customer1",customer_name:"Tema Test Distributors",customer_code:"TEMA-TEST",amount:"54000.00",method:"BANK_TRANSFER",reference:"BANK-TEST-REF-101",paid_on:"2026-12-01",status:"NEW",raised_name:"Test buyer",has_slip:true,created_at:"2026-12-01T10:00:00Z",receipt_id:null,receipt_no:null,verified_amount:null,checked_name:null,check_note:null};
 const mobile={...first,id:"cashier-test-2",customer_name:"Accra Test Supplies",method:"MOMO",reference:"MOMO-TEST-202",has_slip:false};
 async function setup(page:Page,rows:object[]) {
  await page.route("**/api/bff/api/v1/sales/payment-notices?*",r => {const status=new URL(r.request().url()).searchParams.get("status");return r.fulfill({json:status === "ALL" ? rows : rows.filter(n => (n as typeof first).status === status)});});
- await page.goto(financePath("/api/auth/login?returnTo=%2Freceivables%2Fnotices"));
+ await page.goto("/api/auth/login?returnTo=%2Ffinance%2Freceivables%2Fnotices");
  await page.locator("#username").fill("cashier");await page.locator("#password").fill(process.env.E2E_PASSWORD ?? "Cement@2026!");await page.locator("#kc-login").click();
  await page.waitForURL("**/receivables/notices");
  await expect(page.getByRole("heading",{name:"Payment notices",exact:true})).toBeVisible();

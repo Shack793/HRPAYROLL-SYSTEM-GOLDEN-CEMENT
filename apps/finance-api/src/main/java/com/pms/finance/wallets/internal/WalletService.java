@@ -148,13 +148,15 @@ public class WalletService {
                      use AS (SELECT customer_id, sum(total) AS used_30d FROM billing.invoices
                              WHERE status NOT IN ('DRAFT','DISCARDED','VOID') AND kind = 'INVOICE' AND invoice_date >= :since
                              GROUP BY customer_id)
-                SELECT c.id, c.code, c.name, c.phone, c.wallet_low_threshold, c.status,
+                SELECT c.id, c.code, c.name, c.phone, c.wallet_low_threshold, c.status, c.account_type,
                        coalesce(dep.balance, 0) AS balance, coalesce(res.reserved, 0) AS reserved,
                        coalesce(dep.balance, 0) - coalesce(res.reserved, 0) AS available,
                        top.amount AS last_top_up, top.received_at AS last_top_up_at, coalesce(use.used_30d, 0) AS used_30d
                 FROM customers.customers c LEFT JOIN dep ON dep.customer_id = c.id LEFT JOIN res ON res.customer_id = c.id
                 LEFT JOIN top ON top.customer_id = c.id LEFT JOIN use ON use.customer_id = c.id
-                WHERE c.account_type = 'PREPAID' ORDER BY available
+                -- Prepaid customers always; any other distributor once they have money on account or held for orders.
+                WHERE c.account_type = 'PREPAID' OR coalesce(dep.balance, 0) <> 0 OR coalesce(res.reserved, 0) > 0
+                ORDER BY available
                 """).param("since", clock.today().minusDays(30)).query().listOfRows();
         for (Map<String, Object> r : rows) {
             BigDecimal available = (BigDecimal) r.get("available");

@@ -46,7 +46,7 @@ def services(public):
                         " exec ./mvnw -q spring-boot:run"], ROOT / "apps/finance-api",
          {**db_env, "FINANCE_EXTRA_ISSUERS": f"{public}/realms/pms"} if public else db_env, 150),
         # Same for the web app's build cache, which refuses to open with a stray copy in it.
-        ("web", 3000, "http://localhost:3000/finance/welcome",
+        ("web", 3000, "http://localhost:3000/",
          ["bash", "-c", "find apps/finance-web/.next \\( -name '* [0-9]' -o -name '* [0-9].*' \\) -prune -exec rm -rf {} + 2>/dev/null;"
                         " exec npm run dev"], ROOT, {}, 150),
         # The first start installs HR's packages and builds its front end, so it gets longer.
@@ -59,17 +59,17 @@ def services(public):
              ["redis-server", "--port", "6390", "--bind", "127.0.0.1", "--save", "", "--appendonly", "no"], ROOT, {}, 30),
             # Finance for the tunnel: a production build (fast, and the dev server refuses other origins), started
             # beside the dev server. Copies of generated files that iCloud makes ("x 2.ts") would fail its type check.
-            ("web-tunnel", 3001, "http://localhost:3001/finance/welcome",
+            ("web-tunnel", 3001, "http://localhost:3001/",
              ["bash", "-c", "find apps/finance-web/.next \\( -name '* [0-9]' -o -name '* [0-9].*' \\) -prune -exec rm -rf {} + 2>/dev/null;"
                             " npm run build -w @pms/finance-web && cd apps/finance-web && exec npx next start --port 3001"], ROOT,
-             {"APP_URL": f"{public}/finance", "MODULE_CHOOSER_URL": f"{public}/", "OIDC_ISSUER": f"{public}/realms/pms",
+             {"APP_URL": public, "MODULE_CHOOSER_URL": f"{public}/", "OIDC_ISSUER": f"{public}/realms/pms",
               "OIDC_INTERNAL_URL": KEYCLOAK, "REDIS_URL": "redis://127.0.0.1:6390"}, 900),
             # HR for the tunnel: same code, data and sessions; browsers are sent to the public address, while its
             # own calls to Keycloak go to localhost on behalf of that address.
             ("hr-tunnel", 8001, "http://localhost:8001/up", ["bash", "scripts/dev-hr.sh"], ROOT, {
                 "HR_PORT": "8001", "APP_URL": public, "KEYCLOAK_BASE_URL": public, "KEYCLOAK_INTERNAL_URL": KEYCLOAK,
                 "KEYCLOAK_REDIRECT_URI": f"{public}/hr/sso/keycloak/callback",
-                "FINANCE_LOCAL_APP_URL": f"{public}/finance", "PLANT_LOCAL_APP_URL": f"{public}/finance/plant",
+                "FINANCE_LOCAL_APP_URL": f"{public}/finance", "PLANT_LOCAL_APP_URL": f"{public}/operations",
                 "TRUSTED_PROXIES": "127.0.0.1", "SESSION_SECURE_COOKIE": "true", "WEBAUTHN_RP_ID": urlsplit(public).hostname}, 300),
             ("gateway", GATEWAY_PORT, f"http://127.0.0.1:{GATEWAY_PORT}/up", ["node", "scripts/dev-gateway.mjs"], ROOT,
              {"FINANCE_PORT": "3001", "HR_PORT": "8001"}, 30),
@@ -169,7 +169,7 @@ def allow_public_address(public):
         with urlopen(request, timeout=10) as response:
             return json.load(response) if response.status == 200 else None
 
-    wanted = {"finance-web": ([f"{public}/finance/api/auth/callback"], [f"{public}/"]),
+    wanted = {"finance-web": ([f"{public}/api/auth/callback"], [f"{public}/"]),
               "hr-web": ([f"{public}/hr/sso/keycloak/callback"], [f"{public}/", public])}
     for client_id, (redirects, after_logout) in wanted.items():
         client = call(f"/clients?clientId={client_id}")[0]

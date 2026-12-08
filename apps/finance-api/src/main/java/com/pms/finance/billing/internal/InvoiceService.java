@@ -340,7 +340,7 @@ public class InvoiceService implements BillingApi {
         BigDecimal balance = b.total().subtract(newPaid).subtract(newCredited).subtract(newWrittenOff);
         if (balance.signum() < 0 || newPaid.signum() < 0 || newCredited.signum() < 0 || newWrittenOff.signum() < 0) {
             throw new BusinessRuleException("OVER_SETTLED",
-                    "That is more than the " + b.balance().toPlainString() + " still owed on " + b.invoiceNo() + ".");
+                    "That is more than the " + Amounts.moneyText(b.balance()) + " still owed on " + b.invoiceNo() + ".");
         }
         String status = statusFor(b.total(), newPaid, newCredited, newWrittenOff);
         jdbc.sql("""

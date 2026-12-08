@@ -57,8 +57,8 @@ return [
     ],
 
     'plant' => [
-        'url' => env('PLANT_APP_URL', '/finance/plant'),
-        'local_url' => env('PLANT_LOCAL_APP_URL', 'http://localhost:3000/finance/plant'),
+        'url' => env('PLANT_APP_URL', '/operations'),
+        'local_url' => env('PLANT_LOCAL_APP_URL', 'http://localhost:3000/operations'),
     ],
 
 ];

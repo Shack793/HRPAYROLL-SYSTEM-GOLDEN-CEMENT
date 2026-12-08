@@ -147,15 +147,16 @@ public class SalesDashboards {
                      WHERE a.officer_id = :me AND o.status = 'LOADING') AS loading,
                   (SELECT count(*) FROM sales.activities WHERE officer_id = :me AND NOT done AND due_on <= :today) AS follow_ups
                 """).param("me", me).param("sold", Sales.SOLD).param("m", month).param("today", today).query().singleRow());
+        // With the weighbridge dispatching, confirmed and loading orders move by themselves. Trucks are the distributor's to name.
+        boolean automatic = settings.flag(SettingKey.SALES_WEIGHBRIDGE_DISPATCH);
+        out.put("automatic", automatic);
         out.put("needsYou", jdbc.sql(OrderService.SELECT + """
                  WHERE a.officer_id = :me AND (o.status IN ('CREDIT_HOLD','RETURNED')
                    OR (o.status = 'DRAFT' AND o.created_by = :me)
-                   OR (o.status IN ('CONFIRMED','LOADING') AND EXISTS (SELECT 1 FROM sales.loading_slips l
-                        WHERE l.order_id = o.id AND l.status = 'ISSUED' AND l.vehicle_reg IS NULL AND o.scheduled_date <= :soon))
-                   OR (o.status = 'CONFIRMED' AND o.scheduled_date <= :ahead)
-                   OR (o.status = 'LOADING' AND o.scheduled_date <= :today))
-                 ORDER BY o.updated_at DESC LIMIT 12""").param("me", me).param("soon", today.plusDays(1)).param("ahead", today.plusDays(2))
-                .param("today", today).query(OrderView.class).list());
+                   OR (NOT :automatic AND o.status = 'CONFIRMED' AND o.scheduled_date <= :ahead)
+                   OR (NOT :automatic AND o.status = 'LOADING' AND o.scheduled_date <= :today))
+                 ORDER BY o.updated_at DESC LIMIT 12""").param("me", me).param("ahead", today.plusDays(2))
+                .param("today", today).param("automatic", automatic).query(OrderView.class).list());
         out.put("loadingToday", jdbc.sql(LoadingService.SLIP_SELECT + """
                  JOIN sales.assignments a ON a.customer_id = o.customer_id
                  WHERE a.officer_id = :me AND o.scheduled_date = :today AND l.status <> 'CANCELLED' ORDER BY c.name, l.truck_seq""")

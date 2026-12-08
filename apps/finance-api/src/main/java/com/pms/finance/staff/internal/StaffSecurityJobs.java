@@ -176,7 +176,7 @@ class StaffSecurityJobs {
             for (Person p : directory.people()) {
                 Set<String> roles = members.entrySet().stream().filter(m -> m.getValue().contains(p.id())).map(Map.Entry::getKey)
                         .collect(Collectors.toSet());
-                boolean staff = !roles.isEmpty() && roles.stream().noneMatch(Roles::isDistributor);
+                boolean staff = !roles.isEmpty() && roles.stream().noneMatch(Roles::isPortal);
                 if (!p.enabled() || !staff || signedIn.contains(p.id()) || p.createdAt() == null || p.createdAt().isAfter(cutoff)) {
                     continue;
                 }

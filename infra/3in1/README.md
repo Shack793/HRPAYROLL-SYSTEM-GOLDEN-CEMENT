@@ -62,8 +62,8 @@ The installer refuses to overwrite an existing unrelated site, uses a separate
 Let's Encrypt webroot, enables HTTP-to-HTTPS redirects, and installs a reload hook
 for certificate renewals. It does not edit the existing Finance site or SmartPort.
 Mailpit has HTTP authentication enabled via `MP_UI_AUTH`; keep TLS enabled on its
-hostname. The template's live-stream route includes the Finance app's `/finance`
-base path.
+hostname. The template sends `/hr` and HR's files at the site root to HR, and every other
+address (`/`, `/finance`, `/operations`, `/sales`, `/portal`, `/executive`, `/api`) to the web app.
 
 ## Test identities
 

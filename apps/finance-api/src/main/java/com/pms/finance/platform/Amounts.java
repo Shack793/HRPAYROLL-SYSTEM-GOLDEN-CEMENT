@@ -2,7 +2,10 @@ package com.pms.finance.platform;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
 import java.util.Collection;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.function.Function;
 
@@ -32,6 +35,16 @@ public final class Amounts {
 
     public static BigDecimal money(long wholeUnits) {
         return money(BigDecimal.valueOf(wholeUnits));
+    }
+
+    /** "4,450.00": an amount for people to read, thousands separated, to the pesewa. */
+    public static String moneyText(BigDecimal value) {
+        return new DecimalFormat("#,##0.00", DecimalFormatSymbols.getInstance(Locale.UK)).format(money(value));
+    }
+
+    /** "4,450" or "12.5": a quantity for people to read, thousands separated, without trailing zeros. */
+    public static String quantityText(BigDecimal value) {
+        return new DecimalFormat("#,##0.###", DecimalFormatSymbols.getInstance(Locale.UK)).format(value == null ? BigDecimal.ZERO : value);
     }
 
     public static BigDecimal unitPrice(BigDecimal value) {

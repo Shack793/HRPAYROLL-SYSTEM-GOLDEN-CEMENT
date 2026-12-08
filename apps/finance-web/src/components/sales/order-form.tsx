@@ -1,8 +1,8 @@
 "use client";
 
-import { Button, Card, cn, EmptyState, Dialog, Field, money, NativeSelect, Segmented, Skeleton, Input, Textarea, toNumber } from "@pms/ui";
+import { Badge, Button, Card, cn, EmptyState, Dialog, Field, money, NativeSelect, number, Segmented, Skeleton, Input, Textarea, toNumber } from "@pms/ui";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarDays, CircleAlert, Factory, MapPin, Minus, PackageOpen, Plus, Send, ShieldCheck, Truck } from "lucide-react";
+import { CalendarDays, CircleAlert, Factory, MapPin, Minus, PackageOpen, Plus, Send, ShieldCheck, Truck, Wallet } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
@@ -11,8 +11,8 @@ import { useMe } from "@/lib/me";
 import { type PortalPreferences } from "@/lib/portal";
 import { api, ApiError, useAction, useApi } from "@/lib/api";
 import {
-  type CatalogItem, type Day, type OrderDetail, type OrderInput, type OrderView, PAYMENT_BY_TYPE, PAYMENT_LABEL, type Position, type Priced,
-  qty, shortDay, type Site, STOCK_LEVEL, type Truck as SavedTruck, truckCount,
+  type CatalogItem, type Day, type StockWord, type OrderDetail, type OrderInput, type OrderView, PAYMENT_BY_TYPE, PAYMENT_LABEL, type Position, type Priced,
+  qty, shortDay, type Site, type Truck as SavedTruck, truckCount, type WalletSummary,
 } from "@/lib/sales";
 
 type Mode = "portal" | "staff";
@@ -21,18 +21,22 @@ type Mode = "portal" | "staff";
  * Builds an order by the truckload: products, pickup or delivery, the day (with how busy the plant
  * is), how it will be paid, and a summary priced by the server as you go.
  */
-export function OrderForm({ mode, customerId, edit, from, accountType, position, onCustomerChange, customers }: {
+export function OrderForm({ mode, customerId, edit, from, start = null, accountType, position, onCustomerChange, customers, retailer = null }: {
   mode: Mode;
   customerId: string | null;
   /** An order being changed. */
   edit?: OrderDetail | null;
   /** An earlier order to copy (order again). */
   from?: OrderDetail | null;
+  /** Trucks to start with, by product (the stock page's reorder). */
+  start?: Record<string, number> | null;
   accountType: string | null;
   position: Position | null;
   /** Staff: the distributor picker. */
   onCustomerChange?: (id: string) => void;
   customers?: { id: string; name: string; code: string }[];
+  /** Portal: a retailer ordering through their distributor (no prices unless shown, no payment step). */
+  retailer?: { distributor: string; pricesVisible: boolean } | null;
 }) {
   const router = useRouter();
   const me = useMe();
@@ -45,7 +49,8 @@ export function OrderForm({ mode, customerId, edit, from, accountType, position,
   const base = mode === "portal" ? "/api/v1/portal" : "/api/v1/sales";
   const catalog = useApi<CatalogItem[]>(customerId ? (mode === "portal" ? `${base}/catalog` : `${base}/catalog`) : null, mode === "staff" && customerId ? { customerId } : undefined);
   const sites = useApi<Site[]>(customerId ? (mode === "portal" ? `${base}/sites` : `${base}/distributors/${customerId}/sites`) : null);
-  const fleet = useApi<SavedTruck[]>(customerId ? (mode === "portal" ? `${base}/trucks` : `${base}/distributors/${customerId}/trucks`) : null);
+  // Distributors pick their own trucks; sales staff don't, so their form never loads a fleet.
+  const fleet = useApi<SavedTruck[]>(customerId && mode === "portal" ? `${base}/trucks` : null);
   const days = useApi<Day[]>(`${base}/availability`, { days: 21 });
 
   const seed = edit ?? from ?? null;
@@ -60,15 +65,20 @@ export function OrderForm({ mode, customerId, edit, from, accountType, position,
   // Start from the order being changed or copied, once the catalogue (with the truck sizes) is known.
   const seeded = React.useRef(false);
   React.useEffect(() => {
-    if (seeded.current || !catalog.data || !seed) return;
+    if (seeded.current || !catalog.data || (!seed && !start)) return;
     seeded.current = true;
+    if (!seed && start) {
+      setTrucks(Object.fromEntries(Object.entries(start).filter(([sku, n]) => n > 0 && catalog.data!.some((c) => c.sku === sku))));
+      return;
+    }
+    if (!seed) return;
     const t: Record<string, number> = {};
     for (const l of seed.lines.filter((x) => x.kind === "PRODUCT")) {
       const per = toNumber(catalog.data.find((c) => c.sku === l.sku)?.perTruck ?? l.perTruck ?? 600) || 600;
       t[l.sku] = toNumber(l.quantity) / per;
     }
     setTrucks(t);
-  }, [catalog.data, seed]);
+  }, [catalog.data, seed, start]);
   React.useEffect(() => {
     if (!date && days.data?.length) setDate((days.data.find((d, i) => i > 0 && d.level !== "full") ?? days.data[1] ?? days.data[0]).date);
   }, [days.data, date]);
@@ -128,12 +138,12 @@ export function OrderForm({ mode, customerId, edit, from, accountType, position,
     return {sku,index:i+1,key:`${sku}:${i+1}`,name:item?.name ?? sku,kind:item?.uom==='TONNE'?'TANKER':'FLATBED',tonnes:item?.uom==='TONNE'?toNumber(item.perTruck):Math.min(1,count-i)*toNumber(item?.perTruck ?? 600)*toNumber(item?.kgPerUnit ?? 50)/1000};
   }));
   const eligible=(slot:typeof loadSlots[number],truck:SavedTruck)=>truck.kind===slot.kind&&toNumber(truck.capacity_t)>=slot.tonnes;
-  // Delivered orders go on Golden Cement's own trucks, booked by the appointment officer: no distributor trucks.
-  const plannedTrucks=collection==='DELIVERY'?[]:loadSlots.filter(s=>!!chosenVehicles[s.key]).map(s=>({sku:s.sku,loadIndex:s.index,truckId:chosenVehicles[s.key]}));
-  const vehicleChoicesValid=collection==='DELIVERY'||plannedTrucks.length===new Set(plannedTrucks.map(s=>s.truckId)).size && loadSlots.every(s=>!chosenVehicles[s.key]||fleet.data?.some(t=>t.id===chosenVehicles[s.key]&&eligible(s,t)));
+  // The distributor's own trucks carry every order they place, collected or delivered; sales staff don't choose them.
+  const plannedTrucks=mode!=='portal'?[]:loadSlots.filter(s=>!!chosenVehicles[s.key]).map(s=>({sku:s.sku,loadIndex:s.index,truckId:chosenVehicles[s.key]}));
+  const vehicleChoicesValid=mode!=='portal'||plannedTrucks.length===new Set(plannedTrucks.map(s=>s.truckId)).size && loadSlots.every(s=>!chosenVehicles[s.key]||fleet.data?.some(t=>t.id===chosenVehicles[s.key]&&eligible(s,t)));
   const input: OrderInput = {
     customerId: mode === "staff" ? customerId : undefined, lines, collection, siteId: collection === "DELIVERY" ? siteId : null,
-    requestedDate: date, paymentMethod: payment || null, notes: notes.trim() || null, plannedTrucks,
+    requestedDate: date, paymentMethod: retailer ? (seed?.order.paymentMethod ?? null) : payment || null, notes: notes.trim() || null, plannedTrucks: mode === "portal" ? plannedTrucks : undefined,
   };
   const ready = vehicleChoicesValid && !!customerId && lines.length > 0 && !!date && (collection === "PICKUP" || !!siteId);
   const quote = useQuery<Priced, ApiError>({
@@ -149,7 +159,8 @@ export function OrderForm({ mode, customerId, edit, from, accountType, position,
       ? api<OrderView>(`${base}/orders/${edit.order.id}`, { method: "PUT", body: { ...input, submit } })
       : api<OrderView>(`${base}/orders`, { body: { ...input, submit } }),
     {
-      success: (o, submit) => submit || o.status === "SUBMITTED" ? `${o.orderNo} sent for approval` : `${o.orderNo} saved`,
+      success: (o, submit) => o.reviewStatus === "PENDING" && retailer ? `${o.orderNo} sent to ${retailer.distributor} for approval`
+        : submit || o.status === "SUBMITTED" ? `${o.orderNo} sent for approval` : `${o.orderNo} saved`,
       invalidate: [base, "/api/v1/sales", "/api/v1/portal"],
       onSuccess: (o) => { if (draftKey) { try { localStorage.removeItem(draftKey); } catch {} } router.push(mode === "portal" ? `/portal/orders/${o.id}` : `/sales/orders/${o.id}`); },
     },
@@ -157,8 +168,16 @@ export function OrderForm({ mode, customerId, edit, from, accountType, position,
 
   const total = quote.data ? toNumber(quote.data.total) : 0;
   const available = position ? toNumber(position.available) : null;
+  // The distributor's wallet: free money pays an order that isn't on credit as soon as it is approved.
+  const wallet = useApi<WalletSummary>(mode === "portal" && !retailer ? "/api/v1/portal/wallet/summary" : null);
+  const walletFree = wallet.data ? Math.max(0, toNumber(wallet.data.available)) : null;
   const short = available !== null && ready && quote.data ? total - Math.max(0, available) : 0;
   const editingAfterApproval = edit && ["CONFIRMED", "CREDIT_HOLD"].includes(edit.order.status);
+  // Prices come back empty for a retailer whose distributor keeps them hidden.
+  const priced = !retailer || (quote.data ? quote.data.total != null : retailer.pricesVisible);
+  // A retailer's order always goes to their distributor first; Golden Cement sees it once they approve.
+  const toDistributor = !!retailer;
+  const sendLabel = toDistributor ? `Send to ${retailer!.distributor}` : "Send for approval";
 
   if (mode === "staff" && !customerId) {
     return (
@@ -176,7 +195,7 @@ export function OrderForm({ mode, customerId, edit, from, accountType, position,
   return (
     <div className={cn("grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]", mode === "portal" && "portal-form portal-enter")}>
       <div className="grid min-w-0 gap-6">
-        {mode === 'portal' ? <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface p-4"><p className="text-xs text-muted" role="status">{recovered ? 'Your unfinished order was restored on this device.' : draftSaved ? 'Draft saved on this device.' : 'Your progress is saved on this device as you order.'}</p>{(recovered || draftSaved) ? <Button size="sm" onClick={() => { setTrucks({}); setChosenVehicles({}); setNotes(''); setRecovered(false); setDraftSaved(false); if (draftKey) try { localStorage.removeItem(draftKey); } catch {} }}>Clear local draft</Button> : null}</div> : null}
+        {mode === 'portal' ? <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface p-4"><p className="text-xs text-muted" role="status">{recovered ? 'Unfinished order restored.' : draftSaved ? 'Draft saved on this device.' : 'Saved on this device as you go.'}</p>{(recovered || draftSaved) ? <Button size="sm" onClick={() => { setTrucks({}); setChosenVehicles({}); setNotes(''); setRecovered(false); setDraftSaved(false); if (draftKey) try { localStorage.removeItem(draftKey); } catch {} }}>Clear local draft</Button> : null}</div> : null}
         {mode === "staff" && !edit ? (
           <Card className="p-5">
             <Field label="Distributor">
@@ -194,7 +213,7 @@ export function OrderForm({ mode, customerId, edit, from, accountType, position,
           ) : (
             <div className="grid gap-3 sm:grid-cols-2">
               {catalog.data.map((c) => (
-                <div key={c.sku} className="grid gap-2"><ProductCard item={c} trucks={trucks[c.sku] ?? 0} onChange={(n) => setTrucks((t) => ({ ...t, [c.sku]: Math.max(0, Math.min(20, n)) }))} />{c.uom === "BAG" ? <Field label="Or enter bags" hint="Whole bags; a full truck is not required"><Input type="number" min={0} max={20 * toNumber(c.perTruck)} step={1} value={Math.round((trucks[c.sku] ?? 0) * toNumber(c.perTruck))} onChange={e => { const bags = Number(e.target.value); if (Number.isInteger(bags) && bags >= 0) setTrucks(t => ({ ...t, [c.sku]: Math.min(20, bags / toNumber(c.perTruck)) })); }} /></Field> : null}</div>
+                <div key={c.sku} className="grid gap-2"><ProductCard item={c} trucks={trucks[c.sku] ?? 0} priced={c.unitPrice != null} onChange={(n) => setTrucks((t) => ({ ...t, [c.sku]: Math.max(0, Math.min(20, n)) }))} />{c.uom === "BAG" ? <Field label="Or enter bags" hint="Whole bags; a full truck is not required"><Input type="number" min={0} max={20 * toNumber(c.perTruck)} step={1} value={Math.round((trucks[c.sku] ?? 0) * toNumber(c.perTruck))} onChange={e => { const bags = Number(e.target.value); if (Number.isInteger(bags) && bags >= 0) setTrucks(t => ({ ...t, [c.sku]: Math.min(20, bags / toNumber(c.perTruck)) })); }} /></Field> : null}</div>
               ))}
             </div>
           )}
@@ -226,10 +245,10 @@ export function OrderForm({ mode, customerId, edit, from, accountType, position,
               ))}
             </div>
           )}
-          {collection==='DELIVERY'?(
+          {mode!=='portal'?(
             <div className="mt-5 flex items-start gap-3 border-t border-border pt-5 text-[13px] text-muted">
               <Truck className="mt-0.5 size-4 shrink-0 text-accent"/>
-              <p><span className="font-semibold text-ink">Delivered on Golden Cement trucks.</span> Once the order is confirmed, the plant books a truck and driver for each load; {mode==='portal'?'you see them on the order':'they appear on the loading slips'}.</p>
+              <p><span className="font-semibold text-ink">The distributor brings their own trucks.</span></p>
             </div>
           ):<div className="mt-5 border-t border-border pt-5">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="flex items-center gap-2 text-sm font-semibold"><Truck className="size-4 text-accent"/>Trucks to load</h3>{mode==='portal'?<Link className="text-xs font-medium text-accent hover:underline" href="/portal/trucks">Manage trucks</Link>:null}</div>
@@ -283,18 +302,19 @@ export function OrderForm({ mode, customerId, edit, from, accountType, position,
         </section>
 
         <section aria-labelledby="pay" className="grid gap-3">
-          <StepTitle id="pay" n={4} title="How will you pay?" />
-          <div className="grid gap-2.5 sm:grid-cols-3" role="radiogroup" aria-label="Payment">
+          <StepTitle id="pay" n={4} title={retailer ? "Anything else?" : "How will you pay?"} hint={retailer ? `${retailer.distributor} pays Golden Cement for this order from their account.` : undefined} />
+          {retailer ? null : <div className="grid gap-2.5 sm:grid-cols-[repeat(auto-fit,minmax(150px,1fr))]" role="radiogroup" aria-label="Payment">
             {methods.map((m) => (
               <button key={m} type="button" role="radio" aria-checked={payment === m} onClick={() => setPayment(m)}
                 className={cn("rounded-xl border bg-surface px-3.5 py-3 text-left text-[13px] font-medium transition-[border,box-shadow]",
                   payment === m ? "border-accent text-ink ring-2 ring-accent/20" : "border-border text-fg hover:border-border-strong")}>
                 {PAYMENT_LABEL[m] ?? m}
+                {m === "WALLET" && walletFree !== null ? <span className="mt-0.5 block text-[11.5px] font-normal tabular text-muted">{money(walletFree)} ready</span> : null}
               </button>
             ))}
-          </div>
+          </div>}
           <Field label="Notes for the plant (optional)">
-            <Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} placeholder="Gate times, who will collect, anything we should know" />
+            <Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} placeholder={retailer ? "Gate times, who will collect, anything your distributor should know" : "Gate times, who will collect, anything we should know"} />
           </Field>
         </section>
       </div>
@@ -306,7 +326,7 @@ export function OrderForm({ mode, customerId, edit, from, accountType, position,
           </div>
           <div className="grid gap-4 p-5">
             {!lines.length ? (
-              <p className="text-[13px] text-muted">Add a truckload to see the price.</p>
+              <p className="text-[13px] text-muted">{priced ? "Add a truckload to see the price." : "Add a truckload to see what it weighs."}</p>
             ) : (
               <>
                 <ul className="grid gap-2.5">
@@ -314,11 +334,19 @@ export function OrderForm({ mode, customerId, edit, from, accountType, position,
                     <li key={l.sku} className="flex items-start justify-between gap-3 text-[13px]">
                       <span className="min-w-0"><span className="block truncate font-medium text-fg">{l.description}</span>
                         <span className="text-[12px] text-muted">{l.kind === "DELIVERY" ? `${qty(l.quantity, "TONNE")} delivered` : qty(l.quantity, l.uom)}</span></span>
-                      <span className="shrink-0 tabular text-fg">{l.net ? money(l.net) : "…"}</span>
+                      {priced ? <span className="shrink-0 tabular text-fg">{l.net ? money(l.net) : "…"}</span> : null}
                     </li>
                   ))}
                 </ul>
-                <div className="grid gap-1.5 border-t border-border pt-3 text-[13px]">
+                {!priced ? (
+                  <div className="grid gap-1 border-t border-border pt-3 text-[13px]">
+                    <div className="flex items-end justify-between">
+                      <span className="font-semibold text-ink">Load</span>
+                      <span className={cn("text-[24px] font-semibold leading-none tabular text-ink", quote.isFetching && "opacity-60")}>{quote.data ? `${toNumber(quote.data.tonnes).toLocaleString("en-GH")} t` : "…"}</span>
+                    </div>
+                    {quote.data ? <p className="text-right text-[12px] text-faint">{truckCount(quote.data.trucks)}</p> : null}
+                  </div>
+                ) : <div className="grid gap-1.5 border-t border-border pt-3 text-[13px]">
                   <div className="flex justify-between text-muted"><span>Before tax</span><span className="tabular">{quote.data ? money(quote.data.net) : "…"}</span></div>
                   <div className="flex justify-between text-muted"><span>VAT and levies</span><span className="tabular">{quote.data ? money(quote.data.tax) : "…"}</span></div>
                   <div className="mt-1 flex items-end justify-between">
@@ -326,12 +354,20 @@ export function OrderForm({ mode, customerId, edit, from, accountType, position,
                     <span className={cn("text-[24px] font-semibold leading-none tabular text-ink", quote.isFetching && "opacity-60")}>{quote.data ? money(quote.data.total) : "…"}</span>
                   </div>
                   {quote.data ? <p className="text-right text-[12px] text-faint">{toNumber(quote.data.tonnes).toLocaleString("en-GH")} t · {truckCount(quote.data.trucks)}</p> : null}
-                </div>
+                </div>}
               </>
             )}
             {quote.error ? <p className="flex gap-2 rounded-lg bg-bad-soft px-3 py-2 text-[12.5px] text-bad"><CircleAlert className="mt-0.5 size-4 shrink-0" />{quote.error.problem.detail ?? quote.error.message}</p> : null}
 
-            {position && lines.length ? (
+            {walletFree !== null && payment !== "CREDIT" && lines.length && quote.data ? (
+              <div className={cn("rounded-lg px-3 py-2.5 text-[12.5px]", walletFree >= total ? "bg-good-soft text-good" : walletFree > 0 ? "bg-accent-soft text-accent-ink" : "bg-surface-2 text-muted")}>
+                <p className="flex items-center gap-1.5 font-semibold"><Wallet className="size-3.5 shrink-0" />Ready in your wallet: {money(walletFree)}</p>
+                <p className="mt-0.5 opacity-90">{walletFree >= total
+                  ? `It pays all of this on approval. ${money(walletFree - total)} stays in the wallet.`
+                  : walletFree > 0 ? `It pays ${money(walletFree)} on approval; pay the other ${money(total - walletFree)} by bank or mobile money.`
+                    : "Empty. Pay by bank or mobile money once approved."}</p>
+              </div>
+            ) : position && lines.length ? (
               <div className={cn("rounded-lg px-3 py-2.5 text-[12.5px]", short > 0 ? "bg-warn-soft text-warn" : "bg-good-soft text-good")}>
                 <p className="font-semibold">{position.accountType === "ACCOUNT" ? "Credit available" : "Paid in, not yet used"}: {money(Math.max(0, available ?? 0))}</p>
                 <p className="mt-0.5 opacity-90">{short > 0
@@ -339,17 +375,23 @@ export function OrderForm({ mode, customerId, edit, from, accountType, position,
                     ? `This order is ${money(short)} over. Once approved it waits for a payment or a credit decision from finance.`
                     : `Pay in ${money(short)} more and the order is confirmed as soon as it arrives.`
                   : `This order is covered. ${money(Math.max(0,(available ?? 0)-total))} would remain available.`}</p>
+                {payment === "CREDIT" && walletFree !== null && total > 0 && walletFree >= total && methods.includes("WALLET") ? (
+                  <button type="button" onClick={() => setPayment("WALLET")} className="mt-1.5 inline-flex items-center gap-1.5 font-semibold text-accent-ink underline-offset-2 hover:underline">
+                    <Wallet className="size-3.5" />Your wallet has {money(walletFree)} ready: pay from it instead
+                  </button>
+                ) : null}
               </div>
             ) : null}
 
             <p className="flex items-start gap-2 text-[12px] text-faint"><ShieldCheck className="mt-0.5 size-3.5 shrink-0" />
-              {editingAfterApproval ? "Changing an approved order sends it back to the sales manager, and its loading slips are replaced." : "Prices are held for 7 days from when you send the order."}</p>
+              {toDistributor ? `${retailer!.distributor} approves it first.`
+                : editingAfterApproval ? "Changes go back to the sales manager for approval." : "Prices are held for 7 days."}</p>
 
             <div className="grid gap-2">
               {!edit || ["DRAFT", "RETURNED"].includes(edit.order.status) ? (
                 <>
                   <Button variant="primary" size="lg" disabled={!ready || !!quote.error || quote.isFetching || !quote.data} loading={save.isPending && save.variables === true} onClick={() => mode === "portal" ? setReview(true) : save.mutate(true)}>
-                    <Send />Send for approval
+                    <Send />{sendLabel}
                   </Button>
                   <Button disabled={!ready} loading={save.isPending && save.variables === false} onClick={() => save.mutate(false)}>Save as draft</Button>
                 </>
@@ -363,9 +405,9 @@ export function OrderForm({ mode, customerId, edit, from, accountType, position,
         </Card>
         {date ? <p className="mt-3 flex items-center justify-center gap-1.5 text-[12px] text-faint"><CalendarDays className="size-3.5" />{shortDay(date)}</p> : null}
       </aside>
-      <Dialog open={review} onOpenChange={setReview} title="Review your order" description="Check the details before sending it to the sales manager."
+      <Dialog open={review} onOpenChange={setReview} title="Review your order" description={toDistributor ? `Sends to ${retailer!.distributor} for approval.` : "Sends to the sales manager for approval."}
         footer={<><Button variant="ghost" onClick={() => setReview(false)}>Keep editing</Button><Button variant="primary" disabled={!ready || quote.isFetching || !!quote.error || !quote.data} loading={save.isPending} onClick={() => save.mutate(!edit || ['DRAFT','RETURNED'].includes(edit.order.status))}><Send />Confirm and send</Button></>}>
-        <dl className="grid gap-4 text-sm"><div><dt className="text-muted">Load</dt><dd className="mt-1 text-ink">{quote.data ? `${quote.data.tonnes} t · ${truckCount(quote.data.trucks)}` : 'Calculating…'}</dd></div><div><dt className="text-muted">Day & destination</dt><dd className="mt-1 text-ink">{shortDay(date)} · {collection === 'PICKUP' ? 'Collect at Tsopoli' : sites.data?.find(s => s.id === siteId)?.name}</dd></div><div><dt className="text-muted">Trucks</dt><dd className="mt-1 text-ink">{plannedTrucks.length?plannedTrucks.map(p=>fleet.data?.find(t=>t.id===p.truckId)?.reg_no).join(', '):'Assign later'}{plannedTrucks.length>0&&plannedTrucks.length<loadSlots.length?` · ${loadSlots.length-plannedTrucks.length} to assign later`:''}</dd></div><div><dt className="text-muted">Payment</dt><dd className="mt-1 text-ink">{PAYMENT_LABEL[payment]}</dd></div><div className="border-t border-border pt-4"><dt className="text-muted">Total including tax</dt><dd className="mt-1 text-2xl font-semibold text-ink">{quote.data ? money(quote.data.total) : '…'}</dd></div></dl>
+        <dl className="grid gap-4 text-sm"><div><dt className="text-muted">Load</dt><dd className="mt-1 text-ink">{quote.data ? `${number(quote.data.tonnes)} t · ${truckCount(quote.data.trucks)}` : 'Calculating…'}</dd></div><div><dt className="text-muted">Day & destination</dt><dd className="mt-1 text-ink">{shortDay(date)} · {collection === 'PICKUP' ? 'Collect at Tsopoli' : sites.data?.find(s => s.id === siteId)?.name}</dd></div><div><dt className="text-muted">Trucks</dt><dd className="mt-1 text-ink">{plannedTrucks.length?plannedTrucks.map(p=>fleet.data?.find(t=>t.id===p.truckId)?.reg_no).join(', '):'Assign later'}{plannedTrucks.length>0&&plannedTrucks.length<loadSlots.length?` · ${loadSlots.length-plannedTrucks.length} to assign later`:''}</dd></div>{retailer ? <div><dt className="text-muted">Paid by</dt><dd className="mt-1 text-ink">{retailer.distributor}</dd></div> : <div><dt className="text-muted">Payment</dt><dd className="mt-1 text-ink">{PAYMENT_LABEL[payment]}</dd></div>}{priced ? <div className="border-t border-border pt-4"><dt className="text-muted">Total including tax</dt><dd className="mt-1 text-2xl font-semibold text-ink">{quote.data ? money(quote.data.total) : '…'}</dd></div> : null}</dl>
       </Dialog>
     </div>
   );
@@ -383,7 +425,7 @@ function StepTitle({ id, n, title, hint }: { id: string; n: number; title: strin
   );
 }
 
-function ProductCard({ item, trucks, onChange }: { item: CatalogItem; trucks: number; onChange: (n: number) => void }) {
+function ProductCard({ item, trucks, priced = true, onChange }: { item: CatalogItem; trucks: number; priced?: boolean; onChange: (n: number) => void }) {
   const bulk = item.category === "CEMENT_BULK";
   const per = toNumber(item.perTruck);
   const perTruckValue = toNumber(item.unitPrice) * per * (1 + toNumber(item.taxRate));
@@ -394,16 +436,17 @@ function ProductCard({ item, trucks, onChange }: { item: CatalogItem; trucks: nu
         <div className="min-w-0">
           <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-faint">{bulk ? "Bulk" : "50 kg bags"}</p>
           <p className="mt-0.5 font-semibold leading-snug text-ink">{item.name}</p>
+          <StockBadge word={item.stock} />
         </div>
         <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg", bulk ? "bg-violet-soft text-violet" : "bg-accent-soft text-accent-ink")}>
           {bulk ? <Factory className="size-4" /> : <PackageOpen className="size-4" />}
         </span>
       </div>
       <div className="flex items-baseline justify-between gap-2 text-[13px]">
-        <span className="text-muted"><span className="font-semibold text-fg tabular">{money(item.unitPrice)}</span> per {bulk ? "tonne" : "bag"}</span>
+        {priced ? <span className="text-muted"><span className="font-semibold text-fg tabular">{money(item.unitPrice)}</span> per {bulk ? "tonne" : "bag"}</span>
+          : <span className="text-muted">{bulk ? "Loose, by the tonne" : `${toNumber(item.kgPerUnit ?? 50)} kg a bag`}</span>}
         <span className="text-[12px] text-faint">{qty(per, item.uom)} a truck</span>
       </div>
-      <StockNote item={item} ordered={trucks * per} />
       <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
         <div className="flex items-center gap-1">
           <Button size="icon-sm" variant="secondary" aria-label={`One truck fewer of ${item.name}`} disabled={trucks === 0} onClick={() => onChange(trucks - 1)}><Minus /></Button>
@@ -411,40 +454,30 @@ function ProductCard({ item, trucks, onChange }: { item: CatalogItem; trucks: nu
           <Button size="icon-sm" variant={trucks ? "primary" : "secondary"} aria-label={`One more truck of ${item.name}`} onClick={() => onChange(trucks + 1)}><Plus /></Button>
           <span className="ml-1.5 text-[12.5px] text-muted">{trucks === 1 ? "truck" : "trucks"}</span>
         </div>
-        <span className="text-right text-[12px] text-muted">{trucks ? <><span className="block font-medium text-fg">{qty(trucks * per, item.uom)}</span>≈ {money(perTruckValue * trucks, { decimals: false })}</> : <>≈ {money(perTruckValue, { decimals: false })} a truck</>}</span>
+        {priced ? <span className="text-right text-[12px] text-muted">{trucks ? <><span className="block font-medium text-fg">{qty(trucks * per, item.uom)}</span>≈ {money(perTruckValue * trucks, { decimals: false })}</> : <>≈ {money(perTruckValue, { decimals: false })} a truck</>}</span>
+          : <span className="text-right text-[12px] text-muted">{trucks ? <span className="block font-medium text-fg">{qty(trucks * per, item.uom)}</span> : null}{item.uom === "TONNE" ? null : `${tonnesOf(item, trucks || 1)} t${trucks ? "" : " a truck"}`}</span>}
       </div>
     </div>
   );
 }
 
-/**
- * How much cement is free: staff see the quantity and what production in progress is still making, distributors only
- * whether there is stock. Ordering more is allowed.
- */
-function StockNote({ item, ordered }: { item: CatalogItem; ordered: number }) {
-  if (!item.stock) return null;
-  const level = STOCK_LEVEL[item.stock];
-  const free = item.freeQuantity == null ? null : toNumber(item.freeQuantity);
-  const producing = item.inProduction == null ? 0 : toNumber(item.inProduction);
-  const over = free != null ? ordered > Math.max(0, free) : (item.stock === "OUT" || item.stock === "IN_PRODUCTION") && ordered > 0;
-  return (
-    <div className="grid gap-1 text-[12px]">
-      <span className="flex flex-wrap items-center gap-2">
-        <span className={cn("rounded-full border px-2 py-0.5 font-medium", level.tone)}>{level.label}</span>
-        {free != null ? <span className="text-muted">{free > 0 ? `${qty(free, item.uom)} free to promise` : "Nothing free: approved orders hold it all"}
-          {producing > 0 ? ` · ${qty(producing, item.uom)} being produced` : ""}</span> : null}
-      </span>
-      {over ? (
-        <span className="text-amber-800">
-          {free == null
-            ? item.stock === "IN_PRODUCTION" ? "Being produced: you can still order; we'll confirm when it can be collected." : "You can still order; we'll confirm when it can be collected."
-            : free + producing >= ordered
-              ? "More than is free now: production in progress covers it if it's planned for the collection day or before."
-              : "More than is free: it can still be sent; the sales manager approves it with a reason."}
-        </span>
-      ) : null}
-    </div>
-  );
+const STOCK: Record<StockWord, { label: string; tone: "good" | "warn" | "accent"; hint: string }> = {
+  AVAILABLE: { label: "In stock", tone: "good", hint: "Ready in the store" },
+  LIMITED: { label: "Limited stock", tone: "warn", hint: "Running low: order early" },
+  MADE_TO_ORDER: { label: "Made to order", tone: "accent", hint: "The plant makes it before it loads; the loading day may move" },
+};
+
+/** In stock, limited or made to order: what distributors and retailers see instead of quantities. */
+function StockBadge({ word }: { word: StockWord | null | undefined }) {
+  const s = word ? STOCK[word] : null;
+  if (!s) return null;
+  return <span className="mt-1.5 inline-flex" title={s.hint}><Badge tone={s.tone}>{s.label}</Badge></span>;
+}
+
+function tonnesOf(item: CatalogItem, trucks: number) {
+  const per = toNumber(item.perTruck) * trucks;
+  const t = item.uom === "TONNE" ? per : per * toNumber(item.kgPerUnit ?? 50) / 1000;
+  return Number(t.toFixed(2)).toLocaleString("en-GH");
 }
 
 function usePortalPreferencesForForm(mode: Mode) {

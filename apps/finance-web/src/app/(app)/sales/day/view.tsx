@@ -1,21 +1,25 @@
 "use client";
 
-import { Badge, Button, Card, CardHeader, cn, compactMoney, date, EmptyState, MiniBars, money, relative, Ring, Skeleton, toNumber } from "@pms/ui";
-import { CalendarCheck, Check, ClipboardCheck, HandCoins, MessageSquarePlus, PackagePlus, Phone, Truck, UserPlus } from "lucide-react";
+import { Badge, Button, Card, CardHeader, cn, compactMoney, date, EmptyState, MiniBars, money, relative, Skeleton, StatCard, StatGrid, toNumber, number } from "@pms/ui";
+import { Check, ClipboardCheck, MessageSquarePlus, PackagePlus, Truck } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import * as React from "react";
+import { DashboardHero, HeroLink } from "@/components/dashboard-hero";
 import { ActivityDialog } from "@/components/sales/activity-dialog";
 import { OrderBadge, SlipBadge } from "@/components/sales/bits";
+import { SalesShortcuts } from "@/components/sales/workspace";
 import { today } from "@/components/toolbar";
 import { api, useAction, useApi } from "@/lib/api";
 import { useMe } from "@/lib/me";
-import { type OrderView, qty, shortDay, type SlipView, truckCount } from "@/lib/sales";
-import { CementStockCard } from "@/components/sales/stock-card";
+import { dayOf, type OrderView, qty, shortDay, type SlipView, truckCount } from "@/lib/sales";
 
 type Day = {
   today: string; name: string;
   kpis: { distributors: number; month_tonnes: string; month_value: string; month_target: string | null; waiting: number; credit_holds: number; to_send: number; loading: number; follow_ups: number };
   needsYou: OrderView[];
+  /** On when the weighbridge starts loading and dispatches each truck: nothing for the officer to send or mark. */
+  automatic?: boolean;
   loadingToday: SlipView[];
   followUps: { id: string; customer_id: string; customer_name: string; kind: string; note: string; due_on: string | null }[];
   callList: { id: string; name: string; code: string; phone: string | null; last_order_at: string; days_quiet: number }[];
@@ -27,6 +31,8 @@ type StandIn = { id: string; deputy_id: string; deputy_name: string; from_date: 
 /** A sales officer's day: what needs them, today's trucks, follow-ups and who to call. */
 export default function MyDay() {
   const me = useMe();
+  const router = useRouter();
+  const go = (href: string) => router.push(href);
   const { data } = useApi<Day>("/api/v1/sales/my-day", undefined, { refetchInterval: 60_000 });
   const standIns = useApi<StandIn[]>("/api/v1/sales/stand-ins");
   const [log, setLog] = React.useState<{ id: string; name: string } | null>(null);
@@ -42,37 +48,37 @@ export default function MyDay() {
 
   return (
     <>
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-[11.5px] font-semibold uppercase tracking-[0.12em] text-faint">My day · {shortDay(data.today)}</p>
-          <h1 className="mt-1 text-[26px] font-semibold leading-tight text-ink">Hello{first ? `, ${first}` : ""}</h1>
-          <p className="mt-1 text-[14px] text-muted">{k.distributors} distributors · {data.needsYou.length ? `${data.needsYou.length} need${data.needsYou.length === 1 ? "s" : ""} you` : "nothing waiting on you"} · {data.loadingToday.length} trucks loading today</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button asChild><Link href="/sales/applications?new=1"><UserPlus />New distributor</Link></Button>
+      <div className="mb-6 grid gap-6">
+        <DashboardHero title="My day"
+          description={<>Hello{first ? `, ${first}` : ""} · {number(k.distributors)} distributors · {data.needsYou.length ? `${data.needsYou.length} need${data.needsYou.length === 1 ? "s" : ""} you` : "nothing waiting on you"} · {data.loadingToday.length} truck{data.loadingToday.length === 1 ? "" : "s"} loading today</>}>
+          <HeroLink href="/sales/applications?new=1">New distributor</HeroLink>
           <Button variant="primary" asChild><Link href="/sales/orders/new"><PackagePlus />Take an order</Link></Button>
-        </div>
+        </DashboardHero>
+        <SalesShortcuts />
       </div>
 
       {activeStandIn ? (
         <Link href="/sales/approvals" className="mb-5 flex items-center gap-3 rounded-xl border border-accent/35 bg-accent-soft px-4 py-3 text-[13.5px] text-fg hover:border-accent">
-          <ClipboardCheck className="size-4 text-accent" /><span className="flex-1">You're standing in for the sales manager until {date(activeStandIn.until_date)}. Orders waiting for approval are yours to decide.</span><span className="font-semibold text-accent">Open approvals</span>
+          <ClipboardCheck className="size-4 text-accent" /><span className="flex-1">You're standing in for the sales manager until {date(activeStandIn.until_date)}.</span><span className="font-semibold text-accent">Open approvals</span>
         </Link>
       ) : nextStandIn ? (
         <p className="mb-5 rounded-xl border border-border bg-surface-2 px-4 py-3 text-[13px] text-muted">You'll stand in for the sales manager from {date(nextStandIn.from_date)} to {date(nextStandIn.until_date)}.</p>
       ) : null}
 
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        <div className="premium-card flex items-center gap-4 rounded-xl border border-border bg-surface p-5 shadow-card">
-          <Ring value={Math.min(100, pct)} size={70} tone={pct >= 100 ? "good" : pct >= 70 ? "accent" : "warn"}><span className="text-[14px] font-semibold tabular">{target ? `${pct}%` : "—"}</span></Ring>
-          <div><p className="text-[12.5px] font-medium text-muted">Your month</p><p className="text-[21px] font-semibold tabular text-ink">{toNumber(k.month_tonnes).toLocaleString("en-GH", { maximumFractionDigits: 0 })} t</p>
-            <p className="text-[12px] text-faint">{target ? `of ${target.toLocaleString("en-GH")} t target` : "No target set"} · {compactMoney(k.month_value)}</p></div>
-        </div>
-        <Kpi icon={<ClipboardCheck />} label="With the sales manager" value={k.waiting} sub="Your distributors' orders" href="/sales/orders?status=SUBMITTED" />
-        <Kpi icon={<HandCoins />} label="Waiting for payment" value={k.credit_holds} sub="Approved, money not in yet" tone={k.credit_holds ? "bad" : undefined} href="/sales/orders?status=CREDIT_HOLD" />
-        <Kpi icon={<Truck />} label="To send for loading" value={k.to_send} sub={k.loading ? `${k.loading} sent: mark loaded when done` : "Confirmed orders"} tone={k.to_send ? "warn" : undefined} href="/sales/orders?status=CONFIRMED" />
-        <Kpi icon={<CalendarCheck />} label="Follow-ups due" value={k.follow_ups} sub="Calls and visits you planned" tone={k.follow_ups ? "warn" : undefined} />
-      </div>
+      <StatGrid cols={5} className="mb-6">
+        <StatCard label="Your month" value={toNumber(k.month_tonnes)} suffix="t" meter={target ? pct : undefined}
+          tone={target && pct >= 100 ? "good" : undefined}
+          sub={`${target ? `of ${target.toLocaleString("en-GH")} t target` : "No target set"} · ${compactMoney(k.month_value)}`} />
+        <StatCard label="With the sales manager" value={k.waiting} sub="Your distributors' orders" href="/sales/orders?status=SUBMITTED" onNavigate={go} />
+        <StatCard label="Waiting for payment" value={k.credit_holds} sub="Approved, money not in yet" tone={k.credit_holds ? "bad" : undefined} href="/sales/orders?status=CREDIT_HOLD" onNavigate={go} />
+        {data.automatic ? (
+          <StatCard label="Ready to load" value={k.to_send} sub={k.loading ? `${k.loading} loading at the weighbridge now` : "Paid and approved: trucks can come"} href="/sales/orders?status=CONFIRMED" onNavigate={go} />
+        ) : (
+          <StatCard label="To send for loading" value={k.to_send} sub={k.loading ? `${k.loading} sent: mark loaded when done` : "Confirmed orders"} tone={k.to_send ? "warn" : undefined} href="/sales/orders?status=CONFIRMED" onNavigate={go} />
+        )}
+        <StatCard label="Follow-ups due" value={k.follow_ups} sub="Calls and visits you planned" tone={k.follow_ups ? "warn" : undefined}
+          onClick={k.follow_ups ? () => document.getElementById("follow-ups")?.scrollIntoView({ behavior: "smooth", block: "start" }) : undefined} />
+      </StatGrid>
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <div className="grid gap-6">
@@ -85,7 +91,7 @@ export default function MyDay() {
                     <Link href={`/sales/orders/${o.id}`} className="flex flex-wrap items-center gap-3 px-5 py-3.5 hover:bg-surface-2">
                       <div className="min-w-0 flex-1">
                         <p className="truncate font-medium text-fg">{o.customerName}</p>
-                        <p className="truncate text-[12.5px] text-muted">{o.status === "CREDIT_HOLD" ? o.creditMessage : o.status === "RETURNED" ? o.decisionNote : o.status === "DRAFT" ? "Your draft: finish and send it" : o.status === "CONFIRMED" ? `Send for loading · ${shortDay(o.scheduledDate)}` : o.status === "LOADING" ? "Loading at the plant" : `Add trucks for ${shortDay(o.scheduledDate)}`}</p>
+                        <p className="truncate text-[12.5px] text-muted">{o.status === "CREDIT_HOLD" ? o.creditMessage : o.status === "RETURNED" ? o.decisionNote : o.status === "DRAFT" ? "Your draft: finish and send it" : o.status === "CONFIRMED" ? `Send for loading · ${shortDay(o.scheduledDate)}` : o.status === "LOADING" ? "Loading at the plant" : ""}</p>
                       </div>
                       <span className="text-right"><OrderBadge status={o.status} /><span className="mt-1 block font-mono text-[11.5px] text-faint">{o.orderNo} · {compactMoney(o.total)}</span></span>
                     </Link>
@@ -110,8 +116,6 @@ export default function MyDay() {
             )}
           </Card>
 
-          <CementStockCard />
-
           <Card>
             <CardHeader title="Recent orders" />
             <ul className="divide-y divide-border border-t border-border">
@@ -133,7 +137,7 @@ export default function MyDay() {
             <div className="mb-3 flex items-baseline justify-between"><h3 className="text-[15px] font-semibold text-ink">Your tonnes this month</h3><span className="text-[12px] text-faint">by day</span></div>
             <MiniBars data={data.daily.map((d) => toNumber(d.tonnes))} labels={data.daily.map((d) => shortDay(d.day))} format={(v) => `${v.toLocaleString("en-GH", { maximumFractionDigits: 0 })} t`} height={120} />
           </Card>
-          <Card>
+          <Card id="follow-ups" className="scroll-mt-20">
             <CardHeader title="Follow-ups" />
             {!data.followUps.length ? <p className="px-5 pb-5 text-[13px] text-muted">Nothing planned.</p> : (
               <ul className="grid gap-2 px-5 pb-5">
@@ -142,7 +146,7 @@ export default function MyDay() {
                     <div className="min-w-0 flex-1">
                       <p className="text-[13px] font-medium text-fg"><Link href={`/sales/distributors/${f.customer_id}`} className="hover:text-accent">{f.customer_name}</Link> · {f.kind === "VISIT" ? "Visit" : f.kind === "CALL" ? "Call" : "Note"}</p>
                       <p className="text-[12.5px] text-muted">{f.note}</p>
-                      {f.due_on ? <p className={cn("mt-0.5 text-[11.5px]", f.due_on <= data.today ? "font-semibold text-warn" : "text-faint")}>Due {shortDay(f.due_on)}</p> : null}
+                      {f.due_on ? <p className={cn("mt-0.5 text-[11.5px]", (dayOf(f.due_on) ?? "") <= data.today ? "font-semibold text-warn" : "text-faint")}>Due {shortDay(f.due_on)}</p> : null}
                     </div>
                     <Button size="sm" variant="ghost" onClick={() => done.mutate(f.id)}><Check />Done</Button>
                   </li>
@@ -170,16 +174,4 @@ export default function MyDay() {
       <ActivityDialog target={log} onClose={() => setLog(null)} />
     </>
   );
-}
-
-function Kpi({ icon, label, value, sub, tone, href }: { icon: React.ReactNode; label: string; value: number; sub: string; tone?: "bad" | "warn"; href?: string }) {
-  const body = (
-    <>
-      <div className="flex items-center justify-between"><p className="text-[12.5px] font-medium text-muted">{label}</p><span className="text-faint [&_svg]:size-4">{icon}</span></div>
-      <p className={cn("mt-1 text-[26px] font-semibold tabular text-ink", tone === "bad" && value && "text-bad", tone === "warn" && value && "text-warn")}>{value}</p>
-      <p className="text-[12px] text-faint">{sub}</p>
-    </>
-  );
-  return href ? <Link href={href} className="premium-card rounded-xl border border-border bg-surface p-5 shadow-card hover:border-border-strong">{body}</Link>
-    : <div className="premium-card rounded-xl border border-border bg-surface p-5 shadow-card">{body}</div>;
 }

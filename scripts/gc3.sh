@@ -11,12 +11,19 @@
 # settings (infra/3in1 on the server: .env, Keycloak realm, compose), tags the images it replaces as
 # before-<release-id>, then switches /opt/golden-cement-3in1/current and starts only the services named.
 # sudo (needed only to switch releases) reads its password from GC3_SUDO_PASSWORD or asks; it is never printed.
+#
+# Two extras for a release that changes more than code (rollback undoes both):
+#   GC3_SETTINGS_EDIT='<shell>'  run in the new release's copy of infra/3in1 before it builds, e.g. a sed on .env or
+#                                docker-compose.yml; the live release keeps its own copy, unchanged
+#   GC3_NGINX_SITE=<file>        gc3's nginx site to use from this release on: checked with nginx -t before anything
+#                                switches (refused: the old one stays and nothing is released), loaded right after
 set -euo pipefail
 
 HOST="${GC3_HOST:-gnsw@169.58.166.26}"
 KEY="${GC3_SSH_KEY:-$HOME/.ssh/id_ed25519}"
 SITE="${GC3_SITE:-https://gc3.169-58-166-26.sslip.io}"
 ROOT=/opt/golden-cement-3in1
+NGINX_SITE=/etc/nginx/sites-available/golden-cement-3in1
 PROJECT=golden-cement-3in1
 SSH=(ssh -i "$KEY" -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 "$HOST")
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
@@ -47,7 +54,7 @@ status() {
   echo "live release: $(live_release)"
   remote "cd $ROOT/current/src/infra/3in1 && docker compose ps --format '{{.Service}}\t{{.Status}}'"
   sleep 1
-  for path in / /finance/welcome /hr/login; do
+  for path in / /finance /operations /hr/login; do
     printf '%-16s %s\n' "$path" "$(curl -s -o /dev/null -w '%{http_code} %{time_total}s' "$SITE$path")"
   done
 }
@@ -75,6 +82,16 @@ release() {
   # gc3's own settings come from the live release, not from git.
   remote "set -e; rm -r $rel/src/infra/3in1; cp -a $ROOT/current/src/infra/3in1 $rel/src/infra/3in1
           printf 'PREVIOUS=%s\nSERVICES=\"%s\"\nCOMMIT=%s\n' $prev '$*' $sha > $rel/release.env"
+  if [ -n "${GC3_SETTINGS_EDIT:-}" ]; then
+    echo "== changing gc3's settings for this release (the live release keeps its own)"
+    printf '%s\n' "$GC3_SETTINGS_EDIT" | "${SSH[@]}" "cd $rel/src/infra/3in1 && sh -se"
+    remote "echo SETTINGS_EDITED=yes >> $rel/release.env"
+  fi
+  if [ -n "${GC3_NGINX_SITE:-}" ]; then
+    [ -f "$GC3_NGINX_SITE" ] || die "no file $GC3_NGINX_SITE"
+    "${SSH[@]}" "cat > $rel/nginx-site.conf" < "$GC3_NGINX_SITE"
+    remote "cp $NGINX_SITE $rel/nginx-site.before.conf"
+  fi
   for svc in "$@"; do
     remote "! docker image inspect $PROJECT-$svc:latest >/dev/null 2>&1 || docker image tag $PROJECT-$svc:latest $PROJECT-$svc:before-$id"
   done
@@ -92,9 +109,16 @@ release() {
     die "build failed; nothing was switched (log: $rel/build.log)"
   fi
 
+  if [ -n "${GC3_NGINX_SITE:-}" ]; then
+    echo "== checking the new nginx site (nginx keeps running the old one until the switch)"
+    as_root "cp $rel/nginx-site.conf $NGINX_SITE && if nginx -t 2>/dev/null; then exit 0; else cp $rel/nginx-site.before.conf $NGINX_SITE; exit 1; fi" \
+      || die "nginx -t refused $GC3_NGINX_SITE; the old site is back and nothing was switched"
+  fi
+
   echo "== switching to $id"
   switch_to "$id"
   start "$@"
+  [ -z "${GC3_NGINX_SITE:-}" ] || as_root "systemctl reload nginx"
   sleep 8
   status
   echo "Undo with: scripts/gc3.sh rollback $id"
@@ -114,6 +138,10 @@ rollback() {
   done
   switch_to "$prev"
   start $services
+  if remote "test -f $ROOT/releases/$id/nginx-site.before.conf"; then
+    echo "== putting back the nginx site from before $id"
+    as_root "cp $ROOT/releases/$id/nginx-site.before.conf $NGINX_SITE && nginx -t 2>/dev/null && systemctl reload nginx"
+  fi
   sleep 8
   status
 }
@@ -154,5 +182,5 @@ case "${1:-}" in
   release) shift; release "$@" ;;
   rollback) shift; rollback "$@" ;;
   reset-finance) shift; reset_finance "$@" ;;
-  *) sed -n '2,13p' "$0"; exit 1 ;;
+  *) sed -n '2,19p' "$0"; exit 1 ;;
 esac

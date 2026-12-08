@@ -375,7 +375,7 @@ public class BankingService {
                       AND line_date BETWEEN :f AND :t
                     """).param("f", from).param("t", to).query(Long.class).single();
             return n == 0 ? List.of() : List.of(new Issue("Banking", "UNMATCHED_BANK_LINES",
-                    n + " bank statement line(s) in the month are not matched", n, false, "/banking"));
+                    n + " bank statement line(s) in the month are not matched", n, false, "/finance/banking"));
         }
     }
 

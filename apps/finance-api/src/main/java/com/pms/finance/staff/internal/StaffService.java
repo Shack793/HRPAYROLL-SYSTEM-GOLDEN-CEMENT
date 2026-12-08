@@ -76,11 +76,14 @@ public class StaffService {
             Map.entry(Roles.FINISHED_GOODS_OFFICER, new String[] {"Finished goods officer", "Plans production from confirmed orders, records the bags and tonnes made and keeps the finished goods."}),
             Map.entry(Roles.OPERATIONS_SUPERVISOR, new String[] {"Operations supervisor", "Approves typed weights, stored tares, stock adjustments, counts and bills of quantities; never their own."}),
             Map.entry(Roles.OPERATIONS_VIEWER, new String[] {"Operations viewer", "Sees plant operations; changes nothing."}),
+            Map.entry(Roles.WEIGHBRIDGE_SUPERVISOR, new String[] {"Weighbridge supervisor", "Reviews weighing exceptions at the weighbridge and approves receipt adjustments; never their own."}),
+            Map.entry(Roles.WAREHOUSE_OFFICER, new String[] {"Warehouse officer", "Confirms raw-material offloads into the warehouse."}),
             Map.entry(Roles.HR_ADMIN, new String[] {"HR administrator", "Runs HR & Payroll: employees, payroll, leave and HR settings."}),
             Map.entry(Roles.HR_OFFICER, new String[] {"HR officer", "Keeps employee records, attendance and leave, and prepares payroll."}),
             Map.entry(Roles.HR_MANAGER, new String[] {"HR manager", "Manages a team in HR & Payroll: their leave, attendance and performance."}),
             Map.entry(Roles.EMPLOYEE, new String[] {"Employee", "Sees their own payslips, leave and attendance in HR & Payroll."}),
-            Map.entry(Roles.DISTRIBUTOR, new String[] {"Distributor", "Orders, pays and follows deliveries for their own account in the distributor portal."}));
+            Map.entry(Roles.DISTRIBUTOR, new String[] {"Distributor", "Orders, pays and follows deliveries for their own account in the distributor portal."}),
+            Map.entry(Roles.RETAILER, new String[] {"Retailer", "Orders cement through a distributor's account, added by that distributor; sees only their own orders, never the account's money."}));
 
     /** Roles that are never given by one person alone. */
     static final List<String> PRIVILEGED = List.of(Roles.FINANCE_MANAGER, Roles.SYSTEM_ADMIN);
@@ -107,9 +110,17 @@ public class StaffService {
     /* ------------------------------------------------------------------ reading */
 
     public List<RoleInfo> roles() {
-        return Roles.ALL.stream().map(r -> new RoleInfo(r, ROLE_TEXT.get(r)[0], ROLE_TEXT.get(r)[1],
-                Roles.DISTRIBUTOR.equals(r) ? "DISTRIBUTOR" : "STAFF",
-                RoleGrants.permissionsFor(Set.of(r)).stream().map(Enum::name).sorted().toList())).toList();
+        return Roles.ALL.stream().map(r -> {
+            // A role added without its text still shows (by its name), rather than emptying the whole list.
+            String[] text = ROLE_TEXT.getOrDefault(r, new String[] {humanize(r), ""});
+            return new RoleInfo(r, text[0], text[1], Roles.isPortal(r) ? "DISTRIBUTOR" : "STAFF",
+                    RoleGrants.permissionsFor(Set.of(r)).stream().map(Enum::name).sorted().toList());
+        }).toList();
+    }
+
+    private static String humanize(String role) {
+        String words = role.replace('_', ' ');
+        return words.isEmpty() ? words : Character.toUpperCase(words.charAt(0)) + words.substring(1);
     }
 
     public List<StaffMember> list() {
@@ -199,8 +210,8 @@ public class StaffService {
                 requireAnotherAdmin(id);
             }
         }
-        boolean wasCustomer = pmsCurrent.contains(Roles.DISTRIBUTOR);
-        boolean isCustomer = wanted.contains(Roles.DISTRIBUTOR);
+        boolean wasCustomer = pmsCurrent.stream().anyMatch(Roles::isPortal);
+        boolean isCustomer = wanted.stream().anyMatch(Roles::isPortal);
         if (wasCustomer != isCustomer && !pmsCurrent.isEmpty()) {
             throw new BusinessRuleException("KIND_CHANGE",
                     "A distributor login can't become a staff account, or the other way round. Create a separate sign-in instead.");
@@ -500,7 +511,7 @@ public class StaffService {
         if (!unknown.isEmpty()) {
             throw new BusinessRuleException("UNKNOWN_ROLE", "These are not roles of this system: " + String.join(", ", unknown) + ".");
         }
-        if (clean.contains(Roles.DISTRIBUTOR)) {
+        if (clean.stream().anyMatch(Roles::isPortal)) {
             if (clean.size() > 1) {
                 throw new BusinessRuleException("CUSTOMER_ONLY", "A distributor login can't also hold staff roles.");
             }
@@ -554,7 +565,7 @@ public class StaffService {
         Instant lastActive = sessions.stream().map(Session::lastAccess).filter(Objects::nonNull).max(Comparator.naturalOrder()).orElse(null);
         String name = (Objects.toString(p.firstName(), "") + " " + Objects.toString(p.lastName(), "")).trim();
         return new StaffMember(p.id(), p.username(), p.firstName(), p.lastName(), name.isEmpty() ? p.username() : name, p.email(),
-                pmsRoles.contains(Roles.DISTRIBUTOR) ? "DISTRIBUTOR" : "STAFF", pmsRoles, status, p.enabled(), locked, p.totp(),
+                pmsRoles.stream().anyMatch(Roles::isPortal) ? "DISTRIBUTOR" : "STAFF", pmsRoles, status, p.enabled(), locked, p.totp(),
                 p.requiredActions(), customerId, customer == null ? null : customer.name(), customer == null ? null : customer.code(),
                 p.createdAt(), sessions.size(), lastActive, p.id().equals(me), lastSignIn,
                 pending == null ? List.of() : pending.roles(), pending == null ? null : pending.requestNo());

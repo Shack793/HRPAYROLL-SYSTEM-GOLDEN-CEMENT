@@ -41,7 +41,10 @@ public enum Permission {
     BUDGETS_EDIT,
     /** Create, edit, suspend and delete sign-ins for staff and distributors (Keycloak). */
     STAFF_MANAGE,
+    /** Signs in to the distributor portal: orders, deliveries and claims for their own account. */
     PORTAL_SELF,
+    /** The distributor account's money: invoices, payments, statement, credit and expenses. Owners only, never retailers. */
+    PORTAL_ACCOUNT,
     /** Sales dashboards, orders and distributors (read). */
     SALES_VIEW,
     /** Take orders for assigned distributors, follow up, prepare distributor applications. */

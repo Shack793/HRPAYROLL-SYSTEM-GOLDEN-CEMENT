@@ -62,6 +62,17 @@ class StaffServiceTest {
     }
 
     @Test
+    void everyRoleIsListedWithItsOwnNameAndDescription() {
+        // The staff form builds its role choices from this list; one role without text once emptied it.
+        List<StaffService.RoleInfo> roles = staff.roles();
+        assertThat(roles).extracting(StaffService.RoleInfo::name).containsExactlyElementsOf(Roles.ALL);
+        assertThat(roles).allSatisfy(role -> {
+            assertThat(role.label()).as(role.name()).isNotBlank().isNotEqualTo(role.name());
+            assertThat(role.description()).as(role.name()).isNotBlank();
+        });
+    }
+
+    @Test
     void privilegedRolesWaitForTheFinanceManager() {
         directory.add("manager", Set.of(Roles.FINANCE_MANAGER), true);
         StaffService.Created created = asAdmin(() -> staff.create(input("efua.mensah", List.of(Roles.FINANCE_MANAGER, Roles.AUDITOR), null, false)));
@@ -274,6 +285,7 @@ class StaffServiceTest {
 
         final Map<String, Entry> entries = new LinkedHashMap<>();
         final List<String> signedOut = new ArrayList<>();
+        final List<String> emailed = new ArrayList<>();
 
         String add(String username, Set<String> roles, boolean enabled) {
             String id = UUID.randomUUID().toString();
@@ -311,7 +323,7 @@ class StaffServiceTest {
         @Override public void deleteCredential(String id, String credentialId) { }
         @Override public List<Session> sessions(String id) { return List.of(); }
         @Override public void signOut(String id) { signedOut.add(id); }
-        @Override public void sendActionsEmail(String id, List<String> actions, int lifespanSeconds) { }
+        @Override public void sendActionsEmail(String id, List<String> actions, int lifespanSeconds) { emailed.add(id); }
         @Override public Lockout lockout(String id) { return new Lockout(false, 0, null, null); }
         @Override public void unlock(String id) { }
         @Override public List<SignInEvent> events(Collection<String> types, Instant since, int max) { return List.of(); }

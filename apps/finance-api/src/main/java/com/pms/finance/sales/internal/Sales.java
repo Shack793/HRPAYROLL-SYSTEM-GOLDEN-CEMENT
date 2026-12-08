@@ -34,6 +34,19 @@ public final class Sales {
     /** Statuses that count as sold (approved and not cancelled). */
     static final List<String> SOLD = List.of("CONFIRMED", "LOADING", "DISPATCHED", "DELIVERED", "CLOSED");
 
+    /**
+     * Sales staff see a distributor's order only once it has been sent to Golden Cement. Until then (a draft, or a
+     * retailer's order waiting for, or declined by, the distributor) it is the distributor's business alone. SQL over
+     * {@code sales.orders o}.
+     */
+    static final String SENT = "(o.channel <> 'PORTAL' OR o.submitted_at IS NOT NULL)";
+    /** The distributor's own steps with a retailer's order, never shown to Golden Cement. */
+    static final List<String> DISTRIBUTOR_ONLY_EVENTS = List.of("SENT_FOR_REVIEW", "REVIEW_DECLINED");
+
+    static boolean sent(OrderView o) {
+        return !"PORTAL".equals(o.channel()) || o.submittedAt() != null;
+    }
+
     public record OrderView(UUID id, String orderNo, UUID customerId, String customerName, String customerCode, String accountType,
                      String channel, String status, String collection, UUID siteId, String siteName, String siteAddress,
                      LocalDate requestedDate, LocalDate scheduledDate, Integer loadingPoint, String paymentMethod,
@@ -42,7 +55,8 @@ public final class Sales {
                      OffsetDateTime submittedAt, String decidedBy, String decidedName, OffsetDateTime decidedAt,
                      UUID reservationId, String creditReasons, String creditMessage, UUID proformaDocId,
                      OffsetDateTime deliveredAt, String officerId, String officerName, int version,
-                     OffsetDateTime createdAt, OffsetDateTime updatedAt, OffsetDateTime fullyPaidAt, OffsetDateTime pickupDeadline, OffsetDateTime pickupExpiredAt) {
+                     OffsetDateTime createdAt, OffsetDateTime updatedAt, OffsetDateTime fullyPaidAt, OffsetDateTime pickupDeadline, OffsetDateTime pickupExpiredAt,
+                     String reviewStatus, OffsetDateTime reviewRequestedAt, String reviewedName, OffsetDateTime reviewedAt, String reviewNote) {
     }
 
     public record LineView(UUID id, int lineNo, String sku, String description, BigDecimal quantity, String uom,
@@ -76,13 +90,14 @@ public final class Sales {
 
     public record OrderDetail(OrderView order, List<LineView> lines, List<SlipView> slips, List<EventView> events,
                        List<Check> checks, List<Map<String, Object>> invoices, List<ClaimView> claims, List<NoticeView> notices,
-                       Actions can, List<OrderTruckPlans.PlannedTruck> plannedTrucks, boolean weighbridgeDispatch) {
+                       Actions can, List<OrderTruckPlans.PlannedTruck> plannedTrucks, boolean weighbridgeDispatch, BigDecimal paymentAmount,
+                       OrderChanges.Amendment amendment) {
     }
 
     /** What the person looking at an order may do with it now. */
     public record Actions(boolean edit, boolean submit, boolean approve, boolean cancel, boolean recheck, boolean confirmReceipt,
                    boolean claim, boolean assignTrucks, boolean reschedule, boolean payNotice, boolean askOverride,
-                   boolean sendForLoading, boolean markLoaded) {
+                   boolean sendForLoading, boolean markLoaded, boolean payFromWallet) {
     }
 
     /* ------------------------------------------------------------ inputs */
@@ -95,11 +110,7 @@ public final class Sales {
         public OrderInput(UUID customerId,List<LineInput> lines,String collection,UUID siteId,LocalDate requestedDate,String paymentMethod,String notes,Boolean submit){this(customerId,lines,collection,siteId,requestedDate,paymentMethod,notes,submit,null);}
     }
 
-    /** {@code stockReason}: why the manager approves although free stock doesn't cover the order. */
-    public record DecisionInput(String note, LocalDate scheduledDate, Integer loadingPoint, String stockReason) {
-        public DecisionInput(String note, LocalDate scheduledDate, Integer loadingPoint) {
-            this(note, scheduledDate, loadingPoint, null);
-        }
+    public record DecisionInput(String note, LocalDate scheduledDate, Integer loadingPoint) {
     }
 
     public record TruckAssignment(UUID slipId, UUID truckId, String vehicleReg, String driverName, String driverPhone, OffsetDateTime pickupAt) {
@@ -116,47 +127,9 @@ public final class Sales {
                       String taxCode, BigDecimal tax, BigDecimal tonnes, BigDecimal perTruck, String kind) {
     }
 
-    /**
-     * A product a distributor can order, with their price and how much is in stock: {@code stock} is IN_STOCK, LIMITED,
-     * IN_PRODUCTION or OUT (null when the store doesn't track it); staff also see the free quantity and what production in
-     * progress is still making, in the product's unit and in tonnes.
-     */
+    /** A product a distributor can order, with their price. */
+    /** {@code stock}: AVAILABLE, LIMITED or MADE_TO_ORDER (never quantities), or null when the store doesn't keep the product. */
     public record CatalogItem(String sku, String name, String category, String uom, BigDecimal kgPerUnit, BigDecimal unitPrice,
-                       String taxCode, BigDecimal taxRate, BigDecimal perTruck, String priceList, String stock, BigDecimal freeQuantity,
-                       BigDecimal freeTonnes, BigDecimal inProduction, BigDecimal inProductionTonnes) {
-        public CatalogItem(String sku, String name, String category, String uom, BigDecimal kgPerUnit, BigDecimal unitPrice,
-                           String taxCode, BigDecimal taxRate, BigDecimal perTruck, String priceList) {
-            this(sku, name, category, uom, kgPerUnit, unitPrice, taxCode, taxRate, perTruck, priceList, null, null, null, null, null);
-        }
-    }
-
-    /**
-     * One product of an order against the store: what the order needs and what is free for it (its own hold counts as
-     * free), and the production in progress due by the order's collection day {@code by}, which counts toward stock.
-     * {@code stock} is null when the store doesn't track the product.
-     */
-    public record StockLine(String sku, String description, BigDecimal neededTonnes, BigDecimal needed,
-                            com.pms.finance.sales.StockPosition.Stock stock, LocalDate by,
-                            List<com.pms.finance.sales.StockPosition.Run> dueRuns) {
-
-        /** More than is free in the store now. */
-        public boolean isShort() {
-            return stock != null && neededTonnes.compareTo(stock.freeTonnes()) > 0;
-        }
-
-        /** Production in progress planned for the collection day or before, in tonnes. */
-        public BigDecimal dueTonnes() {
-            return dueRuns.stream().map(com.pms.finance.sales.StockPosition.Run::remainingTonnes).reduce(BigDecimal.ZERO, BigDecimal::add);
-        }
-
-        /** Short now, but production in progress due by the collection day covers the rest. */
-        public boolean fromProduction() {
-            return isShort() && neededTonnes.compareTo(stock.freeTonnes().add(dueTonnes())) <= 0;
-        }
-
-        /** Short even counting production in progress due in time: approving needs a reason. */
-        public boolean uncovered() {
-            return isShort() && !fromProduction();
-        }
+                       String taxCode, BigDecimal taxRate, BigDecimal perTruck, String priceList, String stock) {
     }
 }

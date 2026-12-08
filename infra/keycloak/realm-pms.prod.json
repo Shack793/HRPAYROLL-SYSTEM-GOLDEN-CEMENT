@@ -322,6 +322,10 @@
         "description": "Distributor: orders, pays and follows deliveries for their own account in the distributor portal"
       },
       {
+        "name": "retailer",
+        "description": "Retailer: orders cement through a distributor's account, added by that distributor; sees only their own orders"
+      },
+      {
         "name": "sales_manager",
         "description": "Sales manager: approves distributor orders, assigns distributors, sets targets"
       },
@@ -467,9 +471,9 @@
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": false,
       "rootUrl": "${APP_URL}",
-      "baseUrl": "/finance",
+      "baseUrl": "/",
       "redirectUris": [
-        "${APP_URL}/finance/api/auth/callback"
+        "${APP_URL}/api/auth/callback"
       ],
       "webOrigins": [
         "${APP_URL}"
@@ -480,7 +484,7 @@
       "attributes": {
         "pkce.code.challenge.method": "S256",
         "post.logout.redirect.uris": "${APP_URL}/",
-        "backchannel.logout.url": "${APP_URL}/finance/api/auth/backchannel-logout",
+        "backchannel.logout.url": "${APP_URL}/api/auth/backchannel-logout",
         "backchannel.logout.session.required": "true",
         "backchannel.logout.revoke.offline.tokens": "false",
         "use.refresh.tokens": "true",
@@ -838,6 +842,7 @@
         "customer",
         "system_admin",
         "distributor",
+        "retailer",
         "sales_manager",
         "sales_officer",
         "appointment_officer",
@@ -867,6 +872,7 @@
         "customer",
         "system_admin",
         "distributor",
+        "retailer",
         "sales_manager",
         "sales_officer",
         "appointment_officer",

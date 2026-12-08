@@ -1,9 +1,8 @@
 import { expect, test } from '@playwright/test';
-import { financePath } from '../src/lib/paths';
 
 test('the real Keycloak sign-in is a gold brand panel beside a plain form', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto(financePath('/api/auth/login'));
+    await page.goto('/api/auth/login');
     await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
     await expect(page.getByPlaceholder('Username or email')).toBeVisible();
     await expect(page.getByPlaceholder('Password')).toBeVisible();
@@ -16,7 +15,7 @@ test('the real Keycloak sign-in is a gold brand panel beside a plain form', asyn
 });
 
 test('the sign-in fits desktop windows without scrolling', async ({ page }) => {
-    await page.goto(financePath('/api/auth/login'));
+    await page.goto('/api/auth/login');
     for (const size of [
         { width: 1440, height: 900 },
         { width: 1366, height: 768 },
@@ -37,7 +36,7 @@ test('phones get the form alone, without the brand panel', async ({ browser }) =
     ]) {
         const context = await browser.newContext({ viewport });
         const page = await context.newPage();
-        await page.goto(financePath('/api/auth/login'));
+        await page.goto('/api/auth/login');
         await expect(page.locator('#username')).toBeVisible();
         await expect(page.locator('.pms-panel')).toBeHidden();
         await expect(page.locator('#kc-login')).toBeInViewport();
@@ -49,17 +48,17 @@ test('phones get the form alone, without the brand panel', async ({ browser }) =
 test('unavailable and welcome are the same split page as the sign-in, with the gold brand panel beside them', async ({ page }) => {
     for (const [path, heading, cta, href] of [
         ['/unavailable?reason=auth', 'Sign-in is temporarily unavailable', 'Try signing in again', '/api/auth/login?returnTo=%2F'],
-        ['/welcome', 'Golden Cement SmartProSys', 'Sign in', '/api/auth/login'],
+        ['/', 'Golden Cement SmartProSys', 'Sign in', '/api/auth/login'],
     ] as const) {
         await page.setViewportSize({ width: 1440, height: 900 });
-        await page.goto(financePath(path));
+        await page.goto(path);
         await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
         await expect(page.locator('.auth-brand')).toBeVisible();
         await expect(page.locator('.auth-brand-title')).toHaveText('Golden Cement SmartProSys');
         await expect(page.locator('.auth-brand-slogan')).toHaveText('The eye of the eagle');
         await expect(page.locator('iframe')).toHaveCount(0);
         expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(900);
-        await expect(page.getByRole('link', { name: cta, exact: true })).toHaveAttribute('href', financePath(href));
+        await expect(page.getByRole('link', { name: cta, exact: true })).toHaveAttribute('href', href);
         await page.setViewportSize({ width: 390, height: 844 });
         await expect(page.locator('.auth-brand')).toBeHidden();
         await expect(page.locator('.auth-slogan')).toHaveText('The eye of the eagle');
@@ -70,7 +69,7 @@ test('unavailable and welcome are the same split page as the sign-in, with the g
 
 test('registration shows the gold brand panel beside the form, which scrolls on its own', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto(financePath('/register'));
+    await page.goto('/register');
     await expect(page.getByRole('heading', { name: 'Register as a distributor' })).toBeVisible();
     await expect(page.locator('.auth-brand-slogan')).toHaveText('The eye of the eagle');
     await expect(page.locator('iframe')).toHaveCount(0);

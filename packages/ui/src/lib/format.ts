@@ -48,7 +48,7 @@ export function tonnes(v: Numeric, precise = false): string {
 }
 
 export function percent(v: Numeric, digits = 1): string {
-  return `${toNumber(v).toFixed(digits)}%`;
+  return `${toNumber(v).toLocaleString("en-GH", { minimumFractionDigits: digits, maximumFractionDigits: digits })}%`;
 }
 
 export function pctChange(current: Numeric, previous: Numeric): number | null {
@@ -109,8 +109,11 @@ const METHODS: Record<string, string> = {
   TELECEL_CASH: "Telecel Cash", AT_MONEY: "AT Money", CARD: "Card",
 };
 
+/** Shown in lists but never offered on the receipt form: a certificate received on its own, with no money. */
+const LABEL_ONLY: Record<string, string> = { WITHHOLDING: "Withholding certificate" };
+
 export function paymentMethod(v: string | null | undefined): string {
-  return v ? (METHODS[v] ?? humanize(v)) : "—";
+  return v ? (METHODS[v] ?? LABEL_ONLY[v] ?? humanize(v)) : "—";
 }
 
 export const PAYMENT_METHODS = Object.entries(METHODS).map(([value, label]) => ({ value, label }));

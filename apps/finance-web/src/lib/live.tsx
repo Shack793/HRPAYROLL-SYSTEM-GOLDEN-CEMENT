@@ -2,7 +2,6 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
-import { financePath } from "./paths";
 
 export type Activity = { type: string; ref: string | null; party: string | null; amount: string | null; id: string; at: string };
 
@@ -29,7 +28,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
     let closed = false;
 
     const connect = () => {
-      source = new EventSource(financePath("/api/bff/api/v1/live/stream"));
+      source = new EventSource("/api/bff/api/v1/live/stream");
       source.addEventListener("ready", () => setState((s) => ({ ...s, connected: true })));
       source.addEventListener("activity", (e) => {
         const a = JSON.parse((e as MessageEvent).data) as Activity;

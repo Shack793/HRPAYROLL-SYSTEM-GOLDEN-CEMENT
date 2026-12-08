@@ -7,24 +7,23 @@ import { type NextRequest, NextResponse } from 'next/server';
  *  - HSTS and the other browser protections when served over HTTPS;
  *  - x-pms-path, so server components can send someone back to the page they asked for;
  *  - anyone without a session cookie goes to sign-in (the session itself is checked on the server),
- *    except link-preview bots, which are shown the public /welcome page so shared links get a preview.
+ *    except link-preview bots, which are shown the public welcome page (/) so shared links get a preview.
  */
-const BASE_PATH = '/finance';
-const PUBLIC = ['/verify', '/account/', '/unavailable', '/privacy', '/staff-test', '/welcome', '/register'];
+const PUBLIC = ['/verify', '/account/', '/unavailable', '/privacy', '/staff-test', '/register'];
 /** Crawlers that read a page's Open Graph tags to draw a link preview; they never sign in. */
 const PREVIEW_BOTS = /whatsapp|facebookexternalhit|facebot|meta-externalagent|twitterbot|linkedinbot|slackbot|slack-imgproxy|telegrambot|discordbot|skypeuripreview|microsoftpreview|teamsbot|applebot|pinterest|redditbot|embedly|iframely|vkshare|viber|snapchat|kakaotalk|line-poker|mastodon|bluesky|cardyb|googlebot|bingbot|duckduckbot|yandex/i;
 const secure = (process.env.APP_URL ?? '').startsWith('https://');
-const appUrl = (process.env.APP_URL ?? 'http://localhost:3000/finance').replace(/\/$/, '');
+const appUrl = (process.env.APP_URL ?? 'http://localhost:3000').replace(/\/$/, '');
 const dev = process.env.NODE_ENV !== 'production';
 
 export function proxy(request: NextRequest) {
     const { pathname, search } = request.nextUrl;
-    const appPath = pathname === BASE_PATH ? '/' : pathname.startsWith(`${BASE_PATH}/`) ? pathname.slice(BASE_PATH.length) : pathname;
-    const isPublic = PUBLIC.some((p) => appPath === p || appPath.startsWith(p.endsWith('/') ? p : `${p}/`));
+    // The welcome page is exactly "/": every other address starts with "/", so it is never matched as a prefix.
+    const isPublic = pathname === '/' || PUBLIC.some((p) => pathname === p || pathname.startsWith(p.endsWith('/') ? p : `${p}/`));
     const signedIn = !!(request.cookies.get('pms_session') || request.cookies.get('__Host-pms_session'));
     const previewBot = !isPublic && !signedIn && PREVIEW_BOTS.test(request.headers.get('user-agent') ?? '');
     if (!isPublic && !signedIn && !previewBot) {
-        const url = new URL(`${BASE_PATH}/api/auth/login`, appUrl);
+        const url = new URL('/api/auth/login', appUrl);
         url.searchParams.set('returnTo', pathname + search);
         const response = NextResponse.redirect(url);
         response.headers.set('x-frame-options', 'DENY');
@@ -54,7 +53,7 @@ export function proxy(request: NextRequest) {
     requestHeaders.set('content-security-policy', csp);
     requestHeaders.set('x-pms-path', pathname + search);
     const response = previewBot
-        ? NextResponse.rewrite(new URL(`${BASE_PATH}/welcome`, request.url), { request: { headers: requestHeaders } })
+        ? NextResponse.rewrite(new URL('/', request.url), { request: { headers: requestHeaders } })
         : NextResponse.next({ request: { headers: requestHeaders } });
     if (previewBot) response.headers.set('vary', 'User-Agent');
     response.headers.set('content-security-policy', csp);

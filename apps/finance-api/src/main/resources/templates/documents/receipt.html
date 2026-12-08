@@ -47,15 +47,17 @@
 
 <div class="label" style="margin-top: 14pt;">Applied to</div>
 <table class="lines">
-  <thead><tr><th>Invoice</th><th>Invoice date</th><th class="num">Amount applied</th></tr></thead>
+  <thead><tr><th>Invoice</th><th>Invoice date</th><th>Order</th><th class="num">Cement</th><th class="num">Amount applied</th></tr></thead>
   <tbody>
     <tr th:each="a : ${allocations}">
       <td class="mono" th:text="${a.invoice_no}">INV</td>
       <td th:text="${a.invoice_date}">date</td>
+      <td class="mono" th:text="${a.order_ref != null ? a.order_ref : ''}">SO</td>
+      <td class="num mono" th:text="${a.tonnes != null and a.tonnes.signum() > 0 ? #numbers.formatDecimal(a.tonnes, 1, 'COMMA', 2, 'POINT') + ' t' : ''}">35.00 t</td>
       <td class="num mono" th:text="${#numbers.formatDecimal(a.amount, 1, 'COMMA', 2, 'POINT')}">0.00</td>
     </tr>
     <tr th:if="${unapplied.signum() > 0}">
-      <td colspan="2" class="muted">Held as credit on the account</td>
+      <td colspan="4" class="muted">Held as credit on the account</td>
       <td class="num mono" th:text="${#numbers.formatDecimal(unapplied, 1, 'COMMA', 2, 'POINT')}">0.00</td>
     </tr>
   </tbody>

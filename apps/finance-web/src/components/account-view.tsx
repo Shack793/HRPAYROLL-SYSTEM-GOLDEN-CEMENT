@@ -4,17 +4,26 @@ import { matchesQuery, SearchBox } from "@/components/toolbar";
 import { cn, compactMoney, date, money, Pagination, paymentMethod, Segmented, StatusBadge, toNumber, tonnes, usePaged } from "@pms/ui";
 import { Download, FileText } from "lucide-react";
 import * as React from "react";
-import { financePath } from "@/lib/paths";
 
 export type AccountSummary = {
   customer: { id: string; code: string; name: string; accountType: string; termsDays: number };
-  balances: { owed: string; overdue: string; open_invoices: number; next_due: string | null; credit: string; creditLimit: string; available: string };
+  balances: { owed: string; overdue: string; open_invoices: number; next_due: string | null; credit: string; creditLimit: string; available: string; reserved?: string; exposure?: string };
   recentInvoices: AccountInvoice[];
   recentReceipts: AccountReceipt[];
   monthly: { month: string; billed: string; tonnes: string }[];
 };
-export type AccountInvoice = { id: string; invoice_no: string; kind: string; invoice_date: string; due_date: string; total: string; settled: string; balance: string; status: string; order_ref: string | null; document_id: string | null };
-export type AccountReceipt = { id: string; receipt_no: string; received_at: string; method: string; amount: string; wht_amount: string; vat_withheld_amount: string; settled_amount: string; reference: string | null; status: string; document_id: string | null };
+export type AccountInvoice = {
+  id: string; invoice_no: string; kind: string; invoice_date: string; due_date: string; total: string; settled: string; balance: string; status: string;
+  order_ref: string | null; document_id: string | null;
+  /** The cement billed, in tonnes (the weighbridge's weight when the truck was weighed), and how many of its trucks were weighed. */
+  tonnes?: string | null; trucks?: number; weighed_trucks?: number;
+};
+export type AccountReceipt = {
+  id: string; receipt_no: string; received_at: string; method: string; amount: string; wht_amount: string; vat_withheld_amount: string; settled_amount: string;
+  reference: string | null; status: string; document_id: string | null;
+  /** The invoices this payment settled and the cement on them, in tonnes. */
+  paid_for?: string | null; tonnes?: string | null;
+};
 export type AccountStatement = {
   from: string; to: string; opening: string; closing: string; overdue: string; credit: string;
   lines: { date: string; type: string; docNo: string; description: string; debit: string; credit: string; balance: string }[];
@@ -39,19 +48,11 @@ export function AccountView({ summary, invoices, receipts, statement, docBase, s
   activeTab?: "invoices" | "payments" | "statement";
   onTabChange?: (tab: "invoices" | "payments" | "statement") => void;
 }) {
-  const docUrl = (id: string) => financePath(`${docBase}${id}`);
-  const [localTab, setLocalTab] = React.useState<"invoices" | "payments" | "statement">("invoices");
+  const [localTab, setLocalTab] = React.useState<string>("invoices");
   const tab = activeTab ?? localTab;
-  const [q, setQ] = React.useState("");
-  const [which, setWhich] = React.useState<"all" | "open" | "paid">("all");
-  const inv = usePaged(invoices.filter((i) => (which === "all" || (which === "open" ? toNumber(i.balance) > 0 && i.status !== "VOID" : toNumber(i.balance) <= 0)) && matchesQuery(q, i.invoice_no, i.order_ref, i.status)), 15);
-  const pay = usePaged((receipts ?? []).filter((r) => matchesQuery(q, r.receipt_no, r.reference, r.method)), 15);
-  const newestStatement = React.useMemo(() => [...(statement?.lines ?? [])].reverse(), [statement?.lines]);
-  const st = usePaged(newestStatement, 15);
-  const setTab = onTabChange ?? setLocalTab;
+  const setTab = (onTabChange as ((t: string) => void) | undefined) ?? setLocalTab;
   const b = summary.balances;
   const account = summary.customer.accountType === "ACCOUNT";
-  const open = invoices.filter((i) => toNumber(i.balance) > 0 && i.status !== "VOID");
   const maxBilled = Math.max(...summary.monthly.map((m) => toNumber(m.billed)), 1);
 
   return (
@@ -95,42 +96,84 @@ export function AccountView({ summary, invoices, receipts, statement, docBase, s
         </section>
       ) : null}
 
-      <section className="grid gap-3">
+      <AccountRecords invoices={invoices} receipts={receipts} statement={statement} docBase={docBase} statementPdf={statementPdf}
+        onInvoice={onInvoice} tab={tab} onTabChange={setTab} />
+      <p className="text-center text-[12.5px] text-faint">Pay by bank transfer or mobile money and quote your invoice number, or your customer code {summary.customer.code}. Payments show here once received.</p>
+    </div>
+  );
+}
+
+/**
+ * The account's records: invoices, payments and the statement, each searchable and paged. `extraTabs` adds the page's
+ * own tabs (their content comes as children); `filter` narrows the invoices when a card, month or age is picked.
+ */
+export function AccountRecords({ invoices, receipts, statement, docBase, statementPdf, onInvoice, tab, onTabChange, extraTabs = [], filter, onClearFilter, children }: {
+  invoices: AccountInvoice[];
+  receipts?: AccountReceipt[];
+  statement?: AccountStatement | null;
+  docBase: string;
+  statementPdf?: string;
+  onInvoice?: (id: string) => void;
+  tab: string;
+  onTabChange: (tab: string) => void;
+  extraTabs?: { value: string; label: string }[];
+  filter?: { label: React.ReactNode; test: (i: AccountInvoice) => boolean } | null;
+  onClearFilter?: () => void;
+  children?: React.ReactNode;
+}) {
+  const docUrl = (id: string) => `${docBase}${id}`;
+  const setTab = onTabChange;
+  const [q, setQ] = React.useState("");
+  const [which, setWhich] = React.useState<"all" | "open" | "paid">("all");
+  const picked = invoices.filter((i) => !filter || filter.test(i));
+  const inv = usePaged(picked.filter((i) => (which === "all" || (which === "open" ? toNumber(i.balance) > 0 && i.status !== "VOID" : toNumber(i.balance) <= 0)) && matchesQuery(q, i.invoice_no, i.order_ref, i.status)), 15);
+  const pay = usePaged((receipts ?? []).filter((r) => matchesQuery(q, r.receipt_no, r.reference, r.method)), 15);
+  const newestStatement = React.useMemo(() => [...(statement?.lines ?? [])].reverse(), [statement?.lines]);
+  const st = usePaged(newestStatement, 15);
+  const open = invoices.filter((i) => toNumber(i.balance) > 0 && i.status !== "VOID");
+  const own = ["invoices", "payments", "statement"].includes(tab);
+  return (
+    <section className="grid gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Segmented value={tab} onChange={setTab} options={[
             { value: "invoices", label: "Invoices", count: open.length }, ...(receipts ? [{ value: "payments" as const, label: "Payments" }] : []),
-            ...(statement ? [{ value: "statement" as const, label: "Statement" }] : []),
+            ...(statement ? [{ value: "statement" as const, label: "Statement" }] : []), ...extraTabs,
           ]} />
-          {tab !== "statement" ? (
+          {tab === "invoices" || tab === "payments" ? (
             <div className="flex flex-wrap items-center gap-2">
               <SearchBox value={q} onChange={setQ} placeholder={tab === "invoices" ? "Invoice or order number" : "Receipt or reference"} className="sm:w-60" />
               {tab === "invoices" ? <Segmented value={which} onChange={setWhich} options={[{ value: "all", label: "All" }, { value: "open", label: "To pay" }, { value: "paid", label: "Paid" }]} /> : null}
             </div>
           ) : null}
-          {tab === "statement" && statementPdf ? <a href={financePath(statementPdf)} target="_blank" rel="noopener" className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-[13px] font-medium hover:border-border-strong"><Download className="size-4" />Statement PDF</a> : null}
+          {tab === "statement" && statementPdf ? <a href={statementPdf} target="_blank" rel="noopener" className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-[13px] font-medium hover:border-border-strong"><Download className="size-4" />Statement PDF</a> : null}
         </div>
-        <div className="overflow-x-auto rounded-2xl border border-border bg-surface shadow-card">
+        {tab === "invoices" && filter ? (
+          <div className="flex flex-wrap items-center gap-2 rounded-lg bg-accent-soft px-3 py-1.5 text-[12.5px] text-accent-ink">
+            <span className="min-w-0 flex-1">{filter.label}</span>
+            {onClearFilter ? <button type="button" onClick={onClearFilter} className="font-semibold hover:underline">Show all</button> : null}
+          </div>
+        ) : null}
+        {own ? <div className="overflow-x-auto rounded-2xl border border-border bg-surface shadow-card">
           {tab === "invoices" ? (
             <><table className="w-full text-[13.5px]">
               <thead><tr className="border-b border-border bg-surface-2 text-left text-[11.5px] font-semibold uppercase tracking-[0.06em] text-faint">
-                <th className="px-4 py-2.5">Invoice</th><th className="px-4 py-2.5">Date</th><th className="px-4 py-2.5">Due</th><th className="px-4 py-2.5">Status</th><th className="px-4 py-2.5 text-right">Total</th><th className="px-4 py-2.5 text-right">To pay</th><th />
+                <th className="px-3 py-2.5">Invoice</th><th className="px-3 py-2.5">Date</th><th className="px-3 py-2.5 text-right">Cement</th><th className="px-3 py-2.5 text-right">Total</th><th className="px-3 py-2.5 text-right">To pay</th><th />
               </tr></thead>
               <tbody>
                 {inv.rows.map((i) => {
                   const late = toNumber(i.balance) > 0 && i.due_date && i.due_date.slice(0, 10) < new Date().toISOString().slice(0, 10);
                   return (
-                    <tr key={i.id} className={cn("border-b border-border last:border-0", onInvoice && "cursor-pointer hover:bg-surface-2")} onClick={() => onInvoice?.(i.id)}>
-                      <td className="px-4 py-2.5 font-mono text-[12.5px] text-ink">{i.invoice_no}</td>
-                      <td className="px-4 py-2.5 text-muted">{date(i.invoice_date)}</td>
-                      <td className={cn("px-4 py-2.5", late ? "font-medium text-bad" : "text-muted")}>{date(i.due_date)}</td>
-                      <td className="px-4 py-2.5"><StatusBadge status={i.status} /></td>
-                      <td className="px-4 py-2.5 text-right tabular">{money(i.total)}</td>
-                      <td className="px-4 py-2.5 text-right font-semibold tabular">{toNumber(i.balance) > 0 ? money(i.balance) : "—"}</td>
-                      <td className="px-3 py-2.5 text-right">{i.document_id ? <a href={docUrl(i.document_id)} target="_blank" rel="noopener" onClick={(e) => e.stopPropagation()} aria-label={`Download ${i.invoice_no}`} className="inline-grid size-8 place-items-center rounded-md text-muted hover:bg-surface-3 hover:text-fg"><FileText className="size-4" /></a> : null}</td>
+                    <tr key={i.id} className={cn("whitespace-nowrap border-b border-border last:border-0", onInvoice && "cursor-pointer hover:bg-surface-2")} onClick={() => onInvoice?.(i.id)}>
+                      <td className="px-3 py-2"><p className="font-mono text-[12.5px] text-ink">{i.invoice_no}</p><div className="mt-1"><StatusBadge status={i.status} /></div></td>
+                      <td className="px-3 py-2 text-muted"><p>{date(i.invoice_date)}</p>{i.due_date ? <p className={cn("text-[11.5px]", late ? "font-medium text-bad" : "text-faint")}>Due {date(i.due_date)}</p> : null}</td>
+                      <td className="px-3 py-2 text-right">{toNumber(i.tonnes) > 0 ? <><p className="tabular text-fg">{cementTonnes(i.tonnes)}</p>{i.trucks ? <p className={cn("text-[11.5px]", i.weighed_trucks === i.trucks ? "text-faint" : "text-warn")}>{weighedNote(i.trucks, i.weighed_trucks ?? 0)}</p> : null}</> : <span className="text-faint">—</span>}</td>
+                      <td className="px-3 py-2.5 text-right tabular">{money(i.total)}</td>
+                      <td className="px-3 py-2.5 text-right font-semibold tabular">{toNumber(i.balance) > 0 ? money(i.balance) : "—"}</td>
+                      <td className="px-2 py-2.5 text-right">{i.document_id ? <a href={docUrl(i.document_id)} target="_blank" rel="noopener" onClick={(e) => e.stopPropagation()} aria-label={`Download ${i.invoice_no}`} className="inline-grid size-8 place-items-center rounded-md text-muted hover:bg-surface-3 hover:text-fg"><FileText className="size-4" /></a> : null}</td>
                     </tr>
                   );
                 })}
-                {!invoices.length ? <tr><td colSpan={7} className="px-4 py-10 text-center text-muted">No invoices yet.</td></tr> : null}
+                {!inv.pager.total ? <tr><td colSpan={6} className="px-4 py-10 text-center text-muted">{invoices.length ? "No invoice matches." : "No invoices yet."}</td></tr> : null}
               </tbody>
             </table>
             <Pagination {...inv.pager} /></>
@@ -141,8 +184,12 @@ export function AccountView({ summary, invoices, receipts, statement, docBase, s
               </tr></thead>
               <tbody>
                 {pay.rows.map((r) => (
-                  <tr key={r.id} className="border-b border-border last:border-0">
-                    <td className="px-4 py-2.5 font-mono text-[12.5px] text-ink">{r.receipt_no}{r.status === "REVERSED" ? <StatusBadge status="REVERSED" className="ml-2" /> : null}</td>
+                  <tr key={r.id} className="whitespace-nowrap border-b border-border last:border-0">
+                    <td className="max-w-[15rem] px-4 py-2">
+                      <p className="font-mono text-[12.5px] text-ink">{r.receipt_no}{r.status === "REVERSED" ? <StatusBadge status="REVERSED" className="ml-2" /> : null}</p>
+                      {r.paid_for ? <p className="truncate text-[11.5px] text-faint" title={r.paid_for}>For {r.paid_for}{toNumber(r.tonnes) > 0 ? ` · ${cementTonnes(r.tonnes)}` : ""}</p>
+                        : r.status !== "REVERSED" ? <p className="text-[11.5px] text-faint">Held as credit</p> : null}
+                    </td>
                     <td className="px-4 py-2.5 text-muted">{date(r.received_at)}</td>
                     <td className="px-4 py-2.5 text-muted">{paymentMethod(r.method)}{r.reference ? <span className="ml-1 font-mono text-[12px] text-faint">{r.reference}</span> : null}</td>
                     <td className="px-4 py-2.5 text-right tabular"><span className="font-semibold">{money(r.settled_amount)}</span>{toNumber(r.wht_amount) > 0 ? <span className="block text-[11.5px] text-faint">incl. {money(r.wht_amount)} WHT certificate</span> : null}</td>
@@ -175,9 +222,18 @@ export function AccountView({ summary, invoices, receipts, statement, docBase, s
             </table>
             <Pagination {...st.pager} /></>
           ) : null}
-        </div>
+        </div> : children}
       </section>
-      <p className="text-center text-[12.5px] text-faint">Pay by bank transfer or mobile money and quote your invoice number, or your customer code {summary.customer.code}. Payments show here once received.</p>
-    </div>
   );
+}
+
+/** Tonnes of cement on an invoice or payment, e.g. "35.00 t". */
+function cementTonnes(v: string | number | null | undefined): string {
+  return `${toNumber(v ?? 0).toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} t`;
+}
+
+/** "Weighed", "1 of 2 trucks weighed" or "Not weighed", for the trucks billed on an invoice. */
+function weighedNote(trucks: number, weighed: number): string {
+  if (weighed === trucks) return trucks === 1 ? "Weighed" : `${trucks} trucks weighed`;
+  return weighed ? `${weighed} of ${trucks} trucks weighed` : "Not weighed";
 }

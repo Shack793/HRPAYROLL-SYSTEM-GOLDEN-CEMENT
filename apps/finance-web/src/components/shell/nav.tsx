@@ -1,5 +1,5 @@
 import {
-  BellRing, BookCheck, BookOpen, Building, CalendarCheck, ChartColumn, ClipboardCheck, Coins, DoorOpen, Factory, FileText, Fuel, Gauge, HandCoins, Inbox,
+  BellRing, BookCheck, BookOpen, Boxes, Building, CalendarCheck, ChartColumn, ClipboardCheck, Coins, DoorOpen, Factory, FileText, Fuel, Gauge, HandCoins, Inbox,
   Landmark, LayoutDashboard, ListChecks, MapPinned, MessageSquareWarning, Navigation, PackageCheck, PackageSearch, PencilLine, PiggyBank, Receipt, Route,
   Scale, ScrollText, Settings, ShieldCheck, Ship, Store, Sun, Tags, Target, Truck, Undo2, UserCog, UserPlus, Users, Wallet, Warehouse,
 } from "lucide-react";
@@ -7,7 +7,8 @@ import type * as React from "react";
 
 export type NavItem = {
   href: string; label: string; icon: React.ReactNode;
-  badge?: "approvals" | "unbilled" | "bank" | "orders" | "held" | "claims" | "applications" | "notices" | "needs" | "fleet" | "supply";
+  badge?: "approvals" | "unbilled" | "bank" | "orders" | "held" | "claims" | "applications" | "notices" | "needs" | "retailerOrders" | "stockLow"
+    | "fleet" | "supply";
   /** Shown in the menu only to people with one of these permissions (the page itself may admit more). */
   menuFor?: string[];
   /** Hidden from the menu for people with one of these permissions. */
@@ -19,10 +20,10 @@ export const NAV: NavGroup[] = [
   {
     label: "Overview",
     items: [
-      { href: "/", label: "Command centre", icon: <LayoutDashboard /> },
+      { href: "/finance", label: "Command centre", icon: <LayoutDashboard /> },
       { href: "/executive", label: "Executive cockpit", icon: <Gauge /> },
-      { href: "/approvals", label: "Approvals", icon: <Inbox />, badge: "approvals" },
-      { href: "/reports", label: "Reports", icon: <ChartColumn /> },
+      { href: "/finance/approvals", label: "Approvals", icon: <Inbox />, badge: "approvals" },
+      { href: "/finance/reports", label: "Reports", icon: <ChartColumn /> },
     ],
   },
   {
@@ -33,6 +34,7 @@ export const NAV: NavGroup[] = [
       { href: "/sales/day", label: "My day", icon: <Sun />, menuHiddenFor: ["SALES_APPROVE"] },
       { href: "/sales", label: "Sales overview", icon: <Gauge /> },
       { href: "/sales/orders", label: "Orders", icon: <PackageSearch /> },
+      { href: "/sales/stock", label: "Stock", icon: <Boxes />, menuFor: ["SALES_APPROVE"] },
       { href: "/sales/plan", label: "Loading plan", icon: <Warehouse />, badge: "held" },
       { href: "/sales/distributors", label: "Distributors", icon: <Store /> },
       { href: "/sales/claims", label: "Claims", icon: <MessageSquareWarning />, badge: "claims" },
@@ -44,34 +46,34 @@ export const NAV: NavGroup[] = [
     label: "Plant operations",
     items: [
       // In the order trucks move: booked, in at the gate, weighed, loaded or offloaded, weighed again, out.
-      { href: "/plant/dashboard", label: "Dashboard", icon: <LayoutDashboard />, menuFor: ["WEIGHBRIDGE_RECORD"] },
-      { href: "/plant", label: "Operations overview", icon: <Gauge /> },
-      { href: "/plant/approvals", label: "Operations approvals", icon: <ClipboardCheck /> },
-      { href: "/plant/appointments", label: "Truck appointments", icon: <CalendarCheck /> },
-      { href: "/plant/gate", label: "Gate", icon: <DoorOpen /> },
-      { href: "/plant/weighbridge", label: "Weighbridge", icon: <Scale /> },
-      { href: "/plant/manual-entry", label: "Manual entry", icon: <PencilLine /> },
-      { href: "/plant/manual-records", label: "Manual records", icon: <ListChecks /> },
-      { href: "/plant/loading", label: "Loading bay", icon: <PackageCheck /> },
-      { href: "/plant/register", label: "Weighbridge register", icon: <BookCheck /> },
-      { href: "/plant/warehouse", label: "Warehouse", icon: <Warehouse /> },
-      { href: "/plant/production", label: "Production", icon: <Factory /> },
+      { href: "/operations/dashboard", label: "Dashboard", icon: <LayoutDashboard />, menuFor: ["WEIGHBRIDGE_RECORD"] },
+      { href: "/operations", label: "Operations overview", icon: <Gauge /> },
+      { href: "/operations/approvals", label: "Operations approvals", icon: <ClipboardCheck /> },
+      { href: "/operations/appointments", label: "Truck appointments", icon: <CalendarCheck /> },
+      { href: "/operations/gate", label: "Gate", icon: <DoorOpen /> },
+      { href: "/operations/weighbridge", label: "Weighbridge", icon: <Scale /> },
+      { href: "/operations/manual-entry", label: "Manual entry", icon: <PencilLine /> },
+      { href: "/operations/manual-records", label: "Manual records", icon: <ListChecks /> },
+      { href: "/operations/loading", label: "Loading bay", icon: <PackageCheck /> },
+      { href: "/operations/register", label: "Weighbridge register", icon: <BookCheck /> },
+      { href: "/operations/warehouse", label: "Warehouse", icon: <Warehouse /> },
+      { href: "/operations/production", label: "Production", icon: <Factory /> },
     ],
   },
   {
     label: "Fleet",
     items: [
-      { href: "/plant/tracking", label: "Live tracking", icon: <Navigation /> },
-      { href: "/plant/fleet-approvals", label: "Route and fuel approvals", icon: <ClipboardCheck />, badge: "fleet" },
-      { href: "/plant/routes", label: "Routes and places", icon: <Route /> },
-      { href: "/plant/fuel", label: "Fuel", icon: <Fuel /> },
-      { href: "/plant/fleet", label: "Fleet register", icon: <Truck /> },
+      { href: "/operations/tracking", label: "Live tracking", icon: <Navigation /> },
+      { href: "/operations/fleet-approvals", label: "Route and fuel approvals", icon: <ClipboardCheck />, badge: "fleet" },
+      { href: "/operations/routes", label: "Routes and places", icon: <Route /> },
+      { href: "/operations/fuel", label: "Fuel", icon: <Fuel /> },
+      { href: "/operations/fleet", label: "Fleet register", icon: <Truck /> },
     ],
   },
   {
     label: "Supply",
     items: [
-      { href: "/supply", label: "Bulk discharges", icon: <Ship />, badge: "supply" },
+      { href: "/operations/supply", label: "Bulk discharges", icon: <Ship />, badge: "supply" },
     ],
   },
   {
@@ -84,51 +86,51 @@ export const NAV: NavGroup[] = [
   {
     label: "Billing",
     items: [
-      { href: "/billing/unbilled", label: "Unbilled deliveries", icon: <Truck />, badge: "unbilled" },
-      { href: "/billing/runs", label: "Billing runs", icon: <ListChecks /> },
-      { href: "/billing/invoices", label: "Invoices", icon: <FileText /> },
-      { href: "/billing/corrections", label: "Corrections", icon: <Undo2 /> },
+      { href: "/finance/billing/unbilled", label: "Unbilled deliveries", icon: <Truck />, badge: "unbilled" },
+      { href: "/finance/billing/runs", label: "Billing runs", icon: <ListChecks /> },
+      { href: "/finance/billing/invoices", label: "Invoices", icon: <FileText /> },
+      { href: "/finance/billing/corrections", label: "Corrections", icon: <Undo2 /> },
     ],
   },
   {
     label: "Receivables",
     items: [
-      { href: "/receivables/receipts", label: "Receipts", icon: <Receipt /> },
-      { href: "/receivables/allocation", label: "Cash allocation", icon: <HandCoins /> },
-      { href: "/customers", label: "Distributor accounts", icon: <Users /> },
-      { href: "/receivables/notices", label: "Payment notices", icon: <BellRing />, badge: "notices" },
-      { href: "/credit", label: "Credit control", icon: <ShieldCheck /> },
-      { href: "/wallets", label: "Prepaid wallets", icon: <Wallet /> },
-      { href: "/collections", label: "Collections", icon: <Coins /> },
-      { href: "/banking", label: "Banking", icon: <Landmark />, badge: "bank" },
+      { href: "/finance/receivables/receipts", label: "Receipts", icon: <Receipt /> },
+      { href: "/finance/receivables/allocation", label: "Cash allocation", icon: <HandCoins /> },
+      { href: "/finance/customers", label: "Distributor accounts", icon: <Users /> },
+      { href: "/finance/receivables/notices", label: "Payment notices", icon: <BellRing />, badge: "notices" },
+      { href: "/finance/credit", label: "Credit control", icon: <ShieldCheck /> },
+      { href: "/finance/wallets", label: "Distributor wallets", icon: <Wallet /> },
+      { href: "/finance/collections", label: "Collections", icon: <Coins /> },
+      { href: "/finance/banking", label: "Banking", icon: <Landmark />, badge: "bank" },
     ],
   },
   {
     label: "Payables",
     items: [
-      { href: "/payables/suppliers", label: "Suppliers", icon: <Building /> },
-      { href: "/payables/bills", label: "Supplier bills", icon: <ScrollText /> },
-      { href: "/payables/runs", label: "Payment runs", icon: <ClipboardCheck /> },
+      { href: "/finance/payables/suppliers", label: "Suppliers", icon: <Building /> },
+      { href: "/finance/payables/bills", label: "Supplier bills", icon: <ScrollText /> },
+      { href: "/finance/payables/runs", label: "Payment runs", icon: <ClipboardCheck /> },
     ],
   },
   {
     label: "Accounting",
     items: [
-      { href: "/ledger/journals", label: "Journals", icon: <BookOpen /> },
-      { href: "/ledger/trial-balance", label: "Trial balance", icon: <Scale /> },
-      { href: "/ledger/close", label: "Month close", icon: <CalendarCheck /> },
-      { href: "/costing", label: "Production costing", icon: <Factory /> },
-      { href: "/budgets", label: "Budgets", icon: <PiggyBank /> },
+      { href: "/finance/ledger/journals", label: "Journals", icon: <BookOpen /> },
+      { href: "/finance/ledger/trial-balance", label: "Trial balance", icon: <Scale /> },
+      { href: "/finance/ledger/close", label: "Month close", icon: <CalendarCheck /> },
+      { href: "/finance/costing", label: "Production costing", icon: <Factory /> },
+      { href: "/finance/budgets", label: "Budgets", icon: <PiggyBank /> },
     ],
   },
   {
     label: "Administration",
     items: [
-      { href: "/staff", label: "Manage Staff", icon: <UserCog /> },
-      { href: "/pricing", label: "Prices and tax", icon: <Tags /> },
-      { href: "/ledger/accounts", label: "Chart of accounts", icon: <Gauge /> },
-      { href: "/settings", label: "Settings", icon: <Settings /> },
-      { href: "/audit", label: "Audit trail", icon: <ShieldCheck /> },
+      { href: "/finance/staff", label: "Manage Staff", icon: <UserCog /> },
+      { href: "/finance/pricing", label: "Prices and tax", icon: <Tags /> },
+      { href: "/finance/ledger/accounts", label: "Chart of accounts", icon: <Gauge /> },
+      { href: "/finance/settings", label: "Settings", icon: <Settings /> },
+      { href: "/finance/audit", label: "Audit trail", icon: <ShieldCheck /> },
     ],
   },
 ];

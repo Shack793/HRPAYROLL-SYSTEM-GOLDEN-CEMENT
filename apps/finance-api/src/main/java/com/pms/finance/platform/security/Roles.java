@@ -18,6 +18,11 @@ public final class Roles {
     public static final String DISTRIBUTOR = "distributor";
     /** What distributor sign-ins were called before November 2026; still honoured, never given. */
     public static final String CUSTOMER = "customer";
+    /**
+     * Someone a distributor added to order through their account (a shop or retailer they supply). Orders on the
+     * distributor's account, never sees its invoices, statement or credit, and only their own orders.
+     */
+    public static final String RETAILER = "retailer";
     public static final String SALES_MANAGER = "sales_manager";
     public static final String SALES_OFFICER = "sales_officer";
     /**
@@ -54,11 +59,16 @@ public final class Roles {
             FINANCE_MANAGER, AUDITOR, EXECUTIVE, SALES_MANAGER, SALES_OFFICER, APPOINTMENT_OFFICER, WEIGHBRIDGE_OPERATOR,
             RAW_MATERIAL_OFFICER, FINISHED_GOODS_OFFICER, OPERATIONS_SUPERVISOR, OPERATIONS_VIEWER, WEIGHBRIDGE_SUPERVISOR,
             WAREHOUSE_OFFICER, GATE_OFFICER, DRIVER, HR_ADMIN, HR_OFFICER, HR_MANAGER, EMPLOYEE, DISTRIBUTOR,
-            SYSTEM_ADMIN);
+            RETAILER, SYSTEM_ADMIN);
 
     /** A distributor sign-in, under the current or the former role name. */
     public static boolean isDistributor(String role) {
         return DISTRIBUTOR.equals(role) || CUSTOMER.equals(role);
+    }
+
+    /** Any distributor-portal sign-in: a distributor (current or former name) or a retailer they added. */
+    public static boolean isPortal(String role) {
+        return isDistributor(role) || RETAILER.equals(role);
     }
 
     /** Approver seniority: a policy that needs a supervisor can also be decided by a manager. */

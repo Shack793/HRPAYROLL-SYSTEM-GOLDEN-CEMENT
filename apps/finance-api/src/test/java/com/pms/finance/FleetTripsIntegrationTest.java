@@ -78,12 +78,14 @@ class FleetTripsIntegrationTest {
     static final CurrentUser OFFICER = person("t-salesofficer", "Efua Owusu", Roles.SALES_OFFICER);
     static final CurrentUser PACKING = person("t-packing", "Esi Mensah", Roles.FINISHED_GOODS_OFFICER);
     static final CurrentUser GATE = person("t-gate", "Kofi Boakye", Roles.GATE_OFFICER);
+    static final CurrentUser OPERATOR = person("t-wb-operator", "Ama Owusu", Roles.WEIGHBRIDGE_OPERATOR);
     static final CurrentUser APPOINTMENTS = person("t-appointments", "Nana Adjei", Roles.APPOINTMENT_OFFICER);
     static final CurrentUser SUPERVISOR = person("t-opsupervisor", "Adwoa Frimpong", Roles.OPERATIONS_SUPERVISOR);
     static final CurrentUser SOFTWARE = new CurrentUser("svc-weighbridge-software", "service-account-weighbridge-service", "Weighbridge software", null,
             Set.of(), Set.of(), Set.of("finance.inventory.write"), null, "weighbridge-service", "1", true);
 
     @Autowired JdbcClient jdbc;
+    @Autowired com.pms.finance.weighbridge.internal.Waybills waybills;
     @Autowired CustomerService customers;
     @Autowired PricingService pricing;
     @Autowired OrderService orders;
@@ -403,8 +405,9 @@ class FleetTripsIntegrationTest {
         String no = scaleNo();
         dispatch(no, reg, null, "14000");
         as(PACKING, () -> bay.confirm(slip.id(), null));
-        assertThat(dispatch(no, reg, "44000", null).outcome()).isEqualTo("DISPATCHED");
-        as(GATE, () -> gate.exit(pass.id(), "WB-" + slip.slipNo()));
+        TicketView out = dispatch(no, reg, "44000", null);
+        assertThat(out.outcome()).isEqualTo("DISPATCHED");
+        as(GATE, () -> gate.exit(pass.id(), waybill(out.id())));
         // The gate lets a loaded truck out on its slip; without an approved route that is flagged, not blocked.
         assertThat(appointments.get(trip.id()).status()).isEqualTo("DEPARTED");
         assertThat(eventKinds(trip.id())).contains("TRIP_OUT", "LEFT_WITHOUT_ROUTE");
@@ -534,6 +537,15 @@ class FleetTripsIntegrationTest {
                 null, null, null, null, null, null, null, null, "Tsopoli", null)));
         assertThat(t.outcome()).isEqualTo("RECEIVED");
         return t;
+    }
+
+
+    /** The weighbridge prints the truck's waybill; the gate checks it (the address in its QR code) to let a cement truck out. */
+    private String waybill(UUID ticketId) {
+        as(OPERATOR, () -> waybills.pdf(ticketId));
+        return "https://plant.example/verify/" + jdbc.sql("""
+                SELECT verify_token FROM documents.documents WHERE doc_type = 'WAYBILL' AND subject_id = :id ORDER BY version DESC LIMIT 1
+                """).param("id", ticketId).query(String.class).single();
     }
 
     private TicketView dispatch(String no, String reg, String gross, String tare) {

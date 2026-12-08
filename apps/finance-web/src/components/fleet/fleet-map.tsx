@@ -6,7 +6,6 @@ import type * as Leaflet from "leaflet";
 import { Factory, Maximize2, Minimize2, Scan } from "lucide-react";
 import * as React from "react";
 import type { LatLng } from "@/lib/fleet";
-import { financePath } from "@/lib/paths";
 
 /** A line on the map: a route, an alternative, or where a truck has been. */
 export type MapLine = { id: string; points: LatLng[]; color?: string; weight?: number; dashed?: boolean; opacity?: number; title?: string; onClick?: () => void };
@@ -61,7 +60,7 @@ export function FleetMap({ lines = [], pins = [], onPick, fitKey, follow, height
       // Lines on one canvas (fast with long routes and trails); pins stay as light HTML labels.
       const m = L.map(box.current, { center: PLANT_START, zoom: 11, zoomControl: true, attributionControl: true, preferCanvas: true });
       m.attributionControl.setPrefix(false);
-      L.tileLayer(financePath("/api/map/tiles/{z}/{x}/{y}"), {
+      L.tileLayer("/api/map/tiles/{z}/{x}/{y}", {
         maxZoom: 19, minZoom: 5,
         // Load while panning, keep a wider ring of tiles around the view, and don't fetch the in-between zoom levels.
         updateWhenIdle: false, updateWhenZooming: false, keepBuffer: 4,

@@ -46,7 +46,7 @@ export default async function AccountPage({ params }: { params: Promise<{ token:
       </header>
       <div className="mx-auto max-w-5xl px-5 py-8">
         <AccountView summary={summary} invoices={invoices ?? []} statement={statement} docBase={`/account/${token}/documents/`} />
-        <p className="mt-8 text-center text-[12px] text-faint"><a href="/finance/privacy" className="hover:text-accent hover:underline">How we use personal data</a></p>
+        <p className="mt-8 text-center text-[12px] text-faint"><a href="/privacy" className="hover:text-accent hover:underline">How we use personal data</a></p>
       </div>
     </main>
   );

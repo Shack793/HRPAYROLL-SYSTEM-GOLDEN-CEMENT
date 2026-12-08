@@ -1,4 +1,3 @@
-import { financePath } from "../src/lib/paths";
 import { expect, test, type Page } from "@playwright/test";
 
 test("saved theme applies without a React script warning", async ({ page }) => {
@@ -8,7 +7,7 @@ test("saved theme applies without a React script warning", async ({ page }) => {
   });
   page.on("pageerror", error => errors.push(error.message));
   await page.addInitScript(() => localStorage.setItem("pms-theme", "dark"));
-  await page.goto(financePath("/unavailable?reason=auth"));
+  await page.goto("/unavailable?reason=auth");
   await expect(page.locator("html")).toHaveClass(/dark/);
   await expect.poll(() => page.evaluate(() => document.cookie.includes("pms-theme=dark"))).toBe(true);
   await page.waitForLoadState("networkidle");
@@ -17,7 +16,7 @@ test("saved theme applies without a React script warning", async ({ page }) => {
 });
 
 async function signIn(page: Page, user: string, returnTo: string) {
-  await page.goto(financePath(`/api/auth/login?returnTo=${returnTo}`));
+  await page.goto(`/api/auth/login?returnTo=${returnTo}`);
   await page.locator("#username").fill(user);
   await page.locator("#password").fill(process.env.E2E_PASSWORD ?? "Cement@2026!");
   await page.locator("#kc-login").click();
@@ -27,7 +26,7 @@ async function signIn(page: Page, user: string, returnTo: string) {
 
 test("theme choice follows device initially, persists, syncs tabs and supports keyboard", async ({ page, context }) => {
   await page.emulateMedia({ colorScheme: "dark" });
-  await signIn(page, "manager", "/settings");
+  await signIn(page, "manager", "/finance/settings");
   await expect(page.getByRole("button", { name: "Use dark mode" })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Use light mode" }).click();
   await expect(page.locator("html")).not.toHaveClass(/dark/);
@@ -35,7 +34,7 @@ test("theme choice follows device initially, persists, syncs tabs and supports k
   await page.reload();
   await expect(page.getByRole("button", { name: "Use light mode" })).toHaveAttribute("aria-pressed", "true");
   const other = await context.newPage();
-  await other.goto(financePath("/settings"));
+  await other.goto("/finance/settings");
   await other.waitForLoadState("networkidle");
   await other.getByRole("button", { name: "Use dark mode" }).click();
   await expect(page.locator("html")).toHaveClass(/dark/);
@@ -54,7 +53,7 @@ test("theme controls stay visible and fit phones in both dashboard layouts", asy
   for (const user of ["manager", "portal"]) {
     const context = await browser.newContext({ viewport: { width: 320, height: 844 }, reducedMotion: "reduce" });
     const page = await context.newPage();
-    await signIn(page, user, user === "portal" ? "/portal" : "/settings");
+    await signIn(page, user, user === "portal" ? "/portal" : "/finance/settings");
     for (const mode of ["dark", "light"]) {
       const button = page.getByRole("button", { name: `Use ${mode} mode` });
       await expect(button).toBeInViewport();
@@ -69,7 +68,7 @@ test("theme controls stay visible and fit phones in both dashboard layouts", asy
 
 test("light and dark palettes keep text, statuses and action labels readable", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await signIn(page, "manager", "/settings");
+  await signIn(page, "manager", "/finance/settings");
   for (const mode of ["light", "dark"] as const) {
     await page.getByRole("button", { name: `Use ${mode} mode` }).click();
     await expect(page.getByRole("button", { name: `Use ${mode} mode` })).toHaveAttribute("aria-pressed", "true");
@@ -96,11 +95,11 @@ test("light and dark palettes keep text, statuses and action labels readable", a
     const backgrounds = await page.locator(".premium-card").evaluateAll(elements => elements.map(element => getComputedStyle(element).backgroundColor));
     expect(new Set(backgrounds)).toEqual(new Set([mode === "dark" ? "rgb(27, 23, 17)" : "rgb(255, 255, 255)"]));
     await page.screenshot({ path: `/private/tmp/theme-${mode}-verified.png` });
-    await page.goto(financePath("/customers"));
+    await page.goto("/finance/customers");
     await expect(page.locator("thead")).toBeVisible();
-    await page.goto(financePath("/customers?new=1"));
+    await page.goto("/finance/customers?new=1");
     await expect(page.getByRole("dialog", { name: "Open a distributor account" })).toBeVisible();
     await page.screenshot({ path: `/private/tmp/theme-${mode}-dialog.png` });
-    await page.goto(financePath("/settings"));
+    await page.goto("/finance/settings");
   }
 });

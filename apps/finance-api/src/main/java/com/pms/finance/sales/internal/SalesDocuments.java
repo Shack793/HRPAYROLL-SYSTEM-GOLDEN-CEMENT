@@ -1,5 +1,6 @@
 package com.pms.finance.sales.internal;
 
+import com.pms.finance.platform.Amounts;
 import com.pms.finance.customers.CustomersApi;
 import com.pms.finance.customers.CustomersApi.CustomerView;
 import com.pms.finance.documents.DocumentsApi;
@@ -35,6 +36,8 @@ class SalesDocuments implements DocumentsApi.StatusSource {
     private static final Logger log = LoggerFactory.getLogger(SalesDocuments.class);
     static final String ORDER = "SALES_ORDER";
     static final String SLIP = "LOADING_SLIP";
+    /** When this build started: slip copies stored before it may carry an older layout. */
+    private static final java.time.OffsetDateTime STARTED = java.time.OffsetDateTime.now();
 
     private final JdbcClient jdbc;
     private final OrderService orders;
@@ -44,9 +47,11 @@ class SalesDocuments implements DocumentsApi.StatusSource {
     private final DocumentsApi documents;
     private final FinanceProperties properties;
     private final OrderTruckPlans truckPlans;
+    private final com.pms.finance.platform.settings.SettingsService settings;
 
     SalesDocuments(JdbcClient jdbc, OrderService orders, LoadingService loading, CustomersApi customers, PricingApi pricing,
-                   DocumentsApi documents, FinanceProperties properties,OrderTruckPlans truckPlans) {
+                   DocumentsApi documents, FinanceProperties properties, OrderTruckPlans truckPlans,
+                   com.pms.finance.platform.settings.SettingsService settings) {
         this.jdbc = jdbc;
         this.orders = orders;
         this.loading = loading;
@@ -55,26 +60,50 @@ class SalesDocuments implements DocumentsApi.StatusSource {
         this.documents = documents;
         this.properties = properties;
         this.truckPlans=truckPlans;
+        this.settings = settings;
     }
 
     /** The order PDF: the stored copy, or a new one if prices were fixed again since. Callers check access first. */
     @Transactional
     public StoredDocument order(UUID orderId) {
+        return order(orderId, false);
+    }
+
+    /**
+     * The order PDF, printed again when {@code fresh}. Until the sales manager approves the order it is a pro-forma, not
+     * to be paid; approval turns it into the invoice the distributor pays (never a tax invoice: that follows dispatch).
+     */
+    @Transactional
+    public StoredDocument order(UUID orderId, boolean fresh) {
         jdbc.sql("SELECT id FROM sales.orders WHERE id = :id FOR UPDATE").param("id", orderId).query(UUID.class).single();
         OrderView o = orders.get(orderId);
         Optional<StoredDocument> latest = documents.latest(ORDER, orderId);
-        boolean stale = latest.isEmpty() || (o.priceFixedAt() != null && latest.get().createdAt().isBefore(o.priceFixedAt()))
-                || latest.get().createdAt().isBefore(o.updatedAt().minusSeconds(1)) && !"DRAFT".equals(o.status());
+        boolean invoice = OrderService.INVOICED.contains(o.status()) || "CANCELLED".equals(o.status()) && jdbc.sql(
+                "SELECT count(*) FROM sales.order_events WHERE order_id = :o AND kind = 'APPROVED'").param("o", orderId).query(Long.class).single() > 0;
+        String stage = "CANCELLED".equals(o.status()) ? "CANCELLED" : invoice ? "APPROVED" : "PROFORMA";
+        String storedStage = jdbc.sql("SELECT order_pdf_stage FROM sales.orders WHERE id=:id").param("id", orderId).query(String.class).optional().orElse(null);
+        // A truck weighed since the last print changes the weighbridge table, so the order prints again.
+        java.time.OffsetDateTime lastWeighing = jdbc.sql("""
+                SELECT max(greatest(weighed_in_at, dispatched_at)) FROM sales.loading_slips WHERE order_id = :o
+                """).param("o", orderId).query((rs, n) -> rs.getObject(1, java.time.OffsetDateTime.class)).list().stream()
+                .filter(java.util.Objects::nonNull).findFirst().orElse(null);
+        boolean stale = fresh || !stage.equals(storedStage) || latest.isEmpty() || (o.priceFixedAt() != null && latest.get().createdAt().isBefore(o.priceFixedAt()))
+                || latest.get().createdAt().isBefore(o.updatedAt().minusSeconds(1)) && !"DRAFT".equals(o.status())
+                || lastWeighing != null && latest.get().createdAt().isBefore(lastWeighing);
         if (!stale) {
             return latest.get();
         }
         CustomerView c = customers.get(o.customerId());
         Map<String, Object> model = new HashMap<>();
-        model.put("title", "Pro-forma invoice");
+        model.put("title", invoice ? "Invoice" : "Pro-forma invoice");
+        model.put("invoice", invoice);
         model.put("order", o);
         model.put("customer", c);
         model.put("lines", orders.lines(orderId));
         model.put("plannedTrucks",truckPlans.get(orderId));
+        // Every truck the weighbridge has weighed, or that left: empty, full and the cement between them.
+        model.put("weighbridge", loading.forOrder(orderId).stream()
+                .filter(s -> !"CANCELLED".equals(s.status()) && (s.tareKg() != null || "DISPATCHED".equals(s.status()))).toList());
         model.put("day", o.scheduledDate() != null ? o.scheduledDate() : o.requestedDate());
         model.put("status", OrderService.label(o.status()).substring(0, 1).toUpperCase() + OrderService.label(o.status()).substring(1));
         model.put("payment", OrderService.label(o.paymentMethod()).replace("momo", "mobile money"));
@@ -83,7 +112,7 @@ class SalesDocuments implements DocumentsApi.StatusSource {
                 : o.createdAt().atZoneSameInstant(java.time.ZoneId.of(properties.timeZone())).toLocalDate();
         StoredDocument doc = documents.render(new DocumentsApi.RenderRequest(ORDER, orderId, o.orderNo(), "sales-order", model, token, c.id(),
                 new DocumentsApi.Verification(ORDER, o.orderNo(), date, c.name(), o.total(), properties.baseCurrency()), latest.isPresent()));
-        jdbc.sql("UPDATE sales.orders SET proforma_doc_id = :d WHERE id = :id").param("d", doc.id()).param("id", orderId).update();
+        jdbc.sql("UPDATE sales.orders SET proforma_doc_id = :d, order_pdf_stage = :stage WHERE id = :id").param("d", doc.id()).param("stage", stage).param("id", orderId).update();
         return doc;
     }
 
@@ -93,7 +122,10 @@ class SalesDocuments implements DocumentsApi.StatusSource {
         jdbc.sql("SELECT id FROM sales.loading_slips WHERE id = :id FOR UPDATE").param("id", slipId).query(UUID.class).single();
         SlipView s = loading.get(slipId);
         Optional<StoredDocument> latest = documents.latest(SLIP, slipId);
-        if (latest.isPresent() && !fresh) {
+        // A slip still waiting for its truck is printed again once if an older build printed it, so a changed layout
+        // reaches the copy the driver brings. Slips already used stay as they were.
+        boolean outdated = latest.isPresent() && "ISSUED".equals(s.status()) && latest.get().createdAt().isBefore(STARTED);
+        if (latest.isPresent() && !fresh && !outdated) {
             return latest.get();
         }
         OrderView o = orders.get(s.orderId());
@@ -101,13 +133,15 @@ class SalesDocuments implements DocumentsApi.StatusSource {
         Map<String, Object> model = new HashMap<>();
         model.put("title", "Loading slip");
         model.put("slip", s);
-        model.put("pickupDeadline", o.pickupDeadline());
         model.put("pickupAt", s.pickupAt());
         model.put("customer", c);
         model.put("trucks", o.trucks());
-        // Whether sales has released the order to the plant, and who did it, for the gate.
-        boolean released = List.of("LOADING", "DISPATCHED", "DELIVERED", "CLOSED").contains(o.status());
+        // Whether the order is cleared for the plant, and who sent it if someone did, for the gate. With the weighbridge
+        // dispatching, a paid and approved (confirmed) order is cleared: nobody sends it.
+        boolean automatic = settings.flag(com.pms.finance.platform.settings.SettingKey.SALES_WEIGHBRIDGE_DISPATCH);
+        boolean released = List.of("LOADING", "DISPATCHED", "DELIVERED", "CLOSED").contains(o.status()) || (automatic && "CONFIRMED".equals(o.status()));
         model.put("released", released);
+        model.put("automatic", automatic);
         if (released) {
             jdbc.sql("SELECT actor_name, at FROM sales.order_events WHERE order_id = :o AND kind = 'SENT_FOR_LOADING' ORDER BY id DESC LIMIT 1")
                     .param("o", o.id()).query((rs, n) -> {
@@ -119,7 +153,7 @@ class SalesDocuments implements DocumentsApi.StatusSource {
         }
         model.put("day", o.scheduledDate() != null ? o.scheduledDate() : o.requestedDate());
         model.put("product", pricing.product(s.sku()).map(PricingApi.Product::name).orElse(s.sku()));
-        String n = s.quantity().stripTrailingZeros().toPlainString();
+        String n = Amounts.quantityText(s.quantity());
         model.put("quantity", "BAG".equals(s.uom()) ? n + " bags" : n + " t");
         return documents.render(new DocumentsApi.RenderRequest(SLIP, slipId, s.slipNo(), "loading-slip", model, s.token(), c.id(),
                 new DocumentsApi.Verification(SLIP, s.slipNo(), (LocalDate) model.get("day"), c.name(), null, null), latest.isPresent()));

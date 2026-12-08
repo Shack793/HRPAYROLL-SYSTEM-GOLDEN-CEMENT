@@ -1,7 +1,8 @@
 <#--
   Choose a new password (first sign-in after Manage Staff creates an account, a reset, or a change from
   the Profile page). The checklist is built from the realm's own password policy, so what the page
-  accepts is what Keycloak accepts; Keycloak still checks everything, including the blocked-password list.
+  accepts is what Keycloak accepts. "Not a common password" is checked against the same list Keycloak blocks
+  (rebuilt in the browser from pms-common.js); the maximum length only shows up once a password goes over it.
 -->
 <#import "template.ftl" as layout>
 <@layout.registrationLayout displayMessage=!messagesPerField.existsError('password','password-confirm'); section>
@@ -39,8 +40,10 @@
         <#if (passwordPolicies.digits!-1) gt 0><li data-rule="digits">${msg("pmsRuleDigit")}</li></#if>
         <#if (passwordPolicies.specialChars!-1) gt 0><li data-rule="special">${msg("pmsRuleSymbol")}</li></#if>
         <#if who?has_content><li data-rule="username">${msg("pmsRuleUsername")}</li></#if>
-        <#if (passwordPolicies.maxLength!-1) gt 0><li data-rule="max">${msg("pmsRuleMax", passwordPolicies.maxLength)}</li></#if>
+        <li data-rule="common">${msg("pmsRuleCommon")}</li>
       </ul>
+      <#if (passwordPolicies.maxLength!-1) gt 0><p class="pms-hint is-bad" data-pms-too-long role="status" hidden>${msg("pmsTooLong", passwordPolicies.maxLength)}</p></#if>
+      <script src="${url.resourcesPath}/js/pms-common.js" defer></script>
       <#if messagesPerField.existsError('password')>
         <p class="pms-error" id="input-error-password" role="alert">${kcSanitize(messagesPerField.get('password'))?no_esc}</p>
       </#if>

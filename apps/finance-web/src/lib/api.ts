@@ -3,7 +3,6 @@
 import type { Problem } from "@pms/api-client";
 import { toast } from "@pms/ui";
 import { type QueryKey, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { financePath } from "./paths";
 
 export class ApiError extends Error {
   constructor(public status: number, public problem: Problem) {
@@ -28,7 +27,7 @@ export function markSigningOut() {
 /** Signs out here and in Keycloak, then shows the welcome page. */
 export function signOut() {
   signingOut = true;
-  window.location.href = financePath("/api/auth/logout");
+  window.location.href = "/api/auth/logout";
 }
 
 export function url(path: string, query?: Query): string {
@@ -39,7 +38,7 @@ export function url(path: string, query?: Query): string {
     else qs.set(k, String(v));
   }
   const s = qs.toString();
-  return `${financePath(`/api/bff${path}`)}${s ? `?${s}` : ""}`;
+  return `/api/bff${path}${s ? `?${s}` : ""}`;
 }
 
 /**
@@ -62,7 +61,7 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
   if (res.status === 401) {
     if (!signingOut) {
       const back = window.location.pathname + window.location.search;
-      window.location.href = `${financePath("/api/auth/login")}?returnTo=${encodeURIComponent(back)}`;
+      window.location.href = `/api/auth/login?returnTo=${encodeURIComponent(back)}`;
     }
     throw new ApiError(401, { title: "Signed out" });
   }
@@ -75,7 +74,7 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
     }
     if (res.status === 403 && problem.code === "MFA_REQUIRED" && !signingOut) {
       const back = window.location.pathname + window.location.search;
-      window.location.href = `${financePath("/api/auth/login")}?mfa=1&returnTo=${encodeURIComponent(back)}`;
+      window.location.href = `/api/auth/login?mfa=1&returnTo=${encodeURIComponent(back)}`;
     }
     throw new ApiError(res.status, problem);
   }
@@ -132,7 +131,7 @@ export function useAction<TIn, TOut = unknown>(fn: (input: TIn) => Promise<TOut>
 /** Re-authenticates with a second factor (Keycloak acr 2) and comes back to this page. */
 export function stepUp() {
   const back = window.location.pathname + window.location.search;
-  window.location.href = `${financePath("/api/auth/login")}?prompt=login&returnTo=${encodeURIComponent(back)}`;
+  window.location.href = `/api/auth/login?prompt=login&returnTo=${encodeURIComponent(back)}`;
 }
 
 export type Paged<T> = { items: T[]; page: number; size: number; total: number };

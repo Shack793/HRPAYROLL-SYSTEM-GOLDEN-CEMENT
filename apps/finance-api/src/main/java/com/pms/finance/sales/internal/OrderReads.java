@@ -1,5 +1,6 @@
 package com.pms.finance.sales.internal;
 
+import com.pms.finance.platform.Amounts;
 import com.pms.finance.billing.BillingApi;
 import com.pms.finance.creditcontrol.CreditControlApi;
 import com.pms.finance.creditcontrol.CreditControlApi.Position;
@@ -52,9 +53,15 @@ public class OrderReads {
     private final SettingsService settings;
     private final FinanceClock clock;
     private final com.pms.finance.receivables.ReceivablesApi receipts;
+    private final StockPosition stock;
+    private final DistributorStock distributorStock;
+    private final OrderChanges changes;
 
     public OrderReads(JdbcClient jdbc, OrderService orders, LoadingService loading, SalesAccess access, CreditControlApi credit,
-                      BillingApi billing, SettingsService settings, FinanceClock clock,com.pms.finance.receivables.ReceivablesApi receipts,OrderTruckPlans truckPlans) {
+                      BillingApi billing, SettingsService settings, FinanceClock clock,com.pms.finance.receivables.ReceivablesApi receipts,OrderTruckPlans truckPlans,
+                      StockPosition stock, DistributorStock distributorStock, OrderChanges changes) {
+        this.distributorStock = distributorStock;
+        this.changes = changes;
         this.jdbc = jdbc;
         this.orders = orders;
         this.loading = loading;
@@ -65,6 +72,7 @@ public class OrderReads {
         this.clock = clock;
         this.receipts=receipts;
         this.truckPlans=truckPlans;
+        this.stock = stock;
     }
 
     /* ================================================================ lists */
@@ -78,13 +86,18 @@ public class OrderReads {
         StringBuilder where = new StringBuilder(" WHERE 1 = 1");
         Map<String, Object> p = new LinkedHashMap<>();
         if (access.isPortal()) {
-            where.append(" AND o.customer_id = :portal AND (o.status <> 'DRAFT' OR o.created_by = :me OR :owner)");
+            access.requirePortal(Set.of("OWNER", "BUYER", "ACCOUNTS", "VIEWER"), "view orders"); // suspended or deleted: nothing
+            // The owner sees every order on the account (retailers' drafts too); a retailer only their own.
+            where.append(" AND o.customer_id = :portal AND (o.created_by = :me OR :owner)");
             p.put("portal", access.portalCustomer());
             p.put("owner", "OWNER".equals(access.portalAccess()));
             p.put("me", access.user().id());
-        } else if ("MINE".equalsIgnoreCase(scope) || (!access.isManager() && !access.canDecide() && access.isOfficer())) {
-            where.append(" AND a.officer_id = :me");
-            p.put("me", access.user().id());
+        } else {
+            where.append(" AND ").append(Sales.SENT);
+            if ("MINE".equalsIgnoreCase(scope) || (!access.isManager() && !access.canDecide() && access.isOfficer())) {
+                where.append(" AND a.officer_id = :me");
+                p.put("me", access.user().id());
+            }
         }
         if (status != null && !status.isBlank() && !"ALL".equalsIgnoreCase(status)) {
             switch (status.toUpperCase(Locale.ROOT)) {
@@ -118,9 +131,11 @@ public class OrderReads {
         return new PageResult<>(items, page, size, total);
     }
 
+    /** Order documents (with prices): the owner's all, a retailer's own, and none when prices are hidden from them. */
     public List<OrderView> proformas(){
-        return jdbc.sql(OrderService.SELECT+" WHERE o.customer_id=:c AND o.submitted_at IS NOT NULL AND o.status<>'DRAFT' ORDER BY o.submitted_at DESC, o.id DESC LIMIT 200")
-            .param("c",access.portalCustomer()).query(OrderView.class).list();
+        if (!access.seesPrices()) return List.of();
+        return jdbc.sql(OrderService.SELECT+" WHERE o.customer_id=:c AND o.submitted_at IS NOT NULL AND o.status<>'DRAFT' AND (NOT :retailer OR o.created_by=:me) ORDER BY o.submitted_at DESC, o.id DESC LIMIT 200")
+            .param("c",access.portalCustomer()).param("retailer",access.isRetailer()).param("me",access.user().id()).query(OrderView.class).list();
     }
 
     /* ================================================================ one order */
@@ -133,14 +148,18 @@ public class OrderReads {
                 throw NotFoundException.of("Order", id);
             }
             access.requirePortal(Set.of("OWNER", "BUYER", "ACCOUNTS", "VIEWER"), "view orders");
+            access.requireOwnOrder(id, o.createdBy());
         } else {
+            access.requireSent(o);
             access.requireCustomer(o.customerId());
         }
         List<LineView> lines = orders.lines(id);
         List<SlipView> slips = loading.forOrder(id);
         List<EventView> events = jdbc.sql("""
-                SELECT id, at, actor_name, kind, from_status, to_status, note FROM sales.order_events WHERE order_id = :o ORDER BY id
-                """).param("o", id).query(EventView.class).list();
+                SELECT id, at, actor_name, kind, from_status, to_status, note FROM sales.order_events
+                WHERE order_id = :o AND (:portal OR kind NOT IN (:hidden)) ORDER BY id
+                """).param("o", id).param("portal", access.isPortal()).param("hidden", Sales.DISTRIBUTOR_ONLY_EVENTS)
+                .query(EventView.class).list();
         List<Check> checks = !access.isPortal() && Set.of("SUBMITTED", "CREDIT_HOLD").contains(o.status()) ? checks(o) : List.of();
         List<Map<String, Object>> invoices = billing.invoicesForOrder(o.orderNo()).stream().map(i -> {
             Map<String, Object> m = new LinkedHashMap<>();
@@ -155,7 +174,7 @@ public class OrderReads {
             return m;
         }).toList();
         return new OrderDetail(o, lines, slips, events, checks, invoices, claims(id), notices(id), actions(o, slips), truckPlans.get(id),
-                settings.flag(SettingKey.SALES_WEIGHBRIDGE_DISPATCH));
+                settings.flag(SettingKey.SALES_WEIGHBRIDGE_DISPATCH), orders.paymentAmount(id), changes.of(id).orElse(null));
     }
 
     List<ClaimView> claims(UUID orderId) {
@@ -172,7 +191,7 @@ public class OrderReads {
 
     private List<NoticeView> notices(UUID orderId) {
         return jdbc.sql("""
-                SELECT n.id,n.amount,n.method,n.reference,n.paid_on,CASE WHEN r.status='REVERSED' THEN 'REVERSED' ELSE n.status END AS status,n.raised_name,n.slip_bytes IS NOT NULL AS has_slip,n.created_at,
+                SELECT n.id,n.amount,n.method,n.reference,n.paid_on,CASE WHEN r.status='REVERSED' THEN 'REVERSED' ELSE n.status END AS status,n.raised_name,EXISTS (SELECT 1 FROM sales.payment_notice_files f WHERE f.notice_id=n.id) AS has_slip,n.created_at,
                        n.receipt_id,r.receipt_no,n.verified_amount,n.check_note
                 FROM sales.payment_notices n LEFT JOIN receivables.receipts r ON r.id=n.receipt_id WHERE n.order_id = :o ORDER BY n.created_at DESC, n.id DESC
                 """).param("o", orderId).query(NoticeView.class).list();
@@ -187,18 +206,22 @@ public class OrderReads {
             String a = access.portalAccess();
             boolean orders = SalesAccess.ORDERING.contains(a);
             boolean pays = SalesAccess.PAYING.contains(a);
+            boolean pending = "PENDING".equals(o.reviewStatus()) && Set.of("DRAFT", "RETURNED").contains(s);
+            // A retailer changes only what the distributor hasn't approved yet.
+            boolean retailerLocked = access.isRetailer() && !Set.of("DRAFT", "RETURNED").contains(s);
             return new Actions(
-                    orders && EDITABLE.contains(s) && !started,
-                    orders && Set.of("DRAFT", "RETURNED").contains(s),
+                    orders && EDITABLE.contains(s) && !started && !retailerLocked,
+                    orders && Set.of("DRAFT", "RETURNED").contains(s) && !(pending && access.isRetailer()),
                     false,
                     orders && CANCELLABLE.contains(s) && !started,
                     "CREDIT_HOLD".equals(s),
                     "DISPATCHED".equals(s),
                     orders && Set.of("DISPATCHED", "DELIVERED").contains(s),
-                    orders && Set.of("CONFIRMED", "LOADING").contains(s) && openSlips && !"DELIVERY".equals(o.collection()),
+                    orders && Set.of("CONFIRMED", "LOADING").contains(s) && openSlips,
                     false,
-                    pays && Set.of("SUBMITTED", "APPROVED", "CREDIT_HOLD", "CONFIRMED", "LOADING").contains(s) && !"CREDIT".equals(o.paymentMethod()),
-                    false, false, false);
+                    pays && OrderService.PAYABLE.contains(s) && Set.of("BANK_TRANSFER","MOMO","WALLET").contains(o.paymentMethod()) && this.orders.paymentAmount(o.id()).signum() > 0,
+                    false, false, false,
+                    pays && "CREDIT_HOLD".equals(s) && walletPays(o));
         }
         boolean staff = access.isOfficer() || access.canDecide();
         boolean decider = access.canDecide();
@@ -211,15 +234,29 @@ public class OrderReads {
                 staff && "CREDIT_HOLD".equals(s),
                 false,
                 false,
-                staff && Set.of("CONFIRMED", "LOADING").contains(s) && openSlips && !"DELIVERY".equals(o.collection()),
+                false, // distributors name their own trucks
                 decider && Set.of("CONFIRMED", "CREDIT_HOLD").contains(s),
                 false,
                 decider && "CREDIT".equals(o.paymentMethod()) && "CREDIT_HOLD".equals(s) && !orders.overrideAsked(o.id()),
-                staff && "CONFIRMED".equals(s) && openSlips,
-                // With the weighbridge dispatching, each truck is marked loaded at its weigh-out: there is nothing to press.
+                // With the weighbridge dispatching, loading starts at the first truck's weigh-in and each truck is loaded,
+                // dispatched and billed at its weigh-out: sales has nothing to press.
+                staff && "CONFIRMED".equals(s) && openSlips && !settings.flag(SettingKey.SALES_WEIGHBRIDGE_DISPATCH),
                 staff && "LOADING".equals(s) && !settings.flag(SettingKey.SALES_WEIGHBRIDGE_DISPATCH)
                         && slips.stream().anyMatch(x -> Set.of("ISSUED", "WEIGHED_IN", "LOADED").contains(x.status()))
-                        && slips.stream().noneMatch(x -> "HELD".equals(x.status())));
+                        && slips.stream().noneMatch(x -> "HELD".equals(x.status())),
+                false);
+    }
+
+    /**
+     * Can the distributor's wallet pay toward this held order now? Any free money pays toward an order that is paid
+     * upfront; an order on credit moves to the wallet only when the wallet pays all of it.
+     */
+    private boolean walletPays(OrderView o) {
+        java.math.BigDecimal free = receipts.depositBalance(o.customerId()).subtract(credit.reservedDeposits(o.customerId()));
+        if (free.signum() <= 0) {
+            return false;
+        }
+        return !"CREDIT".equals(o.paymentMethod()) || free.compareTo(o.total()) >= 0;
     }
 
     /* ================================================================ the approval queue */
@@ -235,7 +272,9 @@ public class OrderReads {
         for (OrderView o : waiting) {
             List<Check> checks = checks(o);
             long waited = o.submittedAt() == null ? 0 : Duration.between(o.submittedAt(), clock.now()).toMinutes();
-            boolean clear = checks.stream().allMatch(c -> "ok".equals(c.level()));
+            // Changed after the manager approved it: they look at the changes and decide it on its own, never in a batch.
+            OrderChanges.Amendment amended = changes.of(o.id()).orElse(null);
+            boolean clear = amended == null && checks.stream().allMatch(c -> "ok".equals(c.level()));
             List<Map<String, Object>> lines = orders.lines(o.id()).stream().map(l -> {
                 Map<String, Object> m = new LinkedHashMap<>();
                 m.put("sku", l.sku());
@@ -247,7 +286,7 @@ public class OrderReads {
                 return m;
             }).toList();
             out.add(new QueueItem(o, lines, checks, waited, waited > hours * 60L, clear,
-                    access.user().id().equals(o.createdBy())));
+                    access.user().id().equals(o.createdBy()), amended));
         }
         return out;
     }
@@ -258,16 +297,15 @@ public class OrderReads {
         Position p = credit.position(o.customerId());
         BigDecimal need = o.total();
         if (!p.active()) {
-            out.add(new Check("account", "stop", "The account is not active."));
+            out.add(new Check("account", "stop", "Account not active."));
         }
         if (p.onHold()) {
-            out.add(new Check("hold", "stop", "Finance has put this account on credit hold."));
+            out.add(new Check("hold", "stop", "Finance put this account on credit hold."));
         }
         if ("CREDIT".equals(o.paymentMethod())) {
             if ("CREDIT_HOLD".equals(o.status()) || p.available().compareTo(need) < 0) {
                 BigDecimal shortBy = need.subtract(p.available()).max(BigDecimal.ZERO);
-                out.add(new Check("cover", "warn", "Over the credit limit by GHS " + SalesNotices.money(shortBy)
-                        + " (GHS " + SalesNotices.money(p.available().max(BigDecimal.ZERO)) + " available). It will wait for payment or a credit override."));
+                out.add(new Check("cover", "warn", "GHS " + SalesNotices.money(shortBy) + " over the credit limit. Waits for payment or an override."));
             } else {
                 out.add(new Check("cover", "ok", "Within credit: GHS " + SalesNotices.money(p.available()) + " available."));
             }
@@ -281,19 +319,21 @@ public class OrderReads {
                     FROM sales.payment_notices n LEFT JOIN receivables.receipts r ON r.id = n.receipt_id WHERE n.order_id = :o
                     """).param("o", o.id()).query().singleRow();
             BigDecimal verified = (BigDecimal) paid.get("verified"), waiting = (BigDecimal) paid.get("waiting");
-            String cashier = verified.signum() > 0 ? "Cashier verified GHS " + SalesNotices.money(verified) + " for this order. " : "";
-            if (available.compareTo(need) < 0) {
-                out.add(new Check("cover", "warn", cashier + "Needs GHS " + SalesNotices.money(need.subtract(available).max(BigDecimal.ZERO))
-                        + " more paid in before loading (GHS " + SalesNotices.money(available.max(BigDecimal.ZERO)) + " on account)."
-                        + (waiting.signum() > 0 ? " GHS " + SalesNotices.money(waiting) + " reported, waiting for the cashier." : "")));
+            String cashier = verified.signum() > 0 ? "GHS " + SalesNotices.money(verified) + " verified. " : "";
+            if (available.compareTo(need) < 0 && "SUBMITTED".equals(o.status()) && verified.signum() == 0 && waiting.signum() == 0) {
+                // Approval comes first: the money is asked for afterwards, so an unpaid order is expected here.
+                out.add(new Check("cover", "ok", "Paid after approval: GHS " + SalesNotices.money(need.subtract(available).max(BigDecimal.ZERO)) + " to pay"
+                        + (available.signum() > 0 ? " (GHS " + SalesNotices.money(available) + " on account)." : ".")));
+            } else if (available.compareTo(need) < 0) {
+                out.add(new Check("cover", "warn", cashier + "GHS " + SalesNotices.money(need.subtract(available).max(BigDecimal.ZERO)) + " still to pay before loading."
+                        + (waiting.signum() > 0 ? " GHS " + SalesNotices.money(waiting) + " with the cashier." : "")));
             } else {
-                out.add(new Check("cover", "ok", verified.signum() > 0 ? cashier + "Paid in full."
-                        : "Paid in: GHS " + SalesNotices.money(available) + " on account covers it."));
+                out.add(new Check("cover", "ok", verified.signum() > 0 ? "Paid in full." : "Covered by GHS " + SalesNotices.money(available) + " on account."));
             }
         }
         if (p.overdue().signum() > 0) {
             out.add(new Check("overdue", p.oldestOverdueDays() > 30 ? "stop" : "warn", "GHS " + SalesNotices.money(p.overdue())
-                    + " overdue, the oldest " + p.oldestOverdueDays() + " days."));
+                    + " overdue (oldest " + p.oldestOverdueDays() + (p.oldestOverdueDays() == 1 ? " day)." : " days).")));
         }
         Map<String, Object> history = jdbc.sql("""
                 SELECT count(*) AS n, coalesce(avg(tonnes), 0) AS avg_t FROM sales.orders
@@ -302,44 +342,37 @@ public class OrderReads {
         long n = ((Number) history.get("n")).longValue();
         BigDecimal avg = new BigDecimal(history.get("avg_t").toString()).setScale(1, RoundingMode.HALF_UP);
         if (n == 0) {
-            out.add(new Check("size", "warn", "First order from this distributor in six months."));
+            out.add(new Check("size", "warn", "First order in six months."));
         } else if (avg.signum() > 0 && o.tonnes().compareTo(avg.multiply(new BigDecimal("2"))) > 0) {
-            out.add(new Check("size", "warn", "About " + o.tonnes().divide(avg, 1, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
-                    + "× their usual order (usually " + avg.stripTrailingZeros().toPlainString() + " t)."));
+            out.add(new Check("size", "warn", o.tonnes().divide(avg, 1, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
+                    + "× their usual " + Amounts.quantityText(avg) + " t."));
         } else {
-            out.add(new Check("size", "ok", "In line with their usual order (" + avg.stripTrailingZeros().toPlainString() + " t on average)."));
+            out.add(new Check("size", "ok", "Usual size (" + Amounts.quantityText(avg) + " t average)."));
         }
         LocalDate day = o.scheduledDate() != null ? o.scheduledDate() : o.requestedDate();
         if (day.isBefore(clock.today())) {
-            out.add(new Check("date", "stop", "The requested date (" + DAY.format(day) + ") has passed: choose a new one when approving."));
+            out.add(new Check("date", "stop", DAY.format(day) + " has passed. Pick a new date."));
         } else {
             int capacity = capacity();
             int booked = trucksOn(day, o.id());
-            String text = booked + " of " + capacity + " truck slots booked on " + DAY.format(day) + "; this order adds " + o.trucks() + ".";
+            String text = DAY.format(day) + ": " + booked + " of " + capacity + " truck slots booked, this adds " + o.trucks() + ".";
             out.add(new Check("capacity", booked + o.trucks() > capacity ? "warn" : "ok",
-                    booked + o.trucks() > capacity ? "That day is full: " + text + " Pick another date." : text));
+                    booked + o.trucks() > capacity ? DAY.format(day) + " is full (" + booked + " of " + capacity + " slots). Pick another date." : text));
         }
         if (o.priceValidUntil() != null) {
             if (o.priceValidUntil().isBefore(clock.today())) {
-                out.add(new Check("price", "warn", "Prices were held until " + DAY.format(o.priceValidUntil()) + ". Approving reprices it at today's list."));
+                out.add(new Check("price", "warn", "Held until " + DAY.format(o.priceValidUntil()) + ". Approving uses today's prices."));
             } else {
-                out.add(new Check("price", "ok", "Prices held until " + DAY.format(o.priceValidUntil()) + "."));
+                out.add(new Check("price", "ok", "Held until " + DAY.format(o.priceValidUntil()) + "."));
             }
         }
-        // Cement free in the store for each product, with production in progress due by the collection day. Short even
-        // with that production is a warning the manager answers with a reason; covered by it is a warning without one.
-        for (Sales.StockLine l : orders.stockLines(o.id(), day)) {
-            if (l.stock() == null) {
-                continue;
-            }
-            if (l.fromProduction()) {
-                out.add(new Check("production", "warn", OrderService.stockText(l) + " The approval notes the production it relies on."));
-            } else {
-                out.add(new Check("stock", l.uncovered() ? "warn" : "ok", OrderService.stockText(l)
-                        + (l.uncovered() ? " Approving needs a reason; production sees the shortfall." : "")));
-            }
-        }
+        out.addAll(stock.checks(o, orders.lines(o.id())));
         return out;
+    }
+
+    /** Finished cement for sales staff: in store, set aside for paid orders, free, and wanted by orders not paid yet. */
+    public List<StockPosition.Line> stock() {
+        return stock.all();
     }
 
     int capacity() {
@@ -355,6 +388,25 @@ public class OrderReads {
     }
 
     /** Small numbers for the navigation badges. */
+    /** Orders by status for the orders page's figure cards, scoped like the list (an officer sees their own distributors). */
+    public Map<String, Object> statusSummary(String scope) {
+        boolean mine = "MINE".equalsIgnoreCase(scope) || (!access.isManager() && !access.canDecide() && access.isOfficer());
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("byStatus", jdbc.sql("""
+                SELECT o.status, count(*) AS orders, coalesce(sum(o.tonnes), 0) AS tonnes, coalesce(sum(o.total), 0) AS value
+                FROM sales.orders o LEFT JOIN sales.assignments a ON a.customer_id = o.customer_id
+                WHERE (NOT :mine OR a.officer_id = :me) AND o.status NOT IN ('DRAFT')
+                GROUP BY o.status
+                """).param("mine", mine).param("me", access.user().id()).query().listOfRows());
+        out.put("deliveredThisMonth", jdbc.sql("""
+                SELECT count(*) AS orders, coalesce(sum(o.tonnes), 0) AS tonnes, coalesce(sum(o.total), 0) AS value
+                FROM sales.orders o LEFT JOIN sales.assignments a ON a.customer_id = o.customer_id
+                WHERE (NOT :mine OR a.officer_id = :me) AND o.status IN ('DELIVERED','CLOSED')
+                  AND coalesce(o.delivered_at, o.updated_at) >= date_trunc('month', CAST(:today AS date))
+                """).param("mine", mine).param("me", access.user().id()).param("today", clock.today()).query().singleRow());
+        return out;
+    }
+
     public Map<String, Object> counts() {
         boolean decider = access.canDecide();
         Map<String, Object> m = new LinkedHashMap<>(jdbc.sql("""
@@ -376,10 +428,35 @@ public class OrderReads {
     public Map<String, Object> portalHome() {
         UUID c = access.portalCustomer();
         Map<String, Object> out = new LinkedHashMap<>();
+        if (access.isRetailer()) {
+            // Retailers have their own home (/retailer/home); the portal shell still asks this for its badges.
+            out.put("access", access.portalAccess());
+            out.put("retailer", true);
+            out.put("teamMember", true);
+            out.put("position", null);
+            out.put("pricesVisible", access.seesPrices());
+            out.put("distributor", jdbc.sql("SELECT name FROM customers.customers WHERE id = :c").param("c", c).query(String.class).single());
+            out.put("counts", jdbc.sql("""
+                    SELECT count(*) FILTER (WHERE status = 'WAITING') AS waiting,
+                           count(*) FILTER (WHERE status = 'APPROVED') AS approved,
+                           count(*) FILTER (WHERE status = 'DECLINED' AND decided_at >= now() - interval '7 days') AS declined
+                    FROM sales.retailer_orders WHERE customer_id = :c AND retailer_id = :u
+                    """).param("c", c).param("u", access.user().id()).query().singleRow());
+            return out;
+        }
+        out.put("retailer", false);
+        // Retailers' orders from the distributor's own stock: waiting for them, and approved but not yet handed over.
+        Map<String, Object> retail = jdbc.sql("""
+                SELECT count(*) FILTER (WHERE status = 'WAITING') AS waiting, count(*) FILTER (WHERE status = 'APPROVED') AS approved
+                FROM sales.retailer_orders WHERE customer_id = :c
+                """).param("c", c).query().singleRow();
+        out.put("approvals", retail.get("waiting"));
+        out.put("toHandOver", retail.get("approved"));
+        out.put("stockLow", "OWNER".equals(access.portalAccess()) ? distributorStock.lowCount(c) : 0L);
         Position p = credit.position(c);
         out.put("position", p);
         out.put("access", access.portalAccess());
-        out.put("teamMember", jdbc.sql("SELECT count(*) FROM sales.distributor_users WHERE customer_id=:c AND user_id=:u AND active")
+        out.put("teamMember", jdbc.sql("SELECT count(*) FROM sales.distributor_users WHERE customer_id=:c AND user_id=:u AND active AND access <> 'OWNER'")
                 .param("c",c).param("u",access.user().id()).query(Long.class).single()>0);
         out.put("counts", jdbc.sql("""
                 SELECT count(*) FILTER (WHERE status = 'SUBMITTED') AS waiting,
@@ -444,6 +521,6 @@ public class OrderReads {
     }
 
     public record QueueItem(OrderView order, List<Map<String, Object>> lines, List<Check> checks, long waitingMinutes, boolean late,
-                            boolean clear, boolean ownOrder) {
+                            boolean clear, boolean ownOrder, OrderChanges.Amendment amendment) {
     }
 }

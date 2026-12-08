@@ -44,7 +44,7 @@ public class MfaEnforcementFilter extends OncePerRequestFilter {
     }
 
     static boolean needsSecondFactor(CurrentUser user, String level) {
-        boolean staff = !user.service() && user.roles().stream().anyMatch(r -> Roles.ALL.contains(r) && !Roles.isDistributor(r));
+        boolean staff = !user.service() && user.roles().stream().anyMatch(r -> Roles.ALL.contains(r) && !Roles.isPortal(r));
         return staff && user.acr().compareTo(level) < 0;
     }
 }

@@ -72,19 +72,22 @@ The Keycloak admin console is at http://localhost:8180/admin (admin / admin, loc
 
 | | |
 |---|---|
-| Finance app | http://localhost:3000/finance |
-| Weighbridge dashboard | http://localhost:3000/finance/plant/dashboard |
-| Weighbridge tickets | http://localhost:3000/finance/plant/weighbridge |
-| Manual weighbridge entry | http://localhost:3000/finance/plant/manual-entry |
-| Gate | http://localhost:3000/finance/plant/gate |
-| Loading bay | http://localhost:3000/finance/plant/loading |
-| Weighbridge register | http://localhost:3000/finance/plant/register |
-| Customer portal | http://localhost:3000/finance/portal |
+| Welcome and sign-in | http://localhost:3000/ |
+| Finance & Billing (Command centre) | http://localhost:3000/finance |
+| Sales | http://localhost:3000/sales |
+| Executive cockpit | http://localhost:3000/executive |
+| Weighbridge dashboard | http://localhost:3000/operations/dashboard |
+| Weighbridge tickets | http://localhost:3000/operations/weighbridge |
+| Manual weighbridge entry | http://localhost:3000/operations/manual-entry |
+| Gate | http://localhost:3000/operations/gate |
+| Loading bay | http://localhost:3000/operations/loading |
+| Weighbridge register | http://localhost:3000/operations/register |
+| Distributor portal | http://localhost:3000/portal |
 | API docs (Swagger UI) | http://localhost:8080/swagger-ui.html |
 | Contracts | [`contracts/openapi.json`](contracts/openapi.json), [`contracts/asyncapi.yaml`](contracts/asyncapi.yaml) |
 | Health | http://localhost:8080/actuator/health |
 | Development mail (Mailpit) | http://localhost:8025 |
-| Privacy notice | http://localhost:3000/finance/privacy |
+| Privacy notice | http://localhost:3000/privacy |
 
 ## What is in the app
 
@@ -196,7 +199,7 @@ Geist and Geist Mono fonts (used in the app and embedded in PDFs) are under the 
 
 ### Executive cockpit
 
-Open `/finance/executive` for the Chairman's overview, a calculated briefing, dispatch-to-cash evidence,
+Open `/executive` for the Chairman's overview, a calculated briefing, dispatch-to-cash evidence,
 13-week cash scenarios, an exception review queue, customer contribution and credit exposure,
 board presentation mode, a downloadable PDF board pack, and supported financial Q&A.
 
@@ -239,7 +242,7 @@ Prospects, coaching, forecast snapshots, preferences, visit notes, optional loca
 
 Cashiers confirm reported payments in Receivables → Payment notices. Payment references are retained on notices and linked receipts; the tracking field filters the selected status by reference, receipt number or order number. Confirmed payments queue notices for assigned drivers and weighbridge operators when the order is confirmed or loading. Sales release queues loading instructions as well. SMS and email delivery use the configured notification outbox and gateways.
 
-Manual loading requires one selected loading slip (`slipId` on `POST /api/v1/sales/orders/{id}/mark-loaded`). Other trucks remain open for later pickup; weighbridge dispatch continues per truck. Bagged cement can be ordered in whole bags, including partial truckloads. Bulk orders retain the configured whole-truck rule.
+Manual loading supports multiple selected loading slips (`slipIds` on `POST /api/v1/sales/orders/{id}/mark-loaded`); the older single `slipId` request remains supported. Every selected truck is validated, then the batch dispatches in one transaction. Other trucks remain open for later pickup; weighbridge dispatch continues per truck. Bagged cement can be ordered in whole bags, including partial truckloads. Bulk orders retain the configured whole-truck rule.
 
 Distributor Account includes a private expense register for bills, truck funding, fuel, maintenance and other costs. Owners and accounts users record costs and mark them paid; other active distributor users can view them. Records include dates, references and truck registration. This is a cost register, not a payment transfer or general-ledger posting. It displays the latest 500 expenses. Migration V40 adds its storage.
 
@@ -251,10 +254,30 @@ This branch includes the current `main` shared shell, white-and-gold light theme
 
 The cashier verification workspace, ordering in whole bags, per-truck loading, distributor expense register and extended weighbridge workflows are retained. This branch preserves its existing Flyway migration sequence through V40 so its current databases can upgrade without resetting data. It does not adopt `main`'s alternative numbering of the same V23–V35 migrations.
 
-### Distributor Team Orders
+### Distributor approval and payment
 
-Open **Portal → Team → Team Orders** for the distributor's shared order book. New team invitations default to Buyer access so those members can place orders on the same distributor account. Owners can see and manage team drafts; other members see submitted orders and their own drafts. Accounts and Viewer roles retain their existing permissions.
+Distributor orders go to the sales manager first. Submission creates a pro-forma marked **do not pay yet**; approval reissues it as the payment invoice. The distributor then pays and reports the reference, and the cashier verifies the actual incoming money before loading slips issue. Partial verified payments stay reserved; existing cleared account credit and explicit credit terms remain supported. Final tax invoicing follows dispatch, without charging the payment invoice twice. See [the order/payment flow](docs/order-payment-flow.md). Migration V54 refreshes stored order PDFs to their current approval stage while retaining old versions.
 
-The workspace includes member and status filters, order/member search, account-wide totals, card and list views, pagination, automatic refresh, mobile layouts and a Team breadcrumb. Opening an order uses the existing status-dependent actions and audit timeline; it does not bypass sales approval, payment or loading controls.
+### Distributor stock and retailer orders
 
-Invited members now have **Team → Dashboard** (`/finance/portal/team/dashboard`) with their own order totals, drafts, next steps, recent orders and role-based shortcuts to ordering, Team Orders, truck tracking, sites and account documents. Members are sent there when they enter the portal after signing in; the account owner's original business lounge is retained. The invitation confirmation includes the dashboard link.
+Distributors buy from Golden Cement and keep their own stock. **Portal → Stock** records the opening count, confirmed deliveries, counts, damage, outside sales and corrections. Owners set their retailer prices, stock to keep back and low-stock warnings. Confirming receipt adds the actual dispatched quantities; short or broken quantities claimed on that delivery are deducted. Every movement retains the balance after it.
+
+Retailers sign in to their own home and order only from their distributor's free stock. Waiting and approved orders set bags aside immediately. Owners approve or decline orders on **Retailer orders**, then mark them collected or delivered to deduct the bags from the store. Declining or cancelling releases the reservation. Retailers' orders never enter Golden Cement's sales queue. Monthly retailer limits count waiting, approved and delivered orders; money limits require prices for every ordered product.
+
+Owners manage retailer sign-ins, monthly limits and suspensions on **Retailers**. Retailers see their own orders and the distributor's prices, with no access to the distributor's finances or stock management. Earlier Golden Cement orders remain available through the Earlier orders link. Migration V50 moves pending retailer orders into the new flow and adds the distributor stock record.
+
+The weighbridge receives sales clearance, slip validity dates and loading details. Payment amounts and balances are excluded from its operational API responses and screens.
+
+
+### Retailer Accounts & Payments
+
+**Portal → Your business → Retailer accounts** is the distributor's own collections desk. Retailers have **My account** in their sidebar and mobile menu. This trade book is separate from Golden Cement's receivables and ledger: the distributor is the seller and receives the retailer's money directly.
+
+- **Billing details:** enter the distributor's trading name, contact details and bank/mobile money destinations. The owner must confirm the recipient details. The defaults are payment before collection, a 30% deposit when deposit terms are selected, and seven days for approved credit. Individual credit accounts need an explicit credit limit; monthly purchasing limits remain separate.
+- **Invoices:** approving a priced retailer order issues an invoice with the distributor's own number series and snapshots of the seller, buyer, prices and payment terms. Earlier approved or delivered orders can be invoiced from their order detail. Unpriced orders must be replaced with orders at the distributor's configured prices before approval.
+- **Payments:** retailers report bank/mobile money transfers, optionally attaching up to five JPEG, PNG or PDF files (5 MB each). Reports do not reduce balances until the owner verifies the actual incoming money. Owners can record cash received directly. Confirmed payments generate receipts; partial payments, payment splitting, account advances and later allocation across invoices are supported. Duplicate request keys and transaction references prevent duplicate reports; simultaneous confirmation does not create two receipts.
+- **Handover:** prepaid, deposit and collection terms require the invoice's full balance to be cleared before stock leaves the store. Deposit progress is shown separately. Credit terms permit handover within the retailer's approved limit, provided there are no overdue invoices. Bank and mobile money transfers happen outside this application; provider settlement is not automatically verified.
+- **Adjustments:** owners request credit notes, refunds or payment reversals. Another account owner must approve or reject them. Approved refunds reserve unused credit; the distributor returns the money outside the portal and records the actual payout method and reference before a refund document is available. Credit notes do not automatically return stock; record any physical return separately with a stock correction and reason.
+- **Documents:** invoices, receipts, credit notes, paid-refund records and retailer trade cards have QR verification. Documents identify the seller and say **Official retailer of [distributor]**. This represents the distributor's appointment, not a Golden Cement endorsement. Issued PDFs are retained; QR checks show live cancellation, reversal or retailer suspension status. Statements include the full account history, with a running balance. Activity screens show the latest 200 records; account totals are calculated from the full history.
+
+Migration **V51** adds the private retailer trade accounts, invoice snapshots, payment evidence, append-only allocations and approval records. Billing notifications use the existing notification outbox. Before using real collections, configure and confirm actual payment destinations under Billing details. There is no automatic fund transfer or posting into Golden Cement's financial ledger.

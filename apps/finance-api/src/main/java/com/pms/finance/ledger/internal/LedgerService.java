@@ -72,7 +72,7 @@ public class LedgerService implements LedgerApi {
         }
         if (lines.size() < 2 || debits.compareTo(credits) != 0 || debits.signum() == 0) {
             throw new BusinessRuleException("UNBALANCED",
-                    "The entry does not balance: debits " + debits.toPlainString() + ", credits " + credits.toPlainString() + ".");
+                    "The entry does not balance: debits " + Amounts.moneyText(debits) + ", credits " + Amounts.moneyText(credits) + ".");
         }
         String period = ensurePeriod(request.date());
         String status = jdbc.sql("SELECT status FROM ledger.fiscal_periods WHERE period = :p").param("p", period)

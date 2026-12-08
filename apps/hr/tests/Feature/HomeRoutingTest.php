@@ -68,10 +68,10 @@ test('portal/route follows the same rule', function () {
 
 test('the Finance and Plant URLs keep their local forms', function () {
     app()->detectEnvironment(fn () => 'local');
-    config(['services.finance.local_url' => 'http://localhost:3100/finance', 'services.plant.local_url' => 'http://localhost:3100/finance/plant']);
+    config(['services.finance.local_url' => 'http://localhost:3100/finance', 'services.plant.local_url' => 'http://localhost:3100/operations']);
 
     expect(App\Services\PortalRouter::financeUrl())->toBe('http://localhost:3100/finance')
-        ->and(App\Services\PortalRouter::plantUrl())->toBe('http://localhost:3100/finance/plant');
+        ->and(App\Services\PortalRouter::plantUrl())->toBe('http://localhost:3100/operations');
 });
 
 test('without the shared sign-in, local behaviour stays', function () {

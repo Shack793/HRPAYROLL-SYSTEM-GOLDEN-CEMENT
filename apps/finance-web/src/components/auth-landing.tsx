@@ -1,5 +1,4 @@
 import { BrandLockup } from "@/components/brand";
-import { financePath } from "@/lib/paths";
 
 export const SLOGAN = "The eye of the eagle";
 
@@ -10,7 +9,7 @@ export function Slogan() {
       <span className="slogan-window"><span className="slogan-text">{SLOGAN}</span></span>
       <span className="slogan-track" aria-hidden="true">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="slogan-eagle" src={financePath("/brand/golden-cement-eagle.webp")} alt="" width={64} height={64} />
+        <img className="slogan-eagle" src={"/brand/golden-cement-eagle.webp"} alt="" width={64} height={64} />
       </span>
     </span>
   );
@@ -21,7 +20,7 @@ export function AuthBrandPanel() {
   return (
     <aside className="auth-brand" aria-hidden="true">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img className="auth-brand-eagle" src={financePath("/brand/golden-cement-eagle.webp")} alt="" width={64} height={64} />
+      <img className="auth-brand-eagle" src={"/brand/golden-cement-eagle.webp"} alt="" width={64} height={64} />
       <div className="auth-brand-copy">
         <p className="auth-brand-title">Golden Cement SmartProSys</p>
         <span className="auth-brand-bar" />
@@ -29,7 +28,7 @@ export function AuthBrandPanel() {
       </div>
       <div className="auth-brand-shot">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={financePath("/brand/app-plant.webp")} alt="" width={1440} height={900} />
+        <img src={"/brand/app-plant.webp"} alt="" width={1440} height={900} />
       </div>
     </aside>
   );
@@ -46,7 +45,7 @@ export function AuthLanding({ title, body, cta, ctaHref }: { title: string; body
         <div className="auth-content">
           <h1 className="auth-title">{title}</h1>
           <p className="auth-body">{body}</p>
-          <a href={financePath(ctaHref ?? "/api/auth/login")} className="auth-cta">{cta ?? "Sign in"}</a>
+          <a href={ctaHref ?? "/api/auth/login"} className="auth-cta">{cta ?? "Sign in"}</a>
         </div>
         <footer>© Golden Cement Ghana Ltd.</footer>
       </section>

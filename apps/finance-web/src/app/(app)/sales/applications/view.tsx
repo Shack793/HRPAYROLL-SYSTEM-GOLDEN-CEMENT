@@ -1,13 +1,14 @@
 "use client";
 
-import { Badge, Button, Card, Dialog, EmptyState, Field, humanize, Input, NativeSelect, PageHeader, relative, Segmented, Sheet, Skeleton, Textarea } from "@pms/ui";
+import { Badge, Button, Card, Dialog, EmptyState, Field, humanize, Input, NativeSelect, PageHeader, relative, Segmented, Sheet, Skeleton, Textarea, toast } from "@pms/ui";
 import { CheckCheck, FileUp, KeyRound, Paperclip, Send, UserPlus, X } from "lucide-react";
 import Link from "next/link";
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
 import { api, useAction, useApi } from "@/lib/api";
+import { addFiles, IMAGE_OR_PDF, MB, PROOF_RULES } from "@/lib/files";
+import { shrinkImage } from "@/lib/shrink-image";
 import { useCan } from "@/lib/me";
-import { financePath } from "@/lib/paths";
 
 type App = {
   id: string; app_no: string; business_name: string; tin: string | null; segment: string; account_type: string; contact_first: string; contact_last: string;
@@ -64,8 +65,17 @@ function AppSheet({ id, onClose, manager }: { id: string | null; onClose: () => 
   const [opened, setOpened] = React.useState<{ code: string; sent: boolean; password: string | null } | null>(null);
   const fileRef = React.useRef<HTMLInputElement>(null);
   const inv = ["/api/v1/sales/applications"];
-  const upload = useAction((f: File) => { const fd = new FormData(); fd.append("file", f); return api(`/api/v1/sales/applications/${id}/files?kind=${kind}`, { body: fd }); },
-    { success: "Document attached", invalidate: inv });
+  // Several files at once (both sides of a Ghana Card, a certificate page by page), each sent as a document of the chosen kind.
+  const upload = useAction(async (files: File[]) => {
+    for (const f of files) { const fd = new FormData(); fd.append("file", f, f.name); await api(`/api/v1/sales/applications/${id}/files?kind=${kind}`, { body: fd }); }
+    return files.length;
+  }, { success: (n) => n === 1 ? "Document attached" : `${n} documents attached`, invalidate: inv });
+  const attach = async (picked: File[]) => {
+    const ready = await Promise.all(picked.map((f) => shrinkImage(f)));
+    const out = addFiles([], ready, { ...PROOF_RULES, max: 10, totalBytes: 100 * MB });
+    if (out.errors.length) toast.error(out.errors.join(" "));
+    if (out.files.length) upload.mutate(out.files);
+  };
   const submit = useAction(() => api(`/api/v1/sales/applications/${id}/submit`, { body: {} }), { success: "Sent to the sales manager", invalidate: inv });
   const editable = a && a.source !== "SELF" && ["DRAFT", "REJECTED"].includes(a.status);
   return (
@@ -90,7 +100,7 @@ function AppSheet({ id, onClose, manager }: { id: string | null; onClose: () => 
           <div className="grid gap-2.5">
             <p className="text-[13px] font-semibold uppercase tracking-[0.08em] text-muted">Documents</p>
             {(a.documents ?? []).map((d) => (
-              <a key={d.id} href={financePath(`/api/bff/api/v1/sales/applications/${a.id}/files/${d.id}`)} target="_blank" rel="noopener" className="flex items-center gap-2.5 rounded-lg border border-border bg-surface px-3 py-2 text-[13px] hover:border-border-strong">
+              <a key={d.id} href={`/api/bff/api/v1/sales/applications/${a.id}/files/${d.id}`} target="_blank" rel="noopener" className="flex items-center gap-2.5 rounded-lg border border-border bg-surface px-3 py-2 text-[13px] hover:border-border-strong">
                 <Paperclip className="size-4 text-faint" /><span className="flex-1 truncate font-medium text-fg">{DOCS[d.kind] ?? d.kind}</span><span className="truncate text-[12px] text-muted">{d.filename}</span>
               </a>
             ))}
@@ -98,8 +108,8 @@ function AppSheet({ id, onClose, manager }: { id: string | null; onClose: () => 
             {["DRAFT", "REJECTED", "SUBMITTED"].includes(a.status) ? (
               <div className="flex flex-wrap items-center gap-2">
                 <NativeSelect className="w-52" value={kind} onChange={(e) => setKind(e.target.value)}>{Object.entries(DOCS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</NativeSelect>
-                <input ref={fileRef} type="file" hidden accept="image/jpeg,image/png,image/webp,image/heic,application/pdf" onChange={(e) => { const f = e.target.files?.[0]; if (f) upload.mutate(f); e.target.value = ""; }} />
-                <Button loading={upload.isPending} onClick={() => fileRef.current?.click()}><FileUp />Attach</Button>
+                <input ref={fileRef} type="file" hidden multiple accept={IMAGE_OR_PDF.join(",")} onChange={(e) => { void attach(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
+                <Button loading={upload.isPending} onClick={() => fileRef.current?.click()}><FileUp />Attach files</Button>
               </div>
             ) : null}
           </div>
@@ -108,7 +118,7 @@ function AppSheet({ id, onClose, manager }: { id: string | null; onClose: () => 
       <AppForm open={edit} onClose={() => setEdit(false)} value={a ?? undefined} onSaved={() => setEdit(false)} />
       <DecideDialog id={id} self={a?.source === "SELF"} mode={decide} onClose={() => setDecide(null)} onApproved={(r) => setOpened(r)} />
       <Dialog open={!!opened} onOpenChange={(o) => !o && setOpened(null)} title={`Account ${opened?.code ?? ""} is open`} footer={<Button variant="primary" onClick={() => setOpened(null)}>Done</Button>}>
-        {opened?.sent ? <p className="text-[13.5px]">The owner has been emailed a link to choose a password for the distributor portal. Finance sets a credit limit if one is needed.</p> : (
+        {opened?.sent ? <p className="text-[13.5px]">The owner has been emailed a link to set a password.</p> : (
           <div className="grid gap-3 text-[13.5px]"><p>The invitation email couldn't be sent. Give the owner this temporary password:</p>
             <p className="flex items-center gap-2 rounded-lg bg-surface-3 px-3 py-2 font-mono text-[15px]"><KeyRound className="size-4 text-faint" />{opened?.password}</p></div>
         )}
@@ -128,7 +138,7 @@ function DecideDialog({ id, self, mode, onClose, onApproved }: { id: string | nu
   });
   return (
     <Dialog open={!!mode} onOpenChange={(o) => !o && onClose()} title={mode === "approve" ? "Approve and open the account" : "Decline this application"}
-      description={mode === "approve" ? (self ? "Opens the distributor account on prepaid terms, gives it to the officer you choose, and invites the owner to the portal." : "Opens the distributor account on prepaid or cash terms as applied, gives it to the officer, and invites the owner to the portal.") : self ? "The applicant is emailed your reason and can register again." : "The officer sees your reason and can fix and resend it."}
+      description={mode === "approve" ? (self ? "Opens the account on prepaid terms and invites the owner." : "Opens the account on the terms applied for and invites the owner.") : self ? "The applicant is emailed your reason." : "The officer sees your reason."}
       footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant={mode === "approve" ? "primary" : "danger"} disabled={(mode === "decline" && note.trim().length < 3) || (self && mode === "approve" && !officerId)} loading={go.isPending} onClick={() => go.mutate(undefined)}>{mode === "approve" ? "Approve" : "Decline"}</Button></>}>
       {self && mode === "approve" ? (
         <Field label="Sales officer" hint="Looks after this distributor from now on">

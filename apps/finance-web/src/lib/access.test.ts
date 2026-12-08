@@ -9,24 +9,33 @@ describe("role-scoped workspace access", () => {
     const executive = viewer(["FINANCE_VIEW", "EXECUTIVE_VIEW", "COMMAND_CENTRE"], ["executive"]);
     expect(canAccessPage(executive, "/executive")).toBe(true);
     expect(homeFor(executive)).toBe("/executive");
-    expect(canAccessPage(executive, "/billing/invoices")).toBe(false);
+    expect(canAccessPage(executive, "/finance/billing/invoices")).toBe(false);
     expect(canAccessPage(viewer(["PORTAL_SELF"]), "/executive")).toBe(false);
   });
   it("does not treat FINANCE_VIEW as permission to use every module", () => {
     const me = viewer(["FINANCE_VIEW", "RECEIPTS_RECORD", "ALLOCATE"]);
-    expect(homeFor(me)).toBe("/receivables/receipts");
-    expect(canAccessPage(me, "/receivables/receipts?new=1")).toBe(true);
-    for (const path of ["/", "/settings", "/customers/123", "/billing/runs?new=1", "/approvals", "/unknown"]) expect(canAccessPage(me, path)).toBe(false);
+    expect(homeFor(me)).toBe("/finance/receivables/receipts");
+    expect(canAccessPage(me, "/finance/receivables/receipts?new=1")).toBe(true);
+    for (const path of ["/finance", "/finance/settings", "/finance/customers/123", "/finance/billing/runs?new=1", "/finance/approvals", "/unknown"]) expect(canAccessPage(me, path)).toBe(false);
   });
   it("keeps explicit auditing, reporting and customer permissions scoped", () => {
     const auditor = viewer(["FINANCE_VIEW", "AUDIT_VIEW", "REPORTS_VIEW", "EXPORTS"]);
-    expect(homeFor(auditor)).toBe("/reports");
-    expect(canAccessPage(auditor, "/reports/income-statement")).toBe(true);
-    expect(canAccessPage(auditor, "/audit")).toBe(true);
-    expect(canAccessPage(auditor, "/settings")).toBe(false);
-    expect(homeFor(viewer(["PORTAL_SELF"]))).toBe("/portal");
-    expect(canAccessPage(viewer(["PORTAL_SELF"]), "/customers")).toBe(false);
+    expect(homeFor(auditor)).toBe("/finance/reports");
+    expect(canAccessPage(auditor, "/finance/reports/income-statement")).toBe(true);
+    expect(canAccessPage(auditor, "/finance/audit")).toBe(true);
+    expect(canAccessPage(auditor, "/finance/settings")).toBe(false);
+    expect(homeFor(viewer(["PORTAL_SELF", "PORTAL_ACCOUNT"]))).toBe("/portal");
+    expect(canAccessPage(viewer(["PORTAL_SELF"]), "/finance/customers")).toBe(false);
     expect(homeFor(viewer([]))).toBe("/unavailable?reason=no-access");
+  });
+  it("keeps a distributor's account and retailers away from the retailers it adds", () => {
+    const distributor = viewer(["PORTAL_SELF", "PORTAL_ACCOUNT"]), retailer = viewer(["PORTAL_SELF"]);
+    expect(homeFor(retailer)).toBe("/portal/retailer");
+    for (const page of ["/portal/account", "/portal/account?tab=statement", "/portal/team", "/portal/team/orders"]) {
+      expect(canAccessPage(retailer, page)).toBe(false);
+      expect(canAccessPage(distributor, page)).toBe(true);
+    }
+    for (const page of ["/portal/retailer", "/portal/orders", "/portal/order", "/portal/tracking"]) expect(canAccessPage(retailer, page)).toBe(true);
   });
   it("lets every staff member and customer open their own profile without making it a landing page", () => {
     expect(canAccessPage(viewer(["FINANCE_VIEW", "RECEIPTS_RECORD"]), "/profile?account=success")).toBe(true);
@@ -35,41 +44,41 @@ describe("role-scoped workspace access", () => {
     expect(homeFor(viewer(["FINANCE_VIEW"]))).toBe("/unavailable?reason=no-access");
   });
   it("gives each plant role only its own stage of the line, and keeps it out of finance", () => {
-    const PLANT = ["/plant", "/plant/dashboard", "/plant/approvals", "/plant/appointments", "/plant/gate", "/plant/weighbridge", "/plant/manual-entry",
-      "/plant/manual-records", "/plant/loading", "/plant/register", "/plant/warehouse", "/plant/production", "/plant/fleet"];
+    const PLANT = ["/operations", "/operations/dashboard", "/operations/approvals", "/operations/appointments", "/operations/gate", "/operations/weighbridge", "/operations/manual-entry",
+      "/operations/manual-records", "/operations/loading", "/operations/register", "/operations/warehouse", "/operations/production", "/operations/fleet"];
     const roles: [string, string[], string, string[]][] = [
-      ["appointment_officer", ["FLEET_MANAGE", "APPOINTMENTS_MANAGE"], "/plant/appointments", ["/plant/appointments", "/plant/fleet"]],
-      ["gate_officer", ["GATE_RECORD"], "/plant/gate", ["/plant/gate", "/plant/appointments"]],
-      ["weighbridge_operator", ["WEIGHBRIDGE_RECORD"], "/plant/dashboard",
-        ["/plant/appointments", "/plant/dashboard", "/plant/weighbridge", "/plant/manual-entry", "/plant/manual-records", "/plant/loading", "/plant/register"]],
-      ["raw_material_officer", ["RAW_MATERIALS_MANAGE"], "/plant/warehouse", ["/plant/warehouse", "/plant/production"]],
-      ["finished_goods_officer", ["FINISHED_GOODS_MANAGE", "BOQ_EDIT"], "/plant/production", ["/plant/loading", "/plant/warehouse", "/plant/production"]],
-      ["operations_supervisor", ["OPERATIONS_OVERSIGHT", "OPERATIONS_APPROVE"], "/plant/approvals", PLANT.filter((p) => p !== "/plant/manual-entry")],
-      ["operations_viewer", ["OPERATIONS_OVERSIGHT"], "/plant", PLANT.filter((p) => p !== "/plant/approvals" && p !== "/plant/manual-entry")],
+      ["appointment_officer", ["FLEET_MANAGE", "APPOINTMENTS_MANAGE"], "/operations/appointments", ["/operations/appointments", "/operations/fleet"]],
+      ["gate_officer", ["GATE_RECORD"], "/operations/gate", ["/operations/gate", "/operations/appointments"]],
+      ["weighbridge_operator", ["WEIGHBRIDGE_RECORD"], "/operations/dashboard",
+        ["/operations/appointments", "/operations/dashboard", "/operations/weighbridge", "/operations/manual-entry", "/operations/manual-records", "/operations/loading", "/operations/register"]],
+      ["raw_material_officer", ["RAW_MATERIALS_MANAGE"], "/operations/warehouse", ["/operations/warehouse", "/operations/production"]],
+      ["finished_goods_officer", ["FINISHED_GOODS_MANAGE", "BOQ_EDIT"], "/operations/production", ["/operations/loading", "/operations/warehouse", "/operations/production"]],
+      ["operations_supervisor", ["OPERATIONS_OVERSIGHT", "OPERATIONS_APPROVE"], "/operations/approvals", PLANT.filter((p) => p !== "/operations/manual-entry")],
+      ["operations_viewer", ["OPERATIONS_OVERSIGHT"], "/operations", PLANT.filter((p) => p !== "/operations/approvals" && p !== "/operations/manual-entry")],
     ];
     for (const [role, permissions, home, pages] of roles) {
       const me = viewer(["OPERATIONS_VIEW", ...permissions], [role]);
       expect(homeFor(me)).toBe(home);
       for (const page of PLANT) expect([role, page, canAccessPage(me, page)]).toEqual([role, page, pages.includes(page)]);
       expect(canAccessPage(me, "/profile")).toBe(true);
-      for (const path of ["/", "/billing/invoices", "/sales/orders", "/ledger/journals", "/settings"]) expect(canAccessPage(me, path)).toBe(false);
+      for (const path of ["/finance", "/finance/billing/invoices", "/sales/orders", "/finance/ledger/journals", "/finance/settings"]) expect(canAccessPage(me, path)).toBe(false);
     }
     // Working in the plant opens no page by itself.
     expect(PLANT.some((p) => canAccessPage(viewer(["OPERATIONS_VIEW"], []), p))).toBe(false);
-    expect(canAccessPage(viewer(["OPERATIONS_VIEW", "OPERATIONS_OVERSIGHT"], ["operations_viewer"]), "/plant/weighbridge?status=HELD")).toBe(true);
-    expect(canAccessPage(viewer(["FINANCE_VIEW", "RECEIPTS_RECORD"]), "/plant")).toBe(false);
+    expect(canAccessPage(viewer(["OPERATIONS_VIEW", "OPERATIONS_OVERSIGHT"], ["operations_viewer"]), "/operations/weighbridge?status=HELD")).toBe(true);
+    expect(canAccessPage(viewer(["FINANCE_VIEW", "RECEIPTS_RECORD"]), "/operations")).toBe(false);
     // Finance staff with reports open nothing in the plant.
     expect(PLANT.filter((p) => canAccessPage(viewer(["FINANCE_VIEW", "REPORTS_VIEW"]), p))).toEqual([]);
   });
   it("opens the fleet on the road, supply and the driver's own trips only to their roles", () => {
-    const FLEET = ["/plant/tracking", "/plant/fleet-approvals", "/plant/routes", "/plant/fuel", "/supply", "/supply/abc", "/driver", "/driver/trips/abc", "/driver/fuel"];
+    const FLEET = ["/operations/tracking", "/operations/fleet-approvals", "/operations/routes", "/operations/fuel", "/operations/supply", "/operations/supply/abc", "/driver", "/driver/trips/abc", "/driver/fuel"];
     const roles: [string, string[], string, string[]][] = [
-      ["appointment_officer", ["FLEET_MANAGE", "APPOINTMENTS_MANAGE", "FLEET_APPROVE", "FLEET_TRACK", "FUEL_REQUEST", "FUEL_ISSUE"], "/plant/appointments",
-        ["/plant/tracking", "/plant/fleet-approvals", "/plant/routes", "/plant/fuel"]],
-      ["operations_supervisor", ["OPERATIONS_OVERSIGHT", "OPERATIONS_APPROVE", "FLEET_APPROVE", "FLEET_TRACK"], "/plant/approvals",
-        ["/plant/tracking", "/plant/fleet-approvals", "/plant/routes", "/plant/fuel", "/supply", "/supply/abc"]],
-      ["operations_viewer", ["OPERATIONS_OVERSIGHT", "FLEET_TRACK"], "/plant", ["/plant/tracking", "/plant/routes", "/plant/fuel", "/supply", "/supply/abc"]],
-      ["raw_material_officer", ["RAW_MATERIALS_MANAGE", "SUPPLY_MANAGE"], "/plant/warehouse", ["/supply", "/supply/abc"]],
+      ["appointment_officer", ["FLEET_MANAGE", "APPOINTMENTS_MANAGE", "FLEET_APPROVE", "FLEET_TRACK", "FUEL_REQUEST", "FUEL_ISSUE"], "/operations/appointments",
+        ["/operations/tracking", "/operations/fleet-approvals", "/operations/routes", "/operations/fuel"]],
+      ["operations_supervisor", ["OPERATIONS_OVERSIGHT", "OPERATIONS_APPROVE", "FLEET_APPROVE", "FLEET_TRACK"], "/operations/approvals",
+        ["/operations/tracking", "/operations/fleet-approvals", "/operations/routes", "/operations/fuel", "/operations/supply", "/operations/supply/abc"]],
+      ["operations_viewer", ["OPERATIONS_OVERSIGHT", "FLEET_TRACK"], "/operations", ["/operations/tracking", "/operations/routes", "/operations/fuel", "/operations/supply", "/operations/supply/abc"]],
+      ["raw_material_officer", ["RAW_MATERIALS_MANAGE", "SUPPLY_MANAGE"], "/operations/warehouse", ["/operations/supply", "/operations/supply/abc"]],
       ["driver", ["DRIVER_APP"], "/driver", ["/driver", "/driver/trips/abc", "/driver/fuel"]],
     ];
     for (const [role, permissions, home, pages] of roles) {
@@ -79,7 +88,7 @@ describe("role-scoped workspace access", () => {
     }
     // A driver sees nothing else of the plant, and nothing of finance.
     const driver = viewer(["OPERATIONS_VIEW", "DRIVER_APP"], ["driver"]);
-    for (const path of ["/plant", "/plant/appointments", "/plant/fleet", "/plant/gate", "/", "/sales/orders"]) expect(canAccessPage(driver, path)).toBe(false);
+    for (const path of ["/operations", "/operations/appointments", "/operations/fleet", "/operations/gate", "/", "/sales/orders"]) expect(canAccessPage(driver, path)).toBe(false);
     expect(canAccessPage(driver, "/profile")).toBe(true);
   });
   it("matches approver seniority without granting approval powers to administrators", () => {

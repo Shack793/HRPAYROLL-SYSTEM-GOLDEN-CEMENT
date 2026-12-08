@@ -35,7 +35,7 @@ services:
     build: { context: .., dockerfile: apps/finance-web/Dockerfile }
     environment:
       NODE_ENV: production
-      APP_URL: https://goldencementhrpayroll.jesghana.com/finance
+      APP_URL: https://goldencementhrpayroll.jesghana.com
       FINANCE_API_URL: http://finance-api:8080
       OIDC_ISSUER: https://goldencementhrpayroll.jesghana.com/auth/realms/pms
       OIDC_CLIENT_ID: finance-web
@@ -58,7 +58,7 @@ services:
       KEYCLOAK_ISSUER: https://goldencementhrpayroll.jesghana.com/auth/realms/pms
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/auth/realms/pms/protocol/openid-connect/certs
       KEYCLOAK_ADMIN_URL: http://keycloak:8080/auth
-      FINANCE_PUBLIC_URL: https://goldencementhrpayroll.jesghana.com/finance
+      FINANCE_PUBLIC_URL: https://goldencementhrpayroll.jesghana.com
       FINANCE_DOCUMENTS_DIR: /var/lib/finance/documents
       MANAGEMENT_PORT: "9090"
       RABBITMQ_HOST: rabbitmq

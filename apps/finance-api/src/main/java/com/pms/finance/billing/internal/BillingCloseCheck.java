@@ -25,21 +25,21 @@ class BillingCloseCheck implements PeriodCloseCheck {
                 """).param("f", from).param("t", to).query(Long.class).single();
         if (unbilled > 0) {
             issues.add(new Issue("Billing", "UNBILLED", unbilled + " delivery line(s) in the month are not invoiced yet",
-                    unbilled, true, "/billing/unbilled"));
+                    unbilled, true, "/finance/billing/unbilled"));
         }
         long drafts = jdbc.sql("""
                 SELECT count(*) FROM billing.invoices WHERE status = 'DRAFT' AND bill_date BETWEEN :f AND :t
                 """).param("f", from).param("t", to).query(Long.class).single();
         if (drafts > 0) {
             issues.add(new Issue("Billing", "DRAFTS", drafts + " draft invoice(s) for the month are not issued or discarded",
-                    drafts, true, "/billing/invoices?status=DRAFT"));
+                    drafts, true, "/finance/billing/invoices?status=DRAFT"));
         }
         long unsigned = jdbc.sql("""
                 SELECT count(*) FROM billing.invoices WHERE evat_status IN ('PENDING','FAILED') AND invoice_date BETWEEN :f AND :t
                 """).param("f", from).param("t", to).query(Long.class).single();
         if (unsigned > 0) {
             issues.add(new Issue("Billing", "EVAT_UNSIGNED", unsigned + " invoice(s) are not yet signed through GRA E-VAT",
-                    unsigned, false, "/billing/invoices?evat=FAILED"));
+                    unsigned, false, "/finance/billing/invoices?evat=FAILED"));
         }
         return issues;
     }

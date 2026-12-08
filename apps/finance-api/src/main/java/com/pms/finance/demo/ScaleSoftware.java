@@ -14,9 +14,9 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * Development only: stands in for the weighbridge software at Tsopoli, posting tickets the way the real one
- * does through the integration API: under its own number, the first weight when it is taken and the second
- * on the same ticket.
+ * Development only: stands in for the weighbridge software at Tsopoli's two bridges, posting tickets the way the
+ * real ones do through the integration API. The entry bridge weighs a truck coming in under its own number; the
+ * exit bridge weighs it going out under another, and the API joins the two into the visit's ticket.
  */
 @Component
 @ConditionalOnExpression("${finance.seed.demo-data:false} or ${finance.seed.live-traffic:false}")
@@ -24,7 +24,8 @@ public class ScaleSoftware {
 
     static final CurrentUser SOFTWARE = new CurrentUser("service-account-weighbridge-service", "service-account-weighbridge-service",
             "Weighbridge software", null, Set.of(), Set.of(), Set.of("finance.inventory.write"), null, "weighbridge-service", "1", true);
-    private static final String SCALE = "Tsopoli weighbridge";
+    private static final String ENTRY = "Entry weighbridge";
+    private static final String EXIT = "Exit weighbridge";
 
     private final Tickets tickets;
     private final JdbcClient jdbc;
@@ -46,21 +47,21 @@ public class ScaleSoftware {
     /** A cement truck weighed empty against its loading slip. */
     public TicketView dispatchIn(String reg, String slipRef, BigDecimal tareKg, OffsetDateTime at, String driver) {
         return post(new ScaleTicket(number(), at, reg, "DISPATCH", null, tareKg, "PENDING", slipRef, null, null, null, null, null, null, driver,
-                null, null, SCALE, "Yaw Mensah"));
+                null, null, ENTRY, "Yaw Mensah", "ENTRY"));
     }
 
     /** A supplier's or company truck weighed loaded on arrival. */
     public TicketView receiptIn(String reg, String supplierCode, String itemCode, String waybillNo, BigDecimal waybillKg, BigDecimal grossKg,
                                 OffsetDateTime at, String driver) {
         return post(new ScaleTicket(number(), at, reg, "RECEIPT", grossKg, null, "PENDING", null, supplierCode, itemCode, null, waybillNo, waybillKg,
-                null, driver, null, null, SCALE, "Yaw Mensah"));
+                null, driver, null, null, ENTRY, "Yaw Mensah", "ENTRY"));
     }
 
-    /** The second weighing on the same ticket: loaded out for cement, empty out for a receipt. */
+    /** The exit bridge's weighing on its own ticket: loaded out for cement, empty out for a receipt. Joined to the visit's ticket. */
     public TicketView second(TicketView t, BigDecimal kg, OffsetDateTime at) {
         boolean dispatch = "DISPATCH".equals(t.operation());
-        return post(new ScaleTicket(t.ticketNo(), at, t.vehicleReg(), t.operation(), dispatch ? kg : null, dispatch ? null : kg, "EXITED",
-                t.slipNo(), null, null, null, null, null, null, null, null, null, SCALE, "Yaw Mensah"));
+        return post(new ScaleTicket(number(), at, t.vehicleReg(), t.operation(), dispatch ? kg : null, dispatch ? null : kg, "EXITED",
+                t.slipNo(), null, null, null, null, null, null, null, null, null, EXIT, "Abena Owusu", "EXIT"));
     }
 
     private TicketView post(ScaleTicket in) {

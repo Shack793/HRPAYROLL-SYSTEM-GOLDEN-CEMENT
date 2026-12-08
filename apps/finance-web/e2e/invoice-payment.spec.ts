@@ -1,8 +1,7 @@
-import { financePath } from "../src/lib/paths";
 import { expect, test } from '@playwright/test';
 
 test('Mark as Paid records only the selected invoice and keeps the detail panel open', async ({ page }) => {
-  await page.goto(financePath('/api/auth/login?returnTo=/billing/invoices'));
+  await page.goto('/api/auth/login?returnTo=/finance/billing/invoices');
   await page.locator('#username').fill('officer');
   await page.locator('#password').fill(process.env.E2E_PASSWORD ?? 'Cement@2026!');
   await page.locator('#kc-login').click();
@@ -27,7 +26,7 @@ test('Mark as Paid records only the selected invoice and keeps the detail panel 
     posted = route.request().postDataJSON();
     await route.fulfill({ json: { receiptId: 'test-receipt', receiptNo: 'RCT-UI-PAYMENT', settled: balance, applied: balance, unapplied: '0.00', duplicate: false } });
   });
-  await page.goto(financePath(`/billing/invoices?open=${inv.id}`));
+  await page.goto(`/finance/billing/invoices?open=${inv.id}`);
   const panel = page.locator('.document-sheet');
   const action = panel.getByRole('button', { name: 'Mark as Paid', exact: true });
   await action.click();
@@ -49,7 +48,7 @@ test('Mark as Paid records only the selected invoice and keeps the detail panel 
   expect(posts).toBe(1);
   expect(posted).toMatchObject({ customerId: inv.customerId, method: 'BANK_TRANSFER', amount: balance, reference: 'UI-PAYMENT-CHECK', allocations: [{ invoiceId: inv.id, amount: balance }] });
   await done.getByRole('button', { name: 'Done', exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`/billing/invoices\\?open=${inv.id}`));
+  await expect(page).toHaveURL(new RegExp(`/finance/billing/invoices\\?open=${inv.id}`));
   await expect(panel).toBeVisible();
   await expect(panel.getByText('Paid', { exact: true }).first()).toBeVisible();
   await expect(action).toHaveCount(0);

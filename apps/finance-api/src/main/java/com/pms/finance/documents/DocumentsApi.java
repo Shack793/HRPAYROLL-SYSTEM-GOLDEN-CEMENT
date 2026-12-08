@@ -43,5 +43,13 @@ public interface DocumentsApi {
         boolean supports(String docType);
 
         Optional<String> status(String docType, UUID subjectId);
+
+        default Optional<String> issuer(String docType, UUID subjectId) { return Optional.empty(); }
+    }
+
+    /** Additional owner-module authorization for private documents within a shared customer account. */
+    interface AccessSource {
+        boolean supports(String docType);
+        void requireRead(StoredDocument document);
     }
 }

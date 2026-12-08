@@ -59,11 +59,10 @@ public class SalesController {
     private final SalesDashboards dashboards;
     private final SalesDocuments documents;
     private final DocumentsApi docs;
-    private final com.pms.finance.sales.StockPosition stock;
+    private final CompanyStock companyStock;
 
     public SalesController(OrderService orders, OrderReads reads, LoadingService loading, DistributorService distributors,
-                           SalesDashboards dashboards, SalesDocuments documents, DocumentsApi docs,
-                           com.pms.finance.sales.StockPosition stock) {
+                           SalesDashboards dashboards, SalesDocuments documents, DocumentsApi docs, CompanyStock companyStock) {
         this.orders = orders;
         this.reads = reads;
         this.loading = loading;
@@ -71,28 +70,7 @@ public class SalesController {
         this.dashboards = dashboards;
         this.documents = documents;
         this.docs = docs;
-        this.stock = stock;
-    }
-
-    /* ================================================================ stock */
-
-    @Operation(summary = "Finished cement per product: in the store, held by approved orders and free to promise")
-    @GetMapping("/stock")
-    public List<com.pms.finance.sales.StockPosition.Stock> stock() {
-        return stock.all();
-    }
-
-    @Operation(summary = "The approved orders holding a product's stock, oldest scheduled first")
-    @GetMapping("/stock/{sku}/holds")
-    @PreAuthorize("hasAuthority('PERM_SALES_APPROVE') or hasAuthority('PERM_EXECUTIVE_VIEW')")
-    public List<com.pms.finance.sales.StockPosition.Hold> stockHolds(@PathVariable String sku) {
-        return stock.holds(sku);
-    }
-
-    @Operation(summary = "Production still to come for a product: in progress (counts toward stock by its planned day) and planned")
-    @GetMapping("/stock/{sku}/production")
-    public List<com.pms.finance.sales.StockPosition.Run> stockProduction(@PathVariable String sku) {
-        return stock.production(sku);
+        this.companyStock = companyStock;
     }
 
     /* ================================================================ dashboards */
@@ -146,6 +124,28 @@ public class SalesController {
         return reads.availability(days);
     }
 
+    @Operation(summary = "Finished cement: in store, set aside for paid orders, free for new ones, and wanted by orders not paid yet")
+    @GetMapping("/stock")
+    public List<StockPosition.Line> stock() {
+        return reads.stock();
+    }
+
+    @Operation(summary = "The sales manager's stock page: all the plant's finished cement, what paid orders have set aside, what is free, "
+            + "what unpaid orders want, how fast it leaves and is made, and the orders behind it")
+    @GetMapping("/stock/overview")
+    @PreAuthorize("hasAuthority('PERM_SALES_APPROVE')")
+    public Map<String, Object> stockOverview() {
+        return companyStock.overview();
+    }
+
+    @Operation(summary = "Every bag in and out of the plant's store, newest first (kind: IN, OUT, OUTPUT, DISPATCH, COUNT, ADJUSTMENT...)")
+    @GetMapping("/stock/moves")
+    @PreAuthorize("hasAuthority('PERM_SALES_APPROVE')")
+    public PageResult<Map<String, Object>> stockMoves(@RequestParam(required = false) String sku, @RequestParam(required = false) String kind,
+                                                      @RequestParam(defaultValue = "0") int page, @RequestParam(required = false) Integer size) {
+        return companyStock.moves(sku, kind, page, size == null ? 25 : size);
+    }
+
     @Operation(summary = "Price an order without saving it")
     @PostMapping("/quote")
     public Priced quote(@RequestBody OrderInput in) {
@@ -167,6 +167,11 @@ public class SalesController {
     @PreAuthorize("hasAuthority('PERM_SALES_ORDERS')")
     public OrderView create(@RequestBody OrderInput in) {
         return orders.create(in);
+    }
+
+    @GetMapping("/orders/summary")
+    public Map<String, Object> orderSummary(@RequestParam(required = false) String scope) {
+        return reads.statusSummary(scope);
     }
 
     @GetMapping("/orders/{id}")
@@ -273,13 +278,14 @@ public class SalesController {
         return orders.sendForLoading(id, in == null ? null : in.note());
     }
 
-    public record LoadedTruck(UUID slipId, String note) {}
+    public record LoadedTruck(UUID slipId, List<UUID> slipIds, String note) {}
 
-    @Operation(summary = "Mark one selected truck loaded and dispatch it")
+    @Operation(summary = "Mark selected trucks loaded and dispatch them")
     @PostMapping("/orders/{id}/mark-loaded")
     @PreAuthorize("hasAuthority('PERM_SALES_ORDERS')")
     public OrderView markLoaded(@PathVariable UUID id, @RequestBody LoadedTruck in) {
-        return loading.markLoaded(id, in.note(), in.slipId());
+        if (in.slipId() != null && in.slipIds() != null) throw new com.pms.finance.platform.error.BusinessRuleException("TRUCK_SELECTION", "Supply slipId or slipIds, not both.");
+        return in.slipIds() != null ? loading.markLoadedBatch(id, in.note(), in.slipIds()) : loading.markLoaded(id, in.note(), in.slipId());
     }
 
     @GetMapping("/orders/{id}/pdf")
@@ -462,6 +468,18 @@ public class SalesController {
         return file(distributors.noticeSlip(id));
     }
 
+    @GetMapping("/payment-notices/{id}/files")
+    @PreAuthorize("hasAuthority('PERM_SALES_VIEW') or hasAuthority('PERM_RECEIPTS_RECORD')")
+    public List<Map<String, Object>> noticeFiles(@PathVariable UUID id) {
+        return distributors.noticeFiles(id);
+    }
+
+    @GetMapping("/payment-notices/{id}/files/{fileId}")
+    @PreAuthorize("hasAuthority('PERM_SALES_VIEW') or hasAuthority('PERM_RECEIPTS_RECORD')")
+    public ResponseEntity<byte[]> noticeFile(@PathVariable UUID id, @PathVariable UUID fileId) {
+        return file(distributors.noticeFile(id, fileId));
+    }
+
     /* ================================================================ new distributors */
 
     @GetMapping("/applications")
@@ -518,6 +536,16 @@ public class SalesController {
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.inline().filename(d.docNo() + ".pdf").build().toString())
                 .header("Cache-Control", "private, no-store")
                 .body(docs.content(d.id()));
+    }
+
+    /** The files of a multipart form: any sent as "files" (several), and an older client's single "file". */
+    static List<NamedFile> uploads(MultipartFile one, List<MultipartFile> many) throws IOException {
+        List<NamedFile> out = new java.util.ArrayList<>();
+        for (MultipartFile f : many == null ? List.<MultipartFile>of() : many) {
+            if (f != null && !f.isEmpty()) out.add(new NamedFile(f.getOriginalFilename(), f.getContentType(), f.getBytes()));
+        }
+        if (one != null && !one.isEmpty()) out.add(new NamedFile(one.getOriginalFilename(), one.getContentType(), one.getBytes()));
+        return out;
     }
 
     static ResponseEntity<byte[]> file(NamedFile f) {

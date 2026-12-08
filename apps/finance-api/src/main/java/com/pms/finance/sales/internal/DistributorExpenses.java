@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/v1/portal/expenses")
-@PreAuthorize("hasAuthority('PERM_PORTAL_SELF')")
+@PreAuthorize("hasAuthority('PERM_PORTAL_ACCOUNT')")
 @Transactional
 public class DistributorExpenses {
     private final JdbcClient jdbc;
@@ -22,7 +22,7 @@ public class DistributorExpenses {
     public DistributorExpenses(JdbcClient jdbc, SalesAccess access) { this.jdbc = jdbc; this.access = access; }
     @GetMapping
     public List<Map<String, Object>> list() {
-        access.requirePortal(Set.of("OWNER", "ACCOUNTS", "VIEWER", "BUYER"), "view expenses");
+        access.requireOwner("view the account's expenses");
         return jdbc.sql("SELECT * FROM sales.distributor_expenses WHERE customer_id = :c ORDER BY expense_date DESC, created_at DESC LIMIT 500")
                 .param("c", access.portalCustomer()).query().listOfRows();
     }

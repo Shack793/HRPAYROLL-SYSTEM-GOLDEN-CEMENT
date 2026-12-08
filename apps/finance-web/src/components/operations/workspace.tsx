@@ -1,52 +1,41 @@
 "use client";
 
 import { Button, cn, relative, Skeleton, StatCard } from "@pms/ui";
-import { Check, ChevronRight, RefreshCw, type LucideIcon } from "lucide-react";
+import { Check, ChevronRight, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import { CommandClock } from "@/components/command-clock";
+import { DashboardHero } from "@/components/dashboard-hero";
 import { useCan } from "@/lib/me";
 
 /**
- * The page hero, as on the Command centre: today's date, the page's name, its main actions and Ghana time.
+ * The plant's dashboard hero: the shared DashboardHero (today's date, the page's name, its main actions, Ghana time).
  * {@code eyebrow}, {@code description} and {@code gate} are accepted for older callers; the date leads.
  */
 export function OperationsHero({ title, children }: {
   title: string; eyebrow?: string; description?: string; children?: ReactNode; gate?: boolean;
 }) {
-  const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Accra" });
-  return <div className="overview-hero flex flex-wrap items-end justify-between gap-4">
-    <div>
-      <p className="mb-1 text-[11.5px] font-semibold uppercase tracking-[0.12em] text-faint">{today}</p>
-      <h1 className="text-[28px] font-semibold leading-tight">{title}</h1>
-    </div>
-    <div className="ml-auto flex flex-wrap items-center justify-end gap-4 max-sm:w-full max-sm:justify-start">
-      {children ? <div className="flex flex-wrap gap-2">{children}</div> : null}
-      <CommandClock />
-    </div>
-  </div>;
+  return <DashboardHero title={title}>{children}</DashboardHero>;
 }
 
 export function OperationsNav() {
   const can = useCan();
   const pathname = usePathname();
   const pages = [
-    { href: "/plant/gate", title: "Gate", permission: "GATE_RECORD" },
-    { href: "/plant/weighbridge", title: "Weighbridge", permission: "WEIGHBRIDGE_RECORD" },
-    { href: "/plant/manual-entry", title: "Manual entry", permission: "WEIGHBRIDGE_RECORD" },
-    { href: "/plant/loading", title: "Loading bay", permission: "FINISHED_GOODS_MANAGE" },
-    { href: "/plant/register", title: "Daily register", permission: "WEIGHBRIDGE_RECORD" },
-  ].filter(p => can(p.permission) || can("OPERATIONS_OVERSIGHT") || (p.href === "/plant/loading" && can("WEIGHBRIDGE_RECORD")));
+    { href: "/operations/gate", title: "Gate", permission: "GATE_RECORD" },
+    { href: "/operations/weighbridge", title: "Weighbridge", permission: "WEIGHBRIDGE_RECORD" },
+    { href: "/operations/manual-entry", title: "Manual entry", permission: "WEIGHBRIDGE_RECORD" },
+    { href: "/operations/loading", title: "Loading bay", permission: "FINISHED_GOODS_MANAGE" },
+    { href: "/operations/register", title: "Daily register", permission: "WEIGHBRIDGE_RECORD" },
+  ].filter(p => can(p.permission) || can("OPERATIONS_OVERSIGHT") || (p.href === "/operations/loading" && can("WEIGHBRIDGE_RECORD")));
   return <nav className="ops-nav" aria-label="Plant workflow">{pages.map((p, i) => <Link key={p.href} href={p.href} aria-current={pathname === p.href ? "page" : undefined}><span>{String(i + 1).padStart(2, "0")}</span>{p.title}<ChevronRight /></Link>)}</nav>;
 }
 
-export function OperationsMetric({ label, value, icon: Icon, tone = "default", onClick }: {
-  label: string; value: ReactNode; detail?: string; icon: LucideIcon; tone?: "default" | "good" | "warn" | "bad"; onClick?: () => void;
+export function OperationsMetric({ label, value, tone = "default", onClick }: {
+  label: string; value: ReactNode; detail?: string; tone?: "default" | "good" | "warn" | "bad"; onClick?: () => void;
 }) {
-  if (typeof value !== "number") return <Skeleton className="min-h-32 rounded-[18px]" aria-label={`${label} loading`} />;
-  return <StatCard label={label} value={value} icon={<Icon />} className={`ops-stat-${tone}`}
-    href={onClick ? "#vehicle-control" : undefined} onNavigate={onClick ? () => onClick() : undefined} />;
+  if (typeof value !== "number") return <Skeleton className="min-h-28 rounded-xl" aria-label={`${label} loading`} />;
+  return <StatCard label={label} value={value} tone={tone === "default" ? undefined : tone} onClick={onClick} />;
 }
 
 export function OperationsError({ message, retry }: { message?: string; retry: () => void }) {
@@ -61,10 +50,11 @@ export function RefreshStatus({ updatedAt, refreshing, onRefresh }: { updatedAt:
   </Button>;
 }
 
-export function TruckJourney({ stage, held = false }: { stage: number; held?: boolean }) {
+/** A cement truck's way through the plant; {@code notes} put each step's figure under it (the empty weight, the net). */
+export function TruckJourney({ stage, held = false, notes }: { stage: number; held?: boolean; notes?: (string | null | undefined)[] }) {
   return <ol className={cn("ops-journey", held && "ops-journey-held")} aria-label="Truck journey">
     {["Admitted", "Weighed in", "Loaded", "Weighed out", "Gate exit"].map((s, i) => <li key={s} data-complete={i < stage} data-current={i === stage}>
-      <span>{i < stage ? <Check /> : i + 1}</span><p>{s}</p>
+      <span>{i < stage ? <Check /> : i + 1}</span><p>{s}{notes?.[i] ? <small className="mt-0.5 block font-mono text-[10px] tabular text-faint">{notes[i]}</small> : null}</p>
     </li>)}
   </ol>;
 }

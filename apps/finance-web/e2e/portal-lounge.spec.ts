@@ -1,16 +1,16 @@
 import { expect, test, type Page } from '@playwright/test';
-import { financePath } from '../src/lib/paths';
 
 test.describe.configure({ mode: 'serial' });
 async function login(page: Page) {
-  await page.goto(financePath('/api/auth/login?returnTo=/portal'));
+  await page.goto('/api/auth/login?returnTo=/portal');
   await page.locator('#username').fill('portal');
   await page.locator('#password').fill(process.env.E2E_PASSWORD ?? 'Cement@2026!');
   await page.locator('#kc-login').click();
-  await expect(page.locator('.portal-hero')).toBeVisible();
+  // Owners open the Business lounge; retailers open their own home. Both start with the dashboard hero.
+  await expect(page.locator('.overview-hero')).toBeVisible();
 }
 async function preference(page:Page,key:string,value:unknown) {
-  const response=await page.request.put(financePath(`/api/bff/api/v1/portal/preferences/${key}`),{headers:{'x-pms-csrf':'1'},data:{value}});
+  const response=await page.request.put(`/api/bff/api/v1/portal/preferences/${key}`,{headers:{'x-pms-csrf':'1'},data:{value}});
   expect(response.ok()).toBeTruthy();
 }
 
@@ -20,7 +20,7 @@ test('lounge, truck board and insights work in both themes and fit narrow screen
   page.on('pageerror',e=>errors.push(e.message));
   page.on('response',r=>{if(r.url().includes('/api/bff/') && r.status()>=500)errors.push(`${r.status()} ${r.url()}`);});
   await login(page);
-  for(const path of ['preferences','activity','tracking','insights']) expect((await page.request.get(financePath(`/api/bff/api/v1/portal/${path}`))).status(),path).toBe(200);
+  for(const path of ['preferences','activity','tracking','insights']) expect((await page.request.get(`/api/bff/api/v1/portal/${path}`)).status(),path).toBe(200);
   await page.getByRole('group',{name:'Monthly purchases'}).getByRole('button').last().click();
   await expect(page.getByRole('dialog',{name:'Purchase details'})).toBeVisible();
   await page.keyboard.press('Escape');
@@ -29,12 +29,12 @@ test('lounge, truck board and insights work in both themes and fit narrow screen
     await page.getByRole('button',{name:`Use ${theme} mode`}).click();
     for(const width of [1440,768,390,320]) {
       await page.setViewportSize({width,height:1000});
-      await page.goto(financePath('/portal'));
+      await page.goto('/portal');
       await expect(page.locator('.portal-metric')).toHaveCount(4);
-      await expect(page.locator('.portal-hero')).toBeVisible();
+      await expect(page.getByRole('heading',{name:'Business lounge'})).toBeVisible();
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),`${theme} ${width} home fits`).toBe(true);
       if(width===1440||width===390)await page.screenshot({path:`/private/tmp/golden-lounge-${theme}-${width}.png`,fullPage:true,animations:'disabled'});
-      await page.goto(financePath('/portal/tracking'));
+      await page.goto('/portal/tracking');
       await expect(page.getByRole('heading',{name:'Your truck board'})).toBeVisible();
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),`${theme} ${width} trucks fit`).toBe(true);
       if(width<768)await expect(page.getByRole('navigation',{name:'Quick navigation'})).toBeVisible();
@@ -45,18 +45,18 @@ test('lounge, truck board and insights work in both themes and fit narrow screen
 
 test('notification read state, favourites and motion settings persist',async({page})=>{
   await login(page);
-  const original=await(await page.request.get(financePath('/api/bff/api/v1/portal/preferences'))).json();
+  const original=await(await page.request.get('/api/bff/api/v1/portal/preferences')).json();
   try {
     await preference(page,'templates',[]);
-    const orders=await(await page.request.get(financePath('/api/bff/api/v1/portal/orders?status=ALL&size=10'))).json();
+    const orders=await(await page.request.get('/api/bff/api/v1/portal/orders?status=ALL&size=10')).json();
     expect(orders.items.length).toBeGreaterThan(0);
-    await page.goto(financePath(`/portal/orders/${orders.items[0].id}`));
-    await expect(page.getByRole('region',{name:'Interactive order journey'})).toBeVisible();
+    await page.goto(`/portal/orders/${orders.items[0].id}`);
+    await expect(page.getByRole('region',{name:'Order journey'})).toBeVisible();
     await page.getByRole('button',{name:'Save as favourite',exact:true}).click();
     await page.getByRole('textbox',{name:'Name',exact:true}).fill('Browser test regular order');
     await page.getByRole('button',{name:'Save favourite',exact:true}).click();
     await expect(page.getByRole('dialog',{name:'Save this order'})).not.toBeVisible();
-    await page.goto(financePath('/portal/saved'));
+    await page.goto('/portal/saved');
     await expect(page.getByRole('heading',{name:'Browser test regular order'})).toBeVisible();
     await page.reload();
     await expect(page.getByRole('link',{name:'Use this order'})).toBeVisible();
@@ -80,8 +80,8 @@ test('notification read state, favourites and motion settings persist',async({pa
 
 test('unfinished orders recover and submission requires review with a fresh quote',async({page})=>{
   await login(page);
-  const orders=await(await page.request.get(financePath('/api/bff/api/v1/portal/orders?status=ALL&size=10'))).json();
-  await page.goto(financePath('/portal/order'));
+  const orders=await(await page.request.get('/api/bff/api/v1/portal/orders?status=ALL&size=10')).json();
+  await page.goto('/portal/order');
   const add=page.getByRole('button',{name:/One more truck of/}).first();
   await expect(add).toBeVisible();
   await add.click();
@@ -91,7 +91,7 @@ test('unfinished orders recover and submission requires review with a fresh quot
   await expect(page.getByText("You're offline. Your draft stays on this device.")).toBeVisible();
   await page.context().setOffline(false);
   await page.reload();
-  await expect(page.getByText('Your unfinished order was restored on this device.')).toBeVisible();
+  await expect(page.getByText('Unfinished order restored.')).toBeVisible();
   await expect(page.getByRole('textbox',{name:'Notes for the plant (optional)'})).toHaveValue('Recovered browser draft');
   let payload:any=null;
   await page.route('**/api/bff/api/v1/portal/orders',async route=>{
@@ -121,20 +121,20 @@ test('viewer sees no ordering actions and reduced motion is honored',async({page
   await login(page);
   await expect(page.getByRole('link',{name:'Place an order',exact:true})).toHaveCount(0);
   await expect(page.getByRole('link',{name:'Saved orders',exact:true})).toHaveCount(0);
-  expect(await page.locator('.portal-hero').evaluate(el=>getComputedStyle(el).animationName)).toBe('none');
-  await page.goto(financePath('/portal/order'));
+  expect(await page.locator('.portal-shell').evaluate(shell=>[shell,...shell.querySelectorAll('*')].filter(el=>getComputedStyle(el).animationName!=='none').length)).toBe(0);
+  await page.goto('/portal/order');
   await expect(page.getByText('Ordering is managed by your buying team')).toBeVisible();
   await expect(page.getByRole('button',{name:/One more truck/})).toHaveCount(0);
 });
 
 test('delivery confirmation asks first and interrupted claim evidence retries without duplicate claims',async({page})=>{
   await login(page);
-  const orders=await(await page.request.get(financePath('/api/bff/api/v1/portal/orders?status=ALL&size=10'))).json();
+  const orders=await(await page.request.get('/api/bff/api/v1/portal/orders?status=ALL&size=10')).json();
   expect(orders.items.length).toBeGreaterThan(0);
   const order={...orders.items[0],status:'DISPATCHED'};
-  const detail=await(await page.request.get(financePath(`/api/bff/api/v1/portal/orders/${order.id}`))).json();
+  const detail=await(await page.request.get(`/api/bff/api/v1/portal/orders/${order.id}`)).json();
   await page.route(`**/api/bff/api/v1/portal/orders/${order.id}`,route=>route.fulfill({json:{...detail,order,can:{...detail.can,confirmReceipt:true,claim:true}}}));
-  await page.goto(financePath(`/portal/orders/${order.id}`));
+  await page.goto(`/portal/orders/${order.id}`);
   let confirmations=0,claims=0,uploads=0;
   await page.route(`**/api/bff/api/v1/portal/orders/${order.id}/received`,async route=>{confirmations++;await route.fulfill({json:{...order,status:'DELIVERED'}});});
   await page.getByRole('button',{name:'Confirm receipt',exact:true}).click();
@@ -148,10 +148,10 @@ test('delivery confirmation asks first and interrupted claim evidence retries wi
   await page.getByRole('button',{name:'Report an issue',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:'Report a problem with this delivery'});
   await dialog.getByRole('textbox',{name:'Tell us more'}).fill('One cement bag arrived broken.');
-  await dialog.getByLabel('Photos (up to 6)').setInputFiles({name:'delivery.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jh0kAAAAASUVORK5CYII=','base64')});
-  await expect(dialog.getByAltText('Attachment preview: delivery.png')).toBeVisible();
+  await dialog.locator('input[type="file"]').setInputFiles({name:'delivery.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jh0kAAAAASUVORK5CYII=','base64')});
+  await expect(dialog.getByRole('button',{name:'Remove delivery.png'})).toBeVisible();
   await dialog.getByRole('button',{name:'Send',exact:true}).click();
-  await expect(dialog.getByText('Claim saved. Retry to finish any remaining attachments.')).toBeVisible();
+  await expect(dialog.getByText('Claim saved. Press Send again to finish sending the photos.')).toBeVisible();
   await expect(dialog.getByRole('button',{name:'Send',exact:true})).toBeEnabled();
   await dialog.getByRole('button',{name:'Send',exact:true}).click();
   await expect(dialog).not.toBeVisible();

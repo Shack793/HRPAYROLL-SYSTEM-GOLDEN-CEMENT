@@ -167,27 +167,48 @@ public class PayablesService implements PayablesApi {
         String inventory = "PACKAGING".equalsIgnoreCase(g.inventory()) ? AccountPurpose.INVENTORY_PACKAGING
                 : "FINISHED".equalsIgnoreCase(g.inventory()) ? AccountPurpose.INVENTORY_FINISHED : AccountPurpose.INVENTORY_RAW;
         UUID id = Ids.newId();
-        LedgerApi.PostedEntry e = ledger.post(JournalRequest.on(date).source("goods_received", id, g.grnNo())
+        // Goods received without a price (weighed in at the weighbridge) are valued by the supplier's bill: nothing to post yet.
+        UUID entry = baseTotal.signum() == 0 ? null : ledger.post(JournalRequest.on(date).source("goods_received", id, g.grnNo())
                 .memo("Goods received " + g.grnNo() + " · " + s.get("name"))
                 .debit(inventory, baseTotal).foreign(currency, txnTotal, rate)
                 .credit(AccountPurpose.GRNI, baseTotal).supplier(supplierId).foreign(currency, txnTotal, rate)
-                .build());
+                .build()).id();
         jdbc.sql("""
                 INSERT INTO payables.goods_received (id, grn_no, po_ref, supplier_id, received_on, currency, fx_rate, txn_total,
-                    base_total, inventory_account, lines, posted_entry_id, received_by)
-                VALUES (:id, :no, :po, :s, :d, :cur, :rate, :txn, :base, :inv, CAST(:lines AS jsonb), :e, :by)
+                    base_total, inventory_account, lines, posted_entry_id, received_by, ticket_no)
+                VALUES (:id, :no, :po, :s, :d, :cur, :rate, :txn, :base, :inv, CAST(:lines AS jsonb), :e, :by, :ticket)
                 """).param("id", id).param("no", g.grnNo()).param("po", g.poRef()).param("s", supplierId).param("d", date)
                 .param("cur", currency).param("rate", rate).param("txn", txnTotal).param("base", baseTotal).param("inv", inventory)
-                .param("lines", json.write(g.lines())).param("e", e.id()).param("by", CurrentUserProvider.current().clientId())
+                .param("lines", json.write(g.lines())).param("e", entry).param("by", CurrentUserProvider.current().clientId())
+                .param("ticket", g.ticketNo())
                 .update();
         audit.record("goods.received", "goods_received", id, null, Map.of("grnNo", g.grnNo(), "total", baseTotal.toPlainString()));
         return id;
     }
 
+    /**
+     * A weighbridge ticket was voided: its goods received note goes too. One already valued is reversed in the books.
+     * One already on a bill stays voided and the bill's match says so.
+     */
+    @Transactional
+    public void voidGoods(String grnNo, String reason) {
+        Map<String, Object> g = jdbc.sql("SELECT id, posted_entry_id, voided_at FROM payables.goods_received WHERE grn_no = :n FOR UPDATE")
+                .param("n", grnNo).query().listOfRows().stream().findFirst().orElse(null);
+        if (g == null || g.get("voided_at") != null) {
+            return;
+        }
+        if (g.get("posted_entry_id") != null) {
+            ledger.reverse((UUID) g.get("posted_entry_id"), clock.today(), "Goods received " + grnNo + " voided");
+        }
+        jdbc.sql("UPDATE payables.goods_received SET voided_at = now(), void_reason = :r WHERE id = :id")
+                .param("r", reason).param("id", g.get("id")).update();
+        audit.record("goods.voided", "goods_received", (UUID) g.get("id"), null, Map.of("grnNo", grnNo, "reason", String.valueOf(reason)));
+    }
+
     public List<Map<String, Object>> goodsReceived(UUID supplierId) {
         return jdbc.sql("""
                 SELECT g.id, g.grn_no, g.po_ref, g.supplier_id, s.name AS supplier_name, g.received_on, g.currency, g.txn_total,
-                       g.base_total, g.lines::text AS lines,
+                       g.base_total, g.lines::text AS lines, g.ticket_no, g.voided_at, g.void_reason, g.posted_entry_id IS NOT NULL AS valued,
                        EXISTS (SELECT 1 FROM payables.bill_lines bl JOIN payables.bills b ON b.id = bl.bill_id
                                WHERE bl.grn_no = g.grn_no AND b.status NOT IN ('REJECTED','VOID')) AS billed
                 FROM payables.goods_received g JOIN payables.suppliers s ON s.id = g.supplier_id
@@ -222,7 +243,7 @@ public class PayablesService implements PayablesApi {
         for (BillLine l : in.lines()) {
             BigDecimal qty = l.quantity() == null ? BigDecimal.ONE : l.quantity();
             BigDecimal net = Amounts.extend(qty, l.unitPrice());
-            String account = l.grnNo() != null && !l.grnNo().isBlank() ? AccountPurpose.GRNI
+            String account = l.grnNo() != null && !l.grnNo().isBlank() ? grnAccount(l.grnNo().trim())
                     : l.accountCode() != null ? l.accountCode()
                     : s.get("default_expense_account") != null ? (String) s.get("default_expense_account") : AccountPurpose.GENERAL_EXPENSE;
             String taxCode = l.taxCode() != null ? l.taxCode() : Boolean.TRUE.equals(s.get("vat_registered")) ? "STD" : "EXEMPT";
@@ -298,6 +319,15 @@ public class PayablesService implements PayablesApi {
     record Match(String status, String notes) {
     }
 
+    /**
+     * Where a bill line citing a goods received note goes: a note valued when received was put on goods received not
+     * invoiced, which the bill clears; one weighed in without a price goes straight into stock at the bill's price.
+     */
+    private String grnAccount(String grnNo) {
+        return jdbc.sql("SELECT inventory_account FROM payables.goods_received WHERE grn_no = :g AND posted_entry_id IS NULL")
+                .param("g", grnNo).query(String.class).optional().orElse(AccountPurpose.GRNI);
+    }
+
     /** Three-way match: each line that cites a goods-received note must agree with it on quantity and price (1% tolerance). */
     Match match(List<Map<String, Object>> lines, String poRef) {
         List<String> notes = new ArrayList<>();
@@ -314,6 +344,10 @@ public class PayablesService implements PayablesApi {
                 notes.add(grn + ": goods received note not found");
                 continue;
             }
+            if (jdbc.sql("SELECT voided_at IS NOT NULL FROM payables.goods_received WHERE grn_no = :g").param("g", grn).query(Boolean.class).single()) {
+                notes.add(grn + ": the weighbridge ticket was voided");
+                continue;
+            }
             String sku = (String) l.get("sku");
             Map<String, Object> received = json.readList(grnLines.get()).stream()
                     .filter(r -> sku == null || sku.equals(r.get("sku"))).findFirst().orElse(null);
@@ -326,8 +360,8 @@ public class PayablesService implements PayablesApi {
             BigDecimal billQty = (BigDecimal) l.get("qty");
             BigDecimal billPrice = (BigDecimal) l.get("price");
             if (billQty.compareTo(qty) > 0) {
-                notes.add(grn + ": billed " + billQty.stripTrailingZeros().toPlainString() + " but received "
-                        + qty.stripTrailingZeros().toPlainString());
+                notes.add(grn + ": billed " + Amounts.quantityText(billQty) + " but received "
+                        + Amounts.quantityText(qty));
             }
             if (cost.signum() > 0 && billPrice.subtract(cost).abs().divide(cost, 6, RoundingMode.HALF_UP).compareTo(new BigDecimal("0.01")) > 0) {
                 notes.add(grn + ": price " + billPrice.toPlainString() + " differs from the received cost " + cost.toPlainString());
@@ -723,7 +757,7 @@ public class PayablesService implements PayablesApi {
             long n = jdbc.sql("SELECT count(*) FROM payables.bills WHERE status IN ('DRAFT','PENDING_APPROVAL') AND bill_date BETWEEN :f AND :t")
                     .param("f", from).param("t", to).query(Long.class).single();
             return n == 0 ? List.of() : List.of(new Issue("Payables", "UNPOSTED_BILLS",
-                    n + " supplier bill(s) dated in the month are not approved yet", n, true, "/payables/bills"));
+                    n + " supplier bill(s) dated in the month are not approved yet", n, true, "/finance/payables/bills"));
         }
     }
 }

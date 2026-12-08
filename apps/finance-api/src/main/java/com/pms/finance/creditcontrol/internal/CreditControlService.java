@@ -165,8 +165,8 @@ public class CreditControlService implements CreditControlApi, ApprovalHandler {
 
     private static String holdMessage(CustomerView c, List<String> reasons, BigDecimal amount, BigDecimal available) {
         if (reasons.contains("PAYMENT_REQUIRED")) {
-            return c.name() + " must pay first: GHS " + amount.toPlainString() + " needed, GHS "
-                    + Amounts.money(available.max(BigDecimal.ZERO)).toPlainString() + " available.";
+            return c.name() + " must pay first: GHS " + Amounts.moneyText(amount) + " needed, GHS "
+                    + Amounts.moneyText(available.max(BigDecimal.ZERO)) + " available.";
         }
         if (reasons.contains("ON_HOLD")) {
             return c.name() + " is on credit hold.";
@@ -174,7 +174,7 @@ public class CreditControlService implements CreditControlApi, ApprovalHandler {
         if (reasons.contains("OVERDUE")) {
             return c.name() + " has invoices overdue beyond the allowed days.";
         }
-        return "Over the credit limit by GHS " + Amounts.money(amount.subtract(available)).toPlainString() + ".";
+        return "Over the credit limit by GHS " + Amounts.moneyText(amount.subtract(available)) + ".";
     }
 
     @Override
@@ -215,8 +215,10 @@ public class CreditControlService implements CreditControlApi, ApprovalHandler {
     @Override
     @Transactional
     public void release(UUID reservationId, String reason) {
-        int n = jdbc.sql("UPDATE creditcontrol.reservations SET status = 'RELEASED' WHERE id = :id AND status = 'ACTIVE'")
-                .param("id", reservationId).update();
+        int n = jdbc.sql("""
+                UPDATE creditcontrol.reservations SET status = 'RELEASED', released_at = now(), release_reason = :why
+                WHERE id = :id AND status = 'ACTIVE'
+                """).param("id", reservationId).param("why", reason).update();
         if (n > 0) {
             audit.record("credit.reservation_released", "reservation", reservationId, Map.of("status", "ACTIVE"),
                     Map.of("status", "RELEASED", "reason", String.valueOf(reason)));
@@ -259,13 +261,18 @@ public class CreditControlService implements CreditControlApi, ApprovalHandler {
     @SchedulerLock(name = "credit.expire-reservations")
     @Transactional
     public void expireReservations() {
-        jdbc.sql("UPDATE creditcontrol.reservations SET status = 'EXPIRED' WHERE status = 'ACTIVE' AND expires_at <= now()").update();
+        jdbc.sql("""
+                UPDATE creditcontrol.reservations SET status = 'EXPIRED', released_at = expires_at, release_reason = 'The hold ran out'
+                WHERE status = 'ACTIVE' AND expires_at <= now()
+                """).update();
     }
 
     @Transactional
     public void releaseReservation(UUID id) {
-        int n = jdbc.sql("UPDATE creditcontrol.reservations SET status = 'RELEASED' WHERE id = :id AND status = 'ACTIVE'")
-                .param("id", id).update();
+        int n = jdbc.sql("""
+                UPDATE creditcontrol.reservations SET status = 'RELEASED', released_at = now(), release_reason = 'Released by finance'
+                WHERE id = :id AND status = 'ACTIVE'
+                """).param("id", id).update();
         if (n == 0) {
             throw new BusinessRuleException("NOT_ACTIVE", "This reservation is not active.");
         }
@@ -355,7 +362,7 @@ public class CreditControlService implements CreditControlApi, ApprovalHandler {
                 .param("h", hours).param("by", u.id()).param("name", u.label()).update();
         ApprovalsApi.Ticket t = approvals.submit(ApprovalsApi.Submission.of(ActionTypes.CREDIT_OVERRIDE, "credit_override", id,
                 c.code() + (orderRef != null ? " " + orderRef : ""), amt,
-                "Load GHS " + amt.toPlainString() + " for " + c.name() + " over its credit position: " + reason,
+                "Load GHS " + Amounts.moneyText(amt) + " for " + c.name() + " over its credit position: " + reason,
                 Map.of("customerId", customerId.toString())));
         jdbc.sql("UPDATE creditcontrol.overrides SET approval_request_id = :r WHERE id = :id").param("r", t.id()).param("id", id).update();
         return t;

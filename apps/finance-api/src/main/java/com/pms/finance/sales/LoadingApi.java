@@ -14,6 +14,20 @@ import java.util.UUID;
  */
 public interface LoadingApi {
 
+    /** Scanners read the full QR URL printed on the slip, while typists use its number or token. No URL is fetched. */
+    static String reference(String input) {
+        if (input == null) return "";
+        String value = input.strip();
+        try {
+            String path = java.net.URI.create(value).getPath();
+            java.util.regex.Matcher match = java.util.regex.Pattern.compile("/verify/([A-Za-z0-9_-]{16,128})/?").matcher(path == null ? "" : path);
+            if (match.matches()) value = match.group(1);
+        } catch (IllegalArgumentException ignored) { /* An ordinary typed number is checked below. */ }
+        // Original loading slips use case-sensitive, URL-safe tokens. Document tokens use lowercase hex.
+        if (value.matches("[a-fA-F0-9]{32}")) return value.toLowerCase(java.util.Locale.ROOT);
+        return value.regionMatches(true,0,"LS-",0,3) ? value.toUpperCase(java.util.Locale.ROOT) : value;
+    }
+
     /** A slip by its number (LS-2026-000123) or the token in its QR code. */
     Optional<Slip> find(String ref);
 
@@ -82,11 +96,15 @@ public interface LoadingApi {
         }
     }
 
-    record GateCheck(Slip slip, boolean mayEnter, List<String> problems, Payment payment) {
+    /**
+     * May the truck on a slip come in and load. The plant sees no money: {@code cleared} says only whether sales has cleared the
+     * load (paid, or on credit), and {@code problems} say in plain words what stands in the way.
+     */
+    record GateCheck(Slip slip, boolean mayEnter, List<String> problems, boolean cleared) {
     }
 
     /**
-     * Where the money for a slip's order stands, for the people who load the truck. A truck loads only when {@code cleared}.
+     * Where the money for a slip's order stands, for sales and finance (the integration look-up). Never sent to the plant.
      *
      * @param status     PAID, ON_CREDIT, NOT_PAID or ON_HOLD
      * @param truckValue what this slip's load is worth
