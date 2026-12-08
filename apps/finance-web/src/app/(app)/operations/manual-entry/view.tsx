@@ -61,9 +61,10 @@ function writeQueue(q: Queued[]) {
 /**
  * Manual Entry, the SmartPort way: a weighing logged by hand when the scale, its camera or the weighbridge software is down.
  * It is approved as it is logged. Offline, it is kept on this device and sent when the connection returns, in order and once.
- * The operator scans or types the driver's loading slip, which fills in the truck and driver, then types the one weight the
- * truck is at the bridge for: the page works out which from the truck's visit. A truck not yet weighed on this visit is
- * weighed empty at the entry bridge; one already weighed empty is weighed loaded at the exit bridge, completing its ticket.
+ * The operator scans or types the driver's loading slip, which fills in the truck and driver, then types the weight the truck
+ * is at the bridge for: the page works out which from the truck's visit. A truck not yet weighed on this visit is weighed
+ * empty at the entry bridge; one already weighed empty is weighed loaded at the exit bridge, completing its ticket. Being
+ * logged by hand, a new visit may take its other weight too, which completes the ticket in one entry.
  */
 export default function ManualEntry() {
   const can = useCan();
@@ -136,6 +137,9 @@ export default function ManualEntry() {
   const operation: Operation = correcting ? correcting.operation : open ? open.operation
     : lookedUp?.companyTruck && lookedUp.pickup && !form.loadingSlipRef.trim() ? "RECEIPT" : "DISPATCH";
   const single: Weighing = correcting ? "BOTH" : open ? bridgeFor(open.operation, open.tareKg ? "gross" : "tare") : !lookedUp && hint ? hint : bridgeFor(operation, operation === "DISPATCH" ? "tare" : "gross");
+  // The weight this bridge takes (cement goes out loaded, material comes in loaded), and the other bridge's.
+  const one: "gross" | "tare" | null = single === "BOTH" ? null : (operation === "DISPATCH") === (single === "EXIT") ? "gross" : "tare";
+  const other = one === "gross" ? "tare" : one === "tare" ? "gross" : null;
   // The weighing is known once the truck's visit is: until then, nothing is sent.
   const checking = !correcting && form.vehicleReg.trim().length >= 4 && !lookedUp && !truck.error;
 
@@ -176,15 +180,16 @@ export default function ManualEntry() {
     const info = truck.data;
     if (!info || correcting) return;
     const o = info.openTicket;
+    // Its usual empty weight only where it is weighed empty: the other weight is typed, never assumed.
     fillIn({
-      tare: info.lastTare ? String(Math.round(toNumber(info.lastTare))) : info.companyTruck?.storedTareKg ? String(Math.round(toNumber(info.companyTruck.storedTareKg))) : undefined,
+      tare: one !== "tare" ? undefined : info.lastTare ? String(Math.round(toNumber(info.lastTare))) : info.companyTruck?.storedTareKg ? String(Math.round(toNumber(info.companyTruck.storedTareKg))) : undefined,
       driverName: info.lastDriver ?? info.cementSlip?.driverName ?? undefined,
       driverPhone: info.cementSlip?.driverPhone ?? undefined,
       loadingSlipRef: (o?.operation === "DISPATCH" ? o.slipNo : null) ?? (!info.pickup ? info.cementSlip?.slipNo : null) ?? undefined,
     }, FROM_HISTORY);
     if (o?.operation === "DISPATCH" && o.slipNo) setSlipChecked((c) => c || o.slipNo!);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [truck.data, correcting]);
+  }, [truck.data, correcting, one]);
 
   const set = (k: keyof Form, v: string) => {
     setForm((f) => ({ ...f, [k]: v }));
@@ -196,21 +201,22 @@ export default function ManualEntry() {
 
   /* ---------------------------------------------------------------- what's wrong, before sending */
   const gross = toNumber(form.gross), tare = toNumber(form.tare);
-  // The one weight this weighing takes: cement goes out loaded, material comes in loaded.
-  const one: "gross" | "tare" | null = single === "BOTH" ? null : (operation === "DISPATCH") === (single === "EXIT") ? "gross" : "tare";
-  const other = one === "gross" ? "tare" : one === "tare" ? "gross" : null;
   const completing = !!one && !!open && !(one === "gross" ? open.grossKg : open.tareKg);
-  const grossNow = one === "tare" ? (completing && open!.grossKg ? toNumber(open!.grossKg) : null) : form.gross ? gross : null;
-  const tareNow = one === "gross" ? (completing && open!.tareKg ? toNumber(open!.tareKg) : null) : form.tare ? tare : null;
+  // A new visit logged by hand may take its other weight too: both then go in at once and the ticket is complete.
+  const extra = !!other && !completing && !!form[other].trim();
+  const both = !one || extra;
+  const takes = (w: "gross" | "tare") => both || one === w;
+  const grossNow = takes("gross") ? (form.gross ? gross : null) : completing && open!.grossKg ? toNumber(open!.grossKg) : null;
+  const tareNow = takes("tare") ? (form.tare ? tare : null) : completing && open!.tareKg ? toNumber(open!.tareKg) : null;
   const net = grossNow !== null && tareNow !== null ? grossNow - tareNow : null;
   const companyPickup = operation === "RECEIPT" && !!lookedUp?.companyTruck;
   const errors: Partial<Record<keyof Form, string>> = {};
   if (!REG.test(form.vehicleReg.trim())) errors.vehicleReg = "Enter the registration as on the plate, for example GR 4410-24.";
-  if (one !== "tare") { if (!form.gross) errors.gross = "Enter the loaded weight."; else if (gross < 500 || gross > 150000) errors.gross = "Between 500 and 150,000 kg."; }
-  if (one !== "gross") { if (!form.tare) errors.tare = "Enter the empty weight."; else if (tare < 500 || tare > 150000) errors.tare = "Between 500 and 150,000 kg."; }
-  if (net !== null && net <= 0) errors[one ?? "gross"] = completing
-    ? `The loaded weight must be more than the empty weight of ${kg(tareNow)}.`
-    : "The loaded weight must be more than the empty weight.";
+  if (takes("gross")) { if (!form.gross) errors.gross = "Enter the loaded weight."; else if (gross < 500 || gross > 150000) errors.gross = "Between 500 and 150,000 kg."; }
+  if (takes("tare")) { if (!form.tare) errors.tare = "Enter the empty weight."; else if (tare < 500 || tare > 150000) errors.tare = "Between 500 and 150,000 kg."; }
+  if (net !== null && net <= 0) errors[completing ? one! : "gross"] = !completing ? "The loaded weight must be more than the empty weight."
+    : one === "gross" ? `The loaded weight must be more than the empty weight of ${kg(tareNow)}.`
+      : `The empty weight must be less than the loaded weight of ${kg(grossNow)}.`;
   if (operation === "DISPATCH" && !form.loadingSlipRef.trim()) errors.loadingSlipRef = "Scan or type the driver's loading slip.";
   else if (operation === "DISPATCH" && !slipRef(form.loadingSlipRef)) errors.loadingSlipRef = "Choose the loading slip from the list.";
   // Completing a delivery's ticket: its supplier and material came with the first weighing (or are matched on the ticket).
@@ -228,12 +234,12 @@ export default function ManualEntry() {
   const show = (k: keyof Form) => touched[k] && errors[k] ? errors[k] : undefined;
   // The empty weight against the truck's usual one: a note for the operator, never a reason to refuse.
   const usual = lookedUp?.usualTare;
-  const tareTyped = one === "gross" ? null : form.tare ? tare : null;
+  const tareTyped = takes("tare") && form.tare ? tare : null;
   const tareOff = usual && tareTyped !== null && Math.abs(tareTyped - toNumber(usual.kg)) > toNumber(usual.tolerance) ? tareTyped - toNumber(usual.kg) : null;
 
   const body = (): Record<string, unknown> => ({
-    vehicleReg: form.vehicleReg.trim(), operation, grossKg: one === "tare" ? null : form.gross, tareKg: one === "gross" ? null : form.tare,
-    bridge: single === "BOTH" ? null : single,
+    vehicleReg: form.vehicleReg.trim(), operation, grossKg: takes("gross") ? form.gross : null, tareKg: takes("tare") ? form.tare : null,
+    bridge: both ? null : single,
     loadingSlipRef: operation === "DISPATCH" ? slipRef(form.loadingSlipRef) || form.loadingSlipRef.trim() : null,
     supplierId: operation === "RECEIPT" && form.supplierId ? form.supplierId : null, itemCode: operation === "RECEIPT" && form.itemCode ? form.itemCode : null,
     waybillNo: operation === "RECEIPT" ? form.waybillNo.trim() || null : null, waybillKg: operation === "RECEIPT" && form.waybillKg ? form.waybillKg : null,
@@ -328,6 +334,11 @@ export default function ManualEntry() {
 
   const pref = (key: string, v: boolean, setter: (v: boolean) => void) => { setter(v); try { localStorage.setItem(key, String(v)); } catch { /* fine */ } };
   const onBridge = single === "BOTH" ? null : single;
+  const weightInput = (w: "gross" | "tare", label: string, sub?: string, optional?: boolean) => (
+    <WeightField key={w} label={label} sub={sub} optional={optional} value={form[w]} filled={filled[w]} error={show(w)}
+      history={w === "gross" ? lookedUp?.recentGrosses : lookedUp?.recentTares}
+      onChange={(v) => set(w, v)} onBlur={() => setTouched((x) => ({ ...x, [w]: true }))} onPick={(v) => set(w, v)} />
+  );
 
   return (
     <div>
@@ -451,24 +462,19 @@ export default function ManualEntry() {
                   {" "}on <span className="font-mono font-semibold">{open.ticketNo}</span>, {relative(open.tareAt ?? open.grossAt ?? open.weighedAt)}: this weighing completes it.</span>
               </p>
             ) : null}
-            {one ? (
+            {one && other ? (
               <div className="grid gap-4 sm:grid-cols-2">
-                {one === "gross"
-                  ? <WeightField label={`${weightName(operation, "gross")}, kg`} sub={onBridge ? BRIDGE[onBridge] : undefined} value={form.gross} filled={filled.gross} error={show("gross")} history={lookedUp?.recentGrosses}
-                      onChange={(v) => set("gross", v)} onBlur={() => setTouched((x) => ({ ...x, gross: true }))} onPick={(v) => set("gross", v)} />
-                  : <WeightField label={`${weightName(operation, "tare")}, kg`} sub={onBridge ? BRIDGE[onBridge] : undefined} value={form.tare} filled={filled.tare} error={show("tare")} history={lookedUp?.recentTares}
-                      onChange={(v) => set("tare", v)} onBlur={() => setTouched((x) => ({ ...x, tare: true }))} onPick={(v) => set("tare", v)} />}
-                <OtherWeight operation={operation} weight={other!} open={completing ? open : null} />
+                {weightInput(one, `${weightName(operation, one)}, kg`, onBridge ? BRIDGE[onBridge] : undefined)}
+                {completing ? <OtherWeight operation={operation} weight={other} open={open!} />
+                  : weightInput(other, `${weightName(operation, other)}, kg`, BRIDGE[bridgeFor(operation, other)], true)}
               </div>
             ) : (
               <div className="grid gap-4 sm:grid-cols-2">
-                <WeightField label="Gross, loaded (kg)" value={form.gross} filled={filled.gross} error={show("gross")} history={truck.data?.recentGrosses}
-                  onChange={(v) => set("gross", v)} onBlur={() => setTouched((x) => ({ ...x, gross: true }))} onPick={(v) => set("gross", v)} />
-                <WeightField label="Tare, empty (kg)" value={form.tare} filled={filled.tare} error={show("tare")} history={truck.data?.recentTares}
-                  onChange={(v) => set("tare", v)} onBlur={() => setTouched((x) => ({ ...x, tare: true }))} onPick={(v) => set("tare", v)} />
+                {weightInput("gross", "Gross, loaded (kg)")}
+                {weightInput("tare", "Tare, empty (kg)")}
               </div>
             )}
-            {usual && one !== "gross" ? (
+            {usual && takes("tare") ? (
               <p className={cn("-mt-1 flex items-start gap-2 text-[12.5px]", tareOff !== null ? "rounded-xl border border-warn/40 bg-warn-soft px-3 py-2 font-medium text-warn" : "text-muted")} aria-live="polite">
                 {tareOff !== null ? <AlertTriangle className="mt-0.5 size-4 shrink-0" /> : <Truck className="mt-0.5 size-3.5 shrink-0 text-faint" />}
                 <span>{tareOff !== null
@@ -477,7 +483,7 @@ export default function ManualEntry() {
               </p>
             ) : null}
             <NetHero net={net} expected={operation === "DISPATCH" && s ? toNumber(s.tonnes) * 1000 : null}
-              waiting={one && !completing ? `The ${other === "gross" ? "loaded" : "empty"} weight comes from the ${BRIDGE[bridgeFor(operation, other!)].toLowerCase()}.` : null} />
+              waiting={other && !completing && !both ? `Type the ${other === "gross" ? "loaded" : "empty"} weight too, or leave it for the ${BRIDGE[bridgeFor(operation, other)].toLowerCase()}.` : null} />
           </FormCard>
           {error ? <p role="alert" className="order-3 rounded-xl border border-bad/30 bg-bad-soft px-3 py-2.5 text-[13px] text-bad">{error}</p> : null}
         </form>
@@ -526,7 +532,7 @@ export default function ManualEntry() {
           <Pref checked={openAfter} onChange={(v) => pref(OPEN_KEY, v, setOpenAfter)} label="Open the ticket after logging" />
           {issues && Object.keys(touched).length ? <span className="flex items-center gap-1.5 text-[12.5px] text-warn"><AlertTriangle className="size-4" />{issues} to fix</span> : null}
           <Button variant="primary" size="lg" disabled={!canSubmit && !issues} loading={busy} onClick={() => void submit()}>
-            {correcting ? `Replace ${correcting.ticketNo}` : checking ? "Checking the truck…" : !online ? "Keep on this device" : one ? `Log ${one === "gross" ? "loaded" : "empty"} weight` : "Log ticket"}
+            {correcting ? `Replace ${correcting.ticketNo}` : checking ? "Checking the truck…" : !online ? "Keep on this device" : both ? "Log both weights" : `Log ${one === "gross" ? "loaded" : "empty"} weight`}
             <kbd className="ml-1 rounded border border-current/40 px-1.5 text-[10px] opacity-70">⌘⏎</kbd>
           </Button>
         </div>
@@ -568,15 +574,16 @@ function SlipFact({ label, mono, children }: { label: string; mono?: boolean; ch
   );
 }
 
-function WeightField({ label, sub, value, filled, error, history, onChange, onBlur, onPick }: {
-  label: string; sub?: string; value: string; filled?: string; error?: string; history?: string[]; onChange: (v: string) => void; onBlur: () => void; onPick: (v: string) => void;
+function WeightField({ label, sub, optional, value, filled, error, history, onChange, onBlur, onPick }: {
+  label: string; sub?: string; optional?: boolean; value: string; filled?: string; error?: string; history?: string[];
+  onChange: (v: string) => void; onBlur: () => void; onPick: (v: string) => void;
 }) {
   const id = React.useId();
   const field = useGroupedField(value, onChange, 3);
   return (
-    <Field htmlFor={id} label={<span className="flex flex-wrap items-center gap-2">{label}{sub ? <span className="rounded-full bg-surface-3 px-1.5 text-[10.5px] font-medium text-muted">{sub}</span> : null}{filled ? <span className="rounded-full bg-accent-soft px-1.5 text-[10.5px] font-medium text-accent-ink">from history</span> : null}</span>} error={error}>
+    <Field htmlFor={id} label={<span className="flex flex-wrap items-center gap-2">{label}{sub ? <span className="rounded-full bg-surface-3 px-1.5 text-[10.5px] font-medium text-muted">{sub}</span> : null}{optional ? <span className="text-[11.5px] font-normal text-faint">optional</span> : null}{filled ? <span className="rounded-full bg-accent-soft px-1.5 text-[10.5px] font-medium text-accent-ink">from history</span> : null}</span>} error={error}>
       <div className="grid gap-1.5">
-        <Input id={id} aria-label={label} {...field} onBlur={onBlur} className="h-11 text-right text-[17px] font-semibold tabular" placeholder="0" />
+        <Input id={id} aria-label={label} {...field} onBlur={onBlur} className={cn("h-11 text-right text-[17px] font-semibold tabular", optional && !value && "border-dashed")} placeholder="0" />
         {history?.length ? <div className="flex flex-wrap gap-1">{history.slice(0, 4).map((h) => (
           <button key={h} type="button" onClick={() => onPick(String(Math.round(toNumber(h))))} className="rounded-md bg-surface-2 px-1.5 py-0.5 text-[11px] tabular text-muted hover:bg-surface-3 hover:text-ink">{kg(h)}</button>
         ))}</div> : null}
@@ -585,33 +592,24 @@ function WeightField({ label, sub, value, filled, error, history, onChange, onBl
   );
 }
 
-/**
- * The weight this weighing does not take: the first bridge's, already on the truck's ticket (so the net shows as the second is
- * typed), or the other bridge's, still to come.
- */
-function OtherWeight({ operation, weight, open }: { operation: Operation; weight: "gross" | "tare"; open: Ticket | null }) {
+/** The first bridge's weight, already on the truck's ticket: the net shows as the second is typed. */
+function OtherWeight({ operation, weight, open }: { operation: Operation; weight: "gross" | "tare"; open: Ticket }) {
   const bridge = bridgeFor(operation, weight);
-  const value = open ? (weight === "gross" ? open.grossKg : open.tareKg) : null;
-  const at = open ? (weight === "gross" ? open.grossAt : open.tareAt) ?? open.weighedAt : null;
-  const by = open ? (weight === "gross" ? open.grossBy : open.tareBy) : null;
-  const source = open ? (weight === "gross" ? open.grossSource : open.tareSource) ?? open.source : null;
+  const value = weight === "gross" ? open.grossKg : open.tareKg;
+  const at = (weight === "gross" ? open.grossAt : open.tareAt) ?? open.weighedAt;
+  const by = weight === "gross" ? open.grossBy : open.tareBy;
+  const source = (weight === "gross" ? open.grossSource : open.tareSource) ?? open.source;
   return (
     <div className="grid gap-1.5" aria-label={`${weightName(operation, weight)} from the ${BRIDGE[bridge].toLowerCase()}`}>
       <span className="flex flex-wrap items-center gap-2 text-[13px] font-medium text-fg">{weightName(operation, weight)}, kg
         <span className="rounded-full bg-surface-3 px-1.5 text-[10.5px] font-medium text-muted">{BRIDGE[bridge]}</span></span>
-      {value ? (
-        <div className="flex h-11 items-center justify-between gap-3 rounded-lg border border-border bg-surface-2 px-3">
-          <span className="flex min-w-0 items-center gap-1.5 truncate text-[11.5px] text-faint">
-            {source === "MANUAL" ? <PencilLine className="size-3.5 shrink-0 text-warn" /> : <Radio className="size-3.5 shrink-0 text-accent" />}
-            <span className="truncate">{relative(at!)}{by ? ` · ${by}` : ""}</span>
-          </span>
-          <span className="text-[17px] font-semibold tabular text-ink">{Math.round(toNumber(value)).toLocaleString("en-GH")}</span>
-        </div>
-      ) : (
-        <div className="flex h-11 items-center rounded-lg border border-dashed border-border px-3 text-[12.5px] text-faint">
-          {operation === "DISPATCH" ? (weight === "gross" ? "Weighed loaded as it leaves" : "Weighed empty as it comes in") : weight === "gross" ? "Weighed loaded as it arrives" : "Weighed empty as it leaves"}
-        </div>
-      )}
+      <div className="flex h-11 items-center justify-between gap-3 rounded-lg border border-border bg-surface-2 px-3">
+        <span className="flex min-w-0 items-center gap-1.5 truncate text-[11.5px] text-faint">
+          {source === "MANUAL" ? <PencilLine className="size-3.5 shrink-0 text-warn" /> : <Radio className="size-3.5 shrink-0 text-accent" />}
+          <span className="truncate">{relative(at)}{by ? ` · ${by}` : ""}</span>
+        </span>
+        <span className="text-[17px] font-semibold tabular text-ink">{value ? Math.round(toNumber(value)).toLocaleString("en-GH") : "—"}</span>
+      </div>
     </div>
   );
 }
