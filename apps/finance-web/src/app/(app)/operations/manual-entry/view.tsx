@@ -27,7 +27,6 @@ const STATION_KEY = "gc.weighbridge.station";
 const REG = /^[A-Za-z0-9][A-Za-z0-9 -]{1,18}[A-Za-z0-9]$/;
 const FROM_SLIP = "From the loading slip";
 const FROM_HISTORY = "From the truck's history";
-const FROM_BAY = "From the loading bay";
 
 /** A scanned or typed loading slip: its number, the token in its QR code, or the QR's check link. Anything else is a plate. */
 function slipRef(text: string): string {
@@ -181,8 +180,7 @@ export default function ManualEntry() {
     setForm((f) => {
       const patch: Partial<Form> = {};
       for (const [k, v] of Object.entries(values) as [keyof Form, string | undefined][]) {
-        const replaces = (from === FROM_SLIP && filledFrom.current[k] === FROM_HISTORY) || (from === FROM_BAY && filledFrom.current[k] === FROM_BAY);
-        if (v && v !== f[k] && (!f[k].trim() || replaces)) patch[k] = v;
+        if (v && v !== f[k] && (!f[k].trim() || (from === FROM_SLIP && filledFrom.current[k] === FROM_HISTORY))) patch[k] = v;
       }
       if (!Object.keys(patch).length) return f;
       setFilled((x) => ({ ...x, ...Object.fromEntries(Object.keys(patch).map((k) => [k, from])) }));
@@ -207,12 +205,10 @@ export default function ManualEntry() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lookedUp?.reg, correcting, takes, !!stop, completing]);
 
-  // At the exit bridge, the loaded weight the loading bay noted: the operator checks it against the bridge and logs it.
-  const bayGross = !correcting && operation === "DISPATCH" && takes === "gross" && completing && !stop && !bayWait ? lookedUp?.bayGrossKg : undefined;
-  React.useEffect(() => {
-    if (bayGross) fillIn({ gross: String(toNumber(bayGross)) }, FROM_BAY);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bayGross]);
+  // A cement truck's loaded weight isn't typed: once its empty weight is known it is the empty weight plus the load, as the
+  // loading bay hands it on, and this bridge only logs it.
+  const fixedGross = !correcting && operation === "DISPATCH" && takes === "gross" && completing && !stop && !bayWait && lookedUp?.loadedGrossKg
+    ? toNumber(lookedUp.loadedGrossKg) : null;
 
   // A scanned slip brings its truck up; a used one is refused here.
   const scanProblem = !scanned ? "" : scan.error ? (scan.error.status === 404 ? `There is no loading slip ${scanned}.` : scan.error.message)
@@ -246,8 +242,8 @@ export default function ManualEntry() {
   const gross = toNumber(form.gross), tare = toNumber(form.tare);
   // Nothing is typed before the truck is known, unless it can't be checked (offline): the server checks it when it is sent.
   const known = !!lookedUp || !!truck.error || !online;
-  const typed = (w: Weight) => correcting ? true : known && !stop && !bayWait && w === takes;
-  const value = (w: Weight): number | null => typed(w) ? (form[w] ? (w === "gross" ? gross : tare) : null) : onTicket(w) ? toNumber(onTicket(w)) : null;
+  const typed = (w: Weight) => correcting ? true : known && !stop && !bayWait && w === takes && !(w === "gross" && fixedGross !== null);
+  const value = (w: Weight): number | null => w === "gross" && fixedGross !== null ? fixedGross : typed(w) ? (form[w] ? (w === "gross" ? gross : tare) : null) : onTicket(w) ? toNumber(onTicket(w)) : null;
   const grossNow = value("gross"), tareNow = value("tare");
   const net = grossNow !== null && tareNow !== null ? grossNow - tareNow : null;
   const companyPickup = operation === "RECEIPT" && companyTruck;
@@ -276,7 +272,7 @@ export default function ManualEntry() {
   const tareOff = usual && tareTyped !== null && Math.abs(tareTyped - toNumber(usual.kg)) > toNumber(usual.tolerance) ? tareTyped - toNumber(usual.kg) : null;
 
   const body = (): Record<string, unknown> => ({
-    vehicleReg: form.vehicleReg.trim(), operation, grossKg: typed("gross") ? form.gross : null, tareKg: typed("tare") ? form.tare : null,
+    vehicleReg: form.vehicleReg.trim(), operation, grossKg: fixedGross !== null ? String(fixedGross) : typed("gross") ? form.gross : null, tareKg: typed("tare") ? form.tare : null,
     bridge: correcting ? null : station,
     // The slip it was weighed on: if it was used meanwhile (an entry kept offline), the server refuses it.
     loadingSlipRef: operation !== "DISPATCH" ? null : correcting ? correcting.slipNo : visit?.slipNo ?? s?.slipNo ?? null,
@@ -392,6 +388,9 @@ export default function ManualEntry() {
       return <WeightField key={w} label={label} sub={BRIDGE[bridge]} value={form[w]} filled={filled[w]} error={show(w)} autoFocus={!correcting && !!(lookedUp?.cementSlip || lookedUp?.openTicket)}
         history={w === "gross" ? lookedUp?.recentGrosses : lookedUp?.recentTares}
         onChange={(v) => set(w, v)} onBlur={() => setTouched((x) => ({ ...x, [w]: true }))} onPick={(v) => set(w, v)} />;
+    }
+    if (w === "gross" && fixedGross !== null) {
+      return <SetWeight key={w} label={label} bridge={BRIDGE[bridge]} value={fixedGross} note={s?.status === "LOADED" ? "From the loading bay" : "Empty weight plus the load"} />;
     }
     if (visit && onTicket(w)) return <OtherWeight key={w} operation={operation} weight={w} open={visit} />;
     const why = !known ? "Type the truck number"
@@ -675,7 +674,7 @@ function WeightField({ label, sub, optional, value, filled, error, history, auto
   const id = React.useId();
   const field = useGroupedField(value, onChange, 3);
   return (
-    <Field htmlFor={id} label={<span className="flex flex-wrap items-center gap-2">{label}{sub ? <span className="rounded-full bg-surface-3 px-1.5 text-[10.5px] font-medium text-muted">{sub}</span> : null}{optional ? <span className="text-[11.5px] font-normal text-faint">optional</span> : null}{filled ? <span className="rounded-full bg-accent-soft px-1.5 text-[10.5px] font-medium text-accent-ink">{filled === FROM_BAY ? "from the loading bay" : "from history"}</span> : null}</span>} error={error}>
+    <Field htmlFor={id} label={<span className="flex flex-wrap items-center gap-2">{label}{sub ? <span className="rounded-full bg-surface-3 px-1.5 text-[10.5px] font-medium text-muted">{sub}</span> : null}{optional ? <span className="text-[11.5px] font-normal text-faint">optional</span> : null}{filled ? <span className="rounded-full bg-accent-soft px-1.5 text-[10.5px] font-medium text-accent-ink">from history</span> : null}</span>} error={error}>
       <div className="grid gap-1.5">
         <Input id={id} aria-label={label} {...field} onBlur={onBlur} autoFocus={autoFocus} className={cn("h-11 text-right text-[17px] font-semibold tabular", optional && !value && "border-dashed")} placeholder="0" />
         {history?.length ? <div className="flex flex-wrap gap-1">{history.slice(0, 4).map((h) => (
@@ -683,6 +682,20 @@ function WeightField({ label, sub, optional, value, filled, error, history, auto
         ))}</div> : null}
       </div>
     </Field>
+  );
+}
+
+/** A cement truck's loaded weight: its empty weight plus the load, filled in and logged as it is. */
+function SetWeight({ label, bridge, value, note }: { label: string; bridge: string; value: number; note: string }) {
+  return (
+    <div className="grid gap-1.5" aria-label={`${label}: ${kg(value)}, ${note.toLowerCase()}`}>
+      <span className="flex flex-wrap items-center gap-2 text-[13px] font-medium text-fg">{label}
+        <span className="rounded-full bg-surface-3 px-1.5 text-[10.5px] font-medium text-muted">{bridge}</span></span>
+      <div className="flex h-11 items-center justify-between gap-3 rounded-lg border border-accent/35 bg-accent-soft/50 px-3">
+        <span className="flex min-w-0 items-center gap-1.5 text-[11.5px] text-accent-ink"><Lock className="size-3.5 shrink-0" /><span className="truncate">{note}</span></span>
+        <span className="text-[17px] font-semibold tabular text-ink">{Math.round(value).toLocaleString("en-GH")}</span>
+      </div>
+    </div>
   );
 }
 

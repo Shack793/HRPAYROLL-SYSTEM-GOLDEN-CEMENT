@@ -36,14 +36,14 @@ class LoadingBayController {
         return bay.board(date);
     }
 
-    @Operation(summary = "Marks a weighed-in truck loaded (bags: up to the slip; left out, the slip's count) with its loaded weight if known;"
-            + " a loaded truck may have its loaded weight noted until it is weighed out")
+    @Operation(summary = "Marks a weighed-in truck loaded (bags: up to the slip; left out, the slip's count); its loaded weight follows"
+            + " from its empty weight and the bags")
     @PostMapping("/slips/{id}/loaded")
     @PreAuthorize("hasAnyAuthority('PERM_FINISHED_GOODS_MANAGE', 'PERM_WEIGHBRIDGE_RECORD')")
     LoadingApi.Slip loaded(@PathVariable UUID id, @RequestBody(required = false) Loaded in) {
-        return bay.confirm(id, in == null ? null : in.bags(), in == null ? null : in.grossKg());
+        return bay.confirm(id, in == null ? null : in.bags());
     }
 
-    record Loaded(BigDecimal bags, BigDecimal grossKg) {
+    record Loaded(BigDecimal bags) {
     }
 }

@@ -2386,7 +2386,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Marks a weighed-in truck loaded (bags: up to the slip; left out, the slip's count) with its loaded weight if known; a loaded truck may have its loaded weight noted until it is weighed out */
+        /** Marks a weighed-in truck loaded (bags: up to the slip; left out, the slip's count); its loaded weight follows from its empty weight and the bags */
         post: operations["loaded"];
         delete?: never;
         options?: never;
@@ -7920,7 +7920,6 @@ export interface components {
         };
         Loaded: {
             bags?: number;
-            grossKg?: number;
         };
         Slip: {
             /** Format: uuid */

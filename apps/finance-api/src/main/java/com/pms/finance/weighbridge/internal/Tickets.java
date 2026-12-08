@@ -726,6 +726,14 @@ public class Tickets {
                     throw new BusinessRuleException("NOT_LOADED", "Waiting for the loading bay: " + reg + " isn't marked loaded on " + slip.slipNo() + " yet.");
                 }
             }
+            // The loaded weight isn't typed: it is the empty weight plus the load, as the loading bay hands it on.
+            if (bridge != null && gross != null && corrected == null && open != null && open.tareKg() != null) {
+                BigDecimal due = slip.loadedGrossKg(open.tareKg());
+                if (due != null && gross.subtract(due).abs().compareTo(new BigDecimal("0.05")) > 0) {
+                    throw new BusinessRuleException("GROSS_SET", "The loaded weight of " + reg + " is its empty weight plus the load: "
+                            + kg(due) + ".");
+                }
+            }
         } else if (in.loadingSlipRef() != null && !in.loadingSlipRef().isBlank()) {
             throw new BusinessRuleException("RECEIPT_SLIP", "A loading slip is for cement going out. Log it as a dispatch.");
         }
@@ -1370,9 +1378,13 @@ public class Tickets {
                  ORDER BY t.weighed_at DESC LIMIT 1""").param("k", key).param("since", clock.now().minusHours(OPEN_HOURS))
                 .query(TicketView.class).optional().ifPresent(t -> {
                     out.put("openTicket", t);
-                    // The loaded weight the loading bay noted: the exit bridge starts from it.
-                    jdbc.sql("SELECT bay_gross_kg FROM weighbridge.tickets WHERE id = :id").param("id", t.id()).query().listOfRows().stream()
-                            .map(r -> r.get("bay_gross_kg")).filter(java.util.Objects::nonNull).findFirst().ifPresent(g -> out.put("bayGrossKg", g));
+                    // A cement truck's loaded weight follows from its empty weight and its load: the exit bridge logs exactly that.
+                    if (!slips.isEmpty() && DISPATCH.equals(t.operation()) && t.grossKg() == null && slips.get(0).id().equals(t.slipId())) {
+                        BigDecimal gross = slips.get(0).loadedGrossKg(t.tareKg());
+                        if (gross != null) {
+                            out.put("loadedGrossKg", gross);
+                        }
+                    }
                 });
         usualTare(reg, null, clock.now()).ifPresent(u -> out.put("usualTare", u));
         return out;

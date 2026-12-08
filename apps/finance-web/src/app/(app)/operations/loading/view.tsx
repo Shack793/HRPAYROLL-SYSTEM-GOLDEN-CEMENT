@@ -1,11 +1,10 @@
 "use client";
 
 import { Button, Card, cn, Dialog, EmptyState, Field, Input, NativeSelect, PageHeader, relative, Segmented, Skeleton, StatCard, StatGrid, time, toNumber } from "@pms/ui";
-import { Check, ChevronRight, Info, PackageCheck, Scale, Truck, X } from "lucide-react";
+import { Check, ChevronRight, Info, Lock, PackageCheck, Scale, Truck, X } from "lucide-react";
 import Link from "next/link";
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
-import { useGroupedField } from "@/components/grouped-field";
 import { HistoryFold } from "@/components/history-fold";
 import { OpsBadge } from "@/components/operations/bits";
 import { OperationsNav, OperationsError, RefreshStatus } from "@/components/operations/workspace";
@@ -187,13 +186,20 @@ function stepOf(status: string): number {
 }
 
 
-/** The loaded weight to show: the exit bridge's once logged, else what the bay noted. */
+/** What is on the truck, net: bags × their weight (the bags given, else those loaded, else the slip's), or the bulk tonnes. */
+function loadKg(s: LoadingSlip, bags?: number): number {
+  const all = toNumber(s.tonnes) * 1000;
+  const q = toNumber(s.quantity);
+  return s.uom !== "BAG" || !q ? all : ((bags ?? toNumber(s.bagsLoaded ?? s.quantity)) * all) / q;
+}
+
+/** A truck's weights: the loaded weight is the exit bridge's once logged; once loaded, it is the empty weight plus the load. */
 function weights(s: LoadingSlip, ticket: BayTruck["ticket"]) {
   const tare = ticket?.first_kg ?? s.tareKg;
   const logged = s.grossKg ?? ticket?.gross_kg ?? null;
-  const gross = logged ?? ticket?.bay_gross_kg ?? null;
-  const net = s.netKg ? toNumber(s.netKg) : gross && tare ? toNumber(gross) - toNumber(tare) : null;
-  return { tare, gross, net, fromBay: !logged && !!gross };
+  const gross = logged ? toNumber(logged) : s.status === "LOADED" && tare ? toNumber(tare) + loadKg(s) : null;
+  const net = s.netKg ? toNumber(s.netKg) : gross !== null && tare ? gross - toNumber(tare) : null;
+  return { tare, gross, net, fromBay: !logged && gross !== null };
 }
 
 /** A truck on the bay. Once it has its empty weight it opens, to mark it loaded and see its weights. */
@@ -272,8 +278,9 @@ function Steps({ step, status, at }: { step: number; status: string; at?: (strin
 }
 
 /**
- * A truck opened from the bay: where it is, what it carries, and its weights. On the bay it is marked loaded here, with the
- * bags put on it and, when known, its loaded weight; the net follows. The exit bridge then weighs it out from that weight.
+ * A truck opened from the bay: where it is, what it carries, and its weights. Once its empty weight is known its loaded
+ * weight follows, never typed: the empty weight plus the bags put on it. On the bay it is marked loaded here; the exit
+ * bridge then logs that weight.
  */
 function TruckSheet({ truck, lane, canLoad, canWeigh, onClose }: {
   truck: BayTruck | null; lane?: string; canLoad: boolean; canWeigh: boolean; onClose: () => void;
@@ -281,38 +288,29 @@ function TruckSheet({ truck, lane, canLoad, canWeigh, onClose }: {
   const s = truck?.slip ?? null;
   const ticket = truck?.ticket ?? null;
   const [bags, setBags] = React.useState("");
-  const [gross, setGross] = React.useState("");
   React.useEffect(() => {
-    if (!s) return;
-    setBags(String(toNumber(s.bagsLoaded ?? s.quantity)));
-    setGross(ticket?.bay_gross_kg ? String(toNumber(ticket.bay_gross_kg)) : "");
+    if (s) setBags(String(toNumber(s.bagsLoaded ?? s.quantity)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s?.id]);
-  const grossField = useGroupedField(gross, setGross, 1);
-  const save = useAction((body: { bags?: string | null; grossKg?: string | null }) => api<LoadingSlip>(`${OPS}/loading-bay/slips/${s!.id}/loaded`, { body }),
-    { success: (x, body) => `${x.vehicleReg}: ${body.bags !== undefined ? "loaded" : "loaded weight noted"}${body.grossKg ? `, ${kg(body.grossKg)}` : ""}`, invalidate: ["/api/v1/operations"] });
+  const save = useAction((body: { bags: string | null }) => api<LoadingSlip>(`${OPS}/loading-bay/slips/${s!.id}/loaded`, { body }),
+    { success: (x) => `${x.vehicleReg}: loaded, ${qty(x.bagsLoaded ?? x.quantity, x.uom)}`, invalidate: ["/api/v1/operations"] });
   if (!s) return null;
 
   const onBay = s.status === "WEIGHED_IN";
   const loaded = s.status === "LOADED";
-  const w = weights(s, ticket);
-  const tare = toNumber(w.tare);
+  const tare = toNumber(ticket?.first_kg ?? s.tareKg);
   const logged = s.grossKg ?? ticket?.gross_kg ?? null;
-  const editable = canLoad && (onBay || loaded) && !logged;
+  const editable = canLoad && onBay;
   const bagged = s.uom === "BAG";
   const max = toNumber(s.quantity);
   const n = toNumber(bags);
   const bagsOk = !bagged || !onBay || (Number.isInteger(n) && n > 0 && n <= max);
-  const perUnit = max > 0 ? (toNumber(s.tonnes) * 1000) / max : 0;
-  const expectedNet = (bagged ? (onBay ? n : toNumber(s.bagsLoaded ?? s.quantity)) : max) * perUnit;
-  const g = toNumber(gross);
-  const grossNow = editable ? (gross ? g : null) : w.gross ? toNumber(w.gross) : null;
-  const net = logged && s.netKg ? toNumber(s.netKg) : grossNow !== null && tare ? grossNow - tare : null;
-  const grossError = editable && gross ? (g < 500 || g > 150000 ? "Between 500 and 150,000 kg." : g <= tare ? `More than the empty weight of ${kg(tare)}.` : "") : "";
-  const noted = ticket?.bay_gross_kg ? toNumber(ticket.bay_gross_kg) : null;
-  const changed = loaded && editable && !!gross && noted !== g;
+  const load = bagsOk ? loadKg(s, bagged && onBay ? n : undefined) : 0;
+  const gross = logged ? toNumber(logged) : tare && load > 0 ? tare + load : null;
+  const net = logged && s.netKg ? toNumber(s.netKg) : gross !== null && tare ? gross - tare : null;
+  const perBag = bagged && max ? (toNumber(s.tonnes) * 1000) / max : 0;
+  const loadNote = bagged ? `${(onBay ? n : toNumber(s.bagsLoaded ?? s.quantity)).toLocaleString("en-GH")} bags × ${perBag.toLocaleString("en-GH")} kg` : `${qty(s.quantity, s.uom)} bulk`;
   const busy = save.isPending;
-  const diff = net !== null && expectedNet > 0 ? net - expectedNet : null;
   const weighOut = `/operations/manual-entry?reg=${encodeURIComponent(s.vehicleReg ?? "")}&bridge=EXIT`;
 
   return (
@@ -321,13 +319,11 @@ function TruckSheet({ truck, lane, canLoad, canWeigh, onClose }: {
       description={`${s.customerName}${lane ? ` · ${lane}` : ""}`}
       footer={<>
         <Button variant="ghost" onClick={onClose} disabled={busy}>Close</Button>
-        {onBay && editable ? (
-          <Button variant="primary" loading={busy} disabled={!bagsOk || !!grossError}
-            onClick={() => save.mutate({ bags: bagged ? bags : null, grossKg: gross || null })}><Check />Mark as loaded</Button>
+        {editable ? (
+          <Button variant="primary" loading={busy} disabled={!bagsOk} onClick={() => save.mutate({ bags: bagged ? bags : null })}><Check />Mark as loaded</Button>
         ) : null}
-        {changed ? <Button loading={busy} disabled={!!grossError} onClick={() => save.mutate({ grossKg: gross })}>Save weight</Button> : null}
         {loaded && canWeigh && s.vehicleReg ? (
-          <Button variant={changed ? "secondary" : "primary"} asChild><Link href={weighOut}><Scale />Weigh out</Link></Button>
+          <Button variant="primary" asChild><Link href={weighOut}><Scale />Weigh out</Link></Button>
         ) : null}
       </>}>
       <div className="grid gap-5">
@@ -343,31 +339,24 @@ function TruckSheet({ truck, lane, canLoad, canWeigh, onClose }: {
           </dl>
         </div>
 
-        {onBay && editable && bagged ? (
-          <Field label="Bags put on the truck" hint={n < max && n > 0 ? `${max - n} short of the slip: the customer is billed for ${n}.` : "Whole bags, up to the slip."}>
+        {editable && bagged ? (
+          <Field label="Bags put on the truck" hint={n < max && n > 0 ? `${max - n} short of the slip: the customer is billed for ${n}.` : "Whole bags, up to the slip."}
+            error={bagsOk ? undefined : `Whole bags, 1 to ${max.toLocaleString("en-GH")}.`}>
             <Input inputMode="numeric" autoFocus value={bags} onChange={(e) => setBags(e.target.value.replace(/[^0-9]/g, ""))} className="text-right tabular sm:max-w-[220px]" aria-label="Bags put on the truck" />
           </Field>
         ) : null}
+
         <div className="grid gap-3 sm:grid-cols-3">
-          <WeightTile label="Empty" value={w.tare ? kg(w.tare) : "—"} note="Entry bridge" />
-          {editable ? (
-            <Field label={<span className="flex items-center gap-1.5">Gross<span className="text-[11px] font-normal text-faint">optional</span></span>} error={grossError || undefined}
-              hint={grossError ? undefined : loaded && noted !== null && !changed ? "Noted by the bay" : expectedNet > 0 ? `About ${kg(Math.round(tare + expectedNet))}` : undefined}>
-              <Input aria-label="Gross, kg" {...grossField} placeholder="0" autoFocus={onBay && !bagged}
-                className="h-12 rounded-xl text-right text-[18px] font-semibold tabular" />
-            </Field>
-          ) : (
-            <WeightTile label="Gross" value={w.gross ? kg(w.gross) : "—"} note={logged ? "Exit bridge" : w.gross ? "Noted by the bay" : "At the exit bridge"} pending={!w.gross} />
-          )}
-          <WeightTile label="Net" value={net !== null && net > 0 ? kg(net) : "—"} strong pending={net === null}
-            note={diff !== null && net! > 0 ? `${diff === 0 ? "As expected" : `${diff > 0 ? "+" : "−"}${kg(Math.abs(Math.round(diff)))} on ${kg(Math.round(expectedNet))}`}` : expectedNet > 0 ? `Expected ${kg(Math.round(expectedNet))}` : "Gross less empty"} />
+          <WeightTile label="Empty" value={tare ? kg(tare) : "—"} note="Entry bridge" />
+          <WeightTile label="Gross" value={gross !== null ? kg(gross) : "—"} note={logged ? "Exit bridge" : "Empty + load"} locked={!logged} pending={gross === null} />
+          <WeightTile label="Net" value={net !== null && net > 0 ? kg(net) : "—"} strong pending={net === null} note={logged ? "Gross less empty" : loadNote} />
         </div>
 
         {s.status === "HELD" && s.holdReason ? <p className="rounded-xl bg-bad-soft px-3 py-2.5 text-[12.5px] text-bad">{s.holdReason}</p> : null}
         {loaded && !logged ? (
           <p className="flex items-start gap-2 rounded-xl border border-violet/30 bg-violet-soft px-3 py-2.5 text-[12.5px] text-violet">
             <PackageCheck className="mt-0.5 size-4 shrink-0" />
-            <span>To the exit bridge: Manual entry brings up {s.vehicleReg}{w.gross ? ` with ${kg(w.gross)}` : ""}, ready to log.</span>
+            <span>To the exit bridge: Manual entry brings up {s.vehicleReg}{gross !== null ? ` with ${kg(gross)}` : ""}, ready to log.</span>
           </p>
         ) : null}
       </div>
@@ -384,10 +373,10 @@ function Fact({ label, mono, children }: { label: string; mono?: boolean; childr
   );
 }
 
-function WeightTile({ label, value, note, strong, pending }: { label: string; value: string; note: string; strong?: boolean; pending?: boolean }) {
+function WeightTile({ label, value, note, strong, pending, locked }: { label: string; value: string; note: string; strong?: boolean; pending?: boolean; locked?: boolean }) {
   return (
     <div className={cn("grid content-start gap-1 rounded-xl border p-3", strong && !pending ? "border-accent/30 bg-accent-soft/60" : "border-border bg-surface", pending && "border-dashed")}>
-      <p className="text-[12px] font-medium text-muted">{label}</p>
+      <p className="flex items-center justify-between gap-2 text-[12px] font-medium text-muted">{label}{locked && !pending ? <Lock className="size-3.5 text-faint" aria-label="Worked out, not typed" /> : null}</p>
       <p className={cn("text-[18px] font-semibold leading-tight tabular", pending ? "text-faint" : "text-ink")}>{value}</p>
       <p className="truncate text-[11px] text-faint">{note}</p>
     </div>

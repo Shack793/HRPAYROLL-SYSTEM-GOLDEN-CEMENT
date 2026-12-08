@@ -135,8 +135,8 @@ export type TruckLookup = {
   supersedes?: { ticket_no: string; slip_no: string; weighed_at: string }[];
   /** Its weighing still waiting for the other bridge; the next weight completes it. */
   openTicket?: Ticket;
-  /** The loaded weight the loading bay noted when it marked the truck loaded: the exit bridge starts from it. */
-  bayGrossKg?: string;
+  /** A cement truck's loaded weight once its empty weight is known: the empty weight plus its load. The exit bridge logs exactly this. */
+  loadedGrossKg?: string;
   /** Its usual empty weight: a company truck's stored one, or the middle of its last few. */
   usualTare?: { kg: string; tolerance: string; basis: string };
 };

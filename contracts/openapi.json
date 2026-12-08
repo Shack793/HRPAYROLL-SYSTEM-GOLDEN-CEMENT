@@ -6719,7 +6719,7 @@
         "tags": [
           "Loading bay"
         ],
-        "summary": "Marks a weighed-in truck loaded (bags: up to the slip; left out, the slip's count) with its loaded weight if known; a loaded truck may have its loaded weight noted until it is weighed out",
+        "summary": "Marks a weighed-in truck loaded (bags: up to the slip; left out, the slip's count); its loaded weight follows from its empty weight and the bags",
         "operationId": "loaded",
         "parameters": [
           {
@@ -20012,9 +20012,6 @@
         "type": "object",
         "properties": {
           "bags": {
-            "type": "number"
-          },
-          "grossKg": {
             "type": "number"
           }
         }

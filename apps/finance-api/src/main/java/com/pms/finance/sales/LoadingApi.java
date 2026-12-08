@@ -97,6 +97,24 @@ public interface LoadingApi {
         public boolean bagged() {
             return "BAG".equals(uom);
         }
+
+        /** What is on the truck, net: the bags the bay put on it (else the slip's) × their weight, or the bulk tonnes. */
+        public BigDecimal loadedKg() {
+            if (tonnes == null) {
+                return null;
+            }
+            BigDecimal kg = tonnes.multiply(new BigDecimal("1000"));
+            if (!bagged() || bagsLoaded == null || quantity == null || quantity.signum() == 0) {
+                return kg;
+            }
+            return kg.multiply(bagsLoaded).divide(quantity, 1, java.math.RoundingMode.HALF_UP);
+        }
+
+        /** The loaded weight, once the empty weight is known: the empty weight plus what is on the truck. */
+        public BigDecimal loadedGrossKg(BigDecimal emptyKg) {
+            BigDecimal load = loadedKg();
+            return emptyKg == null || load == null ? null : emptyKg.add(load).setScale(1, java.math.RoundingMode.HALF_UP);
+        }
     }
 
     /**
