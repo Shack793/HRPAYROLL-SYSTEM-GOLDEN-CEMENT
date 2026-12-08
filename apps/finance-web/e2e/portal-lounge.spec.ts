@@ -148,10 +148,10 @@ test('delivery confirmation asks first and interrupted claim evidence retries wi
   await page.getByRole('button',{name:'Report an issue',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:'Report a problem with this delivery'});
   await dialog.getByRole('textbox',{name:'Tell us more'}).fill('One cement bag arrived broken.');
-  await dialog.getByLabel('Photos (up to 6)').setInputFiles({name:'delivery.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jh0kAAAAASUVORK5CYII=','base64')});
-  await expect(dialog.getByAltText('Attachment preview: delivery.png')).toBeVisible();
+  await dialog.locator('input[type="file"]').setInputFiles({name:'delivery.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jh0kAAAAASUVORK5CYII=','base64')});
+  await expect(dialog.getByRole('button',{name:'Remove delivery.png'})).toBeVisible();
   await dialog.getByRole('button',{name:'Send',exact:true}).click();
-  await expect(dialog.getByText('Claim saved. Retry to finish any remaining attachments.')).toBeVisible();
+  await expect(dialog.getByText('Claim saved. Press Send again to finish sending the photos.')).toBeVisible();
   await expect(dialog.getByRole('button',{name:'Send',exact:true})).toBeEnabled();
   await dialog.getByRole('button',{name:'Send',exact:true}).click();
   await expect(dialog).not.toBeVisible();

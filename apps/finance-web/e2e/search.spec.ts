@@ -13,7 +13,7 @@ test("lists that had no search can now be searched and filtered", async ({ page 
   test.setTimeout(120_000);
   await signIn(page, "manager", "/finance/credit");
   // Credit desk: search narrows the rows, and is kept in the address.
-  await page.getByPlaceholder("Customer, code or order").fill("Kumasi");
+  await page.getByPlaceholder("Distributor, code or order").fill("Kumasi");
   await expect(page).toHaveURL(/q=Kumasi/);
   await expect(page.locator("tbody tr")).toHaveCount(1);
   await expect(page.locator("tbody tr").first()).toContainText("Kumasi Building Supplies");
@@ -35,7 +35,7 @@ test("lists that had no search can now be searched and filtered", async ({ page 
 test("bank lines are searched on the server, across every page", async ({ page }) => {
   await signIn(page, "officer", "/finance/banking?status=");
   const lines = page.waitForResponse((r) => r.url().includes("/api/v1/banking/lines") && r.url().includes("q=VOLTA"));
-  await page.getByPlaceholder("Narration, reference, customer or invoice").fill("VOLTA");
+  await page.getByPlaceholder("Narration, reference, distributor or invoice").fill("VOLTA");
   await lines;
   await expect(page.locator("tbody tr").first()).toContainText(/VOLTA/i);
   await page.getByRole("tab", { name: "Money out" }).click();
@@ -43,7 +43,7 @@ test("bank lines are searched on the server, across every page", async ({ page }
 });
 
 test("customers can find an invoice in the portal", async ({ page }) => {
-  await signIn(page, "portal", "/portal");
+  await signIn(page, "portal", "/portal/account");
   const first = (await page.locator("tbody tr td").first().innerText()).trim();
   await page.getByPlaceholder("Invoice or order number").fill(first);
   await expect(page.locator("tbody tr")).toHaveCount(1);

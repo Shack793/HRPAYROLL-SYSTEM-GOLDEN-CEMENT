@@ -33,7 +33,7 @@ test(`distributor waits for approval and reports ${method} with locked fields an
  await expect(dialog.getByLabel('How',{exact:true})).toHaveAttribute('readonly','');
  await dialog.getByLabel('Reference').fill('BROWSER-TRANSFER');
  await expect(dialog.getByRole('button',{name:/Send/})).toBeDisabled();
- await dialog.getByLabel('Payment proof (required)',{exact:true}).setInputFiles({name:'proof.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4 proof')});
+ await dialog.locator('input[type="file"]').setInputFiles({name:'proof.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4 proof')});
  await dialog.getByRole('button',{name:/Send/}).click();
  await expect(dialog).not.toBeVisible();expect(sent).toBe(true);
  await page.goto('/portal/orders',{waitUntil:'domcontentloaded'});
