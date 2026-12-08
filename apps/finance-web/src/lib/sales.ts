@@ -160,7 +160,43 @@ export const EVENT_LABEL: Record<string, string> = {
   CLAIM_REJECTED: "Claim not accepted", PAYMENT_NOTICE: "Payment reported", PAYMENT_CONFIRMED: "Accounts found the payment",
   PAYMENT_NOT_FOUND: "Accounts could not find the payment", WALLET_PAYMENT: "Paid from the wallet",
   SENT_FOR_REVIEW: "Sent to the distributor for approval", REVIEW_APPROVED: "Approved by the distributor", REVIEW_DECLINED: "Declined by the distributor",
+  PICKUP_DEADLINE_SET: "Paid in full: 48 hours to collect",
 };
+
+/** The order was cancelled by its 48-hour collection deadline, not by a person. */
+export const collectionExpired = (e: Pick<EventView, "kind" | "note">) => e.kind === "CANCELLED" && /collection deadline expired/i.test(e.note ?? "");
+
+/** An order event's title in plain words; an order cancelled by the collection deadline says so. */
+export function eventTitle(e: Pick<EventView, "kind" | "note">): string {
+  if (collectionExpired(e)) return "Cancelled: not collected in time";
+  return EVENT_LABEL[e.kind] ?? e.kind.replace(/_/g, " ").toLowerCase().replace(/^./, (c) => c.toUpperCase());
+}
+/** The note worth showing under an event's title: none where the title already says it all. */
+export function eventNote(e: Pick<EventView, "kind" | "note">): string | null {
+  return e.kind === "PICKUP_DEADLINE_SET" ? null : e.note;
+}
+
+export type Change = { what: string; before: string; after: string };
+/**
+ * An order-changed note ("Why. What: before → after; …") as its lead sentence and its changes, so they can be laid out as
+ * a list; null when the note doesn't read that way, and it is shown as written.
+ */
+export function changeNote(note: string | null | undefined): { lead: string; changes: Change[] } | null {
+  if (!note || !note.includes(" → ")) return null;
+  const m = note.match(/^([^→]*?\.)\s+(.*)$/s);
+  const lead = m ? m[1] : "";
+  const parts = (m ? m[2] : note).split("; ");
+  const changes: Change[] = [];
+  for (const [i, part] of parts.entries()) {
+    const arrow = part.indexOf(" → "), colon = part.indexOf(": ");
+    if (arrow < 0 || colon < 0 || colon > arrow) {
+      if (i === parts.length - 1 && part.endsWith("…") && changes.length) break; // cut short when stored
+      return null;
+    }
+    changes.push({ what: part.slice(0, colon), before: part.slice(colon + 2, arrow), after: part.slice(arrow + 3) });
+  }
+  return changes.length ? { lead, changes } : null;
+}
 
 export const CHECK_LABEL: Record<string, string> = {
   cover: "Money", overdue: "Overdue", account: "Account", hold: "Credit hold", size: "Order size", capacity: "Plant capacity", date: "Date", price: "Prices",

@@ -15,12 +15,13 @@ import { MiniTable, Section, today } from "@/components/toolbar";
 import { api, useAction, useApi } from "@/lib/api";
 import { useCan, useRetailer } from "@/lib/me";
 import {
-  type Decision, EVENT_LABEL, longDay, type OrderDetail as Detail, PAYMENT_LABEL, priced, qty, shortDay, SLIP_META, type SlipView, type Truck as TruckRow, truckCount,
+  changeNote, type Decision, eventNote, eventTitle, longDay, type OrderDetail as Detail, PAYMENT_LABEL, priced, qty, shortDay, SLIP_META, type SlipView, type Truck as TruckRow, truckCount,
   type WalletSummary,
 } from "@/lib/sales";
-import { ChangesSinceApproval, Checks, OrderBadge, Progress, SlipBadge } from "./bits";
+import { ChangeRows, ChangesSinceApproval, Checks, OrderBadge, Progress, SlipBadge } from "./bits";
 import { kg, leftUnweighed, WeighbridgeSection, weighedFull } from "./weights";
 import { OrderJourney, SaveOrder } from "@/components/portal/widgets";
+import { PickupWindow } from "./pickup-window";
 import { ClaimMedia, uploadEvidence } from "@/components/portal/claim-media";
 import { FileDrop } from "@/components/file-drop";
 import { PROOF_RULES } from "@/lib/files";
@@ -117,7 +118,7 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
         onTrucks={() => setDialog("trucks")} onClaim={() => setDialog("claim")} onSend={() => setDialog("send")} onLoaded={() => setDialog("loaded")} busy={act.isPending} />
 
       {portal ? <OrderJourney status={o.status} events={events} review={o.reviewStatus} /> : null}
-      {o.pickupDeadline ? <div className="mb-5 rounded-xl border border-warn/25 bg-warn-soft p-4 text-sm text-warn"><strong>{o.pickupExpiredAt ? "Collection window expired" : "Collect within 48 hours of full payment"}</strong><p className="mt-1">Pickup deadline: {dateTime(o.pickupDeadline)}. Uncollected quantities will be cancelled; {portal ? "unused money goes back to your wallet for another order." : "unused money goes back to the distributor's wallet for another order."}{portal && !retailer ? <> <Link href="/portal/wallet" className="font-semibold underline underline-offset-2 hover:no-underline">Open wallet</Link></> : null}</p></div> : null}
+      <PickupWindow order={o} slips={slips} portal={portal} retailer={retailer} />
       {portal && can.confirmReceipt ? <div className="portal-panel mb-6 flex flex-wrap items-center justify-between gap-4"><div><p className="text-lg font-semibold text-ink">Has your delivery arrived?</p><p className="mt-1 text-xs text-muted">Confirm receipt or tell us about missing or damaged bags.</p></div><div className="flex flex-wrap gap-2"><Button variant="primary" loading={act.isPending} onClick={() => setReceivedReview(true)}><PackageCheck />Confirm receipt</Button>{can.claim ? <Button onClick={() => setDialog('claim')}>Report an issue</Button> : null}</div></div> : null}
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="grid gap-6">
@@ -217,14 +218,14 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
             </Card>
           ) : null}
           <HistoryFold title="What happened" count={events.length}
-            latest={events.length ? { text: eventLabel(events[events.length - 1].kind), at: events[events.length - 1].at } : null}>
+            latest={events.length ? { text: eventTitle(events[events.length - 1]), at: events[events.length - 1].at } : null}>
             <ol className="relative grid gap-4 border-l border-border pl-5">
               {[...events].reverse().map((e) => (
                 <li key={e.id} className="relative">
                   <span className={cn("absolute -left-[25px] top-1 size-2.5 rounded-full ring-4 ring-surface",
                     ["REJECTED", "CANCELLED", "TRUCK_HELD", "CREDIT_HOLD"].includes(e.kind) ? "bg-bad" : ["RETURNED", "OVERRIDE_REQUESTED", "CLAIM_RAISED"].includes(e.kind) ? "bg-warn" : "bg-accent")} />
-                  <p className="text-[13px] font-medium text-fg">{eventLabel(e.kind)}</p>
-                  {e.note ? <p className="text-[12.5px] text-muted">{e.note}</p> : null}
+                  <p className="text-[13px] font-medium text-fg">{eventTitle(e)}</p>
+                  <EventNote e={e} />
                   <p className="text-[11.5px] text-faint">{e.actorName ? `${e.actorName} · ` : ""}{dateTime(e.at)}</p>
                 </li>
               ))}
@@ -651,7 +652,13 @@ function PayDialog({ open, onClose, detail }: { open: boolean; onClose: () => vo
   );
 }
 
-const eventLabel = (kind: string) => EVENT_LABEL[kind] ?? kind.replace(/_/g, " ").toLowerCase();
+/** An event's note: an order's changes as before and after, anything else as written. */
+function EventNote({ e }: { e: Detail["events"][number] }) {
+  const note = eventNote(e);
+  const change = e.kind === "CHANGED" ? changeNote(note) : null;
+  if (change) return <>{change.lead ? <p className="text-[12.5px] text-muted">{change.lead}</p> : null}<ChangeRows changes={change.changes} compact stacked className="my-1.5 gap-2" /></>;
+  return note ? <p className="text-[12.5px] text-muted">{note}</p> : null;
+}
 
 /** An order waiting for payment that the wallet can pay now: what it pays, and the button to do it. */
 function WalletOffer({ detail, available, onPay }: { detail: Detail; available: number; onPay: (p: WalletPayment) => void }) {

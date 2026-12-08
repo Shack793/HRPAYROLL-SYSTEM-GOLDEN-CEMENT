@@ -83,20 +83,8 @@ export function ChangesSinceApproval({ amendment: a, title = "Changed after appr
         {a.by || a.at ? <p className="text-[12px] text-muted">{[a.by, a.at ? relative(a.at) : null].filter(Boolean).join(" · ")}</p> : null}
       </div>
       {note ? <p className={cn("mt-1.5 text-muted", compact ? "text-[12px]" : "text-[12.5px]")}>{note}</p> : null}
-      {a.changes.length ? (
-        <ul className={cn("mt-2.5 grid", compact ? "gap-1" : "gap-1.5")}>
-          {a.changes.map((c) => (
-            <li key={c.what} className={cn("grid items-baseline gap-x-3 gap-y-0.5 sm:grid-cols-[minmax(0,180px)_minmax(0,1fr)]", compact ? "text-[12.5px]" : "text-[13px]")}>
-              <span className="truncate font-medium text-fg">{c.what}</span>
-              <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
-                <span className="text-faint line-through decoration-faint/60" aria-label={`was ${c.before}`}>{c.before}</span>
-                <ArrowRight className="size-3 shrink-0 self-center text-warn" aria-hidden />
-                <span className="font-semibold text-ink" aria-label={`now ${c.after}`}>{c.after}</span>
-              </span>
-            </li>
-          ))}
-        </ul>
-      ) : <p className="mt-2 text-[12.5px] text-muted">Saved again with nothing changed.</p>}
+      {a.changes.length ? <ChangeRows changes={a.changes} compact={compact} className="mt-2.5" />
+        : <p className="mt-2 text-[12.5px] text-muted">Saved again with nothing changed.</p>}
     </section>
   );
 }
@@ -112,5 +100,28 @@ export function Tile({ label, value, sub, tone, className }: {
         tone === "good" && "text-good", tone === "warn" && "text-warn", tone === "bad" && "text-bad")}>{value}</p>
       {sub ? <p className="mt-1 text-[12px] text-faint">{sub}</p> : null}
     </div>
+  );
+}
+
+/**
+ * What changed on an order, one line each: what, what it was (struck through), what it is now. Stacked (what above its values)
+ * for a narrow column.
+ */
+export function ChangeRows({ changes, compact = false, stacked = false, className }: {
+  changes: { what: string; before: string; after: string }[]; compact?: boolean; stacked?: boolean; className?: string;
+}) {
+  return (
+    <ul className={cn("grid", compact ? "gap-1" : "gap-1.5", className)}>
+      {changes.map((c, i) => (
+        <li key={`${c.what}-${i}`} className={cn("grid items-baseline gap-x-3 gap-y-0.5", !stacked && "sm:grid-cols-[minmax(0,180px)_minmax(0,1fr)]", compact ? "text-[12.5px]" : "text-[13px]")}>
+          <span className="min-w-0 break-words font-medium text-fg">{c.what}</span>
+          <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
+            <span className="text-faint line-through decoration-faint/60" aria-label={`was ${c.before}`}>{c.before}</span>
+            <ArrowRight className="size-3 shrink-0 self-center text-warn" aria-hidden />
+            <span className="font-semibold text-ink" aria-label={`now ${c.after}`}>{c.after}</span>
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }

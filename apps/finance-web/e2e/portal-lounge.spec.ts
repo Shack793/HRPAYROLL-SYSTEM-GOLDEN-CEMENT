@@ -51,7 +51,7 @@ test('notification read state, favourites and motion settings persist',async({pa
     const orders=await(await page.request.get('/api/bff/api/v1/portal/orders?status=ALL&size=10')).json();
     expect(orders.items.length).toBeGreaterThan(0);
     await page.goto(`/portal/orders/${orders.items[0].id}`);
-    await expect(page.getByRole('region',{name:'Interactive order journey'})).toBeVisible();
+    await expect(page.getByRole('region',{name:'Order journey'})).toBeVisible();
     await page.getByRole('button',{name:'Save as favourite',exact:true}).click();
     await page.getByRole('textbox',{name:'Name',exact:true}).fill('Browser test regular order');
     await page.getByRole('button',{name:'Save favourite',exact:true}).click();
