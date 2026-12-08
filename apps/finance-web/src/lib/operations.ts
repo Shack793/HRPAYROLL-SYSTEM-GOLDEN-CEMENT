@@ -129,7 +129,10 @@ export type TruckLookup = {
   lastDriver?: string | null; lastParty?: string | null; lastOperation?: Operation; recentTares?: string[]; recentGrosses?: string[];
   duplicate?: { ticketNo: string; source: TicketSource; weighedAt: string; minutesAgo: number; netKg: string | null };
   companyTruck?: CompanyTruck; pickup?: { apptNo: string; supplierName: string | null; itemCode: string | null; status: string };
-  cementSlip?: LoadingSlip; gate?: GateCheck;
+  /** The slip it is here for now; how many more are booked after it; whether its loaded weight waits for the loading bay. */
+  cementSlip?: LoadingSlip; gate?: GateCheck; moreSlips?: number; bayConfirms?: boolean;
+  /** Its unfinished tickets on older slips: logging the empty weight on the slip it is here for closes them. */
+  supersedes?: { ticket_no: string; slip_no: string; weighed_at: string }[];
   /** Its weighing still waiting for the other bridge; the next weight completes it. */
   openTicket?: Ticket;
   /** Its usual empty weight: a company truck's stored one, or the middle of its last few. */

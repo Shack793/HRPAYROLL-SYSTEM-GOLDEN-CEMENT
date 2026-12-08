@@ -627,6 +627,12 @@ public class Tickets {
         Gate.lockVehicle(jdbc,reg);
         String operation = operation(in.operation());
         String bridge = manualBridge(in.bridge());
+        boolean correcting = in.correctsTicketNo() != null && !in.correctsTicketNo().isBlank();
+        if (bridge == null && !correcting) {
+            throw new BusinessRuleException("ONE_WEIGHING", "Log one weighing at a time, at the bridge the truck is on: "
+                    + (DISPATCH.equals(operation) ? "empty at the entry bridge, loaded at the exit." : "loaded at the entry bridge, empty at the exit.")
+                    + " Both weights go together only to correct a ticket.");
+        }
         BigDecimal gross;
         BigDecimal tare;
         if (bridge != null) {
@@ -646,7 +652,7 @@ public class Tickets {
         OffsetDateTime at = manualTime(in.capturedAt());
 
         TicketView corrected = null;
-        if (in.correctsTicketNo() != null && !in.correctsTicketNo().isBlank()) {
+        if (correcting) {
             if (bridge != null) {
                 throw new BusinessRuleException("CORRECTION_BOTH_WEIGHTS", "A correction carries both weights: choose Both weights.");
             }
@@ -663,41 +669,45 @@ public class Tickets {
             jdbc.sql("SELECT id FROM weighbridge.tickets WHERE id = :id FOR UPDATE").param("id", corrected.id()).query(UUID.class).single();
         }
 
-        // One weighing at one bridge completes the visit's open ticket, or starts one.
+        // One weighing at one bridge, in order: a cement truck empty at the entry bridge, then loaded at the exit once the
+        // loading bay has loaded it; a delivery loaded at the entry, then empty at the exit. It completes the visit's open
+        // ticket, or starts one. A cement truck is weighed on the slip it is here for now, never one already used.
         TicketView open = null;
+        LoadingApi.Slip slip = null;
+        List<TicketView> superseded = List.of();
         if (bridge != null) {
             boolean loaded = gross != null;
             open = openWeighing(reg, operation, loaded, null, at).orElse(null);
+            if (DISPATCH.equals(operation)) {
+                slip = slipFor(reg, open, in.loadingSlipRef());
+            }
             if (open == null) {
-                Optional<TicketView> already = openWeighing(reg, operation, !loaded, null, at);
+                UUID current = slip == null ? null : slip.id();
+                Optional<TicketView> already = openWeighing(reg, operation, !loaded, null, at)
+                        .filter(a -> current == null || a.slipId() == null || current.equals(a.slipId()));
                 if (already.isPresent()) {
                     TicketView a = already.get();
-                    throw new BusinessRuleException("ALREADY_WEIGHED", reg + " was already weighed " + (loaded ? "loaded" : "empty") + " on "
-                            + a.ticketNo() + ". Log its " + (loaded ? "empty" : "loaded") + " weight, at the " + bridgeName(bridgeFor(operation, !loaded)) + ".");
+                    throw new BusinessRuleException("ALREADY_WEIGHED", reg + " was already weighed " + (loaded ? "loaded" : "empty") + " at "
+                            + clockTime(loaded ? a.tareAt() : a.grossAt(), a.weighedAt()) + " on " + a.ticketNo() + ": weigh it " + (loaded ? "empty" : "loaded")
+                            + " at the " + bridgeName(bridgeFor(operation, !loaded)) + ".");
                 }
                 if (DISPATCH.equals(operation) && loaded) {
-                    throw new BusinessRuleException("NO_EMPTY_WEIGHT", "There is no empty weight for " + reg + " on this visit. Log its empty weight at the "
-                            + bridgeName(ENTRY) + " first.");
+                    throw new BusinessRuleException("NO_EMPTY_WEIGHT", reg + " hasn't been weighed empty on this visit: the entry bridge first.");
                 }
-            }
-        } else if (corrected == null) {
-            Optional<TicketView> half = openWeighing(reg, operation, true, null, at).or(() -> openWeighing(reg, operation, false, null, at));
-            if (half.isPresent()) {
-                TicketView h = half.get();
-                boolean hasEmpty = h.tareKg() != null;
-                throw new BusinessRuleException("OPEN_WEIGHING", reg + " already has its " + (hasEmpty ? "empty" : "loaded") + " weight of "
-                        + kg(hasEmpty ? h.tareKg() : h.grossKg()) + " on " + h.ticketNo() + ". Log only its " + (hasEmpty ? "loaded" : "empty")
-                        + " weight, at the " + bridgeName(bridgeFor(operation, hasEmpty)) + ", so the net uses that weighing.");
+                if (RECEIPT.equals(operation) && !loaded && fleet.vehicleByReg(reg).isEmpty()) {
+                    throw new BusinessRuleException("NO_LOADED_WEIGHT", reg + " hasn't been weighed loaded on this visit: the entry bridge first.");
+                }
+                if (DISPATCH.equals(operation)) {
+                    superseded = unfinished(reg, current);
+                }
             }
         }
 
         // A dispatch by hand is checked like the scale's: sales must have released the truck on the slip.
-        LoadingApi.Slip slip = null;
         if (DISPATCH.equals(operation)) {
-            String ref = OperationsAccess.requiredText(in.loadingSlipRef(), 150, "Enter the driver's loading slip.");
-            slip = loading.find(ref).orElseThrow(() -> new BusinessRuleException("UNKNOWN_SLIP", "There is no loading slip " + ref + "."));
-            if (open != null && open.slipId() != null && !open.slipId().equals(slip.id())) {
-                throw new BusinessRuleException("WRONG_SLIP", reg + " was weighed empty on slip " + open.slipNo() + ", not " + slip.slipNo() + ".");
+            if (slip == null) {
+                String ref = OperationsAccess.requiredText(in.loadingSlipRef(), 150, "Enter the driver's loading slip.");
+                slip = loading.find(ref).orElseThrow(() -> new BusinessRuleException("UNKNOWN_SLIP", "There is no loading slip " + ref + "."));
             }
             boolean replacing = corrected != null && slip.id().equals(corrected.slipId());
             if (!replacing) {
@@ -706,6 +716,15 @@ public class Tickets {
                     // A load sales hasn't cleared has its own code; the plant sees why in plain words, never the money.
                     throw new BusinessRuleException(!loading.gate(s.slipNo()).cleared() ? "PAYMENT_NOT_CLEARED" : "NOT_CLEARED", problem);
                 });
+            }
+            if (bridge != null && gross != null && settings.flag(SettingKey.SALES_WEIGHBRIDGE_DISPATCH)) {
+                if (open != null && open.slipId() == null && "ISSUED".equals(slip.status())) {
+                    throw new BusinessRuleException("MATCH_FIRST", open.ticketNo() + " isn't on a loading slip yet: match it to " + slip.slipNo()
+                            + " in Manual records, then the loading bay confirms the load.");
+                }
+                if (!"LOADED".equals(slip.status())) {
+                    throw new BusinessRuleException("NOT_LOADED", "Waiting for the loading bay: " + reg + " isn't marked loaded on " + slip.slipNo() + " yet.");
+                }
             }
         } else if (in.loadingSlipRef() != null && !in.loadingSlipRef().isBlank()) {
             throw new BusinessRuleException("RECEIPT_SLIP", "A loading slip is for cement going out. Log it as a dispatch.");
@@ -753,6 +772,9 @@ public class Tickets {
                         + (Boolean.TRUE.equals(in.duplicateAck()) ? " · logged past a possible-duplicate warning" : ""),
                 null, weights(gross, tare));
         firstWeighing(id, bridge);
+        for (TicketView old : superseded) {
+            supersede(old, u, ticketNo, slip);
+        }
         if (corrected != null && "DISPATCHED".equals(corrected.outcome())) {
             // The truck left on the ticket being replaced; the dispatch stands and this ticket carries the right weights.
             boolean bulk = slip != null && !slip.bagged();
@@ -809,6 +831,81 @@ public class Tickets {
         TicketView after = get(t.id());
         audit.record("weighbridge.manual_weighing", "weighbridge_ticket", t.id(), null, after);
         return after;
+    }
+
+    /**
+     * The slip a cement truck is weighed on by hand: its open ticket's, else the one it is here for now. A slip the operator
+     * typed or scanned must be that one: a used slip is never valid again, and a later booking waits its turn.
+     */
+    private LoadingApi.Slip slipFor(String reg, TicketView open, String ref) {
+        String typed = ref == null || ref.isBlank() ? null : ref.strip();
+        LoadingApi.Slip asked = typed == null ? null
+                : loading.find(typed).orElseThrow(() -> new BusinessRuleException("UNKNOWN_SLIP", "There is no loading slip " + typed + "."));
+        boolean onTicket = open != null && open.slipId() != null;
+        LoadingApi.Slip slip = onTicket ? loading.slip(open.slipId()).orElseThrow() : loading.openSlipForVehicle(reg).orElse(null);
+        if (asked != null && slip != null && !asked.id().equals(slip.id())) {
+            if (onTicket) {
+                throw new BusinessRuleException("WRONG_SLIP", reg + " was weighed empty on slip " + slip.slipNo() + ", not " + asked.slipNo() + ".");
+            }
+            used(asked).ifPresent(why -> {
+                throw new BusinessRuleException("USED_SLIP", why);
+            });
+            throw new BusinessRuleException("NOT_CURRENT", reg + " is here for slip " + slip.slipNo() + " first: " + asked.slipNo() + " comes after it.");
+        }
+        if (slip != null) {
+            return slip;
+        }
+        if (asked == null) {
+            throw new BusinessRuleException("NO_SLIP", "There is no open loading slip for " + reg + ". Send the driver to the sales office.");
+        }
+        used(asked).ifPresent(why -> {
+            throw new BusinessRuleException("USED_SLIP", why);
+        });
+        return asked; // not this truck's, or no truck named yet: the dispatch check says which
+    }
+
+    /** Why a slip can't be weighed on again, if it has been used or cancelled. */
+    private Optional<String> used(LoadingApi.Slip s) {
+        if ("DISPATCHED".equals(s.status())) {
+            return Optional.of("Slip " + s.slipNo() + " was used" + (s.dispatchedAt() != null ? " on " + dayTime(s.dispatchedAt()) : "")
+                    + (s.weighbridgeTicket() != null ? " on " + s.weighbridgeTicket() : "") + ": it isn't valid again.");
+        }
+        return "CANCELLED".equals(s.status()) ? Optional.of("Slip " + s.slipNo() + " was cancelled: it isn't valid.") : Optional.empty();
+    }
+
+    /** A cement truck's unfinished tickets on its other slips: closed once it starts the slip it is here for now. */
+    private List<TicketView> unfinished(String reg, UUID current) {
+        if (current == null) {
+            return List.of();
+        }
+        return jdbc.sql(SELECT + """
+                 WHERE t.vehicle_key = :k AND t.voided_at IS NULL AND t.operation = 'DISPATCH' AND t.gross_kg IS NULL AND t.tare_kg IS NOT NULL
+                   AND t.slip_id IS NOT NULL AND t.slip_id <> :s
+                 ORDER BY t.weighed_at FOR UPDATE OF t""").param("k", OperationsAccess.regKey(reg)).param("s", current).query(TicketView.class).list();
+    }
+
+    /** Voids an unfinished ticket the truck left behind on an older slip, and opens that slip again for when it comes for it. */
+    private void supersede(TicketView t, CurrentUser u, String ticketNo, LoadingApi.Slip slip) {
+        String why = "Superseded: " + t.vehicleReg() + " started slip " + slip.slipNo() + " on " + ticketNo + " without finishing " + t.slipNo() + ".";
+        withdraw(t, u, why);
+        log(t.id(), "void", why, Map.of("voided", "no"), Map.of("voided", "yes"));
+        loading.slip(t.slipId()).filter(s -> "WEIGHED_IN".equals(s.status()) || "LOADED".equals(s.status()))
+                .ifPresent(s -> loading.weighInWithdrawn(s.slipNo(), "the truck came back on " + slip.slipNo() + " without finishing it (" + t.ticketNo() + ")."));
+        audit.record("weighbridge.ticket_superseded", "weighbridge_ticket", t.id(), Map.of("outcome", t.outcome()), Map.of("voided", why, "by", ticketNo));
+    }
+
+    private static final java.time.format.DateTimeFormatter HH_MM = java.time.format.DateTimeFormatter.ofPattern("HH:mm", Locale.UK);
+    private static final java.time.format.DateTimeFormatter DAY_TIME = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy 'at' HH:mm", Locale.UK);
+
+    /** The time a weighing was taken, as the plant says it: 07:42 today, else with its day. */
+    private String clockTime(OffsetDateTime at, OffsetDateTime fallback) {
+        OffsetDateTime when = at != null ? at : fallback;
+        java.time.ZonedDateTime local = when.atZoneSameInstant(clock.zone());
+        return local.toLocalDate().equals(clock.today()) ? local.format(HH_MM) : local.format(DAY_TIME);
+    }
+
+    private String dayTime(OffsetDateTime at) {
+        return at.atZoneSameInstant(clock.zone()).format(DAY_TIME);
     }
 
     private static String manualBridge(String value) {
@@ -1210,7 +1307,8 @@ public class Tickets {
 
     /**
      * What Manual Entry shows on typing a registration: the truck's last weights (to fill the tare), who drove it and for whom,
-     * a company truck's stored empty weight, a released loading slip naming it, and whether it was weighed in the last 45 minutes.
+     * a company truck's stored empty weight, the loading slip it is here for now (and how many more it has), the unfinished
+     * tickets that slip will close, and whether it was weighed in the last 45 minutes.
      */
     @Transactional(readOnly = true)
     public Map<String, Object> truck(String reg) {
@@ -1249,10 +1347,22 @@ public class Tickets {
             out.put("companyTruck", v);
             fleet.pickupOut(v.id()).or(() -> fleet.duePickup(v.id(), clock.now())).ifPresent(a -> out.put("pickup", a));
         });
-        loading.openSlipForVehicle(reg).ifPresent(slip -> {
+        // The slip it is here for now, how many more wait behind it, and its unfinished tickets on older slips (closed on the tare).
+        List<LoadingApi.Slip> slips = loading.openSlipsForVehicle(reg);
+        if (!slips.isEmpty()) {
+            LoadingApi.Slip slip = slips.getFirst();
             out.put("cementSlip", slip);
             out.put("gate", loading.gate(slip.slipNo()));
-        });
+            out.put("moreSlips", slips.size() - 1);
+            out.put("bayConfirms", settings.flag(SettingKey.SALES_WEIGHBRIDGE_DISPATCH)); // the loaded weight waits for the loading bay
+            List<Map<String, Object>> closing = jdbc.sql("""
+                    SELECT ticket_no, slip_no, weighed_at FROM weighbridge.tickets
+                    WHERE vehicle_key = :k AND voided_at IS NULL AND operation = 'DISPATCH' AND gross_kg IS NULL AND tare_kg IS NOT NULL
+                      AND slip_id IS NOT NULL AND slip_id <> :s ORDER BY weighed_at""").param("k", key).param("s", slip.id()).query().listOfRows();
+            if (!closing.isEmpty()) {
+                out.put("supersedes", closing);
+            }
+        }
         // Its weighing still waiting for the other bridge: the second weighing completes it, and the net shows as it is typed.
         jdbc.sql(SELECT + """
                  WHERE t.vehicle_key = :k AND t.voided_at IS NULL AND (t.gross_kg IS NULL) <> (t.tare_kg IS NULL)

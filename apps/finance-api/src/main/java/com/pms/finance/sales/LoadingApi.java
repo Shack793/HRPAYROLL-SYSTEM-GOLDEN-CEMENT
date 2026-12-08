@@ -33,8 +33,17 @@ public interface LoadingApi {
 
     Optional<Slip> slip(UUID slipId);
 
-    /** The slip a truck is here for: released or loading, matched on its registration. */
-    Optional<Slip> openSlipForVehicle(String vehicleReg);
+    /** The slip a truck is here for: the first of {@link #openSlipsForVehicle}. */
+    default Optional<Slip> openSlipForVehicle(String vehicleReg) {
+        return openSlipsForVehicle(vehicleReg).stream().findFirst();
+    }
+
+    /**
+     * Every slip still open for a truck, matched on its registration, the one it is here for first: a slip it is part-way
+     * through (weighed in during the last two days), then today's booking, then the latest earlier one, then any booked for a
+     * later day. Two trips on one booking go in turn. Used and cancelled slips are never among them.
+     */
+    List<Slip> openSlipsForVehicle(String vehicleReg);
 
     /**
      * Slips matching what someone types: part of the slip or order number, the truck, the customer or the driver. Slips
@@ -51,6 +60,12 @@ public interface LoadingApi {
 
     /** The truck was weighed empty: the slip is on the weighbridge. Refused if the order isn't released or the truck doesn't match. */
     Slip weighedIn(String ref, String vehicleReg, BigDecimal tareKg, String ticketNo, OffsetDateTime at);
+
+    /**
+     * The weighbridge closed the truck's unfinished weigh-in on this slip, because it came back on a later one: the slip is
+     * open again, without its empty weight or bag count. Nothing happens to a slip that isn't weighed in or loaded.
+     */
+    Slip weighInWithdrawn(String ref, String reason);
 
     /** Packing confirmed the bags on the truck. */
     Slip loaded(String ref, BigDecimal bagsLoaded);

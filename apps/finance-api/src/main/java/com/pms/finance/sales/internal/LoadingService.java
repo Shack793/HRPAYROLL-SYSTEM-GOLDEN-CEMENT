@@ -190,6 +190,25 @@ public class LoadingService {
         return get(s.id());
     }
 
+    /**
+     * The weighbridge closed an unfinished weigh-in on this slip: the truck came back on a later slip without finishing it.
+     * The slip is open again, without its empty weight or bag count, for whenever the truck comes for it.
+     */
+    public SlipView weighInWithdrawn(String ref, String reason) {
+        SlipView s = lockSlip(ref);
+        if (!"WEIGHED_IN".equals(s.status()) && !"LOADED".equals(s.status())) {
+            return s;
+        }
+        jdbc.sql("""
+                UPDATE sales.loading_slips SET status = 'ISSUED', tare_kg = NULL, weighed_in_at = NULL, weighbridge_ticket = NULL,
+                    bags_loaded = NULL, loaded_at = NULL WHERE id = :id
+                """).param("id", s.id()).update();
+        orders.event(s.orderId(), "WEIGH_IN_WITHDRAWN", null, null, s.slipNo() + " is open again: " + reason, Map.of("slip", s.slipNo()));
+        audit.record("loading_slip.weigh_in_withdrawn", "loading_slip", s.id(), Map.of("status", s.status()), Map.of("status", "ISSUED", "reason", reason));
+        orders.slipChanged(s.id());
+        return get(s.id());
+    }
+
     /** Packing reports the bags put on the truck (optional: bulk tankers skip it). */
     public SlipView loaded(String ref, Loaded in) {
         SlipView s = lockSlip(ref);

@@ -1038,8 +1038,8 @@ class SalesFlowIntegrationTest {
         assertThat(loading.gate(slip.slipNo()).payment().message()).startsWith("Cleared payment is GH₵").contains("short of");
 
         // Manual entry refuses the truck, saying it is the payment.
-        assertRule(()->as(OPERATOR,()->weighbridge.manual(new com.pms.finance.weighbridge.internal.Tickets.ManualEntry(reg,"DISPATCH",new BigDecimal("45000"),
-                new BigDecimal("15000"),slip.slipNo(),null,null,null,null,"Driver 1",null,null,"Weighbridge software offline",null,null,null,null,null,"t-"+Ids.newId(),null))),
+        assertRule(()->as(OPERATOR,()->weighbridge.manual(new com.pms.finance.weighbridge.internal.Tickets.ManualEntry(reg,"DISPATCH",null,
+                new BigDecimal("15000"),slip.slipNo(),null,null,null,null,"Driver 1",null,null,"Weighbridge software offline",null,null,null,null,null,"t-"+Ids.newId(),null,"ENTRY"))),
                 "PAYMENT_NOT_CLEARED");
         // The scale's own ticket is recorded but does not load it.
         var t=as(SCALE_SOFTWARE,()->weighbridge.ingest(scaleTicket("TST"+java.util.concurrent.ThreadLocalRandom.current().nextLong(1_000_000_000L,9_999_999_999L),reg,null,"15000")));
