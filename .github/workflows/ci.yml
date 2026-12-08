@@ -46,7 +46,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with: { node-version: "24", cache: npm }
       - run: npm ci
       - name: Generated API client matches the committed contract
@@ -84,7 +84,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: shivammathur/setup-php@v2
         with: { php-version: "8.3", extensions: "pdo_pgsql, pdo_sqlite, gd, intl, zip, bcmath, exif", coverage: none }
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with: { node-version: "22", cache: npm, cache-dependency-path: apps/hr/package-lock.json }
       - name: Folders Laravel writes to (not in Git)
         run: mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache
