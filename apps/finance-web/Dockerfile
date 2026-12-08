@@ -1,5 +1,5 @@
 # finance-web: built from the repository root so the workspace packages (@pms/ui, @pms/api-client) are included.
-FROM node:24-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /repo
 COPY package.json package-lock.json ./
 COPY apps/finance-web/package.json apps/finance-web/
@@ -11,7 +11,7 @@ COPY apps/finance-web apps/finance-web
 ENV NEXT_OUTPUT=standalone NEXT_TELEMETRY_DISABLED=1
 RUN npm run build -w @pms/finance-web
 
-FROM node:24-alpine
+FROM node:26-alpine
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
 # The server only needs node. npm, npx, corepack and yarn come with the base image but never run here,
