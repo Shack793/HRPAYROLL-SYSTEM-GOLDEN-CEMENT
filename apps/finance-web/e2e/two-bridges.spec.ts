@@ -139,7 +139,7 @@ test("manual entry logs the exit bridge's loaded weight onto the ticket the entr
   expect(posted).not.toHaveProperty("supervisor");
 });
 
-test("sent on from the loading bay, manual entry opens at the exit bridge with the truck and its loaded weight, ready to log", async ({ page }) => {
+test("opened for a truck at the exit bridge, manual entry shows its loaded weight locked, ready to log", async ({ page }) => {
   let posted: Record<string, unknown> | null = null;
   await page.route(`${OPS}/weighbridge/truck?*`, (r) => r.fulfill({ json: {
     reg: "GR 4521-22", found: true, lastSeenAt: minutesAgo(20), lastTare: "15000.0", recentTares: ["15000.0"], recentGrosses: [], bayConfirms: true,
@@ -151,7 +151,7 @@ test("sent on from the loading bay, manual entry opens at the exit bridge with t
     await r.fulfill({ status: 201, json: weighedIn({ grossKg: "45000.0", netKg: "30000.0", outcome: "DISPATCHED", status: "EXITED", grossBridge: "EXIT", grossAt: now,
       grossBy: "Yaw Mensah", grossSource: "MANUAL", reviewStatus: "APPROVED", reviewedName: "Approved automatically", reviewedAt: now, operatorName: "Yaw Mensah" }) });
   });
-  // Sent on from the loading bay: the truck and the exit bridge come with the link.
+  // Opened for the truck at the exit bridge: the truck and the bridge come with the link.
   await login(page, "weighbridge", "/operations/manual-entry?reg=GR%204521-22&bridge=EXIT");
   await expect(page.getByLabel("Truck number")).toHaveValue("GR 4521-22");
   await expect(page.getByLabel(/^Loaded weight \(gross\), kg: 45,000 kg, from the loading bay/)).toBeVisible();
