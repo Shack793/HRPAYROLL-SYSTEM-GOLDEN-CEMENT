@@ -1190,7 +1190,7 @@ public class Tickets {
             return;
         }
         if ("ISSUED".equals(slip.status())) {
-            slip = loading.weighedIn(slip.slipNo(), t.vehicleReg(), t.tareKg(), t.ticketNo(), t.weighedAt());
+            slip = loading.weighedIn(slip.slipNo(), t.vehicleReg(), t.tareKg(), t.ticketNo(), t.tareAt() != null ? t.tareAt() : t.weighedAt());
         }
         followLoad(t.id(), slip);
         if (t.grossKg() == null) {
@@ -1200,7 +1200,8 @@ public class Tickets {
         if ("WEIGHED_IN".equals(slip.status())) {
             loading.loaded(slip.slipNo(), null); // the full slip, unless packing has already counted fewer bags
         }
-        LoadingApi.WeighOut out = loading.weighedOut(slip.slipNo(), t.grossKg(), t.tareKg(), t.ticketNo(), t.weighedAt());
+        // Weighed out when the loaded weight was taken: at two bridges, not when the ticket began with the empty weight.
+        LoadingApi.WeighOut out = loading.weighedOut(slip.slipNo(), t.grossKg(), t.tareKg(), t.ticketNo(), t.grossAt() != null ? t.grossAt() : t.weighedAt());
         if (out.held()) {
             outcome(t, "SALES_HOLD", out.holdReason());
         } else {

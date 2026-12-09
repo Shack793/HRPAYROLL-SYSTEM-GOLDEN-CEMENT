@@ -550,6 +550,9 @@ class WeighbridgeIntegrationTest {
         TicketView out = bridge("EXIT", scaleNo(), reg, "DISPATCH", "45000", null, "Exit");
         assertThat(out.outcome()).isEqualTo("DISPATCHED");
 
+        // Dispatched when it was weighed out loaded, not when its ticket began with the empty weight.
+        assertThat(loading.get(slip.id()).dispatchedAt().toInstant()).isEqualTo(out.grossAt().toInstant());
+        assertThat(out.grossAt()).isAfter(out.tareAt());
         // Weighed out and billed, but still inside: nobody is told it has left.
         assertThat(loading.get(slip.id()).leftAt()).isNull();
         assertThat(sent(o, "sms:truck-left:" + slip.slipNo())).isZero();
