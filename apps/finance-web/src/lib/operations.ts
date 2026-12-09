@@ -186,7 +186,7 @@ export type GatePass = {
   id: string; passNo: string; purpose: GatePurpose; vehicleReg: string; slipId: string | null; slipNo: string | null; orderNo: string | null;
   party: string | null; driverName: string | null; note: string | null; status: "ON_SITE" | "LEFT"; enteredAt: string; enteredName: string;
   exitedAt: string | null; exitedName: string | null; exitRef: string | null; ticketNo: string | null; ticketStatus: string | null;
-  slipStatus: string | null; minutesOnSite: number; mayExit: boolean; exitReason: string; documentRequired: boolean;
+  slipStatus: string | null; minutesOnSite: number; mayExit: boolean; exitReason: string; exitCode?: string | null; documentRequired: boolean;
   /** This visit's weighing at the two bridges. */
   ticketId?: string | null; tareKg?: string | null; grossKg?: string | null; netKg?: string | null; tareAt?: string | null; grossAt?: string | null;
   tareBridge?: Bridge | null; grossBridge?: Bridge | null; tareNote?: string | null; loadingPoint?: number | null; expectedKg?: string | null;
