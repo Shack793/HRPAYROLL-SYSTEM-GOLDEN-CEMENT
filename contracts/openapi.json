@@ -20495,6 +20495,9 @@
           "exitReason": {
             "type": "string"
           },
+          "exitCode": {
+            "type": "string"
+          },
           "documentRequired": {
             "type": "boolean"
           },

@@ -850,7 +850,7 @@ public class Tickets {
         LoadingApi.Slip asked = typed == null ? null
                 : loading.find(typed).orElseThrow(() -> new BusinessRuleException("UNKNOWN_SLIP", "There is no loading slip " + typed + "."));
         boolean onTicket = open != null && open.slipId() != null;
-        LoadingApi.Slip slip = onTicket ? loading.slip(open.slipId()).orElseThrow() : loading.openSlipForVehicle(reg).orElse(null);
+        LoadingApi.Slip slip = onTicket ? loading.slip(open.slipId()).orElseThrow() : openSlips(reg).stream().findFirst().orElse(null);
         if (asked != null && slip != null && !asked.id().equals(slip.id())) {
             if (onTicket) {
                 throw new BusinessRuleException("WRONG_SLIP", reg + " was weighed empty on slip " + slip.slipNo() + ", not " + asked.slipNo() + ".");
@@ -1085,7 +1085,7 @@ public class Tickets {
         fleet.vehicleByReg(reg).ifPresent(v -> jdbc.sql("UPDATE weighbridge.tickets SET vehicle_id = :v WHERE id = :id")
                 .param("v", v.id()).param("id", id).update());
         if (DISPATCH.equals(operation)) {
-            Optional<LoadingApi.Slip> slip = slipRef != null && !slipRef.isBlank() ? loading.find(slipRef.strip()) : loading.openSlipForVehicle(reg);
+            Optional<LoadingApi.Slip> slip = slipRef != null && !slipRef.isBlank() ? loading.find(slipRef.strip()) : openSlips(reg).stream().findFirst();
             slip.ifPresent(s -> setSlip(id, s));
             return;
         }
@@ -1192,6 +1192,7 @@ public class Tickets {
         if ("ISSUED".equals(slip.status())) {
             slip = loading.weighedIn(slip.slipNo(), t.vehicleReg(), t.tareKg(), t.ticketNo(), t.weighedAt());
         }
+        followLoad(t.id(), slip);
         if (t.grossKg() == null) {
             outcome(t, "WEIGHED_IN", "Weighed in empty: loading at " + (slip.bagged() && slip.loadingPoint() != null ? "point " + slip.loadingPoint() : "the bay") + ".");
             return;
@@ -1210,6 +1211,54 @@ public class Tickets {
                     .param("id", t.id()).update();
             log(t.id(), "dispatch", "Dispatched on slip " + slip.slipNo() + " and billed", Map.of("outcome", t.outcome()), Map.of("outcome", "DISPATCHED"));
         }
+    }
+
+    /**
+     * A truck's open slips, the one the gate let it in on first: that is the slip it is here for, whatever its booking day. A slip
+     * it is already part-way through stays first.
+     */
+    private List<LoadingApi.Slip> openSlips(String reg) {
+        List<LoadingApi.Slip> slips = loading.openSlipsForVehicle(reg);
+        if (slips.size() < 2 || !"ISSUED".equals(slips.getFirst().status())) {
+            return slips;
+        }
+        Optional<UUID> admitted = jdbc.sql("SELECT slip_id FROM weighbridge.gate_passes WHERE vehicle_key = :k AND status = 'ON_SITE' AND slip_id IS NOT NULL")
+                .param("k", OperationsAccess.regKey(reg)).query(UUID.class).optional();
+        if (admitted.isEmpty() || slips.getFirst().id().equals(admitted.get())) {
+            return slips;
+        }
+        List<LoadingApi.Slip> ordered = new ArrayList<>(slips);
+        ordered.sort(java.util.Comparator.comparing(s -> !s.id().equals(admitted.get())));
+        return ordered;
+    }
+
+    /**
+     * The truck came in on one of its slips and is weighed on another of its own (the operator or the scale named it): its gate
+     * pass follows the load, so the gate checks the papers of what the truck carries. The slip it came in on waits for its next
+     * trip. Said on the pass and the ticket.
+     */
+    private void followLoad(UUID ticketId, LoadingApi.Slip slip) {
+        jdbc.sql("""
+                SELECT p.id, p.pass_no, p.slip_id FROM weighbridge.tickets t JOIN weighbridge.gate_passes p ON p.id = t.gate_pass_id
+                WHERE t.id = :t AND p.status = 'ON_SITE' AND p.slip_id IS NOT NULL AND p.slip_id <> :s
+                  AND NOT EXISTS (SELECT 1 FROM weighbridge.gate_passes q WHERE q.slip_id = :s)
+                FOR UPDATE OF p""").param("t", ticketId).param("s", slip.id()).query().listOfRows().stream().findFirst().ifPresent(row -> {
+            LoadingApi.Slip came = loading.slip((UUID) row.get("slip_id")).orElse(null);
+            if (came == null || !"ISSUED".equals(came.status()) || slip.vehicleReg() == null || came.vehicleReg() == null
+                    || !OperationsAccess.regKey(slip.vehicleReg()).equals(OperationsAccess.regKey(came.vehicleReg()))) {
+                return;
+            }
+            String note = "Came in on " + came.slipNo() + "; weighed on " + slip.slipNo() + ".";
+            jdbc.sql("SELECT set_config('weighbridge.pass_follows_load', 'on', true)").query().singleValue();
+            jdbc.sql("""
+                    UPDATE weighbridge.gate_passes SET slip_id = :s, slip_no = :no, order_no = :o, party = :c,
+                        note = CASE WHEN note IS NULL THEN :n ELSE note || ' ' || :n END WHERE id = :p
+                    """).param("s", slip.id()).param("no", slip.slipNo()).param("o", slip.orderNo()).param("c", slip.customerName())
+                    .param("n", note).param("p", row.get("id")).update();
+            jdbc.sql("SELECT set_config('weighbridge.pass_follows_load', '', true)").query().singleValue();
+            log(ticketId, "gate", "Gate pass " + row.get("pass_no") + " moved to slip " + slip.slipNo() + ": the truck came in on " + came.slipNo() + ".", null, null);
+            audit.record("gate.pass_follows_load", "gate_pass", (UUID) row.get("id"), Map.of("slip", came.slipNo()), Map.of("slip", slip.slipNo()));
+        });
     }
 
     /** Why the truck on this slip can't be dispatched now, if it can't. Asked before anything moves, so nothing half-happens. */
@@ -1356,7 +1405,7 @@ public class Tickets {
             fleet.pickupOut(v.id()).or(() -> fleet.duePickup(v.id(), clock.now())).ifPresent(a -> out.put("pickup", a));
         });
         // The slip it is here for now, how many more wait behind it, and its unfinished tickets on older slips (closed on the tare).
-        List<LoadingApi.Slip> slips = loading.openSlipsForVehicle(reg);
+        List<LoadingApi.Slip> slips = openSlips(reg);
         if (!slips.isEmpty()) {
             LoadingApi.Slip slip = slips.getFirst();
             out.put("cementSlip", slip);

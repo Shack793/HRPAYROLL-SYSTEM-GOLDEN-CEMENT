@@ -444,6 +444,69 @@ class WeighbridgeIntegrationTest {
     }
 
     @Test
+    void theWeighbridgeWeighsATruckOnTheSlipTheGateLetItInOn() {
+        CustomerView c = distributor();
+        String reg = reg("GQ");
+        // One truck, two bookings: yesterday's, which the driver brings to the gate, and today's.
+        Sales.OrderView earlier = confirmedOrder(c, reg);
+        jdbc.sql("UPDATE sales.orders SET scheduled_date = :d WHERE id = :id").param("d", today.minusDays(1)).param("id", earlier.id()).update();
+        Sales.OrderView todays = confirmedOrder(c, reg);
+        Sales.SlipView came = loading.forOrder(earlier.id()).get(0);
+        Sales.SlipView other = loading.forOrder(todays.id()).get(0);
+        as(MANAGER, () -> orders.sendForLoading(earlier.id(), null));
+        as(MANAGER, () -> orders.sendForLoading(todays.id(), null));
+        assertThat(cementSlip(reg)).as("before the gate: today's booking first").isEqualTo(other.slipNo());
+
+        Gate.PassView pass = as(GATE, () -> gate.admitCement(came.token()));
+        assertThat(cementSlip(reg)).isEqualTo(came.slipNo());
+        TicketView in = as(OPERATOR, () -> tickets.manual(byHand("ENTRY", reg, "DISPATCH", null, "15000", null)));
+        assertThat(in.slipNo()).isEqualTo(came.slipNo());
+        assertThat(in.gatePassId()).isEqualTo(pass.id());
+        assertThat(gate.get(pass.id())).satisfies(p -> {
+            assertThat(p.slipNo()).isEqualTo(came.slipNo());
+            assertThat(p.slipStatus()).isEqualTo("WEIGHED_IN");
+            assertThat(p.exitCode()).isEqualTo("NOT_DISPATCHED");
+        });
+        assertThat(loading.get(other.id()).status()).isEqualTo("ISSUED");
+    }
+
+    @Test
+    void aTruckWeighedOnAnotherOfItsSlipsTakesItsGatePassAlongAndLeavesOnThatSlipsPapers() {
+        CustomerView c = distributor();
+        String reg = reg("GZ");
+        Sales.OrderView earlier = confirmedOrder(c, reg);
+        jdbc.sql("UPDATE sales.orders SET scheduled_date = :d WHERE id = :id").param("d", today.minusDays(1)).param("id", earlier.id()).update();
+        Sales.OrderView todays = confirmedOrder(c, reg);
+        Sales.SlipView came = loading.forOrder(earlier.id()).get(0);
+        Sales.SlipView other = loading.forOrder(todays.id()).get(0);
+        as(MANAGER, () -> orders.sendForLoading(earlier.id(), null));
+        as(MANAGER, () -> orders.sendForLoading(todays.id(), null));
+        Gate.PassView pass = as(GATE, () -> gate.admitCement(came.token()));
+
+        // The scale names today's slip: the load goes on it, and the gate pass follows the load.
+        TicketView t = scale(scaleNo(), reg, "DISPATCH", "45000", "15000", other.slipNo());
+        assertThat(t.slipNo()).isEqualTo(other.slipNo());
+        assertThat(t.outcome()).isEqualTo("DISPATCHED");
+        assertThat(gate.get(pass.id())).satisfies(p -> {
+            assertThat(p.slipNo()).isEqualTo(other.slipNo());
+            assertThat(p.orderNo()).isEqualTo(todays.orderNo());
+            assertThat(p.slipStatus()).isEqualTo("DISPATCHED");
+            assertThat(p.note()).isEqualTo("Came in on " + came.slipNo() + "; weighed on " + other.slipNo() + ".");
+        });
+        assertThat(loading.get(came.id()).status()).as("waits for the truck's next trip").isEqualTo("ISSUED");
+        assertThat(((List<?>) tickets.detail(t.id()).get("history")).toString()).contains("moved to slip " + other.slipNo());
+
+        // Its papers are the slip it left on: the gate lets it out on them.
+        as(OPERATOR, () -> waybills.pdf(t.id()));
+        assertThat(gate.get(pass.id()).mayExit()).isTrue();
+        assertThat(as(GATE, () -> gate.exit(pass.id(), "WB-" + t.ticketNo())).status()).isEqualTo("LEFT");
+    }
+
+    private String cementSlip(String reg) {
+        return ((com.pms.finance.sales.LoadingApi.Slip) as(OPERATOR, () -> tickets.truck(reg)).get("cementSlip")).slipNo();
+    }
+
+    @Test
     void aWrongManualReceiptIsVoidedOrCorrectedAndTheStoreFollows() {
         Material m = material();
         String reg = reg("GL");

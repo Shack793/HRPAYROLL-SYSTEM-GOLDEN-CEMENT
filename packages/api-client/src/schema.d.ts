@@ -8106,6 +8106,7 @@ export interface components {
             minutesOnSite?: number;
             mayExit?: boolean;
             exitReason?: string;
+            exitCode?: string;
             documentRequired?: boolean;
             /** Format: uuid */
             ticketId?: string;

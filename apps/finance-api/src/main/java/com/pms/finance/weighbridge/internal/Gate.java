@@ -44,7 +44,7 @@ public class Gate {
             SELECT p.id, p.pass_no, p.purpose, p.vehicle_reg, p.slip_id, p.slip_no, p.order_no, p.party, p.driver_name, p.note, p.status,
                    p.entered_at, p.entered_name, p.exited_at, p.exited_name, p.exit_ref,
                    t.ticket_no, t.outcome AS ticket_status, l.status AS slip_status,
-                   false AS may_exit, NULL::text AS exit_reason, false AS document_required,
+                   false AS may_exit, NULL::text AS exit_reason, NULL::text AS exit_code, false AS document_required,
                    round(extract(epoch FROM (coalesce(p.exited_at, now()) - p.entered_at)) / 60)::int AS minutes_on_site,
                    t.id AS ticket_id, t.tare_kg, t.gross_kg, t.net_kg, t.tare_at, t.gross_at, t.tare_bridge, t.gross_bridge, t.tare_note,
                    l.loading_point, l.tonnes * 1000 AS expected_kg
@@ -352,14 +352,17 @@ public class Gate {
         if (!"ON_SITE".equals(p.status())) return blocked("ALREADY_LEFT","This gate pass is closed; the vehicle has already left.");
         LoadingApi.Slip slip=p.slipId()==null?null:loading.slip(p.slipId()).orElse(null);
         if (p.slipId()!=null && slip==null) return blocked("SLIP_MISSING","The loading slip could not be found. Ask sales to resolve it.");
+        List<VisitTicket> tickets=visitTickets(p);
         if (slip!=null) {
+            // Weighed on another slip than the one it came in on: said first, so the gate is not told to wait for a weighing that happened.
+            VisitTicket other=tickets.stream().filter(t -> "DISPATCH".equals(t.operation()) && t.slipId()!=null && !slip.id().equals(t.slipId())).findFirst().orElse(null);
+            if (other!=null) return blocked("WRONG_LOADING_SLIP","Weighed on another loading slip ("+other.ticketNo()+"), not "+slip.slipNo()+". Ask the weighbridge to correct it.");
             if ("HELD".equals(slip.status())) return blocked("HELD","Held at the weighbridge. The sales manager must resolve the hold.");
             if (!Set.of("DISPATCHED","CANCELLED").contains(slip.status())) return blocked("NOT_DISPATCHED",
                 "LOADED".equals(slip.status())?"Loaded: to weigh out":"WEIGHED_IN".equals(slip.status())?"At the loading bay":"To weigh in");
             if ("CANCELLED".equals(slip.status()) && (slip.bagsLoaded()!=null || slip.netKg()!=null))
                 return blocked("LOAD_NOT_CLEARED","A cancelled slip has a recorded load. Resolve it with the weighbridge before exit.");
         }
-        List<VisitTicket> tickets=visitTickets(p);
         for (VisitTicket t:tickets) {
             if ((t.grossKg()==null)!=(t.tareKg()==null)) return blocked("HALF_WEIGHED","Weighed once: weigh again first ("+t.ticketNo()+").");
             if ("REJECTED".equals(t.reviewStatus())) return blocked("TICKET_REJECTED","The supervisor rejected ticket "+t.ticketNo()+". Correct or void it before exit.");
@@ -385,7 +388,7 @@ public class Gate {
     private PassView withExit(PassView p) {
         ExitCheck e=eligibility(p);
         return new PassView(p.id(),p.passNo(),p.purpose(),p.vehicleReg(),p.slipId(),p.slipNo(),p.orderNo(),p.party(),p.driverName(),p.note(),p.status(),
-            p.enteredAt(),p.enteredName(),p.exitedAt(),p.exitedName(),p.exitRef(),p.ticketNo(),p.ticketStatus(),p.slipStatus(),p.minutesOnSite(),e.mayExit(),e.reason(),e.documentRequired(),
+            p.enteredAt(),p.enteredName(),p.exitedAt(),p.exitedName(),p.exitRef(),p.ticketNo(),p.ticketStatus(),p.slipStatus(),p.minutesOnSite(),e.mayExit(),e.reason(),e.code(),e.documentRequired(),
             p.ticketId(),p.tareKg(),p.grossKg(),p.netKg(),p.tareAt(),p.grossAt(),p.tareBridge(),p.grossBridge(),p.tareNote(),p.loadingPoint(),p.expectedKg());
     }
     public record ExitCheck(boolean mayExit,String code,String reason,boolean documentRequired,String invoiceNo,List<String> waybills) {}
@@ -420,7 +423,7 @@ public class Gate {
     public record PassView(UUID id, String passNo, String purpose, String vehicleReg, UUID slipId, String slipNo, String orderNo, String party,
                            String driverName, String note, String status, OffsetDateTime enteredAt, String enteredName,
                            OffsetDateTime exitedAt, String exitedName, String exitRef, String ticketNo, String ticketStatus,
-                           String slipStatus, int minutesOnSite, boolean mayExit, String exitReason, boolean documentRequired,
+                           String slipStatus, int minutesOnSite, boolean mayExit, String exitReason, String exitCode, boolean documentRequired,
                            UUID ticketId, BigDecimal tareKg, BigDecimal grossKg, BigDecimal netKg, OffsetDateTime tareAt, OffsetDateTime grossAt,
                            String tareBridge, String grossBridge, String tareNote, Integer loadingPoint, BigDecimal expectedKg) {
     }
