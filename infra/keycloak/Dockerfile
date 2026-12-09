@@ -23,7 +23,7 @@ COPY password-blacklists/ /opt/keycloak/data/password-blacklists/
 COPY realm-pms.prod.json /opt/keycloak/data/import/realm-pms.json
 USER root
 RUN chmod 644 /opt/keycloak/conf/keycloak.conf /opt/keycloak/data/import/realm-pms.json \
-    && chmod -R a+rX /opt/keycloak/data/password-blacklists/
+    && chmod -R a+rX /opt/keycloak/data/password-blacklists/ /opt/keycloak/themes/pms/
 USER 1000
 ENTRYPOINT ["/opt/keycloak/bin/kc.sh"]
 CMD ["start", "--optimized", "--import-realm"]

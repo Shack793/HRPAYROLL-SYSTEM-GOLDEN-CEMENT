@@ -835,6 +835,31 @@ class User extends BaseAuthenticatable implements MustVerifyEmail
             'view-employee-contracts', 'create-employee-contracts', 'edit-employee-contracts',
             'delete-employee-contracts', 'approve-employee-contracts',
 
+            // Employee lifecycle administration (HR only)
+            'manage-awards', 'manage-any-awards', 'manage-own-awards', 'view-awards',
+            'manage-resignations', 'manage-any-resignations', 'manage-own-resignations', 'view-resignations',
+            'create-resignations', 'edit-resignations', 'delete-resignations',
+            'manage-warnings', 'manage-any-warnings', 'manage-own-warnings', 'view-warnings',
+            'manage-trips', 'manage-any-trips', 'manage-own-trips', 'view-trips', 'manage-trip-expenses',
+            'manage-complaints', 'manage-any-complaints', 'manage-own-complaints', 'view-complaints',
+            'create-complaints', 'edit-complaints', 'delete-complaints',
+
+            // Performance administration (HR only)
+            'manage-employee-goals', 'manage-any-employee-goals', 'manage-own-employee-goals', 'view-employee-goals',
+            'manage-employee-reviews', 'manage-any-employee-reviews', 'manage-own-employee-reviews', 'view-employee-reviews',
+
+            // Training administration (HR only)
+            'manage-employee-trainings', 'manage-any-employee-trainings', 'manage-own-employee-trainings', 'view-employee-trainings',
+
+            // Meetings and communications administration (HR only)
+            'manage-meetings', 'manage-any-meetings', 'manage-own-meetings', 'view-meetings',
+            'manage-meeting-attendees', 'manage-any-meeting-attendees', 'manage-own-meeting-attendees', 'view-meeting-attendees', 'edit-meeting-attendees',
+            'manage-meeting-minutes', 'manage-any-meeting-minutes', 'manage-own-meeting-minutes', 'view-meeting-minutes',
+            'manage-action-items', 'manage-any-action-items', 'manage-own-action-items', 'view-action-items',
+
+            // Document acknowledgments administration (HR only)
+            'manage-document-acknowledgments', 'manage-any-document-acknowledgments', 'manage-own-document-acknowledgments', 'view-document-acknowledgments',
+
             // Internal recruitment administration
             'manage-career-page',
         ];
