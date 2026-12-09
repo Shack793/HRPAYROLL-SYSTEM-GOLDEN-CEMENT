@@ -130,8 +130,10 @@ test("the weighbridge operator opens a loaded truck, sees its loaded weight, and
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText("Empty + load")).toBeVisible();
   await expect(dialog.getByText("30,000 kg")).toBeVisible();
-  await expect(dialog.getByText(/Manual entry brings up GT 1100-25 with 45,000 kg/)).toBeVisible();
-  await expect(dialog.getByRole("link", { name: "Weigh out" })).toHaveAttribute("href", "/operations/manual-entry?reg=GT%201100-25&bridge=EXIT");
+  await expect(dialog.getByText("Next: the exit bridge weighs it out at 45,000 kg.")).toBeVisible();
+  // Weighing out is the exit bridge's: the bay has no way to do it.
+  await expect(dialog.getByRole("link", { name: /weigh out/i })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: /weigh out/i })).toHaveCount(0);
 });
 
 test("the loading bay fits a phone: filters stack and the lanes run one under another", async ({ page }) => {

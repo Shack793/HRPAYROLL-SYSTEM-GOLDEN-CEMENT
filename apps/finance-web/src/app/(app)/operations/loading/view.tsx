@@ -1,8 +1,7 @@
 "use client";
 
 import { Button, Card, cn, Dialog, EmptyState, Field, Input, NativeSelect, PageHeader, relative, Segmented, Skeleton, StatCard, StatGrid, time, toNumber } from "@pms/ui";
-import { Check, ChevronRight, Info, Lock, PackageCheck, Scale, Truck, X } from "lucide-react";
-import Link from "next/link";
+import { Check, ChevronRight, Info, Lock, PackageCheck, Truck, X } from "lucide-react";
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
 import { HistoryFold } from "@/components/history-fold";
@@ -130,7 +129,7 @@ export default function LoadingBay() {
           ))}
         </div>
       )}
-      <TruckSheet truck={opened} lane={openedLane} canLoad={canLoad} canWeigh={can("WEIGHBRIDGE_RECORD")} onClose={() => setOpenId(null)} />
+      <TruckSheet truck={opened} lane={openedLane} canLoad={canLoad} onClose={() => setOpenId(null)} />
     </div>
   );
 }
@@ -282,8 +281,8 @@ function Steps({ step, status, at }: { step: number; status: string; at?: (strin
  * weight follows, never typed: the empty weight plus the bags put on it. On the bay it is marked loaded here; the exit
  * bridge then logs that weight.
  */
-function TruckSheet({ truck, lane, canLoad, canWeigh, onClose }: {
-  truck: BayTruck | null; lane?: string; canLoad: boolean; canWeigh: boolean; onClose: () => void;
+function TruckSheet({ truck, lane, canLoad, onClose }: {
+  truck: BayTruck | null; lane?: string; canLoad: boolean; onClose: () => void;
 }) {
   const s = truck?.slip ?? null;
   const ticket = truck?.ticket ?? null;
@@ -311,7 +310,6 @@ function TruckSheet({ truck, lane, canLoad, canWeigh, onClose }: {
   const perBag = bagged && max ? (toNumber(s.tonnes) * 1000) / max : 0;
   const loadNote = bagged ? `${(onBay ? n : toNumber(s.bagsLoaded ?? s.quantity)).toLocaleString("en-GH")} bags × ${perBag.toLocaleString("en-GH")} kg` : `${qty(s.quantity, s.uom)} bulk`;
   const busy = save.isPending;
-  const weighOut = `/operations/manual-entry?reg=${encodeURIComponent(s.vehicleReg ?? "")}&bridge=EXIT`;
 
   return (
     <Dialog open onOpenChange={(o) => !o && !busy && onClose()} className="max-w-xl"
@@ -321,9 +319,6 @@ function TruckSheet({ truck, lane, canLoad, canWeigh, onClose }: {
         <Button variant="ghost" onClick={onClose} disabled={busy}>Close</Button>
         {editable ? (
           <Button variant="primary" loading={busy} disabled={!bagsOk} onClick={() => save.mutate({ bags: bagged ? bags : null })}><Check />Mark as loaded</Button>
-        ) : null}
-        {loaded && canWeigh && s.vehicleReg ? (
-          <Button variant="primary" asChild><Link href={weighOut}><Scale />Weigh out</Link></Button>
         ) : null}
       </>}>
       <div className="grid gap-5">
@@ -356,7 +351,7 @@ function TruckSheet({ truck, lane, canLoad, canWeigh, onClose }: {
         {loaded && !logged ? (
           <p className="flex items-start gap-2 rounded-xl border border-violet/30 bg-violet-soft px-3 py-2.5 text-[12.5px] text-violet">
             <PackageCheck className="mt-0.5 size-4 shrink-0" />
-            <span>To the exit bridge: Manual entry brings up {s.vehicleReg}{gross !== null ? ` with ${kg(gross)}` : ""}, ready to log.</span>
+            <span>Next: the exit bridge weighs it out{gross !== null ? ` at ${kg(gross)}` : ""}.</span>
           </p>
         ) : null}
       </div>
