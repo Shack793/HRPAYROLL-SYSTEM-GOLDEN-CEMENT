@@ -857,6 +857,22 @@ class SalesFlowIntegrationTest {
         assertThat(receivables.depositBalance(c.id())).isEqualByComparingTo("0");
     }
 
+    @Test void aShortCountAtTheBayIsHeldAtTheExitBridgeAndTheReasonSaysHowManyBagsWentOn(){
+        CustomerView c=distributor("ACCOUNT");CurrentUser portal=portalUser(c);
+        var order=as(portal,()->orders.create(withPayment(order(c,600,true),"CREDIT")));
+        assertThat(as(MANAGER,()->orders.approve(order.id(),null)).order().status()).isEqualTo("CONFIRMED");
+        var slip=loading.forOrder(order.id()).getFirst();
+        String truck="SHORT"+Ids.newToken().substring(0,6);
+        clearForLoading(portal,order,truck);
+        loading.weighedIn(slip.slipNo(),new LoadingService.WeighIn(truck,new BigDecimal("15000"),"WB-SHORT",null));
+        loading.loaded(slip.slipNo(),new LoadingService.Loaded(new BigDecimal("590"),1,null));
+        // The bags weigh true (590 × 50 kg), but the load is 1.7% under the slip's 30,000 kg: past the 0.5% limit.
+        var out=loading.weighedOut(slip.slipNo(),new LoadingService.WeighOut(new BigDecimal("44500"),null,"WB-SHORT",null));
+        assertThat(out.held()).isTrue();
+        assertThat(out.holdReason()).isEqualTo("Net weight 29,500 kg against 30,000 kg on the slip (1.667% off; the limit is 0.5%). 590 of 600 bags were loaded.");
+        assertThat(loading.get(slip.id()).holdReason()).isEqualTo(out.holdReason());
+    }
+
     /** gc3, 4 Dec: an on-credit order's credit was subtracted from cash paid for another order, so a fully paid order stayed on hold. */
     @Test void aCreditAccountsOnCreditOrderNeverSwallowsCashPaidForAnotherOrder(){
         CustomerView c=distributor("ACCOUNT");CurrentUser portal=portalUser(c);

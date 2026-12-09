@@ -257,7 +257,8 @@ public class LoadingService {
                 """).param("g", in.grossKg()).param("t", tare).param("n", net).param("k", in.ticket()).param("id", s.id()).update();
         if (diffPct.compareTo(tolerance) > 0) {
             String reason = "Net weight " + kg(net) + " kg against " + kg(expected) + " kg on the slip (" + diffPct.stripTrailingZeros().toPlainString()
-                    + "% off; the limit is " + tolerance.stripTrailingZeros().toPlainString() + "%).";
+                    + "% off; the limit is " + tolerance.stripTrailingZeros().toPlainString() + "%)."
+                    + shortCount(s);
             jdbc.sql("UPDATE sales.loading_slips SET status = 'HELD', hold_reason = :r WHERE id = :id").param("r", reason).param("id", s.id()).update();
             orders.event(s.orderId(), "TRUCK_HELD", null, null, s.slipNo() + " held: " + reason, Map.of("slip", s.slipNo()));
             audit.record("loading_slip.held", "loading_slip", s.id(), null, Map.of("reason", reason));
@@ -492,6 +493,14 @@ public class LoadingService {
 
     private static String kg(BigDecimal v) {
         return Amounts.quantityText(v.setScale(0, RoundingMode.HALF_UP));
+    }
+
+    /** " 590 of 600 bags were loaded." when packing counted fewer bags than the slip, so sales sees why the load is light. */
+    private static String shortCount(SlipView s) {
+        if (!"BAG".equals(s.uom()) || s.bagsLoaded() == null || s.quantity() == null || s.bagsLoaded().compareTo(s.quantity()) >= 0) {
+            return "";
+        }
+        return " " + Amounts.quantityText(s.bagsLoaded()) + " of " + Amounts.quantityText(s.quantity()) + " bags were loaded.";
     }
 
     Optional<SlipView> optional(UUID id) {
