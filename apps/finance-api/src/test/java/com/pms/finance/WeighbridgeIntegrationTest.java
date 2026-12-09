@@ -507,6 +507,35 @@ class WeighbridgeIntegrationTest {
     }
 
     @Test
+    void aFinishedTripTheGateNeverRecordedIsNotOfferedForLateEntryOnceTheTruckHasBeenBack() {
+        CustomerView c = distributor();
+        String reg = reg("GK");
+        Sales.OrderView first = confirmedOrder(c, reg);
+        Sales.SlipView gone = loading.forOrder(first.id()).get(0);
+        as(MANAGER, () -> orders.sendForLoading(first.id(), null));
+        // Weighed in and out this morning with no gate record: the gate may still record it, while the truck could be inside.
+        TicketView old = as(SOFTWARE, () -> tickets.ingest(new ScaleTicket(scaleNo(), java.time.OffsetDateTime.now().minusHours(3), reg, "DISPATCH",
+                new BigDecimal("45000"), new BigDecimal("15000"), "EXITED", gone.slipNo(), null, null, null, null, null, null, null, null, null,
+                "Tsopoli", null)));
+        assertThat(old.gateNote()).contains("No gate entry");
+        assertThat(as(GATE, () -> gate.check(gone.slipNo()))).containsKey("late");
+
+        // The truck comes back on its next order, through the gate, and leaves: the first trip is over.
+        Sales.OrderView next = confirmedOrder(c, reg);
+        Sales.SlipView slip = loading.forOrder(next.id()).get(0);
+        as(MANAGER, () -> orders.sendForLoading(next.id(), null));
+        Gate.PassView pass = as(GATE, () -> gate.admitCement(slip.token()));
+        TicketView t = scale(scaleNo(), reg, "DISPATCH", "45000", "15000", slip.slipNo());
+        as(OPERATOR, () -> waybills.pdf(t.id()));
+        as(GATE, () -> gate.exit(pass.id(), "WB-" + t.ticketNo()));
+
+        assertThat(gate.unrecorded()).noneMatch(r -> old.id().equals(r.get("id")));
+        assertThat(as(GATE, () -> gate.check(gone.slipNo()))).doesNotContainKey("late");
+        assertThat(as(GATE, () -> gate.searchSlips(gone.slipNo()))).noneMatch(Gate.SlipMatch::late);
+        assertRule(() -> as(GATE, () -> gate.admitCement(gone.token())), "SLIP_IN_USE");
+    }
+
+    @Test
     void aWrongManualReceiptIsVoidedOrCorrectedAndTheStoreFollows() {
         Material m = material();
         String reg = reg("GL");

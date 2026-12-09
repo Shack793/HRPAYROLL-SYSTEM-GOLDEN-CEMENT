@@ -182,10 +182,22 @@ public class Gate {
             return Optional.empty();
         }
         return jdbc.sql("""
-                SELECT ticket_no, weighed_at, coalesce(tare_bridge, gross_bridge) AS bridge, gate_note AS note FROM weighbridge.tickets
-                WHERE slip_id = :s AND voided_at IS NULL AND gate_pass_id IS NULL AND gate_note IS NOT NULL ORDER BY weighed_at LIMIT 1
+                SELECT t.ticket_no, t.weighed_at, coalesce(t.tare_bridge, t.gross_bridge) AS bridge, t.gate_note AS note FROM weighbridge.tickets t
+                WHERE t.slip_id = :s AND t.voided_at IS NULL AND t.gate_pass_id IS NULL AND t.gate_note IS NOT NULL AND""" + " " + TRIP_GOING_ON + """
+                ORDER BY t.weighed_at LIMIT 1
                 """).param("s", slip.id()).query(LateEntry.class).optional();
     }
+
+    /**
+     * A weighing the gate never recorded is only recorded late while its trip may still be going on: not once the truck has
+     * been through the gate since, or weighed since on another slip. Its trip is over, and recording it would put a truck
+     * on site that has long gone.
+     */
+    private static final String TRIP_GOING_ON = """
+            NOT EXISTS (SELECT 1 FROM weighbridge.gate_passes g WHERE g.vehicle_key = t.vehicle_key AND g.entered_at > t.weighed_at)
+            AND NOT EXISTS (SELECT 1 FROM weighbridge.tickets n WHERE n.vehicle_key = t.vehicle_key AND n.voided_at IS NULL
+                            AND n.weighed_at > t.weighed_at AND n.slip_id IS DISTINCT FROM t.slip_id)
+            """;
 
     /** Trucks weighed coming in that the gate has no record of, for the gate to record late. */
     @Transactional(readOnly = true)
@@ -194,7 +206,7 @@ public class Gate {
                 SELECT t.id, t.ticket_no, t.vehicle_reg, t.operation, t.slip_no, t.order_no, coalesce(t.customer_name, t.supplier_name) AS party,
                        t.weighed_at, coalesce(t.tare_bridge, t.gross_bridge) AS bridge, t.gate_note, l.token AS slip_token
                 FROM weighbridge.tickets t LEFT JOIN sales.loading_slips l ON l.id = t.slip_id
-                WHERE t.gate_note IS NOT NULL AND t.gate_pass_id IS NULL AND t.voided_at IS NULL AND t.weighed_at > :since
+                WHERE t.gate_note IS NOT NULL AND t.gate_pass_id IS NULL AND t.voided_at IS NULL AND t.weighed_at > :since AND""" + " " + TRIP_GOING_ON + """
                   AND NOT EXISTS (SELECT 1 FROM weighbridge.gate_passes g WHERE g.vehicle_key = t.vehicle_key AND g.status = 'ON_SITE')
                 ORDER BY t.weighed_at DESC LIMIT 50
                 """).param("since", clock.now().minusHours(Tickets.OPEN_HOURS)).query().listOfRows();
