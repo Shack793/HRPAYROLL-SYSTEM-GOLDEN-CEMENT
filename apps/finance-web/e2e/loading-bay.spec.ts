@@ -99,6 +99,15 @@ test("the loading bay finds a truck by its slip, filters by stage and point, and
   await expect(dialog.getByText("44,900 kg")).toBeVisible();
   await expect(dialog.getByText("29,900 kg")).toBeVisible();
   await expect(dialog.getByText("598 bags × 50 kg")).toBeVisible();
+  // Short past the 0.5% tolerance (10 of 600 is 1.7%): packing is told sales will hold the truck, and may still load it.
+  await dialog.getByLabel("Bags put on the truck").fill("590");
+  await expect(dialog.getByTestId("short-load-hold")).toHaveText("10 short of the slip, over the 0.5% limit: sales will hold this truck at the exit bridge.");
+  await expect(dialog.getByRole("button", { name: "Mark as loaded" })).toBeEnabled();
+  await page.screenshot({ path: "test-results/loading-bay-short.png", animations: "disabled" });
+  // 3 of 600 is exactly 0.5%: within it, no warning.
+  await dialog.getByLabel("Bags put on the truck").fill("597");
+  await expect(dialog.getByText("3 short of the slip: the customer is billed for 597.")).toBeVisible();
+  await expect(dialog.getByTestId("short-load-hold")).toHaveCount(0);
   await dialog.getByLabel("Bags put on the truck").fill("700");
   await expect(dialog.getByRole("button", { name: "Mark as loaded" })).toBeDisabled();
   await dialog.getByLabel("Bags put on the truck").fill("598");

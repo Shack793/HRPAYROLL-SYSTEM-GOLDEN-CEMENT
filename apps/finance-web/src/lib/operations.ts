@@ -230,7 +230,8 @@ export type BayTicket = { slip_id: string; ticket_no: string; status: Outcome; s
 
 export type BayLane = { point: number | null; label: string; trucks: { slip: LoadingSlip; ticket: BayTicket | null }[] };
 
-export type LoadingBoard = { date: string; lanes: BayLane[]; weighbridgeDispatch: boolean };
+/** weightTolerance: the % a load may differ from its slip before the exit bridge holds the truck for sales. */
+export type LoadingBoard = { date: string; lanes: BayLane[]; weighbridgeDispatch: boolean; weightTolerance?: string | number };
 
 /* ------------------------------------------------------------------ the register */
 

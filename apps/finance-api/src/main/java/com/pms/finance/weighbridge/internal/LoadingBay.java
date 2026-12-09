@@ -70,6 +70,8 @@ public class LoadingBay {
         out.put("date", d);
         out.put("lanes", lanes);
         out.put("weighbridgeDispatch", settings.flag(SettingKey.SALES_WEIGHBRIDGE_DISPATCH));
+        // The bay warns when a short count puts the load outside it: the exit bridge then holds the truck for sales.
+        out.put("weightTolerance", settings.decimal(SettingKey.SALES_WEIGHT_TOLERANCE));
         return out;
     }
 

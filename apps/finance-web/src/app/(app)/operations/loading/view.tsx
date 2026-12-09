@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, Card, cn, Dialog, EmptyState, Field, Input, NativeSelect, PageHeader, relative, Segmented, Skeleton, StatCard, StatGrid, time, toNumber } from "@pms/ui";
-import { Check, ChevronRight, Info, Lock, PackageCheck, Truck, X } from "lucide-react";
+import { Check, ChevronRight, Info, Lock, PackageCheck, TriangleAlert, Truck, X } from "lucide-react";
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
 import { HistoryFold } from "@/components/history-fold";
@@ -129,7 +129,7 @@ export default function LoadingBay() {
           ))}
         </div>
       )}
-      <TruckSheet truck={opened} lane={openedLane} canLoad={canLoad} onClose={() => setOpenId(null)} />
+      <TruckSheet truck={opened} lane={openedLane} canLoad={canLoad} tolerance={toNumber(b?.weightTolerance ?? 0.5)} onClose={() => setOpenId(null)} />
     </div>
   );
 }
@@ -281,8 +281,8 @@ function Steps({ step, status, at }: { step: number; status: string; at?: (strin
  * weight follows, never typed: the empty weight plus the bags put on it. On the bay it is marked loaded here; the exit
  * bridge then logs that weight.
  */
-function TruckSheet({ truck, lane, canLoad, onClose }: {
-  truck: BayTruck | null; lane?: string; canLoad: boolean; onClose: () => void;
+function TruckSheet({ truck, lane, canLoad, tolerance, onClose }: {
+  truck: BayTruck | null; lane?: string; canLoad: boolean; tolerance: number; onClose: () => void;
 }) {
   const s = truck?.slip ?? null;
   const ticket = truck?.ticket ?? null;
@@ -304,6 +304,9 @@ function TruckSheet({ truck, lane, canLoad, onClose }: {
   const max = toNumber(s.quantity);
   const n = toNumber(bags);
   const bagsOk = !bagged || !onBay || (Number.isInteger(n) && n > 0 && n <= max);
+  // The exit bridge weighs the load against the whole slip: short by more than the tolerance, sales holds the truck.
+  const short = bagged && onBay && bagsOk && n < max ? max - n : 0;
+  const held = short > 0 && Math.round((short * 100_000) / max) / 1000 > tolerance;
   const load = bagsOk ? loadKg(s, bagged && onBay ? n : undefined) : 0;
   const gross = logged ? toNumber(logged) : tare && load > 0 ? tare + load : null;
   const net = logged && s.netKg ? toNumber(s.netKg) : gross !== null && tare ? gross - tare : null;
@@ -335,7 +338,13 @@ function TruckSheet({ truck, lane, canLoad, onClose }: {
         </div>
 
         {editable && bagged ? (
-          <Field label="Bags put on the truck" hint={n < max && n > 0 ? `${max - n} short of the slip: the customer is billed for ${n}.` : "Whole bags, up to the slip."}
+          <Field label="Bags put on the truck"
+            hint={held ? (
+              <span className="inline-flex items-start gap-1.5 text-warn" data-testid="short-load-hold">
+                <TriangleAlert className="mt-[3px] size-3.5 shrink-0" aria-hidden />
+                {short.toLocaleString("en-GH")} short of the slip, over the {tolerance}% limit: sales will hold this truck at the exit bridge.
+              </span>
+            ) : short ? `${short.toLocaleString("en-GH")} short of the slip: the customer is billed for ${n.toLocaleString("en-GH")}.` : "Whole bags, up to the slip."}
             error={bagsOk ? undefined : `Whole bags, 1 to ${max.toLocaleString("en-GH")}.`}>
             <Input inputMode="numeric" autoFocus value={bags} onChange={(e) => setBags(e.target.value.replace(/[^0-9]/g, ""))} className="text-right tabular sm:max-w-[220px]" aria-label="Bags put on the truck" />
           </Field>
