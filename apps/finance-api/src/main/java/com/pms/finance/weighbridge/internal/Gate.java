@@ -392,7 +392,7 @@ public class Gate {
             List<UUID> ids=tickets.stream().filter(t -> slip.id().equals(t.slipId()) && "DISPATCHED".equals(t.outcome())).map(VisitTicket::id).toList();
             List<String> waybills=ids.isEmpty()?List.of():jdbc.sql("SELECT DISTINCT doc_no FROM documents.documents WHERE doc_type='WAYBILL' AND subject_id IN (:ids) ORDER BY doc_no")
                 .param("ids",ids).query(String.class).list();
-            if (slip.invoiceNo()==null && waybills.isEmpty()) return blocked("DOCUMENT_NOT_READY","The invoice is being issued. Ask the weighbridge to print this truck's waybill before exit.");
+            if (slip.invoiceNo()==null && waybills.isEmpty()) return blocked("DOCUMENT_NOT_READY","No invoice or waybill yet: ask the weighbridge to print this truck's waybill.");
             return new ExitCheck(true,null,"Dispatched: check the invoice or issued waybill",true,slip.invoiceNo(),waybills);
         }
         return new ExitCheck(true,null,slip!=null?"Slip cancelled: leaves empty":tickets.isEmpty()?"No weighing required":"Weighing completed",false,null,List.of());

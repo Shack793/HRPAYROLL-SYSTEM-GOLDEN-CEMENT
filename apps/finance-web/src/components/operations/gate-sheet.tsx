@@ -310,7 +310,7 @@ function nextFor(p: GatePass, s?: LoadingSlip): Step {
     title: p.slipStatus === "HELD" || p.ticketStatus === "SALES_HOLD" ? "Sales manager to resolve" : "Weighbridge to resolve", sub: s?.holdReason ?? ex.why,
   };
   if (p.exitCode && STOPPED[p.exitCode]) return { tone: "bad", icon: ShieldAlert, eyebrow: "Stopped", title: STOPPED[p.exitCode], sub: ex.why };
-  if (p.exitCode === "DOCUMENT_NOT_READY") return { tone: "info", icon: FileText, eyebrow: "Next", title: "Waiting for the invoice", sub: ex.why };
+  if (p.exitCode === "DOCUMENT_NOT_READY") return { tone: "info", icon: FileText, eyebrow: "Next", title: "Waybill to print", sub: ex.why };
   if (p.purpose === "CEMENT_DISPATCH") {
     const st = p.slipStatus ?? s?.status;
     if (!p.tareKg && (!st || st === "ISSUED")) return { tone: "info", icon: Scale, eyebrow: "Next stop", title: BRIDGE[bridgeFor("DISPATCH", "tare")], sub: "Weigh empty" };
