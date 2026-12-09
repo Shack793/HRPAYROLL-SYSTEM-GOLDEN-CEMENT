@@ -374,7 +374,7 @@ public class Gate {
             if (settings.flag(SettingKey.SALES_WEIGHBRIDGE_DISPATCH) && tickets.stream().noneMatch(t -> slip.id().equals(t.slipId()) && "DISPATCHED".equals(t.outcome())))
                 return blocked("WEIGHING_REQUIRED","Waiting for this visit's dispatched weighbridge ticket.");
             List<UUID> ids=tickets.stream().filter(t -> slip.id().equals(t.slipId()) && "DISPATCHED".equals(t.outcome())).map(VisitTicket::id).toList();
-            List<String> waybills=ids.isEmpty()?List.of():jdbc.sql("SELECT doc_no FROM documents.documents WHERE doc_type='WAYBILL' AND subject_id IN (:ids)")
+            List<String> waybills=ids.isEmpty()?List.of():jdbc.sql("SELECT DISTINCT doc_no FROM documents.documents WHERE doc_type='WAYBILL' AND subject_id IN (:ids) ORDER BY doc_no")
                 .param("ids",ids).query(String.class).list();
             if (slip.invoiceNo()==null && waybills.isEmpty()) return blocked("DOCUMENT_NOT_READY","The invoice is being issued. Ask the weighbridge to print this truck's waybill before exit.");
             return new ExitCheck(true,null,"Dispatched: check the invoice or issued waybill",true,slip.invoiceNo(),waybills);
