@@ -297,7 +297,8 @@ function Banners({ detail, portal, retailer = false, onPay, onRecheck, onReceive
   if (o.status === "RETURNED") {
     out.push(box("violet", <Undo2 />, portal ? "Please change this order" : "Returned to the distributor", o.decisionNote ?? "", can.edit ? <Button size="sm" variant="primary" asChild><Link href={portal ? `/portal/order?edit=${o.id}` : `/sales/orders/new?edit=${o.id}`}><Pencil />Change and send again</Link></Button> : null));
   }
-  if (o.status === "SUBMITTED" && portal) {
+  // A distributor paying up front already sees "Waiting for sales manager approval" above: no second card.
+  if (o.status === "SUBMITTED" && portal && (retailer || o.paymentMethod === "CREDIT")) {
     out.push(box("accent", <Send />, "With our sales manager", retailer
       ? `${o.reviewedName ? `${o.reviewedName} approved it. ` : ""}Golden Cement confirms it next.`
       : "We'll email you once it's approved."));
