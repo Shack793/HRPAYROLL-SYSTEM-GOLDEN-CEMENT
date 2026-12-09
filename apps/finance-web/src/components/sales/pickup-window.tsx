@@ -8,6 +8,9 @@ import type { OrderView, SlipView } from "@/lib/sales";
 
 const HOUR = 3_600_000;
 
+/** "Tema Depot Distributors'" and "Ho Traders'", but "Kofi Mensah's". */
+export const whose = (name: string) => name.endsWith("s") ? `${name}'` : `${name}'s`;
+
 /** "1 day 6 h", "5 h 20 min", "12 min": what is left of the window. */
 export function timeLeft(ms: number): string {
   const min = Math.max(1, Math.ceil(ms / 60_000));
@@ -44,7 +47,9 @@ export function PickupWindow({ order: o, slips, portal, retailer }: {
 
   const due = Date.parse(o.pickupDeadline);
   const start = o.fullyPaidAt ? Date.parse(o.fullyPaidAt) : due - 48 * HOUR;
-  const wallet = portal && !retailer ? "your wallet" : portal ? "your distributor's wallet" : "the distributor's wallet";
+  // The distributor is told what to do; staff (the sales manager, officers) are told what the distributor has to do.
+  const staff = !portal;
+  const wallet = portal && !retailer ? "your wallet" : portal ? "your distributor's wallet" : `${whose(o.customerName)} wallet`;
   const walletLink = portal && !retailer ? <> <Link href="/portal/wallet" className="font-semibold text-accent-ink underline underline-offset-2 hover:no-underline">Open wallet</Link></> : null;
   const trucks = slips.filter((s) => s.status !== "CANCELLED");
   const gone = trucks.filter((s) => s.status === "DISPATCHED").length;
@@ -54,9 +59,11 @@ export function PickupWindow({ order: o, slips, portal, retailer }: {
   const view = {
     open: {
       icon: <Timer />, tone: urgent ? "warn" : "accent",
-      title: `Collect by ${dateTime(o.pickupDeadline)}`,
+      title: staff ? `To be collected by ${dateTime(o.pickupDeadline)}` : `Collect by ${dateTime(o.pickupDeadline)}`,
       chip: `${timeLeft(due - now)} left`,
-      body: <>Anything not collected by then is cancelled, and its money goes back to {wallet}.{walletLink}</>,
+      body: staff
+        ? <>{o.customerName} has until then. Anything not collected is cancelled, and its money goes back to their wallet.</>
+        : <>Anything not collected by then is cancelled, and its money goes back to {wallet}.{walletLink}</>,
     },
     due: {
       icon: <Hourglass />, tone: "warn",
@@ -68,7 +75,9 @@ export function PickupWindow({ order: o, slips, portal, retailer }: {
       icon: <Ban />, tone: "bad",
       title: "Order cancelled: not collected in time",
       chip: dateTime(o.pickupExpiredAt),
-      body: <>Nothing was collected by {dateTime(o.pickupDeadline)}, so the order was cancelled. Its money is back in {wallet} for another order.{walletLink}</>,
+      body: staff
+        ? <>{o.customerName} collected nothing by {dateTime(o.pickupDeadline)}, so the order was cancelled. Its money is back in their wallet.</>
+        : <>Nothing was collected by {dateTime(o.pickupDeadline)}, so the order was cancelled. Its money is back in {wallet} for another order.{walletLink}</>,
     },
     part: {
       icon: <Truck />, tone: "neutral",

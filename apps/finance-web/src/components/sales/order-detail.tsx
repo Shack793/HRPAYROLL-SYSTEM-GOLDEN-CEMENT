@@ -21,7 +21,7 @@ import {
 import { ChangeRows, ChangesSinceApproval, Checks, OrderBadge, Progress, SlipBadge } from "./bits";
 import { kg, leftUnweighed, WeighbridgeSection, weighedFull } from "./weights";
 import { OrderJourney, SaveOrder } from "@/components/portal/widgets";
-import { PickupWindow } from "./pickup-window";
+import { PickupWindow, whose } from "./pickup-window";
 import { ClaimMedia, uploadEvidence } from "@/components/portal/claim-media";
 import { FileDrop } from "@/components/file-drop";
 import { PROOF_RULES } from "@/lib/files";
@@ -314,7 +314,7 @@ function Banners({ detail, portal, retailer = false, onPay, onRecheck, onReceive
   }
   if (unassigned && !portal && ["CONFIRMED", "LOADING"].includes(o.status)) {
     // Distributors run their own trucks: staff only see whether they have named them.
-    out.push(box("accent", <Truck />, `Waiting for ${o.customerName}'s ${unassigned === 1 ? "truck" : `${unassigned} trucks`}`,
+    out.push(box("accent", <Truck />, `Waiting for ${whose(o.customerName)} ${unassigned === 1 ? "truck" : `${unassigned} trucks`}`,
       `They add ${unassigned === 1 ? "a truck and driver" : "trucks and drivers"} on the portal.`));
   }
   if (o.status === "CONFIRMED" && !portal && !unassigned && detail.weighbridgeDispatch) {

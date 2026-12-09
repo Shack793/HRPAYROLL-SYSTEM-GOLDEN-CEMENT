@@ -649,7 +649,7 @@ public class OrderService {
                 .param("at", paid).param("due", paid.plusHours(48)).param("id", o.id()).update();
         if (changed > 0) {
             event(o.id(), "PICKUP_DEADLINE_SET", o.status(), o.status(),
-                    "Collect within 48 hours of full payment. Uncollected quantities expire; unused money goes back to your wallet.",
+                    "To be collected within 48 hours of full payment. Anything not collected is cancelled, and its money goes back to the distributor's wallet.",
                     Map.of("deadline", paid.plusHours(48).toString()));
             notices.pickupDeadline(get(o.id()));
         }
