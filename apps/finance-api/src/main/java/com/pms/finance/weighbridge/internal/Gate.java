@@ -329,6 +329,7 @@ public class Gate {
                 """).param("at", now).param("by", u.id()).param("name", u.label()).param("ref", ref).param("id", id).update();
         if (slip != null && "DISPATCHED".equals(slip.status())) {
             fleet.deliveryLeft(slip.slipNo(), p.vehicleReg(), now);
+            loading.left(slip.slipNo(), now);
         }
         PassView after = get(id);
         audit.record("gate.vehicle_out", "gate_pass", id, Map.of("status", "ON_SITE"), Map.of("status", "LEFT", "document", String.valueOf(ref)));

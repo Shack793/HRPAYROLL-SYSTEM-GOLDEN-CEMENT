@@ -217,7 +217,7 @@ class SalesNotices {
                 + link("/verify/" + s.get("token")), "loading-slip", slipId, "slip:" + slipId + ":" + phone + ":" + s.get("token")));
     }
 
-    /** One truck left the plant, weighed and billed: the distributor hears it by text as it happens. */
+    /** One truck left the plant through the gate, weighed and billed: the distributor hears it by text as it happens. */
     void truckLeft(OrderView o, Sales.SlipView s) {
         String net = s.netKg() == null ? "" : " (" + new DecimalFormat("#,##0.00").format(s.netKg().divide(new BigDecimal("1000"), 2, java.math.RoundingMode.HALF_UP)) + " t net)";
         sms(o, "Golden Cement: truck " + (s.vehicleReg() != null ? s.vehicleReg() : s.slipNo()) + " left the plant with "

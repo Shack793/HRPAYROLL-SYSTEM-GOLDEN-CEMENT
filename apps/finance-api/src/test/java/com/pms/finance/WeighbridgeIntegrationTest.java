@@ -536,6 +536,38 @@ class WeighbridgeIntegrationTest {
     }
 
     @Test
+    void theDistributorHearsATruckLeftWhenTheGateLetsItOutNotWhenItIsWeighedOut() {
+        CustomerView c = distributor();
+        jdbc.sql("UPDATE customers.customers SET phone = '+233244000999', email = :e WHERE id = :id")
+                .param("e", "orders-" + c.id() + "@example.com").param("id", c.id()).update();
+        String reg = reg("GD");
+        Sales.OrderView o = confirmedOrder(c, reg);
+        Sales.SlipView slip = loading.forOrder(o.id()).get(0);
+        as(MANAGER, () -> orders.sendForLoading(o.id(), null));
+        Gate.PassView pass = as(GATE, () -> gate.admitCement(slip.token()));
+        bridge("ENTRY", scaleNo(), reg, "DISPATCH", null, "15000", "Entry");
+        as(PACKING, () -> bay.confirm(slip.id(), null));
+        TicketView out = bridge("EXIT", scaleNo(), reg, "DISPATCH", "45000", null, "Exit");
+        assertThat(out.outcome()).isEqualTo("DISPATCHED");
+
+        // Weighed out and billed, but still inside: nobody is told it has left.
+        assertThat(loading.get(slip.id()).leftAt()).isNull();
+        assertThat(sent(o, "sms:truck-left:" + slip.slipNo())).isZero();
+        assertThat(sent(o, "dispatched:")).isZero();
+
+        as(OPERATOR, () -> waybills.pdf(out.id()));
+        as(GATE, () -> gate.exit(pass.id(), "WB-" + out.ticketNo()));
+        assertThat(loading.get(slip.id()).leftAt()).isNotNull();
+        assertThat(sent(o, "sms:truck-left:" + slip.slipNo())).isEqualTo(1);
+        assertThat(sent(o, "dispatched:")).as("the order's last truck is out").isEqualTo(1);
+    }
+
+    private long sent(Sales.OrderView o, String step) {
+        return jdbc.sql("SELECT count(*) FROM notifications.outbox WHERE dedupe_key LIKE :k")
+                .param("k", "order:" + o.id() + ":" + step + "%").query(Long.class).single();
+    }
+
+    @Test
     void aWrongManualReceiptIsVoidedOrCorrectedAndTheStoreFollows() {
         Material m = material();
         String reg = reg("GL");

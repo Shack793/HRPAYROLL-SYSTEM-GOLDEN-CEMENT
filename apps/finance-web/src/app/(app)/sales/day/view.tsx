@@ -109,7 +109,7 @@ export default function MyDay() {
                   <li key={s.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
                     <span className="w-28 font-mono text-[13.5px] font-semibold text-ink">{s.vehicleReg ?? "—"}</span>
                     <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-medium text-fg">{s.customerName}</span><span className="text-[12px] text-muted">{qty(s.quantity, s.uom)}{s.loadingPoint ? ` · point ${s.loadingPoint}` : ""} · {s.orderNo}</span></span>
-                    <SlipBadge status={s.status} />
+                    <SlipBadge status={s.status} left={s.leftAt} />
                   </li>
                 ))}
               </ul>

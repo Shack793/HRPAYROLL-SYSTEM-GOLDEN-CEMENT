@@ -46,7 +46,7 @@ public class LoadingService {
             SELECT l.id, l.slip_no, l.token, l.order_id, o.order_no, l.truck_seq, l.sku, l.quantity, l.uom, l.tonnes, l.status,
                    l.truck_id, l.vehicle_reg, l.driver_name, l.driver_phone, l.loading_point, l.tare_kg, l.gross_kg, l.net_kg,
                    l.bags_loaded, l.weighbridge_ticket, l.hold_reason, l.weighed_in_at, l.loaded_at, l.dispatched_at,
-                   l.received_at, l.invoice_id, l.invoice_no, o.scheduled_date, c.name AS customer_name, l.pickup_at
+                   l.received_at, l.invoice_id, l.invoice_no, o.scheduled_date, c.name AS customer_name, l.pickup_at, l.left_at
             FROM sales.loading_slips l
             JOIN sales.orders o ON o.id = l.order_id
             JOIN customers.customers c ON c.id = o.customer_id
@@ -408,17 +408,37 @@ public class LoadingService {
                     invoice_id = coalesce(:inv, invoice_id), invoice_no = coalesce(:no, invoice_no) WHERE id = :id
                 """).param("at", at).param("inv", r.invoiceId()).param("no", r.invoiceNo()).param("id", s.id()).update();
         orders.slipChanged(s.id());
-        notices.truckLeft(o, get(s.id()));
         OrderView now = orders.get(o.id());
         long open = jdbc.sql("SELECT count(*) FROM sales.loading_slips WHERE order_id = :o AND status NOT IN ('DISPATCHED','CANCELLED')")
                 .param("o", o.id()).query(Long.class).single();
         if (open == 0 && Set.of("CONFIRMED", "LOADING").contains(now.status())) {
-            OrderView d = orders.move(now, "DISPATCHED", "DISPATCHED", "All trucks have left the plant", Map.of());
-            notices.dispatched(d);
+            orders.move(now, "DISPATCHED", "DISPATCHED", "All trucks weighed out and billed", Map.of());
         } else {
-            orders.event(o.id(), "TRUCK_DISPATCHED", now.status(), now.status(), s.slipNo() + " left the plant", Map.of("slip", s.slipNo()));
+            orders.event(o.id(), "TRUCK_DISPATCHED", now.status(), now.status(), s.slipNo() + " weighed out and billed", Map.of("slip", s.slipNo()));
         }
         return new WeighOutResult(get(s.id()), false, null, r.invoiceNo(), r.warnings() == null ? List.of() : r.warnings());
+    }
+
+    /**
+     * The gate let a dispatched truck out: it has left the plant, and the distributor hears it by text. Once the last truck of
+     * the order is out, they hear the order is on its way. Said once; a truck not yet dispatched hasn't left on its slip.
+     */
+    public void left(String ref, OffsetDateTime at) {
+        SlipView s = lockSlip(ref);
+        if (!"DISPATCHED".equals(s.status()) || s.leftAt() != null) {
+            return;
+        }
+        jdbc.sql("UPDATE sales.loading_slips SET left_at = :at WHERE id = :id").param("at", at).param("id", s.id()).update();
+        OrderView o = orders.get(s.orderId());
+        orders.event(o.id(), "TRUCK_LEFT", o.status(), o.status(), s.slipNo() + " left the plant", Map.of("slip", s.slipNo()));
+        notices.truckLeft(o, get(s.id()));
+        long inside = jdbc.sql("""
+                SELECT count(*) FROM sales.loading_slips WHERE order_id = :o AND status <> 'CANCELLED' AND (status <> 'DISPATCHED' OR left_at IS NULL)
+                """).param("o", o.id()).query(Long.class).single();
+        if (inside == 0 && "DISPATCHED".equals(o.status())) {
+            notices.dispatched(o);
+        }
+        orders.slipChanged(s.id());
     }
 
     /** Links each truck to the invoice that billed it. */

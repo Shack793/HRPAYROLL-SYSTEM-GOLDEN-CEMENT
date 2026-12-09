@@ -7313,6 +7313,8 @@ export interface components {
             customerName?: string;
             /** Format: date-time */
             pickupAt?: string;
+            /** Format: date-time */
+            leftAt?: string;
         };
         WeighOutResult: {
             slip?: components["schemas"]["SlipView"];

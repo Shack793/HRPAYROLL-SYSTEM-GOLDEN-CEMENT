@@ -397,7 +397,7 @@ function SlipCard({ s, base, canRelease }: { s: SlipView; base: string; canRelea
       <div className="flex items-start justify-between gap-2">
         <div><p className="font-mono text-[12.5px] text-faint">{s.slipNo} · truck {s.truckSeq}</p>
           <p className="font-mono text-[16px] font-semibold tracking-wide text-ink">{s.vehicleReg ?? <span className="font-sans text-[13px] font-normal text-muted">No truck yet</span>}</p></div>
-        <SlipBadge status={s.status} />
+        <SlipBadge status={s.status} left={s.leftAt} />
       </div>
       <p className="text-[12.5px] text-muted">{qty(s.quantity, s.uom)}{s.loadingPoint ? ` · loading point ${s.loadingPoint}` : s.uom === "TONNE" ? " · bulk spouts" : ""}{s.driverName ? ` · ${s.driverName}` : ""}</p>
       {weighedFull(s) ? <p className="text-[12px] text-muted">Cement <span className="font-semibold text-fg tabular">{kg(s.netKg)}</span> on the weighbridge{s.weighbridgeTicket ? ` · ticket ${s.weighbridgeTicket}` : ""}{s.invoiceNo ? ` · ${s.invoiceNo}` : ""}</p>

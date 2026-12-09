@@ -73,6 +73,9 @@ public interface LoadingApi {
     /** The truck was weighed loaded: within tolerance it is dispatched and billed, otherwise held for the sales manager. */
     WeighOut weighedOut(String ref, BigDecimal grossKg, BigDecimal tareKg, String ticketNo, OffsetDateTime at);
 
+    /** The gate let the dispatched truck on this slip out: it has left the plant. Nothing happens to a slip not dispatched. */
+    void left(String ref, OffsetDateTime at);
+
     /** A company truck booked to deliver a confirmed delivery order: named on the order's next slip without a truck. */
     Slip assignCompanyTruck(UUID orderId, String vehicleReg, String driverName, String driverPhone);
 

@@ -174,6 +174,11 @@ class LoadingApiAdapter implements LoadingApi {
     }
 
     @Override
+    public void left(String ref, OffsetDateTime at) {
+        loading.left(ref, at);
+    }
+
+    @Override
     public Slip assignCompanyTruck(UUID orderId, String vehicleReg, String driverName, String driverPhone) {
         Sales.OrderView o = orders.lock(orderId);
         if (!"DELIVERY".equals(o.collection())) {

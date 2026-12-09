@@ -18365,6 +18365,10 @@
           "pickupAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "leftAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },

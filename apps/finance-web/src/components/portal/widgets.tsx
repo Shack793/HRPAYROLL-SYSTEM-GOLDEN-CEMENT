@@ -55,14 +55,14 @@ export function TruckBoard({ compact = false }: { compact?: boolean }) {
       const gone = s.status === 'DISPATCHED';
       return <article className="portal-truck" key={s.id}>
         <Link href={`/portal/orders/${s.orderId}#slip-${s.id}`} className="portal-truck-link" aria-label={`${s.vehicleReg || 'Truck'} on ${s.orderNo}`} />
-        <div className="flex flex-wrap justify-between items-center gap-2"><strong className="text-sm text-ink">{s.vehicleReg || 'Truck not assigned'}</strong><SlipBadge status={s.status} /></div>
+        <div className="flex flex-wrap justify-between items-center gap-2"><strong className="text-sm text-ink">{s.vehicleReg || 'Truck not assigned'}</strong><SlipBadge status={s.status} left={s.leftAt} /></div>
         <div className={`portal-truck-scene ${['WEIGHED_IN','LOADED','DISPATCHED'].includes(s.status) ? 'is-moving' : ''}`}><TruckArt bulk={s.uom === 'TONNE'} /></div>
         <div className="portal-truck-stage" aria-hidden="true">{[0,1,2,3].map(i => <span key={i} className={i <= stage ? 'is-done' : ''} />)}</div>
         <dl className="portal-facts"><div><dt>Driver</dt><dd>{s.driverName || 'Awaiting assignment'}</dd></div><div><dt>Load</dt><dd>{qty(gone && s.bagsLoaded && s.uom === 'BAG' ? s.bagsLoaded : s.quantity,s.uom)}</dd></div>{gone ? <><div><dt>Cement weighed</dt><dd className="tabular">{weighedFull(s) ? <><strong className="text-ink">{kg(s.netKg)}</strong> <span className="text-faint">({tonnesOfKg(s.netKg)})</span></> : <span className="text-warn">Not weighed</span>}</dd></div><div><dt>Invoice</dt><dd className="font-mono">{s.invoiceNo ?? 'Being issued'}</dd></div></>
           : s.tareKg != null ? <><div><dt>Empty weight</dt><dd className="tabular">{kg(s.tareKg)}</dd></div><div><dt>Full weight</dt><dd className="tabular">{s.grossKg != null ? kg(s.grossKg) : 'Loading now'}</dd></div></> : <><div><dt>Loading point</dt><dd>{s.loadingPoint || 'Not assigned'}</dd></div><div><dt>Scheduled</dt><dd>{shortDay(s.scheduledDate)}</dd></div></>}</dl>
         {s.holdReason ? <p className="rounded-lg bg-warn-soft p-3 text-xs text-warn">{s.holdReason}</p> : null}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3"><Link className="portal-truck-above text-xs font-medium text-accent-ink" href={`/portal/orders/${s.orderId}#slip-${s.id}`}>{s.orderNo} →</Link><a className="portal-truck-above text-xs text-muted hover:text-ink" href={`/api/bff/api/v1/portal/slips/${s.id}/pdf`} target="_blank" rel="noopener"><FileText className="inline size-3 mr-1" />Loading slip</a></div>
-        <p className="text-[10px] text-faint">{s.dispatchedAt ? `Left the plant ${dateTime(s.dispatchedAt)}${s.weighbridgeTicket ? ` · ticket ${s.weighbridgeTicket}` : ''}` : s.weighedInAt ? `Loading since ${dateTime(s.weighedInAt)}` : 'Awaiting weigh-in'}</p>
+        <p className="text-[10px] text-faint">{s.leftAt ? `Left the plant ${dateTime(s.leftAt)}${s.weighbridgeTicket ? ` · ticket ${s.weighbridgeTicket}` : ''}` : s.dispatchedAt ? `Weighed out ${dateTime(s.dispatchedAt)}${s.weighbridgeTicket ? ` · ticket ${s.weighbridgeTicket}` : ''}` : s.weighedInAt ? `Loading since ${dateTime(s.weighedInAt)}` : 'Awaiting weigh-in'}</p>
       </article>;
     })}</div>}
   </section>;
@@ -73,7 +73,7 @@ const EVENT_ICON: Record<string, LucideIcon> = {
   REJECTED: Ban, REVIEW_DECLINED: Ban, CANCELLED: Ban, CREDIT_HOLD: Hourglass, CONFIRMED: FileCheck2, TRUCKS_ASSIGNED: Truck, RESCHEDULED: CalendarClock,
   PAYMENT_NOTICE: HandCoins, PAYMENT_CONFIRMED: BadgeCheck, PAYMENT_NOT_FOUND: CircleAlert, WALLET_PAYMENT: Wallet, PICKUP_DEADLINE_SET: Timer,
   SENT_FOR_LOADING: Factory, LOADING: Factory, LOADING_STARTED: Scale, WEIGHED_IN: Scale, LOADED: PackageCheck, MARKED_LOADED: PackageCheck,
-  TRUCK_HELD: CircleAlert, TRUCK_RELEASED: Check, TRUCK_REWEIGH: RefreshCw, TRUCK_DISPATCHED: Truck, DISPATCHED: Truck, DELIVERED: PackageCheck,
+  TRUCK_HELD: CircleAlert, TRUCK_RELEASED: Check, TRUCK_REWEIGH: RefreshCw, TRUCK_DISPATCHED: Scale, TRUCK_LEFT: Truck, DISPATCHED: Scale, DELIVERED: PackageCheck,
   CLOSED: BadgeCheck, INVOICED: FileText, CLAIM_RAISED: CircleAlert, CLAIM_ACCEPTED: Check, CLAIM_REJECTED: Ban, SENT_FOR_REVIEW: Send,
 };
 const BAD_EVENTS = new Set(["REJECTED", "REVIEW_DECLINED", "CANCELLED", "PAYMENT_NOT_FOUND", "TRUCK_HELD", "CLAIM_REJECTED"]);
