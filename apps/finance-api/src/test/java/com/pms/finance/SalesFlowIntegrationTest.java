@@ -64,6 +64,7 @@ class SalesFlowIntegrationTest {
     @Autowired com.pms.finance.sales.internal.DistributorService distributors;
     @Autowired LoadingService loading;
     @Autowired CreditControlApi credit;
+    @Autowired com.pms.finance.billing.BillingApi billing;
     @Autowired ReceivablesApi receivables;
     @Autowired com.pms.finance.platform.settings.SettingsService settings;
     @MockitoBean StaffApi staff;
@@ -152,6 +153,28 @@ class SalesFlowIntegrationTest {
         var replacement=as(portal,()->orders.create(order(c,600,true)));
         as(MANAGER,()->orders.approve(replacement.id(),null));
         assertThat(orders.get(replacement.id()).status()).isEqualTo("CONFIRMED");
+    }
+
+    @Test
+    void aDeliveryThatNamesNoOrderLeavesTheWalletMoneyHeldForAnOrderAlone() throws InterruptedException {
+        CustomerView c=distributor("PREPAID"); CurrentUser portal=portalUser(c);
+        var o=as(portal,()->orders.create(order(c,600,true)));
+        as(MANAGER,()->orders.approve(o.id(),null));
+        verifyPaid(tellPaid(portal,o,"54000","WALLET-"+Ids.newToken()),"54000");
+        assertThat(orders.get(o.id()).status()).isEqualTo("CONFIRMED");
+        assertThat(credit.reserved(c.id())).isEqualByComparingTo("54000");
+        // Something else is billed to the distributor with no order named: it doesn't take the order's money.
+        String ref="DN-NO-ORDER-"+Ids.newToken();
+        as(OFFICER,()->billing.ingest(new com.pms.finance.billing.BillableEvent(new com.pms.finance.billing.BillableEvent.Source("inventory","DELIVERY_NOTE",ref),
+                java.time.OffsetDateTime.now(),c.id().toString(),null,List.of(new com.pms.finance.billing.BillableEvent.DeliveryLine("CEM-SALES-50",BigDecimal.valueOf(100),"BAG",null,null)),null,Map.of())));
+        long until=System.currentTimeMillis()+15_000;
+        while(jdbc.sql("SELECT count(*) FROM event_publication WHERE listener_id LIKE '%onDeliveries%' AND serialized_event LIKE :r AND completion_date IS NOT NULL")
+                .param("r","%"+ref+"%").query(Long.class).single()==0){
+            assertThat(System.currentTimeMillis()).as("the delivery reached credit control").isLessThan(until);
+            Thread.sleep(100);
+        }
+        assertThat(credit.reserved(c.id())).isEqualByComparingTo("54000");
+        assertThat(loading.gate(loading.forOrder(o.id()).getFirst().slipNo()).payment().cleared()).isTrue();
     }
 
     @Test
