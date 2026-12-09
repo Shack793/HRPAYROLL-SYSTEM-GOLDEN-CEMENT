@@ -5,25 +5,28 @@
 <title>Cash allocation close-out</title>
 <style th:replace="~{documents/_parts :: styles}"></style>
 <style>
-  .tiles { width: 100%; border-collapse: separate; border-spacing: 6pt 0; margin: 0 -6pt 12pt -6pt; }
+  .tiles { width: 100%; border-collapse: separate; border-spacing: 7pt 0; margin: 0 -7pt 14pt -7pt; }
   .tiles td { width: 25%; vertical-align: top; }
-  .tile { border: 1px solid #dfe3e8; border-radius: 6pt; padding: 7pt 9pt; }
-  .tile .v { font-family: "Geist Mono", monospace; font-size: 12pt; font-weight: 600; color: #1f1810; }
-  .tile .s { font-size: 7.5pt; color: #8792a2; }
-  .undone td { color: #8792a2; text-decoration: line-through; }
-  .sub { font-size: 7.5pt; color: #8792a2; }
-  .sign { margin-top: 22pt; width: 100%; border-collapse: collapse; }
-  .sign td { width: 50%; padding-right: 18pt; vertical-align: bottom; }
-  .sign .line { border-bottom: 1px solid #586374; height: 22pt; }
+  .tile { border: 0.6pt solid #e5d6b6; border-radius: 7pt; padding: 8pt 10pt; background-color: rgba(168, 118, 31, 0.045); }
+  .tile .v { font-family: "Geist Mono", monospace; font-size: 12pt; font-weight: 600; color: #1d1710; }
+  .tile .s { font-size: 7.2pt; color: #9a8f7d; margin-top: 1pt; }
+  .tile.ink { background-color: #1d1710; border-color: #1d1710; }
+  .tile.ink .label { color: #e9d3a3; }
+  .tile.ink .v { color: #ffffff; }
+  .tile.ink .s { color: #c9bda8; }
+  .undone td { color: #9a8f7d; text-decoration: line-through; }
+  .sub { font-size: 7.4pt; color: #9a8f7d; }
 </style>
 </head>
 <body>
-<div th:replace="~{documents/_parts :: footer}"></div>
-<div th:replace="~{documents/_parts :: header(${title}, ${dateLabel})}"></div>
+<div th:replace="~{documents/_parts :: page}"></div>
+<th:block th:with="numberLabel='Day'">
+  <div th:replace="~{documents/_parts :: header(${title}, ${dateLabel})}"></div>
+</th:block>
 
 <table class="tiles">
   <tr>
-    <td><div class="tile"><div class="label">Credit applied</div>
+    <td><div class="tile ink"><div class="label">Credit applied</div>
       <div class="v" th:text="${#numbers.formatDecimal(appliedAmount, 1, 'COMMA', 2, 'POINT')}">0.00</div>
       <div class="s" th:text="${appliedCount} + (${appliedCount} == 1 ? ' application' : ' applications') + (${autoCount} > 0 ? ', ' + ${autoCount} + ' overnight' : '')">n</div></div></td>
     <td><div class="tile"><div class="label">Invoices settled</div>
@@ -38,8 +41,8 @@
   </tr>
 </table>
 
-<div class="label">By person</div>
-<table class="lines" style="margin-bottom: 12pt;">
+<div class="section" style="margin-top: 0;">By person</div>
+<table class="lines">
   <thead><tr><th>Applied by</th><th class="num">Applications</th><th class="num">Amount (GHS)</th></tr></thead>
   <tbody>
     <tr th:each="p : ${byPerson}">
@@ -51,13 +54,13 @@
   </tbody>
 </table>
 
-<div class="label">Every application</div>
+<div class="section">Every application</div>
 <table class="lines">
   <thead><tr><th>Advice</th><th>Distributor</th><th>Invoices</th><th>By</th><th class="num">Amount (GHS)</th></tr></thead>
   <tbody>
     <th:block th:each="b : ${batches}">
       <tr th:classappend="${b.undone_at != null} ? 'undone'">
-        <td class="mono" th:text="${b.batch_no}">RA</td>
+        <td class="mono nowrap" th:text="${b.batch_no}">RA</td>
         <td><span th:text="${b.customer_name}">name</span> <span class="sub mono" th:text="${b.customer_code}">code</span></td>
         <td class="mono sub"><span th:each="l, st : ${b.lines}" th:text="${l.invoice_no} + (${st.last} ? '' : ', ')">INV</span></td>
         <td th:text="${b.auto} ? 'Overnight' : ${b.created_name}">by</td>
@@ -69,12 +72,12 @@
   </tbody>
 </table>
 
-<table class="sign">
+<table class="signatures">
   <tr>
-    <td><div class="line"></div><div class="sub">Cashier</div></td>
-    <td><div class="line"></div><div class="sub">Checked by (finance supervisor)</div></td>
+    <td><div class="line"></div><div class="who">Cashier</div></td>
+    <td><div class="line"></div><div class="who">Checked by (finance supervisor)</div></td>
   </tr>
 </table>
-<div class="sub" style="margin-top: 8pt;" th:text="'Printed ' + ${printedAt}">printed</div>
+<div class="sub" style="margin-top: 10pt;" th:text="'Printed ' + ${printedAt}">printed</div>
 </body>
 </html>

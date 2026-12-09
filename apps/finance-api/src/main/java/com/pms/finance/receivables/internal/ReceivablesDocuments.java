@@ -20,7 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /** Receipt and credit-note PDFs, rendered after the posting commits; statements rendered on demand. */
 @Component
-public class ReceivablesDocuments implements DocumentsApi.StatusSource, com.pms.finance.receivables.StatementsApi {
+public class ReceivablesDocuments implements DocumentsApi.StatusSource, DocumentsApi.Reprinter, com.pms.finance.receivables.StatementsApi {
 
     private final JdbcClient jdbc;
     private final ReceiptService receipts;
@@ -71,6 +71,12 @@ public class ReceivablesDocuments implements DocumentsApi.StatusSource, com.pms.
 
     @Transactional
     public DocumentsApi.StoredDocument renderReceipt(UUID receiptId) {
+        return renderReceipt(receiptId, false);
+    }
+
+    /** The receipt PDF; {@code fresh} prints it again as a new version (a new design) and points the receipt at it. */
+    @Transactional
+    public DocumentsApi.StoredDocument renderReceipt(UUID receiptId, boolean fresh) {
         Receipt r = receipts.receipt(receiptId);
         CustomerView c = customers.get(r.customerId());
         Map<String, Object> model = new HashMap<>();
@@ -90,14 +96,19 @@ public class ReceivablesDocuments implements DocumentsApi.StatusSource, com.pms.
         DocumentsApi.StoredDocument doc = documents.render(new DocumentsApi.RenderRequest("RECEIPT", receiptId, r.receiptNo(),
                 "receipt", model, r.verifyToken(), c.id(),
                 new DocumentsApi.Verification("RECEIPT", r.receiptNo(), date, c.name(), r.settledAmount(), properties.baseCurrency()),
-                false));
-        jdbc.sql("UPDATE receivables.receipts SET document_id = :d WHERE id = :id AND document_id IS NULL")
+                fresh));
+        jdbc.sql("UPDATE receivables.receipts SET document_id = :d WHERE id = :id" + (fresh ? "" : " AND document_id IS NULL"))
                 .param("d", doc.id()).param("id", receiptId).update();
         return doc;
     }
 
     @Transactional
     public DocumentsApi.StoredDocument renderCreditNote(UUID creditNoteId) {
+        return renderCreditNote(creditNoteId, false);
+    }
+
+    @Transactional
+    public DocumentsApi.StoredDocument renderCreditNote(UUID creditNoteId, boolean fresh) {
         Map<String, Object> cn = jdbc.sql("""
                 SELECT n.id, n.cn_no, n.kind, n.net_amount, n.tax_amount, n.total, n.tax_split::text AS tax_split, n.reason,
                        n.decided_at, n.decided_name, n.verify_token, n.customer_id, i.invoice_no, i.invoice_date
@@ -115,8 +126,8 @@ public class ReceivablesDocuments implements DocumentsApi.StatusSource, com.pms.
         DocumentsApi.StoredDocument doc = documents.render(new DocumentsApi.RenderRequest("CREDIT_NOTE", creditNoteId,
                 (String) cn.get("cn_no"), "credit-note", model, (String) cn.get("verify_token"), c.id(),
                 new DocumentsApi.Verification("CREDIT_NOTE", (String) cn.get("cn_no"), date, c.name(), (BigDecimal) cn.get("total"),
-                        properties.baseCurrency()), false));
-        jdbc.sql("UPDATE receivables.credit_notes SET document_id = :d WHERE id = :id AND document_id IS NULL")
+                        properties.baseCurrency()), fresh));
+        jdbc.sql("UPDATE receivables.credit_notes SET document_id = :d WHERE id = :id" + (fresh ? "" : " AND document_id IS NULL"))
                 .param("d", doc.id()).param("id", creditNoteId).update();
         return doc;
     }
@@ -139,6 +150,21 @@ public class ReceivablesDocuments implements DocumentsApi.StatusSource, com.pms.
     @Override
     public boolean supports(String docType) {
         return List.of("RECEIPT", "CREDIT_NOTE").contains(docType);
+    }
+
+    @Override
+    public boolean reprints(String docType) {
+        return supports(docType);
+    }
+
+    @Override
+    @Transactional
+    public void reprint(String docType, UUID subjectId) {
+        if ("RECEIPT".equals(docType)) {
+            renderReceipt(subjectId, true);
+        } else {
+            renderCreditNote(subjectId, true);
+        }
     }
 
     @Override

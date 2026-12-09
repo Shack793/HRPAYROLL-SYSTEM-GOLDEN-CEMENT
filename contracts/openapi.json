@@ -8265,6 +8265,38 @@
         }
       }
     },
+    "/api/v1/documents/reprint": {
+      "post": {
+        "tags": [
+          "Documents"
+        ],
+        "operationId": "reprint",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/customers": {
       "get": {
         "tags": [
@@ -21393,6 +21425,36 @@
           "collectionPercent": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "Result": {
+        "type": "object",
+        "properties": {
+          "reprinted": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "failed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "remaining": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "byType": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },

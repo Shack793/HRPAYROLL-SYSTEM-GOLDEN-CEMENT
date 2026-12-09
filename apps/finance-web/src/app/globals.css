@@ -520,9 +520,12 @@
 @media print {
   body:has(.print-ticket) > *:not(.print-ticket) { display: none !important; }
   body:has(.print-ticket) { background: #fff; }
-  .print-ticket { display: block; width: 148mm; margin: 0 auto; padding: 10mm; color: #1f1810; font: 11pt/1.45 var(--font-sans, system-ui); }
+  .print-ticket { display: block; position: relative; isolation: isolate; width: 148mm; margin: 0 auto; padding: 10mm; color: #1f1810; font: 11pt/1.45 var(--font-sans, system-ui); }
+  /* The Golden Cement eagle, faintly behind the ticket as on every company document; an image, so it prints without background graphics. */
+  .print-ticket .print-ticket-watermark { position: absolute; z-index: -1; left: 50%; top: 52%; width: 92mm; height: auto; transform: translate(-50%, -50%); pointer-events: none; }
   .print-ticket header { display: flex; align-items: center; gap: 4mm; padding-bottom: 4mm; border-bottom: 2px solid #8f611a; }
   .print-ticket header img { width: 18mm; height: 18mm; object-fit: contain; }
+  .print-ticket table, .print-ticket th, .print-ticket td { background: transparent; }
   .print-ticket header div { display: grid; }
   .print-ticket header strong { font-size: 13pt; }
   .print-ticket header span { font-size: 9pt; color: #6e5f4b; }

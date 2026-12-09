@@ -171,9 +171,10 @@ class WeighbridgeIntegrationTest {
         try (var pdf=org.apache.pdfbox.Loader.loadPDF(waybill)) {
             assertThat(pdf.getNumberOfPages()).as("customer, driver, gate and office copies").isEqualTo(4);
             String text=new org.apache.pdfbox.text.PDFTextStripper().getText(pdf);
-            assertThat(text).contains("Delivery waybill",reg,"30,000","600 bags","Receipt of goods"," GMT","G 0123 4567","GC-7781, GC-7782")
+            assertThat(text).contains("Delivery waybill",reg,"30,000","600 bags"," GMT","G 0123 4567","GC-7781, GC-7782")
                     .doesNotContainPattern("\\d{4}-\\d{2}-\\d{2}T");
-            assertThat(text.replaceAll("\\s+", "").toUpperCase()).contains("CUSTOMERCOPY·1OF4","DRIVERCOPY·2OF4","GATECOPY·3OF4","OFFICECOPY·4OF4");
+            // Labels and copy names print in spaced capitals, so they are matched without the spacing.
+            assertThat(text.replaceAll("\\s+", "").toUpperCase()).contains("RECEIPTOFGOODS","CUSTOMERCOPY·1OF4","DRIVERCOPY·2OF4","GATECOPY·3OF4","OFFICECOPY·4OF4");
         } catch(java.io.IOException ex) {throw new RuntimeException(ex);}
         assertThat(as(OPERATOR,()->waybills.pdf(out.id()))).isEqualTo(waybill);
         assertThat(waybills.state(out.id()).printed()).isTrue();
@@ -549,7 +550,10 @@ class WeighbridgeIntegrationTest {
             byte[] pass=as(GATE,()->appointmentPasses.pass(trip.id()).getBody());
             assertThat(new String(pass,0,4,java.nio.charset.StandardCharsets.US_ASCII)).isEqualTo("%PDF");
             try (var doc=org.apache.pdfbox.Loader.loadPDF(pass)) {
-                assertThat(new org.apache.pdfbox.text.PDFTextStripper().getText(doc)).contains("Raw material pickup · Scheduled"," GMT").doesNotContainPattern("\\d{4}-\\d{2}-\\d{2}T");
+                String text=new org.apache.pdfbox.text.PDFTextStripper().getText(doc);
+                assertThat(text).contains(" GMT").doesNotContainPattern("\\d{4}-\\d{2}-\\d{2}T");
+                // The purpose (a label) and the status (a pill) print in spaced capitals.
+                assertThat(text.replaceAll("\\s+", "").toUpperCase()).contains("RAWMATERIALPICKUP","SCHEDULED");
             }
             assertThat(appointmentPasses.check(outCode).get("valid")).isEqualTo(true);
             assertThat(appointmentPasses.check(inCode).get("valid")).isEqualTo(false);

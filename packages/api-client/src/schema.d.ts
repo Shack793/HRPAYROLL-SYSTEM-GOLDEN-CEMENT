@@ -2980,6 +2980,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documents/reprint": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reprint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/customers": {
         parameters: {
             query?: never;
@@ -8449,6 +8465,18 @@ export interface components {
             delayDays?: number;
             /** Format: int32 */
             collectionPercent?: number;
+        };
+        Result: {
+            /** Format: int32 */
+            reprinted?: number;
+            /** Format: int32 */
+            failed?: number;
+            /** Format: int64 */
+            remaining?: number;
+            byType?: {
+                [key: string]: number;
+            };
+            problems?: string[];
         };
         CustomerInput: {
             /** Format: uuid */
@@ -15321,6 +15349,28 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    reprint: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Result"];
                 };
             };
         };

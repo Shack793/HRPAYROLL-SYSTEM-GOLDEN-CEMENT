@@ -5,21 +5,27 @@
 <title th:text="${slip.slipNo}">Loading slip</title>
 <style th:replace="~{documents/_parts :: styles}"></style>
 <style>
-  .big { font-size: 22pt; font-weight: 600; color: #1f1810; letter-spacing: -0.4pt; }
-  .reg { font-family: "Geist Mono", monospace; font-size: 18pt; font-weight: 600; letter-spacing: 1pt; }
-  .blank { border-bottom: 1px solid #8792a2; }
-  .gate { border: 2px solid #1f1810; border-radius: 8pt; padding: 10pt 12pt; margin-bottom: 12pt; }
-  .clearance { border-radius: 6pt; padding: 6pt 10pt; margin-bottom: 10pt; font-size: 9.5pt; }
-  .clearance.ok { background: #e7f3ec; color: #14532d; border: 1px solid #9cc9ad; }
-  .clearance.wait { background: #fdf3e1; color: #7a4b05; border: 1px solid #e6c48a; }
+  .gate { border: 1.2pt solid #1d1710; border-radius: 9pt; margin-bottom: 14pt; }
+  .gate table { width: 100%; border-collapse: collapse; }
+  .gate td { vertical-align: top; padding: 12pt 14pt; width: 50%; }
+  .gate td.load { border-right: 0.6pt solid #e5d6b6; }
+  .big { font-size: 24pt; font-weight: 600; color: #1d1710; letter-spacing: -0.5pt; line-height: 1.1; margin-bottom: 3pt; }
+  .reg { font-family: "Geist Mono", monospace; font-size: 20pt; font-weight: 600; letter-spacing: 1pt; color: #1d1710; line-height: 1.15; margin-bottom: 3pt; }
+  .blank { border-bottom: 0.8pt solid #9a8f7d; }
+  .clearance { border-radius: 7pt; padding: 8pt 12pt; margin-bottom: 12pt; font-size: 9pt; }
+  .clearance.ok { background-color: #e7f3ec; color: #14532d; border: 0.6pt solid #9cc9ad; }
+  .clearance.wait { background-color: #fdf3e1; color: #7a4b05; border: 0.6pt solid #e6c48a; }
 </style>
 </head>
 <body>
-<div th:replace="~{documents/_parts :: header(${title}, ${slip.slipNo})}"></div>
+<div th:replace="~{documents/_parts :: page}"></div>
+<th:block th:with="badge=${released ? 'Cleared for loading' : 'Not yet cleared'}, badgeTone=${released ? 'good' : 'warn'}">
+  <div th:replace="~{documents/_parts :: header(${title}, ${slip.slipNo})}"></div>
+</th:block>
 
 <div class="clearance ok" th:if="${released}">
   <strong th:text="${releasedBy != null ? 'Sent for loading' : 'Cleared for loading'}">Sent for loading</strong>
-  <span th:if="${releasedBy != null}" th:text="${' by ' + releasedBy + ' on ' + releasedAt}">by the sales officer</span>
+  <span th:if="${releasedBy != null}" th:text="${' by ' + releasedBy + ' on ' + releasedAt + '.'}">by the sales officer</span>
   <span th:if="${releasedBy == null}">: paid and approved. Bring this slip to the Tsopoli gate.</span>
 </div>
 <div class="clearance wait" th:unless="${released}">
@@ -27,23 +33,22 @@
   <span th:text="${automatic ? 'The gate admits this truck once the order is paid and approved.' : 'The gate admits this truck once the sales officer sends the order for loading.'}">The gate admits this truck once the order is paid and approved.</span>
 </div>
 
-<div th:if="${pickupAt != null}" style="margin-bottom:10pt">This truck's pickup appointment: <strong th:text="${pickupAt}"></strong></div>
 <div class="gate">
-  <table style="width: 100%; border-collapse: collapse;">
+  <table>
     <tr>
-      <td style="width: 50%; vertical-align: top;">
+      <td class="load">
         <div class="label">Load</div>
         <div class="big" th:text="${quantity}">600 bags</div>
-        <div class="muted" th:text="${product}">CEM II 42.5R 50 kg</div>
+        <div class="strong" th:text="${product}">CEM II 42.5R 50 kg</div>
         <div class="muted" th:text="${#numbers.formatDecimal(slip.tonnes, 1, 'COMMA', 3, 'POINT')} + ' t on the slip'">30 t</div>
       </td>
-      <td style="vertical-align: top;">
+      <td>
         <div class="label">Truck</div>
         <div class="reg" th:if="${slip.vehicleReg != null}" th:text="${slip.vehicleReg}">GR 4521-22</div>
-        <div class="blank" th:if="${slip.vehicleReg == null}" style="width: 150pt; height: 22pt;"></div>
+        <div class="blank" th:if="${slip.vehicleReg == null}" style="width: 160pt; height: 26pt; margin-bottom: 6pt;"></div>
         <div class="muted" th:if="${slip.driverName != null}"
              th:text="${'Driver ' + slip.driverName + (slip.driverPhone != null ? ' · ' + slip.driverPhone : '')}">driver</div>
-        <div class="muted" th:if="${slip.driverName == null}">Driver <span class="blank" style="display: inline-block; width: 120pt; height: 10pt;"></span></div>
+        <div class="muted" th:if="${slip.driverName == null}">Driver <span class="blank" style="display: inline-block; width: 130pt; height: 10pt;"></span></div>
       </td>
     </tr>
   </table>
@@ -51,20 +56,22 @@
 
 <table class="boxes">
   <tr>
-    <td style="padding-right: 6pt; width: 50%;">
+    <td style="padding-right: 7pt; width: 50%;">
       <div class="box">
         <div class="label">Distributor</div>
-        <div class="strong" th:text="${customer.name}">Distributor</div>
+        <div class="party" th:text="${customer.name}">Distributor</div>
         <div class="muted" th:text="'Account ' + ${customer.code}">Account</div>
+        <div class="muted" th:if="${pickupAt != null}">Pickup appointment <span class="strong" th:text="${pickupAt}"></span></div>
       </div>
     </td>
-    <td style="padding-left: 6pt;">
+    <td style="padding-left: 7pt;">
       <div class="box">
+        <div class="label">Loading</div>
         <table class="kv">
-          <tr><td class="k">Date</td><td class="strong" th:text="${#temporals.format(day, 'EEEE d MMMM yyyy')}">date</td></tr>
-          <tr><td class="k">Loading point</td><td class="strong" th:text="${slip.loadingPoint != null ? slip.loadingPoint : 'Bulk spouts'}">1</td></tr>
-          <tr><td class="k">Order</td><td class="mono" th:text="${slip.orderNo}">SO</td></tr>
-          <tr><td class="k">Truck</td><td th:text="${slip.truckSeq} + ' of ' + ${trucks}">1 of 2</td></tr>
+          <tr><td class="k">Date</td><td class="v strong" th:text="${#temporals.format(day, 'EEEE d MMMM yyyy')}">date</td></tr>
+          <tr><td class="k">Loading point</td><td class="v strong" th:text="${slip.loadingPoint != null ? slip.loadingPoint : 'Bulk spouts'}">1</td></tr>
+          <tr><td class="k">Order</td><td class="v mono" th:text="${slip.orderNo}">SO</td></tr>
+          <tr><td class="k">Truck</td><td class="v" th:text="${slip.truckSeq} + ' of ' + ${trucks}">1 of 2</td></tr>
         </table>
       </div>
     </td>

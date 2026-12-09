@@ -31,7 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
  * and never undoes the issue. A job picks up anything left behind.
  */
 @Component
-public class InvoiceDocuments implements DocumentsApi.StatusSource {
+public class InvoiceDocuments implements DocumentsApi.StatusSource, DocumentsApi.Reprinter {
 
     private static final Logger log = LoggerFactory.getLogger(InvoiceDocuments.class);
 
@@ -104,6 +104,12 @@ public class InvoiceDocuments implements DocumentsApi.StatusSource {
     /** Renders the invoice, debit note or pro-forma PDF and links it to the invoice. */
     @Transactional
     public DocumentsApi.StoredDocument render(UUID invoiceId) {
+        return render(invoiceId, false);
+    }
+
+    /** {@code fresh} prints it again as a new version (a new design); E-VAT is never signed again here. */
+    @Transactional
+    public DocumentsApi.StoredDocument render(UUID invoiceId, boolean fresh) {
         InvoiceSnapshot s = invoices.snapshot(invoiceId);
         Map<String, Object> extra = jdbc.sql("""
                 SELECT verify_token, valid_until, evat_status, evat_reference, evat_signature, evat_qr, issued_name, bill_date
@@ -144,7 +150,7 @@ public class InvoiceDocuments implements DocumentsApi.StatusSource {
         DocumentsApi.StoredDocument doc = documents.render(new DocumentsApi.RenderRequest(docType, invoiceId,
                 s.header().invoiceNo(), "invoice", model, token, c.id(),
                 new DocumentsApi.Verification(docType, s.header().invoiceNo(), docDate, c.name(), s.header().total(),
-                        properties.baseCurrency()), false));
+                        properties.baseCurrency()), fresh));
         jdbc.sql("UPDATE billing.invoices SET document_id = :d WHERE id = :id").param("d", doc.id()).param("id", invoiceId).update();
         return doc;
     }
@@ -175,6 +181,17 @@ public class InvoiceDocuments implements DocumentsApi.StatusSource {
     @Override
     public boolean supports(String docType) {
         return List.of("INVOICE", "DEBIT_NOTE", "PROFORMA").contains(docType);
+    }
+
+    @Override
+    public boolean reprints(String docType) {
+        return supports(docType);
+    }
+
+    @Override
+    @Transactional
+    public void reprint(String docType, UUID subjectId) {
+        render(subjectId, true);
     }
 
     @Override

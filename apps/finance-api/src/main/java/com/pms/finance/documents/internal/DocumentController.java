@@ -24,10 +24,13 @@ import org.springframework.web.bind.annotation.RestController;
 public class DocumentController {
 
     private final DocumentService documents;
+    private final DocumentReprints reprints;
     private final org.springframework.beans.factory.ObjectProvider<com.pms.finance.documents.DocumentsApi.AccessSource> accessSources;
 
-    public DocumentController(DocumentService documents, org.springframework.beans.factory.ObjectProvider<com.pms.finance.documents.DocumentsApi.AccessSource> accessSources) {
+    public DocumentController(DocumentService documents, DocumentReprints reprints,
+                              org.springframework.beans.factory.ObjectProvider<com.pms.finance.documents.DocumentsApi.AccessSource> accessSources) {
         this.documents = documents;
+        this.reprints = reprints;
         this.accessSources = accessSources;
     }
 
@@ -55,6 +58,16 @@ public class DocumentController {
                         .filename(doc.docNo() + ".pdf").build().toString())
                 .header("X-Content-SHA256", doc.sha256())
                 .body(documents.content(id));
+    }
+
+    /**
+     * Prints issued documents again in the current design, up to {@code limit} at a time (each a new version; the earlier
+     * file stays for its fingerprint). Call again while {@code remaining} is above zero.
+     */
+    @org.springframework.web.bind.annotation.PostMapping("/api/v1/documents/reprint")
+    @PreAuthorize("hasAuthority('PERM_SETTINGS_EDIT')")
+    public DocumentReprints.Result reprint(@RequestParam(defaultValue = "200") int limit) {
+        return reprints.run(Math.max(1, Math.min(limit, 1000)));
     }
 
     /** Public: the QR code on a printed document opens this (through the web app's /verify page). */

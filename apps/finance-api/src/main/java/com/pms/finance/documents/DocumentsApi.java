@@ -47,6 +47,18 @@ public interface DocumentsApi {
         default Optional<String> issuer(String docType, UUID subjectId) { return Optional.empty(); }
     }
 
+    /**
+     * Implemented by modules that own stored documents: prints one again from its record, as a new version, when the
+     * document design changes (see DocumentService.LAYOUT). The earlier version stays, unchanged, for its recorded
+     * fingerprint, and keeps its check code; the record's link moves to the new version. Never sends anything.
+     */
+    interface Reprinter {
+
+        boolean reprints(String docType);
+
+        void reprint(String docType, UUID subjectId);
+    }
+
     /** Additional owner-module authorization for private documents within a shared customer account. */
     interface AccessSource {
         boolean supports(String docType);

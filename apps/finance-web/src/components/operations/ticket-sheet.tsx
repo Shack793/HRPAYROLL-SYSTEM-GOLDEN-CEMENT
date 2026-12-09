@@ -681,6 +681,8 @@ function MatchDialog({ ticket, open, onClose }: { ticket: Ticket; open: boolean;
 function PrintTicket({ t }: { t: Ticket }) {
   return (
     <div className="print-ticket" aria-hidden>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className="print-ticket-watermark" src="/brand/golden-cement-watermark.jpg" alt="" />
       <header>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/brand/golden-cement-logo.webp" alt="" />

@@ -41,10 +41,21 @@ public class ExecutiveController {
           .header(HttpHeaders.CONTENT_DISPOSITION,ContentDisposition.attachment().filename("Golden-Cement-Ghana-Board-Pack-"+to+".pdf").build().toString())
           .body(pdf(service.snapshot(from,to,delayDays,collectionPercent)));
     }
+    /** The Golden Cement eagle, faintly behind every page, as on every company document (scripts/brand/build-watermark.mjs). */
+    private static final String WATERMARK = watermark();
+
+    private static String watermark() {
+        try (var in = new org.springframework.core.io.ClassPathResource("brand/golden-cement-watermark.jpg").getInputStream()) {
+            return "data:image/jpeg;base64," + java.util.Base64.getEncoder().encodeToString(in.readAllBytes());
+        } catch (java.io.IOException e) {
+            return null;
+        }
+    }
+
     @SuppressWarnings("unchecked")
     static byte[] pdf(Map<String,Object> s) throws Exception {
         var p=(Map<String,Object>)s.get("period");var b=(Map<String,Object>)s.get("balances");var f=(Map<String,Object>)s.get("forecast");
-        StringBuilder h=new StringBuilder("<html><head><style>@page{size:A4;margin:20mm 16mm;@bottom-right{content:'"+String.valueOf(s.get("company")).replaceAll("['\\\\]","")+" | Page ' counter(page);font-size:9px;color:#718075}}body{font-family:serif;color:#193b2b;font-size:10px;line-height:1.5}h1{font-size:32px;color:#b08a39;font-style:italic;margin:0}h2{font-size:19px;margin-top:26px;border-bottom:1px solid #d7dfd6;padding-bottom:7px}.masthead{background:#123427;color:#f4f0db;padding:24px}.muted{color:#657766}table{width:100%;border-collapse:collapse;margin:12px 0;table-layout:fixed}th{background:#edf3ed;text-align:left;font-size:9px}td,th{padding:7px;border-bottom:1px solid #e3e9e2;word-wrap:break-word}tr{page-break-inside:avoid}.note{background:#f5f4e9;padding:12px}.break{page-break-before:always}</style></head><body><div class='masthead'><h1>"+esc(s.get("company"))+"</h1><p>CHAIRMAN'S BOARD PACK</p><p>");
+        StringBuilder h=new StringBuilder("<html><head><style>@page{size:A4;margin:20mm 16mm;@bottom-right{content:'"+String.valueOf(s.get("company")).replaceAll("['\\\\]","")+" | Page ' counter(page);font-size:9px;color:#718075}}body{font-family:serif;color:#193b2b;font-size:10px;line-height:1.5}h1{font-size:32px;color:#b08a39;font-style:italic;margin:0}h2{font-size:19px;margin-top:26px;border-bottom:1px solid #d7dfd6;padding-bottom:7px}.masthead{background:#123427;color:#f4f0db;padding:24px}.muted{color:#657766}table{width:100%;border-collapse:collapse;margin:12px 0;table-layout:fixed}th{background:#edf3ed;text-align:left;font-size:9px}td,th{padding:7px;border-bottom:1px solid #e3e9e2;word-wrap:break-word}tr{page-break-inside:avoid}.note{background:#f5f4e9;padding:12px}.break{page-break-before:always}.wm{position:fixed;top:55mm;left:30mm;width:118mm;z-index:-1}</style></head><body>"+(WATERMARK==null?"":"<img class='wm' alt='' src='"+WATERMARK+"'/>")+"<div class='masthead'><h1>"+esc(s.get("company"))+"</h1><p>CHAIRMAN'S BOARD PACK</p><p>");
         h.append(esc(s.get("from"))).append(" to ").append(esc(s.get("to"))).append(" | GHS</p></div><p class='muted'>Generated ").append(esc(s.get("asAt"))).append(" | Africa/Accra</p><h2>Business position</h2>");
         List<Map<String,Object>> metrics=new ArrayList<>();
         for(String key:List.of("revenue","collected","invoiced","cogs","tonnes"))metrics.add(Map.of("measure",key,"value",p.get(key)));
