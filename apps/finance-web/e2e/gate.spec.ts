@@ -67,15 +67,16 @@ test("live clearance changes disable an open exit dialog",async({page})=>{
   await expect(dialog.getByRole("alert")).toContainText("supervisor rejected");expect(exits).toBe(0);
 });
 
-test("exit requires a document and keeps a mismatched document on screen for correction",async({page})=>{
+test("exit requires a document and a mismatched document stops the exit until it is corrected",async({page})=>{
   await board(page,[pass]);let exited=false;
   await page.route(`**${ROOT}/check?*`,r=>r.fulfill({json:{slip:{...slip,status:"DISPATCHED"},gate:{mayEnter:false,problems:[],cleared:true},pass}}));
   await page.route(`**${ROOT}/passes/${pass.id}/exit-check`,r=>r.fulfill({json:{mayExit:true,code:null,reason:pass.exitReason,documentRequired:true,invoiceNo:slip.invoiceNo,waybills:["WB-TSP-AUDIT-1"]}}));
   await page.route(`**${ROOT}/passes/${pass.id}/exit`,r=>{if(r.request().postDataJSON().reference!==slip.invoiceNo)return r.fulfill({status:422,json:{title:"Request not allowed",code:"DOCUMENT_MISMATCH",detail:"That document does not match this truck's invoice or issued waybill."}});exited=true;return r.fulfill({json:{...pass,status:"LEFT"}});});
   await login(page);await page.getByRole("button",{name:"Let out",exact:true}).click();const dialog=page.getByRole("dialog",{name:`Let ${pass.vehicleReg} out`});const exit=dialog.getByRole("button",{name:"Let out",exact:true});
-  await expect(exit).toBeDisabled();const ref=dialog.getByLabel("Invoice or issued waybill number / QR",{exact:true});await ref.fill("INV-WRONG");await exit.click();
-  await expect(page.getByText("That document does not match this truck's invoice or issued waybill.",{exact:true})).toBeVisible();await expect(dialog).toBeVisible();expect(exited).toBe(false);
-  await ref.fill(slip.invoiceNo);await exit.click();await expect(dialog).not.toBeVisible();expect(exited).toBe(true);
+  await expect(exit).toBeDisabled();const ref=dialog.getByLabel("Invoice or issued waybill number / QR",{exact:true});await ref.fill("INV-WRONG");
+  await expect(dialog.getByText("Not this truck's invoice or waybill.",{exact:true})).toBeVisible();await expect(exit).toBeDisabled();expect(exited).toBe(false);
+  await ref.fill("wb-tsp-audit-1");await expect(dialog.getByText("Matches waybill WB-TSP-AUDIT-1.",{exact:true})).toBeVisible();
+  await ref.fill(slip.invoiceNo);await expect(dialog.getByText("Matches the invoice.",{exact:true})).toBeVisible();await exit.click();await expect(dialog).not.toBeVisible();expect(exited).toBe(true);
 });
 
 test("oversight remains read-only and gate screens fit a phone in both themes",async({page})=>{
