@@ -13,6 +13,7 @@ import { HistoryFold } from "@/components/history-fold";
 import { SentFiles } from "@/components/sent-files";
 import { PayFromWalletDialog, type WalletPayment } from "@/components/portal/wallet-pay";
 import { TopUpDialog } from "@/components/portal/wallet-top-up";
+import { Verified, WalletShield } from "@/components/portal/wallet-security";
 import { OrderBadge } from "@/components/sales/bits";
 import { url, useApi } from "@/lib/api";
 import { useRetailer } from "@/lib/me";
@@ -73,7 +74,10 @@ function WalletHero({ d, onTopUp }: { d: Wallet; onTopUp: () => void }) {
     <section className="wallet-hero" aria-label="Your wallet">
       <div className="wallet-hero-grid">
         <div className="wallet-hero-main">
-          <p className="wallet-eyebrow"><WalletIcon aria-hidden />Money in your wallet</p>
+          <div className="wallet-top">
+            <p className="wallet-eyebrow"><WalletIcon aria-hidden />Money in your wallet</p>
+            <WalletShield />
+          </div>
           <p className="wallet-amount" aria-live="polite">
             <span className="wallet-currency">GH₵</span>
             <NumberFlow value={balance} format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }} locales="en-GH" className="tabular" />
@@ -176,6 +180,7 @@ function HeldPanel({ holds }: { holds: WalletHold[] }) {
                   <p className="wallet-row-title">
                     {h.orderId ? <Link href={`/portal/orders/${h.orderId}`}>{h.orderNo}</Link> : <span className="font-semibold text-ink">{h.orderNo ?? "An order"}</span>}
                     {h.status ? <OrderBadge status={h.status as OrderStatus} portal /> : null}
+                    <Verified at={h.verifiedAt} by={h.verifiedBy} />
                   </p>
                   <p className={cn("wallet-row-note", left !== null && left < 12 && "text-warn")}>
                     {h.pickupDeadline
@@ -288,7 +293,7 @@ function WalletHistory({ moves }: { moves: WalletMove[] }) {
             <li key={`${m.kind}:${m.id}`} className={cn("wallet-move", tone)}>
               <span className="wallet-move-icon" aria-hidden>{MOVE_ICON[m.kind]}</span>
               <div className="min-w-0 flex-1">
-                <p className="wallet-move-title">{m.title}</p>
+                <p className="wallet-move-title">{m.title}<Verified at={m.verifiedAt} by={m.verifiedBy} /></p>
                 <p className="wallet-move-detail">{moveDetail(m).map((part, i) => <React.Fragment key={i}>{i ? " · " : ""}{part}</React.Fragment>)}</p>
                 <p className="wallet-move-when">{dateTime(m.at)}</p>
               </div>

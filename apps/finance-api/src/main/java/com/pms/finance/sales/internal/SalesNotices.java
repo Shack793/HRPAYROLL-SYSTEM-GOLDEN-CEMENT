@@ -376,6 +376,18 @@ class SalesNotices {
                 "application", applicationId, "app:" + applicationId + ":" + status));
     }
 
+    /* ------------------------------------------------------------ two-step sign-in (2FA) */
+
+    /** Golden Cement removed someone's authenticator and passkeys (a lost or new phone): tell them, in case they didn't ask. */
+    void secondFactorReset(UUID customerId, String email, String name, String byName, String userId) {
+        send(Message.email(email, "Your two-step sign-in was reset",
+                "Hello " + name + ",\n\n" + byName + " at " + settings.text(SettingKey.COMPANY_NAME)
+                        + " removed the authenticator app and passkeys from your portal sign-in.\n\n"
+                        + "The next time you pay from your wallet or send an order, you'll set up your authenticator app again: "
+                        + "keep your phone with you.\n\nIf you didn't ask for this, call your sales officer at once." + sign(),
+                "customer", customerId, "2fa-reset:" + userId + ":" + UUID.randomUUID()));
+    }
+
     /* ------------------------------------------------------------ distributors registering themselves */
 
     void registrationLink(String email, String name, String link, UUID registrationId) {

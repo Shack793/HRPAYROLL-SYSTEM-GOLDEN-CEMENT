@@ -67,6 +67,14 @@ class KeycloakDirectory implements IdentityDirectory {
     }
 
     @Override
+    public List<Person> withAttribute(String name, String value) {
+        String q = java.net.URLEncoder.encode(name + ":" + value, StandardCharsets.UTF_8);
+        List<Map<String, Object>> users = get("/users?briefRepresentation=false&exact=true&first=0&max=" + ALL + "&q=" + q, LIST);
+        // Keycloak matches the attribute; the check here keeps a looser match by an older server from leaking anyone else.
+        return users.stream().map(KeycloakDirectory::person).filter(p -> value.equals(p.attribute(name))).toList();
+    }
+
+    @Override
     public Optional<Person> person(String id) {
         try {
             Map<String, Object> u = get("/users/" + id + "?userProfileMetadata=false", MAP);

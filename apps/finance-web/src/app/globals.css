@@ -1211,6 +1211,15 @@ a.shop-chip:hover { border-color:var(--accent); color:var(--accent-ink); }
   .wallet-part:first-child { border-top:0; }
 }
 
+/* Two-step sign-in (2FA) on the wallet: the shield in the hero, and "Verified" on money that moved with a code. */
+.wallet-top { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px; }
+.wallet-shield { display:inline-flex; align-items:center; gap:6px; padding:4px 10px 4px 8px; border-radius:999px; font-size:11.5px; font-weight:600; line-height:1.2;
+  color:var(--good); background:var(--good-soft); border:1px solid color-mix(in srgb, var(--good) 24%, transparent); white-space:nowrap; cursor:default; }
+.wallet-shield svg { width:14px; height:14px; flex:none; }
+.wallet-shield-time { font-weight:500; opacity:.8; }
+.wallet-verified { display:inline-flex; align-items:center; gap:4px; margin-left:8px; font-size:11.5px; font-weight:600; color:var(--good); vertical-align:1px; white-space:nowrap; cursor:default; }
+.wallet-verified svg { width:13px; height:13px; }
+.wallet-row-title .wallet-verified { margin-left:0; }
 .wallet-hero-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin-top:4px; }
 .wallet-hero-actions > span { font-size:12px; color:var(--muted); }
 

@@ -3,6 +3,8 @@
 import type { Problem } from "@pms/api-client";
 import { toast } from "@pms/ui";
 import { type QueryKey, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import * as React from "react";
+import { confirmSecondFactor, WALLET_CONFIRM } from "@/lib/second-factor";
 
 export class ApiError extends Error {
   constructor(public status: number, public problem: Problem) {
@@ -48,7 +50,7 @@ export function url(path: string, query?: Query): string {
  */
 export async function api<T>(path: string, opts: { method?: string; body?: unknown; query?: Query; headers?: Record<string, string> } = {}): Promise<T> {
   const isForm = typeof FormData !== "undefined" && opts.body instanceof FormData;
-  const res = await fetch(url(path, opts.query), {
+  const send = () => fetch(url(path, opts.query), {
     method: opts.method ?? (opts.body !== undefined ? "POST" : "GET"),
     headers: {
       accept: "application/json",
@@ -58,6 +60,13 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
     },
     body: opts.body === undefined ? undefined : isForm ? (opts.body as FormData) : JSON.stringify(opts.body),
   });
+  let res = await send();
+  if (res.status === 401 && !signingOut) {
+    // Confirming it's you in another window replaces this session with a new one: a request that left with the old
+    // cookie just then is turned away before it reaches the API. Once more, with the new cookie, before signing in.
+    await new Promise((r) => setTimeout(r, 400));
+    res = await send();
+  }
   if (res.status === 401) {
     if (!signingOut) {
       const back = window.location.pathname + window.location.search;
@@ -104,7 +113,8 @@ export function useAction<TIn, TOut = unknown>(fn: (input: TIn) => Promise<TOut>
   onSuccess?: (out: TOut, input: TIn) => void;
 } = {}) {
   const qc = useQueryClient();
-  return useMutation<TOut, ApiError, TIn>({
+  const again = React.useRef<(input: TIn) => void>(() => undefined);
+  const mutation = useMutation<TOut, ApiError, TIn>({
     mutationFn: fn,
     onSuccess: (out, input) => {
       if (opts.success) toast.success(typeof opts.success === "function" ? opts.success(out, input) : opts.success);
@@ -112,8 +122,15 @@ export function useAction<TIn, TOut = unknown>(fn: (input: TIn) => Promise<TOut>
       qc.invalidateQueries({ predicate: (q) => typeof q.queryKey[0] === "string" && prefixes.some((p) => (q.queryKey[0] as string).startsWith(p)) });
       opts.onSuccess?.(out, input);
     },
-    onError: (e) => {
+    onError: (e, input) => {
       if (e.status === 401) return;
+      if (e.problem.code === WALLET_CONFIRM) {
+        // Wallet money moves only after a fresh 2FA code: ask for it, then send the very same request again.
+        void confirmSecondFactor(e.problem.detail).then((confirmed) => {
+          if (confirmed) again.current(input);
+        });
+        return;
+      }
       if (e.problem.code === "STEP_UP_REQUIRED") {
         toast.warning("Confirm it's you", {
           description: e.problem.detail ?? "This approval needs a fresh sign-in with your second factor.",
@@ -126,6 +143,10 @@ export function useAction<TIn, TOut = unknown>(fn: (input: TIn) => Promise<TOut>
       toast.error(e.problem.title ?? "Not done", { description: [e.problem.detail, fields].filter(Boolean).join(" ") });
     },
   });
+  React.useEffect(() => {
+    again.current = mutation.mutate;
+  }, [mutation.mutate]);
+  return mutation;
 }
 
 /** Re-authenticates with a second factor (Keycloak acr 2) and comes back to this page. */

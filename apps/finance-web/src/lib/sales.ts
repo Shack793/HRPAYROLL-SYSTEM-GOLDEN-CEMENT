@@ -254,6 +254,8 @@ export type WalletSummary = {
 export type WalletHold = {
   id: string; amount: string; remaining: string; expiresAt: string; createdAt: string;
   orderId: string | null; orderNo: string | null; status: string | null; total: string | null; tonnes: string | null; pickupDeadline: string | null; createdName: string | null;
+  /** When and by whom the order's wallet payment was confirmed with 2FA. */
+  verifiedAt?: string | null; verifiedBy?: string | null;
 };
 export type WalletWaiting = {
   id: string; orderNo: string; status: string; paymentMethod: string; total: string; tonnes: string; createdName: string | null; createdAt: string;
@@ -262,6 +264,7 @@ export type WalletWaiting = {
 export type WalletMove = {
   id: string; at: string; amount: string; balance: string | null; kind: "PAID_IN" | "SPENT" | "REVERSED" | "FREED" | "IN" | "OUT";
   title: string; detail?: string | null; reference?: string | null; method?: string | null; orderNo?: string | null; orderId?: string | null; invoiceId?: string | null;
+  verifiedAt?: string | null; verifiedBy?: string | null;
 };
 /** Money a distributor sent to top up the wallet: being checked (NEW), in the wallet (CONFIRMED), not found, or reversed. */
 export type WalletTopUp = {

@@ -16,6 +16,11 @@ interface IdentityDirectory {
     /** Every person in the realm, service accounts excluded. */
     List<Person> people();
 
+    /** The people whose attribute {@code name} is exactly {@code value} (a distributor's sign-ins by customer_id). */
+    default List<Person> withAttribute(String name, String value) {
+        return people().stream().filter(p -> value.equals(p.attribute(name))).toList();
+    }
+
     Optional<Person> person(String id);
 
     /** For each of {@code roles}, the ids of the people who hold it. */

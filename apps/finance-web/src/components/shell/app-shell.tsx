@@ -17,6 +17,7 @@ import { canAccessPage, hasAnyPermission } from "@/lib/access";
 import { IdleGuard } from "./idle-guard";
 import { NAV, type NavGroup } from "./nav";
 import { PortalTools, PortalMobileNav } from "@/components/portal/tools";
+import { SecondFactorPrompt } from "@/components/second-factor-prompt";
 
 export function AppShell({ me, children, portal = false, hrUrl }: { me: Me; children: React.ReactNode; portal?: boolean; hrUrl?: string }) {
   return (
@@ -24,6 +25,7 @@ export function AppShell({ me, children, portal = false, hrUrl }: { me: Me; chil
       {portal ? <Shell me={me} portal>{children}</Shell>
         : (me.permissions ?? []).includes("FINANCE_VIEW") ? <LiveProvider><Shell me={me} hrUrl={hrUrl}>{children}</Shell></LiveProvider>
         : <Shell me={me} hrUrl={hrUrl}>{children}</Shell>}
+      <SecondFactorPrompt portal={portal} />
     </MeProvider>
   );
 }

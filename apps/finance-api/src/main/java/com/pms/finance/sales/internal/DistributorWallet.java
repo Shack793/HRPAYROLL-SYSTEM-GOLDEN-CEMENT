@@ -163,7 +163,8 @@ public class DistributorWallet {
     private List<Map<String, Object>> holds(UUID c) {
         return jdbc.sql("""
                 SELECT r.id, r.amount, r.remaining, r.expires_at, r.created_at,
-                       o.id AS order_id, o.order_no, o.status, o.total, o.tonnes, o.pickup_deadline, o.created_name
+                       o.id AS order_id, o.order_no, o.status, o.total, o.tonnes, o.pickup_deadline, o.created_name,
+                       o.wallet_confirmed_at AS verified_at, o.wallet_confirmed_name AS verified_by
                 FROM creditcontrol.reservations r
                 LEFT JOIN sales.orders o ON o.order_no = r.order_ref AND o.customer_id = r.customer_id
                 WHERE r.customer_id = :c AND r.status = 'ACTIVE' AND r.funding = 'DEPOSIT' AND r.expires_at > now() AND r.remaining > 0
@@ -215,8 +216,8 @@ public class DistributorWallet {
                        (SELECT string_agg(DISTINCT o.order_no, ', ') FROM sales.payment_notices n JOIN sales.orders o ON o.id = n.order_id
                          WHERE n.receipt_id = rc.id) AS paid_for,
                        EXISTS (SELECT 1 FROM sales.payment_notices n WHERE n.receipt_id = rc.id AND n.order_id IS NULL) AS top_up,
-                       inv.id AS invoice_id, inv.invoice_no, inv.order_ref,
-                       (SELECT o.id FROM sales.orders o WHERE o.order_no = inv.order_ref AND o.customer_id = :c) AS order_id
+                       inv.id AS invoice_id, inv.invoice_no, inv.order_ref, ord.id AS order_id,
+                       ord.wallet_confirmed_at AS verified_at, ord.wallet_confirmed_name AS verified_by
                 FROM lines x
                 LEFT JOIN receivables.receipts rc ON x.source_type = 'receipt' AND rc.id = x.source_id
                 LEFT JOIN LATERAL (
@@ -225,6 +226,7 @@ public class DistributorWallet {
                       AND a.created_at = x.created_at AND a.amount = x.debit
                     LIMIT 1
                 ) inv ON true
+                LEFT JOIN sales.orders ord ON ord.order_no = inv.order_ref AND ord.customer_id = :c
                 ORDER BY x.created_at DESC, x.entry_no DESC
                 LIMIT 300
                 """).param("c", c).query().listOfRows();
@@ -251,6 +253,9 @@ public class DistributorWallet {
                 m.put("invoiceId", r.get("invoice_id"));
                 m.put("orderNo", r.get("order_ref"));
                 m.put("orderId", r.get("order_id"));
+                // Its order's wallet payment was confirmed with 2FA: when, and by whom.
+                m.put("verifiedAt", r.get("verified_at"));
+                m.put("verifiedBy", r.get("verified_by"));
             } else if ("reversal".equals(type)) {
                 m.put("kind", "REVERSED");
                 m.put("title", amount.signum() < 0 ? "Payment reversed" : "Payment of an invoice undone");

@@ -10,6 +10,7 @@ import { AccountHeader, ActivityList, type ActivityItem, Breakdown, FilterNote, 
 import { ActivityDialog } from "@/components/sales/activity-dialog";
 import { OrderBadge } from "@/components/sales/bits";
 import { FleetAndSites } from "@/components/sales/fleet";
+import { PortalSignIns } from "@/components/sales/portal-sign-ins";
 import { useApi } from "@/lib/api";
 import { useCan } from "@/lib/me";
 import { type OrderStatus, type OrderView, type Position, shortDay, truckCount } from "@/lib/sales";
@@ -162,8 +163,11 @@ export default function DistributorPage() {
             <FleetAndSites base={`/api/v1/sales/distributors/${c.id}`} canEdit={can("SALES_ORDERS")} />
           )}
         </div>
-        <ActivityList title="Calls, visits and notes" items={activity} empty="Nothing logged yet."
-          actions={can("SALES_ORDERS") ? <Button size="sm" onClick={() => setLog(true)}><MessageSquarePlus />Log</Button> : null} />
+        <div className="grid min-w-0 content-start gap-4">
+          <ActivityList title="Calls, visits and notes" items={activity} empty="Nothing logged yet."
+            actions={can("SALES_ORDERS") ? <Button size="sm" onClick={() => setLog(true)}><MessageSquarePlus />Log</Button> : null} />
+          <PortalSignIns customerId={c.id} canReset={can("SALES_APPROVE")} />
+        </div>
       </div>
       <ActivityDialog target={log ? { id: c.id, name: c.name } : null} onClose={() => setLog(false)} />
     </div>

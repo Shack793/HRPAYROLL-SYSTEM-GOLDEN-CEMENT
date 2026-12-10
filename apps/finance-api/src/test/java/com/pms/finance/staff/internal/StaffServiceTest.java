@@ -241,7 +241,7 @@ class StaffServiceTest {
 
     private static FinanceProperties properties(boolean stepUp) {
         return new FinanceProperties("GHS", "Africa/Accra", "http://localhost:3000",
-                new FinanceProperties.Security(stepUp, "2", "finance-api", false, new FinanceProperties.RateLimit(true, 600, 1200, 60, 2_097_152)),
+                new FinanceProperties.Security(stepUp, "2", "finance-api", false, new FinanceProperties.RateLimit(true, 600, 1200, 60, 2_097_152), false, 15),
                 null, null, null, null, null);
     }
 

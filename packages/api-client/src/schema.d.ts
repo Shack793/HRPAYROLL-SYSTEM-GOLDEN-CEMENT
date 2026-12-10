@@ -1034,6 +1034,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sales/distributors/{id}/sign-ins/{userId}/reset-second-factor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reset a portal sign-in's 2FA after a lost or new phone: they set up a new authenticator when next asked (sales manager) */
+        post: operations["reset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sales/distributors/{id}/activities": {
         parameters: {
             query?: never;
@@ -4201,6 +4218,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sales/distributors/{id}/sign-ins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The distributor's portal sign-ins (the owner and their retailers), with whether each has set up 2FA */
+        get: operations["signIns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sales/counts": {
         parameters: {
             query?: never;
@@ -4856,6 +4890,23 @@ export interface paths {
         };
         /** For a retailer: what their distributor has free to order, at the distributor's prices */
         get: operations["shop"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/second-factor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Two-step sign-in (2FA) for the wallet: whether it's asked, until when the last code counts, and what is set up */
+        get: operations["status"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7406,6 +7457,20 @@ export interface components {
             nextAction?: string;
             /** Format: date */
             dueOn?: string;
+        };
+        PortalSignIn: {
+            id?: string;
+            username?: string;
+            name?: string;
+            email?: string;
+            enabled?: boolean;
+            retailer?: boolean;
+            secondFactors?: components["schemas"]["SecondFactors"];
+        };
+        SecondFactors: {
+            authenticator?: boolean;
+            /** Format: int32 */
+            passkeys?: number;
         };
         ActivityInput: {
             kind?: string;
@@ -11679,6 +11744,29 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    reset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalSignIn"][];
                 };
             };
         };
@@ -17616,6 +17704,28 @@ export interface operations {
             };
         };
     };
+    signIns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalSignIn"][];
+                };
+            };
+        };
+    };
     counts_1: {
         parameters: {
             query?: never;
@@ -18537,6 +18647,28 @@ export interface operations {
         };
     };
     shop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    status: {
         parameters: {
             query?: never;
             header?: never;

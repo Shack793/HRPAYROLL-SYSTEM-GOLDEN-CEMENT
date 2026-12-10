@@ -3014,6 +3014,49 @@
         }
       }
     },
+    "/api/v1/sales/distributors/{id}/sign-ins/{userId}/reset-second-factor": {
+      "post": {
+        "tags": [
+          "Sales"
+        ],
+        "summary": "Reset a portal sign-in's 2FA after a lost or new phone: they set up a new authenticator when next asked (sales manager)",
+        "operationId": "reset",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PortalSignIn"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/sales/distributors/{id}/activities": {
       "post": {
         "tags": [
@@ -11372,6 +11415,41 @@
         }
       }
     },
+    "/api/v1/sales/distributors/{id}/sign-ins": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "summary": "The distributor's portal sign-ins (the owner and their retailers), with whether each has set up 2FA",
+        "operationId": "signIns",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PortalSignIn"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/sales/counts": {
       "get": {
         "tags": [
@@ -12775,6 +12853,28 @@
         ],
         "summary": "For a retailer: what their distributor has free to order, at the distributor's prices",
         "operationId": "shop",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/second-factor": {
+      "get": {
+        "tags": [
+          "Distributor portal"
+        ],
+        "summary": "Two-step sign-in (2FA) for the wallet: whether it's asked, until when the last code counts, and what is set up",
+        "operationId": "status",
         "responses": {
           "200": {
             "description": "OK",
@@ -18621,6 +18721,44 @@
           "dueOn": {
             "type": "string",
             "format": "date"
+          }
+        }
+      },
+      "PortalSignIn": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "retailer": {
+            "type": "boolean"
+          },
+          "secondFactors": {
+            "$ref": "#/components/schemas/SecondFactors"
+          }
+        }
+      },
+      "SecondFactors": {
+        "type": "object",
+        "properties": {
+          "authenticator": {
+            "type": "boolean"
+          },
+          "passkeys": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
