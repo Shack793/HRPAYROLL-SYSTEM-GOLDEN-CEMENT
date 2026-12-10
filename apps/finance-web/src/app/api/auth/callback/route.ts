@@ -35,7 +35,9 @@ export async function GET(request: NextRequest) {
     const isDistributorOnly = session.roles.some((r) => portalRoles.includes(r))
       && !session.roles.some((r) => !portalRoles.includes(r) && !r.startsWith("default-roles") && r !== "offline_access" && r !== "uma_authorization");
     const retailerOnly = session.roles.includes("retailer") && !session.roles.some((r) => r === "distributor" || r === "customer");
-    const target = isDistributorOnly && !tx.returnTo.startsWith("/portal") ? (retailerOnly ? "/portal/retailer" : "/portal") : tx.returnTo;
+    // "/confirmed" is the small window where someone just entered their 2FA code: it tells the page that asked, then closes.
+    const target = isDistributorOnly && !tx.returnTo.startsWith("/portal") && tx.returnTo !== "/confirmed"
+      ? (retailerOnly ? "/portal/retailer" : "/portal") : tx.returnTo;
     const res = NextResponse.redirect(`${env.appUrl}${withStatus(target)}`);
     res.cookies.set(sessionCookie(id));
     res.cookies.delete({ name: "pms_auth", path: "/api/auth" });

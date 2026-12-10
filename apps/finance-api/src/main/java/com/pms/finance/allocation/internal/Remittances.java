@@ -36,7 +36,7 @@ import org.springframework.transaction.annotation.Transactional;
  * sent by e-mail and SMS and kept in their portal. Also the day's close-out sheet.
  */
 @Component
-public class Remittances implements DocumentsApi.StatusSource {
+public class Remittances implements DocumentsApi.StatusSource, DocumentsApi.Reprinter {
 
     private static final Logger log = LoggerFactory.getLogger(Remittances.class);
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.UK);
@@ -100,6 +100,11 @@ public class Remittances implements DocumentsApi.StatusSource {
     /** The remittance advice PDF, rendered once and kept (asking again returns the stored one). */
     @Transactional
     public DocumentsApi.StoredDocument render(UUID batchId) {
+        return render(batchId, false);
+    }
+
+    @Transactional
+    public DocumentsApi.StoredDocument render(UUID batchId, boolean fresh) {
         Map<String, Object> b = jdbc.sql("""
                 SELECT id, batch_no, customer_id, amount, invoices, strategy, auto, verify_token, created_name, created_at, undone_at
                 FROM receivables.allocation_batches WHERE id = :id
@@ -129,8 +134,8 @@ public class Remittances implements DocumentsApi.StatusSource {
         DocumentsApi.StoredDocument doc = documents.render(new DocumentsApi.RenderRequest("REMITTANCE", batchId,
                 (String) b.get("batch_no"), "remittance", model, (String) b.get("verify_token"), customerId,
                 new DocumentsApi.Verification("REMITTANCE", (String) b.get("batch_no"), date, c.name(), (BigDecimal) b.get("amount"),
-                        properties.baseCurrency()), false));
-        jdbc.sql("UPDATE receivables.allocation_batches SET document_id = :d WHERE id = :id AND document_id IS NULL")
+                        properties.baseCurrency()), fresh));
+        jdbc.sql("UPDATE receivables.allocation_batches SET document_id = :d WHERE id = :id" + (fresh ? "" : " AND document_id IS NULL"))
                 .param("d", doc.id()).param("id", batchId).update();
         return doc;
     }
@@ -214,6 +219,17 @@ public class Remittances implements DocumentsApi.StatusSource {
     @Override
     public boolean supports(String docType) {
         return "REMITTANCE".equals(docType);
+    }
+
+    @Override
+    public boolean reprints(String docType) {
+        return supports(docType);
+    }
+
+    @Override
+    @Transactional
+    public void reprint(String docType, UUID subjectId) {
+        render(subjectId, true);
     }
 
     @Override

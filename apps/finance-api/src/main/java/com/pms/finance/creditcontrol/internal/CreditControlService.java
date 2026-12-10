@@ -236,12 +236,17 @@ public class CreditControlService implements CreditControlApi, ApprovalHandler {
 
     /* ================================================================ reservations follow deliveries */
 
+    /**
+     * Deliveries draw down what was held for them: their own order's hold, or, with no order named, the customer's credit
+     * holds. Wallet money held for an order stays with that order: a delivery that names none never takes it, or the same
+     * money could be promised again and the paid order's trucks turned away at the gate.
+     */
     @ApplicationModuleListener
     void onDeliveries(BillingEvents.ItemsReceived e) {
         BigDecimal left = Amounts.nz(e.estimatedTotal());
         List<Map<String, Object>> active = jdbc.sql("""
                 SELECT id, remaining FROM creditcontrol.reservations
-                WHERE customer_id = :c AND status = 'ACTIVE' AND (CAST(:o AS text) IS NULL OR order_ref = :o)
+                WHERE customer_id = :c AND status = 'ACTIVE' AND ((CAST(:o AS text) IS NULL AND funding <> 'DEPOSIT') OR order_ref = :o)
                 ORDER BY created_at FOR UPDATE
                 """).param("c", e.customerId()).param("o", e.orderRef()).query().listOfRows();
         for (Map<String, Object> r : active) {

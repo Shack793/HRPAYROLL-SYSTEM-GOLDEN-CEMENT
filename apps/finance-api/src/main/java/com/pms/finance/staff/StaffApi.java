@@ -64,7 +64,32 @@ public interface StaffApi {
      */
     Map<String, LoginState> distributorLoginStates(Collection<String> ids);
 
+    /**
+     * The second factors a distributor sign-in (never a staff one) has set up: an authenticator app, passkeys.
+     * Throws when the sign-in service can't be asked.
+     */
+    SecondFactors distributorSecondFactors(String id);
+
+    /** Everyone who signs in to the portal for this distributor (the owner and their retailers), with their second factors. */
+    List<PortalSignIn> distributorSignIns(UUID customerId);
+
+    /**
+     * Removes a distributor sign-in's authenticator apps and passkeys, after a lost or replaced phone: the next time they
+     * are asked for a code they set up a new one. Never a staff sign-in. Returns the kinds removed.
+     */
+    List<String> resetDistributorSecondFactor(String id);
+
     record LoginState(boolean enabled, boolean waitingForFirstSignIn, int sessions, Instant lastAccess) {
+    }
+
+    record SecondFactors(boolean authenticator, int passkeys) {
+        public boolean any() {
+            return authenticator || passkeys > 0;
+        }
+    }
+
+    record PortalSignIn(String id, String username, String name, String email, boolean enabled, boolean retailer,
+                        SecondFactors secondFactors) {
     }
 
     record Member(String id, String username, String name, String email, boolean enabled) {

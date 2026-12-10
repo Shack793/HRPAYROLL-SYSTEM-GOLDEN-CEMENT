@@ -129,9 +129,14 @@ export type TruckLookup = {
   lastDriver?: string | null; lastParty?: string | null; lastOperation?: Operation; recentTares?: string[]; recentGrosses?: string[];
   duplicate?: { ticketNo: string; source: TicketSource; weighedAt: string; minutesAgo: number; netKg: string | null };
   companyTruck?: CompanyTruck; pickup?: { apptNo: string; supplierName: string | null; itemCode: string | null; status: string };
-  cementSlip?: LoadingSlip; gate?: GateCheck;
+  /** The slip it is here for now; how many more are booked after it; whether its loaded weight waits for the loading bay. */
+  cementSlip?: LoadingSlip; gate?: GateCheck; moreSlips?: number; bayConfirms?: boolean;
+  /** Its unfinished tickets on older slips: logging the empty weight on the slip it is here for closes them. */
+  supersedes?: { ticket_no: string; slip_no: string; weighed_at: string }[];
   /** Its weighing still waiting for the other bridge; the next weight completes it. */
   openTicket?: Ticket;
+  /** A cement truck's loaded weight once its empty weight is known: the empty weight plus its load. The exit bridge logs exactly this. */
+  loadedGrossKg?: string;
   /** Its usual empty weight: a company truck's stored one, or the middle of its last few. */
   usualTare?: { kg: string; tolerance: string; basis: string };
 };
@@ -181,7 +186,7 @@ export type GatePass = {
   id: string; passNo: string; purpose: GatePurpose; vehicleReg: string; slipId: string | null; slipNo: string | null; orderNo: string | null;
   party: string | null; driverName: string | null; note: string | null; status: "ON_SITE" | "LEFT"; enteredAt: string; enteredName: string;
   exitedAt: string | null; exitedName: string | null; exitRef: string | null; ticketNo: string | null; ticketStatus: string | null;
-  slipStatus: string | null; minutesOnSite: number; mayExit: boolean; exitReason: string; documentRequired: boolean;
+  slipStatus: string | null; minutesOnSite: number; mayExit: boolean; exitReason: string; exitCode?: string | null; documentRequired: boolean;
   /** This visit's weighing at the two bridges. */
   ticketId?: string | null; tareKg?: string | null; grossKg?: string | null; netKg?: string | null; tareAt?: string | null; grossAt?: string | null;
   tareBridge?: Bridge | null; grossBridge?: Bridge | null; tareNote?: string | null; loadingPoint?: number | null; expectedKg?: string | null;
@@ -189,6 +194,11 @@ export type GatePass = {
 
 export type GateExitCheck = { mayExit: boolean; code: string | null; reason: string; documentRequired: boolean; invoiceNo: string | null; waybills: string[] };
 export type GateSlipCheck = { slip: LoadingSlip; gate: GateCheck; pass?: GatePass; late?: LateEntry };
+/**
+ * Arrival clearance by vehicle number: the truck's pass if it is inside, else the slip it is here for (checked as a slip is), the
+ * truck's other open slips for later trips, and its last trip out. No slip: nothing open for this truck.
+ */
+export type GateVehicleCheck = Partial<GateSlipCheck> & { vehicleReg: string; inside?: GatePass; lastTrip?: GatePass; others: LoadingSlip[] };
 
 /** A truck weighed coming in that the gate has no record of, for the gate to record late. */
 export type UnrecordedTruck = {
@@ -219,12 +229,14 @@ export const GATE_PURPOSE: Record<GatePurpose, string> = {
 
 /* ------------------------------------------------------------------ the loading bay */
 
+/** A bay truck's ticket: its empty weight (first_kg), the loaded weight once the exit bridge logs it, and the loaded weight the bay noted. */
 export type BayTicket = { slip_id: string; ticket_no: string; status: Outcome; source: TicketSource; first_kg: string | null; gross_kg: string | null;
-  first_at: string; hold_reason: string | null };
+  first_at: string; hold_reason: string | null; bay_gross_kg: string | null };
 
 export type BayLane = { point: number | null; label: string; trucks: { slip: LoadingSlip; ticket: BayTicket | null }[] };
 
-export type LoadingBoard = { date: string; lanes: BayLane[]; weighbridgeDispatch: boolean };
+/** weightTolerance: the % a load may differ from its slip before the exit bridge holds the truck for sales. */
+export type LoadingBoard = { date: string; lanes: BayLane[]; weighbridgeDispatch: boolean; weightTolerance?: string | number };
 
 /* ------------------------------------------------------------------ the register */
 

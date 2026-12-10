@@ -46,7 +46,7 @@ public class LoadingService {
             SELECT l.id, l.slip_no, l.token, l.order_id, o.order_no, l.truck_seq, l.sku, l.quantity, l.uom, l.tonnes, l.status,
                    l.truck_id, l.vehicle_reg, l.driver_name, l.driver_phone, l.loading_point, l.tare_kg, l.gross_kg, l.net_kg,
                    l.bags_loaded, l.weighbridge_ticket, l.hold_reason, l.weighed_in_at, l.loaded_at, l.dispatched_at,
-                   l.received_at, l.invoice_id, l.invoice_no, o.scheduled_date, c.name AS customer_name, l.pickup_at
+                   l.received_at, l.invoice_id, l.invoice_no, o.scheduled_date, c.name AS customer_name, l.pickup_at, l.left_at
             FROM sales.loading_slips l
             JOIN sales.orders o ON o.id = l.order_id
             JOIN customers.customers c ON c.id = o.customer_id
@@ -190,6 +190,25 @@ public class LoadingService {
         return get(s.id());
     }
 
+    /**
+     * The weighbridge closed an unfinished weigh-in on this slip: the truck came back on a later slip without finishing it.
+     * The slip is open again, without its empty weight or bag count, for whenever the truck comes for it.
+     */
+    public SlipView weighInWithdrawn(String ref, String reason) {
+        SlipView s = lockSlip(ref);
+        if (!"WEIGHED_IN".equals(s.status()) && !"LOADED".equals(s.status())) {
+            return s;
+        }
+        jdbc.sql("""
+                UPDATE sales.loading_slips SET status = 'ISSUED', tare_kg = NULL, weighed_in_at = NULL, weighbridge_ticket = NULL,
+                    bags_loaded = NULL, loaded_at = NULL WHERE id = :id
+                """).param("id", s.id()).update();
+        orders.event(s.orderId(), "WEIGH_IN_WITHDRAWN", null, null, s.slipNo() + " is open again: " + reason, Map.of("slip", s.slipNo()));
+        audit.record("loading_slip.weigh_in_withdrawn", "loading_slip", s.id(), Map.of("status", s.status()), Map.of("status", "ISSUED", "reason", reason));
+        orders.slipChanged(s.id());
+        return get(s.id());
+    }
+
     /** Packing reports the bags put on the truck (optional: bulk tankers skip it). */
     public SlipView loaded(String ref, Loaded in) {
         SlipView s = lockSlip(ref);
@@ -238,7 +257,8 @@ public class LoadingService {
                 """).param("g", in.grossKg()).param("t", tare).param("n", net).param("k", in.ticket()).param("id", s.id()).update();
         if (diffPct.compareTo(tolerance) > 0) {
             String reason = "Net weight " + kg(net) + " kg against " + kg(expected) + " kg on the slip (" + diffPct.stripTrailingZeros().toPlainString()
-                    + "% off; the limit is " + tolerance.stripTrailingZeros().toPlainString() + "%).";
+                    + "% off; the limit is " + tolerance.stripTrailingZeros().toPlainString() + "%)."
+                    + shortCount(s);
             jdbc.sql("UPDATE sales.loading_slips SET status = 'HELD', hold_reason = :r WHERE id = :id").param("r", reason).param("id", s.id()).update();
             orders.event(s.orderId(), "TRUCK_HELD", null, null, s.slipNo() + " held: " + reason, Map.of("slip", s.slipNo()));
             audit.record("loading_slip.held", "loading_slip", s.id(), null, Map.of("reason", reason));
@@ -389,17 +409,37 @@ public class LoadingService {
                     invoice_id = coalesce(:inv, invoice_id), invoice_no = coalesce(:no, invoice_no) WHERE id = :id
                 """).param("at", at).param("inv", r.invoiceId()).param("no", r.invoiceNo()).param("id", s.id()).update();
         orders.slipChanged(s.id());
-        notices.truckLeft(o, get(s.id()));
         OrderView now = orders.get(o.id());
         long open = jdbc.sql("SELECT count(*) FROM sales.loading_slips WHERE order_id = :o AND status NOT IN ('DISPATCHED','CANCELLED')")
                 .param("o", o.id()).query(Long.class).single();
         if (open == 0 && Set.of("CONFIRMED", "LOADING").contains(now.status())) {
-            OrderView d = orders.move(now, "DISPATCHED", "DISPATCHED", "All trucks have left the plant", Map.of());
-            notices.dispatched(d);
+            orders.move(now, "DISPATCHED", "DISPATCHED", "All trucks weighed out and billed", Map.of());
         } else {
-            orders.event(o.id(), "TRUCK_DISPATCHED", now.status(), now.status(), s.slipNo() + " left the plant", Map.of("slip", s.slipNo()));
+            orders.event(o.id(), "TRUCK_DISPATCHED", now.status(), now.status(), s.slipNo() + " weighed out and billed", Map.of("slip", s.slipNo()));
         }
         return new WeighOutResult(get(s.id()), false, null, r.invoiceNo(), r.warnings() == null ? List.of() : r.warnings());
+    }
+
+    /**
+     * The gate let a dispatched truck out: it has left the plant, and the distributor hears it by text. Once the last truck of
+     * the order is out, they hear the order is on its way. Said once; a truck not yet dispatched hasn't left on its slip.
+     */
+    public void left(String ref, OffsetDateTime at) {
+        SlipView s = lockSlip(ref);
+        if (!"DISPATCHED".equals(s.status()) || s.leftAt() != null) {
+            return;
+        }
+        jdbc.sql("UPDATE sales.loading_slips SET left_at = :at WHERE id = :id").param("at", at).param("id", s.id()).update();
+        OrderView o = orders.get(s.orderId());
+        orders.event(o.id(), "TRUCK_LEFT", o.status(), o.status(), s.slipNo() + " left the plant", Map.of("slip", s.slipNo()));
+        notices.truckLeft(o, get(s.id()));
+        long inside = jdbc.sql("""
+                SELECT count(*) FROM sales.loading_slips WHERE order_id = :o AND status <> 'CANCELLED' AND (status <> 'DISPATCHED' OR left_at IS NULL)
+                """).param("o", o.id()).query(Long.class).single();
+        if (inside == 0 && "DISPATCHED".equals(o.status())) {
+            notices.dispatched(o);
+        }
+        orders.slipChanged(s.id());
     }
 
     /** Links each truck to the invoice that billed it. */
@@ -453,6 +493,14 @@ public class LoadingService {
 
     private static String kg(BigDecimal v) {
         return Amounts.quantityText(v.setScale(0, RoundingMode.HALF_UP));
+    }
+
+    /** " 590 of 600 bags were loaded." when packing counted fewer bags than the slip, so sales sees why the load is light. */
+    private static String shortCount(SlipView s) {
+        if (!"BAG".equals(s.uom()) || s.bagsLoaded() == null || s.quantity() == null || s.bagsLoaded().compareTo(s.quantity()) >= 0) {
+            return "";
+        }
+        return " " + Amounts.quantityText(s.bagsLoaded()) + " of " + Amounts.quantityText(s.quantity()) + " bags were loaded.";
     }
 
     Optional<SlipView> optional(UUID id) {

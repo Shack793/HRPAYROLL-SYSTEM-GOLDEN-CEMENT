@@ -13,8 +13,9 @@ export function OrderBadge({ status, portal = false, className, review }: { stat
   return <Badge tone={m.tone} className={className}>{portal && m.portal ? m.portal : m.label}</Badge>;
 }
 
-export function SlipBadge({ status }: { status: SlipStatus }) {
-  const m = SLIP_META[status] ?? { label: status, tone: "neutral" as const };
+/** A slip's place on the way out. Dispatched is weighed out and billed; it has left the plant once the gate let it out. */
+export function SlipBadge({ status, left }: { status: SlipStatus; left?: string | null }) {
+  const m = status === "DISPATCHED" && left === null ? { label: "Weighed out", tone: "accent" as const } : SLIP_META[status] ?? { label: status, tone: "neutral" as const };
   return <Badge tone={m.tone}>{m.label}</Badge>;
 }
 

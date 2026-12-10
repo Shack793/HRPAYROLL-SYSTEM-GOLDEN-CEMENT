@@ -105,7 +105,7 @@ export default function LoadingPlan() {
                       <li key={s.id}>
                         <Link href={`/sales/orders/${s.orderId}`} className={cn("block rounded-lg border bg-surface p-2.5 transition-colors hover:border-border-strong",
                           s.status === "HELD" ? "border-bad/40" : s.status === "DISPATCHED" ? "border-border opacity-70" : "border-border")}>
-                          <div className="flex items-center justify-between gap-2"><span className="font-mono text-[13px] font-semibold text-ink">{s.vehicleReg ?? "No truck yet"}</span><SlipBadge status={s.status} /></div>
+                          <div className="flex items-center justify-between gap-2"><span className="font-mono text-[13px] font-semibold text-ink">{s.vehicleReg ?? "No truck yet"}</span><SlipBadge status={s.status} left={s.leftAt} /></div>
                           <p className="mt-1 truncate text-[12.5px] font-medium text-fg">{s.customerName}</p>
                           <p className="text-[11.5px] text-faint">{qty(s.quantity, s.uom)} · {s.orderNo} · truck {s.truckSeq}</p>
                         </Link>

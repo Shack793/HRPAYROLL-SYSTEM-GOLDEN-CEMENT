@@ -6,64 +6,78 @@
 <style th:replace="~{documents/_parts :: styles}"></style>
 </head>
 <body>
-<div th:replace="~{documents/_parts :: footer}"></div>
-<div th:replace="~{documents/_parts :: header(${title}, ${receipt.receiptNo})}"></div>
+<div th:replace="~{documents/_parts :: page}"></div>
+<th:block th:with="badge=${receipt.status == 'REVERSED' ? 'Reversed' : 'Received'}, badgeTone=${receipt.status == 'REVERSED' ? 'bad' : 'good'}">
+  <div th:replace="~{documents/_parts :: header(${title}, ${receipt.receiptNo})}"></div>
+</th:block>
 
 <table class="boxes">
   <tr>
-    <td style="padding-right: 6pt;">
+    <td style="padding-right: 7pt;">
       <div class="box">
         <div class="label">Received from</div>
-        <div class="strong" th:text="${customer.name}">Customer</div>
+        <div class="party" th:text="${customer.name}">Customer</div>
         <div class="muted" th:text="'Account ' + ${customer.code} + (${customer.tin} != null ? ' · TIN ' + ${customer.tin} : '')">Account</div>
-        <div class="muted" th:if="${receipt.payerName != null}" th:text="'Paid by ' + ${receipt.payerName}">payer</div>
+        <div class="muted" th:if="${receipt.payerName != null and receipt.payerName != customer.name}" th:text="'Paid by ' + ${receipt.payerName}">payer</div>
       </div>
     </td>
-    <td style="padding-left: 6pt;">
+    <td style="padding-left: 7pt;">
       <div class="box">
+        <div class="label">Payment</div>
         <table class="kv">
-          <tr><td class="k">Date</td><td th:text="${#temporals.format(receiptDate, 'd MMMM yyyy')}">date</td></tr>
-          <tr><td class="k">Method</td><td th:text="${#strings.capitalize(#strings.replace(#strings.toLowerCase(receipt.method), '_', ' '))}">method</td></tr>
-          <tr th:if="${receipt.reference != null}"><td class="k">Reference</td><td class="mono" th:text="${receipt.reference}">ref</td></tr>
-          <tr><td class="k">Received by</td><td th:text="${receipt.cashierName}">cashier</td></tr>
+          <tr><td class="k">Date</td><td class="v" th:text="${#temporals.format(receiptDate, 'd MMMM yyyy')}">date</td></tr>
+          <tr><td class="k">Method</td><td class="v" th:text="${#strings.capitalize(#strings.replace(#strings.toLowerCase(receipt.method), '_', ' '))}">method</td></tr>
+          <tr th:if="${receipt.reference != null}"><td class="k">Reference</td><td class="v mono" th:text="${receipt.reference}">ref</td></tr>
+          <tr><td class="k">Received by</td><td class="v" th:text="${receipt.cashierName == 'payments-service' ? 'Bank feed, matched automatically' : receipt.cashierName}">cashier</td></tr>
         </table>
       </div>
     </td>
   </tr>
 </table>
 
-<table class="totals" style="margin-top: 0;">
-  <tr><td style="width: 55%;"></td><td class="muted">Amount received</td>
-      <td class="right mono" th:text="${#numbers.formatDecimal(receipt.amount, 1, 'COMMA', 2, 'POINT')}">0.00</td></tr>
-  <tr th:if="${receipt.whtAmount.signum() > 0}"><td></td>
-      <td class="muted" th:text="'Withholding tax (certificate ' + ${receipt.whtCertificateNo} + ')'">WHT</td>
-      <td class="right mono" th:text="${#numbers.formatDecimal(receipt.whtAmount, 1, 'COMMA', 2, 'POINT')}">0.00</td></tr>
-  <tr th:if="${receipt.vatWithheldAmount.signum() > 0}"><td></td>
-      <td class="muted" th:text="'VAT withheld (certificate ' + ${receipt.vatWithholdingCertificateNo} + ')'">VAT</td>
-      <td class="right mono" th:text="${#numbers.formatDecimal(receipt.vatWithheldAmount, 1, 'COMMA', 2, 'POINT')}">0.00</td></tr>
-  <tr class="sum"><td></td><td>Total settled (GHS)</td>
-      <td class="right mono" th:text="${#numbers.formatDecimal(receipt.settledAmount, 1, 'COMMA', 2, 'POINT')}">0.00</td></tr>
-</table>
-
-<div class="label" style="margin-top: 14pt;">Applied to</div>
+<div class="section">Applied to</div>
 <table class="lines">
   <thead><tr><th>Invoice</th><th>Invoice date</th><th>Order</th><th class="num">Cement</th><th class="num">Amount applied</th></tr></thead>
   <tbody>
     <tr th:each="a : ${allocations}">
       <td class="mono" th:text="${a.invoice_no}">INV</td>
       <td th:text="${a.invoice_date}">date</td>
-      <td class="mono" th:text="${a.order_ref != null ? a.order_ref : ''}">SO</td>
-      <td class="num mono" th:text="${a.tonnes != null and a.tonnes.signum() > 0 ? #numbers.formatDecimal(a.tonnes, 1, 'COMMA', 2, 'POINT') + ' t' : ''}">35.00 t</td>
+      <td class="mono" th:text="${a.order_ref != null ? a.order_ref : '—'}">SO</td>
+      <td class="num mono" th:text="${a.tonnes != null and a.tonnes.signum() > 0 ? #numbers.formatDecimal(a.tonnes, 1, 'COMMA', 2, 'POINT') + ' t' : '—'}">35.00 t</td>
       <td class="num mono" th:text="${#numbers.formatDecimal(a.amount, 1, 'COMMA', 2, 'POINT')}">0.00</td>
     </tr>
     <tr th:if="${unapplied.signum() > 0}">
       <td colspan="4" class="muted">Held as credit on the account</td>
       <td class="num mono" th:text="${#numbers.formatDecimal(unapplied, 1, 'COMMA', 2, 'POINT')}">0.00</td>
     </tr>
+    <tr th:if="${#lists.isEmpty(allocations) and unapplied.signum() == 0}"><td colspan="5" class="muted">Not applied to an invoice yet.</td></tr>
   </tbody>
 </table>
 
-<div style="margin-top: 10pt;" th:if="${receipt.status == 'REVERSED'}"><span class="stamp void">Reversed</span></div>
+<table class="settle">
+  <tr>
+    <td class="side">
+      <div class="words">
+        <div class="label">Amount in words</div>
+        <div class="text" th:text="${words.ghs(receipt.settledAmount)}">One hundred and fifty thousand and sixty Ghana cedis only</div>
+      </div>
+      <div th:if="${receipt.status == 'REVERSED'}"><span class="stamp void">Reversed</span></div>
+    </td>
+    <td>
+      <table class="sums">
+        <tr><td class="k">Amount received</td><td class="v" th:text="${#numbers.formatDecimal(receipt.amount, 1, 'COMMA', 2, 'POINT')}">0.00</td></tr>
+        <tr th:if="${receipt.whtAmount.signum() > 0}"><td class="k" th:text="'Withholding tax (certificate ' + ${receipt.whtCertificateNo} + ')'">WHT</td>
+            <td class="v" th:text="${#numbers.formatDecimal(receipt.whtAmount, 1, 'COMMA', 2, 'POINT')}">0.00</td></tr>
+        <tr th:if="${receipt.vatWithheldAmount.signum() > 0}"><td class="k" th:text="'VAT withheld (certificate ' + ${receipt.vatWithholdingCertificateNo} + ')'">VAT</td>
+            <td class="v" th:text="${#numbers.formatDecimal(receipt.vatWithheldAmount, 1, 'COMMA', 2, 'POINT')}">0.00</td></tr>
+        <tr class="gap"><td colspan="2"></td></tr>
+        <tr class="grand"><td class="k">Total settled · GHS</td>
+            <td class="v" th:text="${#numbers.formatDecimal(receipt.settledAmount, 1, 'COMMA', 2, 'POINT')}">0.00</td></tr>
+      </table>
+    </td>
+  </tr>
+</table>
+
 <div th:replace="~{documents/_parts :: verify('Scan the code to confirm this receipt is genuine.')}"></div>
 </body>
 </html>

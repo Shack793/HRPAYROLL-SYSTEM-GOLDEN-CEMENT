@@ -6,32 +6,35 @@
 <style th:replace="~{documents/_parts :: styles}"></style>
 </head>
 <body>
-<div th:replace="~{documents/_parts :: footer}"></div>
-<div th:replace="~{documents/_parts :: header(${title}, ${batchNo})}"></div>
+<div th:replace="~{documents/_parts :: page}"></div>
+<th:block th:with="badge=${batch.undone_at != null ? 'Withdrawn' : 'Credit applied'}, badgeTone=${batch.undone_at != null ? 'bad' : 'good'}">
+  <div th:replace="~{documents/_parts :: header(${title}, ${batchNo})}"></div>
+</th:block>
 
 <table class="boxes">
   <tr>
-    <td style="padding-right: 6pt;">
+    <td style="padding-right: 7pt;">
       <div class="box">
         <div class="label">Distributor</div>
-        <div class="strong" th:text="${customer.name}">Customer</div>
+        <div class="party" th:text="${customer.name}">Customer</div>
         <div class="muted" th:text="'Account ' + ${customer.code} + (${customer.tin} != null ? ' · TIN ' + ${customer.tin} : '')">Account</div>
       </div>
     </td>
-    <td style="padding-left: 6pt;">
+    <td style="padding-left: 7pt;">
       <div class="box">
+        <div class="label">Advice</div>
         <table class="kv">
-          <tr><td class="k">Date</td><td th:text="${#temporals.format(adviceDate, 'd MMMM yyyy')}">date</td></tr>
-          <tr><td class="k">Paid from</td><td>Credit on your account</td></tr>
-          <tr><td class="k">Invoices paid</td><td th:text="${#lists.size(lines)}">1</td></tr>
-          <tr><td class="k">Prepared</td><td th:text="${by}">by</td></tr>
+          <tr><td class="k">Date</td><td class="v" th:text="${#temporals.format(adviceDate, 'd MMMM yyyy')}">date</td></tr>
+          <tr><td class="k">Paid from</td><td class="v">Credit on your account</td></tr>
+          <tr><td class="k">Invoices paid</td><td class="v" th:text="${#lists.size(lines)}">1</td></tr>
+          <tr><td class="k">Prepared</td><td class="v" th:text="${by}">by</td></tr>
         </table>
       </div>
     </td>
   </tr>
 </table>
 
-<p class="muted" style="margin: 0 0 8pt 0;">
+<p class="muted" style="margin: 0 0 10pt 0;">
   Money you paid earlier and held as credit on your account has been used to pay the invoices below.
   No new money has moved: this advice records which invoices that credit settled.
 </p>
@@ -42,10 +45,10 @@
   </thead>
   <tbody>
     <tr th:each="l : ${lines}">
-      <td class="mono" style="white-space: nowrap;" th:text="${l.invoice_no}">INV</td>
-      <td style="white-space: nowrap;" th:text="${l.invoice_date}">date</td>
-      <td style="white-space: nowrap;" th:text="${l.due_date}">due</td>
-      <td class="mono muted" style="white-space: nowrap;" th:text="${l.source_receipt_no != null ? l.source_receipt_no : 'Account credit'}">RCT</td>
+      <td class="mono nowrap" th:text="${l.invoice_no}">INV</td>
+      <td class="nowrap" th:text="${l.invoice_date}">date</td>
+      <td class="nowrap" th:text="${l.due_date}">due</td>
+      <td class="mono muted nowrap" th:text="${l.source_receipt_no != null ? l.source_receipt_no : 'Account credit'}">RCT</td>
       <td class="num mono" th:text="${#numbers.formatDecimal(l.total, 1, 'COMMA', 2, 'POINT')}">0.00</td>
       <td class="num mono strong" th:text="${#numbers.formatDecimal(l.amount, 1, 'COMMA', 2, 'POINT')}">0.00</td>
       <td class="num mono" th:text="${l.balance_now.signum() > 0 ? #numbers.formatDecimal(l.balance_now, 1, 'COMMA', 2, 'POINT') : 'Paid'}">0.00</td>
@@ -53,14 +56,27 @@
   </tbody>
 </table>
 
-<table class="totals">
-  <tr class="sum"><td style="width: 55%;"></td><td>Credit applied (GHS)</td>
-      <td class="right mono" th:text="${#numbers.formatDecimal(amount, 1, 'COMMA', 2, 'POINT')}">0.00</td></tr>
-  <tr><td></td><td class="muted">Credit still on your account</td>
-      <td class="right mono" th:text="${#numbers.formatDecimal(creditLeft, 1, 'COMMA', 2, 'POINT')}">0.00</td></tr>
+<table class="settle">
+  <tr>
+    <td class="side">
+      <div class="words">
+        <div class="label">Amount in words</div>
+        <div class="text" th:text="${words.ghs(amount)}">words</div>
+      </div>
+      <div th:if="${batch.undone_at != null}"><span class="stamp void">Withdrawn</span></div>
+    </td>
+    <td>
+      <table class="sums">
+        <tr class="grand"><td class="k">Credit applied · GHS</td>
+            <td class="v" th:text="${#numbers.formatDecimal(amount, 1, 'COMMA', 2, 'POINT')}">0.00</td></tr>
+        <tr class="gap"><td colspan="2"></td></tr>
+        <tr><td class="k">Credit still on your account</td>
+            <td class="v" th:text="${#numbers.formatDecimal(creditLeft, 1, 'COMMA', 2, 'POINT')}">0.00</td></tr>
+      </table>
+    </td>
+  </tr>
 </table>
 
-<div style="margin-top: 10pt;" th:if="${batch.undone_at != null}"><span class="stamp void">Withdrawn</span></div>
 <div th:replace="~{documents/_parts :: verify('Scan the code to confirm this payment advice is genuine and still stands.')}"></div>
 </body>
 </html>

@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, cn, relative, Skeleton, StatCard } from "@pms/ui";
-import { Check, ChevronRight, RefreshCw } from "lucide-react";
+import { ChevronRight, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
@@ -48,13 +48,4 @@ export function RefreshStatus({ updatedAt, refreshing, onRefresh }: { updatedAt:
   return <Button variant="ghost" size="sm" onClick={onRefresh} disabled={refreshing} aria-label="Refresh operations">
     <RefreshCw className={refreshing ? "animate-spin" : ""} /><span className="text-[12px]">{refreshing ? "Refreshing" : updatedAt ? `Updated ${relative(new Date(updatedAt).toISOString())}` : "Refresh"}</span>
   </Button>;
-}
-
-/** A cement truck's way through the plant; {@code notes} put each step's figure under it (the empty weight, the net). */
-export function TruckJourney({ stage, held = false, notes }: { stage: number; held?: boolean; notes?: (string | null | undefined)[] }) {
-  return <ol className={cn("ops-journey", held && "ops-journey-held")} aria-label="Truck journey">
-    {["Admitted", "Weighed in", "Loaded", "Weighed out", "Gate exit"].map((s, i) => <li key={s} data-complete={i < stage} data-current={i === stage}>
-      <span>{i < stage ? <Check /> : i + 1}</span><p>{s}{notes?.[i] ? <small className="mt-0.5 block font-mono text-[10px] tabular text-faint">{notes[i]}</small> : null}</p>
-    </li>)}
-  </ol>;
 }

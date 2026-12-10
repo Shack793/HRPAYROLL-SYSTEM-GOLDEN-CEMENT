@@ -1,9 +1,67 @@
-<!DOCTYPE html><html xmlns:th="http://www.thymeleaf.org"><head><meta charset="UTF-8"/><title>Truck appointment</title><style th:replace="~{documents/_parts :: styles}"></style></head><body>
-<div th:replace="~{documents/_parts :: header(${title}, ${appointment.apptNo})}"></div>
-<h2 th:text="${appointment.vehicleReg + ' / ' + appointment.driverName}"></h2>
-<p th:text="${#strings.capitalize(#strings.toLowerCase(#strings.replace(appointment.purpose, '_', ' '))) + ' · ' + #strings.capitalize(#strings.toLowerCase(appointment.status))}"></p>
-<p>Individual truck pickup / departure: <strong th:text="${#temporals.format(appointment.departAt, 'EEE d MMM yyyy, HH:mm') + ' GMT'}"></strong></p><p>Expected return: <span th:text="${#temporals.format(appointment.returnBy, 'EEE d MMM yyyy, HH:mm') + ' GMT'}"></span></p>
-<p th:text="${appointment.destination ?: appointment.pickupLocation}"></p>
-<table class="boxes"><tr><td><div class="box"><h3>OUTGOING — one use</h3><img width="160" height="160" th:src="${outboundQr}"/><p th:text="${tokens.outbound_used_at != null ? 'USED / INVALID' : 'Valid only while scheduled'}"></p></div></td><td><div class="box"><h3>INCOMING — one use</h3><img width="160" height="160" th:src="${inboundQr}"/><p th:text="${tokens.inbound_used_at != null ? 'USED / INVALID' : 'Valid only after departure'}"></p></div></td></tr></table>
-<p>Staff sign-in is required to check these codes. Each direction is used once. Departure invalidates the outgoing code; return or cancellation invalidates both. A copied printout cannot reset a used code. Weight, payment and gate clearance checks still apply.</p>
-</body></html>
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="UTF-8"/>
+<title>Truck appointment</title>
+<style th:replace="~{documents/_parts :: styles}"></style>
+<style>
+  .truck { border: 1.2pt solid #1d1710; border-radius: 9pt; padding: 12pt 14pt; margin-bottom: 14pt; }
+  .truck table { width: 100%; border-collapse: collapse; }
+  .truck td { vertical-align: top; padding: 0; }
+  .reg { font-family: "Geist Mono", monospace; font-size: 22pt; font-weight: 600; letter-spacing: 1pt; color: #1d1710; line-height: 1.15; }
+  .codes { width: 100%; border-collapse: separate; border-spacing: 0; margin-bottom: 14pt; }
+  .codes > tbody > tr > td, .codes > tr > td { width: 50%; vertical-align: top; }
+  .code { border: 0.6pt solid #e5d6b6; border-radius: 8pt; padding: 12pt; text-align: center; background-color: rgba(168, 118, 31, 0.045); }
+  .code.used { background-color: #fbe4e1; border-color: #efb4ac; }
+  .code .frame { display: inline-block; background-color: #ffffff; border: 0.6pt solid #e5d6b6; border-radius: 6pt; padding: 6pt; margin: 4pt 0 8pt; }
+  .code img { width: 128pt; height: 128pt; display: block; }
+  .code .state { font-size: 8pt; font-weight: 600; color: #1d1710; }
+  .code.used .state { color: #a51f14; }
+</style>
+</head>
+<body>
+<div th:replace="~{documents/_parts :: page}"></div>
+<th:block th:with="badge=${#strings.capitalize(#strings.toLowerCase(appointment.status))}, badgeTone=${appointment.status == 'CANCELLED' ? 'bad' : 'gold'}">
+  <div th:replace="~{documents/_parts :: header(${title}, ${appointment.apptNo})}"></div>
+</th:block>
+
+<div class="truck">
+  <table><tr>
+    <td style="width: 50%;">
+      <div class="label">Truck</div>
+      <div class="reg" th:text="${appointment.vehicleReg}">GT 8812-21</div>
+      <div class="muted" th:text="${'Driver ' + appointment.driverName}">Driver</div>
+    </td>
+    <td>
+      <div class="label" th:text="${#strings.capitalize(#strings.toLowerCase(#strings.replace(appointment.purpose, '_', ' ')))}">Delivery run</div>
+      <table class="kv">
+        <tr><td class="k">Leaves</td><td class="v strong" th:text="${#temporals.format(appointment.departAt, 'EEE d MMM yyyy, HH:mm') + ' GMT'}"></td></tr>
+        <tr><td class="k">Back by</td><td class="v" th:text="${#temporals.format(appointment.returnBy, 'EEE d MMM yyyy, HH:mm') + ' GMT'}"></td></tr>
+        <tr th:if="${appointment.destination != null or appointment.pickupLocation != null}"><td class="k">Where</td>
+            <td class="v" th:text="${appointment.destination ?: appointment.pickupLocation}"></td></tr>
+      </table>
+    </td>
+  </tr></table>
+</div>
+
+<table class="codes"><tr>
+  <td style="padding-right: 7pt;">
+    <div class="code" th:classappend="${tokens.outbound_used_at != null} ? 'used'">
+      <div class="label">Going out · one use</div>
+      <div class="frame"><img th:src="${outboundQr}" alt="Outgoing code"/></div>
+      <div class="state" th:text="${tokens.outbound_used_at != null ? 'Used: no longer valid' : 'Valid while the appointment is scheduled'}"></div>
+    </div>
+  </td>
+  <td style="padding-left: 7pt;">
+    <div class="code" th:classappend="${tokens.inbound_used_at != null} ? 'used'">
+      <div class="label">Coming back · one use</div>
+      <div class="frame"><img th:src="${inboundQr}" alt="Incoming code"/></div>
+      <div class="state" th:text="${tokens.inbound_used_at != null ? 'Used: no longer valid' : 'Valid after the truck has left'}"></div>
+    </div>
+  </td>
+</tr></table>
+
+<p class="note">Staff sign-in is required to check these codes. Each direction is used once. Departure invalidates the outgoing code; return or
+  cancellation invalidates both. A copied printout cannot reset a used code. Weight, payment and gate clearance checks still apply.</p>
+</body>
+</html>

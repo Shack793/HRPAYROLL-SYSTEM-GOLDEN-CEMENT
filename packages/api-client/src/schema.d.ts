@@ -1034,6 +1034,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sales/distributors/{id}/sign-ins/{userId}/reset-second-factor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reset a portal sign-in's 2FA after a lost or new phone: they set up a new authenticator when next asked (sales manager) */
+        post: operations["reset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sales/distributors/{id}/activities": {
         parameters: {
             query?: never;
@@ -1285,7 +1302,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Register a new distributor with the business registration and the owner's Ghana Card; a confirmation link is emailed */
+        /** Register a new distributor with the business registration and the owner's Ghana Card (up to three files each, such as both sides of the card); a confirmation link is emailed */
         post: operations["register"];
         delete?: never;
         options?: never;
@@ -1352,6 +1369,23 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["requestChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/wallet/top-ups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tell accounts about a bank or mobile money payment made to top up the wallet, with one to five photos or PDFs (parts named "files") */
+        post: operations["topUp"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1877,8 +1911,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Tell accounts about a bank or mobile money payment, with an optional photo of the slip */
+        /** Tell accounts about a bank or mobile money payment, with one to five photos or PDFs proving it (parts named "files") */
         post: operations["paymentNotice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/orders/{id}/pay-from-wallet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pay an order waiting for payment from the wallet's free money */
+        post: operations["pay"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2352,7 +2403,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Packing confirms the bags on a truck that is weighed in (bags: up to the slip; left out, the slip's count) */
+        /** Marks a weighed-in truck loaded (bags: up to the slip; left out, the slip's count); its loaded weight follows from its empty weight and the bags */
         post: operations["loaded"];
         delete?: never;
         options?: never;
@@ -2940,6 +2991,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["ask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/reprint": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reprint"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3847,8 +3914,42 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Finished cement: in store, promised to approved orders, free for new ones, and waiting for approval */
+        /** Finished cement: in store, set aside for paid orders, free for new ones, and wanted by orders not paid yet */
         get: operations["stock"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/stock/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The sales manager's stock page: all the plant's finished cement, what paid orders have set aside, what is free, what unpaid orders want, how fast it leaves and is made, and the orders behind it */
+        get: operations["stockOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/stock/moves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every bag in and out of the plant's store, newest first (kind: IN, OUT, OUTPUT, DISPATCH, COUNT, ADJUSTMENT...) */
+        get: operations["stockMoves"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3931,6 +4032,38 @@ export interface paths {
             cookie?: never;
         };
         get: operations["noticeSlip"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/payment-notices/{id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["noticeFiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/payment-notices/{id}/files/{fileId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["noticeFile"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4077,6 +4210,23 @@ export interface paths {
             cookie?: never;
         };
         get: operations["distributor"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/distributors/{id}/sign-ins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The distributor's portal sign-ins (the owner and their retailers), with whether each has set up 2FA */
+        get: operations["signIns"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4518,6 +4668,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/portal/wallet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The distributor's wallet: money paid in and not yet used, what is held for orders, and its history */
+        get: operations["wallet_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/wallet/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The wallet's headline figures, for the order form and home */
+        get: operations["summary_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/portal/tracking": {
         parameters: {
             query?: never;
@@ -4606,7 +4790,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["summary_1"];
+        get: operations["summary_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4622,7 +4806,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Your stock: each product in the store, set aside for retailers, kept back and free; its pace and what is on the way */
+        /** Your stock: each product in the store, set aside for paid retailer orders, kept back and free; its pace and what is on the way */
         get: operations["overview_2"];
         put?: never;
         post?: never;
@@ -4714,6 +4898,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/portal/second-factor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Two-step sign-in (2FA) for the wallet: whether it's asked, until when the last code counts, and what is set up */
+        get: operations["status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/portal/retailers/activity": {
         parameters: {
             query?: never;
@@ -4755,7 +4956,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Retailer orders (view: OPEN, WAITING, APPROVED, DELIVERED, CLOSED or ALL): a retailer's own, or every retailer's for the owner */
+        /** Retailer orders (view: OPEN, WAITING, APPROVED, DELIVERED, CLOSED or ALL; sort: newest or oldest): a retailer's own, or every retailer's for the owner */
         get: operations["list_8"];
         put?: never;
         post?: never;
@@ -4998,6 +5199,38 @@ export interface paths {
             cookie?: never;
         };
         get: operations["noticeSlip_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/payment-notices/{id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["noticeFiles_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/payment-notices/{id}/files/{fileId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["noticeFile_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5357,7 +5590,7 @@ export interface paths {
             cookie?: never;
         };
         /** Live figures: today against the same time yesterday, hour by hour, and what is waiting */
-        get: operations["summary_2"];
+        get: operations["summary_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5509,7 +5742,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["summary_3"];
+        get: operations["summary_4"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5576,7 +5809,7 @@ export interface paths {
             cookie?: never;
         };
         /** Stock by material and place, today's receipts and dispatches, and what needs attention */
-        get: operations["summary_4"];
+        get: operations["summary_5"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5728,7 +5961,7 @@ export interface paths {
             cookie?: never;
         };
         /** Trucks available, in maintenance and out; papers and licences running out */
-        get: operations["summary_5"];
+        get: operations["summary_6"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7131,6 +7364,8 @@ export interface components {
             customerName?: string;
             /** Format: date-time */
             pickupAt?: string;
+            /** Format: date-time */
+            leftAt?: string;
         };
         WeighOutResult: {
             slip?: components["schemas"]["SlipView"];
@@ -7222,6 +7457,20 @@ export interface components {
             nextAction?: string;
             /** Format: date */
             dueOn?: string;
+        };
+        PortalSignIn: {
+            id?: string;
+            username?: string;
+            name?: string;
+            email?: string;
+            enabled?: boolean;
+            retailer?: boolean;
+            secondFactors?: components["schemas"]["SecondFactors"];
+        };
+        SecondFactors: {
+            authenticator?: boolean;
+            /** Format: int32 */
+            passkeys?: number;
         };
         ActivityInput: {
             kind?: string;
@@ -7752,7 +8001,7 @@ export interface components {
             approve?: boolean;
             note?: string;
         };
-        Bags: {
+        Loaded: {
             bags?: number;
         };
         Slip: {
@@ -7924,6 +8173,7 @@ export interface components {
             minutesOnSite?: number;
             mayExit?: boolean;
             exitReason?: string;
+            exitCode?: string;
             documentRequired?: boolean;
             /** Format: uuid */
             ticketId?: string;
@@ -8267,13 +8517,6 @@ export interface components {
             /** Format: date-time */
             at?: string;
         };
-        Loaded: {
-            bagsLoaded?: number;
-            /** Format: int32 */
-            loadingPoint?: number;
-            /** Format: date-time */
-            at?: string;
-        };
         DeliveryReversed: {
             module?: string;
             type?: string;
@@ -8290,6 +8533,18 @@ export interface components {
             delayDays?: number;
             /** Format: int32 */
             collectionPercent?: number;
+        };
+        Result: {
+            /** Format: int32 */
+            reprinted?: number;
+            /** Format: int32 */
+            failed?: number;
+            /** Format: int64 */
+            remaining?: number;
+            byType?: {
+                [key: string]: number;
+            };
+            problems?: string[];
         };
         CustomerInput: {
             /** Format: uuid */
@@ -8728,6 +8983,17 @@ export interface components {
             kind?: string;
             permissions?: string[];
         };
+        PageResultMapStringObject: {
+            items?: {
+                [key: string]: unknown;
+            }[];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            total?: number;
+        };
         Member: {
             id?: string;
             username?: string;
@@ -8758,6 +9024,18 @@ export interface components {
             askOverride?: boolean;
             sendForLoading?: boolean;
             markLoaded?: boolean;
+            payFromWallet?: boolean;
+        };
+        Amendment: {
+            /** Format: date-time */
+            at?: string;
+            by?: string;
+            changes?: components["schemas"]["Change"][];
+        };
+        Change: {
+            what?: string;
+            before?: string;
+            after?: string;
         };
         Check: {
             key?: string;
@@ -8827,6 +9105,7 @@ export interface components {
             plannedTrucks?: components["schemas"]["PlannedOrderTruck"][];
             weighbridgeDispatch?: boolean;
             paymentAmount?: number;
+            amendment?: components["schemas"]["Amendment"];
         };
         PlannedOrderTruck: {
             sku?: string;
@@ -8864,6 +9143,7 @@ export interface components {
             late?: boolean;
             clear?: boolean;
             ownOrder?: boolean;
+            amendment?: components["schemas"]["Amendment"];
         };
         Definition: {
             key?: string;
@@ -8888,17 +9168,6 @@ export interface components {
             totals?: {
                 [key: string]: unknown;
             };
-        };
-        PageResultMapStringObject: {
-            items?: {
-                [key: string]: unknown;
-            }[];
-            /** Format: int32 */
-            page?: number;
-            /** Format: int32 */
-            size?: number;
-            /** Format: int64 */
-            total?: number;
         };
         Receipt: {
             /** Format: uuid */
@@ -11241,6 +11510,7 @@ export interface operations {
                 "multipart/form-data": {
                     /** Format: binary */
                     file?: string;
+                    files?: string[];
                 };
             };
         };
@@ -11474,6 +11744,29 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    reset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalSignIn"][];
                 };
             };
         };
@@ -12139,6 +12432,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PriceChange"];
+                };
+            };
+        };
+    };
+    topUp: {
+        parameters: {
+            query: {
+                amount: number;
+                method: string;
+                reference: string;
+                paidOn?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file?: string;
+                    files?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };
@@ -13050,6 +13378,7 @@ export interface operations {
                 "multipart/form-data": {
                     /** Format: binary */
                     file?: string;
+                    files?: string[];
                 };
             };
         };
@@ -13063,6 +13392,28 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    pay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderView"];
                 };
             };
         };
@@ -13981,7 +14332,7 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": components["schemas"]["Bags"];
+                "application/json": components["schemas"]["Loaded"];
             };
         };
         responses: {
@@ -15089,6 +15440,28 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    reprint: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Result"];
                 };
             };
         };
@@ -16918,6 +17291,53 @@ export interface operations {
             };
         };
     };
+    stockOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    stockMoves: {
+        parameters: {
+            query?: {
+                sku?: string;
+                kind?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageResultMapStringObject"];
+                };
+            };
+        };
+    };
     salesStaff: {
         parameters: {
             query?: never;
@@ -17014,6 +17434,53 @@ export interface operations {
             header?: never;
             path: {
                 id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+        };
+    };
+    noticeFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
+                };
+            };
+        };
+    };
+    noticeFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                fileId: string;
             };
             cookie?: never;
         };
@@ -17233,6 +17700,28 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    signIns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalSignIn"][];
                 };
             };
         };
@@ -17862,6 +18351,50 @@ export interface operations {
             };
         };
     };
+    wallet_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    summary_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
     trucks_4: {
         parameters: {
             query?: never;
@@ -17976,7 +18509,7 @@ export interface operations {
             };
         };
     };
-    summary_1: {
+    summary_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -18135,6 +18668,28 @@ export interface operations {
             };
         };
     };
+    status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
     activity: {
         parameters: {
             query?: never;
@@ -18185,6 +18740,7 @@ export interface operations {
                 view?: string;
                 retailer?: string;
                 q?: string;
+                sort?: string;
             };
             header?: never;
             path?: never;
@@ -18526,6 +19082,53 @@ export interface operations {
             header?: never;
             path: {
                 id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+        };
+    };
+    noticeFiles_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
+                };
+            };
+        };
+    };
+    noticeFile_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                fileId: string;
             };
             cookie?: never;
         };
@@ -19022,7 +19625,7 @@ export interface operations {
             };
         };
     };
-    summary_2: {
+    summary_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -19231,7 +19834,7 @@ export interface operations {
             };
         };
     };
-    summary_3: {
+    summary_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -19321,7 +19924,7 @@ export interface operations {
             };
         };
     };
-    summary_4: {
+    summary_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -19525,7 +20128,7 @@ export interface operations {
             };
         };
     };
-    summary_5: {
+    summary_6: {
         parameters: {
             query?: never;
             header?: never;

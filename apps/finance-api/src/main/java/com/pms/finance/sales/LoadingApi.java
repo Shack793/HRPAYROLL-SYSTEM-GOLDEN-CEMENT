@@ -33,8 +33,17 @@ public interface LoadingApi {
 
     Optional<Slip> slip(UUID slipId);
 
-    /** The slip a truck is here for: released or loading, matched on its registration. */
-    Optional<Slip> openSlipForVehicle(String vehicleReg);
+    /** The slip a truck is here for: the first of {@link #openSlipsForVehicle}. */
+    default Optional<Slip> openSlipForVehicle(String vehicleReg) {
+        return openSlipsForVehicle(vehicleReg).stream().findFirst();
+    }
+
+    /**
+     * Every slip still open for a truck, matched on its registration, the one it is here for first: a slip it is part-way
+     * through (weighed in during the last two days), then today's booking, then the latest earlier one, then any booked for a
+     * later day. Two trips on one booking go in turn. Used and cancelled slips are never among them.
+     */
+    List<Slip> openSlipsForVehicle(String vehicleReg);
 
     /**
      * Slips matching what someone types: part of the slip or order number, the truck, the customer or the driver. Slips
@@ -52,11 +61,20 @@ public interface LoadingApi {
     /** The truck was weighed empty: the slip is on the weighbridge. Refused if the order isn't released or the truck doesn't match. */
     Slip weighedIn(String ref, String vehicleReg, BigDecimal tareKg, String ticketNo, OffsetDateTime at);
 
+    /**
+     * The weighbridge closed the truck's unfinished weigh-in on this slip, because it came back on a later one: the slip is
+     * open again, without its empty weight or bag count. Nothing happens to a slip that isn't weighed in or loaded.
+     */
+    Slip weighInWithdrawn(String ref, String reason);
+
     /** Packing confirmed the bags on the truck. */
     Slip loaded(String ref, BigDecimal bagsLoaded);
 
     /** The truck was weighed loaded: within tolerance it is dispatched and billed, otherwise held for the sales manager. */
     WeighOut weighedOut(String ref, BigDecimal grossKg, BigDecimal tareKg, String ticketNo, OffsetDateTime at);
+
+    /** The gate let the dispatched truck on this slip out: it has left the plant. Nothing happens to a slip not dispatched. */
+    void left(String ref, OffsetDateTime at);
 
     /** A company truck booked to deliver a confirmed delivery order: named on the order's next slip without a truck. */
     Slip assignCompanyTruck(UUID orderId, String vehicleReg, String driverName, String driverPhone);
@@ -93,6 +111,24 @@ public interface LoadingApi {
 
         public boolean bagged() {
             return "BAG".equals(uom);
+        }
+
+        /** What is on the truck, net: the bags the bay put on it (else the slip's) × their weight, or the bulk tonnes. */
+        public BigDecimal loadedKg() {
+            if (tonnes == null) {
+                return null;
+            }
+            BigDecimal kg = tonnes.multiply(new BigDecimal("1000"));
+            if (!bagged() || bagsLoaded == null || quantity == null || quantity.signum() == 0) {
+                return kg;
+            }
+            return kg.multiply(bagsLoaded).divide(quantity, 1, java.math.RoundingMode.HALF_UP);
+        }
+
+        /** The loaded weight, once the empty weight is known: the empty weight plus what is on the truck. */
+        public BigDecimal loadedGrossKg(BigDecimal emptyKg) {
+            BigDecimal load = loadedKg();
+            return emptyKg == null || load == null ? null : emptyKg.add(load).setScale(1, java.math.RoundingMode.HALF_UP);
         }
     }
 

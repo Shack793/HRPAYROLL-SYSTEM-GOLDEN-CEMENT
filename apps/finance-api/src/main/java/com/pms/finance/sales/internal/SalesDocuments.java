@@ -31,7 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
  * the driver brings and the one the gate checks always agree.
  */
 @Component
-class SalesDocuments implements DocumentsApi.StatusSource {
+class SalesDocuments implements DocumentsApi.StatusSource, DocumentsApi.Reprinter {
 
     private static final Logger log = LoggerFactory.getLogger(SalesDocuments.class);
     static final String ORDER = "SALES_ORDER";
@@ -175,6 +175,21 @@ class SalesDocuments implements DocumentsApi.StatusSource {
     @Override
     public boolean supports(String docType) {
         return List.of(ORDER, SLIP).contains(docType);
+    }
+
+    @Override
+    public boolean reprints(String docType) {
+        return ORDER.equals(docType) || SLIP.equals(docType);
+    }
+
+    @Override
+    @Transactional
+    public void reprint(String docType, UUID subjectId) {
+        if (ORDER.equals(docType)) {
+            order(subjectId, true);
+        } else {
+            slip(subjectId, true);
+        }
     }
 
     @Override

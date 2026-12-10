@@ -64,7 +64,7 @@ function useReducedMotion() {
 }
 
 /** A number that counts up to its value, easing out, whenever the value changes. */
-function useCountUp(value: number | null, ms = 900) {
+export function useCountUp(value: number | null, ms = 900) {
   const reduced = useReducedMotion();
   const [shown, setShown] = React.useState(0);
   const from = React.useRef(0);
@@ -87,7 +87,7 @@ function useCountUp(value: number | null, ms = 900) {
 }
 
 /** True one frame after mount, so widths and angles animate in from zero. */
-function useArrived(key: string) {
+export function useArrived(key: string) {
   const [arrived, setArrived] = React.useState(false);
   React.useEffect(() => {
     setArrived(false);
@@ -97,7 +97,7 @@ function useArrived(key: string) {
   return arrived;
 }
 
-function copy(text: string, what: string) {
+export function copy(text: string, what: string) {
   void navigator.clipboard?.writeText(text).then(() => toast.success(`${what} copied`), () => toast.error("Copy isn't available here"));
 }
 
@@ -262,7 +262,7 @@ export function TicketSheet({ id, onClose, siblings, onNavigate }: {
   );
 }
 
-function Kbd({ children }: { children: React.ReactNode }) {
+export function Kbd({ children }: { children: React.ReactNode }) {
   return <kbd className="ml-1 hidden rounded border border-current/30 px-1 text-[10px] font-medium opacity-60 sm:inline">{children}</kbd>;
 }
 
@@ -440,7 +440,7 @@ function Legend({ active, onEnter, swatch, label, value, center, right }: {
 }
 
 /** How far the net weight is from what it should be: the needle swings within ±3%, the green band is the tolerance. */
-function Gauge({ net, expected, against }: { net: number; expected: number; against: string }) {
+export function Gauge({ net, expected, against }: { net: number; expected: number; against: string }) {
   const dev = ((net - expected) / expected) * 100;
   const clamped = Math.max(-3, Math.min(3, dev));
   const arrived = useArrived(`${net}:${expected}`);
@@ -681,6 +681,8 @@ function MatchDialog({ ticket, open, onClose }: { ticket: Ticket; open: boolean;
 function PrintTicket({ t }: { t: Ticket }) {
   return (
     <div className="print-ticket" aria-hidden>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className="print-ticket-watermark" src="/brand/golden-cement-watermark.jpg" alt="" />
       <header>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/brand/golden-cement-logo.webp" alt="" />

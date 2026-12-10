@@ -72,7 +72,8 @@ public final class Sales {
                     String driverPhone, Integer loadingPoint, BigDecimal tareKg, BigDecimal grossKg, BigDecimal netKg,
                     BigDecimal bagsLoaded, String weighbridgeTicket, String holdReason, OffsetDateTime weighedInAt,
                     OffsetDateTime loadedAt, OffsetDateTime dispatchedAt, OffsetDateTime receivedAt, UUID invoiceId,
-                    String invoiceNo, LocalDate scheduledDate, String customerName, OffsetDateTime pickupAt) {
+                    String invoiceNo, LocalDate scheduledDate, String customerName, OffsetDateTime pickupAt,
+                    OffsetDateTime leftAt) {
     }
 
     /** One check the sales manager sees before deciding: ok, warn or stop. */

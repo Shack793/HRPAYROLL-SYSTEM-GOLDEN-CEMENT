@@ -25,7 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 @Transactional
-public class Waybills implements DocumentsApi.StatusSource {
+public class Waybills implements DocumentsApi.StatusSource, DocumentsApi.Reprinter {
     private static final Pattern SEAL_SPLIT = Pattern.compile("[\\s,;/]+");
 
     private final Tickets tickets;
@@ -68,6 +68,25 @@ public class Waybills implements DocumentsApi.StatusSource {
         requireReady(t);
         var previous=documents.latest("WAYBILL", id);
         if(previous.isPresent()) return documents.content(previous.get().id());
+        var doc=print(t, java.util.Optional.empty());
+        audit.record("weighbridge.waybill_printed","weighbridge_ticket",id,null,Map.of("documentId",doc.id()));
+        return documents.content(doc.id());
+    }
+
+    @Override public boolean reprints(String type) {return supports(type);}
+
+    /** The waybill in the current design, as a new version keeping its check code; the earlier file stays as issued. */
+    @Override
+    @org.springframework.transaction.annotation.Transactional
+    public void reprint(String type, UUID id) {
+        lock(id);
+        var t=tickets.get(id);
+        requireReady(t);
+        print(t, documents.latest("WAYBILL", id));
+    }
+
+    private DocumentsApi.StoredDocument print(Tickets.TicketView t, java.util.Optional<DocumentsApi.StoredDocument> previous) {
+        UUID id=t.id();
         boolean dispatch="DISPATCH".equals(t.operation());
         Map<String,Object> model=new HashMap<>();
         model.put("title", dispatch ? "Delivery waybill" : "Material receipt waybill");
@@ -86,12 +105,10 @@ public class Waybills implements DocumentsApi.StatusSource {
                         model.put("quantity",quantity((BigDecimal)(r.get("bags_loaded")!=null?r.get("bags_loaded"):r.get("quantity")),(String)r.get("uom")));
                     });
         }
-        String token=Ids.newToken();
-        var doc=documents.render(new DocumentsApi.RenderRequest("WAYBILL",id,"WB-"+t.ticketNo(),"waybill",model,token,null,
+        String token=previous.map(DocumentsApi.StoredDocument::verifyToken).orElseGet(Ids::newToken);
+        return documents.render(new DocumentsApi.RenderRequest("WAYBILL",id,"WB-"+t.ticketNo(),"waybill",model,token,null,
                 new DocumentsApi.Verification("WAYBILL","WB-"+t.ticketNo(),t.weighedAt().toLocalDate(),
-                        dispatch?t.customerName():t.supplierName(),null,null),false));
-        audit.record("weighbridge.waybill_printed","weighbridge_ticket",id,null,Map.of("documentId",doc.id()));
-        return documents.content(doc.id());
+                        dispatch?t.customerName():t.supplierName(),null,null),previous.isPresent()));
     }
 
     @Override public boolean supports(String type) {return "WAYBILL".equals(type);}

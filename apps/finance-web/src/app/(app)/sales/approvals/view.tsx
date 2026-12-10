@@ -1,11 +1,12 @@
 "use client";
 
-import { Badge, Button, Card, CardHeader, cn, Dialog, EmptyState, Field, Input, money, NativeSelect, PageHeader, Segmented, Skeleton, StatCard, StatGrid, Textarea, toNumber } from "@pms/ui";
-import { ArrowRight, CheckCheck, ClipboardCheck, Clock, Factory, MapPin, Truck, Undo2, UserRound, Warehouse, X } from "lucide-react";
+import { Badge, Button, Card, cn, Dialog, EmptyState, Field, Input, money, NativeSelect, PageHeader, Segmented, Skeleton, StatCard, StatGrid, Textarea, toNumber } from "@pms/ui";
+import { CheckCheck, ClipboardCheck, Clock, Factory, MapPin, Truck, Undo2, UserRound, X } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import * as React from "react";
 import { ChangesSinceApproval, Checks } from "@/components/sales/bits";
+import { StockNow } from "@/components/sales/stock/stock-now";
 import { NoteDialog } from "@/components/sales/order-detail";
 import { matchesQuery, SearchBox, today } from "@/components/toolbar";
 import { api, useAction, useApi } from "@/lib/api";
@@ -87,7 +88,7 @@ export default function ApprovalsView() {
           onClick={() => pick("review")} active={show === "review"} />
       </StatGrid>
 
-      {stock.data?.length ? <StockNow lines={stock.data} all={can("SALES_APPROVE")} /> : null}
+      {stock.data?.length ? <StockNow lines={stock.data} link={can("SALES_APPROVE")} /> : null}
 
       {items.length ? (
         <div className="mb-4 flex flex-wrap items-center gap-2.5">
@@ -151,58 +152,6 @@ export default function ApprovalsView() {
         </ul>
       </Dialog>
     </>
-  );
-}
-
-const LEVEL: Record<StockLine["level"], { label: string; tone: "good" | "warn" | "bad"; bar: string }> = {
-  OK: { label: "Enough stock", tone: "good", bar: "bg-good" },
-  LOW: { label: "Running low", tone: "warn", bar: "bg-warn" },
-  OUT: { label: "None free", tone: "bad", bar: "bg-bad" },
-};
-
-/** Stock beside the queue: what is free, what paid orders have set aside, and what unpaid orders want (they take nothing). */
-function StockNow({ lines, all }: { lines: StockLine[]; all: boolean }) {
-  return (
-    <Card className="mb-6">
-      <CardHeader title={<span className="inline-flex items-center gap-2"><Warehouse className="size-4 text-accent" />Stock</span>}
-        actions={all ? <Button size="sm" variant="ghost" asChild><Link href="/sales/stock">All stock<ArrowRight /></Link></Button> : undefined} />
-      <div className="grid gap-px overflow-hidden rounded-b-xl border-t border-border bg-border sm:grid-cols-2 xl:grid-cols-3">
-        {lines.map((l) => <StockTile key={l.sku} line={l} />)}
-      </div>
-    </Card>
-  );
-}
-
-function StockTile({ line: l }: { line: StockLine }) {
-  const inStore = Math.max(0, toNumber(l.inStore));
-  const promised = toNumber(l.promised);
-  const free = toNumber(l.free);
-  const waiting = toNumber(l.waiting);
-  const lv = LEVEL[l.level];
-  const amount = (n: number) => l.uom === "TONNE" ? `${n.toLocaleString("en-GH", { maximumFractionDigits: 1 })} t` : qty(Math.round(n), l.uom);
-  const promisedShare = inStore > 0 ? Math.min(1, promised / inStore) : 1;
-  return (
-    <div className="grid content-start gap-3 bg-surface px-5 py-4">
-      <div className="flex items-start justify-between gap-3">
-        <p className="min-w-0 truncate text-[13.5px] font-semibold text-ink" title={l.name}>{l.name}</p>
-        <Badge tone={lv.tone}>{lv.label}</Badge>
-      </div>
-      <div>
-        <p className="text-[24px] font-semibold leading-none tabular text-ink">{amount(Math.max(0, free))}<span className="ml-1.5 text-[13px] font-medium text-muted">free</span></p>
-        {free < 0 ? <p className="mt-1 text-[12.5px] text-bad">Paid orders need {amount(-free)} more</p> : null}
-      </div>
-      <div className="flex h-2 gap-0.5" role="img" aria-label={`${amount(inStore)} in store: ${amount(Math.min(promised, inStore))} for paid orders, ${amount(Math.max(0, free))} free`}>
-        {inStore === 0 ? <span className="h-full flex-1 rounded-full bg-surface-3" /> : <>
-          {promisedShare > 0 ? <span className="h-full rounded-full bg-muted/35" style={{ width: `${promisedShare * 100}%` }} /> : null}
-          {promisedShare < 1 ? <span className={cn("h-full flex-1 rounded-full", lv.bar)} /> : null}
-        </>}
-      </div>
-      <dl className="grid grid-cols-3 gap-3 text-[12px]">
-        <div className="grid gap-0.5"><dt className="text-faint">In store</dt><dd className="font-medium tabular text-fg">{amount(toNumber(l.inStore))}</dd></div>
-        <div className="grid gap-0.5"><dt className="text-faint">Paid orders</dt><dd className="font-medium tabular text-fg">{amount(promised)}</dd></div>
-        <div className="grid gap-0.5"><dt className="text-faint" title="Waiting for approval or payment: takes nothing">Not paid yet</dt><dd className="font-medium tabular text-muted">{amount(waiting)}</dd></div>
-      </dl>
-    </div>
   );
 }
 

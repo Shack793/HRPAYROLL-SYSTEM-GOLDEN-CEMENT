@@ -279,6 +279,64 @@ class FinanceFlowIntegrationTest {
         assertThat((BigDecimal) tb.get("d")).isEqualByComparingTo((BigDecimal) tb.get("c"));
     }
 
+    @Autowired com.pms.finance.documents.internal.DocumentReprints reprints;
+    @Autowired com.pms.finance.documents.DocumentsApi documents;
+
+    @Test
+    void issuedDocumentsPrintAgainInTheNewDesignAsNewVersionsAndTheOldFileStaysAsIssued() {
+        CustomerView c = customer("ACCOUNT", "PER_DELIVERY");
+        as(OFFICER, () -> billing.ingest(delivery(c, "DN-T-REPRINT", 40)));
+        var run = as(OFFICER, () -> runs.run(new BillingRunService.RunScope(null, LocalDate.now().plusDays(1), List.of(c.id()), null)));
+        InvoiceService.Issued issued = as(OFFICER, () -> invoices.issue(run.invoiceIds().getFirst()));
+        var invoiceDoc = printed("INVOICE", issued.invoiceId());
+        var receipt = as(OFFICER, () -> receivables.recordReceipt(new ReceivablesApi.RecordReceipt(c.id(), "BANK_TRANSFER",
+                new BigDecimal("1000.00"), null, null, null, null, "FT-T-REPRINT", null, OffsetDateTime.now(), null, null, null, null)));
+        var receiptDoc = printed("RECEIPT", receipt.receiptId());
+        byte[] issuedBytes = documents.content(receiptDoc.id());
+        // As if printed before the eagle letterhead. Stored document rows never change (a trigger refuses it), so the test
+        // lifts that guard for this one setup step only; the reprint itself only ever adds versions.
+        tx.executeWithoutResult(t -> {
+            jdbc.sql("ALTER TABLE documents.documents DISABLE TRIGGER USER").update();
+            jdbc.sql("UPDATE documents.documents SET layout = 1 WHERE id IN (:a, :b)").param("a", invoiceDoc.id()).param("b", receiptDoc.id()).update();
+            jdbc.sql("ALTER TABLE documents.documents ENABLE TRIGGER USER").update();
+        });
+
+        var first = as(OFFICER, () -> reprints.run(1000));
+        assertThat(first.byType()).containsEntry("INVOICE", 1).containsEntry("RECEIPT", 1);
+        var invoiceNow = documents.latest("INVOICE", issued.invoiceId()).orElseThrow();
+        var receiptNow = documents.latest("RECEIPT", receipt.receiptId()).orElseThrow();
+        assertThat(invoiceNow.version()).isEqualTo(2);
+        assertThat(receiptNow.version()).isEqualTo(2);
+        assertThat(receiptNow.verifyToken()).as("the code printed on the first copy still checks out").isEqualTo(receiptDoc.verifyToken());
+        assertThat(jdbc.sql("SELECT document_id FROM billing.invoices WHERE id = :id").param("id", issued.invoiceId()).query(UUID.class).single())
+                .isEqualTo(invoiceNow.id());
+        assertThat(jdbc.sql("SELECT document_id FROM receivables.receipts WHERE id = :id").param("id", receipt.receiptId()).query(UUID.class).single())
+                .isEqualTo(receiptNow.id());
+        assertThat(documents.content(receiptDoc.id())).as("the issued file is untouched").isEqualTo(issuedBytes);
+        assertThat(jdbc.sql("SELECT layout FROM documents.documents WHERE id = :id").param("id", receiptNow.id()).query(Integer.class).single()).isEqualTo(2);
+
+        var again = as(OFFICER, () -> reprints.run(1000));
+        assertThat(again.byType()).as("already in the new design: left alone").doesNotContainKeys("INVOICE", "RECEIPT");
+        assertThat(documents.latest("RECEIPT", receipt.receiptId()).orElseThrow().version()).isEqualTo(2);
+    }
+
+    /** The document the issuing module prints in the background once the invoice or receipt is committed. */
+    private com.pms.finance.documents.DocumentsApi.StoredDocument printed(String type, UUID subject) {
+        for (int i = 0; i < 100; i++) {
+            var doc = documents.latest(type, subject);
+            if (doc.isPresent()) {
+                return doc.get();
+            }
+            try {
+                Thread.sleep(100);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+        }
+        throw new AssertionError(type + " was not printed");
+    }
+
     private CustomerView customer(String type, String policy) {
         return as(OFFICER, () -> customers.create(new CustomerService.CustomerInput(null, "Test customer " + Ids.newToken().substring(0, 6),
                 null, "DISTRIBUTOR", type, 30, new BigDecimal("1000000"), policy, priceList, true, false, false, null, null, null, null,

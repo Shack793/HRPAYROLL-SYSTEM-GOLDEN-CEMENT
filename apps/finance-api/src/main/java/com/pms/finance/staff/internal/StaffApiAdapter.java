@@ -10,6 +10,7 @@ import com.pms.finance.staff.StaffApi;
 import com.pms.finance.staff.internal.IdentityDirectory.NewPerson;
 import com.pms.finance.staff.internal.IdentityDirectory.Person;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -214,6 +215,52 @@ class StaffApiAdapter implements StaffApi {
             }
         }
         return out;
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public SecondFactors distributorSecondFactors(String id) {
+        distributorLogin(id);
+        return secondFactors(directory.credentials(id));
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public List<PortalSignIn> distributorSignIns(UUID customerId) {
+        List<PortalSignIn> out = new ArrayList<>();
+        for (Person p : directory.withAttribute("customer_id", customerId.toString())) {
+            Set<String> roles = directory.rolesOf(p.id());
+            if (roles.stream().noneMatch(Roles::isPortal)) {
+                continue; // a staff sign-in that happens to carry the attribute is never listed or reset here
+            }
+            boolean retailer = roles.contains(Roles.RETAILER) && roles.stream().noneMatch(Roles::isDistributor);
+            out.add(new PortalSignIn(p.id(), p.username(), member(p).name(), p.email(), p.enabled(), retailer,
+                    secondFactors(directory.credentials(p.id()))));
+        }
+        // The owner first, then by name.
+        out.sort(Comparator.comparing(PortalSignIn::retailer).thenComparing(s -> s.name().toLowerCase(Locale.ROOT)));
+        return out;
+    }
+
+    @Override
+    public List<String> resetDistributorSecondFactor(String id) {
+        Person p = distributorLogin(id);
+        List<IdentityDirectory.Credential> factors = directory.credentials(id).stream()
+                .filter(c -> SECOND_FACTORS.contains(c.type())).toList();
+        for (IdentityDirectory.Credential c : factors) {
+            directory.deleteCredential(id, c.id());
+        }
+        List<String> kinds = factors.stream().map(c -> "otp".equals(c.type()) ? "authenticator" : "passkey").distinct().toList();
+        audit.record("staff.second_factor_reset", "user", id, Map.of("removed", kinds), Map.of("username", p.username()));
+        return kinds;
+    }
+
+    /** Keycloak's credential types for an authenticator app and for passkeys or security keys. */
+    private static final Set<String> SECOND_FACTORS = Set.of("otp", "webauthn", "webauthn-passwordless");
+
+    private static SecondFactors secondFactors(List<IdentityDirectory.Credential> credentials) {
+        return new SecondFactors(credentials.stream().anyMatch(c -> "otp".equals(c.type())),
+                (int) credentials.stream().filter(c -> c.type().startsWith("webauthn")).count());
     }
 
     private Person distributorLogin(String id) {

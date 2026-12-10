@@ -60,7 +60,8 @@ test("the weighbridge shows the entry and exit bridges side by side, and either 
     ],
     unrecorded: 1, scales: { entry: "Entry weighbridge", exit: "Exit weighbridge" },
   } }));
-  await page.route(`${OPS}/weighbridge/truck?*`, (r) => r.fulfill({ json: { reg: "GR 4521-22", found: true, lastSeenAt: minutesAgo(20), openTicket: weighedIn() } }));
+  await page.route(`${OPS}/weighbridge/truck?*`, (r) => r.fulfill({ json: { reg: "GR 4521-22", found: true, lastSeenAt: minutesAgo(20), openTicket: weighedIn(),
+    cementSlip: slip({ status: "LOADED" }), gate: { slip: slip({ status: "LOADED" }), mayEnter: true, problems: [], cleared: true }, bayConfirms: true } }));
   await login(page, "weighbridge", "/operations/weighbridge");
 
   const board = page.getByRole("region", { name: "Entry and exit bridges" });
@@ -75,7 +76,7 @@ test("the weighbridge shows the entry and exit bridges side by side, and either 
   await expect(exit).toContainText("empty 15,000 kg");
   await expect(exit).toContainText("EXT-0091");
   await expect(exit).toContainText("net 30,000 kg");
-  await expect(board).toContainText("1 truck was weighed in with no gate record");
+  await expect(board).toContainText("1 truck weighed in with no gate record");
   await page.screenshot({ path: "test-results/two-bridges-board.png", animations: "disabled" });
 
   // The exit bridge's own screen: only its lane, kept in the address so the screen opens on it.
@@ -87,51 +88,78 @@ test("the weighbridge shows the entry and exit bridges side by side, and either 
   // With the exit scale down, its weighing is logged by hand onto the same ticket.
   await exit.getByRole("link", { name: "By hand" }).first().click();
   await page.waitForURL(/\/operations\/manual-entry/);
-  await expect(page.getByLabel("Vehicle registration")).toHaveValue("GR 4521-22");
+  await expect(page.getByLabel("Truck number")).toHaveValue("GR 4521-22");
+  await expect(page.getByText("This screen: exit bridge")).toBeVisible();
   await expect(page.getByLabel("Loaded weight (gross), kg")).toBeVisible();
   await expect(page.getByText("this weighing completes it")).toBeVisible();
 });
 
-test("manual entry logs the exit bridge's loaded weight onto the ticket the entry bridge started, with the net as it is typed", async ({ page }) => {
+test("manual entry logs the exit bridge's loaded weight onto the ticket the entry bridge started, once the loading bay has loaded it", async ({ page }) => {
   let posted: Record<string, unknown> | null = null;
+  let status = "WEIGHED_IN";
   await page.route(`${OPS}/weighbridge/truck?*`, (r) => r.fulfill({ json: {
     reg: "GR 4521-22", found: true, lastSeenAt: minutesAgo(20), lastTare: "15000.0", recentTares: ["15000.0"], recentGrosses: ["45100.0"],
-    duplicate: { ticketNo: "TSP-IN-1", source: "SCALE", weighedAt: minutesAgo(20), minutesAgo: 20, netKg: null },
-    cementSlip: slip(), openTicket: weighedIn(), usualTare: { kg: "14950.0", tolerance: "500", basis: "its last 5 empty weights" },
-  } }));
-  await page.route(`${OPS}/weighbridge/slip?*`, (r) => r.fulfill({ json: {
-    cementSlip: slip(), gate: { slip: slip(), mayEnter: true, problems: [], cleared: true }, tickets: [],
+    duplicate: { ticketNo: "TSP-IN-1", source: "SCALE", weighedAt: minutesAgo(20), minutesAgo: 20, netKg: null }, bayConfirms: true,
+    cementSlip: slip({ status }), gate: { slip: slip({ status }), mayEnter: true, problems: [], cleared: true }, openTicket: weighedIn(),
+    usualTare: { kg: "14950.0", tolerance: "500", basis: "its last 5 empty weights" }, loadedGrossKg: "45000.0",
   } }));
   await page.route(`${OPS}/weighbridge/manual`, async (r) => {
     posted = r.request().postDataJSON();
-    await r.fulfill({ status: 201, json: weighedIn({ grossKg: "45030.0", netKg: "30030.0", outcome: "DISPATCHED", status: "EXITED", grossBridge: "EXIT", grossAt: now,
+    await r.fulfill({ status: 201, json: weighedIn({ grossKg: "45000.0", netKg: "30000.0", outcome: "DISPATCHED", status: "EXITED", grossBridge: "EXIT", grossAt: now,
       grossBy: "Yaw Mensah", grossSource: "MANUAL", reviewStatus: "APPROVED", reviewedName: "Approved automatically", reviewedAt: now, operatorName: "Yaw Mensah" }) });
   });
   await login(page, "weighbridge", "/operations/manual-entry");
-  await page.getByLabel("Vehicle registration").fill("GR 4521-22");
+  await page.getByLabel("Truck number").fill("GR 4521-22");
 
-  // The truck was weighed empty at the entry bridge: this is the exit bridge's weighing, on that ticket and slip. Nobody picks
-  // the job or the bridge, and nobody says why it is logged by hand.
-  await expect(page.getByText("this weighing completes it")).toBeVisible();
-  for (const gone of ["The truck is", "Taking cement out", "Bringing material in", "Both weights", "Why by hand"]) await expect(page.getByText(gone, { exact: true })).toHaveCount(0);
-  await expect(page.getByLabel("Loading slip", { exact: true })).toHaveValue("LS-2026-000777");
+  // This screen is the entry bridge, and the truck is already weighed empty: it is sent to the exit bridge.
+  await expect(page.getByText(/Already weighed empty at .* on TSP-IN-1\./)).toBeVisible();
+  await expect(page.getByRole("button", { name: /Log empty weight/ })).toBeDisabled();
+  await page.getByRole("button", { name: "Use this screen as the exit bridge" }).click();
+  await expect(page.getByText("This screen: exit bridge")).toBeVisible();
+
+  // The empty weight comes from the ticket; the loaded weight waits for the loading bay, and opens by itself once it is loaded.
+  await expect(page.getByText("LS-2026-000777").first()).toBeVisible();
   await expect(page.getByLabel("Empty weight (tare) from the entry bridge")).toContainText("15,000");
+  await expect(page.getByText(/Waiting for the loading bay to mark GR 4521-22 loaded/)).toBeVisible();
+  await expect(page.getByLabel("Loaded weight (gross), kg")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Log loaded weight/ })).toBeDisabled();
+  status = "LOADED";
+  // Loaded: its loaded weight is the empty weight plus the load, filled in and locked. The operator only logs it.
+  await expect(page.getByLabel(/^Loaded weight \(gross\), kg: 45,000 kg, from the loading bay/)).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("textbox", { name: /Loaded weight/ })).toHaveCount(0);
+  await expect(page.getByText("this weighing completes it")).toBeVisible();
   await expect(page.getByText(/was weighed by the scale 20 minutes ago/)).toHaveCount(0);
   await expect(page.getByLabel("Tare, empty (kg)")).toHaveCount(0);
-
-  await page.getByLabel("Loaded weight (gross), kg").fill("14000");
-  await page.getByRole("button", { name: /Log loaded weight/ }).click();
-  await expect(page.getByText("The loaded weight must be more than the empty weight of 15,000 kg.").first()).toBeVisible();
-  expect(posted).toBeNull();
-
-  await page.getByLabel("Loaded weight (gross), kg").fill("45030");
-  await expect(page.getByText("30,030 kg").first()).toBeVisible();
+  await expect(page.getByText("30,000 kg").first()).toBeVisible();
   await page.screenshot({ path: "test-results/two-bridges-manual-exit.png", animations: "disabled", fullPage: true });
   await page.getByRole("button", { name: /Log loaded weight/ }).click();
   await expect(page.getByText("TSP-IN-1 logged").first()).toBeVisible();
-  expect(posted).toMatchObject({ vehicleReg: "GR 4521-22", operation: "DISPATCH", bridge: "EXIT", grossKg: "45030", tareKg: null, loadingSlipRef: "LS-2026-000777" });
+  expect(posted).toMatchObject({ vehicleReg: "GR 4521-22", operation: "DISPATCH", bridge: "EXIT", grossKg: "45000", tareKg: null, loadingSlipRef: "LS-2026-000777" });
   expect(posted).not.toHaveProperty("reason");
   expect(posted).not.toHaveProperty("supervisor");
+});
+
+test("opened for a truck at the exit bridge, manual entry shows its loaded weight locked, ready to log", async ({ page }) => {
+  let posted: Record<string, unknown> | null = null;
+  await page.route(`${OPS}/weighbridge/truck?*`, (r) => r.fulfill({ json: {
+    reg: "GR 4521-22", found: true, lastSeenAt: minutesAgo(20), lastTare: "15000.0", recentTares: ["15000.0"], recentGrosses: [], bayConfirms: true,
+    cementSlip: slip({ status: "LOADED" }), gate: { slip: slip({ status: "LOADED" }), mayEnter: true, problems: [], cleared: true }, openTicket: weighedIn(),
+    loadedGrossKg: "45000.0",
+  } }));
+  await page.route(`${OPS}/weighbridge/manual`, async (r) => {
+    posted = r.request().postDataJSON();
+    await r.fulfill({ status: 201, json: weighedIn({ grossKg: "45000.0", netKg: "30000.0", outcome: "DISPATCHED", status: "EXITED", grossBridge: "EXIT", grossAt: now,
+      grossBy: "Yaw Mensah", grossSource: "MANUAL", reviewStatus: "APPROVED", reviewedName: "Approved automatically", reviewedAt: now, operatorName: "Yaw Mensah" }) });
+  });
+  // Opened for the truck at the exit bridge: the truck and the bridge come with the link.
+  await login(page, "weighbridge", "/operations/manual-entry?reg=GR%204521-22&bridge=EXIT");
+  await expect(page.getByLabel("Truck number")).toHaveValue("GR 4521-22");
+  await expect(page.getByLabel(/^Loaded weight \(gross\), kg: 45,000 kg, from the loading bay/)).toBeVisible();
+  await expect(page.getByRole("textbox", { name: /Loaded weight/ })).toHaveCount(0);
+  await expect(page.getByText("30,000 kg").first()).toBeVisible();
+  await page.getByRole("button", { name: /Log loaded weight/ }).click();
+  await expect(page.getByText("TSP-IN-1 logged").first()).toBeVisible();
+  expect(posted).toMatchObject({ vehicleReg: "GR 4521-22", operation: "DISPATCH", bridge: "EXIT", grossKg: "45000", tareKg: null });
 });
 
 test("the gate records a truck the weighbridge weighed in before the gate saw it, and shows each visit's weights", async ({ page }) => {
@@ -154,8 +182,8 @@ test("the gate records a truck the weighbridge weighed in before the gate saw it
     order_no: "SO-2026-000107", party: "Tema Distributor", weighed_at: minutesAgo(12), bridge: "ENTRY",
     gate_note: "No gate entry: the gate has not recorded GW 5521-24 coming in.", slip_token: "tok",
   }] }));
-  await page.route(`${ROOT}/check?*`, (r) => r.fulfill({ json: {
-    slip: late, gate: { slip: late, mayEnter: true, cleared: true, problems: [] },
+  await page.route(`${ROOT}/vehicle?*`, (r) => r.fulfill({ json: {
+    vehicleReg: "GW 5521-24", slip: late, gate: { slip: late, mayEnter: true, cleared: true, problems: [] }, others: [],
     late: { ticketNo: "TSP-LATE-1", weighedAt: minutesAgo(12), bridge: "ENTRY", note: "No gate entry: the gate has not recorded GW 5521-24 coming in." },
   } }));
   await page.route(`${ROOT}/cement`, (r) => { posted = r.request().postDataJSON().ref; return r.fulfill({ status: 201, json: { ...inside, id: "x", passNo: "GP-2026-000303",
@@ -171,9 +199,9 @@ test("the gate records a truck the weighbridge weighed in before the gate saw it
   await expect(weights).toContainText("Entry bridge · empty");
   await expect(weights).toContainText("15,000 kg");
   await expect(weights).toContainText("Exit bridge · loaded");
-  await expect(weights).toContainText("Not yet");
+  await expect(weights).toContainText("Waiting");
   await expect(weights).toContainText("1,550 kg heavier than usual");
-  await expect(page.getByLabel("Truck journey")).toContainText("Point 2");
+  await expect(page.getByLabel("Where the vehicle is")).toContainText("Point 2");
   await page.keyboard.press("Escape");
 
   // Weighed in with no gate record: the guard checks the truck and records its entry late, on its slip.
@@ -181,7 +209,7 @@ test("the gate records a truck the weighbridge weighed in before the gate saw it
   await expect(missing).toContainText("GW 5521-24");
   await expect(missing).toContainText("at the entry bridge");
   await missing.getByRole("button", { name: "Record entry" }).click();
-  await expect(page.getByLabel("Arrival clearance", { exact: true })).toHaveValue("LS-2026-000107");
+  await expect(page.getByLabel("Arrival clearance", { exact: true })).toHaveValue("GW 5521-24");
   const verdict = page.locator('div[aria-live="polite"]');
   await expect(verdict).toContainText("Record GW 5521-24 coming in");
   await expect(verdict).toContainText("at the entry bridge on TSP-LATE-1, before the gate recorded it");

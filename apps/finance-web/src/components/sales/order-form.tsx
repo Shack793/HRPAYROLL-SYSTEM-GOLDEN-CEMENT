@@ -2,7 +2,7 @@
 
 import { Badge, Button, Card, cn, EmptyState, Dialog, Field, money, NativeSelect, number, Segmented, Skeleton, Input, Textarea, toNumber } from "@pms/ui";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarDays, CircleAlert, Factory, MapPin, Minus, PackageOpen, Plus, Send, ShieldCheck, Truck, Wallet } from "lucide-react";
+import { CalendarDays, CircleAlert, Factory, MapPin, Minus, PackageOpen, Plus, Send, ShieldCheck, Truck, Wallet, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
@@ -111,9 +111,12 @@ export function OrderForm({ mode, customerId, edit, from, start = null, accountT
     } catch { /* Draft storage is optional. */ }
     setDraftReady(true);
   }, [draftKey]);
+  // Set by Cancel: a pending autosave must not write the dropped changes back.
+  const leaving = React.useRef(false);
   React.useEffect(() => {
     if (!draftReady || !draftKey) return;
     const timer = setTimeout(() => {
+      if (leaving.current) return;
       try {
         if (!Object.values(trucks).some(n => n > 0) && !notes) { localStorage.removeItem(draftKey); setDraftSaved(false); return; }
         localStorage.setItem(draftKey, JSON.stringify({ trucks,collection,siteId,date,payment,notes,chosenVehicles }));
@@ -178,6 +181,8 @@ export function OrderForm({ mode, customerId, edit, from, start = null, accountT
   // A retailer's order always goes to their distributor first; Golden Cement sees it once they approve.
   const toDistributor = !!retailer;
   const sendLabel = toDistributor ? `Send to ${retailer!.distributor}` : "Send for approval";
+  const orderPage = edit ? (mode === "portal" ? `/portal/orders/${edit.order.id}` : `/sales/orders/${edit.order.id}`) : null;
+  const dropEdits = () => { leaving.current = true; if (draftKey) { try { localStorage.removeItem(draftKey); } catch {} } };
 
   if (mode === "staff" && !customerId) {
     return (
@@ -400,6 +405,11 @@ export function OrderForm({ mode, customerId, edit, from, start = null, accountT
                   <Send />Save and send again
                 </Button>
               )}
+              {orderPage ? (
+                <Button variant="ghost" asChild>
+                  <Link href={orderPage} onClick={dropEdits}><X />Cancel</Link>
+                </Button>
+              ) : null}
             </div>
           </div>
         </Card>

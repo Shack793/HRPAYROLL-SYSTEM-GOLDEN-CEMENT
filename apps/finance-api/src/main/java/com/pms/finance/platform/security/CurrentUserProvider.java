@@ -1,5 +1,6 @@
 package com.pms.finance.platform.security;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
@@ -76,7 +77,16 @@ public final class CurrentUserProvider {
         }
         return new CurrentUser(jwt.getSubject(), username, name, jwt.getClaimAsString("email"), roles,
                 RoleGrants.permissionsFor(roles), scopes(jwt), customerId, clientId,
-                firstNonBlank(jwt.getClaimAsString("acr"), "0"), service);
+                firstNonBlank(jwt.getClaimAsString("acr"), "0"), service, authTime(jwt));
+    }
+
+    /** Keycloak's {@code auth_time}: seconds since the epoch, when this sign-in last asked for a password, code or key. */
+    static Instant authTime(Jwt jwt) {
+        try {
+            return jwt.hasClaim("auth_time") ? jwt.getClaimAsInstant("auth_time") : null;
+        } catch (RuntimeException e) {
+            return null; // a malformed claim counts as no recent sign-in
+        }
     }
 
     static Set<String> scopes(Jwt jwt) {

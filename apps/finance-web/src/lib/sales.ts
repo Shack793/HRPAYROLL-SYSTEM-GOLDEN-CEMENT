@@ -33,7 +33,7 @@ export type SlipView = {
   id: string; slipNo: string; token: string; orderId: string; orderNo: string; truckSeq: number; sku: string; quantity: string; uom: string;
   tonnes: string; status: SlipStatus; truckId: string | null; vehicleReg: string | null; driverName: string | null; driverPhone: string | null;
   loadingPoint: number | null; tareKg: string | null; grossKg: string | null; netKg: string | null; bagsLoaded: string | null;
-  weighbridgeTicket: string | null; holdReason: string | null; weighedInAt: string | null; loadedAt: string | null; dispatchedAt: string | null;
+  weighbridgeTicket: string | null; holdReason: string | null; weighedInAt: string | null; loadedAt: string | null; dispatchedAt: string | null; leftAt?: string | null;
   receivedAt: string | null; invoiceId: string | null; invoiceNo: string | null; scheduledDate: string | null; customerName: string;
 };
 
@@ -158,7 +158,7 @@ export const EVENT_LABEL: Record<string, string> = {
   OVERRIDE_REQUESTED: "Credit override asked of finance", RESCHEDULED: "Moved to another day", TRUCKS_ASSIGNED: "Trucks added", LOADING: "Loading started",
   SENT_FOR_LOADING: "Sent for loading", LOADING_STARTED: "Loading started at the weighbridge", MARKED_LOADED: "Marked as loaded",
   WEIGHED_IN: "Truck on the weighbridge", LOADED: "Truck loaded", TRUCK_HELD: "Truck held at the weighbridge", TRUCK_RELEASED: "Held truck released",
-  TRUCK_REWEIGH: "Truck sent back to reload", TRUCK_DISPATCHED: "Truck left the plant", DISPATCHED: "All trucks left the plant", DELIVERED: "Delivered",
+  TRUCK_REWEIGH: "Truck sent back to reload", TRUCK_DISPATCHED: "Truck weighed out and billed", TRUCK_LEFT: "Truck left the plant", DISPATCHED: "All trucks weighed out", DELIVERED: "Delivered",
   CLOSED: "Closed: delivered and paid", CANCELLED: "Cancelled", INVOICED: "Invoiced", CLAIM_RAISED: "Problem reported", CLAIM_ACCEPTED: "Claim accepted",
   CLAIM_REJECTED: "Claim not accepted", PAYMENT_NOTICE: "Payment reported", PAYMENT_CONFIRMED: "Accounts found the payment",
   PAYMENT_NOT_FOUND: "Accounts could not find the payment", WALLET_PAYMENT: "Paid from the wallet",
@@ -254,6 +254,8 @@ export type WalletSummary = {
 export type WalletHold = {
   id: string; amount: string; remaining: string; expiresAt: string; createdAt: string;
   orderId: string | null; orderNo: string | null; status: string | null; total: string | null; tonnes: string | null; pickupDeadline: string | null; createdName: string | null;
+  /** When and by whom the order's wallet payment was confirmed with 2FA. */
+  verifiedAt?: string | null; verifiedBy?: string | null;
 };
 export type WalletWaiting = {
   id: string; orderNo: string; status: string; paymentMethod: string; total: string; tonnes: string; createdName: string | null; createdAt: string;
@@ -262,6 +264,7 @@ export type WalletWaiting = {
 export type WalletMove = {
   id: string; at: string; amount: string; balance: string | null; kind: "PAID_IN" | "SPENT" | "REVERSED" | "FREED" | "IN" | "OUT";
   title: string; detail?: string | null; reference?: string | null; method?: string | null; orderNo?: string | null; orderId?: string | null; invoiceId?: string | null;
+  verifiedAt?: string | null; verifiedBy?: string | null;
 };
 /** Money a distributor sent to top up the wallet: being checked (NEW), in the wallet (CONFIRMED), not found, or reversed. */
 export type WalletTopUp = {

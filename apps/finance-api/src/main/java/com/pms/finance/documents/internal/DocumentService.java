@@ -41,6 +41,12 @@ import org.thymeleaf.context.Context;
 @Service
 public class DocumentService implements DocumentsApi {
 
+    /**
+     * The look documents are printed in. Raised when the templates change enough that issued documents should be printed
+     * again (see {@link DocumentReprints}): 1 the first design, 2 the eagle watermark and the gold letterhead.
+     */
+    public static final int LAYOUT = 2;
+
     private final JdbcClient jdbc;
     private final TemplateEngine templates;
     private final SettingsService settings;
@@ -80,13 +86,13 @@ public class DocumentService implements DocumentsApi {
         String sha = Ids.sha256Hex(pdf);
         jdbc.sql("""
                 INSERT INTO documents.documents (id, doc_type, subject_id, doc_no, version, storage_key, sha256, size_bytes,
-                    content_type, customer_id, verify_token, verification)
-                VALUES (:id, :type, :subject, :no, :v, :key, :sha, :size, 'application/pdf', :cust, :token, CAST(:verification AS jsonb))
+                    content_type, customer_id, verify_token, verification, layout)
+                VALUES (:id, :type, :subject, :no, :v, :key, :sha, :size, 'application/pdf', :cust, :token, CAST(:verification AS jsonb), :layout)
                 """)
                 .param("id", id).param("type", r.docType()).param("subject", r.subjectId()).param("no", r.docNo())
                 .param("v", version).param("key", key).param("sha", sha).param("size", pdf.length)
                 .param("cust", r.customerId()).param("token", r.verifyToken())
-                .param("verification", json.write(r.verification()))
+                .param("verification", json.write(r.verification())).param("layout", LAYOUT)
                 .update();
         return get(id);
     }
@@ -136,6 +142,7 @@ public class DocumentService implements DocumentsApi {
     public byte[] preview(String template, Map<String, Object> model, String verifyToken) {
         Map<String, Object> vars = new HashMap<>(model);
         vars.put("company", company());
+        vars.put("words", WORDS);
         if (verifyToken != null) {
             String url = properties.publicBaseUrl() + "/verify/" + verifyToken;
             vars.put("verifyUrl", url);
@@ -166,11 +173,24 @@ public class DocumentService implements DocumentsApi {
     }
 
     /** The Golden Cement wordmark printed at the top of every document (a transparent PNG; PDFs can't use SVG here). */
-    private static final String LOGO = logoDataUri();
+    private static final String LOGO = pngDataUri("brand/golden-cement-letterhead.png");
 
-    private static String logoDataUri() {
-        try (InputStream in = new ClassPathResource("brand/golden-cement-wordmark.png").getInputStream()) {
-            return "data:image/png;base64," + Base64.getEncoder().encodeToString(in.readAllBytes());
+    /**
+     * The eagle printed faintly behind every page (scripts/brand/build-watermark.mjs): one gold ink, its faintness baked
+     * into the image and flattened onto white (no transparency), so text over it stays crisp in any viewer and on any printer.
+     */
+    public static final String WATERMARK = dataUri("brand/golden-cement-watermark.jpg", "image/jpeg");
+
+    /** Amounts in words, for templates: {@code ${words.ghs(receipt.settledAmount)}}. */
+    static final AmountWords WORDS = new AmountWords();
+
+    static String pngDataUri(String resource) {
+        return dataUri(resource, "image/png");
+    }
+
+    static String dataUri(String resource, String type) {
+        try (InputStream in = new ClassPathResource(resource).getInputStream()) {
+            return "data:" + type + ";base64," + Base64.getEncoder().encodeToString(in.readAllBytes());
         } catch (IOException e) {
             return null;
         }
@@ -179,6 +199,7 @@ public class DocumentService implements DocumentsApi {
     private Map<String, Object> company() {
         Map<String, Object> c = new HashMap<>();
         c.put("logo", LOGO);
+        c.put("watermark", WATERMARK);
         c.put("name", settings.text(SettingKey.COMPANY_NAME));
         c.put("tin", settings.text(SettingKey.COMPANY_TIN));
         c.put("vatNumber", settings.text(SettingKey.COMPANY_VAT_NUMBER));
@@ -189,7 +210,7 @@ public class DocumentService implements DocumentsApi {
         return c;
     }
 
-    private byte[] toPdf(String html) {
+    static byte[] toPdf(String html) {
         try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             PdfRendererBuilder builder = new PdfRendererBuilder();
             registerFont(builder, "fonts/Geist-Regular.ttf", 400);

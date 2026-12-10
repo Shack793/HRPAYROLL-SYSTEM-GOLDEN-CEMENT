@@ -64,6 +64,7 @@ class SalesFlowIntegrationTest {
     @Autowired com.pms.finance.sales.internal.DistributorService distributors;
     @Autowired LoadingService loading;
     @Autowired CreditControlApi credit;
+    @Autowired com.pms.finance.billing.BillingApi billing;
     @Autowired ReceivablesApi receivables;
     @Autowired com.pms.finance.platform.settings.SettingsService settings;
     @MockitoBean StaffApi staff;
@@ -152,6 +153,28 @@ class SalesFlowIntegrationTest {
         var replacement=as(portal,()->orders.create(order(c,600,true)));
         as(MANAGER,()->orders.approve(replacement.id(),null));
         assertThat(orders.get(replacement.id()).status()).isEqualTo("CONFIRMED");
+    }
+
+    @Test
+    void aDeliveryThatNamesNoOrderLeavesTheWalletMoneyHeldForAnOrderAlone() throws InterruptedException {
+        CustomerView c=distributor("PREPAID"); CurrentUser portal=portalUser(c);
+        var o=as(portal,()->orders.create(order(c,600,true)));
+        as(MANAGER,()->orders.approve(o.id(),null));
+        verifyPaid(tellPaid(portal,o,"54000","WALLET-"+Ids.newToken()),"54000");
+        assertThat(orders.get(o.id()).status()).isEqualTo("CONFIRMED");
+        assertThat(credit.reserved(c.id())).isEqualByComparingTo("54000");
+        // Something else is billed to the distributor with no order named: it doesn't take the order's money.
+        String ref="DN-NO-ORDER-"+Ids.newToken();
+        as(OFFICER,()->billing.ingest(new com.pms.finance.billing.BillableEvent(new com.pms.finance.billing.BillableEvent.Source("inventory","DELIVERY_NOTE",ref),
+                java.time.OffsetDateTime.now(),c.id().toString(),null,List.of(new com.pms.finance.billing.BillableEvent.DeliveryLine("CEM-SALES-50",BigDecimal.valueOf(100),"BAG",null,null)),null,Map.of())));
+        long until=System.currentTimeMillis()+15_000;
+        while(jdbc.sql("SELECT count(*) FROM event_publication WHERE listener_id LIKE '%onDeliveries%' AND serialized_event LIKE :r AND completion_date IS NOT NULL")
+                .param("r","%"+ref+"%").query(Long.class).single()==0){
+            assertThat(System.currentTimeMillis()).as("the delivery reached credit control").isLessThan(until);
+            Thread.sleep(100);
+        }
+        assertThat(credit.reserved(c.id())).isEqualByComparingTo("54000");
+        assertThat(loading.gate(loading.forOrder(o.id()).getFirst().slipNo()).payment().cleared()).isTrue();
     }
 
     @Test
@@ -834,6 +857,22 @@ class SalesFlowIntegrationTest {
         assertThat(receivables.depositBalance(c.id())).isEqualByComparingTo("0");
     }
 
+    @Test void aShortCountAtTheBayIsHeldAtTheExitBridgeAndTheReasonSaysHowManyBagsWentOn(){
+        CustomerView c=distributor("ACCOUNT");CurrentUser portal=portalUser(c);
+        var order=as(portal,()->orders.create(withPayment(order(c,600,true),"CREDIT")));
+        assertThat(as(MANAGER,()->orders.approve(order.id(),null)).order().status()).isEqualTo("CONFIRMED");
+        var slip=loading.forOrder(order.id()).getFirst();
+        String truck="SHORT"+Ids.newToken().substring(0,6);
+        clearForLoading(portal,order,truck);
+        loading.weighedIn(slip.slipNo(),new LoadingService.WeighIn(truck,new BigDecimal("15000"),"WB-SHORT",null));
+        loading.loaded(slip.slipNo(),new LoadingService.Loaded(new BigDecimal("590"),1,null));
+        // The bags weigh true (590 × 50 kg), but the load is 1.7% under the slip's 30,000 kg: past the 0.5% limit.
+        var out=loading.weighedOut(slip.slipNo(),new LoadingService.WeighOut(new BigDecimal("44500"),null,"WB-SHORT",null));
+        assertThat(out.held()).isTrue();
+        assertThat(out.holdReason()).isEqualTo("Net weight 29,500 kg against 30,000 kg on the slip (1.667% off; the limit is 0.5%). 590 of 600 bags were loaded.");
+        assertThat(loading.get(slip.id()).holdReason()).isEqualTo(out.holdReason());
+    }
+
     /** gc3, 4 Dec: an on-credit order's credit was subtracted from cash paid for another order, so a fully paid order stayed on hold. */
     @Test void aCreditAccountsOnCreditOrderNeverSwallowsCashPaidForAnotherOrder(){
         CustomerView c=distributor("ACCOUNT");CurrentUser portal=portalUser(c);
@@ -1038,8 +1077,8 @@ class SalesFlowIntegrationTest {
         assertThat(loading.gate(slip.slipNo()).payment().message()).startsWith("Cleared payment is GH₵").contains("short of");
 
         // Manual entry refuses the truck, saying it is the payment.
-        assertRule(()->as(OPERATOR,()->weighbridge.manual(new com.pms.finance.weighbridge.internal.Tickets.ManualEntry(reg,"DISPATCH",new BigDecimal("45000"),
-                new BigDecimal("15000"),slip.slipNo(),null,null,null,null,"Driver 1",null,null,"Weighbridge software offline",null,null,null,null,null,"t-"+Ids.newId(),null))),
+        assertRule(()->as(OPERATOR,()->weighbridge.manual(new com.pms.finance.weighbridge.internal.Tickets.ManualEntry(reg,"DISPATCH",null,
+                new BigDecimal("15000"),slip.slipNo(),null,null,null,null,"Driver 1",null,null,"Weighbridge software offline",null,null,null,null,null,"t-"+Ids.newId(),null,"ENTRY"))),
                 "PAYMENT_NOT_CLEARED");
         // The scale's own ticket is recorded but does not load it.
         var t=as(SCALE_SOFTWARE,()->weighbridge.ingest(scaleTicket("TST"+java.util.concurrent.ThreadLocalRandom.current().nextLong(1_000_000_000L,9_999_999_999L),reg,null,"15000")));

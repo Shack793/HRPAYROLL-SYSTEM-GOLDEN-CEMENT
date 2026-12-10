@@ -21,7 +21,7 @@ import {
 import { ChangeRows, ChangesSinceApproval, Checks, OrderBadge, Progress, SlipBadge } from "./bits";
 import { kg, leftUnweighed, WeighbridgeSection, weighedFull } from "./weights";
 import { OrderJourney, SaveOrder } from "@/components/portal/widgets";
-import { PickupWindow } from "./pickup-window";
+import { PickupWindow, whose } from "./pickup-window";
 import { ClaimMedia, uploadEvidence } from "@/components/portal/claim-media";
 import { FileDrop } from "@/components/file-drop";
 import { PROOF_RULES } from "@/lib/files";
@@ -50,6 +50,17 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
   // The distributor's wallet, when it can pay toward this order now.
   const walletSummary = useApi<WalletSummary>(mode === "portal" && q.data?.can.payFromWallet ? "/api/v1/portal/wallet/summary" : null);
   const [walletPay, setWalletPay] = React.useState<WalletPayment | null>(null);
+
+  // Opened from a truck card: bring that truck into view once the order is on screen.
+  const loaded = !!q.data;
+  React.useEffect(() => {
+    const el = loaded && window.location.hash.startsWith("#slip-") ? document.getElementById(window.location.hash.slice(1)) : null;
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.classList.add("slip-focus");
+    const t = window.setTimeout(() => el.classList.remove("slip-focus"), 3200);
+    return () => window.clearTimeout(t);
+  }, [loaded]);
 
   if (q.error) return <EmptyState icon={<CircleAlert />} title="This order can't be shown" action={<Button asChild><Link href={backHref}>Back to orders</Link></Button>} />;
   if (!q.data) return <div className="grid gap-4"><Skeleton className="h-28" /><Skeleton className="h-64" /><Skeleton className="h-48" /></div>;
@@ -297,7 +308,8 @@ function Banners({ detail, portal, retailer = false, onPay, onRecheck, onReceive
   if (o.status === "RETURNED") {
     out.push(box("violet", <Undo2 />, portal ? "Please change this order" : "Returned to the distributor", o.decisionNote ?? "", can.edit ? <Button size="sm" variant="primary" asChild><Link href={portal ? `/portal/order?edit=${o.id}` : `/sales/orders/new?edit=${o.id}`}><Pencil />Change and send again</Link></Button> : null));
   }
-  if (o.status === "SUBMITTED" && portal) {
+  // A distributor paying up front already sees "Waiting for sales manager approval" above: no second card.
+  if (o.status === "SUBMITTED" && portal && (retailer || o.paymentMethod === "CREDIT")) {
     out.push(box("accent", <Send />, "With our sales manager", retailer
       ? `${o.reviewedName ? `${o.reviewedName} approved it. ` : ""}Golden Cement confirms it next.`
       : "We'll email you once it's approved."));
@@ -313,7 +325,7 @@ function Banners({ detail, portal, retailer = false, onPay, onRecheck, onReceive
   }
   if (unassigned && !portal && ["CONFIRMED", "LOADING"].includes(o.status)) {
     // Distributors run their own trucks: staff only see whether they have named them.
-    out.push(box("accent", <Truck />, `Waiting for ${o.customerName}'s ${unassigned === 1 ? "truck" : `${unassigned} trucks`}`,
+    out.push(box("accent", <Truck />, `Waiting for ${whose(o.customerName)} ${unassigned === 1 ? "truck" : `${unassigned} trucks`}`,
       `They add ${unassigned === 1 ? "a truck and driver" : "trucks and drivers"} on the portal.`));
   }
   if (o.status === "CONFIRMED" && !portal && !unassigned && detail.weighbridgeDispatch) {
@@ -381,11 +393,11 @@ function SlipCard({ s, base, canRelease }: { s: SlipView; base: string; canRelea
     success: (_o, a) => a.path === "release" ? "Truck released" : "Truck sent back to reload", invalidate: ["/api/v1/sales"],
   });
   return (
-    <div className={cn("grid gap-2 rounded-xl border bg-surface p-4", s.status === "HELD" ? "border-bad/40" : "border-border")}>
+    <div id={`slip-${s.id}`} className={cn("grid scroll-mt-24 gap-2 rounded-xl border bg-surface p-4", s.status === "HELD" ? "border-bad/40" : "border-border")}>
       <div className="flex items-start justify-between gap-2">
         <div><p className="font-mono text-[12.5px] text-faint">{s.slipNo} · truck {s.truckSeq}</p>
           <p className="font-mono text-[16px] font-semibold tracking-wide text-ink">{s.vehicleReg ?? <span className="font-sans text-[13px] font-normal text-muted">No truck yet</span>}</p></div>
-        <SlipBadge status={s.status} />
+        <SlipBadge status={s.status} left={s.leftAt} />
       </div>
       <p className="text-[12.5px] text-muted">{qty(s.quantity, s.uom)}{s.loadingPoint ? ` · loading point ${s.loadingPoint}` : s.uom === "TONNE" ? " · bulk spouts" : ""}{s.driverName ? ` · ${s.driverName}` : ""}</p>
       {weighedFull(s) ? <p className="text-[12px] text-muted">Cement <span className="font-semibold text-fg tabular">{kg(s.netKg)}</span> on the weighbridge{s.weighbridgeTicket ? ` · ticket ${s.weighbridgeTicket}` : ""}{s.invoiceNo ? ` · ${s.invoiceNo}` : ""}</p>

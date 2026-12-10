@@ -1,7 +1,7 @@
 "use client";
 
 import { Badge, cn, dateTime, LAYERS, time } from "@pms/ui";
-import { Ban, CircleCheck, DoorOpen, Loader2, LogOut, PackageCheck, ScanLine, Truck } from "lucide-react";
+import { Ban, CircleCheck, DoorOpen, Loader2, LogOut, PackageCheck, ScanLine, Search, Truck } from "lucide-react";
 import { Popover } from "radix-ui";
 import * as React from "react";
 import { useApi } from "@/lib/api";
@@ -27,6 +27,10 @@ function stageOf(m: SlipMatch, kind: Kind): Stage {
   return m.slip.status === "DISPATCHED" ? "gone" : "cancelled";
 }
 
+/** What the box is for: a loading slip, or (arrival clearance) the truck itself, one row per truck and picked by its plate. */
+type By = "slip" | "vehicle";
+const plateKey = (reg: string) => reg.replace(/[\s-]/g, "").toUpperCase();
+
 const TITLES: Record<Kind, Record<Stage, string>> = {
   weighbridge: { open: "To load", inside: "Inside now", gone: "Already dispatched", cancelled: "Cancelled" },
   gate: { open: "To come in", inside: "Inside now", gone: "Already in and out", cancelled: "Cancelled" },
@@ -40,12 +44,15 @@ const TITLES: Record<Kind, Record<Stage, string>> = {
  * Enter picks the row the operator moved to with the arrow keys, or else the top match once the list answers what is in the box.
  * A scanner types the whole QR and presses Enter at once, never an arrow: with {@code onEnter} that scan is taken as typed,
  * never an older match still on screen.
+ *
+ * {@code by="vehicle"}: one row per truck, under where it stands now (inside, else with a slip to come in on, else gone), the
+ * plate leading, and picking a row puts its plate in the box.
  */
 export function SlipSearch({
-  id, value, onChange, onPick, onEnter, onBlur, onOpenChange, invalid, kind = "weighbridge", inputRef, autoFocus, disabled,
+  id, value, onChange, onPick, onEnter, onBlur, onOpenChange, invalid, kind = "weighbridge", by = "slip", inputRef, autoFocus, disabled,
   openOnFocus = true, maxLength, placeholder, className,
 }: {
-  id: string; value: string; onChange: (v: string) => void; onPick: (m: SlipMatch) => void;
+  id: string; value: string; onChange: (v: string) => void; onPick: (m: SlipMatch) => void; by?: By;
   /** Enter with no fresh match to pick: take the text as typed (a scanned QR, a full slip number). */
   onEnter?: (v: string) => void;
   onBlur?: () => void; onOpenChange?: (open: boolean) => void; invalid?: boolean; kind?: Kind;
@@ -65,10 +72,31 @@ export function SlipSearch({
   React.useEffect(() => { onOpenChange?.(open); }, [open, onOpenChange]);
   const res = useApi<SlipMatch[]>(open ? `${OPS}/${kind === "gate" ? "gate" : "weighbridge"}/slips` : null, { q }, { keepPrevious: true });
   const all = res.data ?? [];
-  const stages = (["open", "inside", "gone", "cancelled"] as const).map((stage) => ({ stage, rows: all.filter((m) => stageOf(m, kind) === stage) }));
+  const vehicles = by === "vehicle";
+  // By vehicle, a truck is listed once, where it stands now: inside, else with a slip to come in on, else gone.
+  const best = new Map<string, SlipMatch>();
+  if (vehicles) {
+    const rank: Record<Stage, number> = { inside: 0, open: 1, gone: 2, cancelled: 3 };
+    for (const m of all) {
+      const key = m.slip.vehicleReg ? plateKey(m.slip.vehicleReg) : "";
+      const held = best.get(key);
+      if (key && (!held || rank[stageOf(m, kind)] < rank[stageOf(held, kind)])) best.set(key, m);
+    }
+  }
+  const listed = (m: SlipMatch) => !vehicles || (!!m.slip.vehicleReg && best.get(plateKey(m.slip.vehicleReg)) === m);
+  const stages = (["open", "inside", "gone", "cancelled"] as const).map((stage) => ({ stage, rows: all.filter((m) => stageOf(m, kind) === stage && listed(m)) }));
   const items = stages.flatMap((s) => s.rows);
   /** The list on screen answers what is in the box now, not an earlier search kept while the new one loads. */
   const fresh = !!res.data && !res.isPlaceholderData && q === value.trim();
+  // By vehicle, a whole plate typed that is exactly one listed truck needs no list: the check beside the box answers. Closed once
+  // per plate, so a click on the box opens the list again.
+  const closedFor = React.useRef("");
+  const whole = vehicles && fresh && items.length === 1 && !!items[0].slip.vehicleReg && plateKey(items[0].slip.vehicleReg) === plateKey(value);
+  React.useEffect(() => {
+    if (!whole) return;
+    const key = plateKey(value);
+    if (open && closedFor.current !== key) { closedFor.current = key; setOpen(false); }
+  }, [whole, open, value]);
   /** The operator moved through the rows with the arrow keys since the last keystroke: Enter takes the row they are on. */
   const steered = React.useRef(false);
   /**
@@ -87,7 +115,7 @@ export function SlipSearch({
   React.useEffect(() => setCursor(0), [q]);
 
   const pick = (m: SlipMatch) => {
-    onChange(m.slip.slipNo);
+    onChange(vehicles && m.slip.vehicleReg ? m.slip.vehicleReg : m.slip.slipNo);
     onPick(m);
     setOpen(false);
   };
@@ -104,7 +132,7 @@ export function SlipSearch({
         <p className="sticky top-0 z-[1] flex items-center justify-between bg-surface/95 px-2.5 pb-1 pt-2 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-faint backdrop-blur">
           <span>{title(stage)}</span><span className="tabular">{rows.length}</span>
         </p>
-        {rows.map((m, i) => <Option key={m.slip.id} id={optionId(m)} m={m} q={q} kind={kind} active={start + i === cursor} onHover={hover(start + i)} onPick={() => pick(m)} />)}
+        {rows.map((m, i) => <Option key={m.slip.id} id={optionId(m)} m={m} q={q} kind={kind} by={by} active={start + i === cursor} onHover={hover(start + i)} onPick={() => pick(m)} />)}
       </div>
     ) : null;
   });
@@ -113,11 +141,12 @@ export function SlipSearch({
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Anchor asChild>
         <div ref={box} className="relative">
-          <ScanLine className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-faint" />
+          {vehicles ? <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-faint" />
+            : <ScanLine className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-faint" />}
           <input
             id={id} ref={inputRef} role="combobox" aria-expanded={open} aria-controls={listId} aria-autocomplete="list" aria-invalid={invalid || undefined}
             aria-activedescendant={open && items[cursor] ? optionId(items[cursor]) : undefined}
-            value={value} placeholder={placeholder ?? "Slip, order, truck or customer"} autoComplete="off" spellCheck={false}
+            value={value} placeholder={placeholder ?? (vehicles ? "Vehicle number" : "Slip, order, truck or customer")} autoComplete="off" spellCheck={false}
             autoFocus={autoFocus} disabled={disabled} maxLength={maxLength}
             onFocus={() => { if (openOnFocus) setOpen(true); }}
             onClick={() => setOpen(true)}
@@ -148,13 +177,15 @@ export function SlipSearch({
           onEscapeKeyDown={(e) => e.stopPropagation()}
           style={{ zIndex: LAYERS.popover, width: "var(--radix-popover-trigger-width)", minWidth: "min(440px, calc(100vw - 16px))", maxWidth: "calc(100vw - 16px)", maxHeight: "min(420px, var(--radix-popover-content-available-height))" }}
           className="slip-search-pop overflow-y-auto rounded-xl border border-border bg-surface p-1 shadow-pop outline-none">
-          <div id={listId} role="listbox" aria-label="Loading slips" aria-busy={!fresh || undefined}>
+          <div id={listId} role="listbox" aria-label={vehicles ? "Trucks" : "Loading slips"} aria-busy={!fresh || undefined}>
             {res.error && !res.data ? (
-              <p className="px-3 py-6 text-center text-[13px] text-muted">The slip list could not load. {kind === "gate" ? "Scan the QR or type the full slip number." : "Type the full slip number."}</p>
+              <p className="px-3 py-6 text-center text-[13px] text-muted">
+                {vehicles ? "The truck list could not load. Type the full vehicle number." : `The slip list could not load. ${kind === "gate" ? "Scan the QR or type the full slip number." : "Type the full slip number."}`}
+              </p>
             ) : !res.data ? (
               <p className="flex items-center justify-center gap-2 px-3 py-6 text-[13px] text-muted"><Loader2 className="size-4 animate-spin" />Searching…</p>
             ) : !items.length ? (
-              <p className="px-3 py-6 text-center text-[13px] text-muted">{q ? <>No loading slip matches <span className="font-mono text-fg">{q}</span>.</> : kind === "gate" ? "No trucks expected." : "No trucks released for loading."}</p>
+              <p className="px-3 py-6 text-center text-[13px] text-muted">{q ? <>No {vehicles ? "truck" : "loading slip"} matches <span className="font-mono text-fg">{q}</span>.</> : kind === "gate" ? "No trucks expected." : "No trucks released for loading."}</p>
             ) : groups}
           </div>
           {items.length ? (
@@ -168,8 +199,8 @@ export function SlipSearch({
   );
 }
 
-function Option({ id, m, q, kind, active, onHover, onPick }: {
-  id: string; m: SlipMatch; q: string; kind: Kind; active: boolean; onHover: (e: React.MouseEvent) => void; onPick: () => void;
+function Option({ id, m, q, kind, by, active, onHover, onPick }: {
+  id: string; m: SlipMatch; q: string; kind: Kind; by: By; active: boolean; onHover: (e: React.MouseEvent) => void; onPick: () => void;
 }) {
   const s = m.slip;
   const meta = SLIP_META[s.status as keyof typeof SLIP_META];
@@ -187,8 +218,13 @@ function Option({ id, m, q, kind, active, onHover, onPick }: {
         <span className={cn("grid size-6 shrink-0 place-items-center rounded-md [&_svg]:size-3.5", tile)}>
           {stage === "inside" ? <DoorOpen /> : stage === "gone" ? (pass ? <LogOut /> : <PackageCheck />) : <Truck />}
         </span>
-        <span className="font-mono text-[13px] font-semibold text-ink"><Mark text={s.slipNo} q={q} /></span>
-        <span className="min-w-0 flex-1 truncate font-mono text-[12px] text-muted"><Mark text={s.vehicleReg ?? "No truck named"} q={q} reg /></span>
+        {by === "vehicle" ? <>
+          <span className="font-mono text-[13px] font-semibold text-ink"><Mark text={s.vehicleReg ?? "No truck named"} q={q} reg /></span>
+          <span className="min-w-0 flex-1 truncate font-mono text-[12px] text-muted"><Mark text={s.slipNo} q={q} /></span>
+        </> : <>
+          <span className="font-mono text-[13px] font-semibold text-ink"><Mark text={s.slipNo} q={q} /></span>
+          <span className="min-w-0 flex-1 truncate font-mono text-[12px] text-muted"><Mark text={s.vehicleReg ?? "No truck named"} q={q} reg /></span>
+        </>}
         {pay ? <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold", pay.className)}>{pay.icon}{pay.label}</span> : null}
         {stage === "inside" ? <Badge tone="accent" dot={false}>Inside</Badge> : <Badge tone={meta?.tone ?? "neutral"} dot={false}>{meta?.label ?? s.status}</Badge>}
       </span>

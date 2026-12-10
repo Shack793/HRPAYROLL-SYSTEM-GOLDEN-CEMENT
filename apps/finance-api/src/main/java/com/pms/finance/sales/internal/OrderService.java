@@ -97,12 +97,14 @@ public class OrderService {
     private final StockPosition stock;
     private final DistributorStock distributorStock;
     private final OrderChanges changes;
+    private final WalletConfirmation confirmation;
 
     public OrderService(JdbcClient jdbc, SalesAccess access, CustomersApi customers, PricingApi pricing, CreditControlApi credit,
                         NumberSeries numbers, AuditService audit, SettingsService settings, FinanceClock clock,
                         ApplicationEventPublisher events, SalesNotices notices, Json json, org.springframework.beans.factory.ObjectProvider<SalesDocuments> documents, com.pms.finance.receivables.ReceivablesApi receipts,OrderTruckPlans truckPlans,
-                        StockPosition stock, DistributorStock distributorStock, OrderChanges changes) {
+                        StockPosition stock, DistributorStock distributorStock, OrderChanges changes, WalletConfirmation confirmation) {
         this.jdbc = jdbc;
+        this.confirmation = confirmation;
         this.changes = changes;
         this.access = access;
         this.customers = customers;
@@ -193,6 +195,10 @@ public class OrderService {
         }
         CustomerView c = customers.get(customerId);
         Priced p = price(c, in, false);
+        String pay = paymentMethod(c, in.paymentMethod());
+        if (Boolean.TRUE.equals(in.submit()) && WalletConfirmation.drawsOnWallet(pay)) {
+            confirmation.require("send this order"); // before anything is written, so the same request can simply be sent again
+        }
         UUID id = Ids.newId();
         String no = numbers.next("SO", clock.today().getYear());
         jdbc.sql("""
@@ -200,7 +206,7 @@ public class OrderService {
                     payment_method, net, tax, total, tonnes, trucks, notes, created_by, created_name)
                 VALUES (:id, :no, :c, :ch, 'DRAFT', :col, :site, :req, :pay, :net, :tax, :total, :t, :trucks, :notes, :by, :name)
                 """).param("id", id).param("no", no).param("c", customerId).param("ch", channel).param("col", collection(in))
-                .param("site", in.siteId()).param("req", in.requestedDate()).param("pay", paymentMethod(c, in.paymentMethod()))
+                .param("site", in.siteId()).param("req", in.requestedDate()).param("pay", pay)
                 .param("net", p.net()).param("tax", p.tax()).param("total", p.total()).param("t", p.tonnes()).param("trucks", p.trucks())
                 .param("notes", trim(in.notes())).param("by", u.id()).param("name", u.label()).update();
         writeLines(id, p);
@@ -224,6 +230,10 @@ public class OrderService {
         CustomerView c = customers.get(o.customerId());
         Priced p = price(c, in, false);
         boolean afterApproval = Set.of("CONFIRMED", "CREDIT_HOLD").contains(o.status());
+        String pay = paymentMethod(c, in.paymentMethod());
+        if ((afterApproval || "SUBMITTED".equals(o.status()) || Boolean.TRUE.equals(in.submit())) && WalletConfirmation.drawsOnWallet(pay)) {
+            confirmation.require("send this order"); // it goes back for approval, which takes free wallet money for it
+        }
         // The order as the sales manager approved it, to show them what changed when it comes back to them.
         Map<String, Object> approved = afterApproval ? changes.snapshot(id) : null;
         if (afterApproval || o.reservationId()!=null) {
@@ -240,7 +250,7 @@ public class OrderService {
                     reservation_id = NULL, updated_at = now()
                 WHERE id = :id
                 """).param("col", collection(in)).param("site", in.siteId()).param("req", in.requestedDate())
-                .param("pay", paymentMethod(c, in.paymentMethod())).param("net", p.net()).param("tax", p.tax()).param("total", p.total())
+                .param("pay", pay).param("net", p.net()).param("tax", p.tax()).param("total", p.total())
                 .param("t", p.tonnes()).param("trucks", p.trucks()).param("notes", trim(in.notes()))
                 .param("id", id).update();
         jdbc.sql("DELETE FROM sales.order_lines WHERE order_id = :id").param("id", id).update();
@@ -277,6 +287,9 @@ public class OrderService {
             throw new BusinessRuleException("DATE_PASSED", "The " + (Objects.equals(o.collection(), "DELIVERY") ? "delivery" : "pickup")
                     + " date has passed. Choose a new date.");
         }
+        if (WalletConfirmation.drawsOnWallet(o.paymentMethod())) {
+            confirmation.require("send this order");
+        }
         return resubmit(o, null);
     }
 
@@ -296,6 +309,9 @@ public class OrderService {
                     decision_note = NULL, credit_reasons = NULL, credit_message = NULL, updated_at = now() WHERE id = :id
                 """).param("until", clock.today().plusDays(holdDays)).param("id", o.id()).update();
         OrderView moved = move(get(o.id()), "SUBMITTED", "SUBMITTED", note, Map.of());
+        if (WalletConfirmation.drawsOnWallet(moved.paymentMethod())) {
+            confirmation.stamp(o.id());
+        }
         if (!com.pms.finance.platform.SeedFlag.active()) documents.getObject().order(o.id());
         notices.submitted(get(o.id()));
         // Money paid under the earlier rule (before approval) waits on the account until approval takes it.
@@ -406,6 +422,10 @@ public class OrderService {
         if (!"CREDIT_HOLD".equals(o.status())) {
             throw new BusinessRuleException("NOT_ON_HOLD", "This order isn't waiting for payment or credit.");
         }
+        if (WalletConfirmation.drawsOnWallet(o.paymentMethod())) {
+            confirmation.require("check this order again"); // going ahead takes the wallet's free money for it
+            confirmation.stamp(id);
+        }
         return reserve(o);
     }
 
@@ -445,6 +465,7 @@ public class OrderService {
             throw new BusinessRuleException("WALLET_SHORT", "Your wallet has GHS " + SalesNotices.money(free)
                     + " free; this order is GHS " + SalesNotices.money(o.total()) + ". It stays on your credit account.");
         }
+        confirmation.require("pay from your wallet");
         if (covers && !"WALLET".equals(o.paymentMethod())) {
             jdbc.sql("UPDATE sales.orders SET payment_method = 'WALLET', updated_at = now() WHERE id = :id").param("id", id).update();
         }
@@ -456,10 +477,14 @@ public class OrderService {
             String why = jdbc.sql("SELECT credit_message FROM sales.orders WHERE id = :id").param("id", id).query(String.class).optional().orElse(null);
             throw new BusinessRuleException("WALLET_NOT_USED", "Your wallet couldn't pay this order" + (why == null || why.isBlank() ? "." : ": " + why));
         }
+        boolean verified = confirmation.required();
+        confirmation.stamp(id);
         event(id, "WALLET_PAYMENT", o.status(), after.status(), "Paid GHS " + SalesNotices.money(used) + " from the wallet"
-                + (left.signum() > 0 ? "; GHS " + SalesNotices.money(left) + " still to pay" : ""), Map.of("amount", used, "left", left));
+                + (verified ? ", verified with 2FA" : "")
+                + (left.signum() > 0 ? "; GHS " + SalesNotices.money(left) + " still to pay" : ""),
+                Map.of("amount", used, "left", left, "verified", verified));
         audit.record("order.wallet_payment", "order", id, Map.of("status", o.status(), "due", due),
-                Map.of("status", after.status(), "paid", used, "left", left));
+                Map.of("status", after.status(), "paid", used, "left", left, "verified", verified));
         return get(id);
     }
 
@@ -649,7 +674,7 @@ public class OrderService {
                 .param("at", paid).param("due", paid.plusHours(48)).param("id", o.id()).update();
         if (changed > 0) {
             event(o.id(), "PICKUP_DEADLINE_SET", o.status(), o.status(),
-                    "Collect within 48 hours of full payment. Uncollected quantities expire; unused money goes back to your wallet.",
+                    "To be collected within 48 hours of full payment. Anything not collected is cancelled, and its money goes back to the distributor's wallet.",
                     Map.of("deadline", paid.plusHours(48).toString()));
             notices.pickupDeadline(get(o.id()));
         }

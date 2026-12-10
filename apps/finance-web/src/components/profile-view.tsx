@@ -11,7 +11,8 @@ import { useTheme } from "@/components/providers";
 import { NAV } from "@/components/shell/nav";
 import { canAccessPage } from "@/lib/access";
 import { signOut, useApi } from "@/lib/api";
-import { useMe } from "@/lib/me";
+import { useMe, useRetailer } from "@/lib/me";
+import type { SecondFactorStatus } from "@/lib/second-factor";
 
 /** What each realm role is for, in the words people use at the plant. */
 const ROLES: Record<string, { label: string; purpose: string }> = {
@@ -50,6 +51,11 @@ export function ProfileView({ signedInAt, sessionEndsAt, accountUrl, portal = fa
   const params = useSearchParams();
   const { theme, setTheme } = useTheme();
   const customer = useApi<{ customer: { code: string; name: string } }>(portal ? "/api/v1/portal/summary" : null);
+  const retailer = useRetailer();
+  // A distributor's 2FA: what is set up, and whether their wallet asks for it.
+  const factors = useApi<SecondFactorStatus>(portal ? "/api/v1/portal/second-factor" : null).data;
+  const walletAsks = portal && !retailer && !!factors?.required;
+  const passkeys = factors?.passkeys ?? 0;
   const roles = (me.roles ?? []).filter((r) => ROLES[r]);
   const initials = (me.name ?? me.username ?? "?").split(/\s+/).map((p) => p[0]).slice(0, 2).join("").toUpperCase();
   const strong = Number(me.acr ?? 0) >= 2;
@@ -111,10 +117,16 @@ export function ProfileView({ signedInAt, sessionEndsAt, accountUrl, portal = fa
           <div className="grid divide-y divide-border">
             <SecurityRow icon={<KeyRound />} title="Password" text="12+ characters: upper and lower case, a number and a symbol."
               action={<Button asChild size="sm"><a href={go("UPDATE_PASSWORD")}>Change password</a></Button>} />
-            <SecurityRow icon={<Smartphone />} title={<span className="flex flex-wrap items-center gap-2">Authenticator app{me.mfaRequired && !portal ? <Badge tone="violet" dot={false}>Required by your organisation</Badge> : null}</span>}
-              text={me.mfaRequired && !portal ? "A six-digit code at every sign-in." : "Six-digit codes from Google or Microsoft Authenticator."}
-              action={<Button asChild size="sm"><a href={go("CONFIGURE_TOTP")}>Set up</a></Button>} />
-            <SecurityRow icon={<Fingerprint />} title="Security key or passkey" text="A faster second factor."
+            <SecurityRow icon={<Smartphone />} title={<span className="flex flex-wrap items-center gap-2">Authenticator app
+              {me.mfaRequired && !portal ? <Badge tone="violet" dot={false}>Required by your organisation</Badge> : null}
+              {portal && factors?.authenticator ? <Badge tone="good">On</Badge> : null}
+              {walletAsks ? <Badge tone="violet" dot={false}>Protects your wallet</Badge> : null}</span>}
+              text={me.mfaRequired && !portal ? "A six-digit code at every sign-in."
+                : walletAsks ? "Asked before wallet money moves." : "Six-digit codes from Google or Microsoft Authenticator."}
+              action={<Button asChild size="sm"><a href={go("CONFIGURE_TOTP")}>{portal && factors?.authenticator ? "Add a phone" : "Set up"}</a></Button>} />
+            <SecurityRow icon={<Fingerprint />} title={<span className="flex flex-wrap items-center gap-2">Security key or passkey
+              {portal && passkeys > 0 ? <Badge tone="good">{passkeys === 1 ? "1 added" : `${passkeys} added`}</Badge> : null}</span>}
+              text={walletAsks ? "Works instead of a code." : "A faster second factor."}
               action={<Button asChild size="sm"><a href={go("webauthn-register")}>Add</a></Button>} />
             <SecurityRow icon={<MonitorSmartphone />} title="Devices and sign-in methods" text="Where you are signed in."
               action={<Button asChild size="sm" variant="ghost"><a href={`${accountUrl}/account-security/device-activity`} target="_blank" rel="noopener">Open<ExternalLink /></a></Button>} />

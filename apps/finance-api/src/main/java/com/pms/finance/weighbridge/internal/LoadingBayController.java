@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** The loading bay screen: the day's cement trucks by loading point, and packing's confirmation of the bags. */
+/** The loading bay screen: the day's cement trucks by loading point, and the bay marking each one loaded. */
 @Tag(name = "Loading bay", description = "Cement trucks at the loading points and bulk spouts")
 @RestController
 @RequestMapping("/api/v1/operations/loading-bay")
@@ -36,13 +36,14 @@ class LoadingBayController {
         return bay.board(date);
     }
 
-    @Operation(summary = "Packing confirms the bags on a truck that is weighed in (bags: up to the slip; left out, the slip's count)")
+    @Operation(summary = "Marks a weighed-in truck loaded (bags: up to the slip; left out, the slip's count); its loaded weight follows"
+            + " from its empty weight and the bags")
     @PostMapping("/slips/{id}/loaded")
-    @PreAuthorize("hasAuthority('PERM_FINISHED_GOODS_MANAGE')")
-    LoadingApi.Slip loaded(@PathVariable UUID id, @RequestBody(required = false) Bags in) {
+    @PreAuthorize("hasAnyAuthority('PERM_FINISHED_GOODS_MANAGE', 'PERM_WEIGHBRIDGE_RECORD')")
+    LoadingApi.Slip loaded(@PathVariable UUID id, @RequestBody(required = false) Loaded in) {
         return bay.confirm(id, in == null ? null : in.bags());
     }
 
-    record Bags(BigDecimal bags) {
+    record Loaded(BigDecimal bags) {
     }
 }

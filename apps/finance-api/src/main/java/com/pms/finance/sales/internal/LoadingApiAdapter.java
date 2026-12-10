@@ -1,5 +1,6 @@
 package com.pms.finance.sales.internal;
 
+import com.pms.finance.platform.FinanceClock;
 import com.pms.finance.platform.error.BusinessRuleException;
 import com.pms.finance.platform.error.NotFoundException;
 import com.pms.finance.sales.LoadingApi;
@@ -36,9 +37,11 @@ class LoadingApiAdapter implements LoadingApi {
     private final LoadingService loading;
     private final OrderService orders;
     private final SalesNotices notices;
+    private final FinanceClock clock;
 
-    LoadingApiAdapter(JdbcClient jdbc, LoadingService loading, OrderService orders, SalesNotices notices) {
+    LoadingApiAdapter(JdbcClient jdbc, LoadingService loading, OrderService orders, SalesNotices notices, FinanceClock clock) {
         this.jdbc = jdbc;
+        this.clock = clock;
         this.loading = loading;
         this.orders = orders;
         this.notices = notices;
@@ -61,16 +64,20 @@ class LoadingApiAdapter implements LoadingApi {
 
     @Override
     @Transactional(readOnly = true)
-    public Optional<Slip> openSlipForVehicle(String vehicleReg) {
+    public List<Slip> openSlipsForVehicle(String vehicleReg) {
         String key = key(vehicleReg);
         if (key == null || key.length() < 3) {
-            return Optional.empty();
+            return List.of();
         }
         return jdbc.sql(SELECT + """
                  WHERE regexp_replace(upper(l.vehicle_reg), '[\\s-]', '', 'g') = :k
                    AND l.status IN ('ISSUED','WEIGHED_IN','LOADED','HELD') AND o.status IN ('CONFIRMED','LOADING')
-                 ORDER BY (l.status <> 'ISSUED') DESC, (o.status = 'LOADING') DESC, o.scheduled_date, l.truck_seq LIMIT 1""")
-                .param("k", key).query(Slip.class).optional();
+                 ORDER BY (l.status <> 'ISSUED' AND l.weighed_in_at > :since) DESC,
+                          (coalesce(o.scheduled_date, :today) > :today),
+                          CASE WHEN coalesce(o.scheduled_date, :today) <= :today THEN coalesce(o.scheduled_date, :today) END DESC NULLS LAST,
+                          o.scheduled_date, l.created_at, o.order_no, l.truck_seq
+                 LIMIT 20""")
+                .param("k", key).param("since", clock.now().minusHours(48)).param("today", clock.today()).query(Slip.class).list();
     }
 
     @Override
@@ -149,6 +156,12 @@ class LoadingApiAdapter implements LoadingApi {
     }
 
     @Override
+    public Slip weighInWithdrawn(String ref, String reason) {
+        Sales.SlipView s = loading.weighInWithdrawn(ref, reason);
+        return slip(s.id()).orElseThrow();
+    }
+
+    @Override
     public Slip loaded(String ref, BigDecimal bagsLoaded) {
         Sales.SlipView s = loading.loaded(ref, new LoadingService.Loaded(bagsLoaded, null, null));
         return slip(s.id()).orElseThrow();
@@ -158,6 +171,11 @@ class LoadingApiAdapter implements LoadingApi {
     public WeighOut weighedOut(String ref, BigDecimal grossKg, BigDecimal tareKg, String ticketNo, OffsetDateTime at) {
         LoadingService.WeighOutResult r = plainly(() -> loading.weighedOut(ref, new LoadingService.WeighOut(grossKg, tareKg, ticketNo, at)));
         return new WeighOut(slip(r.slip().id()).orElseThrow(), r.held(), r.holdReason(), r.invoiceNo());
+    }
+
+    @Override
+    public void left(String ref, OffsetDateTime at) {
+        loading.left(ref, at);
     }
 
     @Override

@@ -217,7 +217,7 @@ class SalesNotices {
                 + link("/verify/" + s.get("token")), "loading-slip", slipId, "slip:" + slipId + ":" + phone + ":" + s.get("token")));
     }
 
-    /** One truck left the plant, weighed and billed: the distributor hears it by text as it happens. */
+    /** One truck left the plant through the gate, weighed and billed: the distributor hears it by text as it happens. */
     void truckLeft(OrderView o, Sales.SlipView s) {
         String net = s.netKg() == null ? "" : " (" + new DecimalFormat("#,##0.00").format(s.netKg().divide(new BigDecimal("1000"), 2, java.math.RoundingMode.HALF_UP)) + " t net)";
         sms(o, "Golden Cement: truck " + (s.vehicleReg() != null ? s.vehicleReg() : s.slipNo()) + " left the plant with "
@@ -374,6 +374,18 @@ class SalesNotices {
         send(Message.email(officerEmail, "Application " + appNo + ": " + status.toLowerCase(),
                 business + "'s application was " + status.toLowerCase() + "." + (note == null ? "" : "\n\n" + note) + sign(),
                 "application", applicationId, "app:" + applicationId + ":" + status));
+    }
+
+    /* ------------------------------------------------------------ two-step sign-in (2FA) */
+
+    /** Golden Cement removed someone's authenticator and passkeys (a lost or new phone): tell them, in case they didn't ask. */
+    void secondFactorReset(UUID customerId, String email, String name, String byName, String userId) {
+        send(Message.email(email, "Your two-step sign-in was reset",
+                "Hello " + name + ",\n\n" + byName + " at " + settings.text(SettingKey.COMPANY_NAME)
+                        + " removed the authenticator app and passkeys from your portal sign-in.\n\n"
+                        + "The next time you pay from your wallet or send an order, you'll set up your authenticator app again: "
+                        + "keep your phone with you.\n\nIf you didn't ask for this, call your sales officer at once." + sign(),
+                "customer", customerId, "2fa-reset:" + userId + ":" + UUID.randomUUID()));
     }
 
     /* ------------------------------------------------------------ distributors registering themselves */

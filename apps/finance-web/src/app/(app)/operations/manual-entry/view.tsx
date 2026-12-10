@@ -1,20 +1,20 @@
 "use client";
 
 import { useGroupedField } from "@/components/grouped-field";
-import { Badge, Button, Card, cn, Field, Input, NativeSelect, PageHeader, relative, Skeleton, toast, toNumber } from "@pms/ui";
+import { Badge, Button, Card, cn, Field, Input, NativeSelect, PageHeader, relative, Segmented, Skeleton, time, toast, toNumber } from "@pms/ui";
 import {
-  AlertTriangle, Ban, CircleCheck, Clock, Copy, ListChecks, Package, PencilLine, Radio, Scale, ScanLine, ShieldAlert, Truck, Wand2, WifiOff, X,
+  AlertTriangle, ArrowLeftRight, Ban, CircleCheck, Clock, Copy, Hourglass, ListChecks, Lock, Package, PencilLine, Radio, Scale, ScanLine,
+  ShieldAlert, Truck, Wand2, WifiOff, X,
 } from "lucide-react";
 import Link from "next/link";
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
-import { SlipSearch } from "@/components/operations/slip-search";
 import { OutcomeBadge, party, TicketSheet } from "@/components/operations/ticket-sheet";
 import { today } from "@/components/toolbar";
 import { api, ApiError, newKey, useApi } from "@/lib/api";
 import { useCan } from "@/lib/me";
 import {
-  BRIDGE, type Bridge, bridgeFor, type Item, kg, type Operation, OPERATION, OPS, qty, REVIEW, type SlipLookup, type Supplier,
+  BRIDGE, type Bridge, bridgeFor, type BridgesBoard, type Item, kg, type Operation, OPERATION, OPS, qty, REVIEW, type SlipLookup, type Supplier,
   type Ticket, type TruckLookup, weightName,
 } from "@/lib/operations";
 import { shortDay } from "@/lib/sales";
@@ -22,31 +22,33 @@ import { useQueryClient } from "@tanstack/react-query";
 
 const QUEUE_KEY = "gc.weighbridge.manual-queue";
 const OPEN_KEY = "gc.weighbridge.manual-open";
+/** The bridge this screen stands at, remembered on the device. */
+const STATION_KEY = "gc.weighbridge.station";
 const REG = /^[A-Za-z0-9][A-Za-z0-9 -]{1,18}[A-Za-z0-9]$/;
 const FROM_SLIP = "From the loading slip";
 const FROM_HISTORY = "From the truck's history";
 
-/** A whole loading slip reference: its number, the token in its QR code, or the QR's check link. Anything shorter is a search. */
+/** A scanned or typed loading slip: its number, the token in its QR code, or the QR's check link. Anything else is a plate. */
 function slipRef(text: string): string {
   const v = text.trim();
-  const link = v.match(/\/verify\/([0-9a-f]{32})\b/i);
-  if (link) return link[1].toLowerCase();
+  const link = v.match(/\/verify\/([A-Za-z0-9_-]{16,128})\/?$/);
+  if (link) return link[1];
   if (/^ls-\d{4}-\d{6}$/i.test(v)) return v.toUpperCase();
   return /^[0-9a-f]{32}$/i.test(v) ? v.toLowerCase() : "";
 }
 
 type Form = {
-  vehicleReg: string; gross: string; tare: string; loadingSlipRef: string; supplierId: string; itemCode: string; waybillNo: string;
+  vehicleReg: string; gross: string; tare: string; supplierId: string; itemCode: string; waybillNo: string;
   waybillKg: string; driverName: string; driverPhone: string; trailerNo: string;
 };
 type Queued = { body: Record<string, unknown>; queuedAt: string };
-/** Both weights at once (a correction replaces a whole ticket), or one weighing at one bridge. */
-type Weighing = "BOTH" | Bridge;
+type Weight = "gross" | "tare";
 const sameTruck = (a: string | null | undefined, b: string | null | undefined) => !!a && !!b && a.replace(/[\s-]/g, "").toUpperCase() === b.replace(/[\s-]/g, "").toUpperCase();
+const said = (w: Weight) => (w === "gross" ? "loaded" : "empty");
 
 function emptyForm(keep: Partial<Form> = {}): Form {
   return {
-    vehicleReg: "", gross: "", tare: "", loadingSlipRef: "", supplierId: "", itemCode: "", waybillNo: "", waybillKg: "",
+    vehicleReg: "", gross: "", tare: "", supplierId: "", itemCode: "", waybillNo: "", waybillKg: "",
     driverName: "", driverPhone: "", trailerNo: "", ...keep,
   };
 }
@@ -61,25 +63,28 @@ function writeQueue(q: Queued[]) {
 /**
  * Manual Entry, the SmartPort way: a weighing logged by hand when the scale, its camera or the weighbridge software is down.
  * It is approved as it is logged. Offline, it is kept on this device and sent when the connection returns, in order and once.
- * The operator scans or types the driver's loading slip, which fills in the truck and driver, then types the weight the truck
- * is at the bridge for: the page works out which from the truck's visit. A truck not yet weighed on this visit is weighed
- * empty at the entry bridge; one already weighed empty is weighed loaded at the exit bridge, completing its ticket. Being
- * logged by hand, a new visit may take its other weight too, which completes the ticket in one entry.
+ *
+ * The truck number is what the operator types: it brings up the loading slip the truck is here for now (never one already
+ * used) and the ticket it is part-way through. Each screen stands at one bridge, remembered on the device, and takes one
+ * weighing in order. A cement truck is weighed empty at the entry bridge while the loaded weight and the net stay locked; at
+ * the exit bridge its empty weight comes from the ticket, and the loaded weight opens once the loading bay has loaded it.
+ * A delivery is the other way round: loaded at the entry, empty at the exit after offloading.
  */
 export default function ManualEntry() {
   const can = useCan();
   const qc = useQueryClient();
   const [correct, setCorrect] = useQueryState("correct", parseAsString);
-  // From a bridge's waiting list: the truck, and the bridge it is waiting at (until its visit is looked up).
+  // From a bridge's waiting list: the truck, and the bridge it is waiting at.
   const [askedReg, setAskedReg] = useQueryState("reg", parseAsString);
   const [askedBridge, setAskedBridge] = useQueryState("bridge", parseAsString);
+  const [station, setStation] = React.useState<Bridge>("ENTRY");
   const [form, setForm] = React.useState<Form>(() => emptyForm());
   // Which fields were filled for the operator, and from where; typing over one clears it.
   const [filled, setFilled] = React.useState<Partial<Record<keyof Form, string>>>({});
   const [touched, setTouched] = React.useState<Partial<Record<keyof Form, boolean>>>({});
   const [regChecked, setRegChecked] = React.useState("");
-  const [slipChecked, setSlipChecked] = React.useState("");
-  const [hint, setHint] = React.useState<Bridge | null>(null);
+  const [scanned, setScanned] = React.useState("");
+  const [kind, setKind] = React.useState<Operation | null>(null);
   const [dupAck, setDupAck] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState("");
@@ -89,21 +94,28 @@ export default function ManualEntry() {
   const [online, setOnline] = React.useState(true);
   const [syncing, setSyncing] = React.useState(false);
   const [openAfter, setOpenAfter] = React.useState(false);
-  const slipInput = React.useRef<HTMLInputElement>(null);
   const regInput = React.useRef<HTMLInputElement>(null);
 
   React.useEffect(() => {
     setQueue(readQueue());
     setOnline(navigator.onLine);
-    try { setOpenAfter(localStorage.getItem(OPEN_KEY) === "true"); } catch { /* default */ }
+    try {
+      setOpenAfter(localStorage.getItem(OPEN_KEY) === "true");
+      const b = localStorage.getItem(STATION_KEY);
+      if (b === "ENTRY" || b === "EXIT") setStation(b);
+    } catch { /* defaults */ }
   }, []);
   React.useEffect(() => {
     if (!askedReg && !askedBridge) return;
     if (askedReg) setForm((f) => ({ ...f, vehicleReg: askedReg.toUpperCase().slice(0, 20) }));
-    if (askedBridge === "ENTRY" || askedBridge === "EXIT") setHint(askedBridge);
+    if (askedBridge === "ENTRY" || askedBridge === "EXIT") setStation(askedBridge); // this visit only; the device keeps its own
     void setAskedReg(null); void setAskedBridge(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [askedReg, askedBridge]);
+  const chooseStation = (b: Bridge) => {
+    setStation(b); setError("");
+    try { localStorage.setItem(STATION_KEY, b); } catch { /* fine */ }
+  };
 
   /* ---------------------------------------------------------------- correcting a wrong entry */
   const original = useApi<Ticket[]>(correct ? `${OPS}/weighbridge/tickets` : null, { q: correct ?? "", from: today(-30), to: today(), voided: true });
@@ -111,48 +123,57 @@ export default function ManualEntry() {
   React.useEffect(() => {
     if (!correcting) return;
     setForm(emptyForm({
-      vehicleReg: correcting.vehicleReg, loadingSlipRef: correcting.slipNo ?? "", supplierId: correcting.supplierId ?? "",
+      vehicleReg: correcting.vehicleReg, supplierId: correcting.supplierId ?? "",
       waybillNo: correcting.waybillNo ?? "", waybillKg: correcting.waybillKg ?? "", driverName: correcting.driverName ?? "", driverPhone: correcting.driverPhone ?? "",
       trailerNo: correcting.trailerNo ?? "", gross: correcting.grossKg ? String(toNumber(correcting.grossKg)) : "", tare: correcting.tareKg ? String(toNumber(correcting.tareKg)) : "",
     }));
     setFilled({});
   }, [correcting]);
 
-  /* ---------------------------------------------------------------- lookups while typing */
+  /* ---------------------------------------------------------------- the truck, as it is typed */
   React.useEffect(() => {
     const t = setTimeout(() => setRegChecked(form.vehicleReg.trim().length >= 4 ? form.vehicleReg.trim() : ""), 450);
     return () => clearTimeout(t);
   }, [form.vehicleReg]);
-  React.useEffect(() => {
-    const t = setTimeout(() => setSlipChecked(slipRef(form.loadingSlipRef)), 350);
-    return () => clearTimeout(t);
-  }, [form.loadingSlipRef]);
-  const truck = useApi<TruckLookup>(regChecked ? `${OPS}/weighbridge/truck` : null, { reg: regChecked });
+  // Checked again every few seconds: the loading bay's go-ahead and sales' clearance arrive by themselves.
+  const truck = useApi<TruckLookup>(regChecked ? `${OPS}/weighbridge/truck` : null, { reg: regChecked }, { refetchInterval: 10_000 });
+  const waiting = useApi<BridgesBoard>(`${OPS}/weighbridge/bridges`, undefined, { refetchInterval: 15_000, keepPrevious: true });
+  // A slip scanned into the truck box: its truck comes up, unless the slip is used.
+  const scan = useApi<SlipLookup>(scanned ? `${OPS}/weighbridge/slip` : null, { ref: scanned });
 
-  // The truck's visit says what this weighing is: a correction replaces both weights of the ticket it corrects; a truck weighed
-  // once already takes the other bridge's weight on the same ticket; a company truck on a booked pickup brings material in;
-  // any other truck is collecting cement and is weighed empty at the entry bridge.
   const lookedUp = truck.data && sameTruck(truck.data.reg, form.vehicleReg) ? truck.data : undefined;
+  const s = !correcting ? lookedUp?.cementSlip ?? null : null;
   const open = !correcting && lookedUp?.openTicket ? lookedUp.openTicket : null;
-  const operation: Operation = correcting ? correcting.operation : open ? open.operation
-    : lookedUp?.companyTruck && lookedUp.pickup && !form.loadingSlipRef.trim() ? "RECEIPT" : "DISPATCH";
-  const single: Weighing = correcting ? "BOTH" : open ? bridgeFor(open.operation, open.tareKg ? "gross" : "tare") : !lookedUp && hint ? hint : bridgeFor(operation, operation === "DISPATCH" ? "tare" : "gross");
-  // The weight this bridge takes (cement goes out loaded, material comes in loaded), and the other bridge's.
-  const one: "gross" | "tare" | null = single === "BOTH" ? null : (operation === "DISPATCH") === (single === "EXIT") ? "gross" : "tare";
-  const other = one === "gross" ? "tare" : one === "tare" ? "gross" : null;
-  // The weighing is known once the truck's visit is: until then, nothing is sent.
+  // An unfinished ticket on an older slip isn't this visit's: the empty weight on the slip it is here for closes it.
+  const visit = open && !(open.operation === "DISPATCH" && open.slipId && s && open.slipId !== s.id) ? open : null;
+  const operation: Operation = correcting ? correcting.operation : visit ? visit.operation : kind ?? (s || !lookedUp ? "DISPATCH" : "RECEIPT");
+  // The weight this bridge takes: cement is weighed empty coming in and loaded going out; material the other way round.
+  const takes: Weight = (operation === "DISPATCH") === (station === "EXIT") ? "gross" : "tare";
+  const first: Weight = operation === "DISPATCH" ? "tare" : "gross";
+  const onTicket = (w: Weight) => (visit ? (w === "gross" ? visit.grossKg : visit.tareKg) : null);
+  const completing = !!visit && !onTicket(takes);
+  const companyTruck = !!lookedUp?.companyTruck;
   const checking = !correcting && form.vehicleReg.trim().length >= 4 && !lookedUp && !truck.error;
 
-  // Checked again every few seconds: once the cashier verifies the payment, the truck clears here by itself.
-  const slip = useApi<SlipLookup>(operation === "DISPATCH" && slipChecked ? `${OPS}/weighbridge/slip` : null, { ref: slipChecked }, { refetchInterval: 10_000 });
+  /** Why this bridge can't take a weighing for the truck now, in the order the plant checks. */
+  const stop: { title: string; body?: string; switchTo?: Bridge } | null = correcting || !lookedUp ? null
+    : visit && !completing ? {
+      title: `Already weighed ${said(takes)} at ${time(visit[takes === "gross" ? "grossAt" : "tareAt"] ?? visit.weighedAt)} on ${visit.ticketNo}`,
+      body: `Weigh it ${said(takes === "gross" ? "tare" : "gross")} at the ${BRIDGE[bridgeFor(operation, takes === "gross" ? "tare" : "gross")].toLowerCase()}.`,
+      switchTo: bridgeFor(operation, takes === "gross" ? "tare" : "gross"),
+    }
+      : !visit && takes !== first && !(operation === "RECEIPT" && companyTruck) ? {
+        title: `Not weighed ${said(first)} yet`, body: `${BRIDGE[bridgeFor(operation, first)]} first.`, switchTo: bridgeFor(operation, first),
+      }
+        : operation === "DISPATCH" && !s ? { title: `No open loading slip for ${lookedUp.reg}`, body: "Send the driver to the sales office." }
+          : null;
+  const bayWait = !stop && !correcting && operation === "DISPATCH" && takes === "gross" && !!s && lookedUp?.bayConfirms !== false && s.status !== "LOADED";
+
   const suppliers = useApi<Supplier[]>(operation === "RECEIPT" ? `${OPS}/weighbridge/suppliers` : null);
   const items = useApi<Item[]>(operation === "RECEIPT" ? `${OPS}/inventory/items` : null);
   const recent = useApi<Ticket[]>(`${OPS}/weighbridge/tickets`, { source: "MANUAL", from: today(-1), to: today(), voided: true }, { refetchInterval: 30_000 });
 
-  /**
-   * Fills what the operator hasn't typed, and says where it came from; every filled field stays editable. The loading slip is
-   * the better word on its truck and driver, so it replaces what the truck's history filled in.
-   */
+  /** Fills what the operator hasn't typed, and says where it came from; every filled field stays editable. */
   const filledFrom = React.useRef(filled);
   React.useEffect(() => { filledFrom.current = filled; }, [filled]);
   const fillIn = (values: Partial<Form>, from: string) => {
@@ -167,80 +188,94 @@ export default function ManualEntry() {
     });
   };
 
-  // The loading slip names the truck and its driver.
-  const s = slip.data?.cementSlip;
+  // The slip names the driver; the truck's history fills its usual empty weight where it is weighed empty, and its last driver.
   React.useEffect(() => {
-    if (!s || correcting) return;
-    fillIn({ vehicleReg: s.vehicleReg?.toUpperCase() ?? undefined, driverName: s.driverName ?? undefined, driverPhone: s.driverPhone ?? undefined }, FROM_SLIP);
+    if (!s) return;
+    fillIn({ driverName: s.driverName ?? undefined, driverPhone: s.driverPhone ?? undefined }, FROM_SLIP);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [s?.id, s?.vehicleReg, s?.driverName, s?.driverPhone, correcting]);
-
-  // The truck's history: its usual empty weight, its last driver, the slip it was released on, the ticket it is half way through.
+  }, [s?.id]);
   React.useEffect(() => {
-    const info = truck.data;
+    const info = lookedUp;
     if (!info || correcting) return;
-    const o = info.openTicket;
-    // Its usual empty weight only where it is weighed empty: the other weight is typed, never assumed.
     fillIn({
-      tare: one !== "tare" ? undefined : info.lastTare ? String(Math.round(toNumber(info.lastTare))) : info.companyTruck?.storedTareKg ? String(Math.round(toNumber(info.companyTruck.storedTareKg))) : undefined,
-      driverName: info.lastDriver ?? info.cementSlip?.driverName ?? undefined,
-      driverPhone: info.cementSlip?.driverPhone ?? undefined,
-      loadingSlipRef: (o?.operation === "DISPATCH" ? o.slipNo : null) ?? (!info.pickup ? info.cementSlip?.slipNo : null) ?? undefined,
+      tare: takes !== "tare" || stop || completing ? undefined : info.lastTare ? String(Math.round(toNumber(info.lastTare)))
+        : info.companyTruck?.storedTareKg ? String(Math.round(toNumber(info.companyTruck.storedTareKg))) : undefined,
+      driverName: info.lastDriver ?? undefined,
     }, FROM_HISTORY);
-    if (o?.operation === "DISPATCH" && o.slipNo) setSlipChecked((c) => c || o.slipNo!);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [truck.data, correcting, one]);
+  }, [lookedUp?.reg, correcting, takes, !!stop, completing]);
+
+  // A cement truck's loaded weight isn't typed: once its empty weight is known it is the empty weight plus the load, as the
+  // loading bay hands it on, and this bridge only logs it.
+  const fixedGross = !correcting && operation === "DISPATCH" && takes === "gross" && completing && !stop && !bayWait && lookedUp?.loadedGrossKg
+    ? toNumber(lookedUp.loadedGrossKg) : null;
+
+  // A scanned slip brings its truck up; a used one is refused here.
+  const scanProblem = !scanned ? "" : scan.error ? (scan.error.status === 404 ? `There is no loading slip ${scanned}.` : scan.error.message)
+    : scan.data?.cementSlip.status === "DISPATCHED"
+      ? `Slip ${scan.data.cementSlip.slipNo} was used${scan.data.cementSlip.dispatchedAt ? ` on ${shortDay(scan.data.cementSlip.dispatchedAt)} at ${time(scan.data.cementSlip.dispatchedAt)}` : ""}${scan.data.cementSlip.weighbridgeTicket ? ` on ${scan.data.cementSlip.weighbridgeTicket}` : ""}: not valid.`
+      : scan.data?.cementSlip.status === "CANCELLED" ? `Slip ${scan.data.cementSlip.slipNo} was cancelled: not valid.`
+        : scan.data && !scan.data.cementSlip.vehicleReg ? `No truck is named on slip ${scan.data.cementSlip.slipNo} yet.` : "";
+  React.useEffect(() => {
+    const slip = scan.data?.cementSlip;
+    if (!slip || !slip.vehicleReg || slip.status === "DISPATCHED" || slip.status === "CANCELLED") return;
+    setForm((f) => ({ ...f, vehicleReg: slip.vehicleReg!.toUpperCase() }));
+    setFilled((x) => ({ ...x, vehicleReg: FROM_SLIP }));
+    setScanned("");
+  }, [scan.data]);
 
   const set = (k: keyof Form, v: string) => {
     setForm((f) => ({ ...f, [k]: v }));
     setFilled((x) => (x[k] ? { ...x, [k]: undefined } : x));
     setError(""); // the last refusal no longer describes what is on screen
-    if (k === "vehicleReg") setDupAck(false);
+    if (k === "vehicleReg") { setDupAck(false); setKind(null); }
+  };
+  const typeTruck = (v: string) => {
+    const ref = slipRef(v);
+    if (ref) { setScanned(ref); set("vehicleReg", ""); return; }
+    setScanned("");
+    set("vehicleReg", v.toUpperCase());
   };
   const waybillField = useGroupedField(form.waybillKg, (v) => set("waybillKg", v), 3);
 
   /* ---------------------------------------------------------------- what's wrong, before sending */
   const gross = toNumber(form.gross), tare = toNumber(form.tare);
-  const completing = !!one && !!open && !(one === "gross" ? open.grossKg : open.tareKg);
-  // A new visit logged by hand may take its other weight too: both then go in at once and the ticket is complete.
-  const extra = !!other && !completing && !!form[other].trim();
-  const both = !one || extra;
-  const takes = (w: "gross" | "tare") => both || one === w;
-  const grossNow = takes("gross") ? (form.gross ? gross : null) : completing && open!.grossKg ? toNumber(open!.grossKg) : null;
-  const tareNow = takes("tare") ? (form.tare ? tare : null) : completing && open!.tareKg ? toNumber(open!.tareKg) : null;
+  // Nothing is typed before the truck is known, unless it can't be checked (offline): the server checks it when it is sent.
+  const known = !!lookedUp || !!truck.error || !online;
+  const typed = (w: Weight) => correcting ? true : known && !stop && !bayWait && w === takes && !(w === "gross" && fixedGross !== null);
+  const value = (w: Weight): number | null => w === "gross" && fixedGross !== null ? fixedGross : typed(w) ? (form[w] ? (w === "gross" ? gross : tare) : null) : onTicket(w) ? toNumber(onTicket(w)) : null;
+  const grossNow = value("gross"), tareNow = value("tare");
   const net = grossNow !== null && tareNow !== null ? grossNow - tareNow : null;
-  const companyPickup = operation === "RECEIPT" && !!lookedUp?.companyTruck;
+  const companyPickup = operation === "RECEIPT" && companyTruck;
   const errors: Partial<Record<keyof Form, string>> = {};
-  if (!REG.test(form.vehicleReg.trim())) errors.vehicleReg = "Enter the registration as on the plate, for example GR 4410-24.";
-  if (takes("gross")) { if (!form.gross) errors.gross = "Enter the loaded weight."; else if (gross < 500 || gross > 150000) errors.gross = "Between 500 and 150,000 kg."; }
-  if (takes("tare")) { if (!form.tare) errors.tare = "Enter the empty weight."; else if (tare < 500 || tare > 150000) errors.tare = "Between 500 and 150,000 kg."; }
-  if (net !== null && net <= 0) errors[completing ? one! : "gross"] = !completing ? "The loaded weight must be more than the empty weight."
-    : one === "gross" ? `The loaded weight must be more than the empty weight of ${kg(tareNow)}.`
+  if (!REG.test(form.vehicleReg.trim())) errors.vehicleReg = "Enter the truck number as on the plate, for example GR 4410-24.";
+  if (typed("gross")) { if (!form.gross) errors.gross = "Enter the loaded weight."; else if (gross < 500 || gross > 150000) errors.gross = "Between 500 and 150,000 kg."; }
+  if (typed("tare")) { if (!form.tare) errors.tare = "Enter the empty weight."; else if (tare < 500 || tare > 150000) errors.tare = "Between 500 and 150,000 kg."; }
+  if (net !== null && net <= 0) errors[correcting ? "gross" : takes] = correcting ? "The loaded weight must be more than the empty weight."
+    : takes === "gross" ? `The loaded weight must be more than the empty weight of ${kg(tareNow)}.`
       : `The empty weight must be less than the loaded weight of ${kg(grossNow)}.`;
-  if (operation === "DISPATCH" && !form.loadingSlipRef.trim()) errors.loadingSlipRef = "Scan or type the driver's loading slip.";
-  else if (operation === "DISPATCH" && !slipRef(form.loadingSlipRef)) errors.loadingSlipRef = "Choose the loading slip from the list.";
   // Completing a delivery's ticket: its supplier and material came with the first weighing (or are matched on the ticket).
   if (operation === "RECEIPT" && !companyPickup && !completing && !form.supplierId) errors.supplierId = "Choose the supplier.";
   if (operation === "RECEIPT" && !companyPickup && !completing && !form.itemCode) errors.itemCode = "Choose the material.";
-  const slipBlocked = operation === "DISPATCH" && !!slip.data && !slip.data.gate.mayEnter && !(correcting && correcting.slipId === s?.id);
-  const gate = operation === "DISPATCH" ? slip.data?.gate : undefined;
+  const gate = operation === "DISPATCH" && !correcting ? lookedUp?.gate : undefined;
   const problems = gate?.problems ?? [];
-  const regMismatch = !!s?.vehicleReg && !!form.vehicleReg.trim() && !sameTruck(s.vehicleReg, form.vehicleReg);
-  if (completing && open!.slipId && s && s.id !== open!.slipId) errors.loadingSlipRef = `${open!.vehicleReg} was weighed empty on slip ${open!.slipNo}, not ${s.slipNo}.`;
+  const slipBlocked = !!gate && !gate.mayEnter;
   // The truck's own first weighing minutes ago is not a duplicate of the weighing that completes it.
-  const duplicate = truck.data?.duplicate && !correcting && !(completing && truck.data.duplicate.ticketNo === open!.ticketNo) ? truck.data.duplicate : null;
+  const duplicate = lookedUp?.duplicate && !correcting && !(completing && lookedUp.duplicate.ticketNo === visit!.ticketNo) ? lookedUp.duplicate : null;
+  const closing = operation === "DISPATCH" && takes === "tare" && !visit && !stop ? lookedUp?.supersedes ?? [] : [];
   const issues = Object.keys(errors).length;
-  const canSubmit = !issues && !busy && !checking && !slipBlocked && !regMismatch && (!duplicate || dupAck) && can("WEIGHBRIDGE_RECORD");
+  const canSubmit = !issues && !busy && !checking && !stop && !bayWait && !slipBlocked && (!duplicate || dupAck) && can("WEIGHBRIDGE_RECORD");
   const show = (k: keyof Form) => touched[k] && errors[k] ? errors[k] : undefined;
   // The empty weight against the truck's usual one: a note for the operator, never a reason to refuse.
   const usual = lookedUp?.usualTare;
-  const tareTyped = takes("tare") && form.tare ? tare : null;
+  const tareTyped = typed("tare") && form.tare ? tare : null;
   const tareOff = usual && tareTyped !== null && Math.abs(tareTyped - toNumber(usual.kg)) > toNumber(usual.tolerance) ? tareTyped - toNumber(usual.kg) : null;
 
   const body = (): Record<string, unknown> => ({
-    vehicleReg: form.vehicleReg.trim(), operation, grossKg: takes("gross") ? form.gross : null, tareKg: takes("tare") ? form.tare : null,
-    bridge: both ? null : single,
-    loadingSlipRef: operation === "DISPATCH" ? slipRef(form.loadingSlipRef) || form.loadingSlipRef.trim() : null,
+    vehicleReg: form.vehicleReg.trim(), operation, grossKg: fixedGross !== null ? String(fixedGross) : typed("gross") ? form.gross : null, tareKg: typed("tare") ? form.tare : null,
+    bridge: correcting ? null : station,
+    // The slip it was weighed on: if it was used meanwhile (an entry kept offline), the server refuses it.
+    loadingSlipRef: operation !== "DISPATCH" ? null : correcting ? correcting.slipNo : visit?.slipNo ?? s?.slipNo ?? null,
     supplierId: operation === "RECEIPT" && form.supplierId ? form.supplierId : null, itemCode: operation === "RECEIPT" && form.itemCode ? form.itemCode : null,
     waybillNo: operation === "RECEIPT" ? form.waybillNo.trim() || null : null, waybillKg: operation === "RECEIPT" && form.waybillKg ? form.waybillKg : null,
     driverName: form.driverName.trim() || null, driverPhone: form.driverPhone.trim() || null, trailerNo: form.trailerNo.trim() || null,
@@ -249,9 +284,9 @@ export default function ManualEntry() {
 
   const reset = () => {
     setForm(emptyForm());
-    setFilled({}); setTouched({}); setDupAck(false); setError(""); setRegChecked(""); setSlipChecked(""); setHint(null);
+    setFilled({}); setTouched({}); setDupAck(false); setError(""); setRegChecked(""); setScanned(""); setKind(null);
     if (correct) setCorrect(null);
-    slipInput.current?.focus();
+    regInput.current?.focus();
   };
 
   const refresh = () => qc.invalidateQueries({ predicate: (x) => typeof x.queryKey[0] === "string" && (x.queryKey[0] as string).startsWith("/api/v1/operations") });
@@ -269,7 +304,7 @@ export default function ManualEntry() {
     try {
       if (!navigator.onLine) throw new TypeError("offline");
       const t = await api<Ticket>(`${OPS}/weighbridge/manual`, { body: b });
-      toast.success(`${t.ticketNo} logged`, { description: t.netKg ? `${t.vehicleReg} · net ${kg(t.netKg)}` : `${t.vehicleReg} · waiting for the other bridge` });
+      toast.success(`${t.ticketNo} logged`, { description: t.netKg ? `${t.vehicleReg} · net ${kg(t.netKg)}` : `${t.vehicleReg} · next: the ${BRIDGE[station === "ENTRY" ? "EXIT" : "ENTRY"].toLowerCase()}` });
       setCreated(t);
       if (openAfter) setOpenTicket(t.id);
       reset();
@@ -333,12 +368,38 @@ export default function ManualEntry() {
   });
 
   const pref = (key: string, v: boolean, setter: (v: boolean) => void) => { setter(v); try { localStorage.setItem(key, String(v)); } catch { /* fine */ } };
-  const onBridge = single === "BOTH" ? null : single;
-  const weightInput = (w: "gross" | "tare", label: string, sub?: string, optional?: boolean) => (
-    <WeightField key={w} label={label} sub={sub} optional={optional} value={form[w]} filled={filled[w]} error={show(w)}
-      history={w === "gross" ? lookedUp?.recentGrosses : lookedUp?.recentTares}
-      onChange={(v) => set(w, v)} onBlur={() => setTouched((x) => ({ ...x, [w]: true }))} onPick={(v) => set(w, v)} />
-  );
+
+  // Trucks waiting at this bridge: let in by the gate for the entry bridge, weighed once for the exit bridge.
+  const here = React.useMemo(() => {
+    const d = waiting.data;
+    if (!d) return [];
+    const list = station === "ENTRY"
+      ? d.toWeighIn.map((p) => ({ reg: p.vehicleReg, note: p.party ?? p.slipNo ?? "" }))
+      : [];
+    for (const w of d.toWeighOut) if (w.bridge === station) list.push({ reg: w.ticket.vehicleReg, note: w.stage === "READY" ? "Loaded" : w.ticket.customerName ?? w.ticket.supplierName ?? "" });
+    return list.filter((x, i, all) => all.findIndex((y) => sameTruck(y.reg, x.reg)) === i).slice(0, 10);
+  }, [waiting.data, station]);
+
+  /** One weight box: typed here, on the ticket from the other bridge, or locked until its turn. */
+  const weightCell = (w: Weight) => {
+    const bridge = bridgeFor(operation, w);
+    const label = `${weightName(operation, w)}, kg`;
+    if (typed(w)) {
+      return <WeightField key={w} label={label} sub={BRIDGE[bridge]} value={form[w]} filled={filled[w]} error={show(w)} autoFocus={!correcting && !!(lookedUp?.cementSlip || lookedUp?.openTicket)}
+        history={w === "gross" ? lookedUp?.recentGrosses : lookedUp?.recentTares}
+        onChange={(v) => set(w, v)} onBlur={() => setTouched((x) => ({ ...x, [w]: true }))} onPick={(v) => set(w, v)} />;
+    }
+    if (w === "gross" && fixedGross !== null) {
+      return <SetWeight key={w} label={label} bridge={BRIDGE[bridge]} value={fixedGross} note={s?.status === "LOADED" ? "From the loading bay" : "Empty weight plus the load"} />;
+    }
+    if (visit && onTicket(w)) return <OtherWeight key={w} operation={operation} weight={w} open={visit} />;
+    const why = !known ? "Type the truck number"
+      : w === takes ? (bayWait ? "Waiting for the loading bay" : `At the ${BRIDGE[bridge].toLowerCase()}`)
+        : stop ? `At the ${BRIDGE[bridge].toLowerCase()}` : `Unlocks once the ${said(takes)} weight is logged`;
+    return <LockedWeight key={w} label={label} bridge={BRIDGE[bridge]} note={why} wait={w === takes && bayWait} />;
+  };
+  const order: Weight[] = operation === "DISPATCH" ? ["tare", "gross"] : ["gross", "tare"];
+  const action = correcting ? `Replace ${correcting.ticketNo}` : checking ? "Checking the truck…" : !online ? "Keep on this device" : `Log ${said(takes)} weight`;
 
   return (
     <div>
@@ -357,7 +418,7 @@ export default function ManualEntry() {
       ) : null}
       {created ? (
         <Banner tone="good" icon={<CircleCheck />} title={`${created.ticketNo} logged`}
-          body={<span>{created.vehicleReg} · {created.netKg ? `net ${kg(created.netKg)}` : `${created.tareKg ? "empty" : "loaded"} ${kg(created.tareKg ?? created.grossKg)}, waiting for the other bridge`} · {party(created)} · <OutcomeBadge t={created} /></span>}
+          body={<span>{created.vehicleReg} · {created.netKg ? `net ${kg(created.netKg)}` : `${created.tareKg ? "empty" : "loaded"} ${kg(created.tareKg ?? created.grossKg)}, next at the ${BRIDGE[created.tareKg ? bridgeFor(created.operation, "gross") : bridgeFor(created.operation, "tare")].toLowerCase()}`} · {party(created)} · <OutcomeBadge t={created} /></span>}
           action={<div className="flex gap-2">
             <Button size="sm" onClick={() => { void navigator.clipboard?.writeText(created.ticketNo); toast.success("Ticket number copied"); }}><Copy />Copy</Button>
             <Button size="sm" variant="primary" onClick={() => setOpenTicket(created.id)}>Open ticket</Button>
@@ -365,86 +426,135 @@ export default function ManualEntry() {
           </div>} />
       ) : null}
 
+      {!correcting ? (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface px-4 py-3">
+          <div className="flex items-center gap-3">
+            <span className="grid size-9 place-items-center rounded-xl bg-accent-soft text-accent-ink"><Scale className="size-[18px]" /></span>
+            <div>
+              <p className="text-[14px] font-semibold text-ink">This screen: {BRIDGE[station].toLowerCase()}</p>
+              <p className="text-[12px] text-muted">{station === "ENTRY" ? "Cement trucks empty · deliveries loaded" : "Cement trucks loaded · deliveries empty"}</p>
+            </div>
+          </div>
+          <Segmented<Bridge> value={station} onChange={chooseStation} className="w-full sm:w-auto [&>button]:flex-1 [&>button]:whitespace-nowrap"
+            options={[{ value: "ENTRY", label: "Entry bridge" }, { value: "EXIT", label: "Exit bridge" }]} />
+        </div>
+      ) : null}
+
       <div className="flex flex-wrap items-start gap-5">
         <form className="grid min-w-0 flex-[1_1_520px] gap-4" onSubmit={(e) => { e.preventDefault(); void submit(); }} noValidate>
-          {/* Collecting cement, the slip comes first and fills in the rest; bringing material in, the truck does. */}
-          <FormCard icon={operation === "DISPATCH" ? <ScanLine /> : <Package />} title={operation === "DISPATCH" ? "Loading slip" : "Supplier and material"}
-            className={operation === "DISPATCH" ? "order-first" : "order-2"}>
-            {operation === "DISPATCH" ? (
-              <>
-                <Field label="Loading slip" htmlFor="slip-search" error={show("loadingSlipRef")} hint={filled.loadingSlipRef}>
-                  <SlipSearch id="slip-search" inputRef={slipInput} autoFocus={!correct} value={form.loadingSlipRef} invalid={!!show("loadingSlipRef")}
-                    onChange={(v) => set("loadingSlipRef", v)} onBlur={() => setTouched((x) => ({ ...x, loadingSlipRef: true }))}
-                    onPick={(m) => { set("loadingSlipRef", m.slip.slipNo); setSlipChecked(m.slip.slipNo); }}
-                    onEnter={(v) => setSlipChecked(slipRef(v))} openOnFocus={false} />
-                </Field>
-                {slipChecked && slip.isLoading ? <Skeleton className="h-28" /> : slip.error ? (
-                  <p className="rounded-lg border border-bad/30 bg-bad-soft px-3 py-2 text-[13px] text-bad">{slip.error.status === 404 ? `There is no loading slip ${slipChecked}.` : slip.error.message}</p>
-                ) : s && slip.data ? (
-                  <div className="grid gap-2">
-                    {regMismatch ? <p className="flex items-start gap-2 rounded-lg border border-bad/30 bg-bad-soft px-3 py-2 text-[13px] text-bad"><ShieldAlert className="mt-0.5 size-4 shrink-0" />Slip {s.slipNo} is for {s.vehicleReg}, not {form.vehicleReg}.</p>
-                      : slipBlocked && problems.length ? <div className="flex items-start gap-2 rounded-lg border border-bad/30 bg-bad-soft px-3 py-2 text-[13px] text-bad"><ShieldAlert className="mt-0.5 size-4 shrink-0" /><div>{problems.map((p) => <p key={p}>{p}</p>)}</div></div>
-                        : !slipBlocked ? <p className="flex items-center gap-2 rounded-lg border border-good/30 bg-good-soft px-3 py-2 text-[13px] text-good"><CircleCheck className="size-4 shrink-0" />Released by sales{s.status !== "ISSUED" ? ` · ${s.status === "WEIGHED_IN" ? "already weighed in" : s.status.toLowerCase().replace("_", " ")}` : ""}.</p> : null}
-                    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 rounded-xl border border-border bg-surface-2 p-3 text-[12.5px] sm:grid-cols-[auto_1fr_auto_1fr]">
-                      <SlipFact label="Customer">{s.customerName}{s.customerCode ? <span className="ml-1.5 font-mono text-[11.5px] text-faint">{s.customerCode}</span> : null}</SlipFact>
-                      <SlipFact label="Order" mono>{s.orderNo}</SlipFact>
-                      <SlipFact label="Load">{qty(s.quantity, s.uom)} {s.product}</SlipFact>
-                      <SlipFact label="Expected net">{kg(toNumber(s.tonnes) * 1000)}</SlipFact>
-                      <SlipFact label="Collection">{s.collection === "DELIVERY" ? "Delivery to site" : "Pickup at the plant"}</SlipFact>
-                      <SlipFact label="Loading">{s.loadingPoint ? `Point ${s.loadingPoint}` : "Any point"}{s.scheduledDate ? ` · ${shortDay(s.scheduledDate)}` : ""}</SlipFact>
-                      <SlipFact label="Truck on the slip" mono>{s.vehicleReg ?? "Not named yet"}</SlipFact>
-                      <SlipFact label="Driver">{s.driverName ?? "Not named yet"}{s.driverPhone ? <span className="ml-1.5 text-faint">{s.driverPhone}</span> : null}</SlipFact>
-                    </dl>
-                  </div>
-                ) : null}
-              </>
-            ) : completing && !form.supplierId && !form.itemCode ? (
-              <p className="rounded-xl border border-accent/30 bg-accent-soft px-3 py-2 text-[13px] text-accent-ink">
-                {open!.supplierName ? `From ${open!.supplierName}${open!.material ? `, ${open!.material}` : ""}, as weighed at the first bridge.` : "Supplier and material are matched after logging."}
-              </p>
-            ) : companyPickup ? (
-              <p className="rounded-xl border border-accent/30 bg-accent-soft px-3 py-2 text-[13px] text-accent-ink">
-                {lookedUp?.pickup ? `On pickup ${lookedUp.pickup.apptNo}${lookedUp.pickup.supplierName ? ` from ${lookedUp.pickup.supplierName}` : ""}.`
-                  : "No pickup booked. Matched to its supplier later."}
-              </p>
-            ) : (
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Supplier" error={show("supplierId")}>
-                  <NativeSelect value={form.supplierId} onChange={(e) => set("supplierId", e.target.value)} onBlur={() => setTouched((x) => ({ ...x, supplierId: true }))}>
-                    <option value="">Choose…</option>
-                    {(suppliers.data ?? []).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-                  </NativeSelect>
-                </Field>
-                <Field label="Material" error={show("itemCode")}>
-                  <NativeSelect value={form.itemCode} onChange={(e) => set("itemCode", e.target.value)} onBlur={() => setTouched((x) => ({ ...x, itemCode: true }))}>
-                    <option value="">Choose…</option>
-                    {(items.data ?? []).filter((i) => i.kind === "RAW_MATERIAL" && i.active).map((i) => <option key={i.id} value={i.code}>{i.name}</option>)}
-                  </NativeSelect>
-                </Field>
-                <Field label="Waybill number (optional)"><Input value={form.waybillNo} onChange={(e) => set("waybillNo", e.target.value)} maxLength={60} /></Field>
-                <Field label="Waybill weight, kg (optional)"><Input {...waybillField} className="text-right tabular" /></Field>
-              </div>
-            )}
-          </FormCard>
-
-          <FormCard icon={<Truck />} title="Truck and weight" className="order-1">
-            <div className="grid gap-4 sm:grid-cols-[1.3fr_1fr]">
-              <Field label="Vehicle registration" error={show("vehicleReg")} hint={filled.vehicleReg}>
-                <Input ref={regInput} autoFocus={!!correct} value={form.vehicleReg} onChange={(e) => set("vehicleReg", e.target.value.toUpperCase())} onBlur={() => setTouched((x) => ({ ...x, vehicleReg: true }))}
-                  placeholder="GR 4410-24" className="h-11 font-mono text-[15px]" maxLength={20} autoComplete="off" />
+          <FormCard icon={<Truck />} title="Truck">
+            <div className="grid items-start gap-4 sm:grid-cols-[1.3fr_1fr]">
+              <Field label="Truck number" error={show("vehicleReg") ?? (scanProblem || undefined)} hint={filled.vehicleReg ?? "Type the plate, or scan the driver's slip"}>
+                <Input ref={regInput} autoFocus={!correct} value={form.vehicleReg} onChange={(e) => typeTruck(e.target.value)} onBlur={() => setTouched((x) => ({ ...x, vehicleReg: true }))}
+                  placeholder="GR 4410-24" className="h-12 font-mono text-[17px] font-semibold tracking-wide" maxLength={200} autoComplete="off" aria-invalid={!!scanProblem || undefined} />
               </Field>
-              <Field label="Trailer (optional)"><Input value={form.trailerNo} onChange={(e) => set("trailerNo", e.target.value.toUpperCase())} className="h-11 font-mono" maxLength={30} /></Field>
+              <Field label="Trailer (optional)"><Input value={form.trailerNo} onChange={(e) => set("trailerNo", e.target.value.toUpperCase())} className="h-12 font-mono" maxLength={30} /></Field>
             </div>
-            {regChecked && truck.isFetching && !lookedUp ? <p className="-mt-2 text-[12px] text-faint">Checking the truck's visit…</p> : lookedUp?.found || lookedUp?.companyTruck ? (
+            {!form.vehicleReg.trim() && !correcting && here.length ? (
+              <div className="-mt-1 grid gap-1.5">
+                <p className="text-[11.5px] font-semibold uppercase tracking-[0.08em] text-faint">Waiting at this bridge</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {here.map((x) => (
+                    <button key={x.reg} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => typeTruck(x.reg)}
+                      className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-2.5 py-1.5 text-[12.5px] hover:border-accent/40 hover:bg-accent-soft">
+                      <span className="font-mono font-semibold text-ink">{x.reg}</span>{x.note ? <span className="truncate text-muted">{x.note}</span> : null}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+            {scanned && scan.isLoading ? <p className="-mt-2 text-[12px] text-faint">Reading the slip…</p> : null}
+            {regChecked && truck.isFetching && !lookedUp ? <p className="-mt-2 text-[12px] text-faint">Checking the truck…</p> : lookedUp?.found || lookedUp?.companyTruck ? (
               <p className="-mt-2 flex flex-wrap items-center gap-1.5 text-[12px] text-muted"><Wand2 className="size-3.5 text-accent" />
                 {lookedUp.companyTruck ? `Company truck ${lookedUp.companyTruck.fleetNo}` : "Last seen"}
                 {lookedUp.lastSeenAt ? `${lookedUp.companyTruck ? " · last weighed" : ""} ${relative(lookedUp.lastSeenAt)}` : ""}
                 {lookedUp.lastParty ? ` · ${lookedUp.lastParty}` : ""}</p>
             ) : null}
+            {(lookedUp || truck.error || !online) && form.vehicleReg.trim() && !visit && !correcting ? (
+              <Segmented<Operation> value={operation} onChange={setKind} className="w-full sm:w-auto [&>button]:flex-1 [&>button]:whitespace-nowrap"
+                options={[{ value: "DISPATCH", label: "Cement out" }, { value: "RECEIPT", label: "Material in" }]} />
+            ) : null}
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Driver" hint={filled.driverName}><Input value={form.driverName} onChange={(e) => set("driverName", e.target.value)} maxLength={120} /></Field>
               <Field label="Driver's phone" hint={filled.driverPhone}><Input value={form.driverPhone} onChange={(e) => set("driverPhone", e.target.value)} inputMode="tel" maxLength={20} /></Field>
             </div>
+          </FormCard>
+
+          {!lookedUp && !correcting ? null : operation === "DISPATCH" ? (
+            <FormCard icon={<ScanLine />} title="Loading slip" aside={s && lookedUp?.moreSlips ? <Badge tone="neutral" dot={false}>{lookedUp.moreSlips} more after this one</Badge> : null}>
+              {correcting ? (
+                <p className="text-[13px] text-muted">On slip <span className="font-mono font-semibold text-ink">{correcting.slipNo ?? "—"}</span>, as on {correcting.ticketNo}.</p>
+              ) : !s ? (
+                <p className="flex items-start gap-2 rounded-lg border border-bad/30 bg-bad-soft px-3 py-2 text-[13px] text-bad"><ShieldAlert className="mt-0.5 size-4 shrink-0" />No open loading slip for {lookedUp!.reg}. Send the driver to the sales office.</p>
+              ) : (
+                <div className="grid gap-2">
+                  {slipBlocked && problems.length ? <div className="flex items-start gap-2 rounded-lg border border-bad/30 bg-bad-soft px-3 py-2 text-[13px] text-bad"><ShieldAlert className="mt-0.5 size-4 shrink-0" /><div>{problems.map((p) => <p key={p}>{p}</p>)}</div></div>
+                    : <p className="flex items-center gap-2 rounded-lg border border-good/30 bg-good-soft px-3 py-2 text-[13px] text-good"><CircleCheck className="size-4 shrink-0" />Released by sales{s.status === "LOADED" ? " · loaded" : s.status === "WEIGHED_IN" ? " · weighed in" : ""}.</p>}
+                  <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 rounded-xl border border-border bg-surface-2 p-3 text-[12.5px] sm:grid-cols-[auto_1fr_auto_1fr]">
+                    <SlipFact label="Slip" mono>{s.slipNo}</SlipFact>
+                    <SlipFact label="Customer">{s.customerName}{s.customerCode ? <span className="ml-1.5 font-mono text-[11.5px] text-faint">{s.customerCode}</span> : null}</SlipFact>
+                    <SlipFact label="Load">{qty(s.bagsLoaded ?? s.quantity, s.uom)} {s.product}</SlipFact>
+                    <SlipFact label="Expected net">{kg(toNumber(s.tonnes) * 1000)}</SlipFact>
+                    <SlipFact label="Order" mono>{s.orderNo}</SlipFact>
+                    <SlipFact label="Loading">{s.loadingPoint ? `Point ${s.loadingPoint}` : "Any point"}{s.scheduledDate ? ` · ${shortDay(s.scheduledDate)}` : ""}</SlipFact>
+                  </dl>
+                  {closing.length ? (
+                    <p className="flex items-start gap-2 rounded-lg border border-warn/40 bg-warn-soft px-3 py-2 text-[12.5px] text-warn"><AlertTriangle className="mt-0.5 size-4 shrink-0" />
+                      <span>Logging this closes {closing.map((c) => `${c.ticket_no} (slip ${c.slip_no}, ${shortDay(c.weighed_at)})`).join(", ")}: weighed empty, never finished.</span></p>
+                  ) : null}
+                </div>
+              )}
+            </FormCard>
+          ) : (
+            <FormCard icon={<Package />} title="Supplier and material">
+              {completing && !form.supplierId && !form.itemCode ? (
+                <p className="rounded-xl border border-accent/30 bg-accent-soft px-3 py-2 text-[13px] text-accent-ink">
+                  {visit!.supplierName ? `From ${visit!.supplierName}${visit!.material ? `, ${visit!.material}` : ""}, as weighed at the first bridge.` : "Supplier and material are matched after logging."}
+                </p>
+              ) : companyPickup ? (
+                <p className="rounded-xl border border-accent/30 bg-accent-soft px-3 py-2 text-[13px] text-accent-ink">
+                  {lookedUp?.pickup ? `On pickup ${lookedUp.pickup.apptNo}${lookedUp.pickup.supplierName ? ` from ${lookedUp.pickup.supplierName}` : ""}.`
+                    : "No pickup booked. Matched to its supplier later."}
+                </p>
+              ) : (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label="Supplier" error={show("supplierId")}>
+                    <NativeSelect value={form.supplierId} onChange={(e) => set("supplierId", e.target.value)} onBlur={() => setTouched((x) => ({ ...x, supplierId: true }))}>
+                      <option value="">Choose…</option>
+                      {(suppliers.data ?? []).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                    </NativeSelect>
+                  </Field>
+                  <Field label="Material" error={show("itemCode")}>
+                    <NativeSelect value={form.itemCode} onChange={(e) => set("itemCode", e.target.value)} onBlur={() => setTouched((x) => ({ ...x, itemCode: true }))}>
+                      <option value="">Choose…</option>
+                      {(items.data ?? []).filter((i) => i.kind === "RAW_MATERIAL" && i.active).map((i) => <option key={i.id} value={i.code}>{i.name}</option>)}
+                    </NativeSelect>
+                  </Field>
+                  <Field label="Waybill number (optional)"><Input value={form.waybillNo} onChange={(e) => set("waybillNo", e.target.value)} maxLength={60} /></Field>
+                  <Field label="Waybill weight, kg (optional)"><Input {...waybillField} className="text-right tabular" /></Field>
+                </div>
+              )}
+            </FormCard>
+          )}
+
+          <FormCard icon={<Scale />} title="Weights">
+            {stop ? (
+              <div className="flex flex-wrap items-center gap-3 rounded-xl border border-bad/30 bg-bad-soft px-3 py-2.5 text-[13px] text-bad">
+                <Ban className="size-4 shrink-0" />
+                <p className="min-w-0 flex-1"><span className="font-semibold">{stop.title}.</span>{stop.body ? ` ${stop.body}` : ""}</p>
+                {stop.switchTo && stop.switchTo !== station ? (
+                  <Button size="sm" variant="ghost" onClick={() => chooseStation(stop.switchTo!)}><ArrowLeftRight />Use this screen as the {BRIDGE[stop.switchTo].toLowerCase()}</Button>
+                ) : null}
+              </div>
+            ) : bayWait ? (
+              <p className="flex items-start gap-2 rounded-xl border border-warn/40 bg-warn-soft px-3 py-2.5 text-[13px] text-warn" aria-live="polite">
+                <Hourglass className="mt-0.5 size-4 shrink-0" />Waiting for the loading bay to mark {s!.vehicleReg ?? "the truck"} loaded. This opens by itself.</p>
+            ) : completing ? (
+              <p className="flex flex-wrap items-center gap-1.5 rounded-xl border border-accent/30 bg-accent-soft px-3 py-2 text-[12.5px] text-accent-ink">
+                <Scale className="size-3.5 shrink-0" />
+                <span>Weighed {said(takes === "gross" ? "tare" : "gross")} on <span className="font-mono font-semibold">{visit!.ticketNo}</span>, {relative(visit!.tareAt ?? visit!.grossAt ?? visit!.weighedAt)}: this weighing completes it.</span>
+              </p>
+            ) : null}
             {duplicate ? (
               <div className="rounded-xl border border-warn/40 bg-warn-soft p-3 text-[13px] text-warn">
                 <p className="flex items-start gap-2 font-medium"><AlertTriangle className="mt-0.5 size-4 shrink-0" />
@@ -455,26 +565,8 @@ export default function ManualEntry() {
                 </label>
               </div>
             ) : null}
-            {open ? (
-              <p className="flex flex-wrap items-center gap-1.5 rounded-xl border border-accent/30 bg-accent-soft px-3 py-2 text-[12.5px] text-accent-ink">
-                <Scale className="size-3.5 shrink-0" />
-                <span>Weighed {open.tareKg ? "empty" : "loaded"} at the {BRIDGE[open.tareBridge ?? open.grossBridge ?? bridgeFor(open.operation, open.tareKg ? "tare" : "gross")].toLowerCase()}
-                  {" "}on <span className="font-mono font-semibold">{open.ticketNo}</span>, {relative(open.tareAt ?? open.grossAt ?? open.weighedAt)}: this weighing completes it.</span>
-              </p>
-            ) : null}
-            {one && other ? (
-              <div className="grid gap-4 sm:grid-cols-2">
-                {weightInput(one, `${weightName(operation, one)}, kg`, onBridge ? BRIDGE[onBridge] : undefined)}
-                {completing ? <OtherWeight operation={operation} weight={other} open={open!} />
-                  : weightInput(other, `${weightName(operation, other)}, kg`, BRIDGE[bridgeFor(operation, other)], true)}
-              </div>
-            ) : (
-              <div className="grid gap-4 sm:grid-cols-2">
-                {weightInput("gross", "Gross, loaded (kg)")}
-                {weightInput("tare", "Tare, empty (kg)")}
-              </div>
-            )}
-            {usual && takes("tare") ? (
+            <div className="grid gap-4 sm:grid-cols-2">{order.map(weightCell)}</div>
+            {usual && typed("tare") ? (
               <p className={cn("-mt-1 flex items-start gap-2 text-[12.5px]", tareOff !== null ? "rounded-xl border border-warn/40 bg-warn-soft px-3 py-2 font-medium text-warn" : "text-muted")} aria-live="polite">
                 {tareOff !== null ? <AlertTriangle className="mt-0.5 size-4 shrink-0" /> : <Truck className="mt-0.5 size-3.5 shrink-0 text-faint" />}
                 <span>{tareOff !== null
@@ -483,12 +575,12 @@ export default function ManualEntry() {
               </p>
             ) : null}
             <NetHero net={net} expected={operation === "DISPATCH" && s ? toNumber(s.tonnes) * 1000 : null}
-              waiting={other && !completing && !both ? `Optional: the ${other === "gross" ? "loaded" : "empty"} weight.` : null} />
+              locked={net === null && !correcting ? (completing ? `Shows as the ${said(takes)} weight is typed` : "Locked until both weights are in") : null} />
           </FormCard>
-          {error ? <p role="alert" className="order-3 rounded-xl border border-bad/30 bg-bad-soft px-3 py-2.5 text-[13px] text-bad">{error}</p> : null}
+          {error ? <p role="alert" className="rounded-xl border border-bad/30 bg-bad-soft px-3 py-2.5 text-[13px] text-bad">{error}</p> : null}
         </form>
 
-        <aside className="grid min-w-[280px] max-w-[420px] flex-[1_1_320px] gap-4">
+        <aside className="grid w-full min-w-0 gap-4 lg:w-auto lg:min-w-[280px] lg:max-w-[420px] lg:flex-[1_1_320px]">
           <Card className="p-4">
             <p className="mb-3 text-[11.5px] font-semibold uppercase tracking-[0.08em] text-faint">Recent manual entries</p>
             {!recent.data ? <Skeleton className="h-40" /> : !recent.data.length ? (
@@ -503,7 +595,7 @@ export default function ManualEntry() {
                         <span className="text-[11px] text-faint">{relative(t.createdAt)}</span>
                       </span>
                       <span className="mt-1 flex flex-wrap items-center gap-2 text-muted">
-                        <span className="font-mono">{t.vehicleReg}</span><span>· {OPERATION[t.operation]}</span>{t.netKg ? <span>· {kg(t.netKg)}</span> : null}
+                        <span className="font-mono">{t.vehicleReg}</span><span>· {OPERATION[t.operation]}</span>{t.netKg ? <span>· {kg(t.netKg)}</span> : <span>· {t.tareKg ? "empty" : "loaded"} only</span>}
                         {t.voidedAt ? <Badge tone="neutral" dot={false}>Voided</Badge> : t.reviewStatus && t.reviewStatus !== "APPROVED" ? <Badge tone={REVIEW[t.reviewStatus][1]} dot={false}>{REVIEW[t.reviewStatus][0]}</Badge> : null}
                       </span>
                     </button>
@@ -516,7 +608,7 @@ export default function ManualEntry() {
       </div>
 
       <div className="sticky bottom-0 z-20 mt-5 rounded-2xl border border-border bg-surface/95 shadow-[0_-8px_24px_-16px_#153a2b40] backdrop-blur">
-        <div className="flex flex-wrap items-center gap-4 px-5 py-3">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-5">
           <div className="flex items-baseline gap-2">
             <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-faint">Net</span>
             <span className={cn("text-[22px] font-semibold tabular", net !== null && net <= 0 ? "text-bad" : "text-ink")}>{net !== null ? kg(net) : "—"}</span>
@@ -528,12 +620,12 @@ export default function ManualEntry() {
               {!slipBlocked ? "Cleared to load" : "Don't load"}
             </span>
           ) : null}
-          <div className="flex-1" />
-          <Pref checked={openAfter} onChange={(v) => pref(OPEN_KEY, v, setOpenAfter)} label="Open the ticket after logging" />
+          <div className="hidden flex-1 sm:block" />
+          <span className="hidden md:inline"><Pref checked={openAfter} onChange={(v) => pref(OPEN_KEY, v, setOpenAfter)} label="Open the ticket after logging" /></span>
           {issues && Object.keys(touched).length ? <span className="flex items-center gap-1.5 text-[12.5px] text-warn"><AlertTriangle className="size-4" />{issues} to fix</span> : null}
-          <Button variant="primary" size="lg" disabled={!canSubmit && !issues} loading={busy} onClick={() => void submit()}>
-            {correcting ? `Replace ${correcting.ticketNo}` : checking ? "Checking the truck…" : !online ? "Keep on this device" : both ? "Log both weights" : `Log ${one === "gross" ? "loaded" : "empty"} weight`}
-            <kbd className="ml-1 rounded border border-current/40 px-1.5 text-[10px] opacity-70">⌘⏎</kbd>
+          <Button variant="primary" size="lg" className="w-full sm:w-auto" disabled={!canSubmit && !issues} loading={busy} onClick={() => void submit()}>
+            {action}
+            <kbd className="ml-1 hidden rounded border border-current/40 px-1.5 text-[10px] opacity-70 sm:inline">⌘⏎</kbd>
           </Button>
         </div>
       </div>
@@ -553,12 +645,13 @@ function Banner({ tone, icon, title, body, action }: { tone: "warn" | "accent" |
   );
 }
 
-function FormCard({ icon, title, className, children }: { icon: React.ReactNode; title: string; className?: string; children: React.ReactNode }) {
+function FormCard({ icon, title, aside, className, children }: { icon: React.ReactNode; title: string; aside?: React.ReactNode; className?: string; children: React.ReactNode }) {
   return (
-    <Card className={cn("grid gap-4 p-5", className)}>
-      <div className="flex items-center gap-3">
+    <Card className={cn("grid gap-4 p-4 sm:p-5", className)}>
+      <div className="flex flex-wrap items-center gap-3">
         <span className="grid size-9 place-items-center rounded-xl bg-accent-soft text-accent-ink [&_svg]:size-[18px]">{icon}</span>
-        <p className="text-[14px] font-semibold text-ink">{title}</p>
+        <p className="flex-1 text-[14px] font-semibold text-ink">{title}</p>
+        {aside}
       </div>
       {children}
     </Card>
@@ -574,8 +667,8 @@ function SlipFact({ label, mono, children }: { label: string; mono?: boolean; ch
   );
 }
 
-function WeightField({ label, sub, optional, value, filled, error, history, onChange, onBlur, onPick }: {
-  label: string; sub?: string; optional?: boolean; value: string; filled?: string; error?: string; history?: string[];
+function WeightField({ label, sub, optional, value, filled, error, history, autoFocus, onChange, onBlur, onPick }: {
+  label: string; sub?: string; optional?: boolean; value: string; filled?: string; error?: string; history?: string[]; autoFocus?: boolean;
   onChange: (v: string) => void; onBlur: () => void; onPick: (v: string) => void;
 }) {
   const id = React.useId();
@@ -583,12 +676,43 @@ function WeightField({ label, sub, optional, value, filled, error, history, onCh
   return (
     <Field htmlFor={id} label={<span className="flex flex-wrap items-center gap-2">{label}{sub ? <span className="rounded-full bg-surface-3 px-1.5 text-[10.5px] font-medium text-muted">{sub}</span> : null}{optional ? <span className="text-[11.5px] font-normal text-faint">optional</span> : null}{filled ? <span className="rounded-full bg-accent-soft px-1.5 text-[10.5px] font-medium text-accent-ink">from history</span> : null}</span>} error={error}>
       <div className="grid gap-1.5">
-        <Input id={id} aria-label={label} {...field} onBlur={onBlur} className={cn("h-11 text-right text-[17px] font-semibold tabular", optional && !value && "border-dashed")} placeholder="0" />
+        <Input id={id} aria-label={label} {...field} onBlur={onBlur} autoFocus={autoFocus} className={cn("h-11 text-right text-[17px] font-semibold tabular", optional && !value && "border-dashed")} placeholder="0" />
         {history?.length ? <div className="flex flex-wrap gap-1">{history.slice(0, 4).map((h) => (
           <button key={h} type="button" onClick={() => onPick(String(Math.round(toNumber(h))))} className="rounded-md bg-surface-2 px-1.5 py-0.5 text-[11px] tabular text-muted hover:bg-surface-3 hover:text-ink">{kg(h)}</button>
         ))}</div> : null}
       </div>
     </Field>
+  );
+}
+
+/** A cement truck's loaded weight: its empty weight plus the load, filled in and logged as it is. */
+function SetWeight({ label, bridge, value, note }: { label: string; bridge: string; value: number; note: string }) {
+  return (
+    <div className="grid gap-1.5" aria-label={`${label}: ${kg(value)}, ${note.toLowerCase()}`}>
+      <span className="flex flex-wrap items-center gap-2 text-[13px] font-medium text-fg">{label}
+        <span className="rounded-full bg-surface-3 px-1.5 text-[10.5px] font-medium text-muted">{bridge}</span></span>
+      <div className="flex h-11 items-center justify-between gap-3 rounded-lg border border-accent/35 bg-accent-soft/50 px-3">
+        <span className="flex min-w-0 items-center gap-1.5 text-[11.5px] text-accent-ink"><Lock className="size-3.5 shrink-0" /><span className="truncate">{note}</span></span>
+        <span className="text-[17px] font-semibold tabular text-ink">{Math.round(value).toLocaleString("en-GH")}</span>
+      </div>
+    </div>
+  );
+}
+
+/** A weight that isn't this bridge's to take now: shown, never typed, with why. */
+function LockedWeight({ label, bridge, note, wait }: { label: string; bridge: string; note: string; wait?: boolean }) {
+  return (
+    <div className="grid gap-1.5" aria-disabled="true">
+      <span className="flex flex-wrap items-center gap-2 text-[13px] font-medium text-muted">{label}
+        <span className="rounded-full bg-surface-3 px-1.5 text-[10.5px] font-medium text-muted">{bridge}</span></span>
+      <div className={cn("flex h-11 items-center justify-between gap-3 rounded-lg border border-dashed px-3",
+        wait ? "border-warn/50 bg-warn-soft/60 text-warn" : "border-border bg-surface-2/70 text-faint")}>
+        <span className="flex min-w-0 items-center gap-1.5 text-[12px]">
+          {wait ? <Hourglass className="size-3.5 shrink-0" /> : <Lock className="size-3.5 shrink-0" />}<span className="truncate">{note}</span>
+        </span>
+        <span className="text-[17px] font-semibold tabular">—</span>
+      </div>
+    </div>
   );
 }
 
@@ -614,7 +738,7 @@ function OtherWeight({ operation, weight, open }: { operation: Operation; weight
   );
 }
 
-function NetHero({ net, expected, waiting }: { net: number | null; expected: number | null; waiting?: string | null }) {
+function NetHero({ net, expected, locked }: { net: number | null; expected: number | null; locked?: string | null }) {
   const diff = net !== null && expected ? net - expected : null;
   const pct = diff !== null && expected ? Math.abs(diff) * 100 / expected : null;
   return (
@@ -623,7 +747,7 @@ function NetHero({ net, expected, waiting }: { net: number | null; expected: num
       <div>
         <p className="text-[12px] font-medium text-muted">Net weight</p>
         <p className="text-[32px] font-semibold leading-none tabular text-ink">{net !== null ? kg(net) : "—"}</p>
-        {waiting && net === null ? <p className="mt-1.5 text-[12px] text-faint">{waiting}</p> : null}
+        {locked && net === null ? <p className="mt-1.5 flex items-center gap-1.5 text-[12px] text-faint"><Lock className="size-3.5" />{locked}</p> : null}
       </div>
       {expected ? (
         <p className={cn("text-right text-[12.5px]", pct !== null && pct > 0.5 ? "font-medium text-warn" : "text-muted")}>

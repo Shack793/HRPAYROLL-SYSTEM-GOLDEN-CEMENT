@@ -778,8 +778,10 @@ public class SalesDemoSeeder {
         return new CurrentUser(id, username, name, null, roles, RoleGrants.permissionsFor(roles), Set.of(), null, "finance-web", "2", false);
     }
 
+    /** A distributor on the portal who has just confirmed with their authenticator code, as wallet payments need. */
     static CurrentUser portal(String id, String name, UUID customer) {
         Set<String> roles = Set.of(Roles.DISTRIBUTOR);
-        return new CurrentUser(id, id, name, null, roles, RoleGrants.permissionsFor(roles), Set.of(), customer, "finance-web", "1", false);
+        return new CurrentUser(id, id, name, null, roles, RoleGrants.permissionsFor(roles), Set.of(), customer, "finance-web", "2", false,
+                java.time.Instant.now());
     }
 }

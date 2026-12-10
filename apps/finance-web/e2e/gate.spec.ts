@@ -7,52 +7,107 @@ async function login(page:Page,user="gate"){
 }
 async function board(page:Page,rows:unknown[]){await page.route(`**${ROOT}/on-site`,r=>r.fulfill({json:rows}));await page.route(`**${ROOT}/passes?*`,r=>r.fulfill({json:rows}));await page.route(`**${ROOT}/slips*`,r=>r.fulfill({json:[]}));}
 
-test("arrival scans use the full QR and a changed scan never leaves the previous truck's admit button active",async({page})=>{
-  await board(page,[]);let posted="";
-  const qr=`https://plant.example/verify/${slip.token}`;
-  await page.route(`**${ROOT}/check?*`,r=>{const ref=new URL(r.request().url()).searchParams.get("ref");return r.fulfill({json:{slip,gate:{slip,mayEnter:ref===qr,cleared:ref===qr,problems:ref===qr?[]:["Not cleared by sales"]}}});});
+const ago=(m:number)=>new Date(Date.now()-m*60_000).toISOString();
+const ok=(s:typeof slip)=>({slip:s,mayEnter:true,cleared:true,problems:[]});
+
+test("arrival clearance takes the vehicle number, and a changed plate never leaves the previous truck's admit button active",async({page})=>{
+  await board(page,[]);let posted="";const asked:string[]=[];
+  const other={...slip,id:"abababab-abab-4bab-8bab-abababababab",slipNo:"LS-2026-000150",orderNo:"SO-2026-000150",vehicleReg:"GN 1100-25"};
+  await page.route(`**${ROOT}/vehicle?*`,r=>{const reg=new URL(r.request().url()).searchParams.get("reg")??"";asked.push(reg);
+    if(reg.replace(/[\s-]/g,"").toUpperCase()==="GR778826")return r.fulfill({json:{vehicleReg:slip.vehicleReg,slip,gate:ok(slip),others:[]}});
+    return r.fulfill({json:{vehicleReg:other.vehicleReg,slip:other,gate:{slip:other,mayEnter:false,cleared:false,problems:["Not cleared by sales"]},others:[]}});});
   await page.route(`**${ROOT}/cement`,r=>{posted=r.request().postDataJSON().ref;return r.fulfill({status:201,json:{...pass,slipStatus:"ISSUED",mayExit:false,exitReason:"To weigh in"}});});
-  await login(page);const scan=page.getByLabel("Arrival clearance",{exact:true});await scan.fill(qr);
-  await expect(page.getByRole("button",{name:"Let in",exact:true})).toBeVisible();
-  await scan.fill("LS-OTHER-TRUCK");await expect(page.getByRole("button",{name:"Let in",exact:true})).toHaveCount(0);
+  await login(page);const box=page.getByLabel("Arrival clearance",{exact:true});const verdict=page.locator('div[aria-live="polite"]');
+  await expect(box).toHaveAttribute("placeholder","Vehicle number, e.g. GR 4521-22");
+  // Typed as the guard reads it: no spaces, lower case. The slip it is here for comes up.
+  await box.fill("gr778826");await expect(page.getByRole("button",{name:"Let in",exact:true})).toBeVisible();
+  await expect(verdict).toContainText("Let GR 7788-26 in");await expect(verdict).toContainText("SO-2026-000101 · LS-2026-000101");expect(asked).toContain("gr778826");
+  await box.fill("GN 1100-25");await expect(page.getByRole("button",{name:"Let in",exact:true})).toHaveCount(0);
   await expect(page.getByText("Not cleared by sales",{exact:true})).toBeVisible();
-  await scan.fill(qr);await page.getByRole("button",{name:"Let in",exact:true}).click();
-  await expect.poll(()=>posted).toBe(slip.slipNo);await expect(scan).toHaveValue("");
+  await box.fill("GR 7788-26");await page.getByRole("button",{name:"Let in",exact:true}).click();
+  await expect.poll(()=>posted).toBe(slip.slipNo);await expect(box).toHaveValue("");
 });
 
-test("arrival clearance drops down the slips as the guard types, and a scanned QR sent with Enter is taken as scanned",async({page})=>{
-  await board(page,[]);const qr=`https://plant.example/verify/${slip.token}`;const checks:string[]=[];
+test("arrival clearance lists each truck once as the guard types, and a picked truck or a scanned QR is checked by its plate",async({page})=>{
+  await board(page,[]);const qr=`https://plant.example/verify/${slip.token}`;const asked:string[]=[];
   const waiting={...slip,id:"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",slipNo:"LS-2026-000109",orderNo:"SO-2026-000109",vehicleReg:"GN 2210-25",customerName:"Ho Traders"};
   const inYard={...slip,id:"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",slipNo:"LS-2026-000107",orderNo:"SO-2026-000107",vehicleReg:"GW 5521-24",status:"WEIGHED_IN"};
-  const gone={...slip,id:"cccccccc-cccc-4ccc-8ccc-cccccccccccc",slipNo:"LS-2026-000105",orderNo:"SO-2026-000105",vehicleReg:"GT 1100-25",status:"DISPATCHED",dispatchedAt:new Date().toISOString()};
+  const gone={...slip,id:"cccccccc-cccc-4ccc-8ccc-cccccccccccc",slipNo:"LS-2026-000105",orderNo:"SO-2026-000105",vehicleReg:"GT 1100-25",status:"DISPATCHED",dispatchedAt:ago(60)};
+  // The truck on the open slip has been before: its earlier trip is not listed again.
+  const earlier={...gone,id:"ffffffff-ffff-4fff-8fff-ffffffffffff",slipNo:"LS-2026-000099",orderNo:"SO-2026-000099",vehicleReg:slip.vehicleReg};
+  const left=(s:typeof gone,id:string,no:string,ref:string)=>({...pass,id,passNo:no,vehicleReg:s.vehicleReg,slipId:s.id,slipNo:s.slipNo,status:"LEFT",exitedAt:ago(50),exitRef:ref});
   const rows=[
     {slip:waiting,ready:false,cleared:false,problem:"Sales hasn't cleared this load: the payment isn't confirmed yet. Send the driver to the sales office.",pass:null},
     {slip,ready:true,cleared:true,problem:null,pass:null},
     {slip:inYard,ready:false,cleared:null,problem:null,pass:{...pass,id:"dddddddd-dddd-4ddd-8ddd-dddddddddddd",passNo:"GP-IN-1",vehicleReg:inYard.vehicleReg,slipId:inYard.id,slipNo:inYard.slipNo,mayExit:false,exitReason:"Waiting to load"}},
-    {slip:gone,ready:false,cleared:null,problem:null,pass:{...pass,id:"eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",passNo:"GP-OUT-1",vehicleReg:gone.vehicleReg,slipId:gone.id,slipNo:gone.slipNo,status:"LEFT",exitedAt:new Date().toISOString(),exitRef:"INV-GONE-1"}},
+    {slip:gone,ready:false,cleared:null,problem:null,pass:left(gone,"eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee","GP-OUT-1","INV-GONE-1")},
+    {slip:earlier,ready:false,cleared:null,problem:null,pass:left(earlier,"12121212-1212-4212-8212-121212121212","GP-OUT-0","INV-EARLIER")},
   ];
   await page.route(`**${ROOT}/slips*`,async r=>{const q=new URL(r.request().url()).searchParams.get("q")??"";
-    if(q===qr){await new Promise(done=>setTimeout(done,800));return r.fulfill({json:[rows[1]]});}return r.fulfill({json:rows});});
-  await page.route(`**${ROOT}/check?*`,r=>{const ref=new URL(r.request().url()).searchParams.get("ref")??"";checks.push(ref);
-    return ref===qr||ref===slip.slipNo?r.fulfill({json:{slip,gate:{slip,mayEnter:true,cleared:true,problems:[]}}}):r.fulfill({status:404,json:{title:"Not found",detail:`No loading slip ${ref}`}});});
-  await login(page);const scan=page.getByLabel("Arrival clearance",{exact:true});const list=page.getByRole("listbox",{name:"Loading slips"});
-  await expect(scan).toBeFocused();await expect(list).toHaveCount(0);
-  await scan.pressSequentially("LS-2026");
-  const comeIn=list.getByRole("group",{name:"To come in"});await expect(comeIn).toContainText("Ready to come in");await expect(comeIn).toContainText("Not cleared");await expect(comeIn).toContainText("Send the driver to the sales office");
+    if(q===qr){await new Promise(done=>setTimeout(done,800));return r.fulfill({json:[rows[1]]});}
+    if(q.replace(/[\s-]/g,"").toUpperCase()==="GR778826")return r.fulfill({json:[rows[1],rows[4]]});return r.fulfill({json:rows});});
+  await page.route(`**${ROOT}/vehicle?*`,r=>{const reg=new URL(r.request().url()).searchParams.get("reg")??"";asked.push(reg);
+    return r.fulfill({json:{vehicleReg:slip.vehicleReg,slip,gate:ok(slip),others:[]}});});
+  await login(page);const box=page.getByLabel("Arrival clearance",{exact:true});const list=page.getByRole("listbox",{name:"Trucks"});
+  await expect(box).toBeFocused();await expect(list).toHaveCount(0);
+  await box.pressSequentially("G");
+  await expect(list.getByRole("option")).toHaveCount(4);await expect(list.getByRole("option",{name:/GR 7788-26/})).toHaveCount(1);
+  const comeIn=list.getByRole("group",{name:"To come in"});await expect(comeIn).toContainText("Ready to come in");await expect(comeIn).toContainText("Not cleared");
   await expect(list.getByRole("group",{name:"Inside now"})).toContainText("GP-IN-1");await expect(list.getByRole("group",{name:"Already in and out"})).toContainText("INV-GONE-1");
-  await expect(page.getByText("Choose the slip from the list, or finish typing its number.",{exact:true})).toBeVisible();
-  await page.screenshot({path:"test-results/gate-slip-dropdown-desktop.png",animations:"disabled"});
+  await expect(list).not.toContainText("INV-EARLIER");
+  await expect(page.getByText("Choose the truck from the list, or finish typing its number.",{exact:true})).toBeVisible();
+  await page.screenshot({path:"test-results/gate-vehicle-dropdown-desktop.png",animations:"disabled"});
   await list.getByRole("option",{name:/GR 7788-26/}).click();
-  await expect(scan).toHaveValue(slip.slipNo);await expect(list).toHaveCount(0);await expect(page.getByRole("button",{name:"Let in",exact:true})).toBeVisible();
-  // A scanner types the QR and presses Enter before the list catches up: the scan is checked as scanned, never the older list's first slip.
-  await scan.fill("LS-2026");await expect(list.getByRole("option")).toHaveCount(4);await scan.fill(qr);await scan.press("Enter");
-  await expect(scan).toHaveValue(qr);await expect(list).toHaveCount(0);await expect(page.getByRole("button",{name:"Let in",exact:true})).toBeVisible();expect(checks).toContain(qr);
+  await expect(box).toHaveValue("GR 7788-26");await expect(list).toHaveCount(0);await expect(page.getByRole("button",{name:"Let in",exact:true})).toBeVisible();
+  expect(asked).toContain("GR 7788-26");
+  // A scanner may still read the slip's QR and press Enter before the list catches up: it is checked as scanned.
+  await box.fill("G");await expect(list.getByRole("option")).toHaveCount(4);await box.fill(qr);await box.press("Enter");
+  await expect(box).toHaveValue(qr);await expect(list).toHaveCount(0);await expect(page.getByRole("button",{name:"Let in",exact:true})).toBeVisible();expect(asked).toContain(qr);
   // Arrow keys and Enter pick from a list that answers what was typed.
-  await scan.fill("LS-2026");await expect(list).not.toHaveAttribute("aria-busy","true");await expect(list.getByRole("option")).toHaveCount(4);await scan.press("ArrowDown");await scan.press("Enter");
-  await expect(scan).toHaveValue(slip.slipNo);await expect(page.getByRole("button",{name:"Let in",exact:true})).toBeVisible();
-  await page.setViewportSize({width:390,height:844});await scan.fill("LS-202");await expect(list.getByRole("option")).toHaveCount(4);
-  const box=await page.locator(".slip-search-pop").boundingBox();expect(box&&box.x>=0&&box.x+box.width<=390).toBe(true);
-  await page.screenshot({path:"test-results/gate-slip-dropdown.png",animations:"disabled"});
+  await box.fill("G");await expect(list).not.toHaveAttribute("aria-busy","true");await expect(list.getByRole("option")).toHaveCount(4);await box.press("ArrowDown");await box.press("Enter");
+  await expect(box).toHaveValue("GR 7788-26");await expect(page.getByRole("button",{name:"Let in",exact:true})).toBeVisible();
+  // The whole plate of one listed truck: the list gets out of the way of the check, and a click brings it back.
+  await box.fill("G");await expect(list.getByRole("option")).toHaveCount(4);
+  const answered=page.waitForResponse(r=>r.url().includes("/gate/slips")&&new URL(r.url()).searchParams.get("q")==="GR 7788-26");
+  await box.fill("GR 7788-26");await answered;await expect(list).toHaveCount(0);await expect(page.getByRole("button",{name:"Let in",exact:true})).toBeVisible();
+  await box.click();await expect(list.getByRole("option")).toHaveCount(1);await box.press("Escape");
+  await page.setViewportSize({width:390,height:844});await box.fill("GR");await expect(list.getByRole("option")).toHaveCount(4);
+  const pop=await page.locator(".slip-search-pop").boundingBox();expect(pop&&pop.x>=0&&pop.x+pop.width<=390).toBe(true);
+  await page.screenshot({path:"test-results/gate-vehicle-dropdown.png",animations:"disabled"});
+});
+
+test("a truck back on a new slip comes in on it with its last trip shown, and the guard can take the other slip the driver hands over",async({page})=>{
+  await board(page,[]);let posted="";const asked:(string|null)[]=[];
+  const fresh={...slip,id:"f1f1f1f1-f1f1-4f1f-8f1f-f1f1f1f1f1f1",slipNo:"LS-2026-000140",orderNo:"SO-2026-000140"};
+  const later={...slip,id:"f2f2f2f2-f2f2-4f2f-8f2f-f2f2f2f2f2f2",slipNo:"LS-2026-000141",orderNo:"SO-2026-000141",customerName:"Ho Traders",quantity:"400"};
+  const lastTrip={...pass,status:"LEFT",slipNo:"LS-2026-000101",exitedAt:ago(40),exitRef:"INV-GATE-AUDIT"};
+  await page.route(`**${ROOT}/vehicle?*`,r=>{const named=new URL(r.request().url()).searchParams.get("slip");asked.push(named);
+    const s=named===later.slipNo?later:fresh;return r.fulfill({json:{vehicleReg:slip.vehicleReg,slip:s,gate:ok(s),lastTrip,others:[s===fresh?later:fresh]}});});
+  await page.route(`**${ROOT}/cement`,r=>{posted=r.request().postDataJSON().ref;return r.fulfill({status:201,json:{...pass,passNo:"GP-2026-000400",slipNo:posted}});});
+  await login(page);const box=page.getByLabel("Arrival clearance",{exact:true});const verdict=page.locator('div[aria-live="polite"]');
+  await box.fill("GR 7788-26");
+  await expect(verdict).toContainText("Let GR 7788-26 in");await expect(verdict).toContainText("SO-2026-000140 · LS-2026-000140");
+  await expect(verdict).toContainText(/Back again: left at \S+ on LS-2026-000101\./);await expect(verdict).toContainText("Last trip");
+  await page.screenshot({path:"test-results/gate-vehicle-back-again.png",animations:"disabled"});
+  // The driver hands over the other slip: the guard takes it, and the first waits.
+  await page.getByRole("button",{name:"Use LS-2026-000141 instead",exact:true}).click();
+  await expect(verdict).toContainText("SO-2026-000141 · LS-2026-000141");await expect(page.getByRole("button",{name:"Use LS-2026-000140 instead",exact:true})).toBeVisible();
+  expect(asked.at(-1)).toBe(later.slipNo);
+  await page.getByRole("button",{name:"Let in",exact:true}).click();await expect.poll(()=>posted).toBe(later.slipNo);await expect(box).toHaveValue("");
+});
+
+test("a truck with no open slip is kept out, with when it last left, and an unknown plate once the guard presses Enter",async({page})=>{
+  await board(page,[]);
+  await page.route(`**${ROOT}/vehicle?*`,r=>{const reg=new URL(r.request().url()).searchParams.get("reg")??"";
+    return r.fulfill({json:reg.includes("0000")?{vehicleReg:"GN 0000-01",others:[]}:{vehicleReg:slip.vehicleReg,lastTrip:{...pass,status:"LEFT",exitedAt:ago(25)},others:[]}});});
+  await login(page);const box=page.getByLabel("Arrival clearance",{exact:true});const verdict=page.locator('div[aria-live="polite"]');
+  // A truck the gate knows: said at once, even with the list still open.
+  await box.fill("GR 7788-26");
+  await expect(verdict).toContainText("No loading slip for GR 7788-26");await expect(verdict).toContainText(/Last left at \S+ on LS-2026-000101\./);
+  await expect(page.getByRole("button",{name:"Let in",exact:true})).toHaveCount(0);
+  // A plate it has never seen may be half typed: said once the guard presses Enter.
+  await box.fill("GN 0000-01");await expect(verdict).toContainText("Choose the truck from the list, or finish typing its number.");
+  await box.press("Enter");await expect(verdict).toContainText("No loading slip for GN 0000-01");await expect(verdict).toContainText("Ask sales for its slip.");
 });
 
 test("live clearance changes disable an open exit dialog",async({page})=>{
@@ -67,15 +122,16 @@ test("live clearance changes disable an open exit dialog",async({page})=>{
   await expect(dialog.getByRole("alert")).toContainText("supervisor rejected");expect(exits).toBe(0);
 });
 
-test("exit requires a document and keeps a mismatched document on screen for correction",async({page})=>{
+test("exit requires a document and a mismatched document stops the exit until it is corrected",async({page})=>{
   await board(page,[pass]);let exited=false;
   await page.route(`**${ROOT}/check?*`,r=>r.fulfill({json:{slip:{...slip,status:"DISPATCHED"},gate:{mayEnter:false,problems:[],cleared:true},pass}}));
   await page.route(`**${ROOT}/passes/${pass.id}/exit-check`,r=>r.fulfill({json:{mayExit:true,code:null,reason:pass.exitReason,documentRequired:true,invoiceNo:slip.invoiceNo,waybills:["WB-TSP-AUDIT-1"]}}));
   await page.route(`**${ROOT}/passes/${pass.id}/exit`,r=>{if(r.request().postDataJSON().reference!==slip.invoiceNo)return r.fulfill({status:422,json:{title:"Request not allowed",code:"DOCUMENT_MISMATCH",detail:"That document does not match this truck's invoice or issued waybill."}});exited=true;return r.fulfill({json:{...pass,status:"LEFT"}});});
   await login(page);await page.getByRole("button",{name:"Let out",exact:true}).click();const dialog=page.getByRole("dialog",{name:`Let ${pass.vehicleReg} out`});const exit=dialog.getByRole("button",{name:"Let out",exact:true});
-  await expect(exit).toBeDisabled();const ref=dialog.getByLabel("Invoice or issued waybill number / QR",{exact:true});await ref.fill("INV-WRONG");await exit.click();
-  await expect(page.getByText("That document does not match this truck's invoice or issued waybill.",{exact:true})).toBeVisible();await expect(dialog).toBeVisible();expect(exited).toBe(false);
-  await ref.fill(slip.invoiceNo);await exit.click();await expect(dialog).not.toBeVisible();expect(exited).toBe(true);
+  await expect(exit).toBeDisabled();const ref=dialog.getByLabel("Invoice or issued waybill number / QR",{exact:true});await ref.fill("INV-WRONG");
+  await expect(dialog.getByText("Not this truck's invoice or waybill.",{exact:true})).toBeVisible();await expect(exit).toBeDisabled();expect(exited).toBe(false);
+  await ref.fill("wb-tsp-audit-1");await expect(dialog.getByText("Matches waybill WB-TSP-AUDIT-1.",{exact:true})).toBeVisible();
+  await ref.fill(slip.invoiceNo);await expect(dialog.getByText("Matches the invoice.",{exact:true})).toBeVisible();await exit.click();await expect(dialog).not.toBeVisible();expect(exited).toBe(true);
 });
 
 test("oversight remains read-only and gate screens fit a phone in both themes",async({page})=>{
