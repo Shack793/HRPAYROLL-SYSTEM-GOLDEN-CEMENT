@@ -64,7 +64,7 @@ class SupplyController {
     }
 
     @PatchMapping("/discharges/{id}")
-    @PreAuthorize("hasAuthority('PERM_SUPPLY_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_SUPPLY_MANAGE', 'PERM_APPOINTMENTS_MANAGE')")
     DischargeView change(@PathVariable UUID id, @RequestBody DischargeInput in) {
         return discharges.change(id, in);
     }
@@ -82,11 +82,25 @@ class SupplyController {
         return discharges.remove(id, ticketId, body == null ? null : body.get("reason"));
     }
 
-    @Operation(summary = "Finish: compare what arrived with what was expected; beyond the tolerance it waits for a sign-off")
+    @Operation(summary = "Complete: compare what arrived with what was expected (beyond the tolerance it waits for a sign-off); its bookings end")
     @PostMapping("/discharges/{id}/finish")
-    @PreAuthorize("hasAuthority('PERM_SUPPLY_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_SUPPLY_MANAGE', 'PERM_APPOINTMENTS_MANAGE')")
     DischargeView finish(@PathVariable UUID id, @RequestBody(required = false) Map<String, String> body) {
         return discharges.finish(id, body == null ? null : body.get("note"));
+    }
+
+    @Operation(summary = "Put discharging on hold: trucks don't go out for it until it resumes")
+    @PostMapping("/discharges/{id}/hold")
+    @PreAuthorize("hasAnyAuthority('PERM_SUPPLY_MANAGE', 'PERM_APPOINTMENTS_MANAGE', 'PERM_OPERATIONS_APPROVE')")
+    DischargeView hold(@PathVariable UUID id, @RequestBody Map<String, String> body) {
+        return discharges.hold(id, body == null ? null : body.get("reason"));
+    }
+
+    @Operation(summary = "Discharging goes on: in progress again")
+    @PostMapping("/discharges/{id}/resume")
+    @PreAuthorize("hasAnyAuthority('PERM_SUPPLY_MANAGE', 'PERM_APPOINTMENTS_MANAGE', 'PERM_OPERATIONS_APPROVE')")
+    DischargeView resume(@PathVariable UUID id) {
+        return discharges.resume(id);
     }
 
     @PostMapping("/discharges/{id}/sign-off")
@@ -102,7 +116,7 @@ class SupplyController {
     }
 
     @PostMapping("/discharges/{id}/cancel")
-    @PreAuthorize("hasAuthority('PERM_SUPPLY_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_SUPPLY_MANAGE', 'PERM_APPOINTMENTS_MANAGE')")
     DischargeView cancel(@PathVariable UUID id, @RequestBody Map<String, String> body) {
         return discharges.cancel(id, body == null ? null : body.get("reason"));
     }

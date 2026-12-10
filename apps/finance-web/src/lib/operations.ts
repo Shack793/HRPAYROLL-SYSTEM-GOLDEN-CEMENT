@@ -294,6 +294,7 @@ export type Appointment = {
   dischargeId: string | null; dischargeNo: string | null; finishedNote: string | null; deliveredAt: string | null; receivedBy: string | null;
   receiverPhone: string | null; deliveryNote: string | null; deliveredLat: number | null; deliveredLng: number | null; deliveryPhoto: boolean;
   routeId: string | null; routeStatus: "PROPOSED" | "APPROVED" | null; routeName: string | null; trackedAt: string | null;
+  bulkId: string | null; bulkNo: string | null;
 };
 
 /** A truck or driver that could take over a booking or a trip out on the road; reason says why not when it can't. */

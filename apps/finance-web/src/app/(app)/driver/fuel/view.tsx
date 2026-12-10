@@ -47,7 +47,8 @@ export default function DriverFuel() {
                 <FuelBadge status={r.status} />
               </div>
               <p className="text-[13px] text-fg">{r.reason}</p>
-              <p className="text-[12.5px] text-muted">Asked {dateTime(r.requestedAt)}{r.station ? ` · ${r.station}` : ""}</p>
+              <p className="text-[12.5px] text-muted">Asked {dateTime(r.requestedAt)} at {r.odometerKm.toLocaleString("en-GH")} km{r.station ? ` · ${r.station}` : ""}
+                {r.odometerPhoto ? <> · <a className="font-medium text-accent" href={`/api/bff${DRIVER}/fuel/${r.id}/odometer-photo`} target="_blank" rel="noopener">odometer photo</a></> : null}</p>
               {r.status === "APPROVED" ? <p className="text-[13px] font-medium text-accent">Approved by {r.decidedName}{r.approvedLitres !== r.litres ? `: ${litres(r.approvedLitres)} of ${litres(r.litres)}` : ""}. Go to the pump.</p> : null}
               {r.status === "REJECTED" ? <p className="text-[13px] text-bad">Not approved by {r.decidedName}: {r.decisionNote}</p> : null}
               {r.status === "ISSUED" ? <p className="text-[13px] text-good">{litres(r.issuedLitres)} put in {dateTime(r.issuedAt)}{r.receiptNo ? `, receipt ${r.receiptNo}` : ""}</p> : null}
@@ -59,7 +60,7 @@ export default function DriverFuel() {
           ))}
         </div>
       )}
-      <FuelRequestDialog open={asking} onClose={() => setAsking(false)} endpoint={`${DRIVER}/fuel`} trucks={options} preset={preset} />
+      <FuelRequestDialog open={asking} onClose={() => setAsking(false)} endpoint={`${DRIVER}/fuel`} trucks={options} preset={preset} photoRequired />
       <Withdraw request={withdrawing} onClose={() => setWithdrawing(null)} />
     </div>
   );

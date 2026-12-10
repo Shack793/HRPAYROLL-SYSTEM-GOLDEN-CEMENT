@@ -1,7 +1,7 @@
 "use client";
 
 import { Badge, Button, Card, dateTime, Dialog, Field, Input, Textarea, time } from "@pms/ui";
-import { AlertTriangle, ArrowLeft, Camera, CheckCircle2, Clock, Fuel as FuelIcon, LocateFixed, PackageCheck, Square, Wrench } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Camera, CheckCircle2, Clock, Fuel as FuelIcon, LocateFixed, Navigation, PackageCheck, RotateCcw, Wrench } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import * as React from "react";
@@ -11,7 +11,7 @@ import { useDriverSharing } from "@/components/fleet/sharing";
 import { LoadList, TripTimeline } from "@/components/fleet/trip-timeline";
 import { OpsBadge } from "@/components/operations/bits";
 import { api, useAction, useApi } from "@/lib/api";
-import { ago, arrival, clock, DRIVER, type DriverTrip, km, type LatLng, minutes, ROUTE_STATUS, shrinkPhoto } from "@/lib/fleet";
+import { ago, arrival, clock, DRIVER, type DriverTrip, type GoogleWay, googleMapsUrl, km, type LatLng, minutes, ROUTE_STATUS, shrinkPhoto } from "@/lib/fleet";
 import { decimalInput, PURPOSE, tonnesOf } from "@/lib/operations";
 
 const invalidate = ["/api/v1/driver"];
@@ -25,10 +25,17 @@ export default function DriverTripPage() {
   // The phone shares for one trip at a time: the one out now, or one leaving within the hour.
   const sharing = all?.trip?.id === id ? all : null;
   const [form, setForm] = React.useState<null | "loaded" | "delivered" | "errand" | "breakdown">(null);
+  const out = t?.status === "DEPARTED";
+  // When the truck gets there: from where the phone is, once out and sharing; otherwise from the departure and the route's time.
+  const live = out ? sharing?.eta ?? null : null;
+  // Loaded at the supplier, or the cement handed over: the way now leads back to the plant.
+  const homeward = !!t && out && (live?.homeward ?? ((data.data?.loads ?? []).some((l) => l.status === "LOADED") || !!t.deliveredAt));
+  // The points that keep Google Maps on the approved route, there or back to the plant.
+  const approvedId = data.data?.route.current?.status === "APPROVED" ? data.data.route.current.id : null;
+  const way = useApi<GoogleWay>(approvedId ? `${DRIVER}/trips/${id}/route/google` : null, approvedId ? { back: homeward, route: approvedId } : undefined);
   if (data.error) return <p className="p-6 text-muted">{data.error.problem.detail ?? "This trip can't be found."}</p>;
   if (!t) return <p className="p-6 text-muted">Loading…</p>;
   const route = data.data!.route;
-  const out = t.status === "DEPARTED";
   const approved = route.current?.status === "APPROVED" ? route.current : null;
   const here = sharing?.here ?? null;
   const lines: MapLine[] = [
@@ -42,8 +49,9 @@ export default function DriverTripPage() {
   ];
   const going = t.purpose === "RAW_MATERIAL_PICKUP" ? `${t.supplierName ?? ""}${t.pickupLocation ? `, ${t.pickupLocation}` : ""}`
     : t.purpose === "FINISHED_PRODUCT_DELIVERY" ? `${t.customerName ?? ""}${t.destination ? `, ${t.destination}` : ""}` : t.destination ?? "";
-  // When the truck gets there: from where the phone is, once out and sharing; otherwise from the departure and the route's time.
-  const live = out ? sharing?.eta ?? null : null;
+  const google = approved && (t.status === "SCHEDULED" || out || t.status === "BETWEEN_TRIPS")
+    ? googleMapsUrl(approved.path, { navigate: true, from: here, back: homeward,
+      points: way.data?.tripRouteId === approved.id && way.data.back === homeward ? way.data.points : null }) : null;
   const planned = route.current && (t.status === "SCHEDULED" || (out && !live))
     ? arrival(t.status === "SCHEDULED" ? t.departAt : t.departedAt, route.current.durationMin) : null;
   return (
@@ -85,6 +93,12 @@ export default function DriverTripPage() {
           </div>
           {route.current ? <p className="text-[12.5px] text-muted">{km(route.current.distanceKm)} · about {minutes(route.current.durationMin)}</p> : null}
           <FleetMap lines={lines} pins={pins} fitKey={`${route.current?.id ?? ""}-${!!here}`} follow={here ? "me" : null} height={300} label="Your route" />
+          {google ? (
+            <a href={google} target="_blank" rel="noopener noreferrer"
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-accent text-[15px] font-semibold text-accent-fg hover:bg-accent-hover">
+              <Navigation className="size-4" />{homeward ? "Back to the plant in Google Maps" : "Start in Google Maps"}
+            </a>
+          ) : null}
           {route.editable && approved ? <p className="text-[12.5px] text-muted">Need another road? Choose again: the new one needs approval before you leave.</p> : null}
           {route.editable && approved ? <details><summary className="cursor-pointer text-[13px] font-medium text-accent">Choose another route</summary>
             <div className="mt-3"><RouteChooser options={route} base={`${DRIVER}/trips/${id}`} compact onSent={() => data.refetch()}
@@ -97,15 +111,17 @@ export default function DriverTripPage() {
           <div className="flex items-center justify-between gap-3">
             <div>
               <p className="text-[15px] font-semibold text-ink">The truck's location</p>
-              <p className="text-[12.5px] text-muted">{sharing.on ? `Shared with the office · sent ${ago(sharing.lastSent)}${sharing.accuracy ? ` · ±${Math.round(sharing.accuracy)} m` : ""}`
-                : out || t.status === "BETWEEN_TRIPS" ? "Not shared: the office can't see the truck." : "Shared by itself once the truck leaves."}</p>
+              <p className="text-[12.5px] text-muted">{sharing.on ? `Shared with the office while the trip is out · sent ${ago(sharing.lastSent)}${sharing.accuracy ? ` · ±${Math.round(sharing.accuracy)} m` : ""}`
+                : "Shared by itself once the truck leaves, until the trip ends."}</p>
             </div>
-            <Button variant={sharing.on ? "ghost" : "primary"} onClick={() => sharing.toggle()}>{sharing.on ? <><Square />Stop</> : <><LocateFixed />Share</>}</Button>
+            {!sharing.on ? <Button variant="primary" onClick={() => sharing.start()}><LocateFixed />Share now</Button>
+              : sharing.error ? <Button onClick={() => sharing.retry()}><RotateCcw />Try again</Button> : null}
           </div>
           {sharing.error ? <p className="flex items-center gap-1.5 text-[13px] text-warn"><AlertTriangle className="size-4" />{sharing.error}</p> : null}
           {sharing.offRoute ? <p className="flex items-center gap-1.5 rounded-lg bg-bad/5 px-3 py-2 text-[13px] font-medium text-bad"><AlertTriangle className="size-4" />
             You are {sharing.offRouteM ? `${(sharing.offRouteM / 1000).toFixed(1)} km` : ""} off the approved route. The office can see it.</p> : null}
-          {sharing.on ? <p className="text-[12px] text-faint">Keep these pages open and the phone charged. The screen stays on while sharing.</p> : null}
+          {sharing.on ? <p className="text-[12px] text-faint">Keep these pages open and the phone charged. The screen stays on while sharing.</p>
+            : <p className="text-[12px] text-faint">Once shared, it stays on until the trip ends.</p>}
         </Card>
       ) : null}
 

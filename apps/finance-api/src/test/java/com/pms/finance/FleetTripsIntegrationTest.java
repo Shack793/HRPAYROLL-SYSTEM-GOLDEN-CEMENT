@@ -31,6 +31,7 @@ import com.pms.finance.fleet.internal.TripRoutes.TripRouteView;
 import com.pms.finance.platform.Ids;
 import com.pms.finance.platform.error.BusinessRuleException;
 import com.pms.finance.platform.error.NotFoundException;
+import com.pms.finance.inventory.internal.WarehouseLoading;
 import com.pms.finance.platform.security.CurrentUser;
 import com.pms.finance.platform.security.CurrentUserProvider;
 import com.pms.finance.platform.security.RoleGrants;
@@ -78,6 +79,7 @@ class FleetTripsIntegrationTest {
     static final CurrentUser OFFICER = person("t-salesofficer", "Efua Owusu", Roles.SALES_OFFICER);
     static final CurrentUser PACKING = person("t-packing", "Esi Mensah", Roles.FINISHED_GOODS_OFFICER);
     static final CurrentUser GATE = person("t-gate", "Kofi Boakye", Roles.GATE_OFFICER);
+    static final CurrentUser RAW = person("t-raw", "Akosua Boateng", Roles.RAW_MATERIAL_OFFICER);
     static final CurrentUser OPERATOR = person("t-wb-operator", "Ama Owusu", Roles.WEIGHBRIDGE_OPERATOR);
     static final CurrentUser APPOINTMENTS = person("t-appointments", "Nana Adjei", Roles.APPOINTMENT_OFFICER);
     static final CurrentUser SUPERVISOR = person("t-opsupervisor", "Adwoa Frimpong", Roles.OPERATIONS_SUPERVISOR);
@@ -85,6 +87,7 @@ class FleetTripsIntegrationTest {
             Set.of(), Set.of(), Set.of("finance.inventory.write"), null, "weighbridge-service", "1", true);
 
     @Autowired JdbcClient jdbc;
+    @Autowired WarehouseLoading warehouse;
     @Autowired com.pms.finance.weighbridge.internal.Waybills waybills;
     @Autowired CustomerService customers;
     @Autowired PricingService pricing;
@@ -289,7 +292,20 @@ class FleetTripsIntegrationTest {
         as(GATE, () -> appointments.depart(booking.id()));
         assertThat(passValid(outPass)).isFalse();
         as(driverUser, () -> driverApp.loaded(booking.id(), new Appointments.LoadedInput("WB-881", new BigDecimal("28.1"), null, 5.70, 0.05)));
+        // The raw materials store sees the load on its way, with the supplier's waybill the driver took at the quarry.
+        WarehouseLoading.RawLoad onTheWay = rawLoad(booking.id(), 1);
+        assertThat(onTheWay.status()).isEqualTo("ON_THE_WAY");
+        assertThat(onTheWay.kind()).isEqualTo("COMPANY_TRUCK");
+        assertThat(onTheWay.waybillNo()).isEqualTo("WB-881");
+        assertThat(onTheWay.waybillTonnes()).isEqualByComparingTo("28.1");
+        assertThat(onTheWay.vehicleReg()).isEqualToIgnoringCase(reg);
+        assertThat(onTheWay.loadedAt()).isNotNull();
+        assertThat(as(PACKING, () -> warehouse.board(null)).raw()).isNull();
         receipt(reg, "42500", "14400");
+        WarehouseLoading.RawLoad received = rawLoad(booking.id(), 1);
+        assertThat(received.status()).isEqualTo("RECEIVED");
+        assertThat(received.receivedTonnes()).isEqualByComparingTo("28.1");
+        assertThat(received.ticketNo()).isNotNull();
         AppointmentView between = appointments.get(booking.id());
         assertThat(between.status()).isEqualTo("BETWEEN_TRIPS");
         assertThat(between.tripsDone()).isEqualTo(1);
@@ -302,6 +318,7 @@ class FleetTripsIntegrationTest {
 
         // Load 2, then one more load is added; it can't go below what is in.
         as(GATE, () -> appointments.depart(booking.id()));
+        assertThat(rawLoad(booking.id(), 2).status()).isEqualTo("GOING_TO_LOAD");
         receipt(reg, "43010", "14400");
         assertThat(appointments.get(booking.id()).tripsDone()).isEqualTo(2);
         assertRule(() -> as(APPOINTMENTS, () -> appointments.extend(booking.id(), new Appointments.ExtendInput(1, null))), "BAD_TRIPS");
@@ -334,6 +351,9 @@ class FleetTripsIntegrationTest {
 
     /* ================================================================ fuel */
 
+    /** The smallest picture that passes for a JPEG: what a phone sends as the odometer's photo. */
+    static final String ODOMETER = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=";
+
     @Test
     void fuelIsAskedForApprovedBySomeoneElseAndIssuedWithinWhatWasApproved() {
         UUID truck = truck(reg("FU"), "TIPPER", 32);
@@ -342,18 +362,30 @@ class FleetTripsIntegrationTest {
         jdbc.sql("UPDATE fleet.drivers SET default_vehicle_id = :v WHERE id = :d").param("v", truck).param("d", driver).update();
         CurrentUser driverUser = signIn(driver);
 
-        assertRule(() -> as(driverUser, () -> driverApp.requestFuel(new RequestInput(truck, null, new BigDecimal("350"), 100_150, "Port runs", null))),
-                "MORE_THAN_TANK");
-        assertRule(() -> as(driverUser, () -> driverApp.requestFuel(new RequestInput(truck, null, new BigDecimal("200"), 99_000, "Port runs", null))),
-                "ODOMETER_BACKWARDS");
+        // From the phone, the photo of the odometer goes with the request; it must be a real picture.
+        assertRule(() -> as(driverUser, () -> driverApp.requestFuel(new RequestInput(truck, null, new BigDecimal("200"), 100_150, "Port runs", null))),
+                "PHOTO_REQUIRED");
+        assertRule(() -> as(driverUser, () -> driverApp.requestFuel(new RequestInput(truck, null, new BigDecimal("200"), 100_150, "Port runs", null,
+                "data:image/jpeg;base64,aGVsbG8gd29ybGQ="))), "BAD_PHOTO");
+        assertRule(() -> as(driverUser, () -> driverApp.requestFuel(new RequestInput(truck, null, new BigDecimal("350"), 100_150, "Port runs", null,
+                ODOMETER))), "MORE_THAN_TANK");
+        assertRule(() -> as(driverUser, () -> driverApp.requestFuel(new RequestInput(truck, null, new BigDecimal("200"), 99_000, "Port runs", null,
+                ODOMETER))), "ODOMETER_BACKWARDS");
         UUID notMine = truck(reg("FU"), "TIPPER", 32);
-        assertRule(() -> as(driverUser, () -> driverApp.requestFuel(new RequestInput(notMine, null, new BigDecimal("50"), 1, "Port runs", null))),
-                "NOT_YOUR_TRUCK");
-        FuelView asked = as(driverUser, () -> driverApp.requestFuel(new RequestInput(truck, null, new BigDecimal("200"), 100_150, "Port runs", "Dawhenya")));
+        assertRule(() -> as(driverUser, () -> driverApp.requestFuel(new RequestInput(notMine, null, new BigDecimal("50"), 1, "Port runs", null,
+                ODOMETER))), "NOT_YOUR_TRUCK");
+        FuelView asked = as(driverUser, () -> driverApp.requestFuel(new RequestInput(truck, null, new BigDecimal("200"), 100_150, "Port runs", "Dawhenya",
+                ODOMETER)));
         assertThat(asked.status()).isEqualTo("PENDING");
         assertThat(asked.driverId()).isEqualTo(driver);
-        assertRule(() -> as(driverUser, () -> driverApp.requestFuel(new RequestInput(truck, null, new BigDecimal("20"), 100_160, "More", null))),
-                "ALREADY_OPEN");
+        assertThat(asked.odometerPhoto()).isTrue();
+        assertThat(fuel.odometerPhoto(asked.id())).hasValueSatisfying(p -> {
+            assertThat(p.contentType()).isEqualTo("image/jpeg");
+            assertThat(p.fileName()).isEqualTo(asked.requestNo() + "-odometer.jpg");
+        });
+        assertThat(as(driverUser, () -> driverApp.odometerPhoto(asked.id())).bytes()).isNotEmpty();
+        assertRule(() -> as(driverUser, () -> driverApp.requestFuel(new RequestInput(truck, null, new BigDecimal("20"), 100_160, "More", null,
+                ODOMETER))), "ALREADY_OPEN");
 
         // Not by the driver; the office approves less than asked, and can't issue more than approved.
         assertRule(() -> as(driverUser, () -> fuel.approve(asked.id(), null)), "NOT_APPROVER");
@@ -404,9 +436,34 @@ class FleetTripsIntegrationTest {
         Gate.PassView pass = as(GATE, () -> gate.admitCement(slip.slipNo()));
         String no = scaleNo();
         dispatch(no, reg, null, "14000");
+        // The warehouse sees the truck on the bay and where its cement goes: the order, the distributor, the site.
+        WarehouseLoading.CementLoad onBay = cementLoad(slip.id());
+        assertThat(onBay.slip().status()).isEqualTo("WEIGHED_IN");
+        assertThat(onBay.distribution()).satisfies(d -> {
+            assertThat(d.orderNo()).isEqualTo(o.orderNo());
+            assertThat(d.collection()).isEqualTo("DELIVERY");
+            assertThat(d.customerName()).isEqualTo(c.name());
+            assertThat(d.siteName()).isEqualTo("Kasoa depot");
+            assertThat(d.siteAddress()).isEqualTo("Kasoa Old Market Road");
+        });
+        assertThat(onBay.weighing().tareKg()).isEqualByComparingTo("14000");
+        assertThat(onBay.apptNo()).isEqualTo(trip.apptNo());
+        assertThat(as(RAW, () -> warehouse.board(null)).cement()).isNull();
+        // The driver's printed slip, as sales issued it: the copy its QR code checks.
+        assertThat(new String(as(PACKING, () -> warehouse.slip(slip.id())).pdf(), 0, 4, java.nio.charset.StandardCharsets.US_ASCII)).isEqualTo("%PDF");
+        assertThat(cementLoad(slip.id()).slipPrinted()).isTrue();
         as(PACKING, () -> bay.confirm(slip.id(), null));
+        assertThat(cementLoad(slip.id()).slip().status()).isEqualTo("LOADED");
         TicketView out = dispatch(no, reg, "44000", null);
         assertThat(out.outcome()).isEqualTo("DISPATCHED");
+        assertThat(cementLoad(slip.id())).satisfies(l -> {
+            assertThat(l.slip().status()).isEqualTo("DISPATCHED");
+            assertThat(l.weighing().netKg()).isEqualByComparingTo("30000");
+        });
+        assertThat(as(PACKING, () -> warehouse.board(null)).products()).anySatisfy(p -> {
+            assertThat(p.sku()).isEqualTo("CEM-SALES-50");
+            assertThat(p.loaded()).isGreaterThanOrEqualTo(new BigDecimal("600"));
+        });
         as(GATE, () -> gate.exit(pass.id(), waybill(out.id())));
         // The gate lets a loaded truck out on its slip; without an approved route that is flagged, not blocked.
         assertThat(appointments.get(trip.id()).status()).isEqualTo("DEPARTED");
@@ -546,6 +603,15 @@ class FleetTripsIntegrationTest {
         return "https://plant.example/verify/" + jdbc.sql("""
                 SELECT verify_token FROM documents.documents WHERE doc_type = 'WAYBILL' AND subject_id = :id ORDER BY version DESC LIMIT 1
                 """).param("id", ticketId).query(String.class).single();
+    }
+
+    private WarehouseLoading.CementLoad cementLoad(UUID slipId) {
+        return as(PACKING, () -> warehouse.board(null)).cement().stream().filter(l -> l.slip().id().equals(slipId)).findFirst().orElseThrow();
+    }
+
+    private WarehouseLoading.RawLoad rawLoad(UUID appointmentId, int tripNo) {
+        return as(RAW, () -> warehouse.board(null)).raw().stream().filter(l -> appointmentId.equals(l.appointmentId()) && l.tripNo() == tripNo)
+                .findFirst().orElseThrow();
     }
 
     private TicketView dispatch(String no, String reg, String gross, String tare) {

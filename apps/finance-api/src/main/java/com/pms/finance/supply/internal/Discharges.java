@@ -1,5 +1,6 @@
 package com.pms.finance.supply.internal;
 
+import com.pms.finance.fleet.DischargeTrips;
 import com.pms.finance.inventory.InventoryApi;
 import com.pms.finance.operations.OperationsAccess;
 import com.pms.finance.platform.FinanceClock;
@@ -26,6 +27,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -53,7 +55,8 @@ public class Discharges {
                    d.reference, d.expected_tonnes, d.tolerance_pct, d.starts_on, d.due_by, d.status, d.note, d.created_name, d.created_at,
                    d.finished_by, d.finished_name, d.finished_at, d.finish_note, d.received_tonnes AS final_tonnes, d.loads AS final_loads,
                    d.variance_tonnes, d.variance_pct, d.within_tolerance, d.signed_name, d.signed_at, d.sign_note, d.cancelled_name,
-                   d.cancelled_at, d.cancel_reason, d.version,
+                   d.cancelled_at, d.cancel_reason, d.version, d.vessel_name, d.voyage_no, d.bill_of_lading, d.port_berth, d.vessel_arrived_on,
+                   d.hold_reason, d.held_name, d.held_at,
                    coalesce(l.tonnes, 0) AS received_tonnes, coalesce(l.loads, 0) AS loads, l.last_at, coalesce(l.today_tonnes, 0) AS today_tonnes,
                    coalesce(l.today_loads, 0) AS today_loads, coalesce(l.trucks, 0) AS trucks,
                    (SELECT count(*) FROM fleet.appointments a WHERE a.discharge_id = d.id
@@ -77,10 +80,11 @@ public class Discharges {
     private final SettingsService settings;
     private final FinanceClock clock;
     private final FinanceProperties.Security security;
+    private final ObjectProvider<DischargeTrips> trips;
     private final RowMapper<DischargeView> rows = this::map;
 
     Discharges(JdbcClient jdbc, InventoryApi inventory, NumberSeries numbers, AuditService audit, OperationsAccess access, SettingsService settings,
-               FinanceClock clock, FinanceProperties properties) {
+               FinanceClock clock, FinanceProperties properties, ObjectProvider<DischargeTrips> trips) {
         this.jdbc = jdbc;
         this.inventory = inventory;
         this.numbers = numbers;
@@ -89,17 +93,18 @@ public class Discharges {
         this.settings = settings;
         this.clock = clock;
         this.security = properties.security();
+        this.trips = trips;
     }
 
     /* ================================================================ reading */
 
-    /** Discharges, open and waiting for a sign-off first (status OPEN, AWAITING_SIGN_OFF, FINISHED, CANCELLED or ALL). */
+    /** Discharges: in progress, on hold and waiting for a sign-off first (status OPEN, ON_HOLD, AWAITING_SIGN_OFF, FINISHED, CANCELLED or ALL). */
     @Transactional(readOnly = true)
     public List<DischargeView> list(String status) {
         String s = status == null || status.isBlank() || "ALL".equalsIgnoreCase(status) ? null : status.strip().toUpperCase(Locale.ROOT);
         return jdbc.sql(SELECT + """
                  WHERE CAST(:s AS text) IS NULL OR d.status = :s
-                 ORDER BY CASE d.status WHEN 'OPEN' THEN 0 WHEN 'AWAITING_SIGN_OFF' THEN 1 ELSE 2 END, d.starts_on DESC, d.discharge_no DESC
+                 ORDER BY CASE d.status WHEN 'OPEN' THEN 0 WHEN 'ON_HOLD' THEN 1 WHEN 'AWAITING_SIGN_OFF' THEN 2 ELSE 3 END, d.starts_on DESC, d.discharge_no DESC
                  LIMIT 300""").param("s", s).param("today", startOfToday()).query(rows).list();
     }
 
@@ -147,7 +152,7 @@ public class Discharges {
         Map<UUID, List<Choice>> open = new LinkedHashMap<>();
         jdbc.sql("""
                 SELECT d.id, d.discharge_no, d.item_id, d.supplier_id, d.supplier_name, d.source, d.reference, d.starts_on
-                FROM supply.discharges d WHERE d.status = 'OPEN' ORDER BY d.starts_on DESC
+                FROM supply.discharges d WHERE d.status IN ('OPEN','ON_HOLD') ORDER BY d.starts_on DESC
                 """).query((rs, n) -> new Object[] {rs.getObject("item_id", UUID.class), new Choice(rs.getObject("id", UUID.class),
                 rs.getString("discharge_no"), rs.getObject("supplier_id", UUID.class), rs.getString("supplier_name"), rs.getString("source"),
                 rs.getString("reference"), rs.getObject("starts_on", LocalDate.class))}).list()
@@ -169,6 +174,7 @@ public class Discharges {
     public Map<String, Object> summary() {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("open", jdbc.sql("SELECT count(*) FROM supply.discharges WHERE status = 'OPEN'").query(Long.class).single());
+        out.put("onHold", jdbc.sql("SELECT count(*) FROM supply.discharges WHERE status = 'ON_HOLD'").query(Long.class).single());
         out.put("awaitingSignOff", jdbc.sql("SELECT count(*) FROM supply.discharges WHERE status = 'AWAITING_SIGN_OFF'").query(Long.class).single());
         out.put("unmatched", jdbc.sql("""
                 SELECT count(*) FROM weighbridge.tickets t WHERE t.operation = 'RECEIPT' AND t.outcome = 'RECEIVED' AND t.voided_at IS NULL
@@ -190,11 +196,14 @@ public class Discharges {
         DischargeInput d = in == null ? new DischargeInput(null, null, null, null, null, null, null, null, null, null) : in;
         InventoryApi.Item item = material(d.itemCode());
         Map<String, Object> supplier = supplier(d.supplierId());
-        String source = OperationsAccess.requiredText(d.source(), 200, "Say where the material comes from (the vessel at the port, the quarry, ...).");
+        Vessel vessel = vessel(d);
+        String said = d.source() == null || d.source().isBlank() ? vessel.source() : d.source();
+        String source = OperationsAccess.requiredText(said, 200, "Say where the material comes from (the vessel at the port, the quarry, ...).");
         if (source.length() < 2) {
             throw new BusinessRuleException("REQUIRED", "Say where the material comes from.");
         }
-        String reference = OperationsAccess.text(d.reference(), 80, "The reference");
+        String reference = OperationsAccess.text(d.reference() == null || d.reference().isBlank() ? vessel.billOfLading() : d.reference(), 80,
+                "The reference");
         BigDecimal expected = OperationsAccess.positive(d.expectedTonnes(), MOST_TONNES, "Enter the tonnes expected (on the bill of lading or the order).");
         BigDecimal tolerance = tolerance(d.tolerancePct());
         LocalDate today = clock.today();
@@ -216,12 +225,15 @@ public class Discharges {
         UUID id = Ids.newId();
         jdbc.sql("""
                 INSERT INTO supply.discharges (id, discharge_no, item_id, supplier_id, supplier_name, source, reference, expected_tonnes,
-                    tolerance_pct, starts_on, due_by, note, created_by, created_name)
-                VALUES (:id, :no, :item, :supplier, :supplierName, :source, :ref, :expected, :tol, :starts, :due, :note, :by, :byName)
+                    tolerance_pct, starts_on, due_by, note, created_by, created_name, vessel_name, voyage_no, bill_of_lading, port_berth,
+                    vessel_arrived_on)
+                VALUES (:id, :no, :item, :supplier, :supplierName, :source, :ref, :expected, :tol, :starts, :due, :note, :by, :byName, :vessel,
+                    :voyage, :bl, :port, :arrived)
                 """).param("id", id).param("no", numbers.next("DSC", today.getYear())).param("item", item.id()).param("supplier", d.supplierId())
                 .param("supplierName", supplier.get("name")).param("source", source).param("ref", reference).param("expected", expected)
                 .param("tol", tolerance).param("starts", starts).param("due", d.dueBy()).param("note", OperationsAccess.text(d.note(), 1000, "The note"))
-                .param("by", u.id()).param("byName", u.label()).update();
+                .param("by", u.id()).param("byName", u.label()).param("vessel", vessel.name()).param("voyage", vessel.voyageNo())
+                .param("bl", vessel.billOfLading()).param("port", vessel.portBerth()).param("arrived", vessel.arrivedOn()).update();
         DischargeView created = get(id);
         audit.record("supply.discharge_opened", "discharge", id, null, Map.of("no", created.dischargeNo(), "material", item.name(),
                 "supplier", supplier.get("name"), "expected", expected));
@@ -230,12 +242,13 @@ public class Discharges {
         return get(id);
     }
 
-    /** The expected tonnes, tolerance, source, reference and dates can change while it is open; the material and supplier while it has no loads. */
+    /**
+     * The expected tonnes, tolerance, source, reference, vessel and dates can change while it is in progress or on hold; the
+     * material and supplier while it has no loads.
+     */
     public DischargeView change(UUID id, DischargeInput in) {
         DischargeView before = lock(id);
-        if (!"OPEN".equals(before.status())) {
-            throw new BusinessRuleException("NOT_OPEN", before.dischargeNo() + " is " + label(before.status()) + ".");
-        }
+        takingLoads(before);
         DischargeInput d = in == null ? new DischargeInput(null, null, null, null, null, null, null, null, null, null) : in;
         InventoryApi.Item item = d.itemCode() == null ? inventory.item(before.itemId()).orElseThrow() : material(d.itemCode());
         UUID supplierId = d.supplierId() == null ? before.supplierId() : d.supplierId();
@@ -253,12 +266,19 @@ public class Discharges {
         if (due != null && due.isBefore(starts)) {
             throw new BusinessRuleException("BAD_DATE", "The discharge is due on or after it starts.");
         }
+        Vessel vessel = vessel(new DischargeInput(null, null, null, null, null, null, null, null, null, null,
+                d.vesselName() == null ? before.vesselName() : d.vesselName(), d.voyageNo() == null ? before.voyageNo() : d.voyageNo(),
+                d.billOfLading() == null ? before.billOfLading() : d.billOfLading(), d.portBerth() == null ? before.portBerth() : d.portBerth(),
+                d.vesselArrivedOn() == null ? before.vesselArrivedOn() : d.vesselArrivedOn()));
         int n = jdbc.sql("""
                 UPDATE supply.discharges SET item_id = :item, supplier_id = :supplier, supplier_name = :supplierName, source = :source,
                     reference = :ref, expected_tonnes = :expected, tolerance_pct = :tol, starts_on = :starts, due_by = :due,
-                    note = coalesce(:note, note), version = version + 1, updated_at = now()
+                    note = coalesce(:note, note), vessel_name = :vessel, voyage_no = :voyage, bill_of_lading = :bl, port_berth = :port,
+                    vessel_arrived_on = :arrived, version = version + 1, updated_at = now()
                 WHERE id = :id AND version = :v
-                """).param("item", item.id()).param("supplier", supplierId).param("supplierName", supplier.get("name")).param("source", source)
+                """).param("vessel", vessel.name()).param("voyage", vessel.voyageNo()).param("bl", vessel.billOfLading())
+                .param("port", vessel.portBerth()).param("arrived", vessel.arrivedOn())
+                .param("item", item.id()).param("supplier", supplierId).param("supplierName", supplier.get("name")).param("source", source)
                 .param("ref", reference).param("expected", expected).param("tol", tolerance).param("starts", starts).param("due", due)
                 .param("note", OperationsAccess.text(d.note(), 1000, "The note")).param("id", id)
                 .param("v", d.version() == null ? before.version() : d.version()).update();
@@ -340,20 +360,20 @@ public class Discharges {
         if (t.get("appointment_id") != null) {
             discharge = jdbc.sql("""
                     SELECT d.id FROM fleet.appointments a JOIN supply.discharges d ON d.id = a.discharge_id
-                    WHERE a.id = :a AND d.status = 'OPEN' AND d.item_id = :i
+                    WHERE a.id = :a AND d.status IN ('OPEN','ON_HOLD') AND d.item_id = :i
                     """).param("a", t.get("appointment_id")).param("i", item).query(UUID.class).optional().orElse(null);
             how = "BOOKING";
         }
         if (discharge == null && t.get("corrects_ticket_no") != null) {
             discharge = jdbc.sql("""
                     SELECT d.id FROM supply.loads x JOIN weighbridge.tickets o ON o.id = x.ticket_id JOIN supply.discharges d ON d.id = x.discharge_id
-                    WHERE o.ticket_no = :no AND d.status = 'OPEN' AND d.item_id = :i
+                    WHERE o.ticket_no = :no AND d.status IN ('OPEN','ON_HOLD') AND d.item_id = :i
                     """).param("no", t.get("corrects_ticket_no")).param("i", item).query(UUID.class).optional().orElse(null);
             how = "CORRECTION";
         }
         if (discharge == null && t.get("supplier_id") != null) {
             List<UUID> candidates = jdbc.sql("""
-                    SELECT id FROM supply.discharges WHERE status = 'OPEN' AND item_id = :i AND supplier_id = :s AND starts_on <= :on
+                    SELECT id FROM supply.discharges WHERE status IN ('OPEN','ON_HOLD') AND item_id = :i AND supplier_id = :s AND starts_on <= :on
                     """).param("i", item).param("s", t.get("supplier_id")).param("on", on).query(UUID.class).list();
             if (candidates.size() == 1) {
                 discharge = candidates.getFirst();
@@ -384,27 +404,18 @@ public class Discharges {
     /* ================================================================ finishing */
 
     /**
-     * The discharge is done: what arrived is compared with what was expected. Within the tolerance it is finished; beyond it,
-     * the note explains the difference and the operations supervisor signs it off. Trucks still booked for it must finish first.
+     * The discharge is done (completed): what arrived is compared with what was expected. Within the tolerance it is finished;
+     * beyond it, the note explains the difference and the operations supervisor signs it off. Trucks out on a load weigh in
+     * first, so no load is left out; then the trucks booked for it are done too: a truck between loads finishes its booking,
+     * a booking not started is cancelled.
      */
     public DischargeView finish(UUID id, String note) {
         DischargeView d = lock(id);
-        if (!"OPEN".equals(d.status())) {
-            throw new BusinessRuleException("NOT_OPEN", d.dischargeNo() + " is " + label(d.status()) + ".");
-        }
+        takingLoads(d);
         if (d.loads() == 0) {
             throw new BusinessRuleException("NO_LOADS", d.dischargeNo() + " has no loads yet: cancel it instead.");
         }
-        List<String> booked = jdbc.sql("""
-                SELECT a.appt_no || ' (' || v.reg_no || ', ' || CASE a.status WHEN 'DEPARTED' THEN 'on the road' WHEN 'BETWEEN_TRIPS' THEN 'between loads'
-                       ELSE 'booked' END || ')'
-                FROM fleet.appointments a JOIN fleet.vehicles v ON v.id = a.vehicle_id
-                WHERE a.discharge_id = :d AND a.status IN ('SCHEDULED','DEPARTED','BETWEEN_TRIPS') ORDER BY a.appt_no
-                """).param("d", id).query(String.class).list();
-        if (!booked.isEmpty()) {
-            throw new BusinessRuleException("TRUCKS_BOOKED", "Trucks are still booked for " + d.dischargeNo() + ": " + String.join(", ", booked)
-                    + ". Finish or cancel those bookings first, so no load is left out.");
-        }
+        waitForTheRoad(d, "complete");
         Comparison c = compare(d.receivedTonnes(), d.expectedTonnes(), d.tolerancePct());
         String n = OperationsAccess.text(note, 1000, "The note");
         if (!c.within() && (n == null || n.length() < 5)) {
@@ -419,8 +430,40 @@ public class Discharges {
                 """).param("status", c.within() ? "FINISHED" : "AWAITING_SIGN_OFF").param("by", u.id()).param("byName", u.label()).param("note", n)
                 .param("received", d.receivedTonnes()).param("loads", d.loads()).param("variance", c.varianceTonnes()).param("pct", c.variancePct())
                 .param("within", c.within()).param("id", id).update();
-        audit.record("supply.discharge_finished", "discharge", id, Map.of("status", "OPEN"), Map.of("status", c.within() ? "FINISHED" : "AWAITING_SIGN_OFF",
-                "received", d.receivedTonnes(), "expected", d.expectedTonnes(), "variance", c.varianceTonnes()));
+        List<String> closed = closeBookings(d, false);
+        audit.record("supply.discharge_finished", "discharge", id, Map.of("status", d.status()), Map.of("status", c.within() ? "FINISHED" : "AWAITING_SIGN_OFF",
+                "received", d.receivedTonnes(), "expected", d.expectedTonnes(), "variance", c.varianceTonnes(), "bookings", closed));
+        return get(id);
+    }
+
+    /** Discharging stops for a while (the vessel waits, the berth is busy, rain): trucks don't go out for it until it resumes. */
+    public DischargeView hold(UUID id, String reason) {
+        DischargeView d = lock(id);
+        if (!"OPEN".equals(d.status())) {
+            throw new BusinessRuleException("NOT_IN_PROGRESS", d.dischargeNo() + " is " + label(d.status()) + ".");
+        }
+        String why = OperationsAccess.requiredText(reason, 300, "Say why discharging stops (the vessel waits, the berth is busy, ...).");
+        CurrentUser u = access.user();
+        jdbc.sql("""
+                UPDATE supply.discharges SET status = 'ON_HOLD', hold_reason = :r, held_by = :by, held_name = :byName, held_at = now(),
+                    version = version + 1, updated_at = now() WHERE id = :id
+                """).param("r", why).param("by", u.id()).param("byName", u.label()).param("id", id).update();
+        audit.record("supply.discharge_held", "discharge", id, Map.of("status", "OPEN"), Map.of("status", "ON_HOLD", "reason", why));
+        return get(id);
+    }
+
+    /** Discharging goes on: in progress again, and its trucks go out. */
+    public DischargeView resume(UUID id) {
+        DischargeView d = lock(id);
+        if (!"ON_HOLD".equals(d.status())) {
+            throw new BusinessRuleException("NOT_ON_HOLD", d.dischargeNo() + " is " + label(d.status()) + ".");
+        }
+        jdbc.sql("""
+                UPDATE supply.discharges SET status = 'OPEN', hold_reason = NULL, held_by = NULL, held_name = NULL, held_at = NULL,
+                    version = version + 1, updated_at = now() WHERE id = :id
+                """).param("id", id).update();
+        audit.record("supply.discharge_resumed", "discharge", id, Map.of("status", "ON_HOLD", "reason", String.valueOf(d.holdReason())),
+                Map.of("status", "OPEN"));
         return get(id);
     }
 
@@ -462,25 +505,23 @@ public class Discharges {
         return get(id);
     }
 
-    /** Opened by mistake or called off: only while it has no loads and no trucks booked. */
+    /** Opened by mistake or called off: only while it has no loads. The bookings for it that haven't started are cancelled with it. */
     public DischargeView cancel(UUID id, String reason) {
         DischargeView d = lock(id);
-        if (!"OPEN".equals(d.status())) {
-            throw new BusinessRuleException("NOT_OPEN", d.dischargeNo() + " is " + label(d.status()) + ".");
-        }
+        takingLoads(d);
         if (d.loads() > 0) {
-            throw new BusinessRuleException("HAS_LOADS", d.dischargeNo() + " has " + d.loads() + " loads: finish it instead.");
+            throw new BusinessRuleException("HAS_LOADS", d.dischargeNo() + " has " + d.loads() + " loads: complete it instead.");
         }
-        if (d.bookings() > 0) {
-            throw new BusinessRuleException("TRUCKS_BOOKED", "Trucks are booked for " + d.dischargeNo() + ": cancel those bookings first.");
-        }
+        waitForTheRoad(d, "cancel");
         String why = OperationsAccess.requiredText(reason, 300, "Say why the discharge is cancelled.");
         CurrentUser u = access.user();
         jdbc.sql("""
                 UPDATE supply.discharges SET status = 'CANCELLED', cancelled_by = :by, cancelled_name = :byName, cancelled_at = now(),
                     cancel_reason = :r, version = version + 1, updated_at = now() WHERE id = :id
                 """).param("by", u.id()).param("byName", u.label()).param("r", why).param("id", id).update();
-        audit.record("supply.discharge_cancelled", "discharge", id, Map.of("status", "OPEN"), Map.of("status", "CANCELLED", "reason", why));
+        List<String> closed = closeBookings(d, true);
+        audit.record("supply.discharge_cancelled", "discharge", id, Map.of("status", d.status()), Map.of("status", "CANCELLED", "reason", why,
+                "bookings", closed));
         return get(id);
     }
 
@@ -517,9 +558,43 @@ public class Discharges {
     }
 
     private void openForLoads(DischargeView d) {
-        if (!"OPEN".equals(d.status())) {
+        if (!"OPEN".equals(d.status()) && !"ON_HOLD".equals(d.status())) {
             throw new BusinessRuleException("NOT_OPEN", d.dischargeNo() + " is " + label(d.status()) + ": reopen it to change its loads.");
         }
+    }
+
+    /** In progress or on hold: still taking loads. */
+    private static void takingLoads(DischargeView d) {
+        if (!"OPEN".equals(d.status()) && !"ON_HOLD".equals(d.status())) {
+            throw new BusinessRuleException("NOT_OPEN", d.dischargeNo() + " is " + label(d.status()) + ".");
+        }
+    }
+
+    /** A truck out on a load for the discharge comes back over the weighbridge before the discharge ends, so its load counts. */
+    private void waitForTheRoad(DischargeView d, String what) {
+        DischargeTrips t = trips.getIfAvailable();
+        List<String> out = t == null ? List.of() : t.onTheRoad(d.id());
+        if (!out.isEmpty()) {
+            throw new BusinessRuleException("TRUCKS_ON_THE_ROAD", String.join(", ", out) + (out.size() > 1 ? " are" : " is") + " out on a load for "
+                    + d.dischargeNo() + ". Wait until " + (out.size() > 1 ? "they are" : "it is") + " weighed in, then " + what + " it"
+                    + ("complete".equals(what) ? " (put it on hold meanwhile, so no truck goes out again)." : "."));
+        }
+    }
+
+    private List<String> closeBookings(DischargeView d, boolean cancelled) {
+        DischargeTrips t = trips.getIfAvailable();
+        return t == null ? List.of() : t.close(d.id(), d.dischargeNo(), cancelled);
+    }
+
+    /** The vessel's details, each optional; where the material comes from, said in a few words, when the vessel is named. */
+    private static Vessel vessel(DischargeInput d) {
+        String name = OperationsAccess.text(d.vesselName(), 120, "The vessel's name");
+        String port = OperationsAccess.text(d.portBerth(), 120, "The port and berth");
+        return new Vessel(name, OperationsAccess.text(d.voyageNo(), 40, "The voyage number"), OperationsAccess.text(d.billOfLading(), 60, "The bill of lading"),
+                port, d.vesselArrivedOn(), name == null ? null : name + (port == null ? "" : ", " + port));
+    }
+
+    private record Vessel(String name, String voyageNo, String billOfLading, String portBerth, LocalDate arrivedOn, String source) {
     }
 
     private InventoryApi.Item material(String code) {
@@ -556,7 +631,10 @@ public class Discharges {
 
     static String label(String status) {
         return switch (status) {
+            case "OPEN" -> "in progress";
+            case "ON_HOLD" -> "on hold";
             case "AWAITING_SIGN_OFF" -> "waiting for the supervisor's sign-off";
+            case "FINISHED" -> "completed";
             default -> status.toLowerCase(Locale.ROOT);
         };
     }
@@ -599,7 +677,10 @@ public class Discharges {
                 rs.getString("signed_name"), rs.getObject("signed_at", OffsetDateTime.class), rs.getString("sign_note"), rs.getString("cancelled_name"),
                 rs.getObject("cancelled_at", OffsetDateTime.class), rs.getString("cancel_reason"), rs.getInt("version"), received, loads,
                 rs.getObject("last_at", OffsetDateTime.class), rs.getBigDecimal("today_tonnes"), rs.getLong("today_loads"), rs.getLong("trucks"),
-                rs.getLong("bookings"), remaining, progress, average, now.varianceTonnes(), now.variancePct(), now.within(), now.words());
+                rs.getLong("bookings"), remaining, progress, average, now.varianceTonnes(), now.variancePct(), now.within(), now.words(),
+                rs.getString("vessel_name"), rs.getString("voyage_no"), rs.getString("bill_of_lading"), rs.getString("port_berth"),
+                rs.getObject("vessel_arrived_on", LocalDate.class), rs.getString("hold_reason"), rs.getString("held_name"),
+                rs.getObject("held_at", OffsetDateTime.class));
     }
 
     /* ================================================================ shapes */
@@ -617,11 +698,19 @@ public class Discharges {
                                 int version, BigDecimal receivedTonnes, long loads, OffsetDateTime lastLoadAt, BigDecimal todayTonnes,
                                 long todayLoads, long trucks, long bookings, BigDecimal remainingTonnes, BigDecimal progressPct,
                                 BigDecimal averageLoadTonnes, BigDecimal nowVarianceTonnes, BigDecimal nowVariancePct, boolean nowWithin,
-                                String comparison) {
+                                String comparison, String vesselName, String voyageNo, String billOfLading, String portBerth,
+                                LocalDate vesselArrivedOn, String holdReason, String heldName, OffsetDateTime heldAt) {
     }
 
+    /** The vessel's details are optional; a named vessel says where the material comes from when {@code source} doesn't. */
     public record DischargeInput(String itemCode, UUID supplierId, String source, String reference, BigDecimal expectedTonnes,
-                                 BigDecimal tolerancePct, LocalDate startsOn, LocalDate dueBy, String note, Integer version) {
+                                 BigDecimal tolerancePct, LocalDate startsOn, LocalDate dueBy, String note, Integer version, String vesselName,
+                                 String voyageNo, String billOfLading, String portBerth, LocalDate vesselArrivedOn) {
+
+        public DischargeInput(String itemCode, UUID supplierId, String source, String reference, BigDecimal expectedTonnes,
+                              BigDecimal tolerancePct, LocalDate startsOn, LocalDate dueBy, String note, Integer version) {
+            this(itemCode, supplierId, source, reference, expectedTonnes, tolerancePct, startsOn, dueBy, note, version, null, null, null, null, null);
+        }
     }
 
     public record LoadView(UUID ticketId, String ticketNo, OffsetDateTime weighedAt, String vehicleReg, boolean companyTruck, String driverName,

@@ -115,6 +115,8 @@ export type Fuel = {
   approvedLitres: string | null; decidedName: string | null; decidedAt: string | null; decisionNote: string | null; issuedLitres: string | null;
   pricePerLitre: string | null; amount: string | null; receiptNo: string | null; issuedOdometerKm: number | null; issuedName: string | null;
   issuedAt: string | null; issueNote: string | null; cancelledAt: string | null; cancelReason: string | null; version: number;
+  /** A photo of the odometer came with the request (always, from a driver's phone). */
+  odometerPhoto: boolean;
 };
 
 export const FUEL_STATUS: Record<FuelStatus, [string, Tone]> = {
@@ -170,10 +172,12 @@ export type DriverTruck = { id: string; reg_no: string; fleet_no: string; fuel_t
 
 /* ------------------------------------------------------------------ supply */
 
-export type DischargeStatus = "OPEN" | "AWAITING_SIGN_OFF" | "FINISHED" | "CANCELLED";
+export type DischargeStatus = "OPEN" | "ON_HOLD" | "AWAITING_SIGN_OFF" | "FINISHED" | "CANCELLED";
 
+/** A discharge in progress (trucks going), on hold (none going), waiting for the supervisor's sign-off, completed or cancelled. */
 export const DISCHARGE_STATUS: Record<DischargeStatus, [string, Tone]> = {
-  OPEN: ["Discharging", "accent"], AWAITING_SIGN_OFF: ["Waiting for sign-off", "warn"], FINISHED: ["Finished", "good"], CANCELLED: ["Cancelled", "neutral"],
+  OPEN: ["In progress", "accent"], ON_HOLD: ["On hold", "warn"], AWAITING_SIGN_OFF: ["Waiting for sign-off", "warn"], FINISHED: ["Completed", "good"],
+  CANCELLED: ["Cancelled", "neutral"],
 };
 
 export type Discharge = {
@@ -185,6 +189,8 @@ export type Discharge = {
   cancelledAt: string | null; cancelReason: string | null; version: number; receivedTonnes: string; loads: number; lastLoadAt: string | null;
   todayTonnes: string; todayLoads: number; trucks: number; bookings: number; remainingTonnes: string; progressPct: string;
   averageLoadTonnes: string | null; nowVarianceTonnes: string; nowVariancePct: string; nowWithin: boolean; comparison: string;
+  vesselName: string | null; voyageNo: string | null; billOfLading: string | null; portBerth: string | null; vesselArrivedOn: string | null;
+  holdReason: string | null; heldName: string | null; heldAt: string | null;
 };
 
 export type DischargeLoad = {
@@ -208,13 +214,50 @@ export type DischargeChoice = { id: string; dischargeNo: string; supplierId: str
 
 export type Unmatched = { load: DischargeLoad; discharges: DischargeChoice[] };
 
-export type SupplySummary = { open: number; awaitingSignOff: number; unmatched: number; loadsToday: number; tonnesToday: string };
+export type SupplySummary = { open: number; onHold: number; awaitingSignOff: number; unmatched: number; loadsToday: number; tonnesToday: string };
 
 /** An open discharge, as the truck booking offers it. */
 export type OpenDischarge = {
   id: string; dischargeNo: string; supplierId: string; supplierName: string; itemCode: string; itemName: string; source: string;
-  expectedTonnes: string; receivedTonnes: string;
+  expectedTonnes: string; receivedTonnes: string; status: DischargeStatus;
 };
+
+/* ------------------------------------------------------------------ bulk bookings */
+
+export type BulkStatus = "IN_PROGRESS" | "ON_HOLD" | "COMPLETED" | "CANCELLED";
+
+export const BULK_STATUS: Record<BulkStatus, [string, Tone]> = {
+  IN_PROGRESS: ["In progress", "accent"], ON_HOLD: ["On hold", "warn"], COMPLETED: ["Completed", "good"], CANCELLED: ["Cancelled", "neutral"],
+};
+
+/**
+ * Several trucks booked at once for one bulk job: a vessel's discharge (raw material) or a large order (cement).
+ * {@code tonnes}: the collective weight its own trucks brought over the weighbridge; {@code dischargeTonnes}: everything
+ * received for its discharge, every truck's; {@code expectedTonnes}: the discharge's or the order's.
+ */
+export type BulkBooking = {
+  id: string; bulkNo: string; purpose: Purpose; dischargeId: string | null; dischargeNo: string | null; dischargeStatus: DischargeStatus | null;
+  vesselName: string | null; voyageNo: string | null; billOfLading: string | null; portBerth: string | null; vesselArrivedOn: string | null;
+  source: string | null; orderId: string | null; orderNo: string | null; customerName: string | null; supplierId: string | null;
+  supplierName: string | null; itemCode: string | null; itemName: string | null; trucks: number; loadsPerTruck: number; departAt: string;
+  returnBy: string; note: string | null; createdName: string; createdAt: string; bookings: number; active: number; completed: number;
+  cancelled: number; loadsPlanned: number; loadsDone: number; tonnes: string; weighings: number; lastWeighedAt: string | null;
+  expectedTonnes: string | null; dischargeTonnes: string | null; status: BulkStatus;
+};
+
+export type Weighing = {
+  id: string; ticketNo: string; operation: "RECEIPT" | "DISPATCH"; weighedAt: string; vehicleReg: string; driverName: string | null;
+  material: string | null; tonnes: string; apptNo: string | null;
+};
+
+export type BulkDetail = { bulk: BulkBooking; bookings: Appointment[]; weighings: Weighing[] };
+
+export const BULK_KIND: Record<Purpose, string> = { RAW_MATERIAL_PICKUP: "Raw material", FINISHED_PRODUCT_DELIVERY: "Finished product", OTHER: "Other" };
+
+/** What a bulk booking's trucks are on: the vessel (or wherever its discharge comes from), or the order and its customer. */
+export function bulkJob(b: BulkBooking): string {
+  return b.purpose === "RAW_MATERIAL_PICKUP" ? b.vesselName ?? b.source ?? b.dischargeNo ?? "" : `${b.orderNo ?? ""} · ${b.customerName ?? ""}`;
+}
 
 /* ------------------------------------------------------------------ formats */
 
@@ -273,6 +316,58 @@ export function lengthKm(path: LatLng[]): number {
   let m = 0;
   for (let i = 1; i < path.length; i++) m += metres(path[i - 1], path[i]);
   return m / 1000;
+}
+
+/** The points that keep Google Maps on a trip's route, chosen by the API where the route leaves the fastest road. */
+export type GoogleWay = { tripRouteId: string; back: boolean; points: LatLng[]; fitted: boolean };
+
+/**
+ * A trip's route opened in Google Maps: a plain link, with no key and no charge. A link can't carry a whole route, only a
+ * few points to pass on the way (three when it opens in a phone's browser), and Google takes its own fastest road between
+ * them. So {@code points} are the ones the API chose where the route leaves the fastest road (see {@link GoogleWay});
+ * until they come, points spread evenly along the route stand in.
+ * - {@code navigate}: from wherever the phone is, straight into turn-by-turn navigation (the driver). Otherwise directions
+ *   from {@code from}, or from the start of the route (the office).
+ * - {@code from}: where the truck is now; only the points still ahead of it count.
+ * - {@code back}: the way back to the plant, the route the other way round.
+ */
+export function googleMapsUrl(path: LatLng[], opts: {
+  navigate?: boolean; from?: LatLng | null; back?: boolean; points?: LatLng[] | null; stops?: number;
+} = {}): string | null {
+  if (path.length < 2) return null;
+  const line = opts.back ? [...path].reverse() : path;
+  const nearest = (p: LatLng) => {
+    let at = 0;
+    let best = Infinity;
+    line.forEach((q, i) => { const d = metres(p, q); if (d < best) { best = d; at = i; } });
+    return at;
+  };
+  const start = opts.from ? Math.min(nearest(opts.from), line.length - 2) : 0;
+  let via: LatLng[] = [];
+  if (opts.points) {
+    via = opts.points.filter((p) => nearest(p) > start && (!opts.from || metres(opts.from, p) > 300)).slice(0, 9);
+  } else {
+    // Spread along what is left of the way; only worth it on a longer way.
+    const rest = line.slice(start);
+    const along = [0];
+    for (let i = 1; i < rest.length; i++) along.push(along[i - 1] + metres(rest[i - 1], rest[i]));
+    const total = along[along.length - 1];
+    const stops = Math.max(0, Math.min(9, opts.stops ?? 3));
+    if (total > 3000) {
+      for (let k = 1; k <= stops; k++) {
+        const i = along.findIndex((m) => m >= (total * k) / (stops + 1));
+        if (i > 0 && i < rest.length - 1) via.push(rest[i]);
+      }
+    }
+  }
+  const at = (p: LatLng) => `${p[0].toFixed(6)},${p[1].toFixed(6)}`;
+  const q = new URLSearchParams({ api: "1" });
+  if (!opts.navigate) q.set("origin", at(opts.from ?? line[0]));
+  q.set("destination", at(line[line.length - 1]));
+  if (via.length) q.set("waypoints", via.map(at).join("|"));
+  q.set("travelmode", "driving");
+  if (opts.navigate) q.set("dir_action", "navigate");
+  return `https://www.google.com/maps/dir/?${q.toString()}`;
 }
 
 /**

@@ -10,7 +10,7 @@ import org.flywaydb.core.api.migration.Context;
  * brought it. When the discharge is finished, what arrived is compared with what was expected; a difference
  * beyond the tolerance needs a second person's sign-off. Nothing here is ever deleted.
  */
-public class V62__Supply_bulk_discharges extends BaseJavaMigration {
+public class V69__Supply_bulk_discharges extends BaseJavaMigration {
 
     private static final String[] SQL = {
             "CREATE SCHEMA IF NOT EXISTS supply",

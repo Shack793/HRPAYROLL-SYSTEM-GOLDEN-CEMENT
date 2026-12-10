@@ -97,21 +97,49 @@ export function Section({ title, actions, children, className }: { title: React.
   );
 }
 
-/** A plain table for detail sheets (lines, taxes, allocations); the DataTable is for lists. Pages at 10 rows. */
+type SortValue = string | number | null | undefined;
+
+/** Ascending order for a column's sort values: numbers by size, text by its words and numbers, blanks last. */
+function compareSort(a: SortValue, b: SortValue): number {
+  const blankA = a === null || a === undefined || a === "";
+  const blankB = b === null || b === undefined || b === "";
+  if (blankA || blankB) return blankA === blankB ? 0 : blankA ? 1 : -1;
+  if (typeof a === "number" && typeof b === "number") return a - b;
+  return String(a).localeCompare(String(b), "en", { numeric: true, sensitivity: "base" });
+}
+
+/**
+ * A plain table for detail sheets (lines, taxes, allocations); the DataTable is for lists. Pages at 10 rows. A column with
+ * {@code sort} (the value to order the rows by) has a header to click: ascending, then descending, then as given.
+ */
 export function MiniTable<T>({ rows, cols, empty = "Nothing yet.", foot, pageSize = 10 }: {
   rows: T[] | undefined;
-  cols: { h: React.ReactNode; c: (r: T) => React.ReactNode; right?: boolean; className?: string }[];
+  cols: { h: React.ReactNode; c: (r: T) => React.ReactNode; right?: boolean; className?: string; sort?: (r: T) => SortValue }[];
   empty?: string;
   foot?: React.ReactNode[];
   pageSize?: number;
 }) {
-  const paged = usePaged(rows, pageSize);
+  const [order, setOrder] = React.useState<{ col: number; desc: boolean } | null>(null);
+  const key = order ? cols[order.col]?.sort : undefined;
+  const sorted = rows && order && key ? [...rows].sort((a, b) => compareSort(key(a), key(b)) * (order.desc ? -1 : 1)) : rows;
+  const paged = usePaged(sorted, pageSize);
+  const toggle = (i: number) => setOrder((o) => (o?.col !== i ? { col: i, desc: false } : !o.desc ? { col: i, desc: true } : null));
   return (
     <div className="overflow-x-auto rounded-xl border border-border bg-surface">
       <table className="w-full text-[13px]">
         <thead>
           <tr className="border-b border-border bg-surface-2 text-left text-[11.5px] font-semibold uppercase tracking-[0.06em] text-faint">
-            {cols.map((c, i) => <th key={i} className={cn("whitespace-nowrap px-3 py-2", c.right && "text-right")}>{c.h}</th>)}
+            {cols.map((c, i) => (
+              <th key={i} className={cn("whitespace-nowrap px-3 py-2", c.right && "text-right")}
+                aria-sort={c.sort ? (order?.col === i ? (order.desc ? "descending" : "ascending") : "none") : undefined}>
+                {c.sort ? (
+                  <button type="button" onClick={() => toggle(i)} className={cn("inline-flex items-center gap-1 uppercase tracking-[0.06em] hover:text-fg",
+                    order?.col === i && "text-fg")}>
+                    {c.h}<span aria-hidden className="text-[10px]">{order?.col === i ? (order.desc ? "▼" : "▲") : "↕"}</span>
+                  </button>
+                ) : c.h}
+              </th>
+            ))}
           </tr>
         </thead>
         <tbody>

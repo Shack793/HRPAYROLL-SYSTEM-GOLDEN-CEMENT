@@ -3,7 +3,6 @@
 import { Badge, Card, dateTime, EmptyState, PageHeader, time } from "@pms/ui";
 import { ChevronRight, Fuel as FuelIcon, MapPinned, Truck } from "lucide-react";
 import Link from "next/link";
-import * as React from "react";
 import { OpsBadge } from "@/components/operations/bits";
 import { useApi } from "@/lib/api";
 import { DRIVER, type DriverHome, ROUTE_STATUS } from "@/lib/fleet";

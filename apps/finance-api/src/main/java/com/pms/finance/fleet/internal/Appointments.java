@@ -70,7 +70,7 @@ public class Appointments implements FleetApi {
                    a.discharge_id, a.discharge_no, a.finished_note, a.delivered_at, a.received_by, a.receiver_phone, a.delivery_note,
                    a.delivered_lat, a.delivered_lng,
                    EXISTS (SELECT 1 FROM fleet.delivery_photos ph WHERE ph.appointment_id = a.id) AS delivery_photo,
-                   tr.id AS route_id, tr.status AS route_status, tr.name AS route_name, tt.last_seen_at AS tracked_at
+                   tr.id AS route_id, tr.status AS route_status, tr.name AS route_name, tt.last_seen_at AS tracked_at, a.bulk_id, a.bulk_no
             FROM fleet.appointments a
             JOIN fleet.vehicles v ON v.id = a.vehicle_id
             JOIN fleet.drivers d ON d.id = a.driver_id
@@ -621,6 +621,17 @@ public class Appointments implements FleetApi {
                     + ": add more time for another load, or finish the booking.");
         }
         readyToLeave(a, now.toLocalDate());
+        if (a.dischargeId() != null) {
+            // A discharge on hold sends no truck out; one completed or cancelled takes no more loads.
+            BulkDischarges lookup = discharges.getIfAvailable();
+            String state = lookup == null ? null : lookup.status(a.dischargeId()).orElse(null);
+            if ("ON_HOLD".equals(state)) {
+                throw new BusinessRuleException("DISCHARGE_ON_HOLD", a.dischargeNo() + " is on hold: no truck goes out for it until discharging resumes.");
+            }
+            if (state != null && !"OPEN".equals(state)) {
+                throw new BusinessRuleException("DISCHARGE_CLOSED", a.dischargeNo() + " takes no more loads.");
+            }
+        }
         if (!(a.relief() && a.tripsDone() == 0) && settings.flag(SettingKey.FLEET_ROUTE_APPROVAL) && !routeApproved(id)) {
             throw new BusinessRuleException("ROUTE_NOT_APPROVED", "PROPOSED".equals(a.routeStatus())
                     ? a.apptNo() + "'s route (" + a.routeName() + ") is waiting for approval: a supervisor or the appointments office approves it first."
@@ -1248,7 +1259,7 @@ public class Appointments implements FleetApi {
     }
 
     /** A photo sent as a data address (data:image/jpeg;base64,...), up to 1.5 MB. */
-    private static Photo photo(String dataUrl) {
+    static Photo photo(String dataUrl) {
         if (dataUrl == null || dataUrl.isBlank()) {
             return null;
         }
@@ -1278,7 +1289,7 @@ public class Appointments implements FleetApi {
         return new Photo(null, type, bytes);
     }
 
-    private static String photoExtension(String type) {
+    static String photoExtension(String type) {
         return switch (type) {
             case "image/png" -> ".png";
             case "image/webp" -> ".webp";
@@ -1348,7 +1359,8 @@ public class Appointments implements FleetApi {
                                   String relievedBy, int tripsPlanned, int tripsDone, UUID placeId, String placeName, Double placeLat,
                                   Double placeLng, UUID dischargeId, String dischargeNo, String finishedNote, OffsetDateTime deliveredAt,
                                   String receivedBy, String receiverPhone, String deliveryNote, Double deliveredLat, Double deliveredLng,
-                                  boolean deliveryPhoto, UUID routeId, String routeStatus, String routeName, OffsetDateTime trackedAt) {
+                                  boolean deliveryPhoto, UUID routeId, String routeStatus, String routeName, OffsetDateTime trackedAt,
+                                  UUID bulkId, String bulkNo) {
 
         /** A relief trip: it took over a trip whose truck broke down. */
         public boolean relief() {

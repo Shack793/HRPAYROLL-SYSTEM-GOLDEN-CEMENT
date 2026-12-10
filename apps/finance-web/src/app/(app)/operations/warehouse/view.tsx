@@ -1,22 +1,26 @@
 "use client";
 
 import {
-  Badge, Button, Card, CardHeader, type ColumnDef, DataTable, date, dateTime, Dialog, EmptyState, Field, Input, NativeSelect, PageHeader, relative,
+  Badge, Button, Card, CardHeader, type ColumnDef, DataTable, dateTime, Dialog, EmptyState, Field, Input, NativeSelect, PageHeader, relative,
   Segmented, Skeleton, Textarea, toNumber,
 } from "@pms/ui";
 import { ClipboardList, PackagePlus, Pencil, Plus, SlidersHorizontal, Truck, Warehouse as WarehouseIcon } from "lucide-react";
+import Link from "next/link";
 import { parseAsInteger, parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
+import { WeightBar } from "@/components/fleet/bulk-booking";
+import { WarehouseLoading } from "@/components/operations/warehouse-loading";
 import { ConfirmDialog, DecideDialog, OpsBadge, Tile } from "@/components/operations/bits";
 import { OutcomeBadge, TicketSheet } from "@/components/operations/ticket-sheet";
 import { today } from "@/components/toolbar";
 import { AdjustmentCard, CountSheet } from "@/components/operations/stock";
-import { DateRange, Toolbar } from "@/components/toolbar";
+import { DateRange, MiniTable, Toolbar } from "@/components/toolbar";
 import { api, newKey, type Paged, useAction, useApi } from "@/lib/api";
+import { BULK_KIND, BULK_STATUS, type BulkBooking, bulkJob } from "@/lib/fleet";
 import { useCan } from "@/lib/me";
 import {
   type Adjustment, type Count, decimalInput, type InventorySummary, type Item, ITEM_KIND, type ItemKind, kg, LOCATION, type Location, MOVEMENT_KIND,
-  type Movement, OPS, qty, REASON, signedQty, type Ticket, UNIT, type WeighbridgeSummary,
+  type Movement, OPS, qty, REASON, signedQty, type Ticket, tonnesOf, UNIT, type WeighbridgeSummary,
 } from "@/lib/operations";
 
 const STORE_TABS = [
@@ -42,10 +46,13 @@ export default function Warehouse() {
   const fg = can("FINISHED_GOODS_MANAGE") || all;
   const tabs = [
     ...(raw ? [{ value: "receiving", label: "Receiving" }] : []),
+    // Loading: cement onto trucks against their slips (finished goods), raw material loaded for the store (raw materials).
+    { value: "loading", label: "Loading" },
     ...STORE_TABS,
     ...(all ? [{ value: "materials", label: "Materials" }] : []),
   ];
-  const first = raw && !all ? "receiving" : "stock";
+  // Each officer starts on their own daily work: the raw materials officer at receiving, the finished goods officer at loading.
+  const first = raw && !all ? "receiving" : fg && !all ? "loading" : "stock";
   const [tabParam, setTab] = useQueryState("tab", parseAsString.withDefault(first));
   const tab = tabs.some((t) => t.value === tabParam) ? tabParam : first;
   const [dialog, setDialog] = React.useState<null | "packaging" | "adjustment" | "count">(null);
@@ -55,9 +62,6 @@ export default function Warehouse() {
   const s = summary.data;
   const waiting = (s?.pendingAdjustments ?? 0) + (s?.pendingCounts ?? 0);
   const fgItems = (s?.items ?? []).filter((i) => i.kind === "FINISHED_GOOD");
-  const description = raw && !fg ? "Material trucks over the weighbridge, raw materials and sacks in stock, and every movement behind them."
-    : fg && !raw ? "Cement made and waiting to go, and every movement behind it."
-    : "Stock by location. Every change is a movement in the ledger; nothing is edited in place.";
   return (
     <>
       <PageHeader eyebrow="Plant operations" title="Warehouse"
@@ -77,13 +81,50 @@ export default function Warehouse() {
         </>}
         <Tile label="Waiting for the supervisor" value={s ? waiting : "—"} tone={waiting ? "warn" : undefined} />
       </div>
+      <BulkInProgress raw={raw} fg={fg} />
       <Segmented className="mb-4" value={tab} onChange={(v) => setTab(v === first ? null : v)} options={tabs} />
-      {tab === "receiving" ? <Receiving /> : tab === "stock" ? <Stock summary={s} raw={raw} fg={fg} /> : tab === "movements" ? <Movements items={s?.items ?? []} fallback={raw && !fg ? "RAW_MATERIALS" : fg && !raw ? "FINISHED_GOODS" : ""} />
+      {tab === "receiving" ? <Receiving /> : tab === "loading" ? <WarehouseLoading raw={raw} fg={fg} /> : tab === "stock" ? <Stock summary={s} raw={raw} fg={fg} /> : tab === "movements" ? <Movements items={s?.items ?? []} fallback={raw && !fg ? "RAW_MATERIALS" : fg && !raw ? "FINISHED_GOODS" : ""} />
         : tab === "adjustments" ? <Adjustments /> : tab === "counts" ? <Counts /> : <Materials />}
       <PackagingDialog open={dialog === "packaging"} onClose={() => setDialog(null)} items={s?.items ?? []} />
       <AdjustmentDialog open={dialog === "adjustment"} onClose={() => setDialog(null)} items={s?.items ?? []} />
       <CountDialog open={dialog === "count"} onClose={() => setDialog(null)} items={s?.items ?? []} />
     </>
+  );
+}
+
+/* ------------------------------------------------------------------ bulk in progress */
+
+/**
+ * Bulk bookings under way for this store: a vessel's discharge trucked in (raw materials) or a large order trucked out
+ * (finished cement), with the collective weight their trucks have brought over the weighbridge so far.
+ */
+function BulkInProgress({ raw, fg }: { raw: boolean; fg: boolean }) {
+  const list = useApi<BulkBooking[]>(`${OPS}/bulk-bookings`, { state: "ACTIVE" }, { refetchInterval: 60_000 });
+  const rows = (list.data ?? []).filter((b) => (b.purpose === "RAW_MATERIAL_PICKUP" ? raw : fg));
+  if (!rows.length) return null;
+  const sum = (purpose: BulkBooking["purpose"]) => rows.filter((b) => b.purpose === purpose).reduce((s, b) => s + toNumber(b.tonnes), 0);
+  const inT = sum("RAW_MATERIAL_PICKUP");
+  const outT = sum("FINISHED_PRODUCT_DELIVERY");
+  return (
+    <Card className="mb-5 p-4">
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+        <p className="text-[13px] font-semibold uppercase tracking-[0.08em] text-muted">Bulk in progress</p>
+        <p className="text-[12.5px] text-muted tabular">
+          {[raw && inT ? `${tonnesOf(inT)} in` : null, fg && outT ? `${tonnesOf(outT)} out` : null].filter(Boolean).join(" · ") || "Nothing weighed yet"} by their trucks so far ·{" "}
+          <Link href="/operations/bulk" className="text-accent hover:underline">every bulk booking</Link></p>
+      </div>
+      <MiniTable rows={rows} pageSize={5} cols={[
+        { h: "Bulk booking", sort: (b) => b.bulkNo, c: (b) => <div><Link href={`/operations/bulk/${b.id}`} className="font-mono text-[12.5px] text-accent hover:underline">{b.bulkNo}</Link>
+          <p className="text-[11.5px] text-faint">{BULK_KIND[b.purpose]}</p></div> },
+        { h: "Vessel or order", sort: (b) => bulkJob(b), c: (b) => <span>{bulkJob(b)}<span className="block text-[11.5px] text-faint">{b.supplierName ?? b.dischargeNo ?? ""}</span></span> },
+        { h: "Product", sort: (b) => b.itemName, c: (b) => b.itemName ?? "—" },
+        { h: "Trucks", right: true, sort: (b) => b.active, c: (b) => `${b.active} on it` },
+        { h: "Loads", right: true, sort: (b) => b.loadsDone, c: (b) => `${b.loadsDone} of ${b.loadsPlanned}` },
+        { h: "Collective weight", right: true, sort: (b) => toNumber(b.tonnes), c: (b) => <div className="min-w-32"><p className="font-semibold text-ink">{tonnesOf(b.tonnes)}</p>
+          {b.expectedTonnes ? <><WeightBar tonnes={b.tonnes} expected={b.expectedTonnes} className="mt-1" /><p className="text-[11.5px] text-faint">of {tonnesOf(b.expectedTonnes)}</p></> : null}</div> },
+        { h: "Status", sort: (b) => b.status, c: (b) => <Badge tone={BULK_STATUS[b.status][1]}>{BULK_STATUS[b.status][0]}</Badge> },
+      ]} />
+    </Card>
   );
 }
 

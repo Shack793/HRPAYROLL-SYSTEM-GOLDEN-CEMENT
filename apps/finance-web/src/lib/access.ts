@@ -58,6 +58,8 @@ export const PAGE_ACCESS: Record<string, readonly string[]> = {
   "/operations": ["OPERATIONS_OVERSIGHT"],
   "/operations/approvals": ["OPERATIONS_APPROVE"],
   "/operations/appointments": ["APPOINTMENTS_MANAGE", "OPERATIONS_OVERSIGHT", "GATE_RECORD", "WEIGHBRIDGE_RECORD"],
+  // Several trucks booked at once for a vessel's discharge or a large order, and their collective weight.
+  "/operations/bulk": ["APPOINTMENTS_MANAGE", "OPERATIONS_OVERSIGHT", "OPERATIONS_APPROVE", "FLEET_TRACK", "SUPPLY_MANAGE", "RAW_MATERIALS_MANAGE", "FINISHED_GOODS_MANAGE"],
   "/operations/gate": ["GATE_RECORD", "OPERATIONS_OVERSIGHT"],
   "/operations/dashboard": ["WEIGHBRIDGE_RECORD", "OPERATIONS_OVERSIGHT"],
   "/operations/weighbridge": ["WEIGHBRIDGE_RECORD", "OPERATIONS_OVERSIGHT"],
@@ -75,7 +77,7 @@ export const PAGE_ACCESS: Record<string, readonly string[]> = {
   "/operations/routes": ["FLEET_MANAGE", "APPOINTMENTS_MANAGE", "FLEET_TRACK", "OPERATIONS_OVERSIGHT"],
   "/operations/fuel": ["FUEL_REQUEST", "FUEL_ISSUE", "FLEET_APPROVE", "OPERATIONS_OVERSIGHT"],
   // Supply: bulk discharges of raw material against the tonnes expected.
-  "/operations/supply": ["SUPPLY_MANAGE", "OPERATIONS_OVERSIGHT", "OPERATIONS_APPROVE"],
+  "/operations/supply": ["SUPPLY_MANAGE", "OPERATIONS_OVERSIGHT", "OPERATIONS_APPROVE", "APPOINTMENTS_MANAGE"],
   // A company driver's own trips, from their phone.
   "/driver": ["DRIVER_APP"],
   // Everyone's own account page; distributors have theirs at /portal/profile.

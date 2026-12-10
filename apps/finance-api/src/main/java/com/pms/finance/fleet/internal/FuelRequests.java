@@ -17,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -43,7 +44,8 @@ public class FuelRequests {
                    f.appointment_id, a.appt_no, f.fuel_type, f.litres, f.odometer_km, f.reason, f.station, f.status, f.requested_by,
                    f.requested_name, f.requested_at, f.approved_litres, f.decided_name, f.decided_at, f.decision_note, f.issued_litres,
                    f.price_per_litre, f.amount, f.receipt_no, f.issued_odometer_km, f.issued_name, f.issued_at, f.issue_note,
-                   f.cancelled_at, f.cancel_reason, f.version
+                   f.cancelled_at, f.cancel_reason, f.version,
+                   EXISTS (SELECT 1 FROM fleet.fuel_photos ph WHERE ph.request_id = f.id) AS odometer_photo
             FROM fleet.fuel_requests f
             JOIN fleet.vehicles v ON v.id = f.vehicle_id
             LEFT JOIN fleet.drivers d ON d.id = f.driver_id
@@ -164,10 +166,15 @@ public class FuelRequests {
 
     /**
      * Fuel asked for a truck. {@code driverId} is the driver asking from their phone (or, from the office, the driver of the
-     * trip named); the truck's last odometer reading is the floor.
+     * trip named); the truck's last odometer reading is the floor. A driver sends a photo of the odometer with it, so the
+     * reading can be checked; from the office the photo is optional.
      */
     public FuelView request(RequestInput in, UUID driverId) {
         RequestInput r = in == null ? new RequestInput(null, null, null, null, null, null) : in;
+        Appointments.Photo photo = Appointments.photo(r.odometerPhoto());
+        if (photo == null && driverId != null) {
+            throw new BusinessRuleException("PHOTO_REQUIRED", "Take a photo of the odometer, showing the reading, and send it with the request.");
+        }
         if (r.vehicleId() == null) {
             throw new BusinessRuleException("TRUCK_REQUIRED", "Choose the truck.");
         }
@@ -226,6 +233,10 @@ public class FuelRequests {
                 .param("a", trip).param("fuel", v.get("fuel_type")).param("litres", litres).param("km", km).param("reason", reason)
                 .param("station", station).param("by", u.id()).param("byName", u.label()).update();
         odometer(r.vehicleId(), km);
+        if (photo != null) {
+            jdbc.sql("INSERT INTO fleet.fuel_photos (request_id, content_type, bytes) VALUES (:r, :t, :b)").param("r", id)
+                    .param("t", photo.contentType()).param("b", photo.bytes()).update();
+        }
         FuelView created = get(id);
         if (trip != null) {
             log.add(trip, "FUEL", clock.now(), null, null, created.requestNo() + ": " + plain(litres) + " litres asked for");
@@ -381,7 +392,8 @@ public class FuelRequests {
                            String station, String status, String requestedBy, String requestedName, OffsetDateTime requestedAt,
                            BigDecimal approvedLitres, String decidedName, OffsetDateTime decidedAt, String decisionNote, BigDecimal issuedLitres,
                            BigDecimal pricePerLitre, BigDecimal amount, String receiptNo, Integer issuedOdometerKm, String issuedName,
-                           OffsetDateTime issuedAt, String issueNote, OffsetDateTime cancelledAt, String cancelReason, int version) {
+                           OffsetDateTime issuedAt, String issueNote, OffsetDateTime cancelledAt, String cancelReason, int version,
+                           boolean odometerPhoto) {
     }
 
     /** {@code low}: well under this truck's usual kilometres per litre. */
@@ -401,7 +413,22 @@ public class FuelRequests {
         }
     }
 
-    public record RequestInput(UUID vehicleId, UUID appointmentId, BigDecimal litres, Integer odometerKm, String reason, String station) {
+    /** {@code odometerPhoto}: a photo of the odometer as a data address (data:image/jpeg;base64,...); a driver must send one. */
+    public record RequestInput(UUID vehicleId, UUID appointmentId, BigDecimal litres, Integer odometerKm, String reason, String station,
+                               String odometerPhoto) {
+
+        public RequestInput(UUID vehicleId, UUID appointmentId, BigDecimal litres, Integer odometerKm, String reason, String station) {
+            this(vehicleId, appointmentId, litres, odometerKm, reason, station, null);
+        }
+    }
+
+    /** The photo of the odometer sent with the request, if there is one. */
+    @Transactional(readOnly = true)
+    public Optional<Appointments.Photo> odometerPhoto(UUID id) {
+        return jdbc.sql("SELECT f.request_no, ph.content_type, ph.bytes FROM fleet.fuel_photos ph JOIN fleet.fuel_requests f ON f.id = ph.request_id "
+                        + "WHERE ph.request_id = :r").param("r", id)
+                .query((rs, n) -> new Appointments.Photo(rs.getString("request_no") + "-odometer" + Appointments.photoExtension(rs.getString("content_type")),
+                        rs.getString("content_type"), rs.getBytes("bytes"))).optional();
     }
 
     public record DecideInput(BigDecimal approvedLitres, String note) {

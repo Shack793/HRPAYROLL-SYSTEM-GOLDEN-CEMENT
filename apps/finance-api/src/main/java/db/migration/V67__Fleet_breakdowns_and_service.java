@@ -8,7 +8,7 @@ import org.flywaydb.core.api.migration.Context;
  * Company trucks that break down: the breakdown is logged, the truck stops taking bookings, its bookings move to
  * other trucks and a trip it was on is taken over by a relief truck. Every service and repair is kept per truck.
  */
-public class V60__Fleet_breakdowns_and_service extends BaseJavaMigration {
+public class V67__Fleet_breakdowns_and_service extends BaseJavaMigration {
 
     private static final String[] SQL = {
             """

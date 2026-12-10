@@ -70,15 +70,19 @@ describe("role-scoped workspace access", () => {
     // Finance staff with reports open nothing in the plant.
     expect(PLANT.filter((p) => canAccessPage(viewer(["FINANCE_VIEW", "REPORTS_VIEW"]), p))).toEqual([]);
   });
-  it("opens the fleet on the road, supply and the driver's own trips only to their roles", () => {
-    const FLEET = ["/operations/tracking", "/operations/fleet-approvals", "/operations/routes", "/operations/fuel", "/operations/supply", "/operations/supply/abc", "/driver", "/driver/trips/abc", "/driver/fuel"];
+  it("opens the fleet on the road, supply, bulk bookings and the driver's own trips only to their roles", () => {
+    const FLEET = ["/operations/tracking", "/operations/fleet-approvals", "/operations/routes", "/operations/fuel", "/operations/supply", "/operations/supply/abc", "/operations/bulk", "/operations/bulk/abc", "/driver",
+      "/driver/trips/abc", "/driver/fuel"];
     const roles: [string, string[], string, string[]][] = [
+      // The appointments officer runs a vessel's trucks: they hold, resume and complete its discharge.
       ["appointment_officer", ["FLEET_MANAGE", "APPOINTMENTS_MANAGE", "FLEET_APPROVE", "FLEET_TRACK", "FUEL_REQUEST", "FUEL_ISSUE"], "/operations/appointments",
-        ["/operations/tracking", "/operations/fleet-approvals", "/operations/routes", "/operations/fuel"]],
+        ["/operations/tracking", "/operations/fleet-approvals", "/operations/routes", "/operations/fuel", "/operations/supply", "/operations/supply/abc", "/operations/bulk", "/operations/bulk/abc"]],
       ["operations_supervisor", ["OPERATIONS_OVERSIGHT", "OPERATIONS_APPROVE", "FLEET_APPROVE", "FLEET_TRACK"], "/operations/approvals",
-        ["/operations/tracking", "/operations/fleet-approvals", "/operations/routes", "/operations/fuel", "/operations/supply", "/operations/supply/abc"]],
-      ["operations_viewer", ["OPERATIONS_OVERSIGHT", "FLEET_TRACK"], "/operations", ["/operations/tracking", "/operations/routes", "/operations/fuel", "/operations/supply", "/operations/supply/abc"]],
-      ["raw_material_officer", ["RAW_MATERIALS_MANAGE", "SUPPLY_MANAGE"], "/operations/warehouse", ["/operations/supply", "/operations/supply/abc"]],
+        ["/operations/tracking", "/operations/fleet-approvals", "/operations/routes", "/operations/fuel", "/operations/supply", "/operations/supply/abc", "/operations/bulk", "/operations/bulk/abc"]],
+      ["operations_viewer", ["OPERATIONS_OVERSIGHT", "FLEET_TRACK"], "/operations", ["/operations/tracking", "/operations/routes", "/operations/fuel", "/operations/supply", "/operations/supply/abc",
+        "/operations/bulk", "/operations/bulk/abc"]],
+      ["raw_material_officer", ["RAW_MATERIALS_MANAGE", "SUPPLY_MANAGE"], "/operations/warehouse", ["/operations/supply", "/operations/supply/abc", "/operations/bulk", "/operations/bulk/abc"]],
+      ["finished_goods_officer", ["FINISHED_GOODS_MANAGE"], "/operations/production", ["/operations/bulk", "/operations/bulk/abc"]],
       ["driver", ["DRIVER_APP"], "/driver", ["/driver", "/driver/trips/abc", "/driver/fuel"]],
     ];
     for (const [role, permissions, home, pages] of roles) {

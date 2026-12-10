@@ -1,5 +1,12 @@
 package com.pms.finance;
 
+import com.pms.finance.fleet.internal.BulkBookings.TruckInput;
+import com.pms.finance.fleet.internal.BulkBookings.BulkView;
+import com.pms.finance.fleet.internal.BulkBookings.BulkInput;
+import com.pms.finance.fleet.internal.BulkBookings;
+import com.pms.finance.inventory.internal.WarehouseLoading;
+import com.pms.finance.weighbridge.internal.Gate;
+import com.pms.finance.fleet.BulkDischarges;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -54,6 +61,9 @@ class SupplyDischargeIntegrationTest {
     @Autowired JdbcClient jdbc;
     @Autowired Discharges discharges;
     @Autowired Appointments appointments;
+    @Autowired BulkBookings bulk;
+    @Autowired WarehouseLoading warehouse;
+    @Autowired Gate gate;
     @Autowired Tickets tickets;
     @MockitoBean StaffApi staff;
 
@@ -103,7 +113,12 @@ class SupplyDischargeIntegrationTest {
         OffsetDateTime leave = OffsetDateTime.now().plusMinutes(5);
         // Booked for the discharge: its supplier and material come with it.
         AppointmentView booking = as(APPOINTMENTS, () -> appointments.book(new BookingInput("RAW_MATERIAL_PICKUP", truck, driver, leave, leave.plusHours(8),
-                null, null, new BigDecimal("30"), "Shai Hills", null, null, null, null, 2, null, d.id())));
+                null, null, new BigDecimal("30"), "Shai Hills", null, null, null, null, 3, null, d.id())));
+        // A second truck booked for it, which never leaves.
+        UUID spare = truck(reg("SD"));
+        UUID spareDriver = driver();
+        AppointmentView idle = as(APPOINTMENTS, () -> appointments.book(new BookingInput("RAW_MATERIAL_PICKUP", spare, spareDriver, leave,
+                leave.plusHours(8), null, null, new BigDecimal("30"), "Shai Hills", null, null, null, null, 1, null, d.id())));
         assertThat(booking.dischargeNo()).isEqualTo(d.dischargeNo());
         assertThat(booking.supplierId()).isEqualTo(m.supplierId());
         assertThat(appointments.openDischarges()).anyMatch(x -> x.id().equals(d.id()));
@@ -116,16 +131,34 @@ class SupplyDischargeIntegrationTest {
                 .satisfies(l -> assertThat(((Discharges.LoadView) l).how()).isEqualTo("BOOKING"));
         assertThat(appointments.get(booking.id()).status()).isEqualTo("BETWEEN_TRIPS");
 
-        // Not while a truck is still booked for it: its next load would be left out.
-        assertRule(() -> as(RAW, () -> discharges.finish(d.id(), "Short shipment")), "TRUCKS_BOOKED");
-        as(APPOINTMENTS, () -> appointments.finish(booking.id(), "The quarry stopped loading"));
+        // On hold: still taking loads, but no truck goes out for it until it resumes.
+        assertRule(() -> as(RAW, () -> discharges.hold(d.id(), " ")), "REQUIRED");
+        DischargeView held = as(APPOINTMENTS, () -> discharges.hold(d.id(), "The vessel waits for a berth"));
+        assertThat(held.status()).isEqualTo("ON_HOLD");
+        assertThat(held.holdReason()).isEqualTo("The vessel waits for a berth");
+        assertThat(appointments.openDischarges()).anyMatch(x -> x.id().equals(d.id()));
+        assertRule(() -> as(GATE, () -> appointments.depart(booking.id())), "DISCHARGE_ON_HOLD");
+        assertRule(() -> as(RAW, () -> discharges.hold(d.id(), "Again")), "NOT_IN_PROGRESS");
+        assertThat(as(RAW, () -> discharges.resume(d.id())).status()).isEqualTo("OPEN");
+        as(GATE, () -> appointments.depart(booking.id()));
 
-        // 29.9 t of 100 t: far beyond the tolerance, so it must be explained and signed off by someone else.
+        // A truck out on a load weighs in before the discharge is completed, so its load counts.
+        assertRule(() -> as(RAW, () -> discharges.finish(d.id(), "Short shipment")), "TRUCKS_ON_THE_ROAD");
+        companyLoad(reg, "44100", "14200");
+        waitFor(() -> discharges.get(d.id()).loads() == 2);
+        assertThat(appointments.get(booking.id()).status()).isEqualTo("BETWEEN_TRIPS");
+
+        // 59.8 t of 100 t: far beyond the tolerance, so it must be explained and signed off by someone else.
         assertRule(() -> as(RAW, () -> discharges.finish(d.id(), null)), "EXPLAIN_DIFFERENCE");
         DischargeView waiting = as(RAW, () -> discharges.finish(d.id(), "The quarry ran out of crushed stone"));
         assertThat(waiting.status()).isEqualTo("AWAITING_SIGN_OFF");
         assertThat(waiting.withinTolerance()).isFalse();
-        assertThat(waiting.variancePct()).isEqualByComparingTo("-70.10");
+        assertThat(waiting.variancePct()).isEqualByComparingTo("-40.20");
+        // Completed, its bookings are done: the truck between loads finishes with its two loads, the one never out is cancelled.
+        AppointmentView ended = appointments.get(booking.id());
+        assertThat(ended.status()).isEqualTo("COMPLETED");
+        assertThat(ended.tripsDone()).isEqualTo(2);
+        assertThat(appointments.get(idle.id()).status()).isEqualTo("CANCELLED");
         assertRule(() -> as(RAW, () -> discharges.signOff(d.id(), "Fine")), "NOT_APPROVER");
         assertRule(() -> as(SUPERVISOR, () -> discharges.signOff(d.id(), " ")), "REQUIRED");
         // Sent back once, finished again, then signed off.
@@ -180,9 +213,116 @@ class SupplyDischargeIntegrationTest {
         return Discharges.compare(new BigDecimal(received), new BigDecimal(expected), new BigDecimal(tolerance));
     }
 
+    @Test
+    void aBulkBookingOpensTheVesselsDischargeBooksEveryTruckAndAddsUpTheirWeight() {
+        Material m = material();
+        String firstReg = reg("BK");
+        UUID first = truck(firstReg);
+        UUID second = truck(reg("BK"));
+        UUID firstDriver = driver();
+        UUID secondDriver = driver();
+        OffsetDateTime leave = OffsetDateTime.now().plusMinutes(5);
+        String vessel = "MV Test Star " + token();
+        BulkDischarges.NewDischarge ship = new BulkDischarges.NewDischarge(m.itemCode(), m.supplierId(), vessel, "V-12", "BL-" + token(),
+                "Tema Port, berth 4", today, new BigDecimal("500"), null);
+
+        // Each truck needs its own driver.
+        assertRule(() -> as(APPOINTMENTS, () -> bulk.book(new BulkInput("RAW_MATERIAL_PICKUP", null, ship, null, leave, leave.plusHours(10), 3, null, null,
+                null, null, List.of(new TruckInput(first, firstDriver), new TruckInput(second, firstDriver))))), "SAME_DRIVER");
+        BulkView b = as(APPOINTMENTS, () -> bulk.book(new BulkInput("RAW_MATERIAL_PICKUP", null, ship, null, leave, leave.plusHours(10), 3, null, null,
+                null, "Shuttle for the vessel", List.of(new TruckInput(first, firstDriver), new TruckInput(second, secondDriver)))));
+        assertThat(b.bulkNo()).startsWith("BLK-");
+        assertThat(b.trucks()).isEqualTo(2);
+        assertThat(b.bookings()).isEqualTo(2);
+        assertThat(b.loadsPlanned()).isEqualTo(6);
+        assertThat(b.status()).isEqualTo("IN_PROGRESS");
+        assertThat(b.vesselName()).isEqualTo(vessel);
+        assertThat(b.expectedTonnes()).isEqualByComparingTo("500");
+        assertThat(b.supplierId()).isEqualTo(m.supplierId());
+
+        // The vessel's discharge is opened with its details, and every truck is booked for it, each with the truck's load.
+        DischargeView d = discharges.get(b.dischargeId());
+        assertThat(d.vesselName()).isEqualTo(vessel);
+        assertThat(d.portBerth()).isEqualTo("Tema Port, berth 4");
+        assertThat(d.source()).isEqualTo(vessel + ", Tema Port, berth 4");
+        List<AppointmentView> bookings = rows(bulk.detail(b.id()).get("bookings")).stream().map(AppointmentView.class::cast).toList();
+        assertThat(bookings).hasSize(2).allSatisfy(a -> {
+            assertThat(a.bulkNo()).isEqualTo(b.bulkNo());
+            assertThat(a.dischargeId()).isEqualTo(d.id());
+            assertThat(a.tripsPlanned()).isEqualTo(3);
+            assertThat(a.expectedTonnes()).isEqualByComparingTo("32");
+        });
+
+        // If one truck can't be booked, none is: the same trucks are taken at that time.
+        long before = jdbc.sql("SELECT count(*) FROM fleet.bulk_bookings").query(Long.class).single();
+        assertThatThrownBy(() -> as(APPOINTMENTS, () -> bulk.book(new BulkInput("RAW_MATERIAL_PICKUP", d.id(), null, null, leave, leave.plusHours(10), 1,
+                null, null, null, null, List.of(new TruckInput(first, firstDriver))))))
+                .isInstanceOf(BusinessRuleException.class).hasMessageStartingWith(firstReg + ": ");
+        assertThat(jdbc.sql("SELECT count(*) FROM fleet.bulk_bookings").query(Long.class).single()).isEqualTo(before);
+
+        // The first truck's load: the bulk booking's collective weight, and the discharge's.
+        AppointmentView trip = bookings.stream().filter(a -> a.vehicleId().equals(first)).findFirst().orElseThrow();
+        approvedRoute(trip.id());
+        as(GATE, () -> appointments.depart(trip.id()));
+        companyLoad(firstReg, "40000", "12000");
+        waitFor(() -> discharges.get(d.id()).loads() == 1);
+        BulkView loaded = bulk.get(b.id());
+        assertThat(loaded.tonnes()).isEqualByComparingTo("28");
+        assertThat(loaded.weighings()).isEqualTo(1);
+        assertThat(loaded.dischargeTonnes()).isEqualByComparingTo("28");
+        assertThat(loaded.loadsDone()).isEqualTo(1);
+        assertThat(bulk.list("ACTIVE")).anyMatch(x -> x.id().equals(b.id()));
+        assertThat(rows(bulk.detail(b.id()).get("weighings"))).singleElement()
+                .satisfies(w -> assertThat(((BulkBookings.Weighing) w).vehicleReg()).isEqualTo(firstReg));
+
+        // On hold with its discharge; completed once the discharge is: its bookings end with it.
+        as(RAW, () -> discharges.hold(d.id(), "Rain at the port"));
+        assertThat(bulk.get(b.id()).status()).isEqualTo("ON_HOLD");
+        as(RAW, () -> discharges.finish(d.id(), "The vessel sailed: the balance comes on its next call"));
+        BulkView done = bulk.get(b.id());
+        assertThat(done.status()).isEqualTo("COMPLETED");
+        assertThat(done.active()).isZero();
+        assertThat(bulk.list("DONE")).anyMatch(x -> x.id().equals(b.id()));
+    }
+
     private DischargeInput input(Material m, String tonnes, String source) {
         return new DischargeInput(m.itemCode(), m.supplierId(), source, "BL-" + token(), new BigDecimal(tonnes), null, today, today.plusDays(7),
                 null, null);
+    }
+
+    @Test
+    void aSupplierTruckInAtTheGateIsOnTheWarehouseLoadingDeskWithItsWaybillUntilItLeavesEmpty() {
+        Material m = material();
+        String reg = reg("SG");
+        Gate.PassView pass = as(GATE, () -> gate.admitOther(new Gate.OtherEntry("SUPPLIER_DELIVERY", reg, "Supply test quarry", "Kweku", null)));
+        WarehouseLoading.RawLoad atGate = supplierTruck(pass.passNo());
+        assertThat(atGate.kind()).isEqualTo("SUPPLIER_TRUCK");
+        assertThat(atGate.status()).isEqualTo("AT_THE_PLANT");
+        assertThat(atGate.driverName()).isEqualTo("Kweku");
+        assertThat(atGate.ticketNo()).isNull();
+        String no = scaleNo();
+        as(SOFTWARE, () -> tickets.ingest(new ScaleTicket(no, null, reg, "RECEIPT", new BigDecimal("40000"), null, "PENDING", null, m.supplierCode(),
+                m.itemCode(), null, "WB-77", new BigDecimal("25000"), null, "Kweku", null, null, "Tsopoli", null)));
+        // Weighed in loaded: its loading slip is the supplier's waybill, against what the bridge weighs.
+        WarehouseLoading.RawLoad weighed = supplierTruck(pass.passNo());
+        assertThat(weighed.waybillNo()).isEqualTo("WB-77");
+        assertThat(weighed.waybillTonnes()).isEqualByComparingTo("25");
+        assertThat(weighed.grossTonnes()).isEqualByComparingTo("40");
+        assertThat(weighed.material()).startsWith("Supply test clinker");
+        assertThat(weighed.status()).isEqualTo("AT_THE_PLANT");
+        as(SOFTWARE, () -> tickets.ingest(new ScaleTicket(no, null, reg, "RECEIPT", null, new BigDecimal("15000"), "EXITED", null, null, null, null,
+                null, null, null, null, null, null, "Tsopoli", null)));
+        as(GATE, () -> gate.exit(pass.id(), null));
+        WarehouseLoading.RawLoad received = supplierTruck(pass.passNo());
+        assertThat(received.status()).isEqualTo("RECEIVED");
+        assertThat(received.receivedTonnes()).isEqualByComparingTo("25");
+        assertThat(received.leftAt()).isNotNull();
+        // The finished goods officer has no raw material loads; the raw materials officer no cement.
+        assertThat(as(RAW, () -> warehouse.board(null)).cement()).isNull();
+    }
+
+    private WarehouseLoading.RawLoad supplierTruck(String passNo) {
+        return as(RAW, () -> warehouse.board(null)).raw().stream().filter(l -> passNo.equals(l.passNo())).findFirst().orElseThrow();
     }
 
     /** The supplier's own truck through the weighbridge software: loaded in, empty out. */

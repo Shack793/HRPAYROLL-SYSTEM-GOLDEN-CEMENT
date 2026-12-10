@@ -17,7 +17,7 @@ import org.flywaydb.core.api.migration.Context;
  *   <li>Deliveries confirmed at the customer's site, and fuel asked for, approved and issued.</li>
  * </ul>
  */
-public class V61__Fleet_drivers_routes_tracking_and_fuel extends BaseJavaMigration {
+public class V68__Fleet_drivers_routes_tracking_and_fuel extends BaseJavaMigration {
 
     private static final String[] SQL = {
             // ------------------------------------------------------------ drivers

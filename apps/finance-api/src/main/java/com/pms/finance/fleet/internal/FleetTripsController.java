@@ -1,5 +1,9 @@
 package com.pms.finance.fleet.internal;
 
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.MediaType;
+import org.springframework.http.HttpHeaders;
+import com.pms.finance.platform.error.NotFoundException;
 import com.pms.finance.fleet.internal.FleetRegister.DriverEvent;
 import com.pms.finance.fleet.internal.FleetRegister.DriverView;
 import com.pms.finance.fleet.internal.FleetRegister.EventInput;
@@ -48,13 +52,15 @@ class FleetTripsController {
     private final Tracking tracking;
     private final FuelRequests fuel;
     private final FleetRegister register;
+    private final GoogleMaps google;
 
-    FleetTripsController(RouteLibrary library, TripRoutes tripRoutes, Tracking tracking, FuelRequests fuel, FleetRegister register) {
+    FleetTripsController(RouteLibrary library, TripRoutes tripRoutes, Tracking tracking, FuelRequests fuel, FleetRegister register, GoogleMaps google) {
         this.library = library;
         this.tripRoutes = tripRoutes;
         this.tracking = tracking;
         this.fuel = fuel;
         this.register = register;
+        this.google = google;
     }
 
     /* ================================================================ places */
@@ -130,6 +136,12 @@ class FleetTripsController {
     @GetMapping("/appointments/{id}/route")
     Options tripRoute(@PathVariable UUID id) {
         return tripRoutes.options(id);
+    }
+
+    @Operation(summary = "The points that keep Google Maps on the trip's route, approved or waiting (back=true: the way back to the plant)")
+    @GetMapping("/appointments/{id}/route/google")
+    GoogleMaps.Way google(@PathVariable UUID id, @RequestParam(defaultValue = "false") boolean back) {
+        return google.way(id, back, false);
     }
 
     @Operation(summary = "Ways to drive from the plant to where the trip goes, through any points chosen")
@@ -212,6 +224,15 @@ class FleetTripsController {
     @GetMapping("/fleet/fuel/summary")
     Map<String, Object> fuelSummary() {
         return fuel.summary();
+    }
+
+    @Operation(summary = "The photo of the odometer sent with a fuel request")
+    @GetMapping("/fleet/fuel/{id}/odometer-photo")
+    ResponseEntity<byte[]> odometerPhoto(@PathVariable UUID id) {
+        Appointments.Photo p = fuel.odometerPhoto(id).orElseThrow(() -> NotFoundException.of("Odometer photo", id));
+        return ResponseEntity.ok().contentType(MediaType.parseMediaType(p.contentType()))
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + p.fileName() + "\"")
+                .header(HttpHeaders.CACHE_CONTROL, "private, no-store").body(p.bytes());
     }
 
     @GetMapping("/fleet/fuel/{id}")

@@ -1,11 +1,12 @@
 "use client";
 
 import { Badge, Button, date, dateTime, Dialog, Field, Input, money, NativeSelect, Sheet, Textarea, toNumber } from "@pms/ui";
+import { Camera } from "lucide-react";
 import * as React from "react";
 import { Figures } from "@/components/operations/bits";
 import { Facts, MiniTable } from "@/components/toolbar";
 import { api, useAction, useApi } from "@/lib/api";
-import { FUEL_STATUS, type Fill, type Fuel } from "@/lib/fleet";
+import { FUEL_STATUS, type Fill, type Fuel, shrinkPhoto } from "@/lib/fleet";
 import { useCan, useMe } from "@/lib/me";
 import { decimalInput, OPS, type Vehicle } from "@/lib/operations";
 
@@ -25,25 +26,29 @@ function odometer(v: number | null | undefined) {
 
 /**
  * Fuel asked for a truck. From the office ({@code endpoint} OPS/fleet/fuel) for any truck; from the driver's phone
- * ({@code endpoint} /api/v1/driver/fuel) for the trucks they drive.
+ * ({@code endpoint} /api/v1/driver/fuel) for the trucks they drive, with a photo of the odometer ({@code photoRequired}).
  */
-export function FuelRequestDialog({ open, onClose, trucks, endpoint, preset }: {
-  open: boolean; onClose: () => void; endpoint: string; preset?: { vehicleId?: string; appointmentId?: string };
+export function FuelRequestDialog({ open, onClose, trucks, endpoint, preset, photoRequired }: {
+  open: boolean; onClose: () => void; endpoint: string; preset?: { vehicleId?: string; appointmentId?: string }; photoRequired?: boolean;
   trucks: { id: string; label: string; odometerKm: number | null; tankLitres: string | null }[];
 }) {
   const blank = { vehicleId: "", litres: "", odometerKm: "", reason: "", station: "" };
   const [f, setF] = React.useState(blank);
+  const [photo, setPhoto] = React.useState<string | null>(null);
+  const [photoError, setPhotoError] = React.useState<string | null>(null);
   React.useEffect(() => {
     if (!open) return;
     const truck = trucks.find((t) => t.id === preset?.vehicleId) ?? (trucks.length === 1 ? trucks[0] : undefined);
     setF({ ...blank, vehicleId: truck?.id ?? "", odometerKm: truck?.odometerKm ? String(truck.odometerKm) : "" });
+    setPhoto(null);
+    setPhotoError(null);
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const truck = trucks.find((t) => t.id === f.vehicleId);
   const ask = useAction(() => api<Fuel>(endpoint, {
     body: { vehicleId: f.vehicleId, appointmentId: preset?.appointmentId ?? null, litres: f.litres, odometerKm: f.odometerKm ? Number(f.odometerKm) : null,
-      reason: f.reason, station: f.station || null },
+      reason: f.reason, station: f.station || null, odometerPhoto: photo },
   }), { success: (r) => `${r.requestNo} sent for approval`, invalidate, onSuccess: onClose });
-  const ok = !!f.vehicleId && toNumber(f.litres) > 0 && !!f.odometerKm && f.reason.trim().length >= 3;
+  const ok = !!f.vehicleId && toNumber(f.litres) > 0 && !!f.odometerKm && f.reason.trim().length >= 3 && (!photoRequired || !!photo);
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()} title="Ask for fuel" description="Someone else approves it; then it is issued at the pump."
       footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" disabled={!ok} loading={ask.isPending} onClick={() => ask.mutate(undefined)}>Ask for fuel</Button></>}>
@@ -61,6 +66,19 @@ export function FuelRequestDialog({ open, onClose, trucks, endpoint, preset }: {
         </Field>
         <Field label="What it is for" className="sm:col-span-2"><Input value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} maxLength={500} placeholder="Three port runs today" /></Field>
         <Field label="Fuel station (optional)" className="sm:col-span-2"><Input value={f.station} onChange={(e) => setF({ ...f, station: e.target.value })} maxLength={120} /></Field>
+        <Field label={photoRequired ? "Photo of the odometer" : "Photo of the odometer (optional)"} className="sm:col-span-2"
+          hint={photoError ?? "The reading must be clear: the approver checks it against the kilometres entered."}>
+          <label className="flex h-10 cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-border text-[13.5px] text-muted hover:bg-surface-2">
+            <Camera className="size-4" />{photo ? "Photo taken: take another" : "Take a photo of the odometer"}
+            <input type="file" accept="image/*" capture="environment" className="sr-only" aria-label="Photo of the odometer" onChange={async (e) => {
+              const file = e.target.files?.[0];
+              if (!file) return;
+              try { setPhoto(await shrinkPhoto(file)); setPhotoError(null); } catch (err) { setPhotoError(err instanceof Error ? err.message : "That photo can't be used."); }
+            }} />
+          </label>
+        </Field>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {photo ? <img src={photo} alt="The odometer" className="max-h-44 rounded-lg border border-border object-contain sm:col-span-2" /> : null}
       </div>
     </Dialog>
   );
@@ -91,6 +109,16 @@ export function FuelSheet({ request, onClose, cancelEndpoint }: { request: Fuel 
             ...(r.cancelledAt ? [["Withdrawn", `${dateTime(r.cancelledAt)}: ${r.cancelReason}`]] as [string, React.ReactNode][] : []),
           ]} />
           {r.decisionNote && r.status !== "REJECTED" ? <p className="text-[13px] text-muted">Approver's note: {r.decisionNote}</p> : null}
+          {r.odometerPhoto ? (
+            <figure className="grid gap-1.5">
+              <figcaption className="text-[12px] font-semibold uppercase tracking-[0.06em] text-faint">Odometer photo · {odometer(r.odometerKm)} entered</figcaption>
+              <a href={`/api/bff${OPS}/fleet/fuel/${r.id}/odometer-photo`} target="_blank" rel="noopener" className="w-fit">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`/api/bff${OPS}/fleet/fuel/${r.id}/odometer-photo`} alt={`The odometer of ${r.vehicleReg}`}
+                  className="max-h-56 rounded-lg border border-border object-contain" />
+              </a>
+            </figure>
+          ) : <p className="text-[12.5px] text-faint">No photo of the odometer came with this request.</p>}
           <div className="flex flex-wrap gap-2 border-t border-border pt-4">
             {r.status === "PENDING" && can("FLEET_APPROVE") && !own ? <>
               <Button variant="primary" onClick={() => setMode("approve")}>Approve</Button>

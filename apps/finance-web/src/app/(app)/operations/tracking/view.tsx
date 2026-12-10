@@ -1,7 +1,7 @@
 "use client";
 
 import { Badge, Button, Card, cn, dateTime, EmptyState, LiveDot, PageHeader, time } from "@pms/ui";
-import { AlertTriangle, Navigation, Phone } from "lucide-react";
+import { AlertTriangle, Map as MapIcon, Navigation, Phone } from "lucide-react";
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
 import { FleetMap, MAP_COLORS, type MapLine, type MapPin } from "@/components/fleet/fleet-map";
@@ -9,7 +9,7 @@ import { TripTimeline } from "@/components/fleet/trip-timeline";
 import { OpsBadge, Tile } from "@/components/operations/bits";
 import { Facts } from "@/components/toolbar";
 import { useApi } from "@/lib/api";
-import { ago, arrival, clock, km, type LatLng, type LiveTrip, minutes, type Place, ROUTE_STATUS, type TripDetail } from "@/lib/fleet";
+import { ago, arrival, clock, type GoogleWay, googleMapsUrl, km, type LatLng, type LiveTrip, minutes, type Place, ROUTE_STATUS, type TripDetail } from "@/lib/fleet";
 import { OPS, PURPOSE } from "@/lib/operations";
 
 /**
@@ -31,6 +31,10 @@ export default function Tracking() {
   const plant = places.data?.find((p) => p.kind === "PLANT");
   React.useEffect(() => { if (live.data) setFit((n) => n + 1); }, [!!live.data, selected]); // eslint-disable-line react-hooks/exhaustive-deps
   const one = selected ? detail.data : undefined;
+  // The points that keep Google Maps on the chosen truck's route, the way it is heading now.
+  const routed = one && one.trip.routeId && one.trip.routePath.length > 1 ? one.trip : null;
+  const google = useApi<GoogleWay>(routed ? `${OPS}/appointments/${routed.appointmentId}/route/google` : null,
+    routed ? { back: routed.homeward, route: routed.routeId } : undefined);
 
   const lines: MapLine[] = one
     ? [
@@ -102,6 +106,11 @@ export default function Tracking() {
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {one.trip.routeStatus ? <Badge tone={ROUTE_STATUS[one.trip.routeStatus][1]}>Route {ROUTE_STATUS[one.trip.routeStatus][0].toLowerCase()}</Badge> : <Badge tone="warn">No route</Badge>}
+                  {one.trip.routePath.length > 1 ? <a href={googleMapsUrl(one.trip.routePath, { back: one.trip.homeward,
+                    points: google.data?.tripRouteId === one.trip.routeId && google.data.back === one.trip.homeward ? google.data.points : null,
+                    from: one.trip.status === "DEPARTED" && one.trip.lat != null && one.trip.lng != null ? [one.trip.lat, one.trip.lng] : null }) ?? undefined}
+                    target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1 text-[12.5px] font-medium text-accent hover:bg-surface-2">
+                    <MapIcon className="size-3.5" />{one.trip.status === "DEPARTED" && one.trip.lat != null ? "The way ahead in Google Maps" : "Route in Google Maps"}</a> : null}
                   {one.trip.driverPhone ? <a href={`tel:${one.trip.driverPhone.replace(/\s/g, "")}`} className="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1 text-[12.5px] font-medium text-accent hover:bg-surface-2"><Phone className="size-3.5" />Call {one.trip.driverName}</a> : null}
                 </div>
               </div>

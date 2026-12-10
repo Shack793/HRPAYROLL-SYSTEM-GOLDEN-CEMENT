@@ -36,9 +36,10 @@ public class DriverApp {
     private final TripLog log;
     private final FleetAccess access;
     private final FinanceClock clock;
+    private final GoogleMaps google;
 
     DriverApp(JdbcClient jdbc, FleetRegister register, Appointments appointments, TripRoutes routes, Tracking tracking, FuelRequests fuel,
-              Breakdowns breakdowns, TripLog log, FleetAccess access, FinanceClock clock) {
+              Breakdowns breakdowns, TripLog log, FleetAccess access, FinanceClock clock, GoogleMaps google) {
         this.jdbc = jdbc;
         this.register = register;
         this.appointments = appointments;
@@ -49,6 +50,7 @@ public class DriverApp {
         this.log = log;
         this.access = access;
         this.clock = clock;
+        this.google = google;
     }
 
     /** The driver signed in, or why there is none: the sign-in must be linked to a driver in the fleet register. */
@@ -93,6 +95,13 @@ public class DriverApp {
     public RoutePlanner.Planned plan(UUID id, List<double[]> via, double[] to) {
         mine(id);
         return routes.plan(id, via, to);
+    }
+
+    /** The points that keep Google Maps on the trip's approved route, there or back to the plant. */
+    @Transactional(readOnly = true)
+    public GoogleMaps.Way google(UUID id, boolean back) {
+        mine(id);
+        return google.way(id, back, true);
     }
 
     public TripRoutes.TripRouteView propose(UUID id, TripRoutes.ProposeInput in) {
@@ -158,6 +167,17 @@ public class DriverApp {
             throw NotFoundException.of("Fuel request", requestId);
         }
         return fuel.cancel(requestId, reason);
+    }
+
+    /** The photo of the odometer the driver sent with one of their fuel requests. */
+    @Transactional(readOnly = true)
+    public Appointments.Photo odometerPhoto(UUID requestId) {
+        DriverView d = me();
+        FuelRequests.FuelView f = fuel.get(requestId);
+        if (!d.id().equals(f.driverId())) {
+            throw NotFoundException.of("Fuel request", requestId);
+        }
+        return fuel.odometerPhoto(requestId).orElseThrow(() -> NotFoundException.of("Odometer photo", requestId));
     }
 
     /** The trucks the driver may ask fuel for. */

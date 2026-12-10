@@ -1,10 +1,12 @@
 "use client";
 
-import { Badge, Button, Card, type ColumnDef, DataTable, date, dateTime, Dialog, EmptyState, Field, Input, NativeSelect, PageHeader, Sheet, Textarea, toNumber } from "@pms/ui";
+import { Badge, Button, Card, type ColumnDef, DataTable, date, dateTime, Dialog, EmptyState, Field, Input, NativeSelect, PageHeader, Segmented, Sheet, Textarea, toNumber } from "@pms/ui";
 import { CalendarCheck, Navigation, Plus } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
+import { useBulkBooking } from "@/components/fleet/bulk-booking";
 import { FleetMap, MAP_COLORS } from "@/components/fleet/fleet-map";
 import { RouteChooser } from "@/components/fleet/route-chooser";
 import { LoadList, TripTimeline } from "@/components/fleet/trip-timeline";
@@ -12,7 +14,7 @@ import { ConfirmDialog, DecideButtons, DecideDialog, OpsBadge } from "@/componen
 import { ReplaceTruckDialog } from "@/components/operations/breakdowns";
 import { DateRange, Facts, Toolbar, today } from "@/components/toolbar";
 import { api, useAction, useApi } from "@/lib/api";
-import { arrival, clock, km, type LatLng, minutes, ROUTE_STATUS, type RouteOptions, type TripEvent, type TripLoad } from "@/lib/fleet";
+import { arrival, type BulkBooking, clock, type GoogleWay, googleMapsUrl, km, type LatLng, minutes, ROUTE_STATUS, type RouteOptions, type TripEvent, type TripLoad } from "@/lib/fleet";
 import { useCan, useMe } from "@/lib/me";
 import {
   type Appointment, type AppointmentOptions, decimalInput, type Driver, isoFromLocal, localFromIso, OPS, PURPOSE, type Purpose, tonnesOf, TRUCK_KIND,
@@ -35,6 +37,7 @@ function what(a: Appointment) {
  */
 export default function Appointments() {
   const can = useCan();
+  const router = useRouter();
   const [from, setFrom] = useQueryState("from", parseAsString.withDefault(today(-7)));
   const [to, setTo] = useQueryState("to", parseAsString.withDefault(today(30)));
   const [status, setStatus] = useQueryState("status", parseAsString.withDefault(""));
@@ -43,15 +46,20 @@ export default function Appointments() {
   const [book, setBook] = React.useState<Appointment | "new" | null>(null);
   // Supply's "Book a truck" on a discharge: a pickup for it, filled in.
   const [bookFor, setBookFor] = useQueryState("book", parseAsString);
-  React.useEffect(() => { if (bookFor) setBook("new"); }, [bookFor]);
+  // Bulk bookings' "Book trucks in bulk": the booking, in bulk.
+  const [bulkFor, setBulkFor] = useQueryState("bulk", parseAsString);
+  React.useEffect(() => { if (bookFor || bulkFor) setBook("new"); }, [bookFor, bulkFor]);
   const list = useApi<Appointment[]>(`${OPS}/appointments`, { from, to, status: status || undefined, purpose: purpose || undefined }, { keepPrevious: true, refetchInterval: 60_000 });
   const one = useApi<Appointment>(open ? `${OPS}/appointments/${open}` : null);
   const current = open ? one.data ?? list.data?.find((a) => a.id === open) ?? null : null;
   const cols = React.useMemo<ColumnDef<Appointment, unknown>[]>(() => [
-    { accessorKey: "apptNo", header: "Booking", cell: ({ row: { original: a } }) => <div><p className="font-mono text-[12.5px] font-medium text-ink">{a.apptNo}</p><p className="text-[11.5px] text-faint">{PURPOSE[a.purpose]}</p></div> },
+    { accessorKey: "apptNo", header: "Booking", cell: ({ row: { original: a } }) => <div><p className="font-mono text-[12.5px] font-medium text-ink">{a.apptNo}</p>
+      <p className="text-[11.5px] text-faint">{PURPOSE[a.purpose]}{a.bulkNo ? <> · <Link href={`/operations/bulk/${a.bulkId}`} onClick={(e) => e.stopPropagation()} className="font-mono text-accent hover:underline">{a.bulkNo}</Link></> : null}</p></div> },
     { accessorKey: "departAt", header: "Leaves · back by", cell: ({ row: { original: a } }) => <div><p className="text-fg">{dateTime(a.departAt)}</p><p className="text-[11.5px] text-faint">{dateTime(a.returnBy)}</p></div> },
-    { accessorKey: "vehicleReg", header: "Truck and driver", cell: ({ row: { original: a } }) => <div><p className="font-mono text-[13px] font-semibold text-ink">{a.vehicleReg}</p><p className="text-[11.5px] text-faint">{a.driverName}</p></div> },
-    { id: "what", header: "What", cell: ({ row: { original: a } }) => <div><p className="text-muted">{what(a)}</p>
+    { accessorKey: "vehicleReg", header: "Truck", cell: ({ row: { original: a } }) => <span className="font-mono text-[13px] font-semibold text-ink">{a.vehicleReg}</span> },
+    { accessorKey: "driverName", header: "Driver", cell: ({ row: { original: a } }) => <span className="text-fg">{a.driverName}</span> },
+    // Sorts by the material (raw-material pickups start with it), the order or the destination.
+    { id: "what", accessorFn: (a) => what(a).toLowerCase(), header: "What", cell: ({ row: { original: a } }) => <div><p className="text-muted">{what(a)}</p>
       <p className="flex flex-wrap gap-x-2 text-[11.5px] text-faint">{a.tripsPlanned > 1 ? <span className="font-medium text-accent">{a.tripsDone} of {a.tripsPlanned} loads in</span> : null}
         {a.routeStatus ? <span>Route {ROUTE_STATUS[a.routeStatus][0].toLowerCase()}</span> : a.status === "SCHEDULED" ? <span className="text-warn">No route yet</span> : null}
         {a.dischargeNo ? <span>{a.dischargeNo}</span> : null}</p></div> },
@@ -76,7 +84,8 @@ export default function Appointments() {
           empty={<EmptyState icon={<CalendarCheck />} title="No bookings in these dates" />} />
       </Card>
       <AppointmentSheet appointment={current} onClose={() => setOpen(null)} onChange={(a) => { setOpen(null); setBook(a); }} />
-      <BookingDialog value={book} dischargeId={bookFor} onClose={() => { setBook(null); if (bookFor) setBookFor(null); }} onBooked={(a) => setOpen(a.id)} />
+      <BookingDialog value={book} dischargeId={bookFor} startBulk={!!bulkFor} onClose={() => { setBook(null); if (bookFor) setBookFor(null); if (bulkFor) setBulkFor(null); }} onBooked={(a) => setOpen(a.id)}
+        onBulkBooked={(b) => router.push(`/operations/bulk/${b.id}`)} />
     </>
   );
 }
@@ -121,6 +130,7 @@ function AppointmentSheet({ appointment: a, onClose, onChange }: { appointment: 
               : a.purpose === "FINISHED_PRODUCT_DELIVERY"
                 ? [["Order", `${a.orderNo} · ${a.customerName}`], ["Deliver to", a.placeName ?? a.destination]] as [string, React.ReactNode][]
                 : [["Going to", a.placeName ?? a.destination]] as [string, React.ReactNode][]),
+            ...(a.bulkNo ? [["Bulk booking", <Link key="bulk" href={`/operations/bulk/${a.bulkId}`} className="font-mono text-accent hover:underline">{a.bulkNo}</Link>]] as [string, React.ReactNode][] : []),
             ["Left", a.departedAt ? dateTime(a.departedAt) : null], ["Back", a.returnedAt ? dateTime(a.returnedAt) : null],
             ...(a.replacesNo ? [["Takes over", `${a.replacesNo} (broken down)`]] as [string, React.ReactNode][] : []),
             ...(a.relievedBy ? [["Taken over by", `${a.relievedBy}${a.replacedAt ? `, ${dateTime(a.replacedAt)}` : ""}`]] as [string, React.ReactNode][] : []),
@@ -184,6 +194,9 @@ function TripRoute({ appointment: a }: { appointment: Appointment }) {
   const me = useMe();
   const base = `${OPS}/appointments/${a.id}`;
   const options = useApi<RouteOptions>(`${base}/route`, undefined, { refetchInterval: 30_000 });
+  // The points that keep Google Maps on the route, the same ones the driver's phone gets.
+  const routeId = options.data?.current?.id ?? null;
+  const google = useApi<GoogleWay>(routeId ? `${base}/route/google` : null, routeId ? { route: routeId } : undefined);
   const [choosing, setChoosing] = React.useState(false);
   const [deciding, setDeciding] = React.useState<"approve" | "decline" | null>(null);
   const decide = useAction(({ approve, note }: { approve: boolean; note: string }) =>
@@ -205,6 +218,8 @@ function TripRoute({ appointment: a }: { appointment: Appointment }) {
         <p className="text-[13px]"><span className="font-medium text-ink">{r.name}</span> · {km(r.distanceKm)} · about {minutes(r.durationMin)}
           {a.status === "SCHEDULED" || a.status === "DEPARTED" ? <> · arrives about <span className="font-medium">{clock(arrival(a.status === "DEPARTED" ? a.departedAt : leaveAt, r.durationMin))}</span></> : null}</p>
         <p className="text-[12px] text-muted">Chosen by {r.proposedName}, {dateTime(r.proposedAt)}{r.decidedName ? ` · ${r.status === "APPROVED" ? "approved" : "sent back"} by ${r.decidedName}` : ""}</p>
+        <a href={googleMapsUrl(r.path, { points: google.data?.tripRouteId === r.id ? google.data.points : null }) ?? undefined} target="_blank" rel="noopener noreferrer"
+          className="inline-flex w-fit items-center gap-1.5 text-[13px] font-medium text-accent hover:underline"><Navigation className="size-4" />Open this route in Google Maps</a>
         {r.proposerNote ? <p className="rounded-lg bg-surface-2 px-3 py-2 text-[12.5px] text-fg">“{r.proposerNote}”</p> : null}
         <FleetMap height={240} fitKey={r.id} lines={[{ id: "r", points: r.path, color: r.status === "APPROVED" ? MAP_COLORS.route : MAP_COLORS.chosen, weight: 6 }]}
           pins={[...(plant ? [{ id: "plant", at: plant, kind: "plant" as const, label: o.plant!.name }] : []), ...(dest ? [{ id: "dest", at: dest, kind: "end" as const, label: o.destination!.name }] : [])]}
@@ -263,10 +278,13 @@ function DeliveredDialog({ appointment: a, onClose }: { appointment: Appointment
   );
 }
 
-function BookingDialog({ value, dischargeId, onClose, onBooked }: {
-  value: Appointment | "new" | null; dischargeId?: string | null; onClose: () => void; onBooked: (a: Appointment) => void;
+function BookingDialog({ value, dischargeId, startBulk, onClose, onBooked, onBulkBooked }: {
+  value: Appointment | "new" | null; dischargeId?: string | null; startBulk?: boolean; onClose: () => void; onBooked: (a: Appointment) => void;
+  onBulkBooked: (b: BulkBooking) => void;
 }) {
   const editing = value && value !== "new" ? value : null;
+  // One truck, or a bulk booking: several trucks at once for a vessel's discharge or a large order.
+  const [bulk, setBulk] = React.useState(false);
   const options = useApi<AppointmentOptions>(value ? `${OPS}/appointments/options` : null);
   const vehicles = useApi<Vehicle[]>(value ? `${OPS}/fleet/vehicles` : null);
   const drivers = useApi<Driver[]>(value ? `${OPS}/fleet/drivers` : null);
@@ -275,6 +293,7 @@ function BookingDialog({ value, dischargeId, onClose, onBooked }: {
   const [f, setF] = React.useState(blank);
   React.useEffect(() => {
     if (!value) return;
+    setBulk(!!startBulk && value === "new");
     setF(editing ? {
       purpose: editing.purpose, vehicleId: editing.vehicleId, driverId: editing.driverId, departAt: localFromIso(editing.departAt), returnBy: localFromIso(editing.returnBy),
       supplierId: editing.supplierId ?? "", itemCode: editing.itemCode ?? "", expectedTonnes: editing.expectedTonnes ? String(toNumber(editing.expectedTonnes)) : "",
@@ -307,14 +326,19 @@ function BookingDialog({ value, dischargeId, onClose, onBooked }: {
   }), { success: (a) => editing ? `${a.apptNo} changed` : `${a.apptNo} booked`, invalidate, onSuccess: (a) => { onClose(); onBooked(a); } });
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
   const several = f.purpose === "RAW_MATERIAL_PICKUP" && Number(f.tripsPlanned) > 1;
+  const many = useBulkBooking({ active: !!value && !editing && bulk, dischargeId: f.dischargeId || dischargeId, purpose: f.purpose, onBooked: onBulkBooked, onClose });
   const ok = !!f.vehicleId && !!f.driverId && !!f.departAt && !!f.returnBy
     && (f.purpose !== "RAW_MATERIAL_PICKUP" || (!!f.supplierId && !!f.itemCode && toNumber(f.expectedTonnes) > 0 && Number(f.tripsPlanned) >= 1 && Number(f.tripsPlanned) <= 60))
     && (f.purpose !== "FINISHED_PRODUCT_DELIVERY" || !!f.orderId) && (f.purpose !== "OTHER" || f.destination.trim().length > 2);
   return (
-    <Dialog open={!!value} onOpenChange={(o) => !o && onClose()} className="max-w-2xl" title={editing ? `Change ${editing.apptNo}` : "Book a truck"}
-      description="The truck's papers and the driver's licence must be valid until it is due back."
-      footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" disabled={!ok} loading={save.isPending} onClick={() => save.mutate(undefined)}>{editing ? "Save changes" : "Book"}</Button></>}>
-      <div className="grid gap-4 sm:grid-cols-2">
+    <Dialog open={!!value} onOpenChange={(o) => !o && onClose()} className={bulk ? "max-w-3xl" : "max-w-2xl"}
+      title={editing ? `Change ${editing.apptNo}` : bulk ? "Book trucks in bulk" : "Book a truck"}
+      description={bulk ? "Each truck gets its own booking. The trucks' papers and the drivers' licences must be valid until they are due back."
+        : "The truck's papers and the driver's licence must be valid until it is due back."}
+      footer={bulk ? many.footer : <><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" disabled={!ok} loading={save.isPending} onClick={() => save.mutate(undefined)}>{editing ? "Save changes" : "Book"}</Button></>}>
+      {!editing ? <Segmented className="mb-5" value={bulk ? "bulk" : "single"} onChange={(v) => setBulk(v === "bulk")}
+        options={[{ value: "single", label: "One truck" }, { value: "bulk", label: "Bulk: several trucks" }]} /> : null}
+      {bulk ? many.body : <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Purpose" className="sm:col-span-2">
           <NativeSelect value={f.purpose} onChange={(e) => setF({ ...f, purpose: e.target.value as Purpose })} disabled={!!editing}>
             {Object.entries(PURPOSE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
@@ -338,7 +362,7 @@ function BookingDialog({ value, dischargeId, onClose, onBooked }: {
           <Field label="For a bulk discharge (optional)" className="sm:col-span-2" hint={f.dischargeId ? "Its supplier and material; every load the truck brings counts towards it" : "Several loads from a ship or quarry: choose its discharge"}>
             <NativeSelect value={f.dischargeId} onChange={set("dischargeId")} disabled={!!editing && editing.status !== "SCHEDULED"}>
               <option value="">None</option>
-              {discharges.map((d) => <option key={d.id} value={d.id}>{d.dischargeNo} · {d.itemName} from {d.supplierName} · {tonnesOf(d.receivedTonnes)} of {tonnesOf(d.expectedTonnes)} in</option>)}
+              {discharges.map((d) => <option key={d.id} value={d.id}>{d.dischargeNo} · {d.itemName} from {d.supplierName} · {tonnesOf(d.receivedTonnes)} of {tonnesOf(d.expectedTonnes)} in{d.status === "ON_HOLD" ? " · on hold" : ""}</option>)}
             </NativeSelect>
           </Field>
           <Field label="Supplier"><NativeSelect value={f.supplierId} onChange={set("supplierId")} disabled={!!f.dischargeId}><option value="">Choose…</option>{(options.data?.suppliers ?? []).filter((s) => s.category === "RAW_MATERIAL").map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</NativeSelect></Field>
@@ -368,7 +392,7 @@ function BookingDialog({ value, dischargeId, onClose, onBooked }: {
           <NativeSelect value={f.placeId} onChange={set("placeId")}><option value="">None</option>{places.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</NativeSelect>
         </Field> : null}
         <Field label="Note (optional)" className="sm:col-span-2"><Textarea rows={2} value={f.note} onChange={set("note")} maxLength={500} /></Field>
-      </div>
+      </div>}
     </Dialog>
   );
 }

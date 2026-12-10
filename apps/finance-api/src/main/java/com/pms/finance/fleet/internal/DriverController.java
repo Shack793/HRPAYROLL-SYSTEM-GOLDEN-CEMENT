@@ -1,5 +1,8 @@
 package com.pms.finance.fleet.internal;
 
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.MediaType;
+import org.springframework.http.HttpHeaders;
 import com.pms.finance.fleet.internal.Appointments.AppointmentView;
 import com.pms.finance.fleet.internal.Appointments.DeliveredInput;
 import com.pms.finance.fleet.internal.Appointments.LoadedInput;
@@ -17,6 +20,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -47,6 +51,12 @@ class DriverController {
     @PostMapping("/trips/{id}/route/plan")
     RoutePlanner.Planned plan(@PathVariable UUID id, @RequestBody FleetTripsController.TripPlanInput in) {
         return app.plan(id, in == null ? null : in.via(), in == null ? null : in.to());
+    }
+
+    @Operation(summary = "The points that keep Google Maps on the trip's approved route (back=true: the way back to the plant)")
+    @GetMapping("/trips/{id}/route/google")
+    GoogleMaps.Way google(@PathVariable UUID id, @RequestParam(defaultValue = "false") boolean back) {
+        return app.google(id, back);
     }
 
     @Operation(summary = "Choose the trip's route; a supervisor or the appointments office approves it")
@@ -94,6 +104,15 @@ class DriverController {
     @ResponseStatus(HttpStatus.CREATED)
     FuelView requestFuel(@RequestBody RequestInput in) {
         return app.requestFuel(in);
+    }
+
+    @Operation(summary = "The photo of the odometer sent with one of the driver's fuel requests")
+    @GetMapping("/fuel/{id}/odometer-photo")
+    ResponseEntity<byte[]> odometerPhoto(@PathVariable UUID id) {
+        Appointments.Photo p = app.odometerPhoto(id);
+        return ResponseEntity.ok().contentType(MediaType.parseMediaType(p.contentType()))
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + p.fileName() + "\"")
+                .header(HttpHeaders.CACHE_CONTROL, "private, no-store").body(p.bytes());
     }
 
     @PostMapping("/fuel/{id}/cancel")

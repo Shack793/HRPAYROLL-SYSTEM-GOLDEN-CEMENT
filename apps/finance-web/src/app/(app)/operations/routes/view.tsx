@@ -27,7 +27,6 @@ export default function Routes() {
   const places = useApi<Place[]>(`${OPS}/fleet/places`);
   const routes = useApi<Route[]>(`${OPS}/fleet/routes`);
   const plant = places.data?.find((p) => p.kind === "PLANT");
-  const route = routes.data?.find((r) => r.id === selected) ?? null;
 
   // The editors draw on the shared map; the list shows every saved route.
   const [draft, setDraft] = React.useState<{ lines: MapLine[]; pins: Pin[]; pick?: (at: LatLng) => void; fit: number }>({ lines: [], pins: [], fit: 0 });
