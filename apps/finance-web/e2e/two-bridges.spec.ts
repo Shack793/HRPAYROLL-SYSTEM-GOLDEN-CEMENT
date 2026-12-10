@@ -182,8 +182,8 @@ test("the gate records a truck the weighbridge weighed in before the gate saw it
     order_no: "SO-2026-000107", party: "Tema Distributor", weighed_at: minutesAgo(12), bridge: "ENTRY",
     gate_note: "No gate entry: the gate has not recorded GW 5521-24 coming in.", slip_token: "tok",
   }] }));
-  await page.route(`${ROOT}/check?*`, (r) => r.fulfill({ json: {
-    slip: late, gate: { slip: late, mayEnter: true, cleared: true, problems: [] },
+  await page.route(`${ROOT}/vehicle?*`, (r) => r.fulfill({ json: {
+    vehicleReg: "GW 5521-24", slip: late, gate: { slip: late, mayEnter: true, cleared: true, problems: [] }, others: [],
     late: { ticketNo: "TSP-LATE-1", weighedAt: minutesAgo(12), bridge: "ENTRY", note: "No gate entry: the gate has not recorded GW 5521-24 coming in." },
   } }));
   await page.route(`${ROOT}/cement`, (r) => { posted = r.request().postDataJSON().ref; return r.fulfill({ status: 201, json: { ...inside, id: "x", passNo: "GP-2026-000303",
@@ -209,7 +209,7 @@ test("the gate records a truck the weighbridge weighed in before the gate saw it
   await expect(missing).toContainText("GW 5521-24");
   await expect(missing).toContainText("at the entry bridge");
   await missing.getByRole("button", { name: "Record entry" }).click();
-  await expect(page.getByLabel("Arrival clearance", { exact: true })).toHaveValue("LS-2026-000107");
+  await expect(page.getByLabel("Arrival clearance", { exact: true })).toHaveValue("GW 5521-24");
   const verdict = page.locator('div[aria-live="polite"]');
   await expect(verdict).toContainText("Record GW 5521-24 coming in");
   await expect(verdict).toContainText("at the entry bridge on TSP-LATE-1, before the gate recorded it");

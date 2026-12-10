@@ -14742,6 +14742,46 @@
         }
       }
     },
+    "/api/v1/operations/gate/vehicle": {
+      "get": {
+        "tags": [
+          "Gate"
+        ],
+        "summary": "Arrival clearance by vehicle number: the truck's pass if it is inside, else the loading slip it is here for and whether it may come in, its other open slips and its last trip. slip: one of its open slips, to come in on that one instead",
+        "operationId": "arrival",
+        "parameters": [
+          {
+            "name": "reg",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "slip",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/operations/gate/unrecorded": {
       "get": {
         "tags": [

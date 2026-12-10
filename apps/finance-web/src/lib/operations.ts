@@ -194,6 +194,11 @@ export type GatePass = {
 
 export type GateExitCheck = { mayExit: boolean; code: string | null; reason: string; documentRequired: boolean; invoiceNo: string | null; waybills: string[] };
 export type GateSlipCheck = { slip: LoadingSlip; gate: GateCheck; pass?: GatePass; late?: LateEntry };
+/**
+ * Arrival clearance by vehicle number: the truck's pass if it is inside, else the slip it is here for (checked as a slip is), the
+ * truck's other open slips for later trips, and its last trip out. No slip: nothing open for this truck.
+ */
+export type GateVehicleCheck = Partial<GateSlipCheck> & { vehicleReg: string; inside?: GatePass; lastTrip?: GatePass; others: LoadingSlip[] };
 
 /** A truck weighed coming in that the gate has no record of, for the gate to record late. */
 export type UnrecordedTruck = {

@@ -13,7 +13,7 @@ import { today } from "@/components/toolbar";
 import { api, useAction, useApi } from "@/lib/api";
 import { useCan } from "@/lib/me";
 import {
-  BRIDGE, GATE_PURPOSE, type GatePass, type GateSlipCheck, type GateExitCheck, kg, OPERATION, OPS, type Outcome, qty, type UnrecordedTruck,
+  BRIDGE, GATE_PURPOSE, type GatePass, type GateSlipCheck, type GateVehicleCheck, type GateExitCheck, kg, OPERATION, OPS, type Outcome, qty, type UnrecordedTruck,
 } from "@/lib/operations";
 
 const invalidate = ["/api/v1/operations"];
@@ -29,7 +29,7 @@ export default function Gate() {
   const [dayDate, setDayDate] = React.useState(today());
   const [other, setOther] = React.useState(false);
   const [leaving, setLeaving] = React.useState<GatePass | null>(null);
-  // A truck weighed in before the gate recorded it: its slip goes into Arrival clearance, or a delivery into Other vehicle in.
+  // A truck weighed in before the gate recorded it: its plate goes into Arrival clearance, or a delivery into Other vehicle in.
   const [prefill, setPrefill] = React.useState<{ ref: string; n: number } | null>(null);
   const [otherFor, setOtherFor] = React.useState<UnrecordedTruck | null>(null);
   const unrecorded = useApi<UnrecordedTruck[]>(record ? `${OPS}/gate/unrecorded` : null, undefined, { refetchInterval: 15_000 });
@@ -85,7 +85,7 @@ export default function Gate() {
   return (
     <div className="ops-workspace">
       <OperationsHero title="Gate">
-        {record ? <><Button variant="primary" onClick={() => document.getElementById("slip-scan")?.focus()}><ScanLine />Scan loading slip</Button>
+        {record ? <><Button variant="primary" onClick={() => document.getElementById("slip-scan")?.focus()}><Truck />Check a truck</Button>
           <Button onClick={() => setOther(true)}><Plus />Other vehicle in</Button></> : null}
       </OperationsHero>
       <OperationsNav />
@@ -96,9 +96,9 @@ export default function Gate() {
         <OperationsMetric label="Long stays" value={onSite.data ? here.filter(p => p.minutesOnSite > LONG_STAY).length : "—"} tone={here.some(p => p.minutesOnSite > LONG_STAY) ? "warn" : "default"} onClick={() => { setView(null); setFocus("DELAYED"); }} />
       </div>
       {onSite.error ? <OperationsError message={onSite.error.message} retry={() => onSite.refetch()} /> : null}
-      {record ? <SlipScanner onLetOut={setLeaving} prefill={prefill} /> : null}
+      {record ? <ArrivalClearance onLetOut={setLeaving} prefill={prefill} /> : null}
       {record && unrecorded.data?.length ? <Unrecorded trucks={unrecorded.data} onRecord={(t) => {
-        if (t.slip_no) { setPrefill({ ref: t.slip_no, n: Date.now() }); document.getElementById("slip-scan")?.scrollIntoView({ behavior: "smooth", block: "center" }); }
+        if (t.slip_no) { setPrefill({ ref: t.vehicle_reg, n: Date.now() }); document.getElementById("slip-scan")?.scrollIntoView({ behavior: "smooth", block: "center" }); }
         else { setOtherFor(t); setOther(true); }
       }} /> : null}
       <section className="ops-panel" id="vehicle-control">
@@ -148,39 +148,51 @@ function Unrecorded({ trucks, onRecord }: { trucks: UnrecordedTruck[]; onRecord:
   );
 }
 
+/** When a truck left: the time if it was today, else the day and time. */
+function leftAt(at: string | null) {
+  if (!at) return "earlier";
+  return new Date(at).toDateString() === new Date().toDateString() ? `at ${time(at)}` : dateTime(at);
+}
+
 /**
- * Scan or type the driver's loading slip: the gate sees at once whether the truck may come in. Typing part of the slip, order,
- * truck or customer drops down the matching slips, as at Manual Entry; picking one checks it straight away.
+ * Arrival clearance by vehicle number: the guard types the plate (spaces and dashes don't matter) or picks the truck from the list,
+ * and sees the slip it is here for and whether it may come in. A truck back on a new slip comes in on that one: its last slip is used
+ * and never offered again. A truck with more than one open slip comes in on the first, unless the driver hands over another.
  */
-function SlipScanner({ onLetOut, prefill }: { onLetOut: (p: GatePass) => void; prefill: { ref: string; n: number } | null }) {
-  const [ref, setRef] = React.useState("");
+function ArrivalClearance({ onLetOut, prefill }: { onLetOut: (p: GatePass) => void; prefill: { ref: string; n: number } | null }) {
+  const [reg, setReg] = React.useState("");
   const [checked, setChecked] = React.useState("");
+  // The slip the driver hands over, when the truck has more than one open: picked from its other slips, for that truck only.
+  const [handed, setHanded] = React.useState<{ reg: string; slipNo: string } | null>(null);
   const [listOpen, setListOpen] = React.useState(false);
   const input = React.useRef<HTMLInputElement>(null);
   React.useEffect(() => {
     if (!prefill) return;
-    setRef(prefill.ref); setChecked(prefill.ref);
+    setReg(prefill.ref); setChecked(prefill.ref);
     input.current?.focus({ preventScroll: true });
   }, [prefill]);
   React.useEffect(() => {
-    // A slip picked from the list or sent with Enter is checked at once; typing waits for a pause. A short entry kept by Enter stays checked.
+    // A truck picked from the list or sent with Enter is checked at once; typing waits for a pause. A short entry kept by Enter stays checked.
     const t = setTimeout(() => setChecked((c) => {
-      const r = ref.trim();
-      return r.length >= 6 || r === c ? r : "";
+      const r = reg.trim();
+      return r.replace(/[\s-]/g, "").length >= 6 || r === c ? r : "";
     }), 300);
     return () => clearTimeout(t);
-  }, [ref]);
-  const check = useApi<GateSlipCheck>(checked ? `${OPS}/gate/check` : null, { ref: checked }, { refetchInterval: 10_000 });
+  }, [reg]);
+  const slipNo = handed && handed.reg === checked ? handed.slipNo : null;
+  const check = useApi<GateVehicleCheck>(checked ? `${OPS}/gate/vehicle` : null, { reg: checked, slip: slipNo }, { refetchInterval: 10_000 });
   const admit = useAction((r: string) => api<GatePass>(`${OPS}/gate/cement`, { body: { ref: r } }), {
     success: (p) => `${p.vehicleReg} is in (${p.passNo})`, invalidate,
-    onSuccess: () => { setRef(""); setChecked(""); requestAnimationFrame(() => input.current?.focus()); },
+    onSuccess: () => { setReg(""); setChecked(""); setHanded(null); requestAnimationFrame(() => input.current?.focus()); },
   });
-  const c = check.data;
-  const slip = c?.slip;
-  const inside = c?.pass && c.pass.status === "ON_SITE" ? c.pass : null;
+  const v = check.data;
+  const slip = v?.slip;
+  const inside = v?.inside ?? null;
+  // Back on a new slip: when it last left, and on which slip.
+  const back = v?.lastTrip && slip && v.lastTrip.slipId !== slip.id ? v.lastTrip : null;
   const choosing = (
     <div className="flex h-full min-h-[96px] items-center gap-3 rounded-xl border border-dashed border-border bg-surface-2 px-4 text-[13px] text-muted">
-      <Search className="size-5 text-faint" />Choose the slip from the list, or finish typing its number.
+      <Search className="size-5 text-faint" />Choose the truck from the list, or finish typing its number.
     </div>
   );
 
@@ -188,42 +200,60 @@ function SlipScanner({ onLetOut, prefill }: { onLetOut: (p: GatePass) => void; p
     <Card className="overflow-hidden !rounded-[22px]">
       <div className="grid gap-4 p-5 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)] lg:items-start">
         <div className="grid gap-2">
-          <label htmlFor="slip-scan" className="flex items-center gap-2 text-[13.5px] font-semibold text-ink"><ScanLine className="size-4 text-accent" />Arrival clearance</label>
-          <SlipSearch kind="gate" id="slip-scan" inputRef={input} autoFocus openOnFocus={false} maxLength={512} disabled={admit.isPending}
-            value={ref} onChange={setRef} onPick={(m) => { setRef(m.slip.slipNo); setChecked(m.slip.slipNo); }} onEnter={(v) => setChecked(v.trim())}
-            onOpenChange={setListOpen} placeholder="Scan the QR on the slip, or type LS-2026-…" className="h-11" />
-          <p className="text-[12px] text-muted">Type part of the slip, order, truck or customer to pick from the list.</p>
+          <label htmlFor="slip-scan" className="flex items-center gap-2 text-[13.5px] font-semibold text-ink"><Truck className="size-4 text-accent" />Arrival clearance</label>
+          <SlipSearch kind="gate" by="vehicle" id="slip-scan" inputRef={input} autoFocus openOnFocus={false} maxLength={512} disabled={admit.isPending}
+            value={reg} onChange={setReg} onPick={(m) => { const r = m.slip.vehicleReg ?? m.slip.slipNo; setReg(r); setChecked(r); }} onEnter={(t) => setChecked(t.trim())}
+            onOpenChange={setListOpen} placeholder="Vehicle number, e.g. GR 4521-22" className="h-11 uppercase placeholder:normal-case" />
+          <p className="text-[12px] text-muted">Spaces and dashes don&apos;t matter.</p>
         </div>
         <div aria-live="polite">
-          {!checked ? listOpen && ref.trim() ? choosing : (
+          {!checked ? listOpen && reg.trim() ? choosing : (
             <div className="flex h-full min-h-[96px] items-center gap-3 rounded-xl border border-dashed border-border bg-surface-2 px-4 text-[13px] text-muted">
-              <Truck className="size-5 text-faint" />Waiting for a loading slip.
+              <Truck className="size-5 text-faint" />Waiting for a truck.
             </div>
-          ) : checked !== ref.trim() || check.isLoading ? <Skeleton className="h-[96px]" /> : check.error ? check.error.status === 404 && listOpen ? choosing : (
-            <Verdict tone="bad" title={check.error.status === 404 ? `No loading slip ${checked}` : "The slip could not be checked"}
-              lines={[check.error.status === 404 ? "Check the number on the driver's slip, or ask sales." : check.error.message]} />
-          ) : slip && c ? (
+          ) : checked !== reg.trim() || check.isLoading ? <Skeleton className="h-[96px]" /> : check.error ? listOpen ? choosing : (
+            <Verdict tone="bad" title={check.error.status === 422 ? "Check the vehicle number" : "The truck could not be checked"} lines={[check.error.message]} />
+          ) : v && !slip && !inside ? listOpen && !v.lastTrip ? choosing : (
+            <Verdict tone="bad" title={`No loading slip for ${v.vehicleReg}`}
+              lines={[...(v.lastTrip ? [`Last left ${leftAt(v.lastTrip.exitedAt)}${v.lastTrip.slipNo ? ` on ${v.lastTrip.slipNo}` : ""}.`] : []),
+                "Ask sales for its slip. Suppliers and visitors go in under Other vehicle in."]} />
+          ) : v ? (
             <div className="grid gap-3">
               {inside ? (
-                <Verdict tone="info" title={`${inside.vehicleReg} is already inside`} lines={[`Came in at ${time(inside.enteredAt)} on ${inside.passNo}.`]}
+                <Verdict tone="info" title={`${inside.vehicleReg} is already inside`}
+                  lines={[`Came in at ${time(inside.enteredAt)} on ${inside.passNo}${inside.slipNo ? `, slip ${inside.slipNo}` : `: ${inside.party ?? GATE_PURPOSE[inside.purpose]}`}.`]}
                   action={exitState(inside).ready ? <Button variant="primary" onClick={() => onLetOut(inside)}><LogOut />Let out</Button> : <span className="text-[12.5px] text-muted">{exitState(inside).why}</span>} />
-              ) : c.pass ? (
-                <Verdict tone="neutral" title={`${c.pass.vehicleReg} has already been in and out`} lines={[`Left at ${c.pass.exitedAt ? time(c.pass.exitedAt) : "—"} with ${c.pass.exitRef ?? "no document"}.`]} />
-              ) : c.late ? (
-                <Verdict tone="info" title={`Record ${slip.vehicleReg ?? "the truck"} coming in`}
-                  lines={[`Weighed in at ${time(c.late.weighedAt)}${c.late.bridge ? ` at the ${BRIDGE[c.late.bridge].toLowerCase()}` : ""} on ${c.late.ticketNo}, before the gate recorded it.`,
-                    `Check the plate reads ${slip.vehicleReg} and the truck is on site.`]}
+              ) : !slip ? null : v.pass ? (
+                <Verdict tone="neutral" title={`${v.pass.vehicleReg} has already been in and out on ${slip.slipNo}`} lines={[`Left at ${v.pass.exitedAt ? time(v.pass.exitedAt) : "—"} with ${v.pass.exitRef ?? "no document"}.`]} />
+              ) : v.late ? (
+                <Verdict tone="info" title={`Record ${slip.vehicleReg ?? v.vehicleReg} coming in`}
+                  lines={[`Weighed in at ${time(v.late.weighedAt)}${v.late.bridge ? ` at the ${BRIDGE[v.late.bridge].toLowerCase()}` : ""} on ${v.late.ticketNo}, before the gate recorded it.`,
+                    "Check the truck is on site."]}
                   action={<Button variant="primary" loading={admit.isPending} onClick={() => admit.mutate(slip.slipNo)}><DoorOpen />Record entry</Button>} />
-              ) : c.gate.mayEnter ? (
-                <Verdict tone="good" title={`Let ${slip.vehicleReg} in`} lines={[`Check the plate reads ${slip.vehicleReg} and the driver is ${slip.driverName ?? "on the slip"}.`]}
+              ) : v.gate?.mayEnter ? (
+                <Verdict tone="good" title={`Let ${slip.vehicleReg ?? v.vehicleReg} in`}
+                  lines={[`Check the driver is ${slip.driverName ?? "on the slip"} and has slip ${slip.slipNo}.`,
+                    ...(back ? [`Back again: left ${leftAt(back.exitedAt)}${back.slipNo ? ` on ${back.slipNo}` : ""}.`] : [])]}
                   action={<Button variant="primary" loading={admit.isPending} onClick={() => admit.mutate(slip.slipNo)}><DoorOpen />Let in</Button>} />
               ) : (
-                <Verdict tone="bad" title={`Keep ${slip.vehicleReg ?? "the truck"} out`} lines={c.gate.problems} />
+                <Verdict tone="bad" title={`Keep ${slip.vehicleReg ?? v.vehicleReg} out`} lines={v.gate?.problems ?? []} />
               )}
-              <Figures rows={[
+              {slip ? <Figures rows={[
                 ["Customer", slip.customerName], ["Order · slip", `${slip.orderNo} · ${slip.slipNo}`],
-                ["Load", `${qty(slip.quantity, slip.uom)} ${slip.product}`], ["Truck · driver", `${slip.vehicleReg ?? "Not named"} · ${slip.driverName ?? "—"}`],
-              ]} />
+                ["Load", `${qty(slip.quantity, slip.uom)} ${slip.product}`], ["Driver", slip.driverName ?? "—"],
+                ...(back ? [["Last trip", `${back.slipNo ?? back.passNo} · left ${leftAt(back.exitedAt)}`] as [string, string]] : []),
+              ]} /> : null}
+              {!inside && v.others.length ? (
+                <div className="flex flex-wrap items-center gap-2 text-[12.5px]" role="group" aria-label="Other slips for this truck">
+                  <span className="text-muted">Other slips:</span>
+                  {v.others.map((o) => (
+                    <button key={o.id} type="button" onClick={() => setHanded({ reg: checked, slipNo: o.slipNo })} aria-label={`Use ${o.slipNo} instead`}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-1 text-fg transition-colors hover:border-accent hover:bg-accent-soft">
+                      <FileText className="size-3.5 text-faint" /><span className="font-mono">{o.slipNo}</span><span className="text-muted">· {o.customerName} · {qty(o.quantity, o.uom)}</span>
+                    </button>
+                  ))}
+                </div>
+              ) : null}
             </div>
           ) : null}
         </div>

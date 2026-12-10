@@ -57,6 +57,13 @@ class GateController {
         return gate.check(ref);
     }
 
+    @Operation(summary = "Arrival clearance by vehicle number: the truck's pass if it is inside, else the loading slip it is here for and whether it may come in, "
+            + "its other open slips and its last trip. slip: one of its open slips, to come in on that one instead")
+    @GetMapping("/vehicle")
+    Map<String, Object> arrival(@RequestParam String reg, @RequestParam(required = false) String slip) {
+        return gate.vehicle(reg, slip);
+    }
+
     @Operation(summary = "Let a cement truck in on its loading slip")
     @PostMapping("/cement")
     @ResponseStatus(HttpStatus.CREATED)

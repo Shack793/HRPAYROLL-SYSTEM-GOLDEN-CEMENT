@@ -115,7 +115,10 @@ public class Gate {
     /** On scanning a loading slip: the slip, whether the truck may come in and why not, and its pass if it is already in. */
     @Transactional(readOnly = true)
     public Map<String, Object> check(String ref) {
-        LoadingApi.Slip slip = loading.find(ref).orElseThrow(() -> new NotFoundException("Loading slip " + ref));
+        return check(loading.find(ref).orElseThrow(() -> new NotFoundException("Loading slip " + ref)));
+    }
+
+    private Map<String, Object> check(LoadingApi.Slip slip) {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("slip", slip);
         LoadingApi.GateCheck clearance = loading.gate(slip.slipNo());
@@ -130,6 +133,63 @@ public class Gate {
         }
         out.put("gate", clearance);
         pass.ifPresent(p -> out.put("pass", withExit(p)));
+        return out;
+    }
+
+    /**
+     * Arrival clearance by the vehicle number on the plate (spaces and dashes don't matter). A truck inside: its gate pass. Otherwise
+     * the loading slip it is here for, checked as {@link #check(String)} checks a slip: one weighed in before the gate recorded it,
+     * else the slip named ({@code slipNo}, or a scanned QR), else the first of its open slips (one part-way through, today's
+     * booking, then earlier, then later). Its other open slips wait for later trips, and its last trip says when it last left.
+     * <p>
+     * A truck back on a new slip: its last slip is used (dispatched), so only the new one is open; it comes in on that slip, on a
+     * new gate pass. Each slip lets a truck in once, and a truck is on site once at a time.
+     */
+    @Transactional(readOnly = true)
+    public Map<String, Object> vehicle(String typed, String slipNo) {
+        String text = typed == null ? "" : typed.strip();
+        if (text.isEmpty()) throw new BusinessRuleException("REG_REQUIRED", "Enter the vehicle number.");
+        // A scanner may still read the QR on the driver's slip: the truck at the gate is the one on it.
+        Optional<LoadingApi.Slip> scanned = text.length() >= 6 ? loading.find(text).filter(s -> s.vehicleReg() != null) : Optional.empty();
+        String reg = scanned.map(LoadingApi.Slip::vehicleReg).orElse(text);
+        String named = scanned.map(LoadingApi.Slip::slipNo).orElse(slipNo == null ? null : LoadingApi.reference(slipNo));
+        String key = OperationsAccess.regKey(reg);
+        if (key.length() < 3 || key.length() > 20) throw new BusinessRuleException("BAD_REG", "Enter the registration as on the plate, for example GR 4410-24.");
+
+        PassView inside = jdbc.sql(SELECT + " WHERE p.vehicle_key = :k AND p.status = 'ON_SITE'").param("k", key).query(PassView.class)
+                .optional().map(this::withExit).orElse(null);
+        PassView last = jdbc.sql(SELECT + " WHERE p.vehicle_key = :k AND p.status = 'LEFT' ORDER BY p.exited_at DESC, p.id DESC LIMIT 1")
+                .param("k", key).query(PassView.class).optional().orElse(null);
+        List<LoadingApi.Slip> open = loading.openSlipsForVehicle(reg);
+        // A slip that has let its truck in once is never offered again, even if it is somehow still open.
+        Set<UUID> used = open.isEmpty() ? Set.of() : Set.copyOf(jdbc.sql("SELECT slip_id FROM weighbridge.gate_passes WHERE slip_id IN (:ids)")
+                .param("ids", open.stream().map(LoadingApi.Slip::id).toList()).query(UUID.class).list());
+
+        LoadingApi.Slip slip;
+        if (inside != null) {
+            slip = inside.slipId() == null ? null : loading.slip(inside.slipId()).orElse(null);
+        } else {
+            Optional<UUID> late = jdbc.sql("""
+                    SELECT t.slip_id FROM weighbridge.tickets t
+                    WHERE t.vehicle_key = :k AND t.slip_id IS NOT NULL AND t.gate_note IS NOT NULL AND t.gate_pass_id IS NULL AND t.voided_at IS NULL
+                      AND t.weighed_at > :since AND""" + " " + TRIP_GOING_ON + """
+                    ORDER BY t.weighed_at DESC LIMIT 1
+                    """).param("k", key).param("since", clock.now().minusHours(Tickets.OPEN_HOURS)).query(UUID.class).optional();
+            slip = late.flatMap(loading::slip)
+                    .or(() -> open.stream().filter(s -> s.slipNo().equalsIgnoreCase(named == null ? "" : named) && !used.contains(s.id())).findFirst())
+                    .or(() -> open.stream().filter(s -> !used.contains(s.id())).findFirst())
+                    .or(() -> open.stream().findFirst())
+                    .orElse(null);
+        }
+
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("vehicleReg", slip != null && slip.vehicleReg() != null ? slip.vehicleReg() : inside != null ? inside.vehicleReg()
+                : !open.isEmpty() ? open.getFirst().vehicleReg() : last != null ? last.vehicleReg() : reg.toUpperCase(java.util.Locale.ROOT));
+        if (slip != null) out.putAll(check(slip));
+        if (inside != null) out.put("inside", inside);
+        if (last != null) out.put("lastTrip", last);
+        UUID chosen = slip == null ? null : slip.id();
+        out.put("others", open.stream().filter(s -> !s.id().equals(chosen) && !used.contains(s.id())).toList());
         return out;
     }
 

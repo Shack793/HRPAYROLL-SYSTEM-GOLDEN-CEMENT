@@ -502,6 +502,90 @@ class WeighbridgeIntegrationTest {
         assertThat(as(GATE, () -> gate.exit(pass.id(), "WB-" + t.ticketNo())).status()).isEqualTo("LEFT");
     }
 
+    @Test
+    void theGateClearsATruckByItsPlateAndATruckBackOnANewSlipComesInOnThatOne() {
+        CustomerView c = distributor();
+        String reg = reg("GV");
+        Sales.OrderView first = confirmedOrder(c, reg);
+        Sales.SlipView one = loading.forOrder(first.id()).get(0);
+        as(MANAGER, () -> orders.sendForLoading(first.id(), null));
+
+        // Typed as the guard reads the plate: spaces, dashes and case don't matter.
+        String typed = reg.replaceAll("[\\s-]", "").toLowerCase(java.util.Locale.ROOT);
+        Map<String, Object> arriving = as(GATE, () -> gate.vehicle(typed, null));
+        assertThat(arriving.get("vehicleReg")).isEqualTo(reg);
+        assertThat(slipOf(arriving)).isEqualTo(one.slipNo());
+        assertThat(((com.pms.finance.sales.LoadingApi.GateCheck) arriving.get("gate")).mayEnter()).isTrue();
+        assertThat(arriving).doesNotContainKeys("inside", "lastTrip", "pass");
+        Gate.PassView pass = as(GATE, () -> gate.admitCement(one.slipNo()));
+
+        // Inside: its plate finds its pass.
+        assertThat(((Gate.PassView) as(GATE, () -> gate.vehicle(reg, null)).get("inside")).id()).isEqualTo(pass.id());
+        TicketView t = scale(scaleNo(), reg, "DISPATCH", "45000", "15000", one.slipNo());
+        as(OPERATOR, () -> waybills.pdf(t.id()));
+        as(GATE, () -> gate.exit(pass.id(), "WB-" + t.ticketNo()));
+
+        // Gone with no new slip: nothing to come in on, and when it last left.
+        Map<String, Object> gone = as(GATE, () -> gate.vehicle(reg, null));
+        assertThat(gone).doesNotContainKeys("slip", "inside");
+        assertThat(((Gate.PassView) gone.get("lastTrip")).slipNo()).isEqualTo(one.slipNo());
+        assertThat((List<?>) gone.get("others")).isEmpty();
+
+        // Back soon after on a new slip: the new slip comes up, never the used one, and it comes in on a pass of its own.
+        Sales.OrderView second = confirmedOrder(c, reg);
+        Sales.SlipView two = loading.forOrder(second.id()).get(0);
+        as(MANAGER, () -> orders.sendForLoading(second.id(), null));
+        Map<String, Object> back = as(GATE, () -> gate.vehicle(reg, null));
+        assertThat(slipOf(back)).isEqualTo(two.slipNo());
+        assertThat(((com.pms.finance.sales.LoadingApi.GateCheck) back.get("gate")).mayEnter()).isTrue();
+        assertThat(((Gate.PassView) back.get("lastTrip")).slipNo()).isEqualTo(one.slipNo());
+        Gate.PassView again = as(GATE, () -> gate.admitCement(two.slipNo()));
+        assertThat(again.id()).isNotEqualTo(pass.id());
+        assertThat(again.slipNo()).isEqualTo(two.slipNo());
+        assertRule(() -> as(GATE, () -> gate.admitCement(one.slipNo())), "ALREADY_IN");
+        // Weighed on this visit, the truck's new slip carries the load, not the old one.
+        TicketView in = as(OPERATOR, () -> tickets.manual(byHand("ENTRY", reg, "DISPATCH", null, "15000", null)));
+        assertThat(in.slipNo()).isEqualTo(two.slipNo());
+        assertThat(in.gatePassId()).isEqualTo(again.id());
+    }
+
+    @Test
+    void aTruckWithTwoSlipsComesInOnTheFirstUnlessTheGuardTakesTheOtherTheDriverHandsOver() {
+        CustomerView c = distributor();
+        String reg = reg("GU");
+        Sales.OrderView a = confirmedOrder(c, reg);
+        Sales.OrderView b = confirmedOrder(c, reg);
+        Sales.SlipView first = loading.forOrder(a.id()).get(0);
+        Sales.SlipView second = loading.forOrder(b.id()).get(0);
+        as(MANAGER, () -> orders.sendForLoading(a.id(), null));
+        as(MANAGER, () -> orders.sendForLoading(b.id(), null));
+
+        Map<String, Object> check = as(GATE, () -> gate.vehicle(reg, null));
+        assertThat(slipOf(check)).isEqualTo(first.slipNo());
+        assertThat((List<?>) check.get("others")).extracting(s -> ((com.pms.finance.sales.LoadingApi.Slip) s).slipNo()).containsExactly(second.slipNo());
+
+        // The driver hands over the other slip: named, it comes up instead, and the first waits.
+        Map<String, Object> other = as(GATE, () -> gate.vehicle(reg, second.slipNo()));
+        assertThat(slipOf(other)).isEqualTo(second.slipNo());
+        assertThat((List<?>) other.get("others")).extracting(s -> ((com.pms.finance.sales.LoadingApi.Slip) s).slipNo()).containsExactly(first.slipNo());
+        // A scanner sending the slip's QR does the same.
+        assertThat(slipOf(as(GATE, () -> gate.vehicle("https://plant.example/verify/" + second.token(), null)))).isEqualTo(second.slipNo());
+        // A slip of another truck is never taken for this one.
+        String elsewhere = reg("GW");
+        Sales.OrderView x = confirmedOrder(c, elsewhere);
+        assertThat(slipOf(as(GATE, () -> gate.vehicle(reg, loading.forOrder(x.id()).get(0).slipNo())))).isEqualTo(first.slipNo());
+
+        assertThat(as(GATE, () -> gate.admitCement(second.slipNo())).slipNo()).isEqualTo(second.slipNo());
+        assertThat(slipOf(as(GATE, () -> gate.vehicle(reg, null)))).as("inside on the slip it came in on").isEqualTo(second.slipNo());
+        assertRule(() -> as(GATE, () -> gate.vehicle(" ", null)), "REG_REQUIRED");
+        assertRule(() -> as(GATE, () -> gate.vehicle("G-", null)), "BAD_REG");
+    }
+
+    private static String slipOf(Map<String, Object> check) {
+        Object slip = check.get("slip");
+        return slip == null ? null : ((com.pms.finance.sales.LoadingApi.Slip) slip).slipNo();
+    }
+
     private String cementSlip(String reg) {
         return ((com.pms.finance.sales.LoadingApi.Slip) as(OPERATOR, () -> tickets.truck(reg)).get("cementSlip")).slipNo();
     }
@@ -907,6 +991,10 @@ class WeighbridgeIntegrationTest {
         Map<String, Object> check = as(GATE, () -> gate.check(slip.token()));
         assertThat(((com.pms.finance.sales.LoadingApi.GateCheck) check.get("gate")).mayEnter()).isTrue();
         assertThat(((Gate.LateEntry) check.get("late")).ticketNo()).isEqualTo(no);
+        // By its plate too: the slip it was weighed in on comes up, for the gate to record late.
+        Map<String, Object> byPlate = as(GATE, () -> gate.vehicle(reg, null));
+        assertThat(((com.pms.finance.sales.LoadingApi.Slip) byPlate.get("slip")).slipNo()).isEqualTo(slip.slipNo());
+        assertThat(((Gate.LateEntry) byPlate.get("late")).ticketNo()).isEqualTo(no);
         assertThat(as(GATE, () -> gate.searchSlips(slip.slipNo()))).first().satisfies(m -> {
             assertThat(m.late()).isTrue();
             assertThat(m.ready()).isTrue();
