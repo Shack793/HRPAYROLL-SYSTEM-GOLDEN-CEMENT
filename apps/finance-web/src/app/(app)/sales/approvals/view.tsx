@@ -11,6 +11,7 @@ import { NoteDialog } from "@/components/sales/order-detail";
 import { matchesQuery, SearchBox, today } from "@/components/toolbar";
 import { api, useAction, useApi } from "@/lib/api";
 import { useCan } from "@/lib/me";
+import { MessageButton } from "@/components/chat/drawer";
 import { type Decision, type QueueItem, qty, shortDay, type StockLine, truckCount, waited } from "@/lib/sales";
 
 type Show = "all" | "late" | "clear" | "review";
@@ -192,6 +193,8 @@ function QueueCard({ item: i, focused, selected, onSelect, onApprove, onReturn, 
       <div className="min-w-0 lg:border-l lg:border-border lg:pl-5"><Checks checks={i.checks} compact /></div>
       <div className="flex flex-col items-stretch justify-between gap-3 lg:w-48 lg:items-end">
         <div className="lg:text-right"><p className="text-[12px] text-muted">Total</p><p className="text-[22px] font-semibold tabular text-ink">{money(o.total)}</p></div>
+        <MessageButton label="Message distributor" variant="ghost" className="lg:self-end"
+          target={{ toType: "CUSTOMER", toKey: o.customerId, asDesk: "SALES", topicType: "ORDER", topicId: o.id }} />
         {i.ownOrder ? <p className="text-[12px] text-muted lg:text-right">Someone else decides this one.</p> : (
           <div className="grid gap-2 lg:w-full">
             <Button variant="primary" onClick={onApprove}><CheckCheck />{i.amendment ? "Approve again" : "Approve"}</Button>

@@ -7,6 +7,9 @@ import {
 } from "lucide-react";
 import { Button, cn, compactMoney, Dialog, EmptyState, Field, Input, money, relative, Skeleton, toNumber, dateTime } from "@pms/ui";
 import { useApi } from "@/lib/api";
+import { MessageMenu } from "@/components/chat/drawer";
+import { truckChats } from "@/lib/chat";
+import { useRetailer } from "@/lib/me";
 import { usePortalPreferences } from "@/lib/portal";
 import { changeNote, collectionExpired, eventNote, eventTitle, type EventView, type OrderStatus, type Position, type SlipView, STEPS, stepOf, shortDay, qty } from "@/lib/sales";
 import { ChangeRows, OrderBadge, SlipBadge } from "@/components/sales/bits";
@@ -40,6 +43,7 @@ export function CreditPanel({ position, overdue = 0 }: { position: Position; ove
 }
 
 export function TruckBoard({ compact = false }: { compact?: boolean }) {
+  const retailer = useRetailer();
   const q = useApi<SlipView[]>('/api/v1/portal/tracking', undefined, { refetchInterval:15000 });
   const [search, setSearch] = React.useState('');
   const [filter, setFilter] = React.useState('ALL');
@@ -61,7 +65,7 @@ export function TruckBoard({ compact = false }: { compact?: boolean }) {
         <dl className="portal-facts"><div><dt>Driver</dt><dd>{s.driverName || 'Awaiting assignment'}</dd></div><div><dt>Load</dt><dd>{qty(gone && s.bagsLoaded && s.uom === 'BAG' ? s.bagsLoaded : s.quantity,s.uom)}</dd></div>{gone ? <><div><dt>Cement weighed</dt><dd className="tabular">{weighedFull(s) ? <><strong className="text-ink">{kg(s.netKg)}</strong> <span className="text-faint">({tonnesOfKg(s.netKg)})</span></> : <span className="text-warn">Not weighed</span>}</dd></div><div><dt>Invoice</dt><dd className="font-mono">{s.invoiceNo ?? 'Being issued'}</dd></div></>
           : s.tareKg != null ? <><div><dt>Empty weight</dt><dd className="tabular">{kg(s.tareKg)}</dd></div><div><dt>Full weight</dt><dd className="tabular">{s.grossKg != null ? kg(s.grossKg) : 'Loading now'}</dd></div></> : <><div><dt>Loading point</dt><dd>{s.loadingPoint || 'Not assigned'}</dd></div><div><dt>Scheduled</dt><dd>{shortDay(s.scheduledDate)}</dd></div></>}</dl>
         {s.holdReason ? <p className="rounded-lg bg-warn-soft p-3 text-xs text-warn">{s.holdReason}</p> : null}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3"><Link className="portal-truck-above text-xs font-medium text-accent-ink" href={`/portal/orders/${s.orderId}#slip-${s.id}`}>{s.orderNo} →</Link><a className="portal-truck-above text-xs text-muted hover:text-ink" href={`/api/bff/api/v1/portal/slips/${s.id}/pdf`} target="_blank" rel="noopener"><FileText className="inline size-3 mr-1" />Loading slip</a></div>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3"><Link className="portal-truck-above text-xs font-medium text-accent-ink" href={`/portal/orders/${s.orderId}#slip-${s.id}`}>{s.orderNo} →</Link><span className="flex items-center gap-3"><a className="portal-truck-above text-xs text-muted hover:text-ink" href={`/api/bff/api/v1/portal/slips/${s.id}/pdf`} target="_blank" rel="noopener"><FileText className="inline size-3 mr-1" />Loading slip</a>{!retailer && s.vehicleReg && s.status !== 'CANCELLED' ? <MessageMenu portal options={truckChats(s.id)} className="portal-truck-above h-7 px-2 text-xs" /> : null}</span></div>
         <p className="text-[10px] text-faint">{s.leftAt ? `Left the plant ${dateTime(s.leftAt)}${s.weighbridgeTicket ? ` · ticket ${s.weighbridgeTicket}` : ''}` : s.dispatchedAt ? `Weighed out ${dateTime(s.dispatchedAt)}${s.weighbridgeTicket ? ` · ticket ${s.weighbridgeTicket}` : ''}` : s.weighedInAt ? `Loading since ${dateTime(s.weighedInAt)}` : 'Awaiting weigh-in'}</p>
       </article>;
     })}</div>}

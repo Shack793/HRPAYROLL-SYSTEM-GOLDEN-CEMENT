@@ -13,6 +13,8 @@ import { TruckArt } from "@/components/portal/widgets";
 import { canAccessPage } from "@/lib/access";
 import { url, useApi } from "@/lib/api";
 import { useCan, useMe } from "@/lib/me";
+import { MessageMenu } from "@/components/chat/drawer";
+import { slipChats } from "@/lib/chat";
 import { BRIDGE, bridgeFor, GATE_PURPOSE, type GatePass, type GateSlipCheck, kg, type LoadingSlip, OPS, qty, tonnesOf } from "@/lib/operations";
 
 /** Past this long on site a vehicle is a long stay. */
@@ -88,6 +90,7 @@ export function GateSheet({ pass: p, siblings, record, onClose, onNavigate, onEx
       subtitle={p ? <span className="flex flex-wrap items-center gap-x-1.5"><span className="font-mono">{p.passNo}</span><span aria-hidden className="text-faint">·</span>{GATE_PURPOSE[p.purpose]}</span> : undefined}
       actions={p ? (
         <div className="flex items-center gap-2">
+          {p.slipId ? <MessageMenu options={slipChats(p.slipId, me.roles, "GATE")} /> : null}
           {live ? <span className={cn("hidden items-center gap-1.5 text-[11px] font-medium sm:inline-flex", lookup.isFetching ? "text-accent" : "text-faint")} title="Refreshes every few seconds">
             <span className="tk-live" style={{ color: "var(--accent)" }} />Live</span> : null}
           <span className={cn("rounded-full", flash && "tk-flash")}><OpsBadge status={p.status} /></span>

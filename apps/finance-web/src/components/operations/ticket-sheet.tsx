@@ -13,6 +13,8 @@ import { ConfirmDialog } from "@/components/operations/bits";
 import { canAccessPage } from "@/lib/access";
 import { api, url, useAction, useApi } from "@/lib/api";
 import { useCan, useMe } from "@/lib/me";
+import { MessageMenu } from "@/components/chat/drawer";
+import { slipChats } from "@/lib/chat";
 import {
   AUTO_APPROVED, BRIDGE, bridgeFor, type Item, kg, OPERATION, OPS, OUTCOME, REVIEW, type SlipLookup, type Supplier, type Ticket, type TicketDetail, type TicketHistory, tonnesOf,
 } from "@/lib/operations";
@@ -197,6 +199,7 @@ export function TicketSheet({ id, onClose, siblings, onNavigate }: {
           <span className={cn("hidden items-center gap-1.5 text-[11px] font-medium sm:inline-flex", detail.isFetching ? "text-accent" : "text-faint")} title="Refreshes every few seconds">
             <span className={cn("tk-live", !live && "opacity-40")} style={{ color: "var(--accent)" }} />Live
           </span>
+          {t.slipId ? <MessageMenu options={slipChats(t.slipId, me.roles, "WEIGHBRIDGE")} /> : null}
           <SourceBadge t={t} />
           <span className={cn("rounded-full", flash && "tk-flash")}><OutcomeBadge t={t} /></span>
           {siblings?.length ? (

@@ -82,6 +82,8 @@ export const PAGE_ACCESS: Record<string, readonly string[]> = {
   "/driver": ["DRIVER_APP"],
   // Everyone's own account page; distributors have theirs at /portal/profile.
   "/profile": ["FINANCE_VIEW", "OPERATIONS_VIEW"],
+  // Messages: everyone's own conversations; distributors have theirs at /portal/messages.
+  "/messages": ["FINANCE_VIEW", "OPERATIONS_VIEW"],
 };
 /** Where each plant role starts its day. */
 const PLANT_HOME: [string, string][] = [
@@ -91,7 +93,7 @@ const PLANT_HOME: [string, string][] = [
   ["appointment_officer", "/operations/appointments"], ["gate_officer", "/operations/gate"], ["operations_viewer", "/operations"],
 ];
 /** Pages that belong to the person rather than to a job: reachable, but never anyone's landing page. */
-const PERSONAL_PAGES = ["/profile"];
+const PERSONAL_PAGES = ["/profile", "/messages"];
 
 const pagePaths = Object.keys(PAGE_ACCESS).sort((a, b) => b.length - a.length);
 

@@ -9,7 +9,9 @@ import { OpsBadge } from "@/components/operations/bits";
 import { OperationsNav, OperationsError, RefreshStatus } from "@/components/operations/workspace";
 import { matchesQuery, SearchBox, today } from "@/components/toolbar";
 import { api, useAction, useApi } from "@/lib/api";
-import { useCan } from "@/lib/me";
+import { useCan, useMe } from "@/lib/me";
+import { MessageMenu } from "@/components/chat/drawer";
+import { slipChats } from "@/lib/chat";
 import { type BayLane, kg, type LoadingBoard, type LoadingSlip, OPS, qty } from "@/lib/operations";
 
 type BayTruck = BayLane["trucks"][number];
@@ -284,6 +286,7 @@ function Steps({ step, status, at }: { step: number; status: string; at?: (strin
 function TruckSheet({ truck, lane, canLoad, tolerance, onClose }: {
   truck: BayTruck | null; lane?: string; canLoad: boolean; tolerance: number; onClose: () => void;
 }) {
+  const me = useMe();
   const s = truck?.slip ?? null;
   const ticket = truck?.ticket ?? null;
   const [bags, setBags] = React.useState("");
@@ -319,6 +322,7 @@ function TruckSheet({ truck, lane, canLoad, tolerance, onClose }: {
       title={<span className="flex flex-wrap items-center gap-2.5"><span className="font-mono tracking-wide">{s.vehicleReg ?? "Truck not named"}</span><OpsBadge status={s.status} context="slip" /></span>}
       description={`${s.customerName}${lane ? ` · ${lane}` : ""}`}
       footer={<>
+        <MessageMenu options={slipChats(s.id, me.roles, "LOADING_BAY")} className="mr-auto" />
         <Button variant="ghost" onClick={onClose} disabled={busy}>Close</Button>
         {editable ? (
           <Button variant="primary" loading={busy} disabled={!bagsOk} onClick={() => save.mutate({ bags: bagged ? bags : null })}><Check />Mark as loaded</Button>

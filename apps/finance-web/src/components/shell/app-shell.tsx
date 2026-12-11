@@ -2,7 +2,7 @@
 
 import type { Me } from "@pms/api-client";
 import { cn, CommandPalette, type CommandItem, Kbd, LiveDot, Menu, Tooltip, compactMoney } from "@pms/ui";
-import { Store, X, ClipboardList, FileText, LayoutDashboard, LogOut, Moon, PackagePlus, PanelLeft, Plus, Receipt, Search, Sun, Truck, UserRound, Users, UsersRound, Wallet } from "lucide-react";
+import { MessagesSquare, Store, X, ClipboardList, FileText, LayoutDashboard, LogOut, Moon, PackagePlus, PanelLeft, Plus, Receipt, Search, Sun, Truck, UserRound, Users, UsersRound, Wallet } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
@@ -18,13 +18,15 @@ import { IdleGuard } from "./idle-guard";
 import { NAV, type NavGroup } from "./nav";
 import { PortalTools, PortalMobileNav } from "@/components/portal/tools";
 import { SecondFactorPrompt } from "@/components/second-factor-prompt";
+import { ChatNotifier } from "@/components/chat/notifier";
+import { type ChatUnread, UNREAD } from "@/lib/chat";
 
 export function AppShell({ me, children, portal = false, hrUrl }: { me: Me; children: React.ReactNode; portal?: boolean; hrUrl?: string }) {
   return (
     <MeProvider me={me}>
-      {portal ? <Shell me={me} portal>{children}</Shell>
-        : (me.permissions ?? []).includes("FINANCE_VIEW") ? <LiveProvider><Shell me={me} hrUrl={hrUrl}>{children}</Shell></LiveProvider>
-        : <Shell me={me} hrUrl={hrUrl}>{children}</Shell>}
+      <LiveProvider>
+        {portal ? <Shell me={me} portal>{children}</Shell> : <Shell me={me} hrUrl={hrUrl}>{children}</Shell>}
+      </LiveProvider>
       <SecondFactorPrompt portal={portal} />
     </MeProvider>
   );
@@ -76,7 +78,9 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
   const fleet = useApi<{ total: number }>(!portal && perms.has("FLEET_APPROVE") ? "/api/v1/operations/fleet/approvals/counts" : null, undefined, { refetchInterval: 60_000 });
   const supply = useApi<{ awaitingSignOff: number; unmatched: number }>(!portal && (perms.has("SUPPLY_MANAGE") || perms.has("OPERATIONS_APPROVE"))
     ? "/api/v1/supply/summary" : null, undefined, { refetchInterval: 120_000 });
+  const chat = useApi<ChatUnread>(UNREAD, undefined, { refetchInterval: 120_000 });
   const badges: Record<string, number | undefined> = {
+    messages: chat.data?.messages,
     approvals: counts.data?.awaitingMe,
     unbilled: unbilled.data?.unbilled,
     bank: cc.data?.attention?.bank_lines,
@@ -103,6 +107,7 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
   const portalNav: NavGroup[] = retailer ? [
     { label: "Ordering", items: [
       { href: "/portal/retailer", label: "Home", icon: <LayoutDashboard />, badge: "needs" },
+      { href: "/portal/messages", label: "Messages", icon: <MessagesSquare />, badge: "messages" },
       { href: "/portal/order", label: "Order cement", icon: <PackagePlus /> },
       { href: "/portal/retailer-orders", label: "My orders", icon: <ClipboardList /> },
       { href: "/portal/retailer-billing", label: "My account", icon: <Receipt /> },
@@ -110,6 +115,7 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
   ] : [
     { label: "Ordering", items: [
       { href: "/portal", label: "Home", icon: <LayoutDashboard />, badge: "needs" },
+      { href: "/portal/messages", label: "Messages", icon: <MessagesSquare />, badge: "messages" },
       { href: "/portal/order", label: "Place an order", icon: <PackagePlus /> },
       { href: "/portal/orders", label: "Orders", icon: <ClipboardList /> },
       { href: "/portal/tracking", label: "Truck board", icon: <Truck /> },
@@ -161,7 +167,7 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
     : href === "/finance" || href === "/sales" || href === "/operations" ? pathname === href
       : href === "/driver" ? pathname === href || pathname.startsWith("/driver/trips/") : pathname === href || pathname.startsWith(`${href}/`);
   const plant = pathname.startsWith("/operations") || (perms.has("OPERATIONS_VIEW") && !perms.has("FINANCE_VIEW"));
-  const currentPage = groups.flatMap((g) => g.items).find((i) => isActive(i.href))?.label ?? (pathname.endsWith("/profile") ? "Profile" : portal ? "Distributor portal" : "Finance workspace");
+  const currentPage = groups.flatMap((g) => g.items).find((i) => isActive(i.href))?.label ?? (pathname.endsWith("/profile") ? "Profile" : pathname.endsWith("/messages") ? "Messages" : portal ? "Distributor portal" : "Finance workspace");
 
   const renderNav = (compact: boolean) => (
     <nav aria-label={portal ? "Distributor navigation" : "Finance navigation"} className="flex flex-1 flex-col gap-5 overflow-y-auto px-3 pb-4 scrollbar-thin">
@@ -261,6 +267,7 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
 
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} items={commandItems} onSearch={portal ? undefined : search} />
       {portal ? <PortalMobileNav /> : null}
+      <ChatNotifier portal={portal} />
       <IdleGuard />
     </div>
   );

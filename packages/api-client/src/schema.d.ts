@@ -362,6 +362,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operations/fleet/drivers/{id}/sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Link the driver to a sign-in with the driver role (userId null unlinks) */
+        put: operations["linkSignIn"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/integration/products/{sku}": {
         parameters: {
             query?: never;
@@ -475,6 +492,155 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/supply/discharges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Discharges (status OPEN, AWAITING_SIGN_OFF, FINISHED, CANCELLED or ALL), open first */
+        get: operations["list"];
+        put?: never;
+        post: operations["open"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/supply/discharges/{id}/sign-off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["signOff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/supply/discharges/{id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Discharging goes on: in progress again */
+        post: operations["resume"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/supply/discharges/{id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reopen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/supply/discharges/{id}/loads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add received loads (weighbridge tickets) to the discharge */
+        post: operations["assign_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/supply/discharges/{id}/loads/{ticketId}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["remove"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/supply/discharges/{id}/hold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Put discharging on hold: trucks don't go out for it until it resumes */
+        post: operations["hold"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/supply/discharges/{id}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Complete: compare what arrived with what was expected (beyond the tolerance it waits for a sign-off); its bookings end */
+        post: operations["finish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/supply/discharges/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/staff": {
         parameters: {
             query?: never;
@@ -483,7 +649,7 @@ export interface paths {
             cookie?: never;
         };
         /** Everyone who can sign in, with roles, status, second factor and sessions */
-        get: operations["list"];
+        get: operations["list_1"];
         put?: never;
         /** Create a sign-in. The temporary password is returned once and must be changed at first sign-in. */
         post: operations["create"];
@@ -698,7 +864,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_1"];
+        get: operations["list_2"];
         put?: never;
         /** Take an order for a distributor (set submit to send it for approval at once) */
         post: operations["create_1"];
@@ -865,7 +1031,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["cancel"];
+        post: operations["cancel_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1469,7 +1635,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["resume"];
+        post: operations["resume_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1501,7 +1667,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["remove"];
+        post: operations["remove_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1651,7 +1817,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["cancel_1"];
+        post: operations["cancel_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1825,7 +1991,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_2"];
+        get: operations["list_3"];
         put?: never;
         /** Place an order (set submit to send it for approval at once; otherwise it is saved as a draft) */
         post: operations["create_3"];
@@ -1962,7 +2128,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["cancel_2"];
+        post: operations["cancel_3"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1976,7 +2142,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_3"];
+        get: operations["list_4"];
         put?: never;
         post: operations["create_4"];
         delete?: never;
@@ -2575,6 +2741,220 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operations/fleet/vehicles/{id}/services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record a service, repair, tyres or inspection on a truck */
+        post: operations["addService"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/fleet/vehicles/{id}/breakdowns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Report a truck broken down: it stops taking bookings and can't leave */
+        post: operations["reportBreakdown"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/fleet/trip-routes/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["rejectRoute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/fleet/trip-routes/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["approveRoute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/fleet/routes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Saved routes (status ACTIVE, RETIRED or ALL; placeId: those starting or ending there) */
+        get: operations["routes"];
+        put?: never;
+        post: operations["addRoute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/fleet/routes/{id}/retire": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["retire_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/fleet/routes/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ways to drive through the points (lat, lng), fastest first; straight lines when the road router is off */
+        post: operations["plan_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/fleet/places": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Places on the map: the plant first (all=true adds those no longer used) */
+        get: operations["places"];
+        put?: never;
+        post: operations["addPlace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/fleet/fuel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Fuel requests (status PENDING, APPROVED, OPEN, ISSUED, REJECTED, CANCELLED or ALL) */
+        get: operations["fuel"];
+        put?: never;
+        post: operations["requestFuel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/fleet/fuel/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["rejectFuel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/fleet/fuel/{id}/issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["issueFuel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/fleet/fuel/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cancelFuel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/fleet/fuel/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["approveFuel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/operations/fleet/drivers": {
         parameters: {
             query?: never;
@@ -2585,6 +2965,74 @@ export interface paths {
         get: operations["drivers"];
         put?: never;
         post: operations["addDriver"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/fleet/drivers/{id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["addEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/fleet/breakdowns/{id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close a breakdown: the truck goes back in service, to maintenance or retires */
+        post: operations["resolve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/fleet/breakdowns/{id}/relief": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a relief truck to take over the trip the broken-down truck was out on */
+        post: operations["relieve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/bulk-bookings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bulk bookings, newest first (state ACTIVE, DONE or ALL), with their trucks, loads and collective weight */
+        get: operations["list_6"];
+        put?: never;
+        /** Book several trucks at once: for a vessel's discharge (chosen, or opened from the vessel's details) or a confirmed order */
+        post: operations["book"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2608,6 +3056,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operations/appointments/{id}/route": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A trip's route: the saved routes that fit, the route waiting or approved, and those chosen before */
+        get: operations["tripRoute"];
+        put?: never;
+        /** Choose the trip's route for the driver; it waits for someone else's approval */
+        post: operations["propose"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/appointments/{id}/route/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ways to drive from the plant to where the trip goes, through any points chosen */
+        post: operations["planTrip"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/appointments/{id}/replace-truck": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Another truck (and driver) takes a booking that hasn't left; its old pass stops working */
+        post: operations["replaceTruck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/appointments/{id}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** End a booking for several loads early, between loads */
+        post: operations["finish_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/appointments/{id}/extend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** More loads, or more time, for a pickup that has started */
+        post: operations["extend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/operations/appointments/{id}/depart": {
         parameters: {
             query?: never;
@@ -2619,6 +3153,23 @@ export interface paths {
         put?: never;
         /** The gate lets a delivery or errand out (raw-material pickups leave through the weighbridge) */
         post: operations["depart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/appointments/{id}/delivered": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm a delivery for the driver (who received the cement) */
+        post: operations["delivered"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2715,7 +3266,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["reopen"];
+        post: operations["reopen_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2997,6 +3548,155 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/driver/trips/{id}/route": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Choose the trip's route; a supervisor or the appointments office approves it */
+        post: operations["propose_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/driver/trips/{id}/route/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ways to drive from the plant to where the trip goes, through any points tapped on the map */
+        post: operations["plan_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/driver/trips/{id}/positions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The truck's positions from the phone while the trip is out */
+        post: operations["positions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/driver/trips/{id}/loaded": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["loaded_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/driver/trips/{id}/errand-done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["errandDone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/driver/trips/{id}/delivered": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The cement was handed over: who received it, where, and a photo of the signed waybill */
+        post: operations["delivered_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/driver/trips/{id}/breakdown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The truck broke down on this trip */
+        post: operations["breakdown"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/driver/fuel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["requestFuel_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/driver/fuel/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cancelFuel_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documents/reprint": {
         parameters: {
             query?: never;
@@ -3036,7 +3736,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_5"];
+        get: operations["list_7"];
         put?: never;
         post: operations["create_6"];
         delete?: never;
@@ -3254,6 +3954,134 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/chat/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["chatConversations"];
+        put?: never;
+        post: operations["chatOpen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chat/conversations/{id}/typing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["chatTyping"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chat/conversations/{id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["chatResolve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chat/conversations/{id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["chatReopen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chat/conversations/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["chatRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chat/conversations/{id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["chatMessages"];
+        put?: never;
+        post: operations["chatSend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chat/conversations/{id}/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["chatClaim"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chat/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["chatUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/budgets": {
         parameters: {
             query?: never;
@@ -3261,7 +4089,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_6"];
+        get: operations["list_8"];
         put?: never;
         post: operations["create_7"];
         delete?: never;
@@ -3663,6 +4491,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/supply/discharges/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A discharge with its loads, tonnes day by day and the company trucks booked for it */
+        get: operations["detail_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["change"];
+        trace?: never;
+    };
     "/api/v1/staff/{id}": {
         parameters: {
             query?: never;
@@ -3670,7 +4515,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["detail_2"];
+        get: operations["detail_3"];
         put?: never;
         post?: never;
         /** Delete the sign-in for good. The audit trail keeps what the person did. */
@@ -3726,6 +4571,38 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["updateVehicle"];
+        trace?: never;
+    };
+    "/api/v1/operations/fleet/routes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["route"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["updateRoute"];
+        trace?: never;
+    };
+    "/api/v1/operations/fleet/places/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["updatePlace"];
         trace?: never;
     };
     "/api/v1/operations/fleet/drivers/{id}": {
@@ -3799,7 +4676,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_7"];
+        get: operations["list_9"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3816,6 +4693,57 @@ export interface paths {
             cookie?: never;
         };
         get: operations["wallet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/supply/unmatched": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Raw material received lately that is on no discharge, with the open discharges for its material */
+        get: operations["unmatched"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/supply/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open discharges, those waiting for a sign-off, loads today and receipts on no discharge */
+        get: operations["summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/supply/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What a discharge can be for: raw materials and their suppliers */
+        get: operations["options"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3998,7 +4926,7 @@ export interface paths {
             cookie?: never;
         };
         /** Trucks booked for a day, by loading point */
-        get: operations["plan_1"];
+        get: operations["plan_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4531,7 +5459,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["summary"];
+        get: operations["summary_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4693,7 +5621,7 @@ export interface paths {
             cookie?: never;
         };
         /** The wallet's headline figures, for the order form and home */
-        get: operations["summary_1"];
+        get: operations["summary_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4790,7 +5718,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["summary_2"];
+        get: operations["summary_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4957,7 +5885,7 @@ export interface paths {
             cookie?: never;
         };
         /** Retailer orders (view: OPEN, WAITING, APPROVED, DELIVERED, CLOSED or ALL; sort: newest or oldest): a retailer's own, or every retailer's for the owner */
-        get: operations["list_8"];
+        get: operations["list_10"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4973,7 +5901,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["detail_3"];
+        get: operations["detail_4"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5506,7 +6434,7 @@ export interface paths {
             cookie?: never;
         };
         /** Tickets by weighing date. outcome ATTENTION lists tickets that couldn't do their job yet */
-        get: operations["list_9"];
+        get: operations["list_11"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5523,7 +6451,7 @@ export interface paths {
             cookie?: never;
         };
         /** A ticket with its history and any ticket it corrects or was corrected by */
-        get: operations["detail_4"];
+        get: operations["detail_5"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5590,7 +6518,7 @@ export interface paths {
             cookie?: never;
         };
         /** Live figures: today against the same time yesterday, hour by hour, and what is waiting */
-        get: operations["summary_3"];
+        get: operations["summary_4"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5835,6 +6763,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operations/inventory/loading": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The day's loading: cement (finished goods officer) and raw material loads (raw materials officer); oversight sees both */
+        get: operations["board_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/inventory/loading/slips/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A cement truck's loading slip as printed for the driver (the copy its QR code checks) */
+        get: operations["slip_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/operations/inventory/counts/{id}": {
         parameters: {
             query?: never;
@@ -5970,6 +6932,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operations/fleet/vehicles/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A truck's breakdowns and service log */
+        get: operations["history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/fleet/vehicles/{id}/fuel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A truck's fuel log: each fill with the kilometres since the last and what that makes per litre */
+        get: operations["fills"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/operations/fleet/summary": {
         parameters: {
             query?: never;
@@ -5987,6 +6983,275 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operations/fleet/places/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Find a place by name: saved places, then the map's place search */
+        get: operations["search_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/fleet/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Trucks out now and between loads, and today's departures, with where they are */
+        get: operations["live"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/fleet/live/{appointmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One trip: where the truck is, its route, its trail and its timeline */
+        get: operations["liveTrip"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/fleet/fuel/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["fuelRequest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/fleet/fuel/{id}/odometer-photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The photo of the odometer sent with a fuel request */
+        get: operations["odometerPhoto"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/fleet/fuel/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["fuelSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/fleet/drivers/{id}/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A driver's record, log, recent trips, fuel and breakdowns, and the last 90 days in numbers */
+        get: operations["profile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/fleet/driver-sign-ins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sign-ins with the driver role, and the driver each is linked to */
+        get: operations["signIns_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/fleet/breakdowns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Breakdowns, open first (status OPEN, RESOLVED or ALL) */
+        get: operations["breakdowns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/fleet/breakdowns/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["breakdown_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/fleet/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Routes and fuel requests waiting for a decision */
+        get: operations["approvals_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/fleet/approvals/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many routes and fuel requests wait, and how many trucks out need attention */
+        get: operations["counts_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/bulk-bookings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A bulk booking with each truck's booking and every weighing of its trucks */
+        get: operations["detail_7"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/appointments/{id}/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The trip's timeline: route chosen and approved, out, loaded, delivered, off route, back */
+        get: operations["timeline_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/appointments/{id}/route/google": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The points that keep Google Maps on the trip's route, approved or waiting (back=true: the way back to the plant) */
+        get: operations["google"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/appointments/{id}/replacements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Trucks and drivers that could take over a booking not yet left, or a trip out on the road */
+        get: operations["replacements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/operations/appointments/{id}/pass.pdf": {
         parameters: {
             query?: never;
@@ -5995,6 +7260,40 @@ export interface paths {
             cookie?: never;
         };
         get: operations["pass"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/appointments/{id}/loads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A pickup's loads: out, loaded at the supplier, in over the weighbridge */
+        get: operations["loads"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/appointments/{id}/delivery-photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The photo of the signed waybill taken at the customer's site */
+        get: operations["deliveryPhoto"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6362,6 +7661,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/driver/trucks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The trucks the driver may ask fuel for */
+        get: operations["trucks_5"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/driver/trips/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["trip"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/driver/trips/{id}/route/google": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The points that keep Google Maps on the trip's approved route (back=true: the way back to the plant) */
+        get: operations["google_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/driver/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The driver's trips (out, coming up, lately finished) and fuel requests */
+        get: operations["home_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/driver/fuel/{id}/odometer-photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The photo of the odometer sent with one of the driver's fuel requests */
+        get: operations["odometerPhoto_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documents": {
         parameters: {
             query?: never;
@@ -6570,6 +7953,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/chat/unread": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["chatUnread"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chat/conversations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["chatConversation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chat/contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["chatContacts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chat/attachments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["chatAttachment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/budgets/{id}": {
         parameters: {
             query?: never;
@@ -6577,7 +8024,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["detail_6"];
+        get: operations["detail_8"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6737,7 +8184,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["history"];
+        get: operations["history_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6769,7 +8216,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_10"];
+        get: operations["list_12"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6801,7 +8248,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["counts_2"];
+        get: operations["counts_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6970,1261 +8417,6 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["removeContact"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/driver/fuel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["requestFuel_1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/driver/fuel/{id}/cancel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["cancelFuel_1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/driver/fuel/{id}/odometer-photo": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The photo of the odometer sent with one of the driver's fuel requests */
-        get: operations["odometerPhoto_1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/driver/me": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The driver's trips (out, coming up, lately finished) and fuel requests */
-        get: operations["home_2"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/driver/trips/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["trip"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/driver/trips/{id}/breakdown": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** The truck broke down on this trip */
-        post: operations["breakdown"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/driver/trips/{id}/delivered": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** The cement was handed over: who received it, where, and a photo of the signed waybill */
-        post: operations["delivered_1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/driver/trips/{id}/errand-done": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["errandDone"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/driver/trips/{id}/loaded": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["loaded_2"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/driver/trips/{id}/positions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** The truck's positions from the phone while the trip is out */
-        post: operations["positions"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/driver/trips/{id}/route": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Choose the trip's route; a supervisor or the appointments office approves it */
-        post: operations["propose_1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/driver/trips/{id}/route/google": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The points that keep Google Maps on the trip's approved route (back=true: the way back to the plant) */
-        get: operations["google_1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/driver/trips/{id}/route/plan": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Ways to drive from the plant to where the trip goes, through any points tapped on the map */
-        post: operations["plan_2"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/driver/trucks": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The trucks the driver may ask fuel for */
-        get: operations["trucks_5"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/appointments/{id}/delivered": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Confirm a delivery for the driver (who received the cement) */
-        post: operations["delivered"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/appointments/{id}/delivery-photo": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The photo of the signed waybill taken at the customer's site */
-        get: operations["deliveryPhoto"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/appointments/{id}/extend": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** More loads, or more time, for a pickup that has started */
-        post: operations["extend"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/appointments/{id}/finish": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** End a booking for several loads early, between loads */
-        post: operations["finish_1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/appointments/{id}/loads": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** A pickup's loads: out, loaded at the supplier, in over the weighbridge */
-        get: operations["loads"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/appointments/{id}/replace-truck": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Another truck (and driver) takes a booking that hasn't left; its old pass stops working */
-        post: operations["replaceTruck"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/appointments/{id}/replacements": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Trucks and drivers that could take over a booking not yet left, or a trip out on the road */
-        get: operations["replacements"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/appointments/{id}/route": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** A trip's route: the saved routes that fit, the route waiting or approved, and those chosen before */
-        get: operations["tripRoute"];
-        put?: never;
-        /** Choose the trip's route for the driver; it waits for someone else's approval */
-        post: operations["propose"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/appointments/{id}/route/google": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The points that keep Google Maps on the trip's route, approved or waiting (back=true: the way back to the plant) */
-        get: operations["google"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/appointments/{id}/route/plan": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Ways to drive from the plant to where the trip goes, through any points chosen */
-        post: operations["planTrip"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/appointments/{id}/timeline": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The trip's timeline: route chosen and approved, out, loaded, delivered, off route, back */
-        get: operations["timeline_1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/bulk-bookings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Bulk bookings, newest first (state ACTIVE, DONE or ALL), with their trucks, loads and collective weight */
-        get: operations["list_6"];
-        put?: never;
-        /** Book several trucks at once: for a vessel's discharge (chosen, or opened from the vessel's details) or a confirmed order */
-        post: operations["book"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/bulk-bookings/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** A bulk booking with each truck's booking and every weighing of its trucks */
-        get: operations["detail_7"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/fleet/approvals": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Routes and fuel requests waiting for a decision */
-        get: operations["approvals_1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/fleet/approvals/counts": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** How many routes and fuel requests wait, and how many trucks out need attention */
-        get: operations["counts_2"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/fleet/breakdowns": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Breakdowns, open first (status OPEN, RESOLVED or ALL) */
-        get: operations["breakdowns"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/fleet/breakdowns/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["breakdown_1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/fleet/breakdowns/{id}/relief": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Send a relief truck to take over the trip the broken-down truck was out on */
-        post: operations["relieve"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/fleet/breakdowns/{id}/resolve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Close a breakdown: the truck goes back in service, to maintenance or retires */
-        post: operations["resolve"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/fleet/driver-sign-ins": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Sign-ins with the driver role, and the driver each is linked to */
-        get: operations["signIns_1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/fleet/drivers/{id}/events": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["addEvent"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/fleet/drivers/{id}/profile": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** A driver's record, log, recent trips, fuel and breakdowns, and the last 90 days in numbers */
-        get: operations["profile"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/fleet/drivers/{id}/sign-in": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Link the driver to a sign-in with the driver role (userId null unlinks) */
-        put: operations["linkSignIn"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/fleet/fuel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Fuel requests (status PENDING, APPROVED, OPEN, ISSUED, REJECTED, CANCELLED or ALL) */
-        get: operations["fuel"];
-        put?: never;
-        post: operations["requestFuel"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/fleet/fuel/summary": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["fuelSummary"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/fleet/fuel/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["fuelRequest"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/fleet/fuel/{id}/approve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["approveFuel"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/fleet/fuel/{id}/cancel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["cancelFuel"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/fleet/fuel/{id}/issue": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["issueFuel"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/fleet/fuel/{id}/odometer-photo": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The photo of the odometer sent with a fuel request */
-        get: operations["odometerPhoto"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/fleet/fuel/{id}/reject": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["rejectFuel"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/fleet/live": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Trucks out now and between loads, and today's departures, with where they are */
-        get: operations["live"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/fleet/live/{appointmentId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** One trip: where the truck is, its route, its trail and its timeline */
-        get: operations["liveTrip"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/fleet/places": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Places on the map: the plant first (all=true adds those no longer used) */
-        get: operations["places"];
-        put?: never;
-        post: operations["addPlace"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/fleet/places/search": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Find a place by name: saved places, then the map's place search */
-        get: operations["search_1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/fleet/places/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch: operations["updatePlace"];
-        trace?: never;
-    };
-    "/api/v1/operations/fleet/routes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Saved routes (status ACTIVE, RETIRED or ALL; placeId: those starting or ending there) */
-        get: operations["routes"];
-        put?: never;
-        post: operations["addRoute"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/fleet/routes/plan": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Ways to drive through the points (lat, lng), fastest first; straight lines when the road router is off */
-        post: operations["plan_1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/fleet/routes/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["route"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch: operations["updateRoute"];
-        trace?: never;
-    };
-    "/api/v1/operations/fleet/routes/{id}/retire": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["retire_1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/fleet/trip-routes/{id}/approve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["approveRoute"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/fleet/trip-routes/{id}/reject": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["rejectRoute"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/fleet/vehicles/{id}/breakdowns": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Report a truck broken down: it stops taking bookings and can't leave */
-        post: operations["reportBreakdown"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/fleet/vehicles/{id}/fuel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** A truck's fuel log: each fill with the kilometres since the last and what that makes per litre */
-        get: operations["fills"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/fleet/vehicles/{id}/history": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** A truck's breakdowns and service log */
-        get: operations["history"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/fleet/vehicles/{id}/services": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Record a service, repair, tyres or inspection on a truck */
-        post: operations["addService"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/inventory/loading": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The day's loading: cement (finished goods officer) and raw material loads (raw materials officer); oversight sees both */
-        get: operations["board_2"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/operations/inventory/loading/slips/{id}/pdf": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** A cement truck's loading slip as printed for the driver (the copy its QR code checks) */
-        get: operations["slip_1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/supply/discharges": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Discharges (status OPEN, AWAITING_SIGN_OFF, FINISHED, CANCELLED or ALL), open first */
-        get: operations["list"];
-        put?: never;
-        post: operations["open"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/supply/discharges/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** A discharge with its loads, tonnes day by day and the company trucks booked for it */
-        get: operations["detail_2"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch: operations["change"];
-        trace?: never;
-    };
-    "/api/v1/supply/discharges/{id}/cancel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["cancel"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/supply/discharges/{id}/finish": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Complete: compare what arrived with what was expected (beyond the tolerance it waits for a sign-off); its bookings end */
-        post: operations["finish"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/supply/discharges/{id}/hold": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Put discharging on hold: trucks don't go out for it until it resumes */
-        post: operations["hold"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/supply/discharges/{id}/loads": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Add received loads (weighbridge tickets) to the discharge */
-        post: operations["assign_2"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/supply/discharges/{id}/loads/{ticketId}/remove": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["remove"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/supply/discharges/{id}/reopen": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["reopen"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/supply/discharges/{id}/resume": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Discharging goes on: in progress again */
-        post: operations["resume"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/supply/discharges/{id}/sign-off": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["signOff"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/supply/options": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** What a discharge can be for: raw materials and their suppliers */
-        get: operations["options"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/supply/summary": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Open discharges, those waiting for a sign-off, loads today and receipts on no discharge */
-        get: operations["summary"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/supply/unmatched": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Raw material received lately that is on no discharge, with the open discharges for its material */
-        get: operations["unmatched"];
-        put?: never;
-        post?: never;
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -8503,6 +8695,43 @@ export interface components {
             retiredAt?: string;
             lines?: components["schemas"]["BoqLineView"][];
         };
+        DriverView: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            phone?: string;
+            licenceNo?: string;
+            licenceClass?: string;
+            /** Format: date */
+            licenceUntil?: string;
+            active?: boolean;
+            /** Format: int32 */
+            version?: number;
+            /** Format: date-time */
+            updatedAt?: string;
+            onTrip?: string;
+            staffNo?: string;
+            status?: string;
+            statusReason?: string;
+            /** Format: date */
+            statusUntil?: string;
+            userId?: string;
+            userName?: string;
+            nationalId?: string;
+            address?: string;
+            emergencyName?: string;
+            emergencyPhone?: string;
+            /** Format: date */
+            hiredOn?: string;
+            /** Format: date */
+            medicalUntil?: string;
+            /** Format: uuid */
+            defaultVehicleId?: string;
+            defaultVehicleReg?: string;
+            notes?: string;
+            /** Format: date-time */
+            nextBooking?: string;
+        };
         ProductMessage: {
             name?: string;
             category?: string;
@@ -8532,6 +8761,106 @@ export interface components {
         };
         AutoInput: {
             enabled?: boolean;
+        };
+        DischargeInput: {
+            itemCode?: string;
+            /** Format: uuid */
+            supplierId?: string;
+            source?: string;
+            reference?: string;
+            expectedTonnes?: number;
+            tolerancePct?: number;
+            /** Format: date */
+            startsOn?: string;
+            /** Format: date */
+            dueBy?: string;
+            note?: string;
+            /** Format: int32 */
+            version?: number;
+            vesselName?: string;
+            voyageNo?: string;
+            billOfLading?: string;
+            portBerth?: string;
+            /** Format: date */
+            vesselArrivedOn?: string;
+        };
+        DischargeView: {
+            /** Format: uuid */
+            id?: string;
+            dischargeNo?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemCode?: string;
+            itemName?: string;
+            /** Format: uuid */
+            supplierId?: string;
+            supplierName?: string;
+            source?: string;
+            reference?: string;
+            expectedTonnes?: number;
+            tolerancePct?: number;
+            /** Format: date */
+            startsOn?: string;
+            /** Format: date */
+            dueBy?: string;
+            status?: string;
+            note?: string;
+            createdName?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            finishedBy?: string;
+            finishedName?: string;
+            /** Format: date-time */
+            finishedAt?: string;
+            finishNote?: string;
+            finalTonnes?: number;
+            /** Format: int32 */
+            finalLoads?: number;
+            varianceTonnes?: number;
+            variancePct?: number;
+            withinTolerance?: boolean;
+            signedName?: string;
+            /** Format: date-time */
+            signedAt?: string;
+            signNote?: string;
+            cancelledName?: string;
+            /** Format: date-time */
+            cancelledAt?: string;
+            cancelReason?: string;
+            /** Format: int32 */
+            version?: number;
+            receivedTonnes?: number;
+            /** Format: int64 */
+            loads?: number;
+            /** Format: date-time */
+            lastLoadAt?: string;
+            todayTonnes?: number;
+            /** Format: int64 */
+            todayLoads?: number;
+            /** Format: int64 */
+            trucks?: number;
+            /** Format: int64 */
+            bookings?: number;
+            remainingTonnes?: number;
+            progressPct?: number;
+            averageLoadTonnes?: number;
+            nowVarianceTonnes?: number;
+            nowVariancePct?: number;
+            nowWithin?: boolean;
+            comparison?: string;
+            vesselName?: string;
+            voyageNo?: string;
+            billOfLading?: string;
+            portBerth?: string;
+            /** Format: date */
+            vesselArrivedOn?: string;
+            holdReason?: string;
+            heldName?: string;
+            /** Format: date-time */
+            heldAt?: string;
+        };
+        LoadsInput: {
+            ticketIds?: string[];
         };
         CreateInput: {
             username?: string;
@@ -9529,97 +9858,51 @@ export interface components {
             odometerAt?: string;
             betweenLoads?: string;
         };
-        DriverInput: {
-            name?: string;
-            phone?: string;
-            licenceNo?: string;
-            licenceClass?: string;
+        ServiceInput: {
+            kind?: string;
             /** Format: date */
-            licenceUntil?: string;
-            active?: boolean;
+            doneOn?: string;
+            description?: string;
+            workshop?: string;
+            cost?: number;
             /** Format: int32 */
-            version?: number;
-            status?: string;
-            statusReason?: string;
+            odometerKm?: number;
             /** Format: date */
-            statusUntil?: string;
-            staffNo?: string;
-            nationalId?: string;
-            address?: string;
-            emergencyName?: string;
-            emergencyPhone?: string;
-            /** Format: date */
-            hiredOn?: string;
-            /** Format: date */
-            medicalUntil?: string;
-            /** Format: uuid */
-            defaultVehicleId?: string;
-            notes?: string;
+            nextDueOn?: string;
         };
-        DriverView: {
+        ServiceView: {
             /** Format: uuid */
             id?: string;
-            name?: string;
-            phone?: string;
-            licenceNo?: string;
-            licenceClass?: string;
-            /** Format: date */
-            licenceUntil?: string;
-            active?: boolean;
-            /** Format: int32 */
-            version?: number;
-            /** Format: date-time */
-            updatedAt?: string;
-            onTrip?: string;
-            staffNo?: string;
-            status?: string;
-            statusReason?: string;
-            /** Format: date */
-            statusUntil?: string;
-            userId?: string;
-            userName?: string;
-            nationalId?: string;
-            address?: string;
-            emergencyName?: string;
-            emergencyPhone?: string;
-            /** Format: date */
-            hiredOn?: string;
-            /** Format: date */
-            medicalUntil?: string;
-            /** Format: uuid */
-            defaultVehicleId?: string;
-            defaultVehicleReg?: string;
-            notes?: string;
-            /** Format: date-time */
-            nextBooking?: string;
-        };
-        BookingInput: {
-            purpose?: string;
             /** Format: uuid */
             vehicleId?: string;
-            /** Format: uuid */
-            driverId?: string;
-            /** Format: date-time */
-            departAt?: string;
-            /** Format: date-time */
-            returnBy?: string;
-            /** Format: uuid */
-            supplierId?: string;
-            itemCode?: string;
-            expectedTonnes?: number;
-            pickupLocation?: string;
-            /** Format: uuid */
-            orderId?: string;
-            destination?: string;
-            note?: string;
+            kind?: string;
+            /** Format: date */
+            doneOn?: string;
             /** Format: int32 */
-            version?: number;
+            odometerKm?: number;
+            workshop?: string;
+            cost?: number;
+            description?: string;
+            /** Format: date */
+            nextDueOn?: string;
+            /** Format: uuid */
+            breakdownId?: string;
+            breakdownNo?: string;
+            recordedName?: string;
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        ReportInput: {
+            /** Format: date-time */
+            occurredAt?: string;
+            location?: string;
+            description?: string;
             /** Format: int32 */
-            tripsPlanned?: number;
-            /** Format: uuid */
-            placeId?: string;
-            /** Format: uuid */
-            dischargeId?: string;
+            odometerKm?: number;
+            /** Format: double */
+            lat?: number;
+            /** Format: double */
+            lng?: number;
         };
         AppointmentView: {
             /** Format: uuid */
@@ -9708,6 +9991,455 @@ export interface components {
             /** Format: uuid */
             bulkId?: string;
             bulkNo?: string;
+        };
+        BreakdownDetail: {
+            breakdown?: components["schemas"]["BreakdownView"];
+            bookings?: components["schemas"]["AppointmentView"][];
+        };
+        BreakdownView: {
+            /** Format: uuid */
+            id?: string;
+            breakdownNo?: string;
+            status?: string;
+            /** Format: uuid */
+            vehicleId?: string;
+            vehicleReg?: string;
+            fleetNo?: string;
+            vehicleKind?: string;
+            /** Format: uuid */
+            appointmentId?: string;
+            tripNo?: string;
+            tripPurpose?: string;
+            tripStatus?: string;
+            tripOrderNo?: string;
+            tripCustomer?: string;
+            tripDestination?: string;
+            tripRef?: string;
+            /** Format: uuid */
+            reliefAppointmentId?: string;
+            reliefNo?: string;
+            reliefStatus?: string;
+            reliefReg?: string;
+            /** Format: date-time */
+            occurredAt?: string;
+            location?: string;
+            description?: string;
+            /** Format: int32 */
+            odometerKm?: number;
+            resolution?: string;
+            repairCost?: number;
+            returnedStatus?: string;
+            /** Format: date-time */
+            resolvedAt?: string;
+            resolvedName?: string;
+            reportedName?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: int32 */
+            version?: number;
+            /** Format: int64 */
+            bookings?: number;
+        };
+        TripRouteView: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            appointmentId?: string;
+            /** Format: uuid */
+            routeId?: string;
+            routeNo?: string;
+            name?: string;
+            path?: number[][];
+            /** Format: double */
+            distanceKm?: number;
+            /** Format: int32 */
+            durationMin?: number;
+            source?: string;
+            status?: string;
+            proposedBy?: string;
+            proposedName?: string;
+            /** Format: date-time */
+            proposedAt?: string;
+            proposerNote?: string;
+            decidedName?: string;
+            /** Format: date-time */
+            decidedAt?: string;
+            decisionNote?: string;
+        };
+        RouteInput: {
+            name?: string;
+            /** Format: uuid */
+            originId?: string;
+            /** Format: uuid */
+            destinationId?: string;
+            via?: number[][];
+            path?: number[][];
+            source?: string;
+            /** Format: int32 */
+            durationMin?: number;
+            notes?: string;
+            /** Format: int32 */
+            version?: number;
+        };
+        RouteView: {
+            /** Format: uuid */
+            id?: string;
+            routeNo?: string;
+            name?: string;
+            /** Format: uuid */
+            originId?: string;
+            originName?: string;
+            /** Format: uuid */
+            destinationId?: string;
+            destinationName?: string;
+            via?: number[][];
+            path?: number[][];
+            source?: string;
+            /** Format: double */
+            distanceKm?: number;
+            /** Format: int32 */
+            durationMin?: number;
+            notes?: string;
+            status?: string;
+            createdName?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: int32 */
+            version?: number;
+            /** Format: int64 */
+            trips?: number;
+        };
+        Plan: {
+            label?: string;
+            path?: number[][];
+            /** Format: double */
+            distanceKm?: number;
+            /** Format: int32 */
+            durationMin?: number;
+            source?: string;
+        };
+        Planned: {
+            routes?: components["schemas"]["Plan"][];
+            roads?: boolean;
+            message?: string;
+        };
+        PlaceInput: {
+            name?: string;
+            kind?: string;
+            /** Format: double */
+            lat?: number;
+            /** Format: double */
+            lng?: number;
+            address?: string;
+            active?: boolean;
+            /** Format: int32 */
+            version?: number;
+        };
+        PlaceView: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            kind?: string;
+            /** Format: double */
+            lat?: number;
+            /** Format: double */
+            lng?: number;
+            address?: string;
+            active?: boolean;
+            /** Format: int32 */
+            version?: number;
+            /** Format: int64 */
+            routes?: number;
+        };
+        FuelView: {
+            /** Format: uuid */
+            id?: string;
+            requestNo?: string;
+            /** Format: uuid */
+            vehicleId?: string;
+            vehicleReg?: string;
+            fleetNo?: string;
+            tankLitres?: number;
+            /** Format: uuid */
+            driverId?: string;
+            driverName?: string;
+            /** Format: uuid */
+            appointmentId?: string;
+            apptNo?: string;
+            fuelType?: string;
+            litres?: number;
+            /** Format: int32 */
+            odometerKm?: number;
+            reason?: string;
+            station?: string;
+            status?: string;
+            requestedBy?: string;
+            requestedName?: string;
+            /** Format: date-time */
+            requestedAt?: string;
+            approvedLitres?: number;
+            decidedName?: string;
+            /** Format: date-time */
+            decidedAt?: string;
+            decisionNote?: string;
+            issuedLitres?: number;
+            pricePerLitre?: number;
+            amount?: number;
+            receiptNo?: string;
+            /** Format: int32 */
+            issuedOdometerKm?: number;
+            issuedName?: string;
+            /** Format: date-time */
+            issuedAt?: string;
+            issueNote?: string;
+            /** Format: date-time */
+            cancelledAt?: string;
+            cancelReason?: string;
+            /** Format: int32 */
+            version?: number;
+            odometerPhoto?: boolean;
+        };
+        DecideInput: {
+            approvedLitres?: number;
+            note?: string;
+        };
+        IssueInput: {
+            litres?: number;
+            pricePerLitre?: number;
+            amount?: number;
+            receiptNo?: string;
+            /** Format: int32 */
+            odometerKm?: number;
+            station?: string;
+            note?: string;
+        };
+        DriverInput: {
+            name?: string;
+            phone?: string;
+            licenceNo?: string;
+            licenceClass?: string;
+            /** Format: date */
+            licenceUntil?: string;
+            active?: boolean;
+            /** Format: int32 */
+            version?: number;
+            status?: string;
+            statusReason?: string;
+            /** Format: date */
+            statusUntil?: string;
+            staffNo?: string;
+            nationalId?: string;
+            address?: string;
+            emergencyName?: string;
+            emergencyPhone?: string;
+            /** Format: date */
+            hiredOn?: string;
+            /** Format: date */
+            medicalUntil?: string;
+            /** Format: uuid */
+            defaultVehicleId?: string;
+            notes?: string;
+        };
+        EventInput: {
+            kind?: string;
+            /** Format: date */
+            happenedOn?: string;
+            title?: string;
+            detail?: string;
+            /** Format: uuid */
+            appointmentId?: string;
+        };
+        DriverEvent: {
+            /** Format: uuid */
+            id?: string;
+            kind?: string;
+            /** Format: date */
+            happenedOn?: string;
+            title?: string;
+            detail?: string;
+            /** Format: uuid */
+            appointmentId?: string;
+            apptNo?: string;
+            recordedName?: string;
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        ResolveInput: {
+            resolution?: string;
+            returnTo?: string;
+            repairCost?: number;
+            workshop?: string;
+            /** Format: int32 */
+            odometerKm?: number;
+            /** Format: date */
+            nextServiceDue?: string;
+        };
+        ReliefInput: {
+            /** Format: uuid */
+            vehicleId?: string;
+            /** Format: uuid */
+            driverId?: string;
+            /** Format: date-time */
+            departAt?: string;
+            /** Format: date-time */
+            returnBy?: string;
+            note?: string;
+        };
+        BulkInput: {
+            purpose?: string;
+            /** Format: uuid */
+            dischargeId?: string;
+            discharge?: components["schemas"]["NewDischarge"];
+            /** Format: uuid */
+            orderId?: string;
+            /** Format: date-time */
+            departAt?: string;
+            /** Format: date-time */
+            returnBy?: string;
+            /** Format: int32 */
+            loadsPerTruck?: number;
+            tonnesPerLoad?: number;
+            /** Format: uuid */
+            placeId?: string;
+            destination?: string;
+            note?: string;
+            trucks?: components["schemas"]["TruckInput"][];
+        };
+        NewDischarge: {
+            itemCode?: string;
+            /** Format: uuid */
+            supplierId?: string;
+            vesselName?: string;
+            voyageNo?: string;
+            billOfLading?: string;
+            portBerth?: string;
+            /** Format: date */
+            arrivedOn?: string;
+            expectedTonnes?: number;
+            note?: string;
+        };
+        BulkView: {
+            /** Format: uuid */
+            id?: string;
+            bulkNo?: string;
+            purpose?: string;
+            /** Format: uuid */
+            dischargeId?: string;
+            dischargeNo?: string;
+            dischargeStatus?: string;
+            vesselName?: string;
+            voyageNo?: string;
+            billOfLading?: string;
+            portBerth?: string;
+            /** Format: date */
+            vesselArrivedOn?: string;
+            source?: string;
+            /** Format: uuid */
+            orderId?: string;
+            orderNo?: string;
+            customerName?: string;
+            /** Format: uuid */
+            supplierId?: string;
+            supplierName?: string;
+            itemCode?: string;
+            itemName?: string;
+            /** Format: int32 */
+            trucks?: number;
+            /** Format: int32 */
+            loadsPerTruck?: number;
+            /** Format: date-time */
+            departAt?: string;
+            /** Format: date-time */
+            returnBy?: string;
+            note?: string;
+            createdName?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: int64 */
+            bookings?: number;
+            /** Format: int64 */
+            active?: number;
+            /** Format: int64 */
+            completed?: number;
+            /** Format: int64 */
+            cancelled?: number;
+            /** Format: int64 */
+            loadsPlanned?: number;
+            /** Format: int64 */
+            loadsDone?: number;
+            tonnes?: number;
+            /** Format: int64 */
+            weighings?: number;
+            /** Format: date-time */
+            lastWeighedAt?: string;
+            expectedTonnes?: number;
+            dischargeTonnes?: number;
+            status?: string;
+        };
+        BookingInput: {
+            purpose?: string;
+            /** Format: uuid */
+            vehicleId?: string;
+            /** Format: uuid */
+            driverId?: string;
+            /** Format: date-time */
+            departAt?: string;
+            /** Format: date-time */
+            returnBy?: string;
+            /** Format: uuid */
+            supplierId?: string;
+            itemCode?: string;
+            expectedTonnes?: number;
+            pickupLocation?: string;
+            /** Format: uuid */
+            orderId?: string;
+            destination?: string;
+            note?: string;
+            /** Format: int32 */
+            version?: number;
+            /** Format: int32 */
+            tripsPlanned?: number;
+            /** Format: uuid */
+            placeId?: string;
+            /** Format: uuid */
+            dischargeId?: string;
+        };
+        ProposeInput: {
+            /** Format: uuid */
+            routeId?: string;
+            name?: string;
+            path?: number[][];
+            /** Format: int32 */
+            durationMin?: number;
+            source?: string;
+            note?: string;
+        };
+        TripPlanInput: {
+            via?: number[][];
+            to?: number[];
+        };
+        ReplaceInput: {
+            /** Format: uuid */
+            vehicleId?: string;
+            /** Format: uuid */
+            driverId?: string;
+            reason?: string;
+        };
+        ExtendInput: {
+            /** Format: int32 */
+            tripsPlanned?: number;
+            /** Format: date-time */
+            returnBy?: string;
+        };
+        DeliveredInput: {
+            receivedBy?: string;
+            receiverPhone?: string;
+            note?: string;
+            /** Format: double */
+            lat?: number;
+            /** Format: double */
+            lng?: number;
+            photo?: string;
         };
         Period: {
             period?: string;
@@ -9905,6 +10637,61 @@ export interface components {
             /** Format: int32 */
             collectionPercent?: number;
         };
+        PointInput: {
+            /** Format: double */
+            lat?: number;
+            /** Format: double */
+            lng?: number;
+            /** Format: double */
+            accuracy?: number;
+            /** Format: double */
+            speed?: number;
+            /** Format: double */
+            heading?: number;
+            /** Format: date-time */
+            at?: string;
+        };
+        PositionsInput: {
+            points?: components["schemas"]["PointInput"][];
+            device?: string;
+        };
+        Accepted: {
+            /** Format: int32 */
+            accepted?: number;
+            /** Format: int32 */
+            ignored?: number;
+            /** Format: date-time */
+            lastSeenAt?: string;
+            /** Format: int32 */
+            offRouteM?: number;
+            offRoute?: boolean;
+            /** Format: int32 */
+            offRouteLimitM?: number;
+            hasRoute?: boolean;
+            /** Format: double */
+            leftKm?: number;
+            /** Format: int32 */
+            etaMin?: number;
+            /** Format: date-time */
+            etaAt?: string;
+            homeward?: boolean;
+        };
+        LoadedInput: {
+            waybillNo?: string;
+            waybillTonnes?: number;
+            note?: string;
+            /** Format: double */
+            lat?: number;
+            /** Format: double */
+            lng?: number;
+        };
+        ErrandInput: {
+            note?: string;
+            /** Format: double */
+            lat?: number;
+            /** Format: double */
+            lng?: number;
+        };
         Result: {
             /** Format: int32 */
             reprinted?: number;
@@ -10039,6 +10826,102 @@ export interface components {
             body?: string;
             /** Format: date */
             followUpOn?: string;
+        };
+        OpenRequest: {
+            toType?: string;
+            toKey?: string;
+            asDesk?: string;
+            topicType?: string;
+            /** Format: uuid */
+            topicId?: string;
+            body?: string;
+            /** Format: uuid */
+            clientId?: string;
+            /** Format: uuid */
+            attachmentId?: string;
+        };
+        ConversationView: {
+            /** Format: uuid */
+            id?: string;
+            kind?: string;
+            status?: string;
+            topicType?: string;
+            /** Format: uuid */
+            topicId?: string;
+            topicRef?: string;
+            topicDetail?: string;
+            mySide?: string;
+            me?: components["schemas"]["PartyView"];
+            other?: components["schemas"]["PartyView"];
+            last?: components["schemas"]["LastMessage"];
+            /** Format: int32 */
+            unread?: number;
+            /** Format: date-time */
+            waitingSince?: string;
+            /** Format: int64 */
+            otherReadId?: number;
+            watching?: boolean;
+            /** Format: date-time */
+            createdAt?: string;
+            resolvedName?: string;
+            /** Format: date-time */
+            resolvedAt?: string;
+        };
+        LastMessage: {
+            /** Format: int64 */
+            id?: number;
+            body?: string;
+            senderName?: string;
+            kind?: string;
+            side?: string;
+            attachment?: boolean;
+            /** Format: date-time */
+            at?: string;
+        };
+        PartyView: {
+            side?: string;
+            type?: string;
+            key?: string;
+            label?: string;
+            assigneeId?: string;
+            assigneeName?: string;
+            /** Format: int32 */
+            online?: number;
+        };
+        ReadRequest: {
+            /** Format: int64 */
+            upTo?: number;
+        };
+        SendRequest: {
+            body?: string;
+            /** Format: uuid */
+            clientId?: string;
+            /** Format: uuid */
+            attachmentId?: string;
+        };
+        AttachmentView: {
+            /** Format: uuid */
+            id?: string;
+            fileName?: string;
+            contentType?: string;
+            /** Format: int32 */
+            size?: number;
+        };
+        MessageView: {
+            /** Format: int64 */
+            id?: number;
+            /** Format: uuid */
+            conversationId?: string;
+            /** Format: uuid */
+            clientId?: string;
+            side?: string;
+            senderId?: string;
+            senderName?: string;
+            kind?: string;
+            body?: string;
+            attachment?: components["schemas"]["AttachmentView"];
+            /** Format: date-time */
+            at?: string;
         };
         RunScope: {
             /** Format: date */
@@ -10316,6 +11199,49 @@ export interface components {
             roles?: string[];
             /** Format: uuid */
             customerId?: string;
+        };
+        Choice: {
+            /** Format: uuid */
+            id?: string;
+            dischargeNo?: string;
+            /** Format: uuid */
+            supplierId?: string;
+            supplierName?: string;
+            source?: string;
+            reference?: string;
+            /** Format: date */
+            startsOn?: string;
+        };
+        LoadView: {
+            /** Format: uuid */
+            ticketId?: string;
+            ticketNo?: string;
+            /** Format: date-time */
+            weighedAt?: string;
+            vehicleReg?: string;
+            companyTruck?: boolean;
+            driverName?: string;
+            /** Format: uuid */
+            itemId?: string;
+            material?: string;
+            supplierName?: string;
+            waybillNo?: string;
+            waybillKg?: number;
+            grossKg?: number;
+            tareKg?: number;
+            netKg?: number;
+            source?: string;
+            /** Format: date-time */
+            voidedAt?: string;
+            apptNo?: string;
+            how?: string;
+            assignedName?: string;
+            /** Format: date-time */
+            assignedAt?: string;
+        };
+        Unmatched: {
+            load?: components["schemas"]["LoadView"];
+            discharges?: components["schemas"]["Choice"][];
         };
         Credential: {
             id?: string;
@@ -10718,6 +11644,119 @@ export interface components {
             /** Format: int64 */
             total?: number;
         };
+        Board: {
+            /** Format: date */
+            date?: string;
+            weighbridgeDispatch?: boolean;
+            cement?: components["schemas"]["CementLoad"][];
+            products?: components["schemas"]["ProductLoad"][];
+            raw?: components["schemas"]["RawLoad"][];
+        };
+        CementLoad: {
+            slip?: components["schemas"]["Slip"];
+            distribution?: components["schemas"]["Distribution"];
+            weighing?: components["schemas"]["Weighing"];
+            /** Format: uuid */
+            appointmentId?: string;
+            apptNo?: string;
+            slipPrinted?: boolean;
+        };
+        Distribution: {
+            /** Format: uuid */
+            orderId?: string;
+            orderNo?: string;
+            orderStatus?: string;
+            collection?: string;
+            channel?: string;
+            /** Format: date */
+            requestedDate?: string;
+            /** Format: date */
+            scheduledDate?: string;
+            /** Format: date-time */
+            pickupDeadline?: string;
+            orderTonnes?: number;
+            /** Format: int32 */
+            orderTrucks?: number;
+            orderNotes?: string;
+            customerCode?: string;
+            customerName?: string;
+            segment?: string;
+            phone?: string;
+            email?: string;
+            region?: string;
+            address?: string;
+            siteName?: string;
+            siteAddress?: string;
+            digitalAddress?: string;
+            zone?: string;
+            sitePhone?: string;
+        };
+        ProductLoad: {
+            sku?: string;
+            product?: string;
+            uom?: string;
+            toLoad?: number;
+            toLoadTonnes?: number;
+            loaded?: number;
+            loadedTonnes?: number;
+            inStore?: number;
+            isShort?: boolean;
+        };
+        RawLoad: {
+            kind?: string;
+            status?: string;
+            /** Format: uuid */
+            appointmentId?: string;
+            apptNo?: string;
+            /** Format: int32 */
+            tripNo?: number;
+            /** Format: int32 */
+            tripsPlanned?: number;
+            /** Format: uuid */
+            bulkId?: string;
+            bulkNo?: string;
+            passNo?: string;
+            vehicleReg?: string;
+            driverName?: string;
+            driverPhone?: string;
+            supplierName?: string;
+            material?: string;
+            /** Format: uuid */
+            dischargeId?: string;
+            dischargeNo?: string;
+            vesselName?: string;
+            billOfLading?: string;
+            loadingPlace?: string;
+            /** Format: date-time */
+            departedAt?: string;
+            /** Format: date-time */
+            loadedAt?: string;
+            waybillNo?: string;
+            waybillTonnes?: number;
+            /** Format: date-time */
+            arrivedAt?: string;
+            ticketNo?: string;
+            grossTonnes?: number;
+            tareTonnes?: number;
+            receivedTonnes?: number;
+            /** Format: date-time */
+            weighedAt?: string;
+            /** Format: date-time */
+            leftAt?: string;
+            note?: string;
+        };
+        Weighing: {
+            ticketNo?: string;
+            outcome?: string;
+            outcomeNote?: string;
+            tareKg?: number;
+            grossKg?: number;
+            netKg?: number;
+            /** Format: date-time */
+            tareAt?: string;
+            /** Format: date-time */
+            grossAt?: string;
+        };
         ExitCheck: {
             mayExit?: boolean;
             code?: string;
@@ -10725,6 +11764,26 @@ export interface components {
             documentRequired?: boolean;
             invoiceNo?: string;
             waybills?: string[];
+        };
+        Fill: {
+            /** Format: uuid */
+            id?: string;
+            requestNo?: string;
+            /** Format: date-time */
+            issuedAt?: string;
+            litres?: number;
+            amount?: number;
+            pricePerLitre?: number;
+            station?: string;
+            receiptNo?: string;
+            /** Format: int32 */
+            odometerKm?: number;
+            /** Format: int32 */
+            kmSince?: number;
+            kmPerLitre?: number;
+            driverName?: string;
+            issuedName?: string;
+            low?: boolean;
         };
         Expiring: {
             kind?: string;
@@ -10753,6 +11812,175 @@ export interface components {
             betweenLoads?: number;
             /** Format: int64 */
             driversAway?: number;
+        };
+        Found: {
+            name?: string;
+            detail?: string;
+            /** Format: double */
+            lat?: number;
+            /** Format: double */
+            lng?: number;
+        };
+        LiveTrip: {
+            /** Format: uuid */
+            appointmentId?: string;
+            apptNo?: string;
+            purpose?: string;
+            status?: string;
+            /** Format: int32 */
+            tripsPlanned?: number;
+            /** Format: int32 */
+            tripsDone?: number;
+            /** Format: date-time */
+            departAt?: string;
+            /** Format: date-time */
+            returnBy?: string;
+            /** Format: date-time */
+            departedAt?: string;
+            vehicleReg?: string;
+            fleetNo?: string;
+            vehicleKind?: string;
+            driverName?: string;
+            driverPhone?: string;
+            goingTo?: string;
+            placeName?: string;
+            /** Format: double */
+            placeLat?: number;
+            /** Format: double */
+            placeLng?: number;
+            tripRef?: string;
+            dischargeNo?: string;
+            /** Format: double */
+            lat?: number;
+            /** Format: double */
+            lng?: number;
+            /** Format: double */
+            accuracyM?: number;
+            /** Format: double */
+            speedKmh?: number;
+            /** Format: double */
+            heading?: number;
+            /** Format: date-time */
+            lastSeenAt?: string;
+            signal?: string;
+            /** Format: int32 */
+            offRouteM?: number;
+            /** Format: date-time */
+            offRouteSince?: string;
+            /** Format: double */
+            drivenKm?: number;
+            /** Format: uuid */
+            routeId?: string;
+            routeName?: string;
+            routeStatus?: string;
+            routePath?: number[][];
+            /** Format: double */
+            routeKm?: number;
+            /** Format: int32 */
+            routeMin?: number;
+            /** Format: double */
+            doneKm?: number;
+            /** Format: double */
+            leftKm?: number;
+            /** Format: int32 */
+            etaMin?: number;
+            /** Format: date-time */
+            etaAt?: string;
+            homeward?: boolean;
+            loadStatus?: string;
+            /** Format: date-time */
+            deliveredAt?: string;
+            alerts?: string[];
+        };
+        Fix: {
+            /** Format: double */
+            lat?: number;
+            /** Format: double */
+            lng?: number;
+            /** Format: date-time */
+            at?: string;
+            /** Format: double */
+            speedKmh?: number;
+            /** Format: int32 */
+            offRouteM?: number;
+        };
+        TripDetail: {
+            trip?: components["schemas"]["LiveTrip"];
+            trail?: components["schemas"]["Fix"][];
+            events?: components["schemas"]["TripEvent"][];
+        };
+        TripEvent: {
+            /** Format: uuid */
+            id?: string;
+            kind?: string;
+            /** Format: date-time */
+            at?: string;
+            /** Format: double */
+            lat?: number;
+            /** Format: double */
+            lng?: number;
+            detail?: string;
+            actorName?: string;
+        };
+        Options: {
+            /** Format: uuid */
+            appointmentId?: string;
+            apptNo?: string;
+            status?: string;
+            plant?: components["schemas"]["PlaceView"];
+            destination?: components["schemas"]["PlaceView"];
+            suggested?: components["schemas"]["RouteView"][];
+            others?: components["schemas"]["RouteView"][];
+            current?: components["schemas"]["TripRouteView"];
+            history?: components["schemas"]["TripRouteView"][];
+            required?: boolean;
+            editable?: boolean;
+        };
+        Way: {
+            /** Format: uuid */
+            tripRouteId?: string;
+            back?: boolean;
+            points?: number[][];
+            fitted?: boolean;
+        };
+        Candidate: {
+            /** Format: uuid */
+            id?: string;
+            label?: string;
+            detail?: string;
+            kind?: string;
+            capacityT?: number;
+            fits?: boolean;
+            reason?: string;
+        };
+        ReplacementOptions: {
+            mode?: string;
+            /** Format: date-time */
+            departAt?: string;
+            /** Format: date-time */
+            returnBy?: string;
+            loadTonnes?: number;
+            kindNeeded?: string;
+            trucks?: components["schemas"]["Candidate"][];
+            drivers?: components["schemas"]["Candidate"][];
+        };
+        TripLoad: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: int32 */
+            tripNo?: number;
+            status?: string;
+            /** Format: date-time */
+            departedAt?: string;
+            /** Format: date-time */
+            loadedAt?: string;
+            waybillNo?: string;
+            waybillTonnes?: number;
+            /** Format: date-time */
+            returnedAt?: string;
+            ticketNo?: string;
+            netTonnes?: number;
+            note?: string;
         };
         OutboxItem: {
             /** Format: uuid */
@@ -10971,6 +12199,42 @@ export interface components {
             /** Format: int64 */
             total?: number;
         };
+        Unread: {
+            /** Format: int32 */
+            conversations?: number;
+            /** Format: int32 */
+            messages?: number;
+        };
+        Contacts: {
+            staff?: boolean;
+            retailer?: boolean;
+            myDesks?: string[];
+            desks?: components["schemas"]["DeskContact"][];
+            people?: components["schemas"]["PersonContact"][];
+            distributors?: components["schemas"]["DistributorContact"][];
+        };
+        DeskContact: {
+            code?: string;
+            label?: string;
+            /** Format: int32 */
+            online?: number;
+            needsSlip?: boolean;
+            mine?: boolean;
+        };
+        DistributorContact: {
+            /** Format: uuid */
+            id?: string;
+            code?: string;
+            name?: string;
+            /** Format: int32 */
+            online?: number;
+        };
+        PersonContact: {
+            id?: string;
+            name?: string;
+            detail?: string;
+            online?: boolean;
+        };
         RunSummary: {
             /** Format: uuid */
             id?: string;
@@ -11080,946 +12344,6 @@ export interface components {
             size?: number;
             /** Format: int64 */
             total?: number;
-        };
-        Accepted: {
-            /** Format: int32 */
-            accepted?: number;
-            /** Format: int32 */
-            ignored?: number;
-            /** Format: date-time */
-            lastSeenAt?: string;
-            /** Format: int32 */
-            offRouteM?: number;
-            offRoute?: boolean;
-            /** Format: int32 */
-            offRouteLimitM?: number;
-            hasRoute?: boolean;
-            /** Format: double */
-            leftKm?: number;
-            /** Format: int32 */
-            etaMin?: number;
-            /** Format: date-time */
-            etaAt?: string;
-            homeward?: boolean;
-        };
-        Board: {
-            /** Format: date */
-            date?: string;
-            weighbridgeDispatch?: boolean;
-            cement?: components["schemas"]["CementLoad"][];
-            products?: components["schemas"]["ProductLoad"][];
-            raw?: components["schemas"]["RawLoad"][];
-        };
-        BreakdownDetail: {
-            breakdown?: components["schemas"]["BreakdownView"];
-            bookings?: components["schemas"]["AppointmentView"][];
-        };
-        BreakdownView: {
-            /** Format: uuid */
-            id?: string;
-            breakdownNo?: string;
-            status?: string;
-            /** Format: uuid */
-            vehicleId?: string;
-            vehicleReg?: string;
-            fleetNo?: string;
-            vehicleKind?: string;
-            /** Format: uuid */
-            appointmentId?: string;
-            tripNo?: string;
-            tripPurpose?: string;
-            tripStatus?: string;
-            tripOrderNo?: string;
-            tripCustomer?: string;
-            tripDestination?: string;
-            tripRef?: string;
-            /** Format: uuid */
-            reliefAppointmentId?: string;
-            reliefNo?: string;
-            reliefStatus?: string;
-            reliefReg?: string;
-            /** Format: date-time */
-            occurredAt?: string;
-            location?: string;
-            description?: string;
-            /** Format: int32 */
-            odometerKm?: number;
-            resolution?: string;
-            repairCost?: number;
-            returnedStatus?: string;
-            /** Format: date-time */
-            resolvedAt?: string;
-            resolvedName?: string;
-            reportedName?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: int32 */
-            version?: number;
-            /** Format: int64 */
-            bookings?: number;
-        };
-        BulkInput: {
-            purpose?: string;
-            /** Format: uuid */
-            dischargeId?: string;
-            discharge?: components["schemas"]["NewDischarge"];
-            /** Format: uuid */
-            orderId?: string;
-            /** Format: date-time */
-            departAt?: string;
-            /** Format: date-time */
-            returnBy?: string;
-            /** Format: int32 */
-            loadsPerTruck?: number;
-            tonnesPerLoad?: number;
-            /** Format: uuid */
-            placeId?: string;
-            destination?: string;
-            note?: string;
-            trucks?: components["schemas"]["TruckInput"][];
-        };
-        BulkView: {
-            /** Format: uuid */
-            id?: string;
-            bulkNo?: string;
-            purpose?: string;
-            /** Format: uuid */
-            dischargeId?: string;
-            dischargeNo?: string;
-            dischargeStatus?: string;
-            vesselName?: string;
-            voyageNo?: string;
-            billOfLading?: string;
-            portBerth?: string;
-            /** Format: date */
-            vesselArrivedOn?: string;
-            source?: string;
-            /** Format: uuid */
-            orderId?: string;
-            orderNo?: string;
-            customerName?: string;
-            /** Format: uuid */
-            supplierId?: string;
-            supplierName?: string;
-            itemCode?: string;
-            itemName?: string;
-            /** Format: int32 */
-            trucks?: number;
-            /** Format: int32 */
-            loadsPerTruck?: number;
-            /** Format: date-time */
-            departAt?: string;
-            /** Format: date-time */
-            returnBy?: string;
-            note?: string;
-            createdName?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: int64 */
-            bookings?: number;
-            /** Format: int64 */
-            active?: number;
-            /** Format: int64 */
-            completed?: number;
-            /** Format: int64 */
-            cancelled?: number;
-            /** Format: int64 */
-            loadsPlanned?: number;
-            /** Format: int64 */
-            loadsDone?: number;
-            tonnes?: number;
-            /** Format: int64 */
-            weighings?: number;
-            /** Format: date-time */
-            lastWeighedAt?: string;
-            expectedTonnes?: number;
-            dischargeTonnes?: number;
-            status?: string;
-        };
-        Candidate: {
-            /** Format: uuid */
-            id?: string;
-            label?: string;
-            detail?: string;
-            kind?: string;
-            capacityT?: number;
-            fits?: boolean;
-            reason?: string;
-        };
-        CementLoad: {
-            slip?: components["schemas"]["Slip"];
-            distribution?: components["schemas"]["Distribution"];
-            weighing?: components["schemas"]["Weighing"];
-            /** Format: uuid */
-            appointmentId?: string;
-            apptNo?: string;
-            slipPrinted?: boolean;
-        };
-        Choice: {
-            /** Format: uuid */
-            id?: string;
-            dischargeNo?: string;
-            /** Format: uuid */
-            supplierId?: string;
-            supplierName?: string;
-            source?: string;
-            reference?: string;
-            /** Format: date */
-            startsOn?: string;
-        };
-        DecideInput: {
-            approvedLitres?: number;
-            note?: string;
-        };
-        DeliveredInput: {
-            receivedBy?: string;
-            receiverPhone?: string;
-            note?: string;
-            /** Format: double */
-            lat?: number;
-            /** Format: double */
-            lng?: number;
-            photo?: string;
-        };
-        DischargeInput: {
-            itemCode?: string;
-            /** Format: uuid */
-            supplierId?: string;
-            source?: string;
-            reference?: string;
-            expectedTonnes?: number;
-            tolerancePct?: number;
-            /** Format: date */
-            startsOn?: string;
-            /** Format: date */
-            dueBy?: string;
-            note?: string;
-            /** Format: int32 */
-            version?: number;
-            vesselName?: string;
-            voyageNo?: string;
-            billOfLading?: string;
-            portBerth?: string;
-            /** Format: date */
-            vesselArrivedOn?: string;
-        };
-        DischargeView: {
-            /** Format: uuid */
-            id?: string;
-            dischargeNo?: string;
-            /** Format: uuid */
-            itemId?: string;
-            itemCode?: string;
-            itemName?: string;
-            /** Format: uuid */
-            supplierId?: string;
-            supplierName?: string;
-            source?: string;
-            reference?: string;
-            expectedTonnes?: number;
-            tolerancePct?: number;
-            /** Format: date */
-            startsOn?: string;
-            /** Format: date */
-            dueBy?: string;
-            status?: string;
-            note?: string;
-            createdName?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            finishedBy?: string;
-            finishedName?: string;
-            /** Format: date-time */
-            finishedAt?: string;
-            finishNote?: string;
-            finalTonnes?: number;
-            /** Format: int32 */
-            finalLoads?: number;
-            varianceTonnes?: number;
-            variancePct?: number;
-            withinTolerance?: boolean;
-            signedName?: string;
-            /** Format: date-time */
-            signedAt?: string;
-            signNote?: string;
-            cancelledName?: string;
-            /** Format: date-time */
-            cancelledAt?: string;
-            cancelReason?: string;
-            /** Format: int32 */
-            version?: number;
-            receivedTonnes?: number;
-            /** Format: int64 */
-            loads?: number;
-            /** Format: date-time */
-            lastLoadAt?: string;
-            todayTonnes?: number;
-            /** Format: int64 */
-            todayLoads?: number;
-            /** Format: int64 */
-            trucks?: number;
-            /** Format: int64 */
-            bookings?: number;
-            remainingTonnes?: number;
-            progressPct?: number;
-            averageLoadTonnes?: number;
-            nowVarianceTonnes?: number;
-            nowVariancePct?: number;
-            nowWithin?: boolean;
-            comparison?: string;
-            vesselName?: string;
-            voyageNo?: string;
-            billOfLading?: string;
-            portBerth?: string;
-            /** Format: date */
-            vesselArrivedOn?: string;
-            holdReason?: string;
-            heldName?: string;
-            /** Format: date-time */
-            heldAt?: string;
-        };
-        Distribution: {
-            /** Format: uuid */
-            orderId?: string;
-            orderNo?: string;
-            orderStatus?: string;
-            collection?: string;
-            channel?: string;
-            /** Format: date */
-            requestedDate?: string;
-            /** Format: date */
-            scheduledDate?: string;
-            /** Format: date-time */
-            pickupDeadline?: string;
-            orderTonnes?: number;
-            /** Format: int32 */
-            orderTrucks?: number;
-            orderNotes?: string;
-            customerCode?: string;
-            customerName?: string;
-            segment?: string;
-            phone?: string;
-            email?: string;
-            region?: string;
-            address?: string;
-            siteName?: string;
-            siteAddress?: string;
-            digitalAddress?: string;
-            zone?: string;
-            sitePhone?: string;
-        };
-        DriverEvent: {
-            /** Format: uuid */
-            id?: string;
-            kind?: string;
-            /** Format: date */
-            happenedOn?: string;
-            title?: string;
-            detail?: string;
-            /** Format: uuid */
-            appointmentId?: string;
-            apptNo?: string;
-            recordedName?: string;
-            /** Format: date-time */
-            createdAt?: string;
-        };
-        ErrandInput: {
-            note?: string;
-            /** Format: double */
-            lat?: number;
-            /** Format: double */
-            lng?: number;
-        };
-        EventInput: {
-            kind?: string;
-            /** Format: date */
-            happenedOn?: string;
-            title?: string;
-            detail?: string;
-            /** Format: uuid */
-            appointmentId?: string;
-        };
-        ExtendInput: {
-            /** Format: int32 */
-            tripsPlanned?: number;
-            /** Format: date-time */
-            returnBy?: string;
-        };
-        Fill: {
-            /** Format: uuid */
-            id?: string;
-            requestNo?: string;
-            /** Format: date-time */
-            issuedAt?: string;
-            litres?: number;
-            amount?: number;
-            pricePerLitre?: number;
-            station?: string;
-            receiptNo?: string;
-            /** Format: int32 */
-            odometerKm?: number;
-            /** Format: int32 */
-            kmSince?: number;
-            kmPerLitre?: number;
-            driverName?: string;
-            issuedName?: string;
-            low?: boolean;
-        };
-        Fix: {
-            /** Format: double */
-            lat?: number;
-            /** Format: double */
-            lng?: number;
-            /** Format: date-time */
-            at?: string;
-            /** Format: double */
-            speedKmh?: number;
-            /** Format: int32 */
-            offRouteM?: number;
-        };
-        Found: {
-            name?: string;
-            detail?: string;
-            /** Format: double */
-            lat?: number;
-            /** Format: double */
-            lng?: number;
-        };
-        FuelView: {
-            /** Format: uuid */
-            id?: string;
-            requestNo?: string;
-            /** Format: uuid */
-            vehicleId?: string;
-            vehicleReg?: string;
-            fleetNo?: string;
-            tankLitres?: number;
-            /** Format: uuid */
-            driverId?: string;
-            driverName?: string;
-            /** Format: uuid */
-            appointmentId?: string;
-            apptNo?: string;
-            fuelType?: string;
-            litres?: number;
-            /** Format: int32 */
-            odometerKm?: number;
-            reason?: string;
-            station?: string;
-            status?: string;
-            requestedBy?: string;
-            requestedName?: string;
-            /** Format: date-time */
-            requestedAt?: string;
-            approvedLitres?: number;
-            decidedName?: string;
-            /** Format: date-time */
-            decidedAt?: string;
-            decisionNote?: string;
-            issuedLitres?: number;
-            pricePerLitre?: number;
-            amount?: number;
-            receiptNo?: string;
-            /** Format: int32 */
-            issuedOdometerKm?: number;
-            issuedName?: string;
-            /** Format: date-time */
-            issuedAt?: string;
-            issueNote?: string;
-            /** Format: date-time */
-            cancelledAt?: string;
-            cancelReason?: string;
-            /** Format: int32 */
-            version?: number;
-            odometerPhoto?: boolean;
-        };
-        IssueInput: {
-            litres?: number;
-            pricePerLitre?: number;
-            amount?: number;
-            receiptNo?: string;
-            /** Format: int32 */
-            odometerKm?: number;
-            station?: string;
-            note?: string;
-        };
-        LiveTrip: {
-            /** Format: uuid */
-            appointmentId?: string;
-            apptNo?: string;
-            purpose?: string;
-            status?: string;
-            /** Format: int32 */
-            tripsPlanned?: number;
-            /** Format: int32 */
-            tripsDone?: number;
-            /** Format: date-time */
-            departAt?: string;
-            /** Format: date-time */
-            returnBy?: string;
-            /** Format: date-time */
-            departedAt?: string;
-            vehicleReg?: string;
-            fleetNo?: string;
-            vehicleKind?: string;
-            driverName?: string;
-            driverPhone?: string;
-            goingTo?: string;
-            placeName?: string;
-            /** Format: double */
-            placeLat?: number;
-            /** Format: double */
-            placeLng?: number;
-            tripRef?: string;
-            dischargeNo?: string;
-            /** Format: double */
-            lat?: number;
-            /** Format: double */
-            lng?: number;
-            /** Format: double */
-            accuracyM?: number;
-            /** Format: double */
-            speedKmh?: number;
-            /** Format: double */
-            heading?: number;
-            /** Format: date-time */
-            lastSeenAt?: string;
-            signal?: string;
-            /** Format: int32 */
-            offRouteM?: number;
-            /** Format: date-time */
-            offRouteSince?: string;
-            /** Format: double */
-            drivenKm?: number;
-            /** Format: uuid */
-            routeId?: string;
-            routeName?: string;
-            routeStatus?: string;
-            routePath?: number[][];
-            /** Format: double */
-            routeKm?: number;
-            /** Format: int32 */
-            routeMin?: number;
-            /** Format: double */
-            doneKm?: number;
-            /** Format: double */
-            leftKm?: number;
-            /** Format: int32 */
-            etaMin?: number;
-            /** Format: date-time */
-            etaAt?: string;
-            homeward?: boolean;
-            loadStatus?: string;
-            /** Format: date-time */
-            deliveredAt?: string;
-            alerts?: string[];
-        };
-        LoadView: {
-            /** Format: uuid */
-            ticketId?: string;
-            ticketNo?: string;
-            /** Format: date-time */
-            weighedAt?: string;
-            vehicleReg?: string;
-            companyTruck?: boolean;
-            driverName?: string;
-            /** Format: uuid */
-            itemId?: string;
-            material?: string;
-            supplierName?: string;
-            waybillNo?: string;
-            waybillKg?: number;
-            grossKg?: number;
-            tareKg?: number;
-            netKg?: number;
-            source?: string;
-            /** Format: date-time */
-            voidedAt?: string;
-            apptNo?: string;
-            how?: string;
-            assignedName?: string;
-            /** Format: date-time */
-            assignedAt?: string;
-        };
-        LoadedInput: {
-            waybillNo?: string;
-            waybillTonnes?: number;
-            note?: string;
-            /** Format: double */
-            lat?: number;
-            /** Format: double */
-            lng?: number;
-        };
-        LoadsInput: {
-            ticketIds?: string[];
-        };
-        NewDischarge: {
-            itemCode?: string;
-            /** Format: uuid */
-            supplierId?: string;
-            vesselName?: string;
-            voyageNo?: string;
-            billOfLading?: string;
-            portBerth?: string;
-            /** Format: date */
-            arrivedOn?: string;
-            expectedTonnes?: number;
-            note?: string;
-        };
-        Options: {
-            /** Format: uuid */
-            appointmentId?: string;
-            apptNo?: string;
-            status?: string;
-            plant?: components["schemas"]["PlaceView"];
-            destination?: components["schemas"]["PlaceView"];
-            suggested?: components["schemas"]["RouteView"][];
-            others?: components["schemas"]["RouteView"][];
-            current?: components["schemas"]["TripRouteView"];
-            history?: components["schemas"]["TripRouteView"][];
-            required?: boolean;
-            editable?: boolean;
-        };
-        PlaceInput: {
-            name?: string;
-            kind?: string;
-            /** Format: double */
-            lat?: number;
-            /** Format: double */
-            lng?: number;
-            address?: string;
-            active?: boolean;
-            /** Format: int32 */
-            version?: number;
-        };
-        PlaceView: {
-            /** Format: uuid */
-            id?: string;
-            name?: string;
-            kind?: string;
-            /** Format: double */
-            lat?: number;
-            /** Format: double */
-            lng?: number;
-            address?: string;
-            active?: boolean;
-            /** Format: int32 */
-            version?: number;
-            /** Format: int64 */
-            routes?: number;
-        };
-        Plan: {
-            label?: string;
-            path?: number[][];
-            /** Format: double */
-            distanceKm?: number;
-            /** Format: int32 */
-            durationMin?: number;
-            source?: string;
-        };
-        Planned: {
-            routes?: components["schemas"]["Plan"][];
-            roads?: boolean;
-            message?: string;
-        };
-        PointInput: {
-            /** Format: double */
-            lat?: number;
-            /** Format: double */
-            lng?: number;
-            /** Format: double */
-            accuracy?: number;
-            /** Format: double */
-            speed?: number;
-            /** Format: double */
-            heading?: number;
-            /** Format: date-time */
-            at?: string;
-        };
-        PositionsInput: {
-            points?: components["schemas"]["PointInput"][];
-            device?: string;
-        };
-        ProductLoad: {
-            sku?: string;
-            product?: string;
-            uom?: string;
-            toLoad?: number;
-            toLoadTonnes?: number;
-            loaded?: number;
-            loadedTonnes?: number;
-            inStore?: number;
-            isShort?: boolean;
-        };
-        ProposeInput: {
-            /** Format: uuid */
-            routeId?: string;
-            name?: string;
-            path?: number[][];
-            /** Format: int32 */
-            durationMin?: number;
-            source?: string;
-            note?: string;
-        };
-        RawLoad: {
-            kind?: string;
-            status?: string;
-            /** Format: uuid */
-            appointmentId?: string;
-            apptNo?: string;
-            /** Format: int32 */
-            tripNo?: number;
-            /** Format: int32 */
-            tripsPlanned?: number;
-            /** Format: uuid */
-            bulkId?: string;
-            bulkNo?: string;
-            passNo?: string;
-            vehicleReg?: string;
-            driverName?: string;
-            driverPhone?: string;
-            supplierName?: string;
-            material?: string;
-            /** Format: uuid */
-            dischargeId?: string;
-            dischargeNo?: string;
-            vesselName?: string;
-            billOfLading?: string;
-            loadingPlace?: string;
-            /** Format: date-time */
-            departedAt?: string;
-            /** Format: date-time */
-            loadedAt?: string;
-            waybillNo?: string;
-            waybillTonnes?: number;
-            /** Format: date-time */
-            arrivedAt?: string;
-            ticketNo?: string;
-            grossTonnes?: number;
-            tareTonnes?: number;
-            receivedTonnes?: number;
-            /** Format: date-time */
-            weighedAt?: string;
-            /** Format: date-time */
-            leftAt?: string;
-            note?: string;
-        };
-        ReliefInput: {
-            /** Format: uuid */
-            vehicleId?: string;
-            /** Format: uuid */
-            driverId?: string;
-            /** Format: date-time */
-            departAt?: string;
-            /** Format: date-time */
-            returnBy?: string;
-            note?: string;
-        };
-        ReplaceInput: {
-            /** Format: uuid */
-            vehicleId?: string;
-            /** Format: uuid */
-            driverId?: string;
-            reason?: string;
-        };
-        ReplacementOptions: {
-            mode?: string;
-            /** Format: date-time */
-            departAt?: string;
-            /** Format: date-time */
-            returnBy?: string;
-            loadTonnes?: number;
-            kindNeeded?: string;
-            trucks?: components["schemas"]["Candidate"][];
-            drivers?: components["schemas"]["Candidate"][];
-        };
-        ReportInput: {
-            /** Format: date-time */
-            occurredAt?: string;
-            location?: string;
-            description?: string;
-            /** Format: int32 */
-            odometerKm?: number;
-            /** Format: double */
-            lat?: number;
-            /** Format: double */
-            lng?: number;
-        };
-        ResolveInput: {
-            resolution?: string;
-            returnTo?: string;
-            repairCost?: number;
-            workshop?: string;
-            /** Format: int32 */
-            odometerKm?: number;
-            /** Format: date */
-            nextServiceDue?: string;
-        };
-        RouteInput: {
-            name?: string;
-            /** Format: uuid */
-            originId?: string;
-            /** Format: uuid */
-            destinationId?: string;
-            via?: number[][];
-            path?: number[][];
-            source?: string;
-            /** Format: int32 */
-            durationMin?: number;
-            notes?: string;
-            /** Format: int32 */
-            version?: number;
-        };
-        RouteView: {
-            /** Format: uuid */
-            id?: string;
-            routeNo?: string;
-            name?: string;
-            /** Format: uuid */
-            originId?: string;
-            originName?: string;
-            /** Format: uuid */
-            destinationId?: string;
-            destinationName?: string;
-            via?: number[][];
-            path?: number[][];
-            source?: string;
-            /** Format: double */
-            distanceKm?: number;
-            /** Format: int32 */
-            durationMin?: number;
-            notes?: string;
-            status?: string;
-            createdName?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: int32 */
-            version?: number;
-            /** Format: int64 */
-            trips?: number;
-        };
-        ServiceInput: {
-            kind?: string;
-            /** Format: date */
-            doneOn?: string;
-            description?: string;
-            workshop?: string;
-            cost?: number;
-            /** Format: int32 */
-            odometerKm?: number;
-            /** Format: date */
-            nextDueOn?: string;
-        };
-        ServiceView: {
-            /** Format: uuid */
-            id?: string;
-            /** Format: uuid */
-            vehicleId?: string;
-            kind?: string;
-            /** Format: date */
-            doneOn?: string;
-            /** Format: int32 */
-            odometerKm?: number;
-            workshop?: string;
-            cost?: number;
-            description?: string;
-            /** Format: date */
-            nextDueOn?: string;
-            /** Format: uuid */
-            breakdownId?: string;
-            breakdownNo?: string;
-            recordedName?: string;
-            /** Format: date-time */
-            createdAt?: string;
-        };
-        TripDetail: {
-            trip?: components["schemas"]["LiveTrip"];
-            trail?: components["schemas"]["Fix"][];
-            events?: components["schemas"]["TripEvent"][];
-        };
-        TripEvent: {
-            /** Format: uuid */
-            id?: string;
-            kind?: string;
-            /** Format: date-time */
-            at?: string;
-            /** Format: double */
-            lat?: number;
-            /** Format: double */
-            lng?: number;
-            detail?: string;
-            actorName?: string;
-        };
-        TripLoad: {
-            /** Format: uuid */
-            id?: string;
-            /** Format: int32 */
-            tripNo?: number;
-            status?: string;
-            /** Format: date-time */
-            departedAt?: string;
-            /** Format: date-time */
-            loadedAt?: string;
-            waybillNo?: string;
-            waybillTonnes?: number;
-            /** Format: date-time */
-            returnedAt?: string;
-            ticketNo?: string;
-            netTonnes?: number;
-            note?: string;
-        };
-        TripPlanInput: {
-            via?: number[][];
-            to?: number[];
-        };
-        TripRouteView: {
-            /** Format: uuid */
-            id?: string;
-            /** Format: uuid */
-            appointmentId?: string;
-            /** Format: uuid */
-            routeId?: string;
-            routeNo?: string;
-            name?: string;
-            path?: number[][];
-            /** Format: double */
-            distanceKm?: number;
-            /** Format: int32 */
-            durationMin?: number;
-            source?: string;
-            status?: string;
-            proposedBy?: string;
-            proposedName?: string;
-            /** Format: date-time */
-            proposedAt?: string;
-            proposerNote?: string;
-            decidedName?: string;
-            /** Format: date-time */
-            decidedAt?: string;
-            decisionNote?: string;
-        };
-        Unmatched: {
-            load?: components["schemas"]["LoadView"];
-            discharges?: components["schemas"]["Choice"][];
-        };
-        Way: {
-            /** Format: uuid */
-            tripRouteId?: string;
-            back?: boolean;
-            points?: number[][];
-            fitted?: boolean;
-        };
-        Weighing: {
-            ticketNo?: string;
-            outcome?: string;
-            outcomeNote?: string;
-            tareKg?: number;
-            grossKg?: number;
-            netKg?: number;
-            /** Format: date-time */
-            tareAt?: string;
-            /** Format: date-time */
-            grossAt?: string;
         };
     };
     responses: never;
@@ -12912,6 +13236,34 @@ export interface operations {
             };
         };
     };
+    linkSignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverView"];
+                };
+            };
+        };
+    };
     product: {
         parameters: {
             query?: never;
@@ -13095,6 +13447,269 @@ export interface operations {
         };
     };
     list: {
+        parameters: {
+            query?: {
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DischargeView"][];
+                };
+            };
+        };
+    };
+    open: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DischargeInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DischargeView"];
+                };
+            };
+        };
+    };
+    signOff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DischargeView"];
+                };
+            };
+        };
+    };
+    resume: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DischargeView"];
+                };
+            };
+        };
+    };
+    reopen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DischargeView"];
+                };
+            };
+        };
+    };
+    assign_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoadsInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DischargeView"];
+                };
+            };
+        };
+    };
+    remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                ticketId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DischargeView"];
+                };
+            };
+        };
+    };
+    hold: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DischargeView"];
+                };
+            };
+        };
+    };
+    finish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DischargeView"];
+                };
+            };
+        };
+    };
+    cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DischargeView"];
+                };
+            };
+        };
+    };
+    list_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -13452,7 +14067,7 @@ export interface operations {
             };
         };
     };
-    list_1: {
+    list_2: {
         parameters: {
             query?: {
                 status?: string;
@@ -13731,7 +14346,7 @@ export interface operations {
             };
         };
     };
-    cancel: {
+    cancel_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -14928,7 +15543,7 @@ export interface operations {
             };
         };
     };
-    resume: {
+    resume_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -14968,7 +15583,7 @@ export interface operations {
             };
         };
     };
-    remove: {
+    remove_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -15214,7 +15829,7 @@ export interface operations {
             };
         };
     };
-    cancel_1: {
+    cancel_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -15533,7 +16148,7 @@ export interface operations {
             };
         };
     };
-    list_2: {
+    list_3: {
         parameters: {
             query?: {
                 status?: string;
@@ -15761,7 +16376,7 @@ export interface operations {
             };
         };
     };
-    cancel_2: {
+    cancel_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -15787,7 +16402,7 @@ export interface operations {
             };
         };
     };
-    list_3: {
+    list_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -16996,6 +17611,414 @@ export interface operations {
             };
         };
     };
+    addService: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServiceInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceView"];
+                };
+            };
+        };
+    };
+    reportBreakdown: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BreakdownDetail"];
+                };
+            };
+        };
+    };
+    rejectRoute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripRouteView"];
+                };
+            };
+        };
+    };
+    approveRoute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripRouteView"];
+                };
+            };
+        };
+    };
+    routes: {
+        parameters: {
+            query?: {
+                status?: string;
+                placeId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RouteView"][];
+                };
+            };
+        };
+    };
+    addRoute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RouteInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RouteView"];
+                };
+            };
+        };
+    };
+    retire_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RouteView"];
+                };
+            };
+        };
+    };
+    plan_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Planned"];
+                };
+            };
+        };
+    };
+    places: {
+        parameters: {
+            query?: {
+                all?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceView"][];
+                };
+            };
+        };
+    };
+    addPlace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaceInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceView"];
+                };
+            };
+        };
+    };
+    fuel: {
+        parameters: {
+            query?: {
+                status?: string;
+                vehicleId?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FuelView"][];
+                };
+            };
+        };
+    };
+    requestFuel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FuelView"];
+                };
+            };
+        };
+    };
+    rejectFuel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecideInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FuelView"];
+                };
+            };
+        };
+    };
+    issueFuel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssueInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FuelView"];
+                };
+            };
+        };
+    };
+    cancelFuel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FuelView"];
+                };
+            };
+        };
+    };
+    approveFuel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DecideInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FuelView"];
+                };
+            };
+        };
+    };
     drivers: {
         parameters: {
             query?: never;
@@ -17036,6 +18059,130 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DriverView"];
+                };
+            };
+        };
+    };
+    addEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EventInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverEvent"];
+                };
+            };
+        };
+    };
+    resolve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolveInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BreakdownDetail"];
+                };
+            };
+        };
+    };
+    relieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReliefInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BreakdownDetail"];
+                };
+            };
+        };
+    };
+    list_6: {
+        parameters: {
+            query?: {
+                state?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkView"][];
+                };
+            };
+        };
+    };
+    book: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkView"];
                 };
             };
         };
@@ -17089,6 +18236,160 @@ export interface operations {
             };
         };
     };
+    tripRoute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Options"];
+                };
+            };
+        };
+    };
+    propose: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProposeInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripRouteView"];
+                };
+            };
+        };
+    };
+    planTrip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TripPlanInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Planned"];
+                };
+            };
+        };
+    };
+    replaceTruck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplaceInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentView"];
+                };
+            };
+        };
+    };
+    finish_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentView"];
+                };
+            };
+        };
+    };
+    extend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtendInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentView"];
+                };
+            };
+        };
+    };
     depart: {
         parameters: {
             query?: never;
@@ -17099,6 +18400,32 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentView"];
+                };
+            };
+        };
+    };
+    delivered: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveredInput"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -17255,7 +18582,7 @@ export interface operations {
             };
         };
     };
-    reopen: {
+    reopen_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -17761,6 +19088,240 @@ export interface operations {
             };
         };
     };
+    propose_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProposeInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripRouteView"];
+                };
+            };
+        };
+    };
+    plan_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TripPlanInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Planned"];
+                };
+            };
+        };
+    };
+    positions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PositionsInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Accepted"];
+                };
+            };
+        };
+    };
+    loaded_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoadedInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentView"];
+                };
+            };
+        };
+    };
+    errandDone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ErrandInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentView"];
+                };
+            };
+        };
+    };
+    delivered_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveredInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentView"];
+                };
+            };
+        };
+    };
+    breakdown: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BreakdownDetail"];
+                };
+            };
+        };
+    };
+    requestFuel_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FuelView"];
+                };
+            };
+        };
+    };
+    cancelFuel_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FuelView"];
+                };
+            };
+        };
+    };
     reprint: {
         parameters: {
             query?: {
@@ -17834,7 +19395,7 @@ export interface operations {
             };
         };
     };
-    list_5: {
+    list_7: {
         parameters: {
             query?: never;
             header?: never;
@@ -18320,7 +19881,243 @@ export interface operations {
             };
         };
     };
-    list_6: {
+    chatConversations: {
+        parameters: {
+            query?: {
+                filter?: string;
+                q?: string;
+                desk?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationView"][];
+                };
+            };
+        };
+    };
+    chatOpen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationView"];
+                };
+            };
+        };
+    };
+    chatTyping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    chatResolve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationView"];
+                };
+            };
+        };
+    };
+    chatReopen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationView"];
+                };
+            };
+        };
+    };
+    chatRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    chatMessages: {
+        parameters: {
+            query?: {
+                after?: number;
+                before?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageView"][];
+                };
+            };
+        };
+    };
+    chatSend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageView"];
+                };
+            };
+        };
+    };
+    chatClaim: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationView"];
+                };
+            };
+        };
+    };
+    chatUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentView"];
+                };
+            };
+        };
+    };
+    list_8: {
         parameters: {
             query?: never;
             header?: never;
@@ -19109,6 +20906,56 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    change: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DischargeInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DischargeView"];
+                };
+            };
+        };
+    };
+    detail_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
                     "application/json": components["schemas"]["StaffDetail"];
                 };
             };
@@ -19288,6 +21135,80 @@ export interface operations {
             };
         };
     };
+    route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RouteView"];
+                };
+            };
+        };
+    };
+    updateRoute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RouteInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RouteView"];
+                };
+            };
+        };
+    };
+    updatePlace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaceInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceView"];
+                };
+            };
+        };
+    };
     updateDriver: {
         parameters: {
             query?: never;
@@ -19436,7 +21357,7 @@ export interface operations {
             };
         };
     };
-    list_7: {
+    list_9: {
         parameters: {
             query?: never;
             header?: never;
@@ -19465,6 +21386,72 @@ export interface operations {
             path: {
                 customerId: string;
             };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    unmatched: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Unmatched"][];
+                };
+            };
+        };
+    };
+    summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    options: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
@@ -19697,7 +21684,7 @@ export interface operations {
             };
         };
     };
-    plan_1: {
+    plan_3: {
         parameters: {
             query?: {
                 date?: string;
@@ -20464,7 +22451,7 @@ export interface operations {
             };
         };
     };
-    summary: {
+    summary_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -20690,7 +22677,7 @@ export interface operations {
             };
         };
     };
-    summary_1: {
+    summary_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -20826,7 +22813,7 @@ export interface operations {
             };
         };
     };
-    summary_2: {
+    summary_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -21051,7 +23038,7 @@ export interface operations {
             };
         };
     };
-    list_8: {
+    list_10: {
         parameters: {
             query?: {
                 view?: string;
@@ -21078,7 +23065,7 @@ export interface operations {
             };
         };
     };
-    detail_3: {
+    detail_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -21823,7 +23810,7 @@ export interface operations {
             };
         };
     };
-    list_9: {
+    list_11: {
         parameters: {
             query?: {
                 q?: string;
@@ -21852,7 +23839,7 @@ export interface operations {
             };
         };
     };
-    detail_4: {
+    detail_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -21942,7 +23929,7 @@ export interface operations {
             };
         };
     };
-    summary_3: {
+    summary_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -22291,6 +24278,50 @@ export interface operations {
             };
         };
     };
+    board_2: {
+        parameters: {
+            query?: {
+                date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Board"];
+                };
+            };
+        };
+    };
+    slip_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+        };
+    };
     count_1: {
         parameters: {
             query?: never;
@@ -22470,6 +24501,52 @@ export interface operations {
             };
         };
     };
+    history: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    fills: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Fill"][];
+                };
+            };
+        };
+    };
     summary_7: {
         parameters: {
             query?: never;
@@ -22490,7 +24567,407 @@ export interface operations {
             };
         };
     };
+    search_1: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Found"][];
+                };
+            };
+        };
+    };
+    live: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveTrip"][];
+                };
+            };
+        };
+    };
+    liveTrip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appointmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripDetail"];
+                };
+            };
+        };
+    };
+    fuelRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FuelView"];
+                };
+            };
+        };
+    };
+    odometerPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+        };
+    };
+    fuelSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    profile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    signIns_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
+                };
+            };
+        };
+    };
+    breakdowns: {
+        parameters: {
+            query?: {
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BreakdownView"][];
+                };
+            };
+        };
+    };
+    breakdown_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BreakdownDetail"];
+                };
+            };
+        };
+    };
+    approvals_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    counts_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    detail_7: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    timeline_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripEvent"][];
+                };
+            };
+        };
+    };
+    google: {
+        parameters: {
+            query?: {
+                back?: boolean;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Way"];
+                };
+            };
+        };
+    };
+    replacements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReplacementOptions"];
+                };
+            };
+        };
+    };
     pass: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+        };
+    };
+    loads: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripLoad"][];
+                };
+            };
+        };
+    };
+    deliveryPhoto: {
         parameters: {
             query?: never;
             header?: never;
@@ -23022,6 +25499,120 @@ export interface operations {
             };
         };
     };
+    trucks_5: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
+                };
+            };
+        };
+    };
+    trip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    google_1: {
+        parameters: {
+            query?: {
+                back?: boolean;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Way"];
+                };
+            };
+        };
+    };
+    home_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    odometerPhoto_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+        };
+    };
     forSubject: {
         parameters: {
             query: {
@@ -23331,7 +25922,93 @@ export interface operations {
             };
         };
     };
-    detail_6: {
+    chatUnread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Unread"];
+                };
+            };
+        };
+    };
+    chatConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationView"];
+                };
+            };
+        };
+    };
+    chatContacts: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Contacts"];
+                };
+            };
+        };
+    };
+    chatAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+        };
+    };
+    detail_8: {
         parameters: {
             query?: never;
             header?: never;
@@ -23588,7 +26265,7 @@ export interface operations {
             };
         };
     };
-    history: {
+    history_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -23633,7 +26310,7 @@ export interface operations {
             };
         };
     };
-    list_10: {
+    list_12: {
         parameters: {
             query?: {
                 status?: string;
@@ -23682,7 +26359,7 @@ export interface operations {
             };
         };
     };
-    counts_2: {
+    counts_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -23930,2037 +26607,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-        };
-    };
-    requestFuel_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RequestInput"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FuelView"];
-                };
-            };
-        };
-    };
-    cancelFuel_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: string;
-                };
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FuelView"];
-                };
-            };
-        };
-    };
-    odometerPhoto_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": string;
-                };
-            };
-        };
-    };
-    home_2: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    trip: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    breakdown: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReportInput"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BreakdownDetail"];
-                };
-            };
-        };
-    };
-    delivered_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DeliveredInput"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AppointmentView"];
-                };
-            };
-        };
-    };
-    errandDone: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ErrandInput"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AppointmentView"];
-                };
-            };
-        };
-    };
-    loaded_2: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LoadedInput"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AppointmentView"];
-                };
-            };
-        };
-    };
-    positions: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PositionsInput"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Accepted"];
-                };
-            };
-        };
-    };
-    propose_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ProposeInput"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TripRouteView"];
-                };
-            };
-        };
-    };
-    google_1: {
-        parameters: {
-            query?: {
-                back?: boolean;
-            };
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Way"];
-                };
-            };
-        };
-    };
-    plan_2: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TripPlanInput"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Planned"];
-                };
-            };
-        };
-    };
-    trucks_5: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    }[];
-                };
-            };
-        };
-    };
-    delivered: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DeliveredInput"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AppointmentView"];
-                };
-            };
-        };
-    };
-    deliveryPhoto: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": string;
-                };
-            };
-        };
-    };
-    extend: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ExtendInput"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AppointmentView"];
-                };
-            };
-        };
-    };
-    finish_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: string;
-                };
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AppointmentView"];
-                };
-            };
-        };
-    };
-    loads: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TripLoad"][];
-                };
-            };
-        };
-    };
-    replaceTruck: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReplaceInput"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AppointmentView"];
-                };
-            };
-        };
-    };
-    replacements: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReplacementOptions"];
-                };
-            };
-        };
-    };
-    tripRoute: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Options"];
-                };
-            };
-        };
-    };
-    propose: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ProposeInput"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TripRouteView"];
-                };
-            };
-        };
-    };
-    google: {
-        parameters: {
-            query?: {
-                back?: boolean;
-            };
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Way"];
-                };
-            };
-        };
-    };
-    planTrip: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TripPlanInput"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Planned"];
-                };
-            };
-        };
-    };
-    timeline_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TripEvent"][];
-                };
-            };
-        };
-    };
-    list_6: {
-        parameters: {
-            query?: {
-                state?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BulkView"][];
-                };
-            };
-        };
-    };
-    book: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BulkInput"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BulkView"];
-                };
-            };
-        };
-    };
-    detail_7: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    approvals_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    counts_2: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    breakdowns: {
-        parameters: {
-            query?: {
-                status?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BreakdownView"][];
-                };
-            };
-        };
-    };
-    breakdown_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BreakdownDetail"];
-                };
-            };
-        };
-    };
-    relieve: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReliefInput"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BreakdownDetail"];
-                };
-            };
-        };
-    };
-    resolve: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ResolveInput"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BreakdownDetail"];
-                };
-            };
-        };
-    };
-    signIns_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    }[];
-                };
-            };
-        };
-    };
-    addEvent: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EventInput"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DriverEvent"];
-                };
-            };
-        };
-    };
-    profile: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    linkSignIn: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: string;
-                };
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DriverView"];
-                };
-            };
-        };
-    };
-    fuel: {
-        parameters: {
-            query?: {
-                status?: string;
-                vehicleId?: string;
-                from?: string;
-                to?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FuelView"][];
-                };
-            };
-        };
-    };
-    requestFuel: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RequestInput"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FuelView"];
-                };
-            };
-        };
-    };
-    fuelSummary: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    fuelRequest: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FuelView"];
-                };
-            };
-        };
-    };
-    approveFuel: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["DecideInput"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FuelView"];
-                };
-            };
-        };
-    };
-    cancelFuel: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: string;
-                };
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FuelView"];
-                };
-            };
-        };
-    };
-    issueFuel: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["IssueInput"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FuelView"];
-                };
-            };
-        };
-    };
-    odometerPhoto: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": string;
-                };
-            };
-        };
-    };
-    rejectFuel: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DecideInput"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FuelView"];
-                };
-            };
-        };
-    };
-    live: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LiveTrip"][];
-                };
-            };
-        };
-    };
-    liveTrip: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                appointmentId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TripDetail"];
-                };
-            };
-        };
-    };
-    places: {
-        parameters: {
-            query?: {
-                all?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PlaceView"][];
-                };
-            };
-        };
-    };
-    addPlace: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PlaceInput"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PlaceView"];
-                };
-            };
-        };
-    };
-    search_1: {
-        parameters: {
-            query: {
-                q: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Found"][];
-                };
-            };
-        };
-    };
-    updatePlace: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PlaceInput"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PlaceView"];
-                };
-            };
-        };
-    };
-    routes: {
-        parameters: {
-            query?: {
-                status?: string;
-                placeId?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RouteView"][];
-                };
-            };
-        };
-    };
-    addRoute: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RouteInput"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RouteView"];
-                };
-            };
-        };
-    };
-    plan_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PlanInput"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Planned"];
-                };
-            };
-        };
-    };
-    route: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RouteView"];
-                };
-            };
-        };
-    };
-    updateRoute: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RouteInput"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RouteView"];
-                };
-            };
-        };
-    };
-    retire_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: string;
-                };
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RouteView"];
-                };
-            };
-        };
-    };
-    approveRoute: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    [key: string]: string;
-                };
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TripRouteView"];
-                };
-            };
-        };
-    };
-    rejectRoute: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: string;
-                };
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TripRouteView"];
-                };
-            };
-        };
-    };
-    reportBreakdown: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReportInput"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BreakdownDetail"];
-                };
-            };
-        };
-    };
-    fills: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Fill"][];
-                };
-            };
-        };
-    };
-    history: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    addService: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ServiceInput"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ServiceView"];
-                };
-            };
-        };
-    };
-    board_2: {
-        parameters: {
-            query?: {
-                date?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Board"];
-                };
-            };
-        };
-    };
-    slip_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": string;
-                };
-            };
-        };
-    };
-    list: {
-        parameters: {
-            query?: {
-                status?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DischargeView"][];
-                };
-            };
-        };
-    };
-    open: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DischargeInput"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DischargeView"];
-                };
-            };
-        };
-    };
-    detail_2: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    change: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DischargeInput"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DischargeView"];
-                };
-            };
-        };
-    };
-    cancel: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: string;
-                };
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DischargeView"];
-                };
-            };
-        };
-    };
-    finish: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    [key: string]: string;
-                };
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DischargeView"];
-                };
-            };
-        };
-    };
-    hold: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: string;
-                };
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DischargeView"];
-                };
-            };
-        };
-    };
-    assign_2: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LoadsInput"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DischargeView"];
-                };
-            };
-        };
-    };
-    remove: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-                ticketId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: string;
-                };
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DischargeView"];
-                };
-            };
-        };
-    };
-    reopen: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: string;
-                };
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DischargeView"];
-                };
-            };
-        };
-    };
-    resume: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DischargeView"];
-                };
-            };
-        };
-    };
-    signOff: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: string;
-                };
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DischargeView"];
-                };
-            };
-        };
-    };
-    options: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    summary: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    unmatched: {
-        parameters: {
-            query?: {
-                days?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Unmatched"][];
-                };
             };
         };
     };
