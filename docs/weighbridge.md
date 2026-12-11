@@ -46,11 +46,13 @@ Bagged cement is billed by the bags loaded; the weighbridge checks the weight ag
 | Operations supervisor | Everything above that reads; review manual entries; void or correct any manual entry |
 | Finished goods officer | Confirm the bags loaded at the loading bay |
 | Gate officer | Let trucks in and out |
-| `weighbridge-service` (the site gateway) | Post tickets and the heartbeat (`finance.inventory.write`) |
+| `weighbridge-service` (the site gateway) | Post tickets and the heartbeat to the shared endpoint (`finance.weighbridge.write`), read loading slips (`finance.read`) |
+| `weighbridge-entry`, `weighbridge-exit` (the scale PCs) | Send their own scale's tickets and heartbeat (`finance.weighbridge.write`, each bound to its scale) |
+| System administrator | Name a scale PC, bind it to its service account, switch it off |
 
 ## Integration API
 
-`POST /api/v1/integration/weighbridge/tickets`, bearer token with `finance.inventory.write`. An `Idempotency-Key` is optional: posting the same ticket again changes nothing anyway.
+`POST /api/v1/integration/weighbridge/tickets`, bearer token with `finance.weighbridge.write` (`finance.inventory.write` is still accepted). An `Idempotency-Key` is optional: posting the same ticket again changes nothing anyway.
 
 ```json
 {
@@ -75,6 +77,50 @@ For a receipt send `"operation": "RECEIPT"` with `supplierCode`, `itemCode` (or 
 - A post that changes a recorded weight is refused with **409**: the record stands; the software issues a new ticket.
 - `GET /api/v1/integration/weighbridge/tickets/{ticketNo}` reads a ticket back; `GET /api/v1/integration/weighbridge/vehicles/{reg}` tells the site what the plant knows about a truck.
 
+## The two scale PCs
+
+The entry and exit weighbridges each have their own PC. Each PC sends its own tickets under its own numbers to its own address, `scaleId` `entry` or `exit`. The two PCs may number the same way: the plant keeps each PC's number as a plant number (`ENTRY-1001`, `EXIT-1001`), so they never collide. The entry PC's weighing opens the visit's ticket; the exit PC's weighing completes it (see *Entry and exit bridges*), and its number is kept on that ticket.
+
+Every call needs a bearer token (client credentials) from the PC's own service account: `weighbridge-entry` for the entry scale, `weighbridge-exit` for the exit scale. Each carries only `finance.weighbridge.write`, and each scale accepts only its own account, so one PC can never send as the other. To bind a replacement PC's account: `PATCH /api/v1/operations/weighbridge/scales/{scaleId}` with `{"clientId": "…"}` (system administrator). `{"enabled": false}` switches a scale off: its tickets are refused until it is switched on.
+
+| Method | Path under `/api/v1/integration/scales/{scaleId}` | What it does |
+|---|---|---|
+| `GET` | (none) | Checks in: the scale, its state and the plant's clock (`serverTime`) |
+| `POST` | `/tickets` | A ticket under the PC's number. **201** when new, **200** when already received |
+| `PUT` | `/tickets/{ticketNo}` | The same ticket again with its added weight or status. **200** |
+| `GET` | `/tickets/{ticketNo}` | The ticket as the plant recorded it, with the visit it belongs to |
+| `GET` | `/tickets?page=1&size=20&sort=newest&from=&to=&q=` | The PC's tickets, `{data, count, page, size}`, to reconcile. `sort=oldest` works through them in order; `from`/`to` bound when the plant received them; `size` up to 200 |
+| `POST` | `/heartbeat` | `{"sourceReachable": true, "pending": 0, "parked": 0, "scanErrors": 0, "agent": "Databridge 4"}`, all optional |
+| `GET` | `/vehicles/{reg}` | What the plant knows about the truck |
+
+A ticket:
+
+```json
+{
+  "ticketNo": "104502",
+  "date": "2026-12-11T09:12:00Z",
+  "vehicleReg": "GR 4521-22",
+  "operation": "DISPATCH",
+  "tare": 14880,
+  "status": "Pending",
+  "loadingSlipRef": "LS-2026-000144",
+  "driver": "Ebo Quansah",
+  "operator": "Ama Owusu"
+}
+```
+
+- **Field names.** The plant's names above, or Databridge's (`TicketNo`, `GhTruckNo`, `Date`, `Gross`, `Tare`, `Net`, `Weight`, `Operation`, `Status`, `Driver`, `Operator`) or snake_case (`ticket_no`, `gh_truck_no`, `loading_slip_ref`, `supplier_code`, `item_code`, `waybill_no`, `waybill_kg`, `appointment_no`, `driver_phone`, `trailer_no`, `scale_name`). Two names for one field must agree. **An unknown field is refused (422)**, so a misspelt field never goes missing quietly.
+- **Weights** in kg, 500 to 150,000, to 0.1 kg. `0` or empty means not taken yet. One `weight` is the reading this scale took: its bridge says whether it is loaded or empty. A `net` sent with both weights must be gross less tare.
+- **`operation`**: `DISPATCH` (also `CEMENT_DISPATCH`) or `RECEIPT` (also `SUPPLIER_RECEIPT`, `COMPANY_COLLECTION`). A direction (`IN`, `OUT`) is not accepted: the scale's bridge already says that. A receipt needs `supplierCode` and `itemCode` (or `material`), or `appointmentNo` for a company truck.
+- **`date`**: with a time zone, or without one in Ghana time (`2026-12-11 09:12:00`). Without a date, the time it arrives. More than 5 minutes ahead or 30 days back is refused: check the PC's clock against `serverTime`.
+- **`bridge`** is optional and must be the scale's own. A typed weight (`manual: true`, or a `captureMethod` other than `SCALE`) is refused: log it in Manual entry.
+- **Sending again** changes nothing. A recorded weight that comes back different is refused with **409**: the record stands, and the software issues a new ticket. An `Idempotency-Key` is optional; with one, a retry replays the first answer (`Idempotent-Replayed: true`).
+- **Evidence.** Every changed submission is kept exactly as sent, and never changed.
+
+Errors are `application/problem+json` with a `code`: `SCALE_PAYLOAD`, `MANUAL_SCALE_READING`, `WRONG_BRIDGE`, `SCALE_DISABLED`, `BAD_WEIGHT`, `BAD_TIME`, and the plant's own ticket rules. 403 means the token isn't the scale's account; 404, an unknown scale or ticket.
+
+**On the screens.** The dashboard's *Scale connection* shows each PC: receiving, not connected yet, heartbeat overdue (none for 120 seconds), scale feed unavailable, review needed (a queue or held tickets), or switched off. `GET /api/v1/operations/weighbridge/scales` gives the same for the plant's own tools.
+
 ## The site bridge
 
 `scripts/weighbridge/bridge.py` reads the weighbridge software's ticket feed (SmartPort's `GET /api/tickets?page=1&size=100&sort=oldest`, `{data,count,page,size}`) and posts each ticket as above. It uses the standard library only, including SQLite.
@@ -84,7 +130,7 @@ WB_ONCE=true python3 scripts/weighbridge/bridge.py   # one scan, for commissioni
 python3 scripts/weighbridge/bridge.py               # as a service (see weighbridge.service.example)
 ```
 
-Configure `WB_API_URL`, `WB_API_KEY`, `WB_SOURCE`, `FINANCE_API_URL` and the OIDC token URL, client and secret (template: `scripts/weighbridge/.env.example`). HTTPS is required except on localhost. `WB_WEIGHT_UNIT` is `KG` or `TONNE`. Each source ticket must say what it is (`WB_MOVEMENT_FIELD`, default `movement_type`: `CEMENT_DISPATCH`, `SUPPLIER_RECEIPT`, `COMPANY_COLLECTION` or `NON_MATERIAL`); an unclassified ticket is not sent. `WB_SLIP_FIELD` (default `loading_slip_ref`) or `WB_SLIP_MAP` gives the loading slip; `WB_SUPPLIER_MAP` and `WB_MATERIAL_MAP` map the software's supplier and material names to plant codes.
+On a scale PC set `WB_SCALE_ID` (`entry` or `exit`): tickets and the heartbeat then go to that scale's own addresses (see *The two scale PCs*). Configure `WB_API_URL`, `WB_API_KEY`, `WB_SOURCE`, `FINANCE_API_URL` and the OIDC token URL, client and secret (template: `scripts/weighbridge/.env.example`). HTTPS is required except on localhost. `WB_WEIGHT_UNIT` is `KG` or `TONNE`. Each source ticket must say what it is (`WB_MOVEMENT_FIELD`, default `movement_type`: `CEMENT_DISPATCH`, `SUPPLIER_RECEIPT`, `COMPANY_COLLECTION` or `NON_MATERIAL`); an unclassified ticket is not sent. `WB_SLIP_FIELD` (default `loading_slip_ref`) or `WB_SLIP_MAP` gives the loading slip; `WB_SUPPLIER_MAP` and `WB_MATERIAL_MAP` map the software's supplier and material names to plant codes.
 
 A ticket typed at the indicator is never sent as a scale ticket: the bridge reports it, and the operator logs it in Manual entry, where the supervisor reviews it. Withdrawn or correction-linked source tickets need a person too.
 
@@ -120,6 +166,8 @@ The connection feed sorts tickets by their latest actual API import, so a truck 
 ## Upgrading an older installation
 
 V38 replaces the earlier two-step ticket schema and does not convert its historical tickets. Before upgrading a database that still has those records, back it up and complete a reviewed conversion. The shared test-server deployment now runs `scripts/weighbridge/check-upgrade.sql` before starting the new API and refuses an upgrade with legacy tickets present. The preflight is read-only. Current development databases already have V38 applied; do not reset migration history or change its checksum.
+
+V72 adds the two scale PCs (`weighbridge.scales`, `scale_tickets`, and the append-only `scale_submissions`), bound to `weighbridge-entry` and `weighbridge-exit`. Tickets sent to the shared endpoint keep working as before. The realm gains the `weighbridge.write` role and the two PC accounts; an existing Keycloak needs `node scripts/sync-realm.mjs` (with `KEYCLOAK_URL` and the admin password) to add them, which also lets `weighbridge-service`'s roles reach its token. Production secrets: `${WEIGHBRIDGE_ENTRY_CLIENT_SECRET}`, `${WEIGHBRIDGE_EXIT_CLIENT_SECRET}`.
 
 V53 adds the two bridges: each weight's bridge, time, weigher and source, the exit bridge's own number, the link to the gate pass, and the empty-weight and gate notes. Existing tickets keep their weights; their weight times come from their history, and their bridge stays blank (one weighbridge).
 

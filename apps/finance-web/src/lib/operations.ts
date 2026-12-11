@@ -505,8 +505,15 @@ export function localFromIso(v: string | null | undefined): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+export type ScaleState = "CONNECTED" | "OFFLINE" | "SOURCE_UNAVAILABLE" | "ATTENTION" | "NEVER_CONNECTED" | "DISABLED";
+/** A scale PC (entry or exit) as the plant sees it. */
+export type ScalePc = {
+  scaleId: string; bridge: "ENTRY" | "EXIT"; label: string; clientId: string; enabled: boolean; state: ScaleState;
+  lastSeenAt: string | null; lastHeartbeatAt: string | null; sourceReachable: boolean | null; pending: number; parked: number; scanErrors: number;
+  agent: string | null; lastTicketAt: string | null; ticketsToday: number;
+};
 export type GatewayConnection = {
-  checkedAt: string; staleAfterSeconds: number; acceptedToday: number;
+  checkedAt: string; staleAfterSeconds: number; acceptedToday: number; scales: ScalePc[];
   gateways: { source: string; lastSeenAt: string; sourceReachable: boolean; pending: number; parked: number; scanErrors: number; state: "CONNECTED" | "OFFLINE" | "SOURCE_UNAVAILABLE" | "ATTENTION" }[];
   recent: { source: string | null; clientRef: string; ticketId: string; ticketNo: string; vehicleReg: string; weightKg: string; grossKg: string | null;
     tareKg: string | null; netKg: string | null; capturedAt: string; receivedAt: string; status: Outcome; kind: Operation }[];

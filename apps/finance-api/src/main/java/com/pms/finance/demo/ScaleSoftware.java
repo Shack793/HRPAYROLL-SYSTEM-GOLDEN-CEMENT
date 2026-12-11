@@ -23,7 +23,7 @@ import org.springframework.stereotype.Component;
 public class ScaleSoftware {
 
     static final CurrentUser SOFTWARE = new CurrentUser("service-account-weighbridge-service", "service-account-weighbridge-service",
-            "Weighbridge software", null, Set.of(), Set.of(), Set.of("finance.inventory.write"), null, "weighbridge-service", "1", true);
+            "Weighbridge software", null, Set.of(), Set.of(), Set.of("finance.weighbridge.write"), null, "weighbridge-service", "1", true);
     private static final String ENTRY = "Entry weighbridge";
     private static final String EXIT = "Exit weighbridge";
 

@@ -5,9 +5,9 @@ import { CheckCheck, CheckCircle2, Copy, PlugZap, Radio, Scale, Settings2, Shiel
 import * as React from "react";
 import { OperationsError, RefreshStatus } from "@/components/operations/workspace";
 import { useApi } from "@/lib/api";
-import { type GatewayConnection, kg, OPS } from "@/lib/operations";
+import { type GatewayConnection, kg, OPS, type ScalePc, type ScaleState } from "@/lib/operations";
 
-const LABEL = { CONNECTED: "Receiving automatically", OFFLINE: "Gateway heartbeat overdue", SOURCE_UNAVAILABLE: "Scale feed unavailable", ATTENTION: "Connected · review needed" };
+const LABEL: Record<ScaleState, string> = { CONNECTED: "Receiving automatically", OFFLINE: "Heartbeat overdue", SOURCE_UNAVAILABLE: "Scale feed unavailable", ATTENTION: "Connected · review needed", NEVER_CONNECTED: "Not connected yet", DISABLED: "Switched off" };
 
 /** The weighbridge software's connection: its gateway heartbeat, and the latest tickets it sent. */
 export function ScaleConnection({ onTicket }: { onTicket: (id: string) => void }) {
@@ -25,7 +25,8 @@ export function ScaleConnection({ onTicket }: { onTicket: (id: string) => void }
     {connection.error ? <OperationsError message="Couldn't refresh. Data may be out of date." retry={() => connection.refetch()} /> : null}
     {!data ? connection.error ? null : <Skeleton className="h-48" /> : <div className="ops-intake">
       <div className="ops-connection">
-        {!data.gateways.length ? <><div className="ops-connection-label"><PlugZap className="size-4 text-muted" />Awaiting gateway connection</div>
+        {(data.scales ?? []).map(s => <ScaleRow key={s.scaleId} scale={s} now={now} staleAfter={data.staleAfterSeconds} />)}
+        {!data.gateways.length ? (data.scales ?? []).length ? null : <><div className="ops-connection-label"><PlugZap className="size-4 text-muted" />Awaiting gateway connection</div>
           </> : data.gateways.map(g => {
           const state = now - new Date(g.lastSeenAt).getTime() > data.staleAfterSeconds * 1000 ? "OFFLINE" : g.state;
           return <div key={g.source} className="mb-4 last:mb-0"><div className="ops-connection-label"><span className="ops-health-dot" data-state={state} />{LABEL[state]}</div>
@@ -49,20 +50,30 @@ export function ScaleConnection({ onTicket }: { onTicket: (id: string) => void }
   </section>;
 }
 
+/** One scale PC: its state, when it was last heard from, its tickets today and its own queue. */
+function ScaleRow({ scale: s, now, staleAfter }: { scale: ScalePc; now: number; staleAfter: number }) {
+  const state: ScaleState = s.state === "CONNECTED" && s.lastSeenAt && now - new Date(s.lastSeenAt).getTime() > staleAfter * 1000 ? "OFFLINE" : s.state;
+  return <div className="mb-4 border-b border-border pb-4 last:mb-0" aria-label={`${s.label}: ${LABEL[state]}`}>
+    <div className="ops-connection-label"><span className="ops-health-dot" data-state={state} />{s.label}<span className="ml-auto text-xs font-medium text-muted">{LABEL[state]}</span></div>
+    <p className="mt-2 text-xs text-muted">{s.lastSeenAt ? `Seen ${relative(s.lastSeenAt)}` : "Never seen"} · {s.ticketsToday} today</p>
+    {s.pending || s.parked || s.scanErrors ? <div className="mt-2 flex flex-wrap gap-2">{s.pending ? <Badge tone="warn">{s.pending} queued</Badge> : null}{s.parked ? <Badge tone="bad">{s.parked} held</Badge> : null}{s.scanErrors ? <Badge tone="warn">{s.scanErrors} source issues</Badge> : null}</div> : null}
+  </div>;
+}
+
 function ConnectionGuide({ open, onClose }: { open: boolean; onClose: () => void }) {
   const copy = async (value: string) => { try { await navigator.clipboard.writeText(value); toast.success("Copied"); } catch { toast.error("Copy unavailable. Select the endpoint to copy it."); } };
-  return <Dialog open={open} onOpenChange={v => !v && onClose()} title="Connect the site weighbridge" description="Configure the gateway on the plant network. Credentials stay on that gateway." className="max-w-2xl"
+  return <Dialog open={open} onOpenChange={v => !v && onClose()} title="Connect the scale PCs" description="Credentials stay on each PC." className="max-w-2xl"
     footer={<Button variant="primary" onClick={onClose}>Done</Button>}>
     <div className="grid gap-5">
-      <div className="rounded-xl border border-border bg-surface-2 p-4 text-sm"><p className="font-semibold text-ink">Indicator → site gateway → Golden Cement</p><p className="mt-2 text-xs leading-relaxed text-muted">The gateway reads the weighbridge software's tickets, keeps them while the network is down, and posts each one under its own number: once with the first weight and again with the second. Keep it running as a service.</p></div>
+      <div className="rounded-xl border border-border bg-surface-2 p-4 text-sm"><p className="font-semibold text-ink">Entry PC and exit PC → Golden Cement</p><p className="mt-2 text-xs leading-relaxed text-muted">Each scale PC sends its own tickets under its own numbers. The entry PC's weighing opens the visit; the exit PC's completes it.</p></div>
       <ol className="grid gap-4 text-[13px] text-muted">
-        <li><strong className="text-ink">01 · Connect the source.</strong> Set the vendor API URL, key, KG/tonne unit, source name, and supplier/material or loading-slip mappings in the gateway environment.</li>
-        <li><strong className="text-ink">02 · Authorize the gateway.</strong> Use the dedicated weighbridge service account with <code>finance.inventory.write</code>. Set the platform API and token URLs on the gateway.</li>
-        <li><strong className="text-ink">03 · Start the bridge service.</strong> Use <code>scripts/weighbridge/bridge.py</code> and the supplied service template. A heartbeat every scan confirms connectivity; no readings are generated by this screen.</li>
-        <li><strong className="text-ink">04 · Check a released truck end to end.</strong> Let it in at the gate and post its tare, then post the gross under the same ticket number after loading. Check that the completed ticket is dispatched and billed before recording its gate exit.</li>
+        <li><strong className="text-ink">01 · Give each PC its account.</strong> <code>weighbridge-entry</code> or <code>weighbridge-exit</code>: client credentials, each bound to its own scale.</li>
+        <li><strong className="text-ink">02 · Send tickets.</strong> The scale software posts each weighing to its scale's address, or <code>scripts/weighbridge/bridge.py</code> with <code>WB_SCALE_ID</code> does it for it.</li>
+        <li><strong className="text-ink">03 · Send a heartbeat.</strong> Every 30 seconds, so the plant can tell a quiet scale from a disconnected one.</li>
+        <li><strong className="text-ink">04 · Check one truck end to end.</strong> Tare at the entry PC, gross at the exit PC: one ticket, dispatched and billed.</li>
       </ol>
-      {[['Tickets', '/api/v1/integration/weighbridge/tickets'], ['Gateway heartbeat', '/api/v1/integration/weighbridge/heartbeat']].map(([label, endpoint]) => <div key={endpoint} className="rounded-xl border border-border p-3"><p className="mb-2 text-xs font-medium text-muted">{label} · POST</p><div className="flex items-center gap-2"><code className="min-w-0 flex-1 break-all text-[11px] text-ink">{endpoint}</code><Button size="sm" variant="ghost" onClick={() => copy(endpoint)} aria-label={`Copy ${label}`}><Copy /></Button></div></div>)}
-      <p className="flex gap-2 rounded-xl bg-good-soft p-3 text-xs text-good"><CheckCircle2 className="size-4 shrink-0" />A connected heartbeat confirms the gateway. A ticket that can't do its job yet (no slip, not released by sales) is still recorded and says why.</p>
+      {[['Entry PC tickets', '/api/v1/integration/scales/entry/tickets'], ['Exit PC tickets', '/api/v1/integration/scales/exit/tickets'], ['Heartbeat', '/api/v1/integration/scales/{entry|exit}/heartbeat']].map(([label, endpoint]) => <div key={endpoint} className="rounded-xl border border-border p-3"><p className="mb-2 text-xs font-medium text-muted">{label} · POST</p><div className="flex items-center gap-2"><code className="min-w-0 flex-1 break-all text-[11px] text-ink">{endpoint}</code><Button size="sm" variant="ghost" onClick={() => copy(endpoint)} aria-label={`Copy ${label}`}><Copy /></Button></div></div>)}
+      <p className="flex gap-2 rounded-xl bg-good-soft p-3 text-xs text-good"><CheckCircle2 className="size-4 shrink-0" />A connected heartbeat confirms the PC. A ticket that can't do its job yet (no slip, not released by sales) is still recorded and says why.</p>
     </div>
   </Dialog>;
 }

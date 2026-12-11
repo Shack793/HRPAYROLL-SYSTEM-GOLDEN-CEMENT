@@ -1352,6 +1352,101 @@
         }
       }
     },
+    "/api/v1/integration/scales/{scaleId}/tickets/{ticketNo}": {
+      "get": {
+        "tags": [
+          "Integration"
+        ],
+        "summary": "A ticket as the plant recorded it, by the scale PC's own number",
+        "operationId": "ticket",
+        "parameters": [
+          {
+            "name": "scaleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ticketNo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScaleTicketView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Integration"
+        ],
+        "summary": "The same ticket again, with the weight or status the PC has added",
+        "description": "As POST, with the ticket number in the address; a ticketNo in the body must agree with it.",
+        "operationId": "update_3",
+        "parameters": [
+          {
+            "name": "scaleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ticketNo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScaleWeighing"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScaleTicketView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/integration/products/{sku}": {
       "put": {
         "tags": [
@@ -9456,7 +9551,7 @@
         ],
         "summary": "A ticket from the weighbridge software (cement dispatch or material receipt)",
         "description": "ticketNo is the software's own number. operation is DISPATCH (cement out; send loadingSlipRef, the slip number or QR token, or the registration on a released slip is used) or RECEIPT (material in; send supplierCode and itemCode, or the company truck's booked pickup is used). Send gross and tare in kg as they are taken; date is the software's weighing time. A ticket that can't do its job yet is still recorded and says why (outcome).",
-        "operationId": "ticket",
+        "operationId": "ticket_1",
         "parameters": [
           {
             "name": "Idempotency-Key",
@@ -9511,6 +9606,179 @@
         "responses": {
           "200": {
             "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/integration/scales/{scaleId}/tickets": {
+      "get": {
+        "tags": [
+          "Integration"
+        ],
+        "summary": "The scale PC's tickets as the plant has them, to reconcile",
+        "description": "Newest change first (sort=oldest to work through them in order). from and to (ISO 8601, to exclusive) bound when the plant received or last updated them; q finds a ticket number or truck. size is up to 200.",
+        "operationId": "tickets",
+        "parameters": [
+          {
+            "name": "scaleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScaleTicketPage"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Integration"
+        ],
+        "summary": "A ticket from the scale PC, under its own number",
+        "description": "201 when the number is new, 200 when it was already received (sending the same again changes nothing). A recorded weight that comes back different is refused with 409. The entry PC's weighing opens the visit's ticket; the exit PC's completes it, and its answer is that visit. An Idempotency-Key is optional.",
+        "operationId": "submit_3",
+        "parameters": [
+          {
+            "name": "scaleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScaleWeighing"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScaleTicketView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/scales/{scaleId}/heartbeat": {
+      "post": {
+        "tags": [
+          "Integration"
+        ],
+        "summary": "A scale PC's heartbeat: whether its scale software answers, and its own queue",
+        "description": "Send after each scan, and every 30 seconds when idle. Without one for 120 seconds the plant shows the scale offline. All fields are optional: sourceReachable defaults to true and the counts to 0.",
+        "operationId": "heartbeat_1",
+        "parameters": [
+          {
+            "name": "scaleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Heartbeat"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScaleView"
+                }
+              }
+            }
           }
         }
       }
@@ -11462,7 +11730,7 @@
         "tags": [
           "Budgets"
         ],
-        "operationId": "submit_3",
+        "operationId": "submit_4",
         "parameters": [
           {
             "name": "id",
@@ -12568,7 +12836,7 @@
         "tags": [
           "Staff"
         ],
-        "operationId": "update_3",
+        "operationId": "update_4",
         "parameters": [
           {
             "name": "id",
@@ -12668,6 +12936,47 @@
                 "schema": {
                   "type": "object",
                   "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/weighbridge/scales/{scaleId}": {
+      "patch": {
+        "tags": [
+          "Weighbridge"
+        ],
+        "summary": "Name a scale PC, bind it to its service account, or switch it off (a switched-off scale's tickets are refused)",
+        "operationId": "scale",
+        "parameters": [
+          {
+            "name": "scaleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Settings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScaleView"
                 }
               }
             }
@@ -13082,7 +13391,7 @@
         "tags": [
           "Customers"
         ],
-        "operationId": "update_4",
+        "operationId": "update_5",
         "parameters": [
           {
             "name": "id",
@@ -16862,6 +17171,30 @@
         }
       }
     },
+    "/api/v1/operations/weighbridge/scales": {
+      "get": {
+        "tags": [
+          "Weighbridge"
+        ],
+        "summary": "The scale PCs, entry and exit: their connection and the service account each sends with",
+        "operationId": "scales",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ScaleView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/operations/weighbridge/register": {
       "get": {
         "tags": [
@@ -17028,7 +17361,7 @@
         "tags": [
           "Weighbridge"
         ],
-        "summary": "Is the weighbridge software connected: the gateway's heartbeat and the latest tickets it sent",
+        "summary": "Is the weighbridge software connected: each scale PC and gateway's heartbeat, and the latest tickets sent",
         "operationId": "connection",
         "responses": {
           "200": {
@@ -18749,6 +19082,77 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TicketView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/scales/{scaleId}": {
+      "get": {
+        "tags": [
+          "Integration"
+        ],
+        "summary": "A scale PC checking in: the scale the plant takes it for, its connection state and the plant's clock",
+        "operationId": "hello",
+        "parameters": [
+          {
+            "name": "scaleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScaleHello"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/scales/{scaleId}/vehicles/{reg}": {
+      "get": {
+        "tags": [
+          "Integration"
+        ],
+        "summary": "What the plant knows about a truck: last weights, a company truck, a released loading slip",
+        "operationId": "vehicle_2",
+        "parameters": [
+          {
+            "name": "scaleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "reg",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
                 }
               }
             }
@@ -21763,6 +22167,367 @@
           }
         }
       },
+      "ScaleWeighing": {
+        "type": "object",
+        "description": "A weighing from a scale PC. Aliases accepted: ticket_no/TicketNo, gh_truck_no/GhTruckNo, Date, Gross, Tare, Net, Weight, Operation/movement_type, Status, loading_slip_ref, supplier_code, item_code, Material, waybill_no, waybill_kg, appointment_no, Driver, driver_phone, trailer_no, Operator, scale_name, Bridge.",
+        "properties": {
+          "ticketNo": {
+            "type": "string",
+            "description": "The PC's own ticket number: letters, digits, dots, dashes or slashes, up to 48",
+            "example": "104502"
+          },
+          "date": {
+            "type": "string",
+            "description": "When the scale took the weight. Without a time zone it is Ghana time; without it, when it arrives",
+            "example": "2026-12-11T09:12:00Z"
+          },
+          "vehicleReg": {
+            "type": "string",
+            "description": "The registration as on the plate",
+            "example": "GR 4521-22"
+          },
+          "operation": {
+            "type": "string",
+            "description": "DISPATCH (cement out) or RECEIPT (material in); CEMENT_DISPATCH, SUPPLIER_RECEIPT and COMPANY_COLLECTION also",
+            "example": "DISPATCH"
+          },
+          "gross": {
+            "type": "number",
+            "description": "Loaded weight in kg, 500 to 150,000, to 0.1 kg; 0 or empty when not taken yet"
+          },
+          "tare": {
+            "type": "number",
+            "description": "Empty weight in kg; 0 or empty when not taken yet",
+            "example": 14880
+          },
+          "weight": {
+            "type": "number",
+            "description": "The single reading this scale took, when the software doesn't say gross or tare: the scale's bridge decides"
+          },
+          "net": {
+            "type": "number",
+            "description": "Optional; with both weights it must be gross less tare"
+          },
+          "status": {
+            "type": "string",
+            "description": "The software's state: Pending, Exited or Flagged",
+            "example": "Pending"
+          },
+          "loadingSlipRef": {
+            "type": "string",
+            "description": "A cement truck's loading slip number or QR token",
+            "example": "LS-2026-000144"
+          },
+          "supplierCode": {
+            "type": "string",
+            "description": "A delivery's supplier code"
+          },
+          "itemCode": {
+            "type": "string",
+            "description": "A delivery's material code"
+          },
+          "material": {
+            "type": "string",
+            "description": "A delivery's material name, when there is no code"
+          },
+          "waybillNo": {
+            "type": "string",
+            "description": "The supplier's waybill number"
+          },
+          "waybillKg": {
+            "type": "number",
+            "description": "The weight on the supplier's waybill, kg"
+          },
+          "appointmentNo": {
+            "type": "string",
+            "description": "A company truck's pickup appointment number"
+          },
+          "driver": {
+            "type": "string"
+          },
+          "driverPhone": {
+            "type": "string"
+          },
+          "trailerNo": {
+            "type": "string"
+          },
+          "operator": {
+            "type": "string",
+            "description": "Who weighed the truck"
+          },
+          "scaleName": {
+            "type": "string",
+            "description": "The scale's own name; the plant's name for the scale when not sent"
+          },
+          "bridge": {
+            "type": "string",
+            "description": "Optional: ENTRY or EXIT, and it must be this scale's"
+          },
+          "manual": {
+            "type": "boolean",
+            "description": "Must be false or absent: a typed weight goes to Manual entry"
+          }
+        }
+      },
+      "ScaleTicketView": {
+        "type": "object",
+        "properties": {
+          "scaleId": {
+            "type": "string"
+          },
+          "bridge": {
+            "type": "string"
+          },
+          "ticketNo": {
+            "type": "string"
+          },
+          "plantTicketNo": {
+            "type": "string"
+          },
+          "receivedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ticket": {
+            "$ref": "#/components/schemas/TicketView"
+          }
+        }
+      },
+      "TicketView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ticketNo": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "operation": {
+            "type": "string"
+          },
+          "weighedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "vehicleReg": {
+            "type": "string"
+          },
+          "vehicleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "grossKg": {
+            "type": "number"
+          },
+          "tareKg": {
+            "type": "number"
+          },
+          "netKg": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string"
+          },
+          "scaleName": {
+            "type": "string"
+          },
+          "slipId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "slipNo": {
+            "type": "string"
+          },
+          "orderNo": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "product": {
+            "type": "string"
+          },
+          "expectedKg": {
+            "type": "number"
+          },
+          "supplierId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "supplierName": {
+            "type": "string"
+          },
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "material": {
+            "type": "string"
+          },
+          "waybillNo": {
+            "type": "string"
+          },
+          "waybillKg": {
+            "type": "number"
+          },
+          "appointmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "apptNo": {
+            "type": "string"
+          },
+          "driverName": {
+            "type": "string"
+          },
+          "driverPhone": {
+            "type": "string"
+          },
+          "trailerNo": {
+            "type": "string"
+          },
+          "sealNos": {
+            "type": "string"
+          },
+          "driverLicence": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "outcomeNote": {
+            "type": "string"
+          },
+          "dispatchedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "invoiceNo": {
+            "type": "string"
+          },
+          "receivedKg": {
+            "type": "number"
+          },
+          "operatorId": {
+            "type": "string"
+          },
+          "operatorName": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "supervisor": {
+            "type": "string"
+          },
+          "duplicateAck": {
+            "type": "boolean"
+          },
+          "hasPhoto": {
+            "type": "boolean"
+          },
+          "reviewStatus": {
+            "type": "string"
+          },
+          "reviewedName": {
+            "type": "string"
+          },
+          "reviewedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reviewNote": {
+            "type": "string"
+          },
+          "voidedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "voidedName": {
+            "type": "string"
+          },
+          "voidReason": {
+            "type": "string"
+          },
+          "correctsTicketNo": {
+            "type": "string"
+          },
+          "correctedBy": {
+            "type": "string"
+          },
+          "waybillDiffKg": {
+            "type": "number"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "tareBridge": {
+            "type": "string"
+          },
+          "tareAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "tareBy": {
+            "type": "string"
+          },
+          "tareSource": {
+            "type": "string"
+          },
+          "grossBridge": {
+            "type": "string"
+          },
+          "grossAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "grossBy": {
+            "type": "string"
+          },
+          "grossSource": {
+            "type": "string"
+          },
+          "secondTicketNo": {
+            "type": "string"
+          },
+          "gatePassId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "gatePassNo": {
+            "type": "string"
+          },
+          "gatePassStatus": {
+            "type": "string"
+          },
+          "usualTareKg": {
+            "type": "number"
+          },
+          "tareNote": {
+            "type": "string"
+          },
+          "gateNote": {
+            "type": "string"
+          }
+        }
+      },
       "ProductMessage": {
         "type": "object",
         "properties": {
@@ -23579,237 +24344,6 @@
         "type": "object",
         "properties": {
           "reason": {
-            "type": "string"
-          }
-        }
-      },
-      "TicketView": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "ticketNo": {
-            "type": "string"
-          },
-          "source": {
-            "type": "string"
-          },
-          "operation": {
-            "type": "string"
-          },
-          "weighedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "vehicleReg": {
-            "type": "string"
-          },
-          "vehicleId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "grossKg": {
-            "type": "number"
-          },
-          "tareKg": {
-            "type": "number"
-          },
-          "netKg": {
-            "type": "number"
-          },
-          "status": {
-            "type": "string"
-          },
-          "scaleName": {
-            "type": "string"
-          },
-          "slipId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "slipNo": {
-            "type": "string"
-          },
-          "orderNo": {
-            "type": "string"
-          },
-          "customerName": {
-            "type": "string"
-          },
-          "product": {
-            "type": "string"
-          },
-          "expectedKg": {
-            "type": "number"
-          },
-          "supplierId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "supplierName": {
-            "type": "string"
-          },
-          "itemId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "material": {
-            "type": "string"
-          },
-          "waybillNo": {
-            "type": "string"
-          },
-          "waybillKg": {
-            "type": "number"
-          },
-          "appointmentId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "apptNo": {
-            "type": "string"
-          },
-          "driverName": {
-            "type": "string"
-          },
-          "driverPhone": {
-            "type": "string"
-          },
-          "trailerNo": {
-            "type": "string"
-          },
-          "sealNos": {
-            "type": "string"
-          },
-          "driverLicence": {
-            "type": "string"
-          },
-          "outcome": {
-            "type": "string"
-          },
-          "outcomeNote": {
-            "type": "string"
-          },
-          "dispatchedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "invoiceNo": {
-            "type": "string"
-          },
-          "receivedKg": {
-            "type": "number"
-          },
-          "operatorId": {
-            "type": "string"
-          },
-          "operatorName": {
-            "type": "string"
-          },
-          "reason": {
-            "type": "string"
-          },
-          "supervisor": {
-            "type": "string"
-          },
-          "duplicateAck": {
-            "type": "boolean"
-          },
-          "hasPhoto": {
-            "type": "boolean"
-          },
-          "reviewStatus": {
-            "type": "string"
-          },
-          "reviewedName": {
-            "type": "string"
-          },
-          "reviewedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "reviewNote": {
-            "type": "string"
-          },
-          "voidedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "voidedName": {
-            "type": "string"
-          },
-          "voidReason": {
-            "type": "string"
-          },
-          "correctsTicketNo": {
-            "type": "string"
-          },
-          "correctedBy": {
-            "type": "string"
-          },
-          "waybillDiffKg": {
-            "type": "number"
-          },
-          "version": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "tareBridge": {
-            "type": "string"
-          },
-          "tareAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "tareBy": {
-            "type": "string"
-          },
-          "tareSource": {
-            "type": "string"
-          },
-          "grossBridge": {
-            "type": "string"
-          },
-          "grossAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "grossBy": {
-            "type": "string"
-          },
-          "grossSource": {
-            "type": "string"
-          },
-          "secondTicketNo": {
-            "type": "string"
-          },
-          "gatePassId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "gatePassNo": {
-            "type": "string"
-          },
-          "gatePassStatus": {
-            "type": "string"
-          },
-          "usualTareKg": {
-            "type": "number"
-          },
-          "tareNote": {
-            "type": "string"
-          },
-          "gateNote": {
             "type": "string"
           }
         }
@@ -26576,6 +27110,63 @@
           "scanErrors": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "ScaleView": {
+        "type": "object",
+        "properties": {
+          "scaleId": {
+            "type": "string"
+          },
+          "bridge": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "clientId": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "state": {
+            "type": "string"
+          },
+          "lastSeenAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastHeartbeatAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sourceReachable": {
+            "type": "boolean"
+          },
+          "pending": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "parked": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "scanErrors": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "agent": {
+            "type": "string"
+          },
+          "lastTicketAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ticketsToday": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -30810,6 +31401,41 @@
           },
           "balance": {
             "type": "number"
+          }
+        }
+      },
+      "ScaleHello": {
+        "type": "object",
+        "properties": {
+          "scale": {
+            "$ref": "#/components/schemas/ScaleView"
+          },
+          "serverTime": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ScaleTicketPage": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScaleTicketView"
+            }
+          },
+          "count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },

@@ -68,6 +68,10 @@ class WeighbridgeIntegrationTest {
     static final CurrentUser APPOINTMENTS = person("t-appointments", "Nana Adjei", Roles.APPOINTMENT_OFFICER);
     static final CurrentUser SOFTWARE = new CurrentUser("svc-weighbridge-software", "service-account-weighbridge-service", "Weighbridge software", null,
             Set.of(), Set.of(), Set.of("finance.inventory.write"), null, "weighbridge-service", "1", true);
+    static final CurrentUser ENTRY_PC = new CurrentUser("svc-weighbridge-entry", "service-account-weighbridge-entry", "Entry weighbridge PC", null,
+            Set.of(), Set.of(), Set.of("finance.weighbridge.write"), null, "weighbridge-entry", "1", true);
+    static final CurrentUser EXIT_PC = new CurrentUser("svc-weighbridge-exit", "service-account-weighbridge-exit", "Exit weighbridge PC", null,
+            Set.of(), Set.of(), Set.of("finance.weighbridge.write"), null, "weighbridge-exit", "1", true);
     static final String PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jh0kAAAAASUVORK5CYII=";
 
     @Autowired JdbcClient jdbc;
@@ -87,6 +91,7 @@ class WeighbridgeIntegrationTest {
     @Autowired com.pms.finance.payables.internal.PayablesService payables;
     @Autowired PlatformTransactionManager txm;
     @Autowired com.pms.finance.platform.settings.SettingsService settings;
+    @Autowired com.pms.finance.weighbridge.internal.Scales scales;
     @MockitoBean StaffApi staff;
 
     UUID priceList;
@@ -1183,6 +1188,62 @@ class WeighbridgeIntegrationTest {
             assertThat(exit.get()).isEqualTo("TICKET_NOT_CLEARED");
         } finally {commit.countDown();}
         assertThat(gate.get(pass.id()).status()).isEqualTo("ON_SITE");
+    }
+
+    /* ================================================================ two scale PCs */
+
+    @Test
+    void theEntryAndExitPcsNumberTheirOwnTicketsAndTheirWeighingsMeetOnOneVisit() {
+        CustomerView c = distributor();
+        String reg = reg("GT");
+        Sales.OrderView o = confirmedOrder(c, reg);
+        Sales.SlipView slip = loading.forOrder(o.id()).get(0);
+        as(MANAGER, () -> orders.sendForLoading(o.id(), null));
+        as(GATE, () -> gate.admitCement(slip.token()));
+        String no = scaleNo();
+
+        // The entry PC sends the empty truck in Databridge's own field names; its bridge says the reading is the tare.
+        com.pms.finance.weighbridge.internal.Scales.Intake in = as(ENTRY_PC, () -> scales.submit("entry", null,
+                Map.of("TicketNo", no, "GhTruckNo", reg, "Operation", "CEMENT_DISPATCH", "Weight", 15000)));
+        assertThat(in.created()).isTrue();
+        assertThat(in.ticket().plantTicketNo()).isEqualTo("ENTRY-" + no);
+        assertThat(in.ticket().ticket().tareKg()).isEqualByComparingTo("15000");
+        assertThat(in.ticket().ticket().tareBridge()).isEqualTo("ENTRY");
+        assertThat(in.ticket().ticket().slipNo()).isEqualTo(slip.slipNo());
+
+        // The exit PC counts its own tickets: the same number is its own ticket, and its weighing completes the visit.
+        as(PACKING, () -> bay.confirm(slip.id(), new BigDecimal("600")));
+        Map<String, Object> exit = Map.of("ticketNo", no, "vehicleReg", reg, "operation", "DISPATCH", "weight", 45000, "status", "Exited");
+        com.pms.finance.weighbridge.internal.Scales.Intake out = as(EXIT_PC, () -> scales.submit("exit", null, exit));
+        assertThat(out.created()).isTrue();
+        assertThat(out.ticket().plantTicketNo()).isEqualTo("EXIT-" + no);
+        TicketView visit = out.ticket().ticket();
+        assertThat(visit.id()).isEqualTo(in.ticket().ticket().id());
+        assertThat(visit.ticketNo()).isEqualTo("ENTRY-" + no);
+        assertThat(visit.secondTicketNo()).isEqualTo("EXIT-" + no);
+        assertThat(visit.grossBridge()).isEqualTo("EXIT");
+        assertThat(visit.netKg()).isEqualByComparingTo("30000");
+        assertThat(visit.outcome()).isEqualTo("DISPATCHED");
+        assertThat(visit.status()).as("the exit PC said the truck exited").isEqualTo("EXITED");
+
+        // Sent again, nothing changes; a different weight under the same number is refused.
+        com.pms.finance.weighbridge.internal.Scales.Intake again = as(EXIT_PC, () -> scales.submit("exit", null, exit));
+        assertThat(again.created()).isFalse();
+        assertThat(again.ticket().ticket().version()).isEqualTo(visit.version());
+        Map<String, Object> heavier = new java.util.HashMap<>(exit);
+        heavier.put("weight", 45100);
+        assertThatThrownBy(() -> as(EXIT_PC, () -> scales.submit("exit", null, heavier))).isInstanceOf(ConflictException.class);
+
+        // Each PC reads its own back, and lists it for reconciliation.
+        assertThat(as(EXIT_PC, () -> scales.ticket("exit", no)).ticket().id()).isEqualTo(visit.id());
+        assertThat(as(ENTRY_PC, () -> scales.tickets("entry", 1, 10, null, null, no, "oldest")).count()).isEqualTo(1);
+        assertThat(as(EXIT_PC, () -> scales.tickets("exit", 1, 10, null, null, reg, null)).data())
+                .singleElement().satisfies(t -> assertThat(t.plantTicketNo()).isEqualTo("EXIT-" + no));
+        assertThatThrownBy(() -> as(OPERATOR, () -> scales.ticket("exit", no)))
+                .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+        // Neither PC can send as the other.
+        assertThatThrownBy(() -> as(ENTRY_PC, () -> scales.submit("exit", null, exit)))
+                .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
     }
 
     private UUID historicPass(String reg,String purpose,OffsetDateTime entered,OffsetDateTime exited) {

@@ -39,7 +39,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * The finance contract for other modules. Each module's Keycloak service account carries client
- * roles on finance-api (billable-events.write, credit-check, payments.write, inventory.write,
+ * roles on finance-api (billable-events.write, credit-check, payments.write, inventory.write, weighbridge.write,
  * products.write, read), seen here as {@code SCOPE_finance.*} authorities.
  */
 @Tag(name = "Integration")

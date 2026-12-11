@@ -42,7 +42,7 @@ class WeighbridgeIntegrationController {
                     + "the company truck's booked pickup is used). Send gross and tare in kg as they are taken; date is the software's "
                     + "weighing time. A ticket that can't do its job yet is still recorded and says why (outcome).")
     @PostMapping("/api/v1/integration/weighbridge/tickets")
-    @PreAuthorize("hasAuthority('SCOPE_finance.inventory.write')")
+    @PreAuthorize("hasAnyAuthority('SCOPE_finance.weighbridge.write', 'SCOPE_finance.inventory.write')")
     ResponseEntity<TicketView> ticket(@RequestHeader(value = "Idempotency-Key", required = false) String key, @RequestBody ScaleTicket in) {
         if (key == null || key.isBlank()) {
             return ResponseEntity.ok(tickets.ingest(in));
@@ -53,14 +53,14 @@ class WeighbridgeIntegrationController {
 
     @Operation(summary = "A ticket as recorded, by the weighbridge software's number")
     @GetMapping("/api/v1/integration/weighbridge/tickets/{ticketNo}")
-    @PreAuthorize("hasAuthority('SCOPE_finance.read') or hasAuthority('SCOPE_finance.inventory.write')")
+    @PreAuthorize("hasAnyAuthority('SCOPE_finance.read', 'SCOPE_finance.weighbridge.write', 'SCOPE_finance.inventory.write')")
     TicketView get(@PathVariable String ticketNo) {
         return tickets.byNumber(ticketNo).orElseThrow(() -> new NotFoundException("Weighbridge ticket " + ticketNo));
     }
 
     @Operation(summary = "Gateway heartbeat: source connectivity and durable queue health")
     @PostMapping("/api/v1/integration/weighbridge/heartbeat")
-    @PreAuthorize("hasAuthority('SCOPE_finance.inventory.write')")
+    @PreAuthorize("hasAnyAuthority('SCOPE_finance.weighbridge.write', 'SCOPE_finance.inventory.write')")
     ResponseEntity<Void> heartbeat(@RequestBody GatewayMonitor.Heartbeat in) {
         monitor.heartbeat(in);
         return ResponseEntity.noContent().build();
@@ -68,7 +68,7 @@ class WeighbridgeIntegrationController {
 
     @Operation(summary = "What the plant knows about a registration: last weights, a company truck, a released loading slip")
     @GetMapping("/api/v1/integration/weighbridge/vehicles/{reg}")
-    @PreAuthorize("hasAuthority('SCOPE_finance.read') or hasAuthority('SCOPE_finance.inventory.write')")
+    @PreAuthorize("hasAnyAuthority('SCOPE_finance.read', 'SCOPE_finance.weighbridge.write', 'SCOPE_finance.inventory.write')")
     Map<String, Object> vehicle(@PathVariable String reg) {
         return tickets.truck(reg);
     }

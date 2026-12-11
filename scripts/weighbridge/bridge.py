@@ -12,7 +12,7 @@ refuses is parked with the plant's reason, with that truck's later posts behind 
 
 No remote credentials are embedded. Standard library only.
 """
-import hashlib, json, os, time, urllib.request, urllib.parse, urllib.error
+import hashlib, json, os, re, time, urllib.request, urllib.parse, urllib.error
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 import sys
@@ -20,7 +20,23 @@ sys.path.insert(0, str(Path(__file__).parent))
 from outbox import Outbox, Refused
 
 TICKETS = '/api/v1/integration/weighbridge/tickets'
+HEARTBEAT = '/api/v1/integration/weighbridge/heartbeat'
+SCALE_ID = re.compile(r'^[a-z][a-z0-9]{0,14}$')
 MOVEMENTS = ('CEMENT_DISPATCH', 'SUPPLIER_RECEIPT', 'COMPANY_COLLECTION', 'NON_MATERIAL')
+
+
+def scale_id(value):
+    """WB_SCALE_ID: this PC's scale in the plant (entry or exit), or none for the shared gateway endpoints."""
+    if not value or not value.strip(): return None
+    scale = value.strip().lower()
+    if not SCALE_ID.match(scale): raise ValueError('WB_SCALE_ID is the scale id in the plant, for example entry or exit')
+    return scale
+
+
+def paths(scale):
+    """Where tickets and the heartbeat go: the scale's own endpoints, or the shared gateway's."""
+    if not scale: return TICKETS, HEARTBEAT
+    return f'/api/v1/integration/scales/{scale}/tickets', f'/api/v1/integration/scales/{scale}/heartbeat'
 
 
 def required(name):
@@ -76,6 +92,7 @@ class Bridge:
         self.token_url = required('OIDC_TOKEN_URL')
         validate_url(self.token_url)
         self.source = required('WB_SOURCE')
+        self.scale = scale_id(os.environ.get('WB_SCALE_ID'))
         self.key = required('WB_API_KEY')
         self.client = required('OIDC_CLIENT_ID')
         self.secret = required('OIDC_CLIENT_SECRET')
@@ -140,7 +157,7 @@ class Bridge:
                             'waybillNo': t.get('supplier_waybill_ref'), 'waybillKg': self.kg(t.get('supplier_net'))})
         else:
             payload['appointmentNo'] = t.get('appointment_no')
-        return [(TICKETS, {k: v for k, v in payload.items() if v is not None})]
+        return [(paths(getattr(self, 'scale', None))[0], {k: v for k, v in payload.items() if v is not None})]
 
     # ------------------------------------------------------------------ delivery
 
@@ -210,10 +227,11 @@ class Bridge:
 
     def heartbeat(self, queue, source_reachable, scan_errors):
         pending, parked = queue.db.execute('SELECT count(*), count(held_reason) FROM deliveries').fetchone()
-        return request(self.platform + '/api/v1/integration/weighbridge/heartbeat',
-                       {'Authorization': f'Bearer {self.token}', 'Content-Type': 'application/json'},
-                       json.dumps({'source': self.source, 'sourceReachable': source_reachable,
-                                   'pending': pending, 'parked': parked, 'scanErrors': scan_errors}).encode())
+        scale = getattr(self, 'scale', None)
+        body = {'sourceReachable': source_reachable, 'pending': pending, 'parked': parked, 'scanErrors': scan_errors}
+        body.update({'agent': 'golden-bridge'} if scale else {'source': self.source})
+        return request(self.platform + paths(scale)[1], {'Authorization': f'Bearer {self.token}', 'Content-Type': 'application/json'},
+                       json.dumps(body).encode())
 
     def scan_to_queue(self, queue):
         slips = load_map('WB_SLIP_MAP')

@@ -409,6 +409,10 @@
           "description": "Report goods received and production costs"
         },
         {
+          "name": "weighbridge.write",
+          "description": "Send weighbridge tickets and heartbeats"
+        },
+        {
           "name": "products.write",
           "description": "Sync products"
         },
@@ -694,11 +698,75 @@
     {
       "clientId": "weighbridge-service",
       "name": "Weighbridge integration",
-      "description": "Read loading slips and submit weighed tickets; no inventory or payment grant.",
+      "description": "Site gateway: reads loading slips and sends weighbridge tickets; no inventory or payment grant.",
       "enabled": true,
       "publicClient": false,
       "clientAuthenticatorType": "client-secret",
       "secret": "${WEIGHBRIDGE_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocol": "openid-connect",
+      "fullScopeAllowed": false,
+      "attributes": {
+        "access.token.lifespan": "600"
+      },
+      "protocolMappers": [
+        {
+          "name": "finance-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "finance-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "weighbridge-entry",
+      "name": "Entry weighbridge PC",
+      "description": "Sends the entry scale's tickets and heartbeat; nothing else.",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${WEIGHBRIDGE_ENTRY_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocol": "openid-connect",
+      "fullScopeAllowed": false,
+      "attributes": {
+        "access.token.lifespan": "600"
+      },
+      "protocolMappers": [
+        {
+          "name": "finance-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "finance-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "weighbridge-exit",
+      "name": "Exit weighbridge PC",
+      "description": "Sends the exit scale's tickets and heartbeat; nothing else.",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${WEIGHBRIDGE_EXIT_CLIENT_SECRET}",
       "standardFlowEnabled": false,
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
@@ -807,7 +875,34 @@
       "clientRoles": {
         "finance-api": [
           "billable-events.write",
-          "read"
+          "read",
+          "weighbridge.write"
+        ]
+      },
+      "realmRoles": [
+        "default-roles-pms"
+      ]
+    },
+    {
+      "username": "service-account-weighbridge-entry",
+      "enabled": true,
+      "serviceAccountClientId": "weighbridge-entry",
+      "clientRoles": {
+        "finance-api": [
+          "weighbridge.write"
+        ]
+      },
+      "realmRoles": [
+        "default-roles-pms"
+      ]
+    },
+    {
+      "username": "service-account-weighbridge-exit",
+      "enabled": true,
+      "serviceAccountClientId": "weighbridge-exit",
+      "clientRoles": {
+        "finance-api": [
+          "weighbridge.write"
         ]
       },
       "realmRoles": [
@@ -924,6 +1019,25 @@
         "roles": [
           "products.write",
           "read"
+        ]
+      },
+      {
+        "client": "weighbridge-service",
+        "roles": [
+          "read",
+          "weighbridge.write"
+        ]
+      },
+      {
+        "client": "weighbridge-entry",
+        "roles": [
+          "weighbridge.write"
+        ]
+      },
+      {
+        "client": "weighbridge-exit",
+        "roles": [
+          "weighbridge.write"
         ]
       }
     ],

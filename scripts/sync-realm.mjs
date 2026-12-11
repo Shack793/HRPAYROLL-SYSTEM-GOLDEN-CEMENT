@@ -11,7 +11,7 @@
  *   KEYCLOAK_URL=https://id.example KEYCLOAK_ADMIN_PASSWORD=... node scripts/sync-realm.mjs path/to/realm.json
  *
  * Adds: realm roles, clients and users missing from the realm (users get their roles and the password in
- * the file); realm roles missing from each client's role scope; client roles missing from service accounts.
+ * the file); realm and client roles missing from each client's role scope; client roles missing from service accounts.
  */
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -67,6 +67,24 @@ for (const m of realm.scopeMappings ?? []) {
   if (missing.length) {
     await call(`/clients/${client.id}/scope-mappings/realm`, "POST", missing);
     console.log(`${m.client}: role scope now includes ${missing.map((r) => r.name).join(", ")}`);
+  }
+}
+
+// 2b. Each client's client-role scope (which roles of finance-api and others reach its tokens).
+for (const [roleClientId, mappings] of Object.entries(realm.clientScopeMappings ?? {})) {
+  const [roleClient] = await call(`/clients?clientId=${encodeURIComponent(roleClientId)}`);
+  if (!roleClient) continue;
+  const available = new Map((await call(`/clients/${roleClient.id}/roles`)).map((r) => [r.name, r]));
+  for (const m of mappings) {
+    if (!m.client) continue;
+    const [client] = await call(`/clients?clientId=${encodeURIComponent(m.client)}`);
+    if (!client) continue;
+    const have = new Set((await call(`/clients/${client.id}/scope-mappings/clients/${roleClient.id}`)).map((r) => r.name));
+    const missing = m.roles.filter((r) => !have.has(r) && available.has(r)).map((r) => available.get(r));
+    if (missing.length) {
+      await call(`/clients/${client.id}/scope-mappings/clients/${roleClient.id}`, "POST", missing);
+      console.log(`${m.client}: ${roleClientId} role scope now includes ${missing.map((r) => r.name).join(", ")}`);
+    }
   }
 }
 

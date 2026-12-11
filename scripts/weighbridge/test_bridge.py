@@ -32,6 +32,20 @@ class TicketTests(unittest.TestCase):
         self.assertNotEqual(module.Bridge.delivery_key(first), module.Bridge.delivery_key(second))
         self.assertEqual(bridge().tickets({'ticket_no': 'WB-3', 'gh_truck_no': 'GR 1', 'movement_type': 'CEMENT_DISPATCH'}, {}, {}, {}), [], 'nothing weighed yet')
 
+    def test_a_scale_pc_sends_to_its_own_scale(self):
+        raw = {'TicketNo': '1001', 'GhTruckNo': 'GR 4521-22', 'Tare': 15000, 'movement_type': 'CEMENT_DISPATCH'}
+        b = bridge(); b.scale = 'exit'
+        [(path, t)] = b.tickets(raw, {}, {}, {})
+        self.assertEqual(path, '/api/v1/integration/scales/exit/tickets')
+        self.assertEqual(t['ticketNo'], '1001')
+        self.assertEqual(module.paths(None), (module.TICKETS, module.HEARTBEAT))
+        self.assertEqual(module.paths('entry')[1], '/api/v1/integration/scales/entry/heartbeat')
+        self.assertEqual(module.scale_id(' Entry '), 'entry')
+        self.assertIsNone(module.scale_id(''))
+        for bad in ['entry-1', '1entry', 'en try', 'x' * 16]:
+            with self.assertRaises(ValueError):
+                module.scale_id(bad)
+
     def test_supplier_and_company_receipts_carry_what_the_plant_needs(self):
         raw = {'ticket_no': 'RAW-1', 'gh_truck_no': 'GC 1', 'raw_material': 'Clinker', 'supplier': 'Clinker Imports FZE', 'tare': 14000,
                'gross': 44200, 'supplier_net': '30.1', 'supplier_waybill_ref': 'CI-1'}

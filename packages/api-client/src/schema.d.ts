@@ -379,6 +379,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/integration/scales/{scaleId}/tickets/{ticketNo}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A ticket as the plant recorded it, by the scale PC's own number */
+        get: operations["ticket"];
+        /**
+         * The same ticket again, with the weight or status the PC has added
+         * @description As POST, with the ticket number in the address; a ticketNo in the body must agree with it.
+         */
+        put: operations["update_3"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/integration/products/{sku}": {
         parameters: {
             query?: never;
@@ -3350,7 +3371,7 @@ export interface paths {
          * A ticket from the weighbridge software (cement dispatch or material receipt)
          * @description ticketNo is the software's own number. operation is DISPATCH (cement out; send loadingSlipRef, the slip number or QR token, or the registration on a released slip is used) or RECEIPT (material in; send supplierCode and itemCode, or the company truck's booked pickup is used). Send gross and tare in kg as they are taken; date is the software's weighing time. A ticket that can't do its job yet is still recorded and says why (outcome).
          */
-        post: operations["ticket"];
+        post: operations["ticket_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3368,6 +3389,50 @@ export interface paths {
         put?: never;
         /** Gateway heartbeat: source connectivity and durable queue health */
         post: operations["heartbeat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integration/scales/{scaleId}/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The scale PC's tickets as the plant has them, to reconcile
+         * @description Newest change first (sort=oldest to work through them in order). from and to (ISO 8601, to exclusive) bound when the plant received or last updated them; q finds a ticket number or truck. size is up to 200.
+         */
+        get: operations["tickets"];
+        put?: never;
+        /**
+         * A ticket from the scale PC, under its own number
+         * @description 201 when the number is new, 200 when it was already received (sending the same again changes nothing). A recorded weight that comes back different is refused with 409. The entry PC's weighing opens the visit's ticket; the exit PC's completes it, and its answer is that visit. An Idempotency-Key is optional.
+         */
+        post: operations["submit_3"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integration/scales/{scaleId}/heartbeat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A scale PC's heartbeat: whether its scale software answers, and its own queue
+         * @description Send after each scan, and every 30 seconds when idle. Without one for 120 seconds the plant shows the scale offline. All fields are optional: sourceReachable defaults to true and the counts to 0.
+         */
+        post: operations["heartbeat_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4107,7 +4172,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["submit_3"];
+        post: operations["submit_4"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4522,7 +4587,7 @@ export interface paths {
         delete: operations["delete_1"];
         options?: never;
         head?: never;
-        patch: operations["update_3"];
+        patch: operations["update_4"];
         trace?: never;
     };
     "/api/v1/payables/suppliers/{id}": {
@@ -4539,6 +4604,23 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["updateSupplier"];
+        trace?: never;
+    };
+    "/api/v1/operations/weighbridge/scales/{scaleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Name a scale PC, bind it to its service account, or switch it off (a switched-off scale's tickets are refused) */
+        patch: operations["scale"];
         trace?: never;
     };
     "/api/v1/operations/inventory/items/{id}": {
@@ -4666,7 +4748,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch: operations["update_4"];
+        patch: operations["update_5"];
         trace?: never;
     };
     "/api/v1/wallets": {
@@ -6561,6 +6643,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operations/weighbridge/scales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The scale PCs, entry and exit: their connection and the service account each sends with */
+        get: operations["scales"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/operations/weighbridge/register": {
         parameters: {
             query?: never;
@@ -6636,7 +6735,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Is the weighbridge software connected: the gateway's heartbeat and the latest tickets it sent */
+        /** Is the weighbridge software connected: each scale PC and gateway's heartbeat, and the latest tickets sent */
         get: operations["connection"];
         put?: never;
         post?: never;
@@ -7521,6 +7620,40 @@ export interface paths {
         };
         /** A ticket as recorded, by the weighbridge software's number */
         get: operations["get_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integration/scales/{scaleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A scale PC checking in: the scale the plant takes it for, its connection state and the plant's clock */
+        get: operations["hello"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integration/scales/{scaleId}/vehicles/{reg}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the plant knows about a truck: last weights, a company truck, a released loading slip */
+        get: operations["vehicle_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8732,6 +8865,172 @@ export interface components {
             /** Format: date-time */
             nextBooking?: string;
         };
+        /** @description A weighing from a scale PC. Aliases accepted: ticket_no/TicketNo, gh_truck_no/GhTruckNo, Date, Gross, Tare, Net, Weight, Operation/movement_type, Status, loading_slip_ref, supplier_code, item_code, Material, waybill_no, waybill_kg, appointment_no, Driver, driver_phone, trailer_no, Operator, scale_name, Bridge. */
+        ScaleWeighing: {
+            /**
+             * @description The PC's own ticket number: letters, digits, dots, dashes or slashes, up to 48
+             * @example 104502
+             */
+            ticketNo?: string;
+            /**
+             * @description When the scale took the weight. Without a time zone it is Ghana time; without it, when it arrives
+             * @example 2026-12-11T09:12:00Z
+             */
+            date?: string;
+            /**
+             * @description The registration as on the plate
+             * @example GR 4521-22
+             */
+            vehicleReg?: string;
+            /**
+             * @description DISPATCH (cement out) or RECEIPT (material in); CEMENT_DISPATCH, SUPPLIER_RECEIPT and COMPANY_COLLECTION also
+             * @example DISPATCH
+             */
+            operation?: string;
+            /** @description Loaded weight in kg, 500 to 150,000, to 0.1 kg; 0 or empty when not taken yet */
+            gross?: number;
+            /**
+             * @description Empty weight in kg; 0 or empty when not taken yet
+             * @example 14880
+             */
+            tare?: number;
+            /** @description The single reading this scale took, when the software doesn't say gross or tare: the scale's bridge decides */
+            weight?: number;
+            /** @description Optional; with both weights it must be gross less tare */
+            net?: number;
+            /**
+             * @description The software's state: Pending, Exited or Flagged
+             * @example Pending
+             */
+            status?: string;
+            /**
+             * @description A cement truck's loading slip number or QR token
+             * @example LS-2026-000144
+             */
+            loadingSlipRef?: string;
+            /** @description A delivery's supplier code */
+            supplierCode?: string;
+            /** @description A delivery's material code */
+            itemCode?: string;
+            /** @description A delivery's material name, when there is no code */
+            material?: string;
+            /** @description The supplier's waybill number */
+            waybillNo?: string;
+            /** @description The weight on the supplier's waybill, kg */
+            waybillKg?: number;
+            /** @description A company truck's pickup appointment number */
+            appointmentNo?: string;
+            driver?: string;
+            driverPhone?: string;
+            trailerNo?: string;
+            /** @description Who weighed the truck */
+            operator?: string;
+            /** @description The scale's own name; the plant's name for the scale when not sent */
+            scaleName?: string;
+            /** @description Optional: ENTRY or EXIT, and it must be this scale's */
+            bridge?: string;
+            /** @description Must be false or absent: a typed weight goes to Manual entry */
+            manual?: boolean;
+        };
+        ScaleTicketView: {
+            scaleId?: string;
+            bridge?: string;
+            ticketNo?: string;
+            plantTicketNo?: string;
+            /** Format: date-time */
+            receivedAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            ticket?: components["schemas"]["TicketView"];
+        };
+        TicketView: {
+            /** Format: uuid */
+            id?: string;
+            ticketNo?: string;
+            source?: string;
+            operation?: string;
+            /** Format: date-time */
+            weighedAt?: string;
+            vehicleReg?: string;
+            /** Format: uuid */
+            vehicleId?: string;
+            grossKg?: number;
+            tareKg?: number;
+            netKg?: number;
+            status?: string;
+            scaleName?: string;
+            /** Format: uuid */
+            slipId?: string;
+            slipNo?: string;
+            orderNo?: string;
+            customerName?: string;
+            product?: string;
+            expectedKg?: number;
+            /** Format: uuid */
+            supplierId?: string;
+            supplierName?: string;
+            /** Format: uuid */
+            itemId?: string;
+            material?: string;
+            waybillNo?: string;
+            waybillKg?: number;
+            /** Format: uuid */
+            appointmentId?: string;
+            apptNo?: string;
+            driverName?: string;
+            driverPhone?: string;
+            trailerNo?: string;
+            sealNos?: string;
+            driverLicence?: string;
+            outcome?: string;
+            outcomeNote?: string;
+            /** Format: date-time */
+            dispatchedAt?: string;
+            invoiceNo?: string;
+            receivedKg?: number;
+            operatorId?: string;
+            operatorName?: string;
+            reason?: string;
+            supervisor?: string;
+            duplicateAck?: boolean;
+            hasPhoto?: boolean;
+            reviewStatus?: string;
+            reviewedName?: string;
+            /** Format: date-time */
+            reviewedAt?: string;
+            reviewNote?: string;
+            /** Format: date-time */
+            voidedAt?: string;
+            voidedName?: string;
+            voidReason?: string;
+            correctsTicketNo?: string;
+            correctedBy?: string;
+            waybillDiffKg?: number;
+            /** Format: int32 */
+            version?: number;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            tareBridge?: string;
+            /** Format: date-time */
+            tareAt?: string;
+            tareBy?: string;
+            tareSource?: string;
+            grossBridge?: string;
+            /** Format: date-time */
+            grossAt?: string;
+            grossBy?: string;
+            grossSource?: string;
+            secondTicketNo?: string;
+            /** Format: uuid */
+            gatePassId?: string;
+            gatePassNo?: string;
+            gatePassStatus?: string;
+            usualTareKg?: number;
+            tareNote?: string;
+            gateNote?: string;
+        };
         ProductMessage: {
             name?: string;
             category?: string;
@@ -9410,94 +9709,6 @@ export interface components {
         };
         VoidInput: {
             reason?: string;
-        };
-        TicketView: {
-            /** Format: uuid */
-            id?: string;
-            ticketNo?: string;
-            source?: string;
-            operation?: string;
-            /** Format: date-time */
-            weighedAt?: string;
-            vehicleReg?: string;
-            /** Format: uuid */
-            vehicleId?: string;
-            grossKg?: number;
-            tareKg?: number;
-            netKg?: number;
-            status?: string;
-            scaleName?: string;
-            /** Format: uuid */
-            slipId?: string;
-            slipNo?: string;
-            orderNo?: string;
-            customerName?: string;
-            product?: string;
-            expectedKg?: number;
-            /** Format: uuid */
-            supplierId?: string;
-            supplierName?: string;
-            /** Format: uuid */
-            itemId?: string;
-            material?: string;
-            waybillNo?: string;
-            waybillKg?: number;
-            /** Format: uuid */
-            appointmentId?: string;
-            apptNo?: string;
-            driverName?: string;
-            driverPhone?: string;
-            trailerNo?: string;
-            sealNos?: string;
-            driverLicence?: string;
-            outcome?: string;
-            outcomeNote?: string;
-            /** Format: date-time */
-            dispatchedAt?: string;
-            invoiceNo?: string;
-            receivedKg?: number;
-            operatorId?: string;
-            operatorName?: string;
-            reason?: string;
-            supervisor?: string;
-            duplicateAck?: boolean;
-            hasPhoto?: boolean;
-            reviewStatus?: string;
-            reviewedName?: string;
-            /** Format: date-time */
-            reviewedAt?: string;
-            reviewNote?: string;
-            /** Format: date-time */
-            voidedAt?: string;
-            voidedName?: string;
-            voidReason?: string;
-            correctsTicketNo?: string;
-            correctedBy?: string;
-            waybillDiffKg?: number;
-            /** Format: int32 */
-            version?: number;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-            tareBridge?: string;
-            /** Format: date-time */
-            tareAt?: string;
-            tareBy?: string;
-            tareSource?: string;
-            grossBridge?: string;
-            /** Format: date-time */
-            grossAt?: string;
-            grossBy?: string;
-            grossSource?: string;
-            secondTicketNo?: string;
-            /** Format: uuid */
-            gatePassId?: string;
-            gatePassNo?: string;
-            gatePassStatus?: string;
-            usualTareKg?: number;
-            tareNote?: string;
-            gateNote?: string;
         };
         Match: {
             loadingSlipRef?: string;
@@ -10571,6 +10782,30 @@ export interface components {
             parked?: number;
             /** Format: int32 */
             scanErrors?: number;
+        };
+        ScaleView: {
+            scaleId?: string;
+            bridge?: string;
+            label?: string;
+            clientId?: string;
+            enabled?: boolean;
+            state?: string;
+            /** Format: date-time */
+            lastSeenAt?: string;
+            /** Format: date-time */
+            lastHeartbeatAt?: string;
+            sourceReachable?: boolean;
+            /** Format: int32 */
+            pending?: number;
+            /** Format: int32 */
+            parked?: number;
+            /** Format: int32 */
+            scanErrors?: number;
+            agent?: string;
+            /** Format: date-time */
+            lastTicketAt?: string;
+            /** Format: int64 */
+            ticketsToday?: number;
         };
         ProductionReport: {
             period?: string;
@@ -12142,6 +12377,20 @@ export interface components {
             supplierName?: string;
             balance?: number;
         };
+        ScaleHello: {
+            scale?: components["schemas"]["ScaleView"];
+            /** Format: date-time */
+            serverTime?: string;
+        };
+        ScaleTicketPage: {
+            data?: components["schemas"]["ScaleTicketView"][];
+            /** Format: int64 */
+            count?: number;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+        };
         GateCheck: {
             slip?: components["schemas"]["SlipView"];
             orderNo?: string;
@@ -13262,6 +13511,58 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DriverView"];
+                };
+            };
+        };
+    };
+    ticket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scaleId: string;
+                ticketNo: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScaleTicketView"];
+                };
+            };
+        };
+    };
+    update_3: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                scaleId: string;
+                ticketNo: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScaleWeighing"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScaleTicketView"];
                 };
             };
         };
@@ -18776,7 +19077,7 @@ export interface operations {
             };
         };
     };
-    ticket: {
+    ticket_1: {
         parameters: {
             query?: never;
             header?: {
@@ -18821,6 +19122,89 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    tickets: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+                from?: string;
+                to?: string;
+                q?: string;
+                sort?: string;
+            };
+            header?: never;
+            path: {
+                scaleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScaleTicketPage"];
+                };
+            };
+        };
+    };
+    submit_3: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                scaleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScaleWeighing"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScaleTicketView"];
+                };
+            };
+        };
+    };
+    heartbeat_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scaleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["Heartbeat"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScaleView"];
+                };
             };
         };
     };
@@ -20167,7 +20551,7 @@ export interface operations {
             };
         };
     };
-    submit_3: {
+    submit_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -20985,7 +21369,7 @@ export interface operations {
             };
         };
     };
-    update_3: {
+    update_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -21059,6 +21443,32 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    scale: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scaleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Settings"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScaleView"];
                 };
             };
         };
@@ -21333,7 +21743,7 @@ export interface operations {
             };
         };
     };
-    update_4: {
+    update_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -23999,6 +24409,26 @@ export interface operations {
             };
         };
     };
+    scales: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScaleView"][];
+                };
+            };
+        };
+    };
     register_1: {
         parameters: {
             query?: {
@@ -25302,6 +25732,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TicketView"];
+                };
+            };
+        };
+    };
+    hello: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scaleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScaleHello"];
+                };
+            };
+        };
+    };
+    vehicle_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scaleId: string;
+                reg: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };
