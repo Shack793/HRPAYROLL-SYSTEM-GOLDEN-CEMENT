@@ -3,14 +3,19 @@ import { PlantScene } from "@/components/plant-scene";
 
 export const SLOGAN = "The eye of the eagle";
 
-/** The slogan: the eagle glides across the line and the words appear in its wake (still for reduced motion). */
+/** The slogan: the eagle flies across the line, beating its wings, and the words appear in its wake (still for reduced motion). */
 export function Slogan() {
   return (
     <span className="slogan">
       <span className="slogan-window"><span className="slogan-text">{SLOGAN}</span></span>
       <span className="slogan-track" aria-hidden="true">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="slogan-eagle" src={"/brand/golden-cement-eagle.webp"} alt="" width={64} height={64} />
+        <span className="slogan-eagle">
+          <span className="slogan-bird">
+            {/* The same picture three times, cut into the far wing, the body and the near wing (globals.css). */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {(["far", "body", "near"] as const).map((part) => <img key={part} className={`slogan-${part}`} src={"/brand/golden-cement-eagle.webp"} alt="" width={64} height={64} />)}
+          </span>
+        </span>
       </span>
     </span>
   );

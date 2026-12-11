@@ -111,7 +111,7 @@
     <div class="pms-panel-copy">
       <p class="pms-panel-title">${msg("pmsPanelTitle")}</p>
       <span class="pms-panel-bar" aria-hidden="true"></span>
-      <p class="pms-panel-slogan"><span class="pms-slogan"><span class="pms-slogan-window"><span class="pms-slogan-text">${msg("pmsSlogan")}</span></span><span class="pms-slogan-track" aria-hidden="true"><img class="pms-slogan-eagle" src="${url.resourcesPath}/img/golden-cement-eagle.webp" alt="" width="64" height="64"></span></span></p>
+      <p class="pms-panel-slogan"><span class="pms-slogan"><span class="pms-slogan-window"><span class="pms-slogan-text">${msg("pmsSlogan")}</span></span><span class="pms-slogan-track" aria-hidden="true"><span class="pms-slogan-eagle"><span class="pms-slogan-bird"><img class="pms-slogan-far" src="${url.resourcesPath}/img/golden-cement-eagle.webp" alt="" width="64" height="64"><img class="pms-slogan-body" src="${url.resourcesPath}/img/golden-cement-eagle.webp" alt="" width="64" height="64"><img class="pms-slogan-near" src="${url.resourcesPath}/img/golden-cement-eagle.webp" alt="" width="64" height="64"></span></span></span></span></p>
     </div>
     <div class="pms-shot" aria-hidden="true"><img src="${url.resourcesPath}/img/app-plant.webp" alt="" width="1440" height="900"></div>
   </aside>
@@ -128,7 +128,7 @@
         <span class="pms-brand-rule" aria-hidden="true"></span>
         <span class="pms-brand-text">
           <span class="pms-brand-name">${msg("pmsBrandName")}<br>${msg("pmsBrandCompany")}</span>
-          <span class="pms-brand-slogan"><span class="pms-slogan"><span class="pms-slogan-window"><span class="pms-slogan-text">${msg("pmsSlogan")}</span></span><span class="pms-slogan-track" aria-hidden="true"><img class="pms-slogan-eagle" src="${url.resourcesPath}/img/golden-cement-eagle.webp" alt="" width="64" height="64"></span></span></span>
+          <span class="pms-brand-slogan"><span class="pms-slogan"><span class="pms-slogan-window"><span class="pms-slogan-text">${msg("pmsSlogan")}</span></span><span class="pms-slogan-track" aria-hidden="true"><span class="pms-slogan-eagle"><span class="pms-slogan-bird"><img class="pms-slogan-far" src="${url.resourcesPath}/img/golden-cement-eagle.webp" alt="" width="64" height="64"><img class="pms-slogan-body" src="${url.resourcesPath}/img/golden-cement-eagle.webp" alt="" width="64" height="64"><img class="pms-slogan-near" src="${url.resourcesPath}/img/golden-cement-eagle.webp" alt="" width="64" height="64"></span></span></span></span></span>
         </span>
       </header>
       <div class="pms-heading">
