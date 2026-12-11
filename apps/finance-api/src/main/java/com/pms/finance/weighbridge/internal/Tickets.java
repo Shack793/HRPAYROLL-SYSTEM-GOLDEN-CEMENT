@@ -167,6 +167,17 @@ public class Tickets {
         return jdbc.sql(SELECT + " WHERE t.ticket_no = :no").param("no", ticketNo).query(TicketView.class).optional();
     }
 
+    /** Several tickets at once, by id (a scale PC's page of tickets). */
+    @Transactional(readOnly = true)
+    Map<UUID, TicketView> byIds(java.util.Collection<UUID> ids) {
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        Map<UUID, TicketView> out = new java.util.HashMap<>();
+        jdbc.sql(SELECT + " WHERE t.id IN (:ids)").param("ids", ids).query(TicketView.class).list().forEach(t -> out.put(t.id(), t));
+        return out;
+    }
+
     /** A ticket with its history, and the tickets it replaced or was replaced by. */
     @Transactional(readOnly = true)
     public Map<String, Object> detail(UUID id) {
@@ -232,7 +243,7 @@ public class Tickets {
         Optional<UUID> joined = jdbc.sql("SELECT id FROM weighbridge.tickets WHERE second_ticket_no = :no FOR UPDATE").param("no", no)
                 .query(UUID.class).optional();
         if (joined.isPresent()) {
-            return resent(joined.get(), no, gross, tare);
+            return resent(joined.get(), no, gross, tare, in.status());
         }
         String reg = registration(in.vehicleReg());
         String operation = operation(in.operation());
@@ -265,6 +276,7 @@ public class Tickets {
             if (g.compareTo(ta) > 0) {
                 complete(t, j.gross(), j.kg(), bridge, at, SCALE, who, no, null);
                 jdbc.sql("UPDATE weighbridge.tickets SET last_imported_at = clock_timestamp() WHERE id = :id").param("id", t.id()).update();
+                secondStatus(t, in.status(), no);
                 if (t.slipId() == null && t.supplierId() == null && t.itemId() == null) {
                     link(t.id(), operation, t.vehicleReg(), in.loadingSlipRef(), supplierByCode(in.supplierCode()), in.itemCode(), in.material(),
                             in.waybillNo(), in.waybillKg(), in.appointmentNo());
@@ -363,7 +375,7 @@ public class Tickets {
     }
 
     /** The other bridge's ticket sent again after it was joined to the visit's ticket: the same weight changes nothing. */
-    private TicketView resent(UUID id, String no, BigDecimal gross, BigDecimal tare) {
+    private TicketView resent(UUID id, String no, BigDecimal gross, BigDecimal tare, String status) {
         TicketView t = get(id);
         for (BigDecimal w : java.util.Arrays.asList(gross, tare)) {
             if (w != null && (t.grossKg() == null || w.compareTo(t.grossKg()) != 0) && (t.tareKg() == null || w.compareTo(t.tareKg()) != 0)) {
@@ -372,7 +384,21 @@ public class Tickets {
             }
         }
         jdbc.sql("UPDATE weighbridge.tickets SET last_imported_at = clock_timestamp() WHERE id = :id").param("id", id).update();
+        secondStatus(t, status, no);
         return get(id);
+    }
+
+    /** A status the other bridge's software sends with its own number (the truck exited, say) becomes the visit's; none sent changes nothing. */
+    private void secondStatus(TicketView t, String sent, String no) {
+        if (sent == null || sent.isBlank()) {
+            return;
+        }
+        String status = scaleStatus(sent);
+        if (status.equals(t.status())) {
+            return;
+        }
+        jdbc.sql("UPDATE weighbridge.tickets SET status = :s, version = version + 1 WHERE id = :id").param("s", status).param("id", t.id()).update();
+        log(t.id(), "status", "Weighbridge software, its ticket " + no + ": " + label(status), Map.of("status", t.status()), Map.of("status", status));
     }
 
     /* ================================================================ the two bridges */

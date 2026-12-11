@@ -31,7 +31,7 @@ export default function OperationsOverview() {
   if (bay.data && can("FINISHED_GOODS_MANAGE")) tasks.push({ count: slipCount("WEIGHED_IN"), label: "trucks on the loading bay to confirm", href: "/operations/loading" });
   if (b && can("WEIGHBRIDGE_RECORD")) {
     tasks.push({ count: slipCount("LOADED"), label: "loaded cement trucks to weigh out", href: "/operations/weighbridge?operation=DISPATCH" });
-    tasks.push({ count: b.waiting.unmatched, label: "tickets to match or retry", href: "/operations/weighbridge?outcome=ATTENTION" });
+    tasks.push({ count: b.waiting.unmatched, label: "weighings to match or retry", href: "/operations/weighbridge?outcome=ATTENTION" });
     tasks.push({ count: b.waiting.one_weight, label: "trucks weighed only once", href: "/operations/weighbridge" });
   }
 

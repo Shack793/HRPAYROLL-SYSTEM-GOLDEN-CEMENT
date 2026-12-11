@@ -413,15 +413,15 @@ export default function ManualEntry() {
       ) : null}
       {correct ? (
         <Banner tone="accent" icon={<PencilLine />} title={correcting ? `Correcting ${correcting.ticketNo}` : `Correcting ${correct}`}
-          body={correcting ? `Logging this replaces ${correcting.ticketNo}, which is voided and linked to it. Both are kept.` : "Finding the ticket…"}
+          body={correcting ? `Logging this replaces ${correcting.ticketNo}, which is voided and linked to it. Both are kept.` : "Finding the weighing…"}
           action={<Button size="sm" variant="ghost" onClick={() => { setCorrect(null); setForm(emptyForm()); setFilled({}); }}>Cancel correction</Button>} />
       ) : null}
       {created ? (
         <Banner tone="good" icon={<CircleCheck />} title={`${created.ticketNo} logged`}
           body={<span>{created.vehicleReg} · {created.netKg ? `net ${kg(created.netKg)}` : `${created.tareKg ? "empty" : "loaded"} ${kg(created.tareKg ?? created.grossKg)}, next at the ${BRIDGE[created.tareKg ? bridgeFor(created.operation, "gross") : bridgeFor(created.operation, "tare")].toLowerCase()}`} · {party(created)} · <OutcomeBadge t={created} /></span>}
           action={<div className="flex gap-2">
-            <Button size="sm" onClick={() => { void navigator.clipboard?.writeText(created.ticketNo); toast.success("Ticket number copied"); }}><Copy />Copy</Button>
-            <Button size="sm" variant="primary" onClick={() => setOpenTicket(created.id)}>Open ticket</Button>
+            <Button size="sm" onClick={() => { void navigator.clipboard?.writeText(created.ticketNo); toast.success("Weighing number copied"); }}><Copy />Copy</Button>
+            <Button size="sm" variant="primary" onClick={() => setOpenTicket(created.id)}>Open weighing</Button>
             <Button size="sm" variant="ghost" onClick={() => setCreated(null)} aria-label="Dismiss"><X /></Button>
           </div>} />
       ) : null}
@@ -570,7 +570,7 @@ export default function ManualEntry() {
               <p className={cn("-mt-1 flex items-start gap-2 text-[12.5px]", tareOff !== null ? "rounded-xl border border-warn/40 bg-warn-soft px-3 py-2 font-medium text-warn" : "text-muted")} aria-live="polite">
                 {tareOff !== null ? <AlertTriangle className="mt-0.5 size-4 shrink-0" /> : <Truck className="mt-0.5 size-3.5 shrink-0 text-faint" />}
                 <span>{tareOff !== null
-                  ? `${kg(Math.abs(tareOff))} ${tareOff > 0 ? "heavier" : "lighter"} than its usual empty weight of ${kg(usual.kg)} (${usual.basis}). ${tareOff > 0 ? (operation === "DISPATCH" ? "Check nothing extra is on board." : "Material may still be on board.") : "Check it is the same truck and trailer."} It is noted on the ticket, not refused.`
+                  ? `${kg(Math.abs(tareOff))} ${tareOff > 0 ? "heavier" : "lighter"} than its usual empty weight of ${kg(usual.kg)} (${usual.basis}). ${tareOff > 0 ? (operation === "DISPATCH" ? "Check nothing extra is on board." : "Material may still be on board.") : "Check it is the same truck and trailer."} It is noted on the weighing, not refused.`
                   : `Usual empty weight ${kg(usual.kg)}, ${usual.basis}.`}</span>
               </p>
             ) : null}
@@ -621,7 +621,7 @@ export default function ManualEntry() {
             </span>
           ) : null}
           <div className="hidden flex-1 sm:block" />
-          <span className="hidden md:inline"><Pref checked={openAfter} onChange={(v) => pref(OPEN_KEY, v, setOpenAfter)} label="Open the ticket after logging" /></span>
+          <span className="hidden md:inline"><Pref checked={openAfter} onChange={(v) => pref(OPEN_KEY, v, setOpenAfter)} label="Open the weighing after logging" /></span>
           {issues && Object.keys(touched).length ? <span className="flex items-center gap-1.5 text-[12.5px] text-warn"><AlertTriangle className="size-4" />{issues} to fix</span> : null}
           <Button variant="primary" size="lg" className="w-full sm:w-auto" disabled={!canSubmit && !issues} loading={busy} onClick={() => void submit()}>
             {action}

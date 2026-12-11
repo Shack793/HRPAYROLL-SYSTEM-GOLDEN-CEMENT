@@ -35,7 +35,7 @@ export default function Weighbridge() {
   }, { refetchInterval: 15_000, keepPrevious: true });
 
   const cols = React.useMemo<ColumnDef<Ticket, unknown>[]>(() => [
-    { accessorKey: "ticketNo", header: "Ticket", cell: ({ row: { original: t } }) => (
+    { accessorKey: "ticketNo", header: "Weighing", cell: ({ row: { original: t } }) => (
       <div><p className={`font-mono text-[12.5px] font-medium text-ink ${t.voidedAt ? "line-through opacity-60" : ""}`}>{t.ticketNo}</p>
         <p className="flex items-center gap-2 text-[11.5px] text-faint">{time(t.weighedAt)}<SourceBadge t={t} /></p></div>
     ) },
@@ -70,7 +70,7 @@ export default function Weighbridge() {
       }} /> : null}
       <BridgesBoardCard onTicket={(id) => setOpen(id)} />
       <Toolbar>
-        <SearchBox value={q} onChange={(v) => setQ(v || null)} placeholder="Ticket, truck, customer, slip, supplier, driver" />
+        <SearchBox value={q} onChange={(v) => setQ(v || null)} placeholder="Weighing, truck, customer, slip, supplier, driver" />
         <Segmented value={operation} onChange={(v) => setOperation(v === "ALL" ? null : v)}
           options={[{ value: "ALL", label: "Everything" }, { value: "DISPATCH", label: "Cement out" }, { value: "RECEIPT", label: "Material in" }]} />
         <NativeSelect value={source} onChange={(e) => setSource(e.target.value || null)} className="h-9 w-40" aria-label="Source">
@@ -86,7 +86,7 @@ export default function Weighbridge() {
       <Card>
         <DataTable columns={cols} data={list.data} loading={list.isLoading} getRowId={(t) => t.id} onRowClick={(t) => setOpen(t.id)}
           rowClassName={(t: Ticket) => (t.voidedAt ? "opacity-60" : "")}
-          empty={<EmptyState icon={<Scale />} title="No tickets in this view" />} />
+          empty={<EmptyState icon={<Scale />} title="No weighings in this view" />} />
       </Card>
       <TicketSheet id={open} onClose={() => setOpen(null)} siblings={list.data?.map((t) => t.id)} onNavigate={(id) => setOpen(id)} />
     </>

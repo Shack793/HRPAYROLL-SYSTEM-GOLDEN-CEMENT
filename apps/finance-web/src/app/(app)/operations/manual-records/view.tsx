@@ -30,7 +30,7 @@ export default function ManualRecords() {
   const rows = list.data;
 
   const cols = React.useMemo<ColumnDef<Ticket, unknown>[]>(() => [
-    { accessorKey: "ticketNo", header: "Ticket", cell: ({ row: { original: t } }) => (
+    { accessorKey: "ticketNo", header: "Weighing", cell: ({ row: { original: t } }) => (
       <div><p className={`font-mono text-[12.5px] font-semibold text-ink ${t.voidedAt ? "line-through" : ""}`}>{t.ticketNo}</p>
         <p className="text-[11.5px] text-faint">{dateTime(t.weighedAt)}</p></div>
     ) },
@@ -48,7 +48,7 @@ export default function ManualRecords() {
   ], []);
 
   const csv = () => {
-    const head = ["Ticket", "Weighed", "Truck", "Operation", "For", "Gross (kg)", "Tare (kg)", "Net (kg)", "Logged by", "Note", "Outcome", "Voided", "Corrects", "Replaced by"];
+    const head = ["Weighing", "Weighed", "Truck", "Operation", "For", "Gross (kg)", "Tare (kg)", "Net (kg)", "Logged by", "Note", "Outcome", "Voided", "Corrects", "Replaced by"];
     const cell = (v: unknown) => { const s = v == null ? "" : String(v); const safe = /^[=+\-@]/.test(s) ? `'${s}` : s; return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe; };
     const lines = (rows ?? []).map((t) => [t.ticketNo, t.weighedAt, t.vehicleReg, OPERATION[t.operation], party(t), t.grossKg, t.tareKg, t.netKg, t.operatorName, t.reason,
       t.reviewStatus === "REJECTED" ? "REJECTED" : t.outcome, t.voidedAt ? `Voided: ${t.voidReason}` : "", t.correctsTicketNo, t.correctedBy].map(cell).join(","));
@@ -72,7 +72,7 @@ export default function ManualRecords() {
       {!s ? <div className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[150px] rounded-xl" />)}</div> : (
         <div className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <StatCard label="Manual entries" value={toNumber(s.total)} />
-          <StatCard label="Share of all tickets" value={toNumber(s.share_pct)} decimals={1} suffix="%" upIsGood={false} />
+          <StatCard label="Share of all weighings" value={toNumber(s.share_pct)} decimals={1} suffix="%" upIsGood={false} />
           <StatCard label="Net weighed by hand" value={toNumber(s.net_kg) / 1000} decimals={1} suffix="t" />
           <StatCard label="Voided" value={toNumber(s.voided)} upIsGood={false} />
         </div>
@@ -96,7 +96,7 @@ export default function ManualRecords() {
       {tab === "reconcile" ? <Reconcile pairs={pairs.data} loading={pairs.isLoading} onOpen={(id) => setOpen(id)} /> : (
         <>
           <Toolbar>
-            <SearchBox value={q} onChange={(v) => setQ(v || null)} placeholder="Ticket, truck, customer, supplier, operator" />
+            <SearchBox value={q} onChange={(v) => setQ(v || null)} placeholder="Weighing, truck, customer, supplier, operator" />
           </Toolbar>
           <Card>
             <DataTable columns={cols} data={rows} loading={list.isLoading} getRowId={(t) => t.id} onRowClick={(t) => setOpen(t.id)}

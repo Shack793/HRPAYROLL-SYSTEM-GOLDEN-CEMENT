@@ -55,7 +55,7 @@ export default function Register() {
   const toTable = () => requestAnimationFrame(() => weighings.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
 
   const cols = React.useMemo<ColumnDef<RegisterTicket, unknown>[]>(() => [
-    { accessorKey: "ticket_no", header: "Ticket", cell: ({ row: { original: t } }) => <div><p className={`font-mono text-[12.5px] font-medium text-ink ${t.voided_at ? "line-through opacity-60" : ""}`}>{t.ticket_no}</p><p className="text-[11.5px] text-faint">{time(t.weighed_at)} · {OPERATION[t.operation]} · {t.source === "MANUAL" ? "by hand" : "scale"}</p></div> },
+    { accessorKey: "ticket_no", header: "Weighing", cell: ({ row: { original: t } }) => <div><p className={`font-mono text-[12.5px] font-medium text-ink ${t.voided_at ? "line-through opacity-60" : ""}`}>{t.ticket_no}</p><p className="text-[11.5px] text-faint">{time(t.weighed_at)} · {OPERATION[t.operation]} · {t.source === "MANUAL" ? "by hand" : "scale"}</p></div> },
     { accessorKey: "vehicle_reg", header: "Truck", cell: ({ row: { original: t } }) => <span className="font-mono text-[13px] font-semibold text-ink">{t.vehicle_reg}</span> },
     { accessorKey: "party", header: "Customer or supplier", cell: ({ row: { original: t } }) => <div><p className="text-fg">{t.party ?? "Company trip"}</p><p className="text-[11.5px] text-faint">{t.item_name}{t.slip_no ? ` · ${t.slip_no}` : t.waybill_no ? ` · ${t.waybill_no}` : ""}</p></div> },
     { accessorKey: "gross_kg", header: "Gross", meta: { align: "right" }, cell: ({ row: { original: t } }) => <span className="tabular text-muted">{kg(t.gross_kg)}</span> },
@@ -72,7 +72,7 @@ export default function Register() {
       <div className="ops-section-heading"><div><h2>Daily closeout</h2></div><div className="flex flex-wrap gap-2"><Input type="date" value={date} max={today()} onChange={e => setDate(e.target.value === today() ? null : e.target.value || null)} className="h-9 w-40" aria-label="Day" /><RefreshStatus updatedAt={day.dataUpdatedAt} refreshing={day.isFetching} onRefresh={() => day.refetch()} /></div></div>
       {day.error ? <OperationsError message={day.error.message} retry={() => day.refetch()} /> : null}
       <StatGrid cols={5} className="mb-5">
-        <StatCard label="Tickets" value={d ? d.tickets.length : null} onClick={() => { setOp(null); setHour(null); setProduct(null); toTable(); }} active={!!d && !filtered}
+        <StatCard label="Weighings" value={d ? d.tickets.length : null} onClick={() => { setOp(null); setHour(null); setProduct(null); toTable(); }} active={!!d && !filtered}
           sub={d ? `${live.length} weighing${live.length === 1 ? "" : "s"} · ${d.onSite} truck${d.onSite === 1 ? "" : "s"} on site now` : undefined} />
         <StatCard label="Cement out" value={d ? outKg / 1000 : null} decimals={1} suffix="t" onClick={() => { setOp(op === "DISPATCH" && !product ? null : "DISPATCH"); setProduct(null); toTable(); }} active={op === "DISPATCH" && !product}
           sub={`${outTrucks} truck${outTrucks === 1 ? "" : "s"} · ${products.length} product${products.length === 1 ? "" : "s"}`} />

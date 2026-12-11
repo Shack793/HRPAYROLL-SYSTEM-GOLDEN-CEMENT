@@ -13,18 +13,20 @@ import { useTheme } from "@/components/providers";
 import { api, markSigningOut, signOut, useApi } from "@/lib/api";
 import { LiveProvider, useLive } from "@/lib/live";
 import { isRetailer, MeProvider } from "@/lib/me";
-import { canAccessPage, hasAnyPermission } from "@/lib/access";
+import { canAccessPage, hasAnyPermission, homeFor } from "@/lib/access";
 import { IdleGuard } from "./idle-guard";
 import { NAV, type NavGroup } from "./nav";
 import { PortalTools, PortalMobileNav } from "@/components/portal/tools";
 import { SecondFactorPrompt } from "@/components/second-factor-prompt";
+import { ChatNotifier } from "@/components/chat/notifier";
+import { ChatWidget } from "@/components/chat/widget";
 
 export function AppShell({ me, children, portal = false, hrUrl }: { me: Me; children: React.ReactNode; portal?: boolean; hrUrl?: string }) {
   return (
     <MeProvider me={me}>
-      {portal ? <Shell me={me} portal>{children}</Shell>
-        : (me.permissions ?? []).includes("FINANCE_VIEW") ? <LiveProvider><Shell me={me} hrUrl={hrUrl}>{children}</Shell></LiveProvider>
-        : <Shell me={me} hrUrl={hrUrl}>{children}</Shell>}
+      <LiveProvider>
+        {portal ? <Shell me={me} portal>{children}</Shell> : <Shell me={me} hrUrl={hrUrl}>{children}</Shell>}
+      </LiveProvider>
       <SecondFactorPrompt portal={portal} />
     </MeProvider>
   );
@@ -161,7 +163,9 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
     : href === "/finance" || href === "/sales" || href === "/operations" ? pathname === href
       : href === "/driver" ? pathname === href || pathname.startsWith("/driver/trips/") : pathname === href || pathname.startsWith(`${href}/`);
   const plant = pathname.startsWith("/operations") || (perms.has("OPERATIONS_VIEW") && !perms.has("FINANCE_VIEW"));
-  const currentPage = groups.flatMap((g) => g.items).find((i) => isActive(i.href))?.label ?? (pathname.endsWith("/profile") ? "Profile" : portal ? "Distributor portal" : "Finance workspace");
+  // Messages and the profile belong to everyone: the header names the workspace the person starts their day in.
+  const area = pathname === "/messages" || pathname.startsWith("/profile") ? homeFor(me) : pathname;
+  const currentPage = groups.flatMap((g) => g.items).find((i) => isActive(i.href))?.label ?? (pathname.endsWith("/profile") ? "Profile" : pathname.endsWith("/messages") ? "Messages" : portal ? "Distributor portal" : "Finance workspace");
 
   const renderNav = (compact: boolean) => (
     <nav aria-label={portal ? "Distributor navigation" : "Finance navigation"} className="flex flex-1 flex-col gap-5 overflow-y-auto px-3 pb-4 scrollbar-thin">
@@ -238,7 +242,7 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
         <header className="workspace-header sticky top-0 z-30 flex h-[76px] items-center gap-3 border-b border-border bg-bg/80 px-4 backdrop-blur-md md:px-6">
           <button ref={mobileTrigger} className="navigation-trigger lg:hidden" onClick={() => setMobileOpen(true)} aria-expanded={mobileOpen} aria-haspopup="dialog" aria-label="Open navigation"><PanelLeft className="size-5" /></button>
           <button className="navigation-trigger hidden lg:inline-flex" onClick={toggle} aria-expanded={!collapsed} aria-controls="desktop-sidebar" aria-label={collapsed ? "Expand navigation" : "Collapse navigation"}><PanelLeft className="size-[18px]" /></button>
-          <div className="mr-auto hidden min-w-0 md:block"><p className="text-[10px] font-semibold uppercase tracking-[.18em] text-faint">Workspace / {portal ? "Distributor portal" : pathname.startsWith("/executive") ? "Executive" : plant ? "Operations" : pathname.startsWith("/sales") ? "Sales" : "Finance"}</p><p className="mt-1 truncate text-sm font-semibold text-ink">{currentPage}</p></div>
+          <div className="mr-auto hidden min-w-0 md:block"><p className="text-[10px] font-semibold uppercase tracking-[.18em] text-faint">Workspace / {portal ? "Distributor portal" : area.startsWith("/executive") ? "Executive" : plant || area.startsWith("/operations") ? "Operations" : area.startsWith("/sales") ? "Sales" : "Finance"}</p><p className="mt-1 truncate text-sm font-semibold text-ink">{currentPage}</p></div>
           <button onClick={() => setPaletteOpen(true)} aria-label="Search anything"
             className="flex size-9 shrink-0 items-center justify-center gap-2 rounded-lg border border-border bg-surface text-[13.5px] text-faint shadow-[0_1px_1px_rgba(11,27,51,.03)] transition-colors hover:border-border-strong sm:h-9 sm:w-auto sm:min-w-0 sm:max-w-[330px] sm:flex-1 sm:justify-start sm:px-3">
             <Search className="size-4" />
@@ -261,6 +265,8 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
 
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} items={commandItems} onSearch={portal ? undefined : search} />
       {portal ? <PortalMobileNav /> : null}
+      <ChatNotifier portal={portal} />
+      <ChatWidget portal={portal} />
       <IdleGuard />
     </div>
   );

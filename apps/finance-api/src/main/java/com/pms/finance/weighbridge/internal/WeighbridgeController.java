@@ -41,19 +41,37 @@ class WeighbridgeController {
     private final Register register;
     private final GatewayMonitor monitor;
     private final Bridges bridges;
+    private final Scales scales;
 
-    WeighbridgeController(Tickets tickets, Register register, GatewayMonitor monitor, Waybills waybills, Bridges bridges) {
+    WeighbridgeController(Tickets tickets, Register register, GatewayMonitor monitor, Waybills waybills, Bridges bridges, Scales scales) {
         this.bridges = bridges;
+        this.scales = scales;
         this.waybills = waybills;
         this.tickets = tickets;
         this.register = register;
         this.monitor = monitor;
     }
 
-    @Operation(summary = "Is the weighbridge software connected: the gateway's heartbeat and the latest tickets it sent")
+    @Operation(summary = "Is the weighbridge software connected: each scale PC and gateway's heartbeat, and the latest tickets sent")
     @GetMapping("/connection")
     Map<String, Object> connection() {
-        return monitor.status();
+        Map<String, Object> out = new java.util.LinkedHashMap<>(monitor.status());
+        out.put("scales", scales.list());
+        return out;
+    }
+
+    @Operation(summary = "The scale PCs, entry and exit: their connection and the service account each sends with")
+    @GetMapping("/scales")
+    @PreAuthorize("hasAnyAuthority('PERM_WEIGHBRIDGE_RECORD', 'PERM_RAW_MATERIALS_MANAGE', 'PERM_OPERATIONS_OVERSIGHT', 'PERM_SETTINGS_EDIT')")
+    java.util.List<Scales.ScaleView> scales() {
+        return scales.list();
+    }
+
+    @Operation(summary = "Name a scale PC, bind it to its service account, or switch it off (a switched-off scale's tickets are refused)")
+    @org.springframework.web.bind.annotation.PatchMapping("/scales/{scaleId}")
+    @PreAuthorize("hasAuthority('PERM_SETTINGS_EDIT')")
+    Scales.ScaleView scale(@PathVariable String scaleId, @RequestBody Scales.Settings in) {
+        return scales.update(scaleId, in);
     }
 
     @Operation(summary = "The entry and exit weighbridges: trucks each is waiting for, and what each weighed in the last 12 hours")

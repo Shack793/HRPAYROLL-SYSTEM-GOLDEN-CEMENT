@@ -14,9 +14,26 @@ type LiveState = {
 
 const LiveContext = React.createContext<LiveState>({ connected: false, activity: [], metrics: null, lastEventAt: null });
 
+/** A personal event from the stream (a chat message, someone typing), or "reconnected" after the stream was lost. */
+export type LiveListener = (event: string, data: Record<string, unknown>) => void;
+const listeners = new Set<LiveListener>();
+const PERSONAL = ["chat.message", "chat.read", "chat.typing"];
+
+/** Calls {@code listener} for every personal event while the component is mounted. */
+export function useLiveEvents(listener: LiveListener) {
+  const latest = React.useRef(listener);
+  React.useEffect(() => { latest.current = listener; });
+  React.useEffect(() => {
+    const l: LiveListener = (e, d) => latest.current(e, d);
+    listeners.add(l);
+    return () => { listeners.delete(l); };
+  }, []);
+}
+
 /**
- * One Server-Sent Events connection per tab. Postings arrive as {@code activity}; a fresh command
- * centre snapshot arrives as {@code metrics}. Lists refresh themselves when something is posted.
+ * One Server-Sent Events connection per tab, for everyone signed in. Finance staff get postings as {@code activity} and
+ * command centre snapshots as {@code metrics}; everyone gets their own messages. The server ends a connection every
+ * 15 minutes and this one opens again at once; after any break, listeners hear "reconnected" and fetch what they missed.
  */
 export function LiveProvider({ children }: { children: React.ReactNode }) {
   const qc = useQueryClient();
@@ -27,9 +44,22 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
     let retry: ReturnType<typeof setTimeout> | undefined;
     let closed = false;
 
+    let opened = false;
+    let failures = 0;
     const connect = () => {
       source = new EventSource("/api/bff/api/v1/live/stream");
-      source.addEventListener("ready", () => setState((s) => ({ ...s, connected: true })));
+      source.addEventListener("ready", () => {
+        setState((s) => ({ ...s, connected: true }));
+        if (opened) listeners.forEach((l) => l("reconnected", {}));
+        opened = true;
+      });
+      for (const name of PERSONAL) {
+        source.addEventListener(name, (e) => {
+          let data: Record<string, unknown> = {};
+          try { data = JSON.parse((e as MessageEvent).data); } catch { return; }
+          listeners.forEach((l) => l(name, data));
+        });
+      }
       source.addEventListener("activity", (e) => {
         const a = JSON.parse((e as MessageEvent).data) as Activity;
         setState((s) => ({ ...s, activity: [a, ...s.activity].slice(0, 30), lastEventAt: Date.now() }));
@@ -53,8 +83,10 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
       source.onerror = () => {
         setState((s) => ({ ...s, connected: false }));
         source?.close();
-        if (!closed) retry = setTimeout(connect, 4000);
+        // The server closes every connection after 15 minutes: open the next one straight away, then back off.
+        if (!closed) retry = setTimeout(connect, failures++ === 0 ? 300 : 4000);
       };
+      source.addEventListener("ready", () => { failures = 0; });
     };
     connect();
     return () => {

@@ -106,7 +106,7 @@ function UnmatchedList({ rows, loading, manage }: { rows: Unmatched[] | undefine
       <p className="mb-3 text-[12.5px] text-muted">Raw material received in the last 30 days that is on no discharge: no discharge was open for its supplier and material, or more than one was.</p>
       {loading ? <p className="text-[13px] text-muted">Loading…</p> : (
         <MiniTable rows={rows} empty="Every receipt is on a discharge." pageSize={25} cols={[
-          { h: "Ticket", sort: (u) => u.load.weighedAt, c: (u) => <div><p className="font-mono text-[12.5px] text-ink">{u.load.ticketNo}</p><p className="text-[11.5px] text-faint">{dateTime(u.load.weighedAt)}</p></div> },
+          { h: "Weighing", sort: (u) => u.load.weighedAt, c: (u) => <div><p className="font-mono text-[12.5px] text-ink">{u.load.ticketNo}</p><p className="text-[11.5px] text-faint">{dateTime(u.load.weighedAt)}</p></div> },
           { h: "Truck", sort: (u) => u.load.vehicleReg, c: (u) => <div><p className="font-mono">{u.load.vehicleReg}</p><p className="text-[11.5px] text-faint">{u.load.companyTruck ? `Company truck${u.load.apptNo ? `, ${u.load.apptNo}` : ""}` : "Haulier"}</p></div> },
           { h: "Driver", sort: (u) => u.load.driverName, c: (u) => u.load.driverName ?? <span className="text-faint">—</span> },
           { h: "Material · supplier", sort: (u) => u.load.material, c: (u) => <span>{u.load.material ?? "—"}<span className="block text-[11.5px] text-faint">{u.load.supplierName ?? "—"}</span></span> },

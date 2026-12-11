@@ -9,7 +9,9 @@ import { OpsBadge } from "@/components/operations/bits";
 import { OperationsNav, OperationsError, RefreshStatus } from "@/components/operations/workspace";
 import { matchesQuery, SearchBox, today } from "@/components/toolbar";
 import { api, useAction, useApi } from "@/lib/api";
-import { useCan } from "@/lib/me";
+import { useCan, useMe } from "@/lib/me";
+import { MessageMenu } from "@/components/chat/drawer";
+import { slipChats } from "@/lib/chat";
 import { type BayLane, kg, type LoadingBoard, type LoadingSlip, OPS, qty } from "@/lib/operations";
 
 type BayTruck = BayLane["trucks"][number];
@@ -230,7 +232,7 @@ function TruckCard({ truck: { slip: s, ticket }, canLoad, onOpen, found }: { tru
 
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-[11.5px]">
         <dt className="text-faint">Slip</dt><dd className="truncate text-right font-mono text-fg">{s.slipNo}</dd>
-        {ticket ? <><dt className="text-faint">Ticket</dt><dd className="truncate text-right font-mono text-fg">{ticket.ticket_no}</dd></> : null}
+        {ticket ? <><dt className="text-faint">Weighing</dt><dd className="truncate text-right font-mono text-fg">{ticket.ticket_no}</dd></> : null}
         {w.tare ? <><dt className="text-faint">Empty</dt><dd className="text-right tabular text-fg">{kg(w.tare)}</dd></> : null}
         {w.gross ? <><dt className="text-faint">Gross</dt><dd className="text-right tabular text-fg">{w.fromBay ? <span className="mr-1.5 text-[10.5px] text-faint">bay</span> : null}{kg(w.gross)}</dd></> : null}
         {w.net !== null ? <><dt className="text-faint">Net</dt><dd className="text-right font-semibold tabular text-fg">{kg(w.net)}</dd></> : null}
@@ -284,6 +286,7 @@ function Steps({ step, status, at }: { step: number; status: string; at?: (strin
 function TruckSheet({ truck, lane, canLoad, tolerance, onClose }: {
   truck: BayTruck | null; lane?: string; canLoad: boolean; tolerance: number; onClose: () => void;
 }) {
+  const me = useMe();
   const s = truck?.slip ?? null;
   const ticket = truck?.ticket ?? null;
   const [bags, setBags] = React.useState("");
@@ -319,6 +322,7 @@ function TruckSheet({ truck, lane, canLoad, tolerance, onClose }: {
       title={<span className="flex flex-wrap items-center gap-2.5"><span className="font-mono tracking-wide">{s.vehicleReg ?? "Truck not named"}</span><OpsBadge status={s.status} context="slip" /></span>}
       description={`${s.customerName}${lane ? ` · ${lane}` : ""}`}
       footer={<>
+        <MessageMenu options={slipChats(s.id, me.roles, "LOADING_BAY")} className="mr-auto" />
         <Button variant="ghost" onClick={onClose} disabled={busy}>Close</Button>
         {editable ? (
           <Button variant="primary" loading={busy} disabled={!bagsOk} onClick={() => save.mutate({ bags: bagged ? bags : null })}><Check />Mark as loaded</Button>
@@ -332,7 +336,7 @@ function TruckSheet({ truck, lane, canLoad, tolerance, onClose }: {
           <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-[12.5px] sm:grid-cols-4">
             <Fact label="Slip" mono>{s.slipNo}</Fact>
             <Fact label="Order" mono>{s.orderNo}</Fact>
-            <Fact label="Ticket" mono>{ticket?.ticket_no ?? "—"}</Fact>
+            <Fact label="Weighing" mono>{ticket?.ticket_no ?? "—"}</Fact>
             <Fact label="Driver">{s.driverName ?? "—"}{s.driverPhone ? <span className="block text-[11.5px] text-faint">{s.driverPhone}</span> : null}</Fact>
           </dl>
         </div>

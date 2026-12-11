@@ -110,7 +110,7 @@ function SupplierSheet({ id, onClose, onEdit }: { id: string | null; onClose: ()
               { h: "GRN", c: (g) => <div><p className={cn("font-mono text-[12.5px]", g.voided_at && "text-faint line-through")}>{g.grn_no}</p>{g.ticket_no ? <p className="text-[11.5px] text-faint">Weighbridge</p> : null}</div> },
               { h: "PO", c: (g) => <span className="font-mono text-[12px] text-muted">{g.po_ref ?? "—"}</span> },
               { h: "Received", c: (g) => <div><p>{date(g.received_on)}</p>{received(g) ? <p className="text-[11.5px] tabular text-muted">{received(g)}</p> : null}</div> },
-              { h: "Billed", c: (g) => g.voided_at ? <span title={g.void_reason ?? undefined}><Badge tone="bad">Ticket voided</Badge></span>
+              { h: "Billed", c: (g) => g.voided_at ? <span title={g.void_reason ?? undefined}><Badge tone="bad">Weighing voided</Badge></span>
                 : g.billed ? <Badge tone="good">Billed</Badge> : <Badge tone="warn">Waiting for bill</Badge> },
               { h: "Value", right: true, c: (g) => !g.valued && toNumber(g.txn_total) === 0 ? <span className="text-[12.5px] text-muted">Priced on the bill</span>
                 : <div><p>{g.currency} {money(g.txn_total, { symbol: false })}</p>{g.currency !== "GHS" ? <p className="text-[11.5px] text-faint">{money(g.base_total)}</p> : null}</div> },

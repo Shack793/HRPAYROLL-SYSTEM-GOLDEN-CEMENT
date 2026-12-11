@@ -29,6 +29,7 @@ class EmployeeSelfServiceDemoSeeder extends Seeder
         $policyId = $employee?->attendance_policy_id;
 
         $this->seedLookups($companyId);
+        $this->seedDocumentTypes($companyId);
 
         $managerId = User::whereIn('type', ['manager', 'hr'])
             ->where('created_by', $companyId)
@@ -511,6 +512,38 @@ class EmployeeSelfServiceDemoSeeder extends Seeder
                     'status' => $month === 11 ? 'generated' : 'sent',
                     'sent_at' => $month === 11 ? null : now(),
                     'downloaded_at' => null,
+                    'created_by' => $companyId,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+        }
+    }
+
+    private function seedDocumentTypes(int $companyId): void
+    {
+        $types = [
+            ['name' => 'Aadhaar Card', 'is_required' => true, 'description' => 'Government identity proof'],
+            ['name' => 'PAN Card', 'is_required' => true, 'description' => 'Tax identity proof'],
+            ['name' => 'Passport', 'is_required' => false, 'description' => 'Passport copy'],
+            ['name' => 'Driving License', 'is_required' => false, 'description' => 'Driving license copy'],
+            ['name' => 'Educational Certificate', 'is_required' => false, 'description' => 'Degree or diploma certificate'],
+            ['name' => 'Experience Letter', 'is_required' => false, 'description' => 'Previous employment experience letter'],
+            ['name' => 'Employment Contract', 'is_required' => false, 'description' => 'Signed employment contract'],
+            ['name' => 'Bank Statement', 'is_required' => false, 'description' => 'Recent bank statement'],
+        ];
+
+        foreach ($types as $type) {
+            $exists = DB::table('document_types')
+                ->where('name', $type['name'])
+                ->where('created_by', $companyId)
+                ->exists();
+
+            if (! $exists) {
+                DB::table('document_types')->insert([
+                    'name' => $type['name'],
+                    'is_required' => $type['is_required'],
+                    'description' => $type['description'],
                     'created_by' => $companyId,
                     'created_at' => now(),
                     'updated_at' => now(),

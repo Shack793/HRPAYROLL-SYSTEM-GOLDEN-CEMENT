@@ -11,7 +11,9 @@ import { OutcomeBadge } from "@/components/operations/ticket-sheet";
 import { OperationsHero, OperationsMetric, OperationsNav, OperationsError, RefreshStatus } from "@/components/operations/workspace";
 import { today } from "@/components/toolbar";
 import { api, useAction, useApi } from "@/lib/api";
-import { useCan } from "@/lib/me";
+import { useCan, useMe } from "@/lib/me";
+import { MessageMenu } from "@/components/chat/drawer";
+import { slipChats } from "@/lib/chat";
 import {
   BRIDGE, GATE_PURPOSE, type GatePass, type GateSlipCheck, type GateVehicleCheck, type GateExitCheck, kg, OPERATION, OPS, type Outcome, qty, type UnrecordedTruck,
 } from "@/lib/operations";
@@ -160,6 +162,7 @@ function leftAt(at: string | null) {
  * and never offered again. A truck with more than one open slip comes in on the first, unless the driver hands over another.
  */
 function ArrivalClearance({ onLetOut, prefill }: { onLetOut: (p: GatePass) => void; prefill: { ref: string; n: number } | null }) {
+  const me = useMe();
   const [reg, setReg] = React.useState("");
   const [checked, setChecked] = React.useState("");
   // The slip the driver hands over, when the truck has more than one open: picked from its other slips, for that truck only.
@@ -243,6 +246,7 @@ function ArrivalClearance({ onLetOut, prefill }: { onLetOut: (p: GatePass) => vo
                 ["Load", `${qty(slip.quantity, slip.uom)} ${slip.product}`], ["Driver", slip.driverName ?? "—"],
                 ...(back ? [["Last trip", `${back.slipNo ?? back.passNo} · left ${leftAt(back.exitedAt)}`] as [string, string]] : []),
               ]} /> : null}
+              {slip ? <div className="flex justify-end"><MessageMenu label="Message about this truck" options={slipChats(slip.id, me.roles, "GATE")} /></div> : null}
               {!inside && v.others.length ? (
                 <div className="flex flex-wrap items-center gap-2 text-[12.5px]" role="group" aria-label="Other slips for this truck">
                   <span className="text-muted">Other slips:</span>

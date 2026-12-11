@@ -49,6 +49,13 @@ class DefaultCompanyUserSeeder extends Seeder
             ['label' => 'HR', 'description' => 'HR Role', 'created_by' => $company->id]
         );
         $hrRole->syncPermissions(Permission::whereIn('name', $this->getHRPermissions())->get());
+
+        // Receptionist Role
+        $receptionistRole = Role::firstOrCreate(
+            ['name' => 'receptionist', 'guard_name' => 'web', 'created_by' => $company->id],
+            ['label' => 'Receptionist', 'description' => 'Receptionist Role', 'created_by' => $company->id]
+        );
+        $receptionistRole->syncPermissions(Permission::whereIn('name', $this->getReceptionistPermissions())->get());
     }
 
     private function createUsers($company)
@@ -202,6 +209,10 @@ class DefaultCompanyUserSeeder extends Seeder
             'create-complaints',
             'edit-complaints',
             'delete-complaints',
+
+            // Employee ticket self-service
+            'manage-own-tickets',
+            'create-tickets',
 
             // Employee Transfer permissions
             'manage-employee-transfers',
@@ -1064,6 +1075,34 @@ class DefaultCompanyUserSeeder extends Seeder
 
     private function getHRPermissions(): array
     {
-        return $this->getManagerPermissions();
+        $visitorPermissions = [
+            'manage-visitors',
+            'manage-any-visitors',
+            'view-visitors',
+            'create-visitors',
+            'edit-visitors',
+            'delete-visitors',
+            'checkout-visitors',
+        ];
+
+        return array_values(array_unique(array_merge($this->getManagerPermissions(), $visitorPermissions)));
+    }
+
+    private function getReceptionistPermissions(): array
+    {
+        return [
+            'manage-dashboard',
+            'manage-calendar',
+            'view-calendar',
+            'manage-own-employees',
+            'view-employees',
+            'manage-visitors',
+            'manage-own-visitors',
+            'view-visitors',
+            'create-visitors',
+            'edit-visitors',
+            'delete-visitors',
+            'checkout-visitors',
+        ];
     }
 }

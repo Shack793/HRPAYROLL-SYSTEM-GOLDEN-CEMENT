@@ -32,6 +32,10 @@ BEGIN
     IF to_regclass('sales.retailer_allocations') IS NOT NULL THEN
         REVOKE UPDATE, DELETE, TRUNCATE ON sales.retailer_allocations FROM finance_app;
     END IF;
+    -- What the scale PCs sent: add and read only.
+    IF to_regclass('weighbridge.scale_submissions') IS NOT NULL THEN
+        REVOKE UPDATE, DELETE, TRUNCATE ON weighbridge.scale_submissions FROM finance_app;
+    END IF;
     -- Flyway's own history is the owner's business.
     REVOKE INSERT, UPDATE, DELETE ON public.flyway_schema_history FROM finance_app;
 END

@@ -13,7 +13,9 @@ import * as React from "react";
 import { HistoryFold } from "@/components/history-fold";
 import { MiniTable, Section, today } from "@/components/toolbar";
 import { api, useAction, useApi } from "@/lib/api";
-import { useCan, useRetailer } from "@/lib/me";
+import { useCan, useMe, useRetailer } from "@/lib/me";
+import { MessageButton, MessageMenu } from "@/components/chat/drawer";
+import { desksOf, truckChats } from "@/lib/chat";
 import {
   changeNote, type Decision, eventNote, eventTitle, longDay, type OrderDetail as Detail, PAYMENT_LABEL, priced, qty, shortDay, SLIP_META, type SlipView, type Truck as TruckRow, truckCount,
   type WalletSummary,
@@ -40,6 +42,7 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
   const canOrder = useCan();
   const portalHome = useApi<{access:string}>(mode === "portal" ? "/api/v1/portal/home" : null);
   const retailer = useRetailer() && mode === "portal";
+  const chatDesks = desksOf(useMe().roles);
   const portalMayOrder = ["OWNER","BUYER"].includes(portalHome.data?.access ?? "");
   const [receivedReview, setReceivedReview] = React.useState(false);
   const [dialog, setDialog] = React.useState<null | "approve" | "return" | "reject" | "cancel" | "reschedule" | "trucks" | "claim" | "pay" | "override" | "send" | "loaded">(null);
@@ -93,6 +96,10 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {portal && !retailer && o.status !== "DRAFT" ? <MessageButton portal label="Message Sales" target={{ toType: "DESK", toKey: "SALES", topicType: "ORDER", topicId: o.id }} /> : null}
+          {!portal && o.status !== "DRAFT" && (chatDesks.includes("SALES") || chatDesks.includes("ACCOUNTS")) ? (
+            <MessageButton label="Message distributor" target={{ toType: "CUSTOMER", toKey: o.customerId, asDesk: chatDesks.includes("SALES") ? "SALES" : "ACCOUNTS", topicType: "ORDER", topicId: o.id }} />
+          ) : null}
           {portal && portalMayOrder ? <SaveOrder orderId={o.id} /> : null}
           {showMoney ? <a href={`/api/bff${base}/orders/${o.id}/pdf`} target="_blank" rel="noopener" className="inline-flex h-9 items-center gap-2 rounded-lg border border-border-strong bg-surface px-3.5 text-sm font-medium text-fg hover:bg-surface-3"><FileText className="size-4" />{["DRAFT", "CANCELLED"].includes(o.status) ? "Order PDF" : ["APPROVED", "CREDIT_HOLD", "CONFIRMED", "LOADING", "DISPATCHED", "DELIVERED", "CLOSED"].includes(o.status) ? "Payment invoice" : "Pro-forma invoice"}</a> : null}
           {["DELIVERED", "CLOSED", "DISPATCHED"].includes(o.status) && ((portal && portalMayOrder) || (!portal && canOrder("SALES_ORDERS"))) ? <Button asChild><Link href={againHref}><Copy />Order again</Link></Button> : null}
@@ -153,7 +160,7 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
               </p>
             ) : (
               <div className="grid gap-2.5 md:grid-cols-2">
-                {openSlips.map((s) => <SlipCard key={s.id} s={s} base={base} canRelease={!portal && can.reschedule} />)}
+                {openSlips.map((s) => <SlipCard key={s.id} s={s} base={base} canRelease={!portal && can.reschedule} chat={portal && !retailer} />)}
               </div>
             )}
           </Section>
@@ -387,7 +394,7 @@ function TruckTrack({ slips }: { slips: SlipView[] }) {
   );
 }
 
-function SlipCard({ s, base, canRelease }: { s: SlipView; base: string; canRelease: boolean }) {
+function SlipCard({ s, base, canRelease, chat = false }: { s: SlipView; base: string; canRelease: boolean; chat?: boolean }) {
   const [open, setOpen] = React.useState<null | "release" | "reweigh">(null);
   const act = useAction((a: { path: string; note: string }) => api(`/api/v1/sales/slips/${s.id}/${a.path}`, { body: { note: a.note } }), {
     success: (_o, a) => a.path === "release" ? "Truck released" : "Truck sent back to reload", invalidate: ["/api/v1/sales"],
@@ -400,12 +407,13 @@ function SlipCard({ s, base, canRelease }: { s: SlipView; base: string; canRelea
         <SlipBadge status={s.status} left={s.leftAt} />
       </div>
       <p className="text-[12.5px] text-muted">{qty(s.quantity, s.uom)}{s.loadingPoint ? ` · loading point ${s.loadingPoint}` : s.uom === "TONNE" ? " · bulk spouts" : ""}{s.driverName ? ` · ${s.driverName}` : ""}</p>
-      {weighedFull(s) ? <p className="text-[12px] text-muted">Cement <span className="font-semibold text-fg tabular">{kg(s.netKg)}</span> on the weighbridge{s.weighbridgeTicket ? ` · ticket ${s.weighbridgeTicket}` : ""}{s.invoiceNo ? ` · ${s.invoiceNo}` : ""}</p>
+      {weighedFull(s) ? <p className="text-[12px] text-muted">Cement <span className="font-semibold text-fg tabular">{kg(s.netKg)}</span> on the weighbridge{s.weighbridgeTicket ? ` · weighing ${s.weighbridgeTicket}` : ""}{s.invoiceNo ? ` · ${s.invoiceNo}` : ""}</p>
         : leftUnweighed(s) ? <p className="text-[12px] text-warn">Not weighed: left at the planned {toNumber(s.tonnes).toLocaleString("en-GH")} t{s.invoiceNo ? ` · ${s.invoiceNo}` : ""}</p>
         : s.tareKg != null ? <p className="text-[12px] text-muted">Weighed empty at <span className="tabular">{kg(s.tareKg)}</span>: loading now</p> : null}
       {s.holdReason && s.status === "HELD" ? <p className="rounded-lg bg-bad-soft px-2.5 py-1.5 text-[12px] text-bad">{s.holdReason}</p> : null}
       <div className="flex flex-wrap gap-2">
         {s.status !== "CANCELLED" ? <a className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-accent hover:underline" href={`/api/bff${base}/slips/${s.id}/pdf`} target="_blank" rel="noopener"><FileText className="size-3.5" />View loading slip</a> : null}
+        {chat && s.vehicleReg && s.status !== "CANCELLED" ? <MessageMenu portal options={truckChats(s.id)} className="ml-auto" /> : null}
         {s.status === "HELD" && canRelease ? (
           <>
             <Button size="sm" variant="primary" onClick={() => setOpen("release")}>Release</Button>

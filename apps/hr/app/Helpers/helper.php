@@ -1273,7 +1273,12 @@ if (!function_exists('getImagePath')) {
             return $path;
         }
 
-        return asset('storage/media/' . ltrim($path, '/'));
+        $path = ltrim($path, '/');
+        if ($path === 'avatars/avatar.png') {
+            return asset('images/avatar/avatar.png');
+        }
+
+        return asset('storage/media/' . $path);
     }
 }
 
@@ -1903,6 +1908,10 @@ if (!function_exists('get_file')) {
             // Return empty string if path is empty
             if (empty($path)) {
                 return '';
+            }
+
+            if (ltrim($path, '/') === 'avatars/avatar.png') {
+                return asset('images/avatar/avatar.png');
             }
 
             $storage_settings = getAdminAllSetting();

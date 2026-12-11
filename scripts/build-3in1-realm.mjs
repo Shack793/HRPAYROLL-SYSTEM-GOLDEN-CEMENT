@@ -41,6 +41,8 @@ const SECRETS = {
   'payments-service': need('PAYMENTS_CLIENT_SECRET'),
   'products-service': need('PRODUCTS_CLIENT_SECRET'),
   'weighbridge-service': need('WEIGHBRIDGE_CLIENT_SECRET'),
+  'weighbridge-entry': need('WEIGHBRIDGE_ENTRY_CLIENT_SECRET'),
+  'weighbridge-exit': need('WEIGHBRIDGE_EXIT_CLIENT_SECRET'),
   'hr-web': need('HR_WEB_CLIENT_SECRET'),
 };
 

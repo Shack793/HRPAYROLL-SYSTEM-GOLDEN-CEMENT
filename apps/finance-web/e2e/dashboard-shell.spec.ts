@@ -7,7 +7,7 @@ test("every workspace, staff and customer, uses the same 95% width", async ({ br
     const page = await context.newPage();
     const staffRequests: string[] = [];
     page.on("request", request => {
-      if (username === "portal" && /\/api\/bff\/api\/v1\/(approvals|billing|customers|command-centre|live)\b/.test(request.url())) staffRequests.push(request.url());
+      if (username === "portal" && /\/api\/bff\/api\/v1\/(approvals|billing|customers|command-centre)\b/.test(request.url())) staffRequests.push(request.url());
     });
     await page.goto(`/api/auth/login?returnTo=${username === "portal" ? "/portal" : "/"}`);
     await page.locator("#username").fill(username);

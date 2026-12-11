@@ -15,7 +15,7 @@ import { useApi } from "@/lib/api";
 import { useCan, useMe } from "@/lib/me";
 import { kg, OPERATION, OPS, type Ticket } from "@/lib/operations";
 
-/** The weighbridge operator's dashboard: today live, the scale connection, what needs a hand and the latest tickets. */
+/** The weighbridge operator's dashboard: today live, the scale connection, what needs a hand and the latest weighings. */
 export default function WeighbridgeDashboard() {
   const can = useCan();
   const me = useMe();
@@ -73,10 +73,10 @@ export default function WeighbridgeDashboard() {
           )}
         </Card>
         <Card>
-          <CardHeader title="Latest tickets"
-            actions={<Link href="/operations/weighbridge" className="text-[12.5px] font-medium text-accent hover:underline">All tickets</Link>} />
+          <CardHeader title="Latest weighings"
+            actions={<Link href="/operations/weighbridge" className="text-[12.5px] font-medium text-accent hover:underline">All weighings</Link>} />
           {!latest.data ? <div className="p-5"><Skeleton className="h-40" /></div> : !latest.data.length ? (
-            <p className="border-t border-border px-5 py-10 text-center text-[13px] text-muted">No tickets yet today.</p>
+            <p className="border-t border-border px-5 py-10 text-center text-[13px] text-muted">No weighings yet today.</p>
           ) : (
             <ul className="divide-y divide-border border-t border-border">
               {latest.data.slice(0, 8).map((t) => (

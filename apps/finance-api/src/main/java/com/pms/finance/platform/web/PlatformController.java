@@ -20,6 +20,7 @@ import java.util.TreeMap;
 import java.util.UUID;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.MediaType;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -102,11 +103,18 @@ public class PlatformController {
         return audit.forEntity(entityType, entityId);
     }
 
-    /** Live updates for the command centre (Server-Sent Events). */
+    /**
+     * Live updates (Server-Sent Events) for everyone signed in: finance screens get the command centre's events, and each
+     * person their own messages. Not for other systems' service accounts.
+     */
     @GetMapping(path = "/live/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    @PreAuthorize("hasAuthority('PERM_FINANCE_VIEW')")
+    @PreAuthorize("isAuthenticated()")
     public SseEmitter stream() {
-        return live.subscribe();
+        CurrentUser user = CurrentUserProvider.current();
+        if (user.service() || user.isSystem()) {
+            throw new AccessDeniedException("Live updates are for people signed in.");
+        }
+        return live.subscribe(user);
     }
 
     public record Me(String id, String username, String name, String email, Set<String> roles,

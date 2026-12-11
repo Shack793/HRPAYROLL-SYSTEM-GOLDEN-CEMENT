@@ -161,7 +161,7 @@ function Detail({ r }: { r: RequestView }) {
           </div>
         ) : !allowed ? null : (
           <div className="grid gap-3">
-            <Field label="Note (required to reject)"><Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Checked against the weighbridge ticket" /></Field>
+            <Field label="Note (required to reject)"><Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Checked against the weighing" /></Field>
             {needsStepUp ? (
               <div className="flex flex-wrap items-center gap-3 rounded-xl border border-violet/30 bg-violet-soft px-4 py-3 text-[13px] text-fg">
                 <Fingerprint className="size-5 text-violet" /><span className="flex-1">Approving this needs a fresh sign-in with your authenticator.</span>

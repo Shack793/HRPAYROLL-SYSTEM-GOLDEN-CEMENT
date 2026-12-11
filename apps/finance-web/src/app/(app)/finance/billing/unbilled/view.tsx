@@ -62,7 +62,7 @@ export default function UnbilledPage() {
       </div>
 
       <Toolbar>
-        <SearchBox value={q} onChange={(v) => { setQ(v || null); setPage(0); }} placeholder="Delivery note, truck, ticket or distributor" />
+        <SearchBox value={q} onChange={(v) => { setQ(v || null); setPage(0); }} placeholder="Delivery note, truck, weighing or distributor" />
         <Segmented value={status} onChange={(v) => { setStatus(v); setPage(0); }} options={[
           { value: "UNBILLED", label: "Unbilled", count: s?.unbilled }, { value: "ON_DRAFT", label: "On a draft", count: s?.on_draft }, { value: "INVOICED", label: "Invoiced" },
         ]} />

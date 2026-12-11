@@ -178,7 +178,7 @@ function CementSheet({ load: l, onClose, onConfirm }: { load: CementLoad | null;
           <section className="grid gap-2">
             <h3 className="text-[12px] font-semibold uppercase tracking-[0.08em] text-muted">Weighbridge</h3>
             {w ? <Facts cols={3} items={[
-              ["Ticket", <span key="t" className="font-mono">{w.ticketNo}</span>], ["Empty", w.tareKg ? `${kg(w.tareKg)}${w.tareAt ? `, ${time(w.tareAt)}` : ""}` : "—"],
+              ["Weighing", <span key="t" className="font-mono">{w.ticketNo}</span>], ["Empty", w.tareKg ? `${kg(w.tareKg)}${w.tareAt ? `, ${time(w.tareAt)}` : ""}` : "—"],
               ["Loaded", w.grossKg ? `${kg(w.grossKg)}${w.grossAt ? `, ${time(w.grossAt)}` : ""}` : "Not yet"],
               ["Net", w.netKg ? kg(w.netKg) : "—"], ["Expected", kg(toNumber(s.tonnes) * 1000)], ["Invoice", s.invoiceNo ?? "—"],
             ]} /> : <p className="text-[13px] text-muted">Not weighed yet: the truck is weighed empty before it loads.</p>}
@@ -309,7 +309,7 @@ function RawSheet({ load: l, onClose }: { load: RawLoad | null; onClose: () => v
           <section className="grid gap-2">
             <h3 className="text-[12px] font-semibold uppercase tracking-[0.08em] text-muted">Weighbridge</h3>
             {l.ticketNo || l.grossTonnes ? <Facts cols={3} items={[
-              ["Ticket", l.ticketNo ?? "—"], ["Loaded", l.grossTonnes ? tonnesOf(l.grossTonnes) : "—"], ["Empty", l.tareTonnes ? tonnesOf(l.tareTonnes) : "Not yet"],
+              ["Weighing", l.ticketNo ?? "—"], ["Loaded", l.grossTonnes ? tonnesOf(l.grossTonnes) : "—"], ["Empty", l.tareTonnes ? tonnesOf(l.tareTonnes) : "Not yet"],
               ["Received", l.receivedTonnes ? tonnesOf(l.receivedTonnes) : "—"],
               ["Against the waybill", l.receivedTonnes && l.waybillTonnes ? `${toNumber(l.receivedTonnes) - toNumber(l.waybillTonnes) > 0 ? "+" : ""}${tonnesOf(toNumber(l.receivedTonnes) - toNumber(l.waybillTonnes))}` : "—"],
               ["Weighed", l.weighedAt ? dateTime(l.weighedAt) : "—"],

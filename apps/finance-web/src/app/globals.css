@@ -90,18 +90,14 @@
 }
 @media (min-width: 1000px) {
   .auth-layout { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); height: 100dvh; min-height: 560px; }
-  .auth-brand { display: block; position: relative; overflow: hidden; padding: clamp(40px, 9vh, 88px) clamp(40px, 5vw, 80px);
-    background: radial-gradient(70% 55% at 0% 100%, rgba(241, 220, 171, .75), rgba(241, 220, 171, 0) 70%), linear-gradient(160deg, #fdf9ef, #f8eed6); }
-  .auth-brand-eagle { position: absolute; top: 32px; right: 36px; width: 64px; height: 64px; object-fit: contain; }
-  .auth-brand-copy { position: relative; max-width: 520px; }
-  .auth-brand-title { margin: 0; font-size: clamp(48px, 4.4vw, 62px); line-height: 1.05; font-weight: 700; letter-spacing: -.04em; color: #8f611a; }
-  .auth-brand-bar { display: block; width: 120px; height: 4px; border-radius: 4px; background: #c08a2c; margin: 22px 0 24px; }
-  .auth-brand-slogan { margin: 0; max-width: 440px; font-size: clamp(24px, 2.2vw, 30px); line-height: 1.3; font-style: italic; font-weight: 500; letter-spacing: -.01em; color: #2b2318; }
-  .auth-brand-shot { position: absolute; right: -7%; bottom: -9%; width: min(74%, calc(46vh * 1.6)); padding: 10px; border-radius: 22px; background: #1f1810;
-    box-shadow: 0 30px 60px -28px rgba(61, 42, 11, .55); }
-  .auth-brand-shot img { display: block; width: 100%; height: auto; border-radius: 13px; }
+  .auth-brand { display: block; position: relative; overflow: hidden; }
   .auth-panel { overflow-y: auto; padding: 40px clamp(32px, 5vw, 80px) 24px; }
-  .auth-slogan { display: none; }
+}
+
+/* The plant scene beside the public pages (welcome, unavailable, registration): dark like the scene, which fades itself in. */
+@media (min-width: 1000px) {
+  .auth-scene { background: #0f0c08; }
+  .auth-scene-frame { display: block; width: 100%; height: 100%; border: 0; background: #0f0c08; color-scheme: dark; }
 }
 
 /* A tactile, two-position theme control shared by staff and customer topbars. */
@@ -1455,3 +1451,13 @@ a.shop-chip:hover { border-color:var(--accent); color:var(--accent-ink); }
   .wallet-moves { padding:2px 14px 6px; }
 }
 @media (prefers-reduced-motion:reduce) { .wallet-bar span { transition:none; } }
+
+/* Messages: someone is typing */
+.chat-typing { display:inline-flex; gap:3px; align-items:center; height:14px; }
+.chat-typing i { width:5px; height:5px; border-radius:999px; background:currentColor; opacity:.35; animation:chat-typing 1.2s infinite ease-in-out; }
+.chat-typing i:nth-child(2) { animation-delay:.15s; }
+.chat-typing i:nth-child(3) { animation-delay:.3s; }
+@keyframes chat-typing { 0%,60%,100% { opacity:.25; transform:translateY(0); } 30% { opacity:.9; transform:translateY(-2px); } }
+@media (prefers-reduced-motion:reduce) { .chat-typing i { animation:none; opacity:.6; } }
+/* On a phone the portal's quick navigation sits along the bottom: Messages stops above it. */
+@media (max-width:767px) { .portal-shell .chat-messenger { height:calc(100dvh - 76px - 4rem - 64px); } }

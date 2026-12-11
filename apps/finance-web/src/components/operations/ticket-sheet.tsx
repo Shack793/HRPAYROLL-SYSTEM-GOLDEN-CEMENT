@@ -13,6 +13,8 @@ import { ConfirmDialog } from "@/components/operations/bits";
 import { canAccessPage } from "@/lib/access";
 import { api, url, useAction, useApi } from "@/lib/api";
 import { useCan, useMe } from "@/lib/me";
+import { MessageMenu } from "@/components/chat/drawer";
+import { slipChats } from "@/lib/chat";
 import {
   AUTO_APPROVED, BRIDGE, bridgeFor, type Item, kg, OPERATION, OPS, OUTCOME, REVIEW, type SlipLookup, type Supplier, type Ticket, type TicketDetail, type TicketHistory, tonnesOf,
 } from "@/lib/operations";
@@ -173,7 +175,7 @@ export function TicketSheet({ id, onClose, siblings, onNavigate }: {
       if (e.key === "ArrowLeft" && prev) { e.preventDefault(); go(prev); }
       else if (e.key === "ArrowRight" && next) { e.preventDefault(); go(next); }
       else if (e.key.toLowerCase() === "p" && t) { e.preventDefault(); setPrinting(true); }
-      else if (e.key.toLowerCase() === "c" && t) { e.preventDefault(); copy(t.ticketNo, "Ticket number"); }
+      else if (e.key.toLowerCase() === "c" && t) { e.preventDefault(); copy(t.ticketNo, "Weighing number"); }
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
@@ -184,9 +186,9 @@ export function TicketSheet({ id, onClose, siblings, onNavigate }: {
       title={t ? (
         <span className="tk-copyable inline-flex items-center gap-2">
           <span className={cn("font-mono", t.voidedAt && "line-through decoration-2")}>{t.ticketNo}</span>
-          <button type="button" onClick={() => copy(t.ticketNo, "Ticket number")} className="tk-copy grid size-7 place-items-center rounded-md text-faint hover:bg-surface-3 hover:text-ink" aria-label="Copy the ticket number"><Copy className="size-3.5" /></button>
+          <button type="button" onClick={() => copy(t.ticketNo, "Weighing number")} className="tk-copy grid size-7 place-items-center rounded-md text-faint hover:bg-surface-3 hover:text-ink" aria-label="Copy the weighing number"><Copy className="size-3.5" /></button>
         </span>
-      ) : "Ticket"}
+      ) : "Weighing"}
       subtitle={t ? <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
         {t.operation === "DISPATCH" ? <ArrowUpFromLine className="size-3.5" /> : <ArrowDownToLine className="size-3.5" />}
         <span>{OPERATION[t.operation]}</span><span aria-hidden className="text-faint">·</span>
@@ -197,13 +199,14 @@ export function TicketSheet({ id, onClose, siblings, onNavigate }: {
           <span className={cn("hidden items-center gap-1.5 text-[11px] font-medium sm:inline-flex", detail.isFetching ? "text-accent" : "text-faint")} title="Refreshes every few seconds">
             <span className={cn("tk-live", !live && "opacity-40")} style={{ color: "var(--accent)" }} />Live
           </span>
+          {t.slipId ? <MessageMenu options={slipChats(t.slipId, me.roles, "WEIGHBRIDGE")} /> : null}
           <SourceBadge t={t} />
           <span className={cn("rounded-full", flash && "tk-flash")}><OutcomeBadge t={t} /></span>
           {siblings?.length ? (
             <span className="ml-1 flex items-center rounded-lg border border-border">
-              <button type="button" disabled={!prev} onClick={() => prev && go(prev)} className="grid size-7 place-items-center text-muted hover:text-ink disabled:opacity-30" aria-label="Previous ticket"><ChevronLeft className="size-4" /></button>
+              <button type="button" disabled={!prev} onClick={() => prev && go(prev)} className="grid size-7 place-items-center text-muted hover:text-ink disabled:opacity-30" aria-label="Previous weighing"><ChevronLeft className="size-4" /></button>
               <span className="px-1 text-[11px] tabular text-faint">{at + 1}/{siblings.length}</span>
-              <button type="button" disabled={!next} onClick={() => next && go(next)} className="grid size-7 place-items-center text-muted hover:text-ink disabled:opacity-30" aria-label="Next ticket"><ChevronRight className="size-4" /></button>
+              <button type="button" disabled={!next} onClick={() => next && go(next)} className="grid size-7 place-items-center text-muted hover:text-ink disabled:opacity-30" aria-label="Next weighing"><ChevronRight className="size-4" /></button>
             </span>
           ) : null}
         </div>
@@ -217,13 +220,13 @@ export function TicketSheet({ id, onClose, siblings, onNavigate }: {
             </Notice>
           ) : t.outcomeNote && ["UNMATCHED", "NOT_CLEARED", "SALES_HOLD", "RECORDED", "RELOADED"].includes(t.outcome) ? (
             <Notice i={0} tone={t.outcome === "RECORDED" || t.outcome === "RELOADED" ? "neutral" : t.outcome === "UNMATCHED" ? "warn" : "bad"} icon={<TriangleAlert />}>
-              {t.outcomeNote}{t.outcome === "SALES_HOLD" ? " The sales manager releases the truck as weighed or sends it back to reload; this ticket follows." : ""}
+              {t.outcomeNote}{t.outcome === "SALES_HOLD" ? " The sales manager releases the truck as weighed or sends it back to reload; this weighing follows." : ""}
             </Notice>
           ) : null}
           {!t.voidedAt && t.gateNote && !t.gatePassId ? (
             <Notice i={0} tone="warn" icon={<DoorOpen />}>{t.gateNote} The gate records its entry late from its board.</Notice>
           ) : null}
-          {!t.voidedAt && t.tareNote ? <Notice i={0} tone="warn" icon={<Scale />}>{t.tareNote} Noted only: the ticket went ahead.</Notice> : null}
+          {!t.voidedAt && t.tareNote ? <Notice i={0} tone="warn" icon={<Scale />}>{t.tareNote} Noted only: the weighing went ahead.</Notice> : null}
 
           <Journey t={t} />
           <ScaleCard t={t} flash={flash} />
@@ -246,8 +249,8 @@ export function TicketSheet({ id, onClose, siblings, onNavigate }: {
 
       {t ? <>
         <ConfirmDialog open={step === "void"} onClose={() => setStep(null)} title={`Void ${t.ticketNo}`}
-          description={t.outcome === "RECEIVED" ? "The ticket stays, struck through, and its material comes out of the store again." : "The ticket stays on record, struck through."}
-          action="Void ticket" danger note="required" noteLabel="Reason" onConfirm={(reason) => voidIt.mutateAsync(reason)} />
+          description={t.outcome === "RECEIVED" ? "The weighing stays, struck through, and its material comes out of the store again." : "The weighing stays on record, struck through."}
+          action="Void weighing" danger note="required" noteLabel="Reason" onConfirm={(reason) => voidIt.mutateAsync(reason)} />
         <MatchDialog ticket={t} open={step === "match"} onClose={() => setStep(null)} />
         <WaybillDialog ticket={t} open={step === "waybill"} onClose={() => setStep(null)} />
         {t.hasPhoto ? (
@@ -418,7 +421,7 @@ function Weighings({ t }: { t: Ticket }) {
           {r.value ? <>
             <span className="font-semibold tabular text-ink">{kg(r.value)}</span>
             <span className="text-faint">{r.at ? time(r.at) : ""}{r.by ? ` · ${r.by}` : ""}{r.source === "MANUAL" ? " · by hand" : ""}</span>
-            {r.second && t.secondTicketNo ? <span className="ml-auto inline-flex items-center gap-1 text-faint">its ticket <span className="font-mono text-muted">{t.secondTicketNo}</span></span> : null}
+            {r.second && t.secondTicketNo ? <span className="ml-auto inline-flex items-center gap-1 text-faint">its number <span className="font-mono text-muted">{t.secondTicketNo}</span></span> : null}
           </> : <span className="text-faint">{t.voidedAt ? "Not weighed" : `Waiting: weighed ${r.w === "gross" ? "loaded" : "empty"} at the ${r.bridge.toLowerCase()}`}</span>}
         </li>
       ))}
@@ -516,7 +519,7 @@ function Details({ t }: { t: Ticket }) {
   ];
   const shown = rows.filter(([, v]) => v !== null && v !== undefined && v !== "");
   return (
-    <section style={{ "--i": 3 } as React.CSSProperties} className="tk-rise tk-card p-4 sm:p-5" aria-label="What the ticket was for">
+    <section style={{ "--i": 3 } as React.CSSProperties} className="tk-rise tk-card p-4 sm:p-5" aria-label="What the weighing was for">
       <h3 className="mb-3 flex items-center gap-2 text-[13px] font-semibold text-ink">{t.operation === "DISPATCH" ? <ArrowUpFromLine className="size-4 text-accent" /> : <ArrowDownToLine className="size-4 text-accent" />}
         {t.operation === "DISPATCH" ? "Cement out" : "Material in"}</h3>
       <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">

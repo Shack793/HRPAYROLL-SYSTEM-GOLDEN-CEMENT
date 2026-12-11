@@ -28,7 +28,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
 
 function ThemeToaster() {
   const { resolvedTheme } = useTheme();
-  return <Toaster position="bottom-right" closeButton theme={resolvedTheme}
+  return <Toaster position="bottom-right" closeButton theme={resolvedTheme} offset={{ bottom: 88 }} mobileOffset={{ bottom: 148 }}
     toastOptions={{ classNames: { toast: "!rounded-xl !border-border !bg-surface !text-fg !shadow-pop", description: "!text-muted" } }} />;
 }
 

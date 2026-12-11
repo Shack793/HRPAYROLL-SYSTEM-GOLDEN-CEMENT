@@ -54,7 +54,7 @@ if [[ ! -f "$SECRETS_FILE" ]]; then
     chmod 600 "$SECRETS_FILE"
 fi
 # Secrets added after a secrets file was first made: generated once, then kept.
-for secret in WEIGHBRIDGE_CLIENT_SECRET; do
+for secret in WEIGHBRIDGE_CLIENT_SECRET WEIGHBRIDGE_ENTRY_CLIENT_SECRET WEIGHBRIDGE_EXIT_CLIENT_SECRET; do
     grep -q "^$secret=" "$SECRETS_FILE" || printf '%s=%s\n' "$secret" "$(openssl rand -hex 32)" >>"$SECRETS_FILE"
 done
 
