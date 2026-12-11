@@ -11,7 +11,7 @@ export type PartyType = "DESK" | "CUSTOMER" | "USER";
 
 export type ChatParty = {
   side: "A" | "B"; type: PartyType; key: string; label: string;
-  assigneeId: string | null; assigneeName: string | null; online: number | null;
+  assigneeId: string | null; assigneeName: string | null; online: number | null; onlineNames?: string[];
 };
 
 export type ChatLast = { id: number; body: string | null; senderName: string; kind: "TEXT" | "SYSTEM"; side: string | null; attachment: boolean; at: string };
@@ -37,7 +37,7 @@ export type ChatUnread = { conversations: number; messages: number };
 
 export type ChatContacts = {
   staff: boolean; retailer: boolean; myDesks: string[];
-  desks: { code: string; label: string; online: number; needsSlip: boolean; mine: boolean }[];
+  desks: { code: string; label: string; online: number; onlineNames?: string[]; needsSlip: boolean; mine: boolean }[];
   people: { id: string; name: string; detail: string; online: boolean }[];
   distributors: { id: string; code: string; name: string; online: number }[];
 };
@@ -200,4 +200,9 @@ export function chime() {
       osc.stop(t + at + 0.4);
     });
   } catch { /* No sound on this browser. */ }
+}
+
+/** Presence names come from the signed-in people with a live connection to this party. */
+export function onlineLabel(names: readonly string[] | undefined): string {
+  return names?.length ? `${names.join(", ")} Online` : "Online";
 }

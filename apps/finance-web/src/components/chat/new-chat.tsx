@@ -4,7 +4,7 @@ import { Dialog, cn, Input, Skeleton } from "@pms/ui";
 import { Building2, Search, Store, UserRound } from "lucide-react";
 import * as React from "react";
 import { useApi } from "@/lib/api";
-import { CHAT, type ChatContacts, type ChatTarget } from "@/lib/chat";
+import { CHAT, onlineLabel, type ChatContacts, type ChatTarget } from "@/lib/chat";
 import { Avatar } from "./thread";
 
 const PLANT = new Set(["WEIGHBRIDGE", "GATE", "LOADING_BAY", "APPOINTMENTS"]);
@@ -22,7 +22,7 @@ function useDebounced<T>(value: T, ms = 250): T {
 export function NewChat({ open, onOpenChange, onPick }: { open: boolean; onOpenChange: (open: boolean) => void; onPick: (t: ChatTarget) => void }) {
   const [q, setQ] = React.useState("");
   const query = useDebounced(q.trim());
-  const contacts = useApi<ChatContacts>(open ? `${CHAT}/contacts` : null, { q: query }, { keepPrevious: true });
+  const contacts = useApi<ChatContacts>(open ? `${CHAT}/contacts` : null, { q: query }, { keepPrevious: true, refetchInterval: 15_000 });
   const [as, setAs] = React.useState<string | undefined>();
   const data = contacts.data;
   const asDesk = as ?? data?.myDesks[0];
@@ -70,7 +70,7 @@ export function NewChat({ open, onOpenChange, onPick }: { open: boolean; onOpenC
               <Section title="Desks">
                 {desks.map((d) => (
                   <Row key={d.code} label={d.label} type="DESK" icon={<Building2 />} online={d.online > 0}
-                    detail={d.needsSlip ? "Open it from one of your trucks" : d.online ? `${d.online} online` : "Nobody online"}
+                    detail={d.needsSlip ? "Open it from one of your trucks" : d.online ? onlineLabel(d.onlineNames) : "Nobody online"}
                     disabled={d.needsSlip} onClick={() => pick({ toType: "DESK", toKey: d.code })} />
                 ))}
               </Section>

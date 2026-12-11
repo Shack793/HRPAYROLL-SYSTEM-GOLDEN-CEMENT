@@ -10887,6 +10887,7 @@ export interface components {
             assigneeName?: string;
             /** Format: int32 */
             online?: number;
+            onlineNames?: string[];
         };
         ReadRequest: {
             /** Format: int64 */
@@ -12218,6 +12219,7 @@ export interface components {
             label?: string;
             /** Format: int32 */
             online?: number;
+            onlineNames?: string[];
             needsSlip?: boolean;
             mine?: boolean;
         };

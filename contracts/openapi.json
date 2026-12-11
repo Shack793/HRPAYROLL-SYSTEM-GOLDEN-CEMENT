@@ -27400,6 +27400,12 @@
           "online": {
             "type": "integer",
             "format": "int32"
+          },
+          "onlineNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -31022,6 +31028,12 @@
           "online": {
             "type": "integer",
             "format": "int32"
+          },
+          "onlineNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "needsSlip": {
             "type": "boolean"

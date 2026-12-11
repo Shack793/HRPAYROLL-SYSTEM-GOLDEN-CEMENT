@@ -45,7 +45,7 @@ class ChatService {
 
     /* ------------------------------------------------------------ what the API returns */
 
-    record PartyView(String side, String type, String key, String label, String assigneeId, String assigneeName, Integer online) {
+    record PartyView(String side, String type, String key, String label, String assigneeId, String assigneeName, Integer online, List<String> onlineNames) {
     }
 
     record LastMessage(long id, String body, String senderName, String kind, String side, boolean attachment, OffsetDateTime at) {
@@ -75,7 +75,7 @@ class ChatService {
     record Unread(int conversations, int messages) {
     }
 
-    record DeskContact(String code, String label, int online, boolean needsSlip, boolean mine) {
+    record DeskContact(String code, String label, int online, List<String> onlineNames, boolean needsSlip, boolean mine) {
     }
 
     record PersonContact(String id, String name, String detail, boolean online) {
@@ -569,14 +569,14 @@ class ChatService {
         }
         if (me.portal()) {
             List<DeskContact> desks = Stream.of(Desk.values()).filter(Desk::openToDistributors)
-                    .map(d -> new DeskContact(d.name(), d.label, live.online(ChatPeople.deskTag(d)), d.plant, false)).toList();
+                    .map(d -> new DeskContact(d.name(), d.label, live.online(ChatPeople.deskTag(d)), live.onlineNames(ChatPeople.deskTag(d)), d.plant, false)).toList();
             List<PersonContact> retailers = directory.retailers(me.customerId()).stream()
                     .filter(p -> text.isEmpty() || p.name().toLowerCase(Locale.ROOT).contains(text))
                     .map(p -> new PersonContact(p.userId(), p.name(), "Retailer", online.contains(p.userId()))).toList();
             return new Contacts(false, false, List.of(), desks, retailers, List.of());
         }
         List<DeskContact> desks = Stream.of(Desk.values())
-                .map(d -> new DeskContact(d.name(), d.label, live.online(ChatPeople.deskTag(d)), false, me.desks().contains(d))).toList();
+                .map(d -> new DeskContact(d.name(), d.label, live.online(ChatPeople.deskTag(d)), live.onlineNames(ChatPeople.deskTag(d)), false, me.desks().contains(d))).toList();
         List<PersonContact> colleagues = staff.all().stream().filter(p -> !p.id().equals(me.id()))
                 .filter(p -> text.isEmpty() || p.name().toLowerCase(Locale.ROOT).contains(text)
                         || p.detail().toLowerCase(Locale.ROOT).contains(text))
@@ -793,9 +793,9 @@ class ChatService {
         return new ConversationView((UUID) rs.getObject("id"), rs.getString("kind"), rs.getString("status"), rs.getString("topic_type"),
                 (UUID) rs.getObject("topic_id"), rs.getString("topic_ref"), rs.getString("topic_detail"), mySide,
                 new PartyView(mySide, rs.getString("me_type"), rs.getString("me_key"), rs.getString("me_label"),
-                        rs.getString("me_assignee_id"), rs.getString("me_assignee_name"), null),
+                        rs.getString("me_assignee_id"), rs.getString("me_assignee_name"), null, List.of()),
                 new PartyView(rs.getString("other_side"), rs.getString("other_type"), rs.getString("other_key"), rs.getString("other_label"),
-                        rs.getString("other_assignee_id"), rs.getString("other_assignee_name"), null),
+                        rs.getString("other_assignee_id"), rs.getString("other_assignee_name"), null, List.of()),
                 last, rs.getInt("unread"), rs.getObject("waiting_since", OffsetDateTime.class), (Long) rs.getObject("other_read_id"),
                 !rs.getBoolean("own"), rs.getObject("created_at", OffsetDateTime.class), rs.getString("resolved_name"),
                 rs.getObject("resolved_at", OffsetDateTime.class));
@@ -820,12 +820,21 @@ class ChatService {
     private ConversationView withOnline(ConversationView v) {
         PartyView o = v.other();
         return new ConversationView(v.id(), v.kind(), v.status(), v.topicType(), v.topicId(), v.topicRef(), v.topicDetail(), v.mySide(),
-                v.me(), new PartyView(o.side(), o.type(), o.key(), o.label(), o.assigneeId(), o.assigneeName(), online(o.type(), o.key())),
+                v.me(), new PartyView(o.side(), o.type(), o.key(), o.label(), o.assigneeId(), o.assigneeName(), online(o.type(), o.key()), onlineNames(o.type(), o.key())),
                 v.last(), v.unread(), v.waitingSince(), v.otherReadId(), v.watching(), v.createdAt(), v.resolvedName(), v.resolvedAt());
     }
 
     private PartyView view(Party p) {
-        return new PartyView(p.side(), p.type(), p.key(), p.label(), p.assigneeId(), p.assigneeName(), online(p.type(), p.key()));
+        return new PartyView(p.side(), p.type(), p.key(), p.label(), p.assigneeId(), p.assigneeName(), online(p.type(), p.key()), onlineNames(p.type(), p.key()));
+    }
+
+    private List<String> onlineNames(String type, String key) {
+        return switch (type) {
+            case "DESK" -> Desk.of(key).map(d -> live.onlineNames(ChatPeople.deskTag(d))).orElse(List.of());
+            case "CUSTOMER" -> live.onlineNames(ChatPeople.customerTag(key));
+            case "USER" -> live.onlineNames(LiveHub.userTag(key));
+            default -> List.of();
+        };
     }
 
     private int online(String type, String key) {

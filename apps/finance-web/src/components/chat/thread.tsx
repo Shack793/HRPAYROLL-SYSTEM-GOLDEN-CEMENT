@@ -8,7 +8,7 @@ import * as React from "react";
 import { api, ApiError, useApi } from "@/lib/api";
 import {
   attachmentUrl, CHAT, type ChatAttachment, type ChatMessage, type ChatTarget, type Conversation, conversationKey, CONVERSATIONS,
-  initials, messagesKey, QUICK_REPLIES, setLooking, useTyping,
+  initials, messagesKey, onlineLabel, QUICK_REPLIES, setLooking, useTyping,
 } from "@/lib/chat";
 import { useMe } from "@/lib/me";
 import { shrinkImage } from "@/lib/shrink-image";
@@ -41,7 +41,7 @@ function topicHref(c: Conversation, portal: boolean): string | null {
 
 export function Presence({ party }: { party: Conversation["other"] }) {
   const n = party.online ?? 0;
-  const label = party.type === "DESK" ? (n > 0 ? `${n} online` : "Nobody online") : n > 0 ? "Online" : "Offline";
+  const label = n > 0 ? onlineLabel(party.onlineNames) : party.type === "DESK" ? "Nobody online" : "Offline";
   return (
     <span className="inline-flex items-center gap-1.5 text-[12px] text-muted">
       <span className={cn("size-2 rounded-full", n > 0 ? "bg-good" : "bg-border-strong")} aria-hidden />
@@ -72,7 +72,7 @@ export function ChatThread({ conversation, target, onStarted, onBack, actions, p
   const me = useMe();
   const qc = useQueryClient();
   const id = conversation.id;
-  const fresh = useApi<Conversation>(id ? `${CONVERSATIONS}/${id}` : null);
+  const fresh = useApi<Conversation>(id ? `${CONVERSATIONS}/${id}` : null, undefined, { refetchInterval: 15_000 });
   const c = fresh.data ?? conversation;
   const messages = useApi<ChatMessage[]>(id ? `${CONVERSATIONS}/${id}/messages` : null);
   const [older, setOlder] = React.useState<ChatMessage[]>([]);

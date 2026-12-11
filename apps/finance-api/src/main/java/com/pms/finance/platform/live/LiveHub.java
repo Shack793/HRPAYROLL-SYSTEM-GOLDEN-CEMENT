@@ -4,7 +4,9 @@ import com.pms.finance.platform.security.CurrentUser;
 import com.pms.finance.platform.security.Permission;
 import java.io.IOException;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
@@ -34,7 +36,7 @@ public class LiveHub {
     private static final long LIFETIME_MS = 15 * 60_000L;
     private static final Logger log = LoggerFactory.getLogger(LiveHub.class);
 
-    private record Listener(String userId, Set<String> tags) {
+    private record Listener(String userId, String firstName, Set<String> tags) {
     }
 
     private final ConcurrentHashMap<SseEmitter, Listener> emitters = new ConcurrentHashMap<>();
@@ -58,7 +60,7 @@ public class LiveHub {
                 log.warn("Live tags for {} left out: {}", user.username(), e.getMessage());
             }
         });
-        emitters.put(emitter, new Listener(user.id(), Set.copyOf(tags)));
+        emitters.put(emitter, new Listener(user.id(), user.label().strip().split("\\s+", 2)[0], Set.copyOf(tags)));
         emitter.onCompletion(() -> emitters.remove(emitter));
         emitter.onTimeout(() -> emitters.remove(emitter));
         emitter.onError(e -> emitters.remove(emitter));
@@ -90,6 +92,15 @@ public class LiveHub {
     /** How many different people have a screen open with this tag. */
     public int online(String tag) {
         return (int) emitters.values().stream().filter(l -> l.tags().contains(tag)).map(Listener::userId).distinct().count();
+    }
+
+    /** First names of the people with this tag, once per person even when several tabs are open. */
+    public List<String> onlineNames(String tag) {
+        return emitters.values().stream().filter(l -> l.tags().contains(tag))
+                .collect(Collectors.toMap(Listener::userId, Listener::firstName, (a, b) -> a))
+                .entrySet().stream().sorted(Comparator.comparing(java.util.Map.Entry<String, String>::getValue)
+                        .thenComparing(java.util.Map.Entry::getKey))
+                .map(java.util.Map.Entry::getValue).toList();
     }
 
     /** The people with a screen open now. */

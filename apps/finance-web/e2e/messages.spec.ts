@@ -119,6 +119,8 @@ test("the chat in the bottom right corner: written from the portal home, answere
   if (await take.isVisible()) await take.click();
   await write(sales, `Answered from the corner ${token}`);
   await expect(portal.getByRole("log")).toContainText(`Answered from the corner ${token}`, { timeout: 15_000 });
+  await expect(portal.getByRole("dialog", { name: "Chat" }).getByText(/Efua.*Online/)).toBeVisible();
+  await expect(salesChat.getByText(/Dede.*Online/)).toBeVisible();
 
   // Back to the list, then closed; Messages itself has no corner button.
   await salesChat.getByRole("button", { name: "Back to conversations" }).click();
