@@ -45,7 +45,6 @@ test("a distributor and the Sales desk talk live: taken, answered, seen", async 
   // first time, someone at the desk takes it.)
   const row = sales.getByRole("button", { name: new RegExp(`Is my order approved\\? ${token}`) });
   await expect(row).toBeVisible({ timeout: 15_000 });
-  await expect(sales.getByRole("link", { name: /^Messages/ })).toContainText(/\d/);
   await row.click();
   // The conversation is open before asking whether it still needs taking.
   await expect(sales.getByRole("log")).toContainText(`Is my order approved? ${token}`);
@@ -93,6 +92,8 @@ test("the chat in the bottom right corner: written from the portal home, answere
   const token = Math.random().toString(36).slice(2, 8);
   const portal = await signIn(browser, "portal", "/portal", false);
   const sales = await signIn(browser, "salesofficer", "/sales", false);
+  await expect(portal.locator("#desktop-sidebar nav").getByRole("link", { name: /^Messages/ })).toHaveCount(0);
+  await expect(sales.locator("#desktop-sidebar nav").getByRole("link", { name: /^Messages/ })).toHaveCount(0);
 
   // The button sits in the bottom right corner of an ordinary page.
   const launcher = portal.getByRole("button", { name: /^Messages/ });

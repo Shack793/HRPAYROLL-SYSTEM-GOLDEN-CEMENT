@@ -1,6 +1,6 @@
 import {
   BellRing, BookCheck, BookOpen, Boxes, Building, CalendarCheck, ChartColumn, ClipboardCheck, Coins, DoorOpen, Factory, FileText, Fuel, Gauge, HandCoins, Inbox,
-  Landmark, LayoutDashboard, ListChecks, MapPinned, MessageSquareWarning, MessagesSquare, Navigation, PackageCheck, PackageSearch, PencilLine, PiggyBank, Receipt, Route,
+  Landmark, LayoutDashboard, ListChecks, MapPinned, MessageSquareWarning, Navigation, PackageCheck, PackageSearch, PencilLine, PiggyBank, Receipt, Route,
   Scale, ScrollText, Settings, ShieldCheck, Ship, Store, Sun, Tags, Target, Truck, Undo2, UserCog, UserPlus, Users, Wallet, Warehouse,
 } from "lucide-react";
 import type * as React from "react";
@@ -8,7 +8,7 @@ import type * as React from "react";
 export type NavItem = {
   href: string; label: string; icon: React.ReactNode;
   badge?: "approvals" | "unbilled" | "bank" | "orders" | "held" | "claims" | "applications" | "notices" | "needs" | "retailerOrders" | "stockLow"
-    | "fleet" | "supply" | "messages";
+    | "fleet" | "supply";
   /** Shown in the menu only to people with one of these permissions (the page itself may admit more). */
   menuFor?: string[];
   /** Hidden from the menu for people with one of these permissions. */
@@ -20,7 +20,6 @@ export const NAV: NavGroup[] = [
   {
     label: "Overview",
     items: [
-      { href: "/messages", label: "Messages", icon: <MessagesSquare />, badge: "messages" },
       { href: "/finance", label: "Command centre", icon: <LayoutDashboard /> },
       { href: "/executive", label: "Executive cockpit", icon: <Gauge /> },
       { href: "/finance/approvals", label: "Approvals", icon: <Inbox />, badge: "approvals" },

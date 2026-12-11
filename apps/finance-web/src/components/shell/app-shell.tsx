@@ -2,7 +2,7 @@
 
 import type { Me } from "@pms/api-client";
 import { cn, CommandPalette, type CommandItem, Kbd, LiveDot, Menu, Tooltip, compactMoney } from "@pms/ui";
-import { MessagesSquare, Store, X, ClipboardList, FileText, LayoutDashboard, LogOut, Moon, PackagePlus, PanelLeft, Plus, Receipt, Search, Sun, Truck, UserRound, Users, UsersRound, Wallet } from "lucide-react";
+import { Store, X, ClipboardList, FileText, LayoutDashboard, LogOut, Moon, PackagePlus, PanelLeft, Plus, Receipt, Search, Sun, Truck, UserRound, Users, UsersRound, Wallet } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
@@ -20,7 +20,6 @@ import { PortalTools, PortalMobileNav } from "@/components/portal/tools";
 import { SecondFactorPrompt } from "@/components/second-factor-prompt";
 import { ChatNotifier } from "@/components/chat/notifier";
 import { ChatWidget } from "@/components/chat/widget";
-import { type ChatUnread, UNREAD } from "@/lib/chat";
 
 export function AppShell({ me, children, portal = false, hrUrl }: { me: Me; children: React.ReactNode; portal?: boolean; hrUrl?: string }) {
   return (
@@ -79,9 +78,7 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
   const fleet = useApi<{ total: number }>(!portal && perms.has("FLEET_APPROVE") ? "/api/v1/operations/fleet/approvals/counts" : null, undefined, { refetchInterval: 60_000 });
   const supply = useApi<{ awaitingSignOff: number; unmatched: number }>(!portal && (perms.has("SUPPLY_MANAGE") || perms.has("OPERATIONS_APPROVE"))
     ? "/api/v1/supply/summary" : null, undefined, { refetchInterval: 120_000 });
-  const chat = useApi<ChatUnread>(UNREAD, undefined, { refetchInterval: 120_000 });
   const badges: Record<string, number | undefined> = {
-    messages: chat.data?.messages,
     approvals: counts.data?.awaitingMe,
     unbilled: unbilled.data?.unbilled,
     bank: cc.data?.attention?.bank_lines,
@@ -108,7 +105,6 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
   const portalNav: NavGroup[] = retailer ? [
     { label: "Ordering", items: [
       { href: "/portal/retailer", label: "Home", icon: <LayoutDashboard />, badge: "needs" },
-      { href: "/portal/messages", label: "Messages", icon: <MessagesSquare />, badge: "messages" },
       { href: "/portal/order", label: "Order cement", icon: <PackagePlus /> },
       { href: "/portal/retailer-orders", label: "My orders", icon: <ClipboardList /> },
       { href: "/portal/retailer-billing", label: "My account", icon: <Receipt /> },
@@ -116,7 +112,6 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
   ] : [
     { label: "Ordering", items: [
       { href: "/portal", label: "Home", icon: <LayoutDashboard />, badge: "needs" },
-      { href: "/portal/messages", label: "Messages", icon: <MessagesSquare />, badge: "messages" },
       { href: "/portal/order", label: "Place an order", icon: <PackagePlus /> },
       { href: "/portal/orders", label: "Orders", icon: <ClipboardList /> },
       { href: "/portal/tracking", label: "Truck board", icon: <Truck /> },
