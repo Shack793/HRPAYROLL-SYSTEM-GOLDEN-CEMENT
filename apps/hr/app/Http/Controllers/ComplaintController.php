@@ -170,6 +170,108 @@ class ComplaintController extends Controller
         }
     }
 
+    public function myTickets(Request $request)
+    {
+        if (!Auth::user()->can('manage-own-tickets')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $query = Complaint::with(['assignedUser'])
+            ->whereIn('created_by', getCompanyAndUsersId())
+            ->where(function ($q) {
+                $q->where('employee_id', Auth::id())
+                    ->orWhere('created_by', Auth::id());
+            });
+
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('subject', 'like', "%{$search}%")
+                    ->orWhere('description', 'like', "%{$search}%")
+                    ->orWhere('complaint_type', 'like', "%{$search}%");
+            });
+        }
+
+        if ($request->filled('status') && $request->status !== 'all') {
+            $query->where('status', $request->status);
+        }
+
+        $counts = (clone $query)->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
+
+        $statusCounts = [
+            'all' => (clone $query)->count(),
+            'submitted' => (int) ($counts['submitted'] ?? 0),
+            'under_investigation' => (int) ($counts['under investigation'] ?? 0),
+            'resolved' => (int) ($counts['resolved'] ?? 0),
+            'dismissed' => (int) ($counts['dismissed'] ?? 0),
+        ];
+
+        if ($request->filled('sort_field') && in_array($request->sort_field, ['id', 'complaint_type', 'subject', 'complaint_date', 'status', 'created_at'])) {
+            $sortDirection = in_array($request->sort_direction, ['asc', 'desc']) ? $request->sort_direction : 'asc';
+            $query->orderBy($request->sort_field, $sortDirection);
+        } else {
+            $query->orderByDesc('created_at');
+        }
+
+        $tickets = $query->paginate($request->per_page ?? 10);
+
+        return Inertia::render('hr/my-tickets', [
+            'tickets' => $tickets,
+            'statusCounts' => $statusCounts,
+            'filters' => $request->all(['search', 'status', 'sort_field', 'sort_direction', 'per_page']),
+        ]);
+    }
+
+    public function storeMyTicket(Request $request)
+    {
+        if (!Auth::user()->can('create-tickets')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $validator = Validator::make($request->all(), [
+            'complaint_type' => 'required|string|max:255',
+            'subject' => 'required|string|max:255',
+            'complaint_date' => 'required|date',
+            'description' => 'nullable|string',
+            'documents' => 'nullable|string',
+            'is_anonymous' => 'nullable|boolean',
+        ]);
+
+        if ($validator->fails()) {
+            return redirect()->back()->withErrors($validator)->withInput();
+        }
+
+        $hrUser = User::whereIn('created_by', getCompanyAndUsersId())
+            ->where('type', 'hr')
+            ->where('status', 'active')
+            ->orderBy('id')
+            ->first();
+
+        if (!$hrUser) {
+            $hrUser = User::whereIn('created_by', getCompanyAndUsersId())
+                ->where('type', 'company')
+                ->where('status', 'active')
+                ->orderBy('id')
+                ->first();
+        }
+
+        Complaint::create([
+            'employee_id' => Auth::id(),
+            'against_employee_id' => null,
+            'complaint_type' => $request->complaint_type,
+            'subject' => $request->subject,
+            'complaint_date' => $request->complaint_date,
+            'description' => $request->description,
+            'status' => 'submitted',
+            'documents' => $request->documents,
+            'is_anonymous' => $request->boolean('is_anonymous'),
+            'assigned_to' => $hrUser?->id,
+            'created_by' => creatorId(),
+        ]);
+
+        return redirect()->back()->with('success', __('Ticket submitted successfully'));
+    }
+
     private function getFilteredEmployees()
     {
         // Get employees for filter dropdown (compatible with getFilteredEmployees logic)

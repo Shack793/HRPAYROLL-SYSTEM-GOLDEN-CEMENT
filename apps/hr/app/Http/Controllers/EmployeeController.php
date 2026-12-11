@@ -452,6 +452,175 @@ class EmployeeController extends Controller
         }
     }
 
+    /**
+     * Show the authenticated employee's own profile.
+     */
+    public function myProfile(Request $request)
+    {
+        $user = User::with([
+            'employee.branch',
+            'employee.department',
+            'employee.designation',
+            'employee.shift',
+            'employee.attendancePolicy',
+            'employee.documents.documentType',
+        ])->find($request->user()->id);
+
+        if (!$user || !$user->employee) {
+            return redirect()->route('dashboard')->with('error', __('No employee profile is linked to your account.'));
+        }
+
+        $user->avatar = check_file($user->avatar) ? get_file($user->avatar) : get_file('avatars/avatar.png');
+
+        if ($user->employee->documents) {
+            $user->employee->documents->transform(function ($document) {
+                $document->document_url = check_file($document->file_path)
+                    ? get_file($document->file_path)
+                    : get_file('default/image-not-found.jpg');
+                return $document;
+            });
+        }
+
+        $documentTypes = DocumentType::whereIn('created_by', getCompanyAndUsersId())
+            ->get(['id', 'name', 'is_required']);
+
+        return Inertia::render('hr/my-profile', [
+            'employee' => $user,
+            'documentTypes' => $documentTypes,
+        ]);
+    }
+
+    /**
+     * Update the authenticated employee's editable personal/contact details.
+     */
+    public function updateMyProfile(Request $request)
+    {
+        $employee = $request->user()->employee;
+
+        if (!$employee) {
+            return redirect()->back()->with('error', __('No employee profile is linked to your account.'));
+        }
+
+        $validated = $request->validate([
+            'phone' => 'nullable|string|max:30',
+            'date_of_birth' => 'nullable|date',
+            'gender' => 'nullable|string|max:30',
+            'address_line_1' => 'nullable|string|max:255',
+            'address_line_2' => 'nullable|string|max:255',
+            'city' => 'nullable|string|max:100',
+            'state' => 'nullable|string|max:100',
+            'country' => 'nullable|string|max:100',
+            'postal_code' => 'nullable|string|max:20',
+            'emergency_contact_name' => 'nullable|string|max:255',
+            'emergency_contact_relationship' => 'nullable|string|max:100',
+            'emergency_contact_number' => 'nullable|string|max:30',
+        ]);
+
+        $employee->update($validated);
+
+        return redirect()->back()->with('success', __('Profile updated successfully'));
+    }
+
+    /**
+     * Upload a document for the authenticated employee.
+     */
+    public function uploadMyDocument(Request $request)
+    {
+        $user = $request->user();
+
+        if (!$user->employee) {
+            return redirect()->back()->with('error', __('No employee profile is linked to your account.'));
+        }
+
+        $validator = Validator::make($request->all(), [
+            'document_type_id' => 'required|exists:document_types,id',
+            'file' => 'required|file|mimes:jpeg,png,jpg,pdf,doc,docx|max:5120',
+            'expiry_date' => 'nullable|date',
+        ]);
+
+        if ($validator->fails()) {
+            return redirect()->back()->withErrors($validator)->withInput();
+        }
+
+        $documentTypeAllowed = DocumentType::where('id', $request->document_type_id)
+            ->whereIn('created_by', getCompanyAndUsersId())
+            ->exists();
+
+        if (!$documentTypeAllowed) {
+            return redirect()->back()
+                ->withErrors(['document_type_id' => __('Invalid document type')])
+                ->withInput();
+        }
+
+        $file = $request->file('file');
+        $fileNameToStore = 'document_' . time() . '_' . $user->id . '.' . $file->getClientOriginalExtension();
+
+        $upload = upload_file($request, 'file', $fileNameToStore, 'employee_document', ['mimes:jpeg,png,jpg,pdf,doc,docx', 'max:5120']);
+
+        if (!$upload['status']) {
+            return redirect()->back()->withErrors(['file' => $upload['msg']])->withInput();
+        }
+
+        EmployeeDocument::create([
+            'employee_id' => $user->id,
+            'document_type_id' => $request->document_type_id,
+            'file_path' => $upload['url'],
+            'expiry_date' => $request->expiry_date,
+            'verification_status' => 'pending',
+            'created_by' => creatorId(),
+        ]);
+
+        return redirect()->back()->with('success', __('Document uploaded successfully'));
+    }
+
+    /**
+     * Delete one of the authenticated employee's own documents.
+     */
+    public function deleteMyDocument(Request $request, $documentId)
+    {
+        $document = EmployeeDocument::where('id', $documentId)
+            ->where('employee_id', $request->user()->id)
+            ->first();
+
+        if (!$document) {
+            return redirect()->back()->with('error', __('Document not found'));
+        }
+
+        try {
+            if ($document->file_path && check_file($document->file_path)) {
+                delete_file($document->file_path);
+            }
+
+            $document->delete();
+
+            return redirect()->back()->with('success', __('Document deleted successfully'));
+        } catch (\Exception $e) {
+            return redirect()->back()->with('error', __('Failed to delete document'));
+        }
+    }
+
+    /**
+     * Download one of the authenticated employee's own documents.
+     */
+    public function downloadMyDocument(Request $request, $documentId)
+    {
+        $document = EmployeeDocument::where('id', $documentId)
+            ->where('employee_id', $request->user()->id)
+            ->first();
+
+        if (!$document || !$document->file_path) {
+            return redirect()->back()->with('error', __('Document not found'));
+        }
+
+        $filePath = getStorageFilePath($document->file_path);
+
+        if (!file_exists($filePath)) {
+            return redirect()->back()->with('error', __('Document file not found'));
+        }
+
+        return response()->download($filePath);
+    }
+
 
     public function edit(Employee $employee)
     {

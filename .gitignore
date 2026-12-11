@@ -45,3 +45,6 @@ infra/3in1/realm-pms.json
 
 # Throwaway browser scripts
 apps/finance-web/.*.mjs
+
+# Local deployment guide containing live server credentials
+server.md

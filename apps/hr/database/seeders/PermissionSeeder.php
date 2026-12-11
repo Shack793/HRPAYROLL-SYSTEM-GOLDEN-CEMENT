@@ -300,6 +300,20 @@ class PermissionSeeder extends Seeder
             ['name' => 'assign-complaints', 'module' => 'complaints', 'label' => 'Assign Complaints', 'description' => 'Can assign complaints to HR personnel'],
             ['name' => 'resolve-complaints', 'module' => 'complaints', 'label' => 'Resolve Complaints', 'description' => 'Can resolve complaints'],
 
+            // Employee ticket self-service
+            ['name' => 'manage-own-tickets', 'module' => 'tickets', 'label' => 'Manage Own Tickets', 'description' => 'Can view own submitted tickets'],
+            ['name' => 'create-tickets', 'module' => 'tickets', 'label' => 'Create Tickets', 'description' => 'Can log complaints as tickets'],
+
+            // Visitor log management
+            ['name' => 'manage-visitors', 'module' => 'visitors', 'label' => 'Manage Visitors', 'description' => 'Can manage visitor logs'],
+            ['name' => 'manage-any-visitors', 'module' => 'visitors', 'label' => 'Manage All Visitors', 'description' => 'Can manage all visitor logs in the company'],
+            ['name' => 'manage-own-visitors', 'module' => 'visitors', 'label' => 'Manage Own Visitors', 'description' => 'Can manage visitor logs they created or are hosting'],
+            ['name' => 'view-visitors', 'module' => 'visitors', 'label' => 'View Visitors', 'description' => 'Can view visitor logs'],
+            ['name' => 'create-visitors', 'module' => 'visitors', 'label' => 'Create Visitors', 'description' => 'Can log visitors'],
+            ['name' => 'edit-visitors', 'module' => 'visitors', 'label' => 'Edit Visitors', 'description' => 'Can edit visitor logs'],
+            ['name' => 'delete-visitors', 'module' => 'visitors', 'label' => 'Delete Visitors', 'description' => 'Can delete visitor logs'],
+            ['name' => 'checkout-visitors', 'module' => 'visitors', 'label' => 'Check Out Visitors', 'description' => 'Can check out visitors and record visit duration'],
+
             // Employee Transfer management
             ['name' => 'manage-employee-transfers', 'module' => 'transfers', 'label' => 'Manage Transfers', 'description' => 'Can manage employee transfers'],
             ['name' => 'manage-any-employee-transfers', 'module' => 'transfers', 'label' => 'Manage All Transfers', 'description' => 'Manage Any Transfers'],

@@ -55,6 +55,7 @@ class DatabaseSeeder extends Seeder
                 WarningSeeder::class,
                 TripSeeder::class,
                 ComplaintSeeder::class,
+                VisitorModuleSeeder::class,
                 EmployeeTransferSeeder::class,
                 HolidaySeeder::class,
                 AnnouncementSeeder::class,

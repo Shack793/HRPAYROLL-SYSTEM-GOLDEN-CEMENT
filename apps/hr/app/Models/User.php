@@ -466,6 +466,11 @@ class User extends BaseAuthenticatable implements MustVerifyEmail
                 'description' => 'HR Role',
                 'permissions' => $this->getHRPermissions(),
             ],
+            'receptionist' => [
+                'label' => 'Receptionist',
+                'description' => 'Receptionist Role',
+                'permissions' => $this->getReceptionistPermissions(),
+            ],
         ];
 
         foreach ($roles as $name => $data) {
@@ -558,6 +563,10 @@ class User extends BaseAuthenticatable implements MustVerifyEmail
             'create-complaints',
             'edit-complaints',
             'delete-complaints',
+
+            // Employee ticket self-service
+            'manage-own-tickets',
+            'create-tickets',
 
             // Employee Transfer permissions
             'manage-employee-transfers',
@@ -1518,6 +1527,29 @@ class User extends BaseAuthenticatable implements MustVerifyEmail
             'delete-payroll-entries',
         ];
 
-        return array_values(array_unique(array_merge($this->getManagerPermissions(), $payroll)));
+        $visitor = [
+            'manage-visitors', 'manage-any-visitors', 'view-visitors',
+            'create-visitors', 'edit-visitors', 'delete-visitors', 'checkout-visitors',
+        ];
+
+        return array_values(array_unique(array_merge($this->getManagerPermissions(), $payroll, $visitor)));
+    }
+
+    private function getReceptionistPermissions(): array
+    {
+        return [
+            'manage-dashboard',
+            'manage-calendar',
+            'view-calendar',
+            'manage-own-employees',
+            'view-employees',
+            'manage-visitors',
+            'manage-own-visitors',
+            'view-visitors',
+            'create-visitors',
+            'edit-visitors',
+            'delete-visitors',
+            'checkout-visitors',
+        ];
     }
 }
