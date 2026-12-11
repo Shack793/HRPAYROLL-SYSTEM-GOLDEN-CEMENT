@@ -58,7 +58,7 @@
 .auth-cta:focus-visible { outline: 3px solid rgba(214, 166, 70, .5); outline-offset: 2px; }
 .auth-slogan { margin: 10px 0 0; font-size: 14px; font-style: italic; font-weight: 500; line-height: 1.3; color: #2b2318; }
 /*
- * "The eye of the eagle", as on the sign-in page: the eagle flies across the line, beating its wings, and the words appear in its wake, behind a
+ * "The eye of the eagle", as on the sign-in page: the eagle glides across the line and the words appear in its wake, behind a
  * soft edge; then it is gone. Only transform and opacity move, so it stays smooth on phones. The words sit in a window that
  * slides right while they slide left by the same amount, so they stay put and are uncovered from the left. Still for reduced motion.
  */
@@ -70,25 +70,9 @@
 }
 .slogan-text { display: block; padding: .15em 1.2em .2em .1em; white-space: nowrap; animation: slogan-text var(--slogan-time) var(--slogan-ease) .3s both; will-change: transform; }
 .slogan-track { position: absolute; inset: 0 -1.2em 0 -.1em; pointer-events: none; animation: slogan-track var(--slogan-time) var(--slogan-ease) .3s both; will-change: transform; }
-/*
- * The eagle flies: the picture is cut along the eagle's own outline into the far wing (under), the body and the near wing
- * (over). Each wing folds down through its shoulder and back, four beats as it crosses, the body lifting on each downstroke;
- * then it glides out with its wings spread. The hidden pieces overlap a little so no seam shows.
- */
 .slogan-eagle {
-  position: absolute; left: 0; top: 50%; width: 1.9em; aspect-ratio: 320 / 319; opacity: 0;
+  position: absolute; left: 0; top: 50%; width: 1.9em; height: auto; opacity: 0;
   animation: slogan-glide var(--slogan-time) ease-in-out .3s both; will-change: transform, opacity;
-}
-.slogan-bird { position: absolute; inset: 0; animation: slogan-lift .42s ease-in-out .3s 4; }
-.slogan-bird img { position: absolute; inset: 0; width: 100%; height: 100%; }
-.slogan-far {
-  clip-path: polygon(0.0% 35.1%, 2.5% 18.8%, 7.8% 7.8%, 18.8% 1.9%, 29.7% 1.9%, 37.5% 5.6%, 46.9% 12.5%, 47.5% 21.9%, 45.0% 33.9%, 38.8% 47.6%, 35.0% 52.0%, 26.6% 51.4%, 14.1% 50.8%, 3.1% 50.2%, 0.0% 47.0%);
-  transform-origin: 35% 47.0%; animation: slogan-flap-far .42s .3s 4, slogan-soar-far .5s ease-out 1.98s forwards;
-}
-.slogan-body { clip-path: polygon(0.0% 47.6%, 12.5% 48.3%, 25.0% 48.3%, 31.2% 47.6%, 35.9% 47.0%, 42.2% 50.2%, 50.0% 53.9%, 62.5% 57.1%, 75.0% 55.8%, 87.5% 53.3%, 100.0% 53.3%, 100.0% 100.0%, 0.0% 100.0%); }
-.slogan-near {
-  clip-path: polygon(44.4% 20.1%, 46.9% 15.0%, 55.6% 6.9%, 67.2% 2.5%, 93.8% 0.0%, 100.0% 6.3%, 97.5% 21.9%, 90.6% 32.9%, 82.8% 43.9%, 75.0% 52.7%, 67.2% 58.0%, 56.2% 61.1%, 46.9% 62.1%, 37.5% 59.6%, 32.5% 53.9%, 35.0% 47.0%, 41.9% 32.6%);
-  transform-origin: 39% 53.9%; animation: slogan-flap .42s .3s 4, slogan-soar .5s ease-out 1.98s forwards;
 }
 @keyframes slogan-window { from { transform: translateX(-100%); } to { transform: none; } }
 @keyframes slogan-text { from { transform: translateX(100%); } to { transform: none; } }
@@ -100,17 +84,6 @@
   78% { opacity: 1; }
   100% { opacity: 0; transform: translate(-75%, -52%) scaleX(-1) rotate(-1deg); }
 }
-@keyframes slogan-flap {
-  0%, 100% { transform: none; animation-timing-function: cubic-bezier(.5, 0, .9, .6); }
-  42% { transform: scaleY(-.9) rotate(8deg); animation-timing-function: cubic-bezier(.2, .4, .5, 1); }
-}
-@keyframes slogan-flap-far {
-  0%, 100% { transform: none; animation-timing-function: cubic-bezier(.5, 0, .9, .6); }
-  42% { transform: scaleY(-.7); animation-timing-function: cubic-bezier(.2, .4, .5, 1); }
-}
-@keyframes slogan-lift { 0%, 100% { transform: translateY(3%); } 45% { transform: translateY(-5%); } }
-@keyframes slogan-soar { to { transform: scaleY(.3) rotate(4deg); } }
-@keyframes slogan-soar-far { to { transform: scaleY(.25); } }
 @media (prefers-reduced-motion: reduce) {
   .slogan-window, .slogan-text, .slogan-track { animation: none; }
   .slogan-eagle { display: none; }
