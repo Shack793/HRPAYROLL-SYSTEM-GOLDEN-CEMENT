@@ -9,7 +9,7 @@ import Link from "next/link";
 import { parseAsInteger, parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
 import { WeightBar } from "@/components/fleet/bulk-booking";
-import { WarehouseLoading } from "@/components/operations/warehouse-loading";
+import { TruckSearch, useTruckSearch, WarehouseLoading } from "@/components/operations/warehouse-loading";
 import { ConfirmDialog, DecideDialog, OpsBadge, Tile } from "@/components/operations/bits";
 import { OutcomeBadge, TicketSheet } from "@/components/operations/ticket-sheet";
 import { today } from "@/components/toolbar";
@@ -18,6 +18,7 @@ import { DateRange, MiniTable, Toolbar } from "@/components/toolbar";
 import { api, newKey, type Paged, useAction, useApi } from "@/lib/api";
 import { BULK_KIND, BULK_STATUS, type BulkBooking, bulkJob } from "@/lib/fleet";
 import { useCan } from "@/lib/me";
+import { truckMatches } from "@/lib/warehouse";
 import {
   type Adjustment, type Count, decimalInput, type InventorySummary, type Item, ITEM_KIND, type ItemKind, kg, LOCATION, type Location, MOVEMENT_KIND,
   type Movement, OPS, qty, REASON, signedQty, type Ticket, tonnesOf, UNIT, type WeighbridgeSummary,
@@ -133,8 +134,9 @@ function BulkInProgress({ raw, fg }: { raw: boolean; fg: boolean }) {
 /** Material trucks over the weighbridge: those offloading now (one weight so far) and what came in. A receipt goes into the store when both weights are in. */
 function Receiving() {
   const [open, setOpen] = useQueryState("ticket", parseAsString);
+  const [truck, setTruck] = useTruckSearch();
   const list = useApi<Ticket[]>(`${OPS}/weighbridge/tickets`, { operation: "RECEIPT", from: today(-2), to: today() }, { refetchInterval: 30_000 });
-  const rows = (list.data ?? []).filter((t) => !t.voidedAt);
+  const rows = React.useMemo(() => (list.data ?? []).filter((t) => !t.voidedAt && truckMatches(t.vehicleReg, truck)), [list.data, truck]);
   const cols = React.useMemo<ColumnDef<Ticket, unknown>[]>(() => [
     { accessorKey: "ticketNo", header: "Ticket", cell: ({ row: { original: t } }) => <div><p className="font-mono text-[12.5px] font-medium text-ink">{t.ticketNo}</p><p className="text-[11.5px] text-faint">{relative(t.weighedAt)} · {t.source === "MANUAL" ? "by hand" : "scale"}</p></div> },
     { accessorKey: "vehicleReg", header: "Truck", cell: ({ row: { original: t } }) => <div><p className="font-mono font-medium text-ink">{t.vehicleReg}</p><p className="text-[11.5px] text-faint">{t.supplierName ?? (t.apptNo ? `Company trip ${t.apptNo}` : "Supplier to match")}</p></div> },
@@ -144,9 +146,13 @@ function Receiving() {
   ], []);
   return (
     <>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-[13px] text-muted">Material trucks over the weighbridge in the last two days. A load goes into the store once both weights are in.</p>
+        <TruckSearch value={truck} onChange={setTruck} />
+      </div>
       <Card>
         <DataTable columns={cols} data={list.data ? rows : undefined} loading={list.isLoading} getRowId={(t) => t.id} onRowClick={(t) => setOpen(t.id)}
-          empty={<EmptyState icon={<Truck />} title="No material trucks in the last two days" />} />
+          empty={<EmptyState icon={<Truck />} title={truck ? `No material truck matching “${truck}” in the last two days` : "No material trucks in the last two days"} />} />
       </Card>
       <TicketSheet id={open} onClose={() => setOpen(null)} />
     </>

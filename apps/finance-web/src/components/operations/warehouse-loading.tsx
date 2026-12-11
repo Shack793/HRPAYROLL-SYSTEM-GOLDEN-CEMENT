@@ -1,26 +1,45 @@
 "use client";
 
-import { Badge, Button, Card, date, dateTime, Field, Input, Sheet, Skeleton, time, toNumber } from "@pms/ui";
+import { Badge, Button, Card, type ColumnDef, DataTable, date, dateTime, EmptyState, Field, Input, Sheet, Skeleton, time, toNumber } from "@pms/ui";
 import { FileText, Info, PackageCheck, Truck } from "lucide-react";
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
 import { AccessLink } from "@/components/access-link";
 import { ConfirmDialog, OpsBadge, Tile } from "@/components/operations/bits";
-import { Facts, MiniTable, today } from "@/components/toolbar";
+import { Facts, SearchBox, today } from "@/components/toolbar";
 import { api, useAction, useApi } from "@/lib/api";
 import { useCan } from "@/lib/me";
 import { kg, type LoadingSlip, OPS, qty, tonnesOf } from "@/lib/operations";
-import { type CementLoad, COLLECTION, type RawLoad, RAW_LOAD_STATUS, siteLine, type WarehouseLoadingBoard } from "@/lib/warehouse";
+import {
+  type CementLoad, COLLECTION, type RawLoad, rawLoadKey, RAW_LOAD_STATUS, siteLine, truckMatches, type WarehouseLoadingBoard,
+} from "@/lib/warehouse";
 
 const LOADING = `${OPS}/inventory/loading`;
+
+/** The truck number searched for on the warehouse's truck lists (receiving and loading), kept in the address across the tabs. */
+export function useTruckSearch() {
+  return useQueryState("truck", parseAsString.withDefault(""));
+}
+
+/** Finds a truck by its number however it is typed: case, spaces and dashes don't matter. */
+export function TruckSearch({ value, onChange }: { value: string; onChange: (v: string | null) => void }) {
+  return <SearchBox value={value} onChange={(v) => onChange(v || null)} placeholder="Search by truck number" className="sm:w-64" />;
+}
+
+/** How many of the section's trucks the search found, beside its title while a truck number is typed. */
+function Found({ shown, of, typed }: { shown: number; of: number; typed: string }) {
+  return typed ? <span className="ml-2 text-[13px] font-normal text-muted tabular">{shown} of {of} truck{of === 1 ? "" : "s"}</span> : null;
+}
 
 /**
  * Loading at the warehouse. The finished goods officer: the day's cement trucks on their loading slips, each with where the
  * cement goes, and the bags confirmed on each truck at the bay. The raw materials officer: trucks loaded for the store, company
- * trucks at the source and suppliers' own at the gate, each with the supplier's waybill. Oversight sees both.
+ * trucks at the source and suppliers' own at the gate, each with the supplier's waybill. Oversight sees both. A row opens the
+ * truck's loading slip; the search finds a truck by its number.
  */
 export function WarehouseLoading({ raw, fg }: { raw: boolean; fg: boolean }) {
   const [day, setDay] = useQueryState("day", parseAsString.withDefault(today()));
+  const [truck, setTruck] = useTruckSearch();
   const board = useApi<WarehouseLoadingBoard>(LOADING, { date: day }, { refetchInterval: 15_000, keepPrevious: true });
   const b = board.data;
   return (
@@ -28,11 +47,14 @@ export function WarehouseLoading({ raw, fg }: { raw: boolean; fg: boolean }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-[13px] text-muted">{fg && raw ? "Cement loaded onto trucks against their slips, and raw material loaded for the store."
           : fg ? "Cement loaded onto trucks against their loading slips, and where each load goes." : "Raw material loaded for the store, each truck with the supplier's waybill."}</p>
-        <Input type="date" value={day} onChange={(e) => setDay(e.target.value === today() ? null : e.target.value || null)} className="h-9 w-40" aria-label="Day" />
+        <div className="flex w-full flex-wrap items-center gap-2.5 sm:w-auto">
+          <TruckSearch value={truck} onChange={setTruck} />
+          <Input type="date" value={day} onChange={(e) => setDay(e.target.value === today() ? null : e.target.value || null)} className="h-9 w-40" aria-label="Day" />
+        </div>
       </div>
       {!b ? <Skeleton className="h-72" /> : <>
-        {fg && b.cement ? <CementSection board={b} /> : null}
-        {raw && b.raw ? <RawSection loads={b.raw} /> : null}
+        {fg && b.cement ? <CementSection board={b} truck={truck} /> : null}
+        {raw && b.raw ? <RawSection loads={b.raw} truck={truck} /> : null}
       </>}
     </div>
   );
@@ -42,17 +64,40 @@ export function WarehouseLoading({ raw, fg }: { raw: boolean; fg: boolean }) {
 
 const POINT = (s: LoadingSlip) => (s.uom === "BAG" && s.loadingPoint ? `Point ${s.loadingPoint}` : s.uom === "BAG" ? "Point not set" : "Bulk spout");
 
-function CementSection({ board }: { board: WarehouseLoadingBoard }) {
+function CementSection({ board, truck }: { board: WarehouseLoadingBoard; truck: string }) {
   const can = useCan();
-  const loads = board.cement ?? [];
+  const loads = React.useMemo(() => board.cement ?? [], [board.cement]);
+  const shown = React.useMemo(() => loads.filter((l) => truckMatches(l.slip.vehicleReg, truck)), [loads, truck]);
   const [open, setOpen] = useQueryState("slip", parseAsString);
   const [confirming, setConfirming] = React.useState<LoadingSlip | null>(null);
   const current = loads.find((l) => l.slip.id === open) ?? null;
   const count = (...statuses: string[]) => loads.filter((l) => statuses.includes(l.slip.status)).length;
   const confirm = can("FINISHED_GOODS_MANAGE") && board.weighbridgeDispatch;
+  const cols = React.useMemo<ColumnDef<CementLoad, unknown>[]>(() => [
+    { id: "truck", accessorFn: (l) => (l.slip.vehicleReg ?? "").toLowerCase(), header: "Truck", cell: ({ row: { original: l } }) => <div>
+      <p className="font-mono font-semibold text-ink">{l.slip.vehicleReg ?? "Truck not named"}</p>
+      <p className="text-[11.5px] text-faint">{l.slip.driverName ?? "—"}{l.slip.driverPhone ? ` · ${l.slip.driverPhone}` : ""}</p></div> },
+    { id: "distributor", accessorFn: (l) => l.slip.customerName.toLowerCase(), header: "Distributor", cell: ({ row: { original: l } }) => <div>
+      <p className="text-fg">{l.slip.customerName}</p>
+      <p className="text-[11.5px] text-faint">{[l.slip.customerCode, l.distribution?.phone].filter(Boolean).join(" · ") || "—"}</p></div> },
+    { id: "order", accessorFn: (l) => l.slip.orderNo, header: "Order · destination", cell: ({ row: { original: l } }) => <div>
+      <p className="font-mono text-[12.5px] text-fg">{l.slip.orderNo}</p>
+      <p className="text-[11.5px] text-faint">{COLLECTION[l.slip.collection]}{l.slip.collection === "DELIVERY" && siteLine(l.distribution) ? `: ${siteLine(l.distribution)}` : ""}</p></div> },
+    { id: "load", accessorFn: (l) => l.slip.product.toLowerCase(), header: "Load", cell: ({ row: { original: l } }) => <div>
+      <p><span className="font-medium tabular text-ink">{qty(l.slip.bagsLoaded ?? l.slip.quantity, l.slip.uom)}</span> {l.slip.product}</p>
+      <p className="text-[11.5px] text-faint">{POINT(l.slip)} · truck {l.slip.truckSeq}</p></div> },
+    { id: "slip", accessorFn: (l) => l.slip.slipNo, header: "Slip", cell: ({ row: { original: l } }) => <div className="grid justify-items-start gap-1">
+      <span className="font-mono text-[12px] text-muted">{l.slip.slipNo}</span><OpsBadge status={l.slip.status} context="slip" /></div> },
+    { id: "weighbridge", accessorFn: (l) => toNumber(l.weighing?.netKg ?? l.weighing?.tareKg), header: "Weighbridge", meta: { align: "right" },
+      cell: ({ row: { original: l } }) => l.weighing ? <div>{l.weighing.netKg ? <>{kg(l.weighing.netKg)}<p className="text-[11.5px] text-faint">net</p></>
+        : <>{kg(l.weighing.tareKg)}<p className="text-[11.5px] text-faint">empty</p></>}</div> : <span className="text-faint">—</span> },
+    // The bay's own action: confirming the bags is not opening the slip, so the click stops at the button.
+    { id: "loaded", header: "", enableSorting: false, cell: ({ row: { original: l } }) => confirm && l.slip.status === "WEIGHED_IN"
+      ? <Button size="sm" onClick={(e) => { e.stopPropagation(); setConfirming(l.slip); }}><PackageCheck />Loaded</Button> : null },
+  ], [confirm]);
   return (
     <section className="grid gap-4" aria-label="Cement loading">
-      <h2 className="text-[15px] font-semibold text-ink">Cement loading</h2>
+      <h2 className="text-[15px] font-semibold text-ink">Cement loading<Found shown={shown.length} of={loads.length} typed={truck} /></h2>
       {!board.weighbridgeDispatch ? (
         <p className="flex items-start gap-2 rounded-xl border border-warn/30 bg-warn-soft px-4 py-3 text-[13px] text-warn">
           <Info className="mt-0.5 size-4 shrink-0" />Weighbridge dispatch is off: sales marks orders loaded.</p>
@@ -79,24 +124,9 @@ function CementSection({ board }: { board: WarehouseLoadingBoard }) {
         <Tile label="Held" value={count("HELD")} tone={count("HELD") ? "warn" : undefined} />
         <Tile label="Gone" value={count("DISPATCHED")} />
       </div>
-      <Card className="p-4">
-        <MiniTable rows={loads} pageSize={15} empty="No cement truck on a loading slip this day." cols={[
-          { h: "Truck", sort: (l) => l.slip.vehicleReg, c: (l) => <button type="button" onClick={() => setOpen(l.slip.id)} className="text-left">
-            <span className="block font-mono font-semibold text-ink hover:text-accent">{l.slip.vehicleReg ?? "Truck not named"}</span>
-            <span className="block text-[11.5px] text-faint">{l.slip.driverName ?? "—"}{l.slip.driverPhone ? ` · ${l.slip.driverPhone}` : ""}</span></button> },
-          { h: "Distributor", sort: (l) => l.slip.customerName, c: (l) => <span>{l.slip.customerName}
-            <span className="block text-[11.5px] text-faint">{[l.slip.customerCode, l.distribution?.phone].filter(Boolean).join(" · ") || "—"}</span></span> },
-          { h: "Order · destination", sort: (l) => l.slip.orderNo, c: (l) => <span><span className="font-mono text-[12.5px]">{l.slip.orderNo}</span>
-            <span className="block text-[11.5px] text-faint">{COLLECTION[l.slip.collection]}{l.slip.collection === "DELIVERY" && siteLine(l.distribution) ? `: ${siteLine(l.distribution)}` : ""}</span></span> },
-          { h: "Load", sort: (l) => l.slip.product, c: (l) => <span><span className="font-medium tabular text-ink">{qty(l.slip.bagsLoaded ?? l.slip.quantity, l.slip.uom)}</span> {l.slip.product}
-            <span className="block text-[11.5px] text-faint">{POINT(l.slip)} · truck {l.slip.truckSeq}</span></span> },
-          { h: "Slip", sort: (l) => l.slip.status, c: (l) => <span className="grid justify-items-start gap-1"><span className="font-mono text-[12px] text-muted">{l.slip.slipNo}</span>
-            <OpsBadge status={l.slip.status} context="slip" /></span> },
-          { h: "Weighbridge", right: true, sort: (l) => toNumber(l.weighing?.netKg ?? l.weighing?.tareKg), c: (l) => l.weighing ? <span className="tabular">
-            {l.weighing.netKg ? <>{kg(l.weighing.netKg)}<span className="block text-[11.5px] text-faint">net</span></> : <>{kg(l.weighing.tareKg)}<span className="block text-[11.5px] text-faint">empty</span></>}</span>
-            : <span className="text-faint">—</span> },
-          { h: "", c: (l) => confirm && l.slip.status === "WEIGHED_IN" ? <Button size="sm" onClick={() => setConfirming(l.slip)}><PackageCheck />Loaded</Button> : null },
-        ]} />
+      <Card>
+        <DataTable columns={cols} data={shown} getRowId={(l) => l.slip.id} onRowClick={(l) => setOpen(l.slip.id)} pageSize={15}
+          empty={<EmptyState icon={<Truck />} title={truck ? `No cement truck matching “${truck}” this day` : "No cement truck on a loading slip this day"} />} />
       </Card>
       <CementSheet load={current} onClose={() => setOpen(null)} onConfirm={confirm ? setConfirming : undefined} />
       <ConfirmLoading slip={confirming} onClose={() => setConfirming(null)} />
@@ -186,38 +216,49 @@ function ConfirmLoading({ slip, onClose }: { slip: LoadingSlip | null; onClose: 
 
 /* ------------------------------------------------------------------ raw material */
 
-function RawSection({ loads }: { loads: RawLoad[] }) {
-  const [open, setOpen] = React.useState<RawLoad | null>(null);
+/** A raw load's stages in the order a truck goes through them, for sorting by status. */
+const STAGES = Object.keys(RAW_LOAD_STATUS) as RawLoad["status"][];
+
+function RawSection({ loads, truck }: { loads: RawLoad[]; truck: string }) {
+  const [open, setOpen] = useQueryState("load", parseAsString);
+  const shown = React.useMemo(() => loads.filter((l) => truckMatches(l.vehicleReg, truck)), [loads, truck]);
+  const current = loads.find((l) => rawLoadKey(l) === open) ?? null;
   const count = (status: RawLoad["status"]) => loads.filter((l) => l.status === status).length;
   const onTheWay = loads.filter((l) => l.status === "ON_THE_WAY").reduce((s, l) => s + toNumber(l.waybillTonnes), 0);
   const received = loads.filter((l) => l.status === "RECEIVED").reduce((s, l) => s + toNumber(l.receivedTonnes), 0);
+  const cols = React.useMemo<ColumnDef<RawLoad, unknown>[]>(() => [
+    { id: "truck", accessorFn: (l) => l.vehicleReg.toLowerCase(), header: "Truck", cell: ({ row: { original: l } }) => <div>
+      <p className="font-mono font-semibold text-ink">{l.vehicleReg}</p>
+      <p className="text-[11.5px] text-faint">{l.driverName ?? "—"}{l.driverPhone ? ` · ${l.driverPhone}` : ""}</p></div> },
+    { id: "material", accessorFn: (l) => (l.material ?? "").toLowerCase(), header: "Supplier · material", cell: ({ row: { original: l } }) => <div>
+      <p className="text-fg">{l.material ?? "—"}</p><p className="text-[11.5px] text-faint">{l.supplierName ?? "—"}</p></div> },
+    { id: "waybill", accessorFn: (l) => l.waybillNo ?? "", header: "Waybill (loading slip)", cell: ({ row: { original: l } }) => l.waybillNo || l.waybillTonnes ? <div>
+      <p className="font-mono text-[12.5px] text-fg">{l.waybillNo ?? "No number"}</p>
+      <p className="text-[11.5px] text-faint">{l.waybillTonnes ? tonnesOf(l.waybillTonnes) : ""}{l.loadedAt ? ` · loaded ${time(l.loadedAt)}` : ""}{l.loadingPlace ? ` at ${l.loadingPlace}` : ""}</p></div>
+      : <span className="text-[12px] text-faint">{l.status === "GOING_TO_LOAD" ? "Not loaded yet" : "None taken"}</span> },
+    { id: "for", accessorFn: (l) => l.dischargeNo ?? l.bulkNo ?? l.apptNo ?? l.passNo ?? "", header: "For", cell: ({ row: { original: l } }) => <div className="text-[12.5px]">
+      {l.kind === "COMPANY_TRUCK" ? <><p>{l.vesselName ?? l.dischargeNo ?? "Pickup"}{l.billOfLading ? <span className="text-faint"> · BL {l.billOfLading}</span> : null}</p>
+        <p className="text-[11.5px] text-faint">{[l.apptNo, l.tripsPlanned > 1 ? `load ${l.tripNo} of ${l.tripsPlanned}` : null, l.bulkNo].filter(Boolean).join(" · ")}</p></>
+        : <><p>Supplier's truck</p><p className="text-[11.5px] text-faint">Gate pass {l.passNo}</p></>}</div> },
+    { id: "status", accessorFn: (l) => STAGES.indexOf(l.status), sortDescFirst: false, header: "Status",
+      cell: ({ row: { original: l } }) => <Badge tone={RAW_LOAD_STATUS[l.status][1]}>{RAW_LOAD_STATUS[l.status][0]}</Badge> },
+    { id: "weighbridge", accessorFn: (l) => toNumber(l.receivedTonnes ?? l.grossTonnes), header: "Weighbridge", meta: { align: "right" },
+      cell: ({ row: { original: l } }) => <Weighed load={l} /> },
+  ], []);
   return (
     <section className="grid gap-4" aria-label="Raw material loads">
-      <h2 className="text-[15px] font-semibold text-ink">Raw material loads</h2>
+      <h2 className="text-[15px] font-semibold text-ink">Raw material loads<Found shown={shown.length} of={loads.length} typed={truck} /></h2>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Tile label="Going for a load" value={count("GOING_TO_LOAD")} sub="Company trucks" />
         <Tile label="Loaded, on the way" value={count("ON_THE_WAY")} sub={onTheWay ? `${tonnesOf(onTheWay)} on the waybills` : undefined} />
         <Tile label="At the plant" value={count("AT_THE_PLANT")} sub="In at the gate, weighing and offloading" tone={count("AT_THE_PLANT") ? "warn" : undefined} />
         <Tile label="Received" value={count("RECEIVED")} sub={received ? `${tonnesOf(received)} weighed` : undefined} />
       </div>
-      <Card className="p-4">
-        <MiniTable rows={loads} pageSize={15} empty="No truck loaded for the store this day." cols={[
-          { h: "Truck", sort: (l) => l.vehicleReg, c: (l) => <button type="button" onClick={() => setOpen(l)} className="text-left">
-            <span className="block font-mono font-semibold text-ink hover:text-accent">{l.vehicleReg}</span>
-            <span className="block text-[11.5px] text-faint">{l.driverName ?? "—"}{l.driverPhone ? ` · ${l.driverPhone}` : ""}</span></button> },
-          { h: "Supplier · material", sort: (l) => l.material, c: (l) => <span>{l.material ?? "—"}<span className="block text-[11.5px] text-faint">{l.supplierName ?? "—"}</span></span> },
-          { h: "Waybill (loading slip)", sort: (l) => l.waybillNo, c: (l) => l.waybillNo || l.waybillTonnes ? <span><span className="font-mono text-[12.5px]">{l.waybillNo ?? "No number"}</span>
-            <span className="block text-[11.5px] text-faint">{l.waybillTonnes ? tonnesOf(l.waybillTonnes) : ""}{l.loadedAt ? ` · loaded ${time(l.loadedAt)}` : ""}{l.loadingPlace ? ` at ${l.loadingPlace}` : ""}</span></span>
-            : <span className="text-[12px] text-faint">{l.status === "GOING_TO_LOAD" ? "Not loaded yet" : "None taken"}</span> },
-          { h: "For", sort: (l) => l.dischargeNo ?? l.bulkNo ?? l.apptNo ?? l.passNo, c: (l) => <span className="text-[12.5px]">
-            {l.kind === "COMPANY_TRUCK" ? <>{l.vesselName ?? l.dischargeNo ?? "Pickup"}{l.billOfLading ? <span className="text-faint"> · BL {l.billOfLading}</span> : null}
-              <span className="block text-[11.5px] text-faint">{[l.apptNo, l.tripsPlanned > 1 ? `load ${l.tripNo} of ${l.tripsPlanned}` : null, l.bulkNo].filter(Boolean).join(" · ")}</span></>
-              : <>Supplier's truck<span className="block text-[11.5px] text-faint">Gate pass {l.passNo}</span></>}</span> },
-          { h: "Status", sort: (l) => l.status, c: (l) => <Badge tone={RAW_LOAD_STATUS[l.status][1]}>{RAW_LOAD_STATUS[l.status][0]}</Badge> },
-          { h: "Weighbridge", right: true, sort: (l) => toNumber(l.receivedTonnes ?? l.grossTonnes), c: (l) => <Weighed load={l} /> },
-        ]} />
+      <Card>
+        <DataTable columns={cols} data={shown} getRowId={rawLoadKey} onRowClick={(l) => setOpen(rawLoadKey(l))} pageSize={15}
+          empty={<EmptyState icon={<Truck />} title={truck ? `No truck matching “${truck}” this day` : "No truck loaded for the store this day"} />} />
       </Card>
-      <RawSheet load={open} onClose={() => setOpen(null)} />
+      <RawSheet load={current} onClose={() => setOpen(null)} />
     </section>
   );
 }
