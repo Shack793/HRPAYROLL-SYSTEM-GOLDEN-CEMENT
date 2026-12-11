@@ -8,6 +8,12 @@ ENV KC_DB=postgres \
     KC_METRICS_ENABLED=true \
     KC_EVENT_METRICS_USER_ENABLED=true
 COPY themes/pms /opt/keycloak/themes/pms
+# Stamp the theme's own stylesheets and script with a fingerprint of the theme (see its theme.properties).
+USER root
+RUN v=$(cd /opt/keycloak/themes/pms && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -c1-12) \
+    && sed -i "s/?v=dev/?v=$v/g" /opt/keycloak/themes/pms/login/theme.properties \
+    && grep -q "pms.css?v=$v" /opt/keycloak/themes/pms/login/theme.properties
+USER 1000
 # Keycloak 26.8.2 bundles Guava 33.6.0 (CVE-2026-102554, high). 33.7.2 fixes it with the same packages, so it
 # replaces the jar under the same name before the build re-indexes the libraries. Remove this once a Keycloak
 # release bundles Guava 33.7.2 or later.
