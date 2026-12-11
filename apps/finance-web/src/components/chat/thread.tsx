@@ -64,9 +64,10 @@ export function Avatar({ label, type, size: s = "md" }: { label: string; type: s
  * One conversation: its messages (newest at the bottom, grouped by day), who is typing, "Seen", and the box to write in.
  * A conversation not started yet ({@code conversation.id} null) starts with the first message sent to {@code target}.
  */
-export function ChatThread({ conversation, target, onStarted, onBack, actions, portal = false }: {
+export function ChatThread({ conversation, target, onStarted, onBack, actions, portal = false, compact = false }: {
   conversation: Conversation; target?: ChatTarget; onStarted?: (c: Conversation) => void; onBack?: () => void;
-  actions?: React.ReactNode; portal?: boolean;
+  /** In the corner chat window: the way back to the list shows on every screen, not only on phones. */
+  actions?: React.ReactNode; portal?: boolean; compact?: boolean;
 }) {
   const me = useMe();
   const qc = useQueryClient();
@@ -166,7 +167,7 @@ export function ChatThread({ conversation, target, onStarted, onBack, actions, p
     <div className="flex h-full min-h-0 flex-col">
       <header className="flex items-center gap-3 border-b border-border bg-surface px-4 py-3">
         {onBack ? (
-          <button type="button" onClick={onBack} aria-label="Back to conversations" className="-ml-1 rounded-md p-1.5 text-muted hover:bg-surface-3 hover:text-fg md:hidden">
+          <button type="button" onClick={onBack} aria-label="Back to conversations" className={cn("-ml-1 rounded-md p-1.5 text-muted hover:bg-surface-3 hover:text-fg", !compact && "md:hidden")}>
             <ArrowLeft className="size-4" />
           </button>
         ) : null}

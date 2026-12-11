@@ -120,7 +120,7 @@ export function Messenger({ portal = false }: { portal?: boolean }) {
   );
 }
 
-function Row({ c, active, now, me, onClick }: { c: Conversation; active: boolean; now: number; me: string; onClick: () => void }) {
+export function Row({ c, active, now, me, onClick }: { c: Conversation; active: boolean; now: number; me: string; onClick: () => void }) {
   const wait = c.me.type === "DESK" && !c.watching ? waiting(c.waitingSince, now) : null;
   const last = c.last;
   const fromMe = last && last.side === c.mySide;

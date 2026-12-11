@@ -19,6 +19,7 @@ import { NAV, type NavGroup } from "./nav";
 import { PortalTools, PortalMobileNav } from "@/components/portal/tools";
 import { SecondFactorPrompt } from "@/components/second-factor-prompt";
 import { ChatNotifier } from "@/components/chat/notifier";
+import { ChatWidget } from "@/components/chat/widget";
 import { type ChatUnread, UNREAD } from "@/lib/chat";
 
 export function AppShell({ me, children, portal = false, hrUrl }: { me: Me; children: React.ReactNode; portal?: boolean; hrUrl?: string }) {
@@ -270,6 +271,7 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} items={commandItems} onSearch={portal ? undefined : search} />
       {portal ? <PortalMobileNav /> : null}
       <ChatNotifier portal={portal} />
+      <ChatWidget portal={portal} />
       <IdleGuard />
     </div>
   );

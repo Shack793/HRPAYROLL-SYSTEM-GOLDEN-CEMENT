@@ -1,18 +1,23 @@
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 
 /**
  * Messages, live between two people signed in at the same time: a distributor and the Sales desk, and the loading bay
  * and the weighbridge. Nothing is reloaded: each message arrives on the other screen by itself.
  */
-async function signIn(browser: Browser, user: string, path: string): Promise<Page> {
+// Each test's browsers close when it ends: one left open with a conversation on screen would read the next test's messages.
+const contexts: BrowserContext[] = [];
+test.afterEach(async () => { await Promise.all(contexts.splice(0).map((c) => c.close())); });
+
+async function signIn(browser: Browser, user: string, path: string, landing = true): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "en-GB", timezoneId: "Africa/Accra" });
+  contexts.push(ctx);
   const page = await ctx.newPage();
   await page.goto(`/api/auth/login?retry=1&returnTo=${encodeURIComponent(path)}`);
   await page.locator("#username").fill(user);
   await page.locator("#password").fill(process.env.E2E_PASSWORD ?? "Cement@2026!");
   await page.locator("#kc-login").click();
   await page.waitForURL(`**${path}**`);
-  await expect(page.getByRole("heading", { name: "Messages", exact: true })).toBeVisible();
+  if (landing) await expect(page.getByRole("heading", { name: "Messages", exact: true })).toBeVisible();
   return page;
 }
 
@@ -81,4 +86,45 @@ test("the loading bay and the weighbridge talk desk to desk", async ({ browser }
   await bridge.getByRole("menuitem", { name: "Weighed out. Go to the gate." }).click();
   await bridge.getByLabel("Message", { exact: true }).press("Enter");
   await expect(bay.getByRole("log")).toContainText("Weighed out. Go to the gate.", { timeout: 15_000 });
+});
+
+test("the chat in the bottom right corner: written from the portal home, answered from the Sales dashboard", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const token = Math.random().toString(36).slice(2, 8);
+  const portal = await signIn(browser, "portal", "/portal", false);
+  const sales = await signIn(browser, "salesofficer", "/sales", false);
+
+  // The button sits in the bottom right corner of an ordinary page.
+  const launcher = portal.getByRole("button", { name: /^Messages/ });
+  await expect(launcher).toBeVisible();
+  const box = (await launcher.boundingBox())!;
+  expect(box.x + box.width).toBeGreaterThan(1440 - 40);
+  expect(box.y + box.height).toBeGreaterThan(900 - 40);
+
+  await launcher.click();
+  const chat = portal.getByRole("dialog", { name: "Chat" });
+  await chat.getByRole("button", { name: "New", exact: true }).click();
+  await portal.getByRole("dialog", { name: "New message" }).getByRole("button", { name: /^Sales/ }).click();
+  await write(portal, `Corner chat ${token}`);
+
+  // Sales sees the unread count on its own button, opens the window and answers there.
+  const salesLauncher = sales.getByRole("button", { name: /^Messages, \d+ unread/ });
+  await expect(salesLauncher).toBeVisible({ timeout: 15_000 });
+  await salesLauncher.click();
+  const salesChat = sales.getByRole("dialog", { name: "Chat" });
+  await salesChat.getByRole("button", { name: new RegExp(`Corner chat ${token}`) }).click();
+  await expect(sales.getByRole("log")).toContainText(`Corner chat ${token}`);
+  const take = salesChat.getByRole("button", { name: "Take it" });
+  if (await take.isVisible()) await take.click();
+  await write(sales, `Answered from the corner ${token}`);
+  await expect(portal.getByRole("log")).toContainText(`Answered from the corner ${token}`, { timeout: 15_000 });
+
+  // Back to the list, then closed; Messages itself has no corner button.
+  await salesChat.getByRole("button", { name: "Back to conversations" }).click();
+  await expect(salesChat.getByRole("heading", { name: "Messages" })).toBeVisible();
+  await salesChat.getByRole("button", { name: "Close chat" }).click();
+  await expect(salesChat).toBeHidden();
+  await sales.goto("/messages");
+  await expect(sales.getByRole("heading", { name: "Messages", exact: true })).toBeVisible();
+  await expect(sales.getByRole("button", { name: /^Messages/ })).toHaveCount(0);
 });
