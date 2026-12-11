@@ -110,7 +110,7 @@ export function GateSheet({ pass: p, siblings, record, onClose, onNavigate, onEx
 
           <div style={{ "--i": 2 } as React.CSSProperties} className="tk-rise flex flex-wrap gap-2">
             {p.slipId && can("SALES_VIEW") ? <a className="gt-action" href={url(`/api/v1/sales/slips/${p.slipId}/pdf`)} target="_blank" rel="noopener"><FileText />Loading slip</a> : null}
-            {p.ticketId && ticketReader ? <button type="button" className="gt-action" onClick={() => setTicketOpen(true)}><Scale />Ticket</button> : null}
+            {p.ticketId && ticketReader ? <button type="button" className="gt-action" onClick={() => setTicketOpen(true)}><Scale />Weighing</button> : null}
             {orderHref ? <Link className="gt-action" href={orderHref}><ExternalLink />Order</Link> : null}
             {slip?.driverPhone ? <a className="gt-action" href={`tel:${slip.driverPhone.replace(/\s/g, "")}`}><Phone />Call driver</a> : null}
             <button type="button" className="gt-action" onClick={() => copy(p.passNo, "Pass number")}><Copy />Pass number<Kbd>C</Kbd></button>
@@ -428,7 +428,7 @@ function Details({ p, slip, orderHref }: { p: GatePass; slip?: LoadingSlip; orde
       ["Order", p.orderNo ? <Ref key="o" value={p.orderNo} what="Order number" href={orderHref} /> : null],
       ["Invoice", slip?.invoiceNo ? <Ref key="i" value={slip.invoiceNo} what="Invoice number" /> : null],
     ] as [string, React.ReactNode][] : [["Here for", p.party ?? GATE_PURPOSE[p.purpose]]] as [string, React.ReactNode][]),
-    ["Weighbridge ticket", p.ticketNo ? <Ref key="t" value={p.ticketNo} what="Ticket number" /> : null],
+    ["Weighing", p.ticketNo ? <Ref key="t" value={p.ticketNo} what="Weighing number" /> : null],
     ["Admitted", <span key="a">{time(p.enteredAt)}<span className="font-normal text-muted"> · {p.enteredName}</span></span>],
     ["Left", p.exitedAt ? <span key="l">{time(p.exitedAt)}{p.exitedName ? <span className="font-normal text-muted"> · {p.exitedName}</span> : null}</span> : null],
     ["Exit document", p.exitRef && p.exitRef !== slip?.invoiceNo ? <Ref key="x" value={p.exitRef} what="Document number" /> : null],

@@ -32,7 +32,7 @@ test("the operator's dashboard leads with the Command-centre hero and live cards
   await login(page, "weighbridge", "/operations/dashboard");
   await expect(page.getByRole("heading", { name: "Weighbridge", exact: true })).toBeVisible();
   await expect(page.getByText("Ghana time", { exact: false }).first()).toBeVisible();
-  for (const card of ["Tickets today", "Cement out", "Material in", "Logged by hand today"]) await expect(page.getByText(card, { exact: true }).first()).toBeVisible();
+  for (const card of ["Weighings today", "Cement out", "Material in", "Logged by hand today"]) await expect(page.getByText(card, { exact: true }).first()).toBeVisible();
   await expect(page.getByRole("link", { name: "Dashboard" }).first()).toBeVisible();
   await expect(page.getByRole("link", { name: "Manual entry" }).first()).toBeVisible();
 });

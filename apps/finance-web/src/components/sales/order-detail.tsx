@@ -407,7 +407,7 @@ function SlipCard({ s, base, canRelease, chat = false }: { s: SlipView; base: st
         <SlipBadge status={s.status} left={s.leftAt} />
       </div>
       <p className="text-[12.5px] text-muted">{qty(s.quantity, s.uom)}{s.loadingPoint ? ` · loading point ${s.loadingPoint}` : s.uom === "TONNE" ? " · bulk spouts" : ""}{s.driverName ? ` · ${s.driverName}` : ""}</p>
-      {weighedFull(s) ? <p className="text-[12px] text-muted">Cement <span className="font-semibold text-fg tabular">{kg(s.netKg)}</span> on the weighbridge{s.weighbridgeTicket ? ` · ticket ${s.weighbridgeTicket}` : ""}{s.invoiceNo ? ` · ${s.invoiceNo}` : ""}</p>
+      {weighedFull(s) ? <p className="text-[12px] text-muted">Cement <span className="font-semibold text-fg tabular">{kg(s.netKg)}</span> on the weighbridge{s.weighbridgeTicket ? ` · weighing ${s.weighbridgeTicket}` : ""}{s.invoiceNo ? ` · ${s.invoiceNo}` : ""}</p>
         : leftUnweighed(s) ? <p className="text-[12px] text-warn">Not weighed: left at the planned {toNumber(s.tonnes).toLocaleString("en-GH")} t{s.invoiceNo ? ` · ${s.invoiceNo}` : ""}</p>
         : s.tareKg != null ? <p className="text-[12px] text-muted">Weighed empty at <span className="tabular">{kg(s.tareKg)}</span>: loading now</p> : null}
       {s.holdReason && s.status === "HELD" ? <p className="rounded-lg bg-bad-soft px-2.5 py-1.5 text-[12px] text-bad">{s.holdReason}</p> : null}

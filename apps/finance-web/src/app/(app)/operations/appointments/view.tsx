@@ -126,7 +126,7 @@ function AppointmentSheet({ appointment: a, onClose, onChange }: { appointment: 
             ...(a.purpose === "RAW_MATERIAL_PICKUP"
               ? [["Collecting", `${a.itemCode} from ${a.supplierName}`], ["Expected", a.expectedTonnes ? `${tonnesOf(a.expectedTonnes)}${a.tripsPlanned > 1 ? " a load" : ""}` : null],
                 ["Loads", a.tripsPlanned > 1 ? `${a.tripsDone} of ${a.tripsPlanned} in` : "One"], ["Discharge", a.dischargeNo],
-                ["Pickup place", a.placeName ?? a.pickupLocation], ["Weighbridge ticket", a.tripRef]] as [string, React.ReactNode][]
+                ["Pickup place", a.placeName ?? a.pickupLocation], ["Weighing", a.tripRef]] as [string, React.ReactNode][]
               : a.purpose === "FINISHED_PRODUCT_DELIVERY"
                 ? [["Order", `${a.orderNo} · ${a.customerName}`], ["Deliver to", a.placeName ?? a.destination]] as [string, React.ReactNode][]
                 : [["Going to", a.placeName ?? a.destination]] as [string, React.ReactNode][]),

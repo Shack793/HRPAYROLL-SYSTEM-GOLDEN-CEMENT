@@ -124,7 +124,7 @@ export default function Tracking() {
                 ["Off the route", one.trip.offRouteM != null ? `${(one.trip.offRouteM / 1000).toFixed(1)} km` : "—"],
                 ...(one.trip.tripsPlanned > 1 ? [["Loads", `${one.trip.tripsDone} of ${one.trip.tripsPlanned} in`]] as [string, React.ReactNode][] : []),
                 ...(one.trip.dischargeNo ? [["Discharge", one.trip.dischargeNo]] as [string, React.ReactNode][] : []),
-                ...(one.trip.tripRef ? [["Slip or ticket", one.trip.tripRef]] as [string, React.ReactNode][] : []),
+                ...(one.trip.tripRef ? [["Slip or weighing", one.trip.tripRef]] as [string, React.ReactNode][] : []),
               ]} />
               <div>
                 <p className="mb-3 text-[13px] font-semibold uppercase tracking-[0.08em] text-muted">Timeline</p>

@@ -88,14 +88,14 @@ export default function DischargePage() {
       <Card className="mb-5 p-4">
         <p className="mb-3 text-[13px] font-semibold uppercase tracking-[0.08em] text-muted">Loads ({detail.data?.loads.length ?? 0})</p>
         <MiniTable rows={detail.data?.loads} pageSize={25} empty="No load yet." cols={[
-          { h: "Ticket", sort: (l) => l.weighedAt, c: (l) => <div><p className="font-mono text-[12.5px] text-ink">{l.ticketNo}</p><p className="text-[11.5px] text-faint">{dateTime(l.weighedAt)}</p></div> },
+          { h: "Weighing", sort: (l) => l.weighedAt, c: (l) => <div><p className="font-mono text-[12.5px] text-ink">{l.ticketNo}</p><p className="text-[11.5px] text-faint">{dateTime(l.weighedAt)}</p></div> },
           { h: "Truck", sort: (l) => l.vehicleReg, c: (l) => <div><p className="font-mono">{l.vehicleReg}</p><p className="text-[11.5px] text-faint">{l.companyTruck ? `Company${l.apptNo ? `, ${l.apptNo}` : ""}` : "Haulier"}</p></div> },
           { h: "Driver", sort: (l) => l.driverName, c: (l) => l.driverName ?? <span className="text-faint">—</span> },
           { h: "Waybill", right: true, sort: (l) => toNumber(l.waybillKg), c: (l) => <div><p>{kg(l.waybillKg)}</p><p className="text-[11.5px] text-faint">{l.waybillNo ?? ""}</p></div> },
           { h: "Net", right: true, sort: (l) => toNumber(l.netKg), c: (l) => <span className={l.voidedAt ? "text-faint line-through" : "font-medium text-ink"}>{kg(l.netKg)}</span> },
           { h: "Against waybill", right: true, c: (l) => l.waybillKg && l.netKg ? <span className={Math.abs(toNumber(l.netKg) - toNumber(l.waybillKg)) / toNumber(l.waybillKg) > 0.005 ? "text-warn" : "text-muted"}>
             {toNumber(l.netKg) - toNumber(l.waybillKg) > 0 ? "+" : ""}{kg(toNumber(l.netKg) - toNumber(l.waybillKg))}</span> : "—" },
-          { h: "Joined", c: (l) => <span className="text-[12px] text-muted">{l.voidedAt ? "Ticket voided: not counted" : LOAD_HOW[l.how ?? ""] ?? "—"}</span> },
+          { h: "Joined", c: (l) => <span className="text-[12px] text-muted">{l.voidedAt ? "Weighing voided: not counted" : LOAD_HOW[l.how ?? ""] ?? "—"}</span> },
           { h: "", c: (l) => live && manage ? <Button size="sm" variant="ghost" onClick={() => setRemoving(l.ticketId)}>Take off</Button> : null },
         ]} />
       </Card>

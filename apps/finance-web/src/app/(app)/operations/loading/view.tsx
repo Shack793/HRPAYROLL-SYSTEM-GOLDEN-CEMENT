@@ -232,7 +232,7 @@ function TruckCard({ truck: { slip: s, ticket }, canLoad, onOpen, found }: { tru
 
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-[11.5px]">
         <dt className="text-faint">Slip</dt><dd className="truncate text-right font-mono text-fg">{s.slipNo}</dd>
-        {ticket ? <><dt className="text-faint">Ticket</dt><dd className="truncate text-right font-mono text-fg">{ticket.ticket_no}</dd></> : null}
+        {ticket ? <><dt className="text-faint">Weighing</dt><dd className="truncate text-right font-mono text-fg">{ticket.ticket_no}</dd></> : null}
         {w.tare ? <><dt className="text-faint">Empty</dt><dd className="text-right tabular text-fg">{kg(w.tare)}</dd></> : null}
         {w.gross ? <><dt className="text-faint">Gross</dt><dd className="text-right tabular text-fg">{w.fromBay ? <span className="mr-1.5 text-[10.5px] text-faint">bay</span> : null}{kg(w.gross)}</dd></> : null}
         {w.net !== null ? <><dt className="text-faint">Net</dt><dd className="text-right font-semibold tabular text-fg">{kg(w.net)}</dd></> : null}
@@ -336,7 +336,7 @@ function TruckSheet({ truck, lane, canLoad, tolerance, onClose }: {
           <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-[12.5px] sm:grid-cols-4">
             <Fact label="Slip" mono>{s.slipNo}</Fact>
             <Fact label="Order" mono>{s.orderNo}</Fact>
-            <Fact label="Ticket" mono>{ticket?.ticket_no ?? "—"}</Fact>
+            <Fact label="Weighing" mono>{ticket?.ticket_no ?? "—"}</Fact>
             <Fact label="Driver">{s.driverName ?? "—"}{s.driverPhone ? <span className="block text-[11.5px] text-faint">{s.driverPhone}</span> : null}</Fact>
           </dl>
         </div>

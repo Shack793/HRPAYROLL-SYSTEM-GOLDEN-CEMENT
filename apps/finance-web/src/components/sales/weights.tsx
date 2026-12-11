@@ -56,7 +56,7 @@ export function WeighbridgeSection({ slips, className }: { slips: SlipView[]; cl
       </div>
       <MiniTable rows={trucks} pageSize={20} cols={[
         { h: "Truck", c: (s) => <div><p className="font-mono text-[12.5px] font-semibold text-ink">{s.vehicleReg ?? "—"}</p><p className="text-[11.5px] text-faint">{s.slipNo} · {qty(s.bagsLoaded && s.uom === "BAG" ? s.bagsLoaded : s.quantity, s.uom)}</p></div> },
-        { h: "Ticket", c: (s) => s.weighbridgeTicket ? <span className="font-mono text-[12px]">{s.weighbridgeTicket}</span> : <span className="text-faint">—</span> },
+        { h: "Weighing", c: (s) => s.weighbridgeTicket ? <span className="font-mono text-[12px]">{s.weighbridgeTicket}</span> : <span className="text-faint">—</span> },
         { h: "Empty", right: true, c: (s) => s.tareKg != null ? kg(s.tareKg) : <span className="text-faint">—</span> },
         { h: "Full", right: true, c: (s) => s.grossKg != null ? kg(s.grossKg) : s.status === "WEIGHED_IN" || s.status === "LOADED" ? <span className="text-accent-ink">Loading</span> : <span className="text-faint">—</span> },
         { h: "Cement (net)", right: true, c: (s) => <CementWeight s={s} /> },
@@ -98,7 +98,7 @@ export function BilledWeight({ line }: { line: BilledLine }) {
   return line.net_kg != null ? (
     <p className="mt-0.5 inline-flex flex-wrap items-center gap-x-1 text-[11.5px] text-muted">
       <Scale className="size-3 text-accent" /><span className="font-semibold tabular text-fg">{kg(line.net_kg as string)}</span> weighed
-      {line.weighbridge_ticket ? <span>· ticket <span className="font-mono">{String(line.weighbridge_ticket)}</span></span> : null}<span>{truck}</span>
+      {line.weighbridge_ticket ? <span>· weighing <span className="font-mono">{String(line.weighbridge_ticket)}</span></span> : null}<span>{truck}</span>
     </p>
   ) : <p className="mt-0.5 text-[11.5px] text-warn">Not weighed{truck}</p>;
 }

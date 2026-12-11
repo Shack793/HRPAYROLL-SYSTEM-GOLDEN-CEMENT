@@ -28,7 +28,7 @@ export function useWeighbridgeSummary() {
 
 /**
  * Today at the weighbridge, live: tickets, cement out, material in, and the weighings logged by hand.
- * With `onPick` (the weighbridge page) the first three cards filter that page's tickets instead of opening another page.
+ * With `onPick` (the weighbridge page) the first three cards filter that page's weighings instead of opening another page.
  */
 export function WeighbridgeStats({ summary, onPick, active }: {
   summary: WeighbridgeSummary | undefined;
@@ -46,9 +46,9 @@ export function WeighbridgeStats({ summary, onPick, active }: {
   const outT = toNumber(t.dispatched_kg) / 1000, inT = toNumber(t.received_kg) / 1000;
   return (
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <StatCard label="Tickets today" value={toNumber(t.tickets)}
+      <StatCard label="Weighings today" value={toNumber(t.tickets)}
         delta={pctChange(t.tickets, y.tickets)} deltaLabel="vs this time yesterday"
-        trend={hours.map((h) => toNumber(h.tickets))} trendLabels={labels} trendFormat={(v) => `${v} ticket${v === 1 ? "" : "s"}`}
+        trend={hours.map((h) => toNumber(h.tickets))} trendLabels={labels} trendFormat={(v) => `${v} weighing${v === 1 ? "" : "s"}`}
         {...(onPick ? { onClick: () => onPick("ALL"), active: active === "ALL" } : { href: "/operations/weighbridge", onNavigate: go })} />
       <StatCard label="Cement out" value={outT} decimals={1} suffix="t"
         delta={pctChange(t.dispatched_kg, y.dispatched_kg)} deltaLabel="vs this time yesterday"

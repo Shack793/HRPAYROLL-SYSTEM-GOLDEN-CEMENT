@@ -108,7 +108,7 @@ export default function BulkBookingPage() {
       <Card className="p-4">
         <p className="mb-3 text-[13px] font-semibold uppercase tracking-[0.08em] text-muted">Weighings ({detail.data?.weighings.length ?? 0})</p>
         <MiniTable rows={detail.data?.weighings} pageSize={25} empty="None of its trucks has been weighed yet." cols={[
-          { h: "Ticket", sort: (w) => w.weighedAt, c: (w) => <div><p className="font-mono text-[12.5px] text-ink">{w.ticketNo}</p><p className="text-[11.5px] text-faint">{dateTime(w.weighedAt)}</p></div> },
+          { h: "Weighing", sort: (w) => w.weighedAt, c: (w) => <div><p className="font-mono text-[12.5px] text-ink">{w.ticketNo}</p><p className="text-[11.5px] text-faint">{dateTime(w.weighedAt)}</p></div> },
           { h: "Truck", sort: (w) => w.vehicleReg, c: (w) => <span className="font-mono">{w.vehicleReg}</span> },
           { h: "Driver", sort: (w) => w.driverName, c: (w) => w.driverName ?? <span className="text-faint">—</span> },
           { h: raw ? "Material" : "Product", sort: (w) => w.material, c: (w) => w.material ?? "—" },

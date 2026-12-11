@@ -35,7 +35,7 @@ export function LoadList({ loads, planned }: { loads: TripLoad[] | undefined; pl
           <span className="font-medium text-ink">Load {l.tripNo}{planned > 1 ? ` of ${planned}` : ""}</span>
           <span className="text-[12px] text-muted">
             {l.departedAt ? `out ${dateTime(l.departedAt)}` : "out unrecorded"}{l.waybillNo ? ` · waybill ${l.waybillNo}` : ""}
-            {l.ticketNo ? ` · ticket ${l.ticketNo}` : ""}{l.netTonnes ? ` · ${tonnesOf(l.netTonnes)}` : ""}
+            {l.ticketNo ? ` · weighing ${l.ticketNo}` : ""}{l.netTonnes ? ` · ${tonnesOf(l.netTonnes)}` : ""}
           </span>
           <Badge tone={LOAD_STATUS[l.status][1]}>{LOAD_STATUS[l.status][0]}</Badge>
           {l.note ? <p className="w-full text-[12px] text-faint">{l.note}</p> : null}

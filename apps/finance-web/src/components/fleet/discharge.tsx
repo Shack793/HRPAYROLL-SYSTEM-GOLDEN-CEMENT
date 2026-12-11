@@ -91,7 +91,7 @@ export function DischargeActions({ detail, pick, onClose }: { detail: DischargeD
           <MiniTable rows={mine} pageSize={25} empty={unmatched.isLoading ? "Loading…" : `No ${d.itemName} received lately is on no discharge.`} cols={[
             { h: "", c: (u) => <input type="checkbox" aria-label={`Add ${u.load.ticketNo}`} checked={chosen.includes(u.load.ticketId)}
               onChange={(e) => setChosen(e.target.checked ? [...chosen, u.load.ticketId] : chosen.filter((x) => x !== u.load.ticketId))} /> },
-            { h: "Ticket", c: (u) => <span className="font-mono text-[12.5px]">{u.load.ticketNo}</span> },
+            { h: "Weighing", c: (u) => <span className="font-mono text-[12.5px]">{u.load.ticketNo}</span> },
             { h: "Weighed", c: (u) => dateTime(u.load.weighedAt) },
             { h: "Truck", c: (u) => <span className="font-mono">{u.load.vehicleReg}</span> },
             { h: "Supplier", c: (u) => u.load.supplierName ?? "—" },
