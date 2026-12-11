@@ -7,7 +7,7 @@ import { useSidebarSettings } from '@/contexts/SidebarContext';
 import { useBrand } from '@/contexts/BrandContext';
 import { type NavItem } from '@/types';
 import { Link, usePage, router } from '@inertiajs/react';
-import { BookOpen, Folder, LayoutGrid, ShoppingBag, Users, Tag, FileIcon, Settings, BarChart, BarChart2, Barcode, FileText, Briefcase, CheckSquare, Calendar, CreditCard, Ticket, Gift, DollarSign, MessageSquare, CalendarDays, Palette, Image, Mail, Mail as VCard, ChevronDown, Building2, Globe, Clock, Timer, Coins, Fingerprint, RefreshCw, UserPlus, Package, Search, X, LogOut, User, HelpCircle, ChevronRight, Factory } from 'lucide-react';
+import { BookOpen, Folder, LayoutGrid, ShoppingBag, Users, Tag, FileIcon, Settings, BarChart, BarChart2, Barcode, FileText, Briefcase, CheckSquare, Calendar, CreditCard, Ticket, Gift, DollarSign, MessageSquare, CalendarDays, Palette, Image, Mail, Mail as VCard, ChevronDown, Building2, Globe, Clock, Timer, Coins, Fingerprint, RefreshCw, UserPlus, Package, Search, X, LogOut, User, HelpCircle, ChevronRight, Factory, UserCheck } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
 import AppLogo from './app-logo';
@@ -110,10 +110,20 @@ export function AppSidebar() {
         if (hasPermission(permissions, 'view-calendar') || hasPermission(permissions, 'manage-calendar')) {
             items.push({ title: t('Calendar'), href: route('calendar.index'), icon: CalendarDays, group: t('Overview') });
         }
+        if (hasPermission(permissions, 'manage-own-employees') && !hasPermission(permissions, 'manage-employees')) {
+            items.push({ title: t('My Profile'), href: route('hr.my-profile'), icon: User, group: t('Overview') });
+        }
+        if (hasPermission(permissions, 'manage-own-tickets')) {
+            items.push({ title: t('My Tickets'), href: route('hr.my-tickets.index'), icon: Ticket, group: t('Overview') });
+        }
 
         // ── 2. WORKFORCE MANAGEMENT ──────────────────────────────────────────
         if (hasPermission(permissions, 'manage-employees')) {
             items.push({ title: t('Employees'), href: route('hr.employees.index'), icon: Users, group: t('Workforce Management') });
+        }
+
+        if (hasPermission(permissions, 'manage-visitors') || hasPermission(permissions, 'view-visitors')) {
+            items.push({ title: t('Visitors'), href: route('hr.visitor-logs.index'), icon: UserCheck, group: t('Workforce Management') });
         }
 
         if (hasPermission(permissions, 'manage-organization-chart')) {

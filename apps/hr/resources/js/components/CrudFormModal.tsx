@@ -40,6 +40,8 @@ interface CrudFormModalProps {
   submitButtonText?: string;
 }
 
+const EMPTY_INITIAL_DATA = {};
+
 // Standalone date input that opens picker on any click
 function DateInputField({ field, dateValue, handleChange, errors, mode }: {
   field: FormField;
@@ -84,7 +86,7 @@ export function CrudFormModal({
   onClose,
   onSubmit,
   formConfig,
-  initialData = {},
+  initialData = EMPTY_INITIAL_DATA,
   title,
   mode,
   description,

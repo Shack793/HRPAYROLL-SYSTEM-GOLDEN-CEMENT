@@ -87,6 +87,7 @@ use App\Http\Controllers\TrainingTypeController;
 use App\Http\Controllers\TranslationController;
 use App\Http\Controllers\TripController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\VisitorLogController;
 use App\Http\Controllers\WarningController;
 use App\Http\Controllers\XenditPaymentController;
 use App\Http\Controllers\YooKassaPaymentController;
@@ -422,6 +423,19 @@ Route::middleware(['auth', 'verified', 'setting'])->group(function () {
             Route::get('employees/{employee}/noc-certificate/{format}', [EmployeeController::class, 'downloadNocCertificate'])->middleware('permission:view-employees')->name('hr.employees.download-noc-certificate');
         });
 
+        // Employee self-service profile (own record only)
+        Route::get('my-profile', [EmployeeController::class, 'myProfile'])->name('hr.my-profile');
+        Route::put('my-profile', [EmployeeController::class, 'updateMyProfile'])->name('hr.my-profile.update');
+        Route::post('my-profile/documents', [EmployeeController::class, 'uploadMyDocument'])->name('hr.my-profile.documents.store');
+        Route::delete('my-profile/documents/{document}', [EmployeeController::class, 'deleteMyDocument'])->name('hr.my-profile.documents.destroy');
+        Route::get('my-profile/documents/{document}/download', [EmployeeController::class, 'downloadMyDocument'])->name('hr.my-profile.documents.download');
+
+        // Employee self-service tickets (own records only)
+        Route::middleware('permission:manage-own-tickets')->group(function () {
+            Route::get('my-tickets', [ComplaintController::class, 'myTickets'])->name('hr.my-tickets.index');
+            Route::post('my-tickets', [ComplaintController::class, 'storeMyTicket'])->middleware('permission:create-tickets')->name('hr.my-tickets.store');
+        });
+
         // Award Type Routes
         Route::middleware('permission:manage-award-types')->group(function () {
             Route::get('award-types', [AwardTypeController::class, 'index'])->name('hr.award-types.index');
@@ -513,6 +527,15 @@ Route::middleware(['auth', 'verified', 'setting'])->group(function () {
             Route::put('complaints/{complaint}/assign', [ComplaintController::class, 'assignComplaint'])->middleware('permission:assign-complaints')->name('hr.complaints.assign');
             Route::put('complaints/{complaint}/resolve', [ComplaintController::class, 'resolveComplaint'])->middleware('permission:resolve-complaints')->name('hr.complaints.resolve');
             Route::put('complaints/{complaint}/follow-up', [ComplaintController::class, 'updateFollowUp'])->middleware('permission:resolve-complaints')->name('hr.complaints.follow-up');
+        });
+
+        // Visitor Log routes
+        Route::middleware('permission:manage-visitors')->group(function () {
+            Route::get('visitor-logs', [VisitorLogController::class, 'index'])->name('hr.visitor-logs.index');
+            Route::post('visitor-logs', [VisitorLogController::class, 'store'])->middleware('permission:create-visitors')->name('hr.visitor-logs.store');
+            Route::put('visitor-logs/{visitorLog}', [VisitorLogController::class, 'update'])->middleware('permission:edit-visitors')->name('hr.visitor-logs.update');
+            Route::delete('visitor-logs/{visitorLog}', [VisitorLogController::class, 'destroy'])->middleware('permission:delete-visitors')->name('hr.visitor-logs.destroy');
+            Route::put('visitor-logs/{visitorLog}/checkout', [VisitorLogController::class, 'checkout'])->middleware('permission:checkout-visitors')->name('hr.visitor-logs.checkout');
         });
 
         // Employee Transfer Routes

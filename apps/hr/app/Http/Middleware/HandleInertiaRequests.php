@@ -156,7 +156,9 @@ class HandleInertiaRequests extends Middleware
                 'user' => $request->user() ? array_merge(
                     $request->user()->toArray(),
                     [
-                        'avatar' => check_file($request->user()->avatar) ? get_file($request->user()->avatar) : get_file('avatars/avatar.png'),
+                        'avatar' => check_file($request->user()->avatar)
+                            ? get_file($request->user()->avatar)
+                            : (check_file('avatars/avatar.png') ? get_file('avatars/avatar.png') : asset('images/avatar/avatar.png')),
                         'plan' => isSaas() && $request->user()->type === 'company'
                             ? optional($request->user()->plan)->only(['id', 'name', 'max_employees', 'max_users','enable_chatgpt'])
                             : null,
