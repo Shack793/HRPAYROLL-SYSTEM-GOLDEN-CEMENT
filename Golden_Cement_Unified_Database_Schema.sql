@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict 11YpWYLQh7dZ1cWf3EoJHWAsdDUL4WZ76bnXmInYXgrhNUCqQO292N8tT2QXrHL
+\restrict 1egex71zjXwSwEnhmIG43q7czjigeEkPeIDovLuUJA7xaGTZKjGNolaxBnywXEy
 
 -- Dumped from database version 16.15 (Homebrew)
 -- Dumped by pg_dump version 16.15 (Homebrew)
@@ -44,6 +44,13 @@ CREATE SCHEMA billing;
 --
 
 CREATE SCHEMA budgets;
+
+
+--
+-- Name: chat; Type: SCHEMA; Schema: -; Owner: -
+--
+
+CREATE SCHEMA chat;
 
 
 --
@@ -708,6 +715,18 @@ END $$;
 
 
 --
+-- Name: guard_scale_submission(); Type: FUNCTION; Schema: weighbridge; Owner: -
+--
+
+CREATE FUNCTION weighbridge.guard_scale_submission() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    RAISE EXCEPTION 'Scale submissions are append-only' USING ERRCODE = 'P0001';
+END $$;
+
+
+--
 -- Name: guard_ticket(); Type: FUNCTION; Schema: weighbridge; Owner: -
 --
 
@@ -1031,6 +1050,125 @@ CREATE TABLE budgets.lines (
     account_code text NOT NULL,
     period character(7) NOT NULL,
     amount numeric(19,2) NOT NULL
+);
+
+
+--
+-- Name: attachments; Type: TABLE; Schema: chat; Owner: -
+--
+
+CREATE TABLE chat.attachments (
+    id uuid NOT NULL,
+    uploaded_by text NOT NULL,
+    conversation_id uuid,
+    file_name text NOT NULL,
+    content_type text NOT NULL,
+    size_bytes integer NOT NULL,
+    data bytea NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT attachments_content_type_check CHECK ((content_type = ANY (ARRAY['image/jpeg'::text, 'image/png'::text, 'application/pdf'::text]))),
+    CONSTRAINT attachments_size_bytes_check CHECK (((size_bytes > 0) AND (size_bytes <= 5242880)))
+);
+
+
+--
+-- Name: conversations; Type: TABLE; Schema: chat; Owner: -
+--
+
+CREATE TABLE chat.conversations (
+    id uuid NOT NULL,
+    kind text NOT NULL,
+    pair_key text NOT NULL,
+    topic_type text,
+    topic_id uuid,
+    topic_ref text,
+    topic_detail text,
+    status text DEFAULT 'OPEN'::text NOT NULL,
+    resolved_by text,
+    resolved_name text,
+    resolved_at timestamp with time zone,
+    created_by text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    last_message_id bigint,
+    last_message_at timestamp with time zone,
+    CONSTRAINT conversations_check CHECK (((topic_type IS NULL) = (topic_id IS NULL))),
+    CONSTRAINT conversations_kind_check CHECK ((kind = ANY (ARRAY['DESK'::text, 'RETAILER'::text, 'DIRECT'::text]))),
+    CONSTRAINT conversations_status_check CHECK ((status = ANY (ARRAY['OPEN'::text, 'RESOLVED'::text]))),
+    CONSTRAINT conversations_topic_type_check CHECK ((topic_type = ANY (ARRAY['SLIP'::text, 'ORDER'::text])))
+);
+
+
+--
+-- Name: messages; Type: TABLE; Schema: chat; Owner: -
+--
+
+CREATE TABLE chat.messages (
+    id bigint NOT NULL,
+    conversation_id uuid NOT NULL,
+    client_id uuid,
+    side character(1),
+    sender_id text NOT NULL,
+    sender_name text NOT NULL,
+    kind text DEFAULT 'TEXT'::text NOT NULL,
+    body text NOT NULL,
+    attachment_id uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT messages_body_check CHECK ((char_length(body) <= 4000)),
+    CONSTRAINT messages_check CHECK (((kind = 'SYSTEM'::text) OR (side IS NOT NULL))),
+    CONSTRAINT messages_kind_check CHECK ((kind = ANY (ARRAY['TEXT'::text, 'SYSTEM'::text]))),
+    CONSTRAINT messages_side_check CHECK ((side = ANY (ARRAY['A'::bpchar, 'B'::bpchar])))
+);
+
+
+--
+-- Name: messages_id_seq; Type: SEQUENCE; Schema: chat; Owner: -
+--
+
+CREATE SEQUENCE chat.messages_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: messages_id_seq; Type: SEQUENCE OWNED BY; Schema: chat; Owner: -
+--
+
+ALTER SEQUENCE chat.messages_id_seq OWNED BY chat.messages.id;
+
+
+--
+-- Name: parties; Type: TABLE; Schema: chat; Owner: -
+--
+
+CREATE TABLE chat.parties (
+    conversation_id uuid NOT NULL,
+    side character(1) NOT NULL,
+    party_type text NOT NULL,
+    party_key text NOT NULL,
+    label text NOT NULL,
+    assignee_id text,
+    assignee_name text,
+    assigned_at timestamp with time zone,
+    nudged_through bigint,
+    CONSTRAINT parties_party_type_check CHECK ((party_type = ANY (ARRAY['DESK'::text, 'CUSTOMER'::text, 'USER'::text]))),
+    CONSTRAINT parties_side_check CHECK ((side = ANY (ARRAY['A'::bpchar, 'B'::bpchar])))
+);
+
+
+--
+-- Name: reads; Type: TABLE; Schema: chat; Owner: -
+--
+
+CREATE TABLE chat.reads (
+    conversation_id uuid NOT NULL,
+    user_id text NOT NULL,
+    side character(1) NOT NULL,
+    last_read_id bigint NOT NULL,
+    read_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT reads_side_check CHECK ((side = ANY (ARRAY['A'::bpchar, 'B'::bpchar])))
 );
 
 
@@ -6529,6 +6667,55 @@ ALTER SEQUENCE hr.users_id_seq OWNED BY hr.users.id;
 
 
 --
+-- Name: visitor_logs; Type: TABLE; Schema: hr; Owner: -
+--
+
+CREATE TABLE hr.visitor_logs (
+    id bigint NOT NULL,
+    host_user_id bigint NOT NULL,
+    logged_by bigint NOT NULL,
+    visitor_name character varying(255) NOT NULL,
+    visitor_phone character varying(255),
+    visitor_email character varying(255),
+    visitor_company character varying(255),
+    id_type character varying(255),
+    id_number character varying(255),
+    purpose character varying(255) NOT NULL,
+    purpose_details text,
+    check_in_at timestamp(0) without time zone NOT NULL,
+    check_out_at timestamp(0) without time zone,
+    duration_minutes integer,
+    status character varying(255) DEFAULT 'checked_in'::character varying NOT NULL,
+    badge_number character varying(255),
+    vehicle_number character varying(255),
+    number_of_visitors integer DEFAULT 1 NOT NULL,
+    notes text,
+    created_by bigint NOT NULL,
+    created_at timestamp(0) without time zone,
+    updated_at timestamp(0) without time zone
+);
+
+
+--
+-- Name: visitor_logs_id_seq; Type: SEQUENCE; Schema: hr; Owner: -
+--
+
+CREATE SEQUENCE hr.visitor_logs_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: visitor_logs_id_seq; Type: SEQUENCE OWNED BY; Schema: hr; Owner: -
+--
+
+ALTER SEQUENCE hr.visitor_logs_id_seq OWNED BY hr.visitor_logs.id;
+
+
+--
 -- Name: warnings; Type: TABLE; Schema: hr; Owner: -
 --
 
@@ -8836,6 +9023,80 @@ CREATE TABLE weighbridge.gateways (
 
 
 --
+-- Name: scale_submissions; Type: TABLE; Schema: weighbridge; Owner: -
+--
+
+CREATE TABLE weighbridge.scale_submissions (
+    id bigint NOT NULL,
+    scale_id text NOT NULL,
+    source_ticket_no text NOT NULL,
+    ticket_id uuid NOT NULL,
+    payload jsonb NOT NULL,
+    received_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: scale_submissions_id_seq; Type: SEQUENCE; Schema: weighbridge; Owner: -
+--
+
+ALTER TABLE weighbridge.scale_submissions ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME weighbridge.scale_submissions_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: scale_tickets; Type: TABLE; Schema: weighbridge; Owner: -
+--
+
+CREATE TABLE weighbridge.scale_tickets (
+    scale_id text NOT NULL,
+    source_ticket_no text NOT NULL,
+    internal_no text NOT NULL,
+    ticket_id uuid,
+    payload jsonb DEFAULT '{}'::jsonb NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT scale_tickets_source_ticket_no_check CHECK ((source_ticket_no ~ '^[A-Za-z0-9][A-Za-z0-9._/-]{0,47}$'::text))
+);
+
+
+--
+-- Name: scales; Type: TABLE; Schema: weighbridge; Owner: -
+--
+
+CREATE TABLE weighbridge.scales (
+    scale_id text NOT NULL,
+    bridge text NOT NULL,
+    label text NOT NULL,
+    client_id text NOT NULL,
+    enabled boolean DEFAULT true NOT NULL,
+    last_seen_at timestamp with time zone,
+    last_heartbeat_at timestamp with time zone,
+    source_reachable boolean,
+    pending integer DEFAULT 0 NOT NULL,
+    parked integer DEFAULT 0 NOT NULL,
+    scan_errors integer DEFAULT 0 NOT NULL,
+    agent text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT scales_agent_check CHECK ((length(agent) <= 120)),
+    CONSTRAINT scales_bridge_check CHECK ((bridge = ANY (ARRAY['ENTRY'::text, 'EXIT'::text]))),
+    CONSTRAINT scales_check CHECK (((parked >= 0) AND (parked <= pending))),
+    CONSTRAINT scales_client_id_check CHECK (((length(client_id) >= 1) AND (length(client_id) <= 120))),
+    CONSTRAINT scales_label_check CHECK (((length(label) >= 1) AND (length(label) <= 60))),
+    CONSTRAINT scales_pending_check CHECK ((pending >= 0)),
+    CONSTRAINT scales_scale_id_check CHECK ((scale_id ~ '^[a-z][a-z0-9]{0,14}$'::text)),
+    CONSTRAINT scales_scan_errors_check CHECK ((scan_errors >= 0))
+);
+
+
+--
 -- Name: ticket_logs; Type: TABLE; Schema: weighbridge; Owner: -
 --
 
@@ -9000,6 +9261,13 @@ CREATE TABLE weighbridge.tickets (
     CONSTRAINT tickets_waybill_kg_check CHECK ((waybill_kg > (0)::numeric)),
     CONSTRAINT tickets_weight_details CHECK ((((tare_kg IS NULL) = (tare_at IS NULL)) AND ((gross_kg IS NULL) = (gross_at IS NULL))))
 );
+
+
+--
+-- Name: messages id; Type: DEFAULT; Schema: chat; Owner: -
+--
+
+ALTER TABLE ONLY chat.messages ALTER COLUMN id SET DEFAULT nextval('chat.messages_id_seq'::regclass);
 
 
 --
@@ -9822,6 +10090,13 @@ ALTER TABLE ONLY hr.users ALTER COLUMN id SET DEFAULT nextval('hr.users_id_seq':
 
 
 --
+-- Name: visitor_logs id; Type: DEFAULT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.visitor_logs ALTER COLUMN id SET DEFAULT nextval('hr.visitor_logs_id_seq'::regclass);
+
+
+--
 -- Name: warnings id; Type: DEFAULT; Schema: hr; Owner: -
 --
 
@@ -10042,6 +10317,54 @@ ALTER TABLE ONLY budgets.budgets
 
 ALTER TABLE ONLY budgets.lines
     ADD CONSTRAINT lines_pkey PRIMARY KEY (budget_id, account_code, period);
+
+
+--
+-- Name: attachments attachments_pkey; Type: CONSTRAINT; Schema: chat; Owner: -
+--
+
+ALTER TABLE ONLY chat.attachments
+    ADD CONSTRAINT attachments_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: conversations conversations_pair_key_key; Type: CONSTRAINT; Schema: chat; Owner: -
+--
+
+ALTER TABLE ONLY chat.conversations
+    ADD CONSTRAINT conversations_pair_key_key UNIQUE (pair_key);
+
+
+--
+-- Name: conversations conversations_pkey; Type: CONSTRAINT; Schema: chat; Owner: -
+--
+
+ALTER TABLE ONLY chat.conversations
+    ADD CONSTRAINT conversations_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: messages messages_pkey; Type: CONSTRAINT; Schema: chat; Owner: -
+--
+
+ALTER TABLE ONLY chat.messages
+    ADD CONSTRAINT messages_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: parties parties_pkey; Type: CONSTRAINT; Schema: chat; Owner: -
+--
+
+ALTER TABLE ONLY chat.parties
+    ADD CONSTRAINT parties_pkey PRIMARY KEY (conversation_id, side);
+
+
+--
+-- Name: reads reads_pkey; Type: CONSTRAINT; Schema: chat; Owner: -
+--
+
+ALTER TABLE ONLY chat.reads
+    ADD CONSTRAINT reads_pkey PRIMARY KEY (conversation_id, user_id);
 
 
 --
@@ -11621,6 +11944,14 @@ ALTER TABLE ONLY hr.users
 
 
 --
+-- Name: visitor_logs visitor_logs_pkey; Type: CONSTRAINT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.visitor_logs
+    ADD CONSTRAINT visitor_logs_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: warnings warnings_pkey; Type: CONSTRAINT; Schema: hr; Owner: -
 --
 
@@ -12845,6 +13176,38 @@ ALTER TABLE ONLY weighbridge.gateways
 
 
 --
+-- Name: scale_submissions scale_submissions_pkey; Type: CONSTRAINT; Schema: weighbridge; Owner: -
+--
+
+ALTER TABLE ONLY weighbridge.scale_submissions
+    ADD CONSTRAINT scale_submissions_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: scale_tickets scale_tickets_internal_no_key; Type: CONSTRAINT; Schema: weighbridge; Owner: -
+--
+
+ALTER TABLE ONLY weighbridge.scale_tickets
+    ADD CONSTRAINT scale_tickets_internal_no_key UNIQUE (internal_no);
+
+
+--
+-- Name: scale_tickets scale_tickets_pkey; Type: CONSTRAINT; Schema: weighbridge; Owner: -
+--
+
+ALTER TABLE ONLY weighbridge.scale_tickets
+    ADD CONSTRAINT scale_tickets_pkey PRIMARY KEY (scale_id, source_ticket_no);
+
+
+--
+-- Name: scales scales_pkey; Type: CONSTRAINT; Schema: weighbridge; Owner: -
+--
+
+ALTER TABLE ONLY weighbridge.scales
+    ADD CONSTRAINT scales_pkey PRIMARY KEY (scale_id);
+
+
+--
 -- Name: ticket_logs ticket_logs_pkey; Type: CONSTRAINT; Schema: weighbridge; Owner: -
 --
 
@@ -12989,6 +13352,55 @@ CREATE INDEX ix_lines_invoice ON billing.invoice_lines USING btree (invoice_id);
 --
 
 CREATE UNIQUE INDEX ux_lines_active_item ON billing.invoice_lines USING btree (active_item_id) WHERE (active_item_id IS NOT NULL);
+
+
+--
+-- Name: ix_chat_attachments_unattached; Type: INDEX; Schema: chat; Owner: -
+--
+
+CREATE INDEX ix_chat_attachments_unattached ON chat.attachments USING btree (created_at) WHERE (conversation_id IS NULL);
+
+
+--
+-- Name: ix_chat_conversations_recent; Type: INDEX; Schema: chat; Owner: -
+--
+
+CREATE INDEX ix_chat_conversations_recent ON chat.conversations USING btree (last_message_at DESC NULLS LAST);
+
+
+--
+-- Name: ix_chat_conversations_topic; Type: INDEX; Schema: chat; Owner: -
+--
+
+CREATE INDEX ix_chat_conversations_topic ON chat.conversations USING btree (topic_type, topic_id);
+
+
+--
+-- Name: ix_chat_messages_conversation; Type: INDEX; Schema: chat; Owner: -
+--
+
+CREATE INDEX ix_chat_messages_conversation ON chat.messages USING btree (conversation_id, id DESC);
+
+
+--
+-- Name: ix_chat_parties_party; Type: INDEX; Schema: chat; Owner: -
+--
+
+CREATE INDEX ix_chat_parties_party ON chat.parties USING btree (party_type, party_key);
+
+
+--
+-- Name: ix_chat_reads_user; Type: INDEX; Schema: chat; Owner: -
+--
+
+CREATE INDEX ix_chat_reads_user ON chat.reads USING btree (user_id);
+
+
+--
+-- Name: ux_chat_messages_client; Type: INDEX; Schema: chat; Owner: -
+--
+
+CREATE UNIQUE INDEX ux_chat_messages_client ON chat.messages USING btree (conversation_id, sender_id, client_id) WHERE (client_id IS NOT NULL);
 
 
 --
@@ -13381,6 +13793,34 @@ CREATE INDEX sessions_last_activity_index ON hr.sessions USING btree (last_activ
 --
 
 CREATE INDEX sessions_user_id_index ON hr.sessions USING btree (user_id);
+
+
+--
+-- Name: visitor_logs_created_by_index; Type: INDEX; Schema: hr; Owner: -
+--
+
+CREATE INDEX visitor_logs_created_by_index ON hr.visitor_logs USING btree (created_by);
+
+
+--
+-- Name: visitor_logs_host_user_id_index; Type: INDEX; Schema: hr; Owner: -
+--
+
+CREATE INDEX visitor_logs_host_user_id_index ON hr.visitor_logs USING btree (host_user_id);
+
+
+--
+-- Name: visitor_logs_logged_by_index; Type: INDEX; Schema: hr; Owner: -
+--
+
+CREATE INDEX visitor_logs_logged_by_index ON hr.visitor_logs USING btree (logged_by);
+
+
+--
+-- Name: visitor_logs_status_check_in_at_index; Type: INDEX; Schema: hr; Owner: -
+--
+
+CREATE INDEX visitor_logs_status_check_in_at_index ON hr.visitor_logs USING btree (status, check_in_at);
 
 
 --
@@ -13965,6 +14405,27 @@ CREATE INDEX ix_gate_vehicle_departed ON weighbridge.gate_passes USING btree (ve
 
 
 --
+-- Name: ix_scale_submissions_ticket; Type: INDEX; Schema: weighbridge; Owner: -
+--
+
+CREATE INDEX ix_scale_submissions_ticket ON weighbridge.scale_submissions USING btree (scale_id, source_ticket_no, id);
+
+
+--
+-- Name: ix_scale_tickets_feed; Type: INDEX; Schema: weighbridge; Owner: -
+--
+
+CREATE INDEX ix_scale_tickets_feed ON weighbridge.scale_tickets USING btree (scale_id, updated_at DESC, source_ticket_no);
+
+
+--
+-- Name: ix_scale_tickets_visit; Type: INDEX; Schema: weighbridge; Owner: -
+--
+
+CREATE INDEX ix_scale_tickets_visit ON weighbridge.scale_tickets USING btree (ticket_id);
+
+
+--
 -- Name: ix_wb_latest_import; Type: INDEX; Schema: weighbridge; Owner: -
 --
 
@@ -14455,6 +14916,13 @@ CREATE TRIGGER gate_passes_guard BEFORE DELETE OR UPDATE ON weighbridge.gate_pas
 
 
 --
+-- Name: scale_submissions scale_submissions_guard; Type: TRIGGER; Schema: weighbridge; Owner: -
+--
+
+CREATE TRIGGER scale_submissions_guard BEFORE DELETE OR UPDATE ON weighbridge.scale_submissions FOR EACH ROW EXECUTE FUNCTION weighbridge.guard_scale_submission();
+
+
+--
 -- Name: ticket_logs ticket_logs_guard; Type: TRIGGER; Schema: weighbridge; Owner: -
 --
 
@@ -14570,6 +15038,46 @@ ALTER TABLE ONLY budgets.lines
 
 ALTER TABLE ONLY budgets.lines
     ADD CONSTRAINT lines_budget_id_fkey FOREIGN KEY (budget_id) REFERENCES budgets.budgets(id);
+
+
+--
+-- Name: attachments attachments_conversation_id_fkey; Type: FK CONSTRAINT; Schema: chat; Owner: -
+--
+
+ALTER TABLE ONLY chat.attachments
+    ADD CONSTRAINT attachments_conversation_id_fkey FOREIGN KEY (conversation_id) REFERENCES chat.conversations(id) ON DELETE CASCADE;
+
+
+--
+-- Name: messages messages_attachment_id_fkey; Type: FK CONSTRAINT; Schema: chat; Owner: -
+--
+
+ALTER TABLE ONLY chat.messages
+    ADD CONSTRAINT messages_attachment_id_fkey FOREIGN KEY (attachment_id) REFERENCES chat.attachments(id);
+
+
+--
+-- Name: messages messages_conversation_id_fkey; Type: FK CONSTRAINT; Schema: chat; Owner: -
+--
+
+ALTER TABLE ONLY chat.messages
+    ADD CONSTRAINT messages_conversation_id_fkey FOREIGN KEY (conversation_id) REFERENCES chat.conversations(id) ON DELETE CASCADE;
+
+
+--
+-- Name: parties parties_conversation_id_fkey; Type: FK CONSTRAINT; Schema: chat; Owner: -
+--
+
+ALTER TABLE ONLY chat.parties
+    ADD CONSTRAINT parties_conversation_id_fkey FOREIGN KEY (conversation_id) REFERENCES chat.conversations(id) ON DELETE CASCADE;
+
+
+--
+-- Name: reads reads_conversation_id_fkey; Type: FK CONSTRAINT; Schema: chat; Owner: -
+--
+
+ALTER TABLE ONLY chat.reads
+    ADD CONSTRAINT reads_conversation_id_fkey FOREIGN KEY (conversation_id) REFERENCES chat.conversations(id) ON DELETE CASCADE;
 
 
 --
@@ -16877,6 +17385,30 @@ ALTER TABLE ONLY hr.user_email_templates
 
 
 --
+-- Name: visitor_logs visitor_logs_created_by_foreign; Type: FK CONSTRAINT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.visitor_logs
+    ADD CONSTRAINT visitor_logs_created_by_foreign FOREIGN KEY (created_by) REFERENCES hr.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: visitor_logs visitor_logs_host_user_id_foreign; Type: FK CONSTRAINT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.visitor_logs
+    ADD CONSTRAINT visitor_logs_host_user_id_foreign FOREIGN KEY (host_user_id) REFERENCES hr.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: visitor_logs visitor_logs_logged_by_foreign; Type: FK CONSTRAINT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.visitor_logs
+    ADD CONSTRAINT visitor_logs_logged_by_foreign FOREIGN KEY (logged_by) REFERENCES hr.users(id) ON DELETE CASCADE;
+
+
+--
 -- Name: warnings warnings_approved_by_foreign; Type: FK CONSTRAINT; Schema: hr; Owner: -
 --
 
@@ -17709,6 +18241,38 @@ ALTER TABLE ONLY weighbridge.gate_passes
 
 
 --
+-- Name: scale_submissions scale_submissions_scale_id_source_ticket_no_fkey; Type: FK CONSTRAINT; Schema: weighbridge; Owner: -
+--
+
+ALTER TABLE ONLY weighbridge.scale_submissions
+    ADD CONSTRAINT scale_submissions_scale_id_source_ticket_no_fkey FOREIGN KEY (scale_id, source_ticket_no) REFERENCES weighbridge.scale_tickets(scale_id, source_ticket_no);
+
+
+--
+-- Name: scale_submissions scale_submissions_ticket_id_fkey; Type: FK CONSTRAINT; Schema: weighbridge; Owner: -
+--
+
+ALTER TABLE ONLY weighbridge.scale_submissions
+    ADD CONSTRAINT scale_submissions_ticket_id_fkey FOREIGN KEY (ticket_id) REFERENCES weighbridge.tickets(id);
+
+
+--
+-- Name: scale_tickets scale_tickets_scale_id_fkey; Type: FK CONSTRAINT; Schema: weighbridge; Owner: -
+--
+
+ALTER TABLE ONLY weighbridge.scale_tickets
+    ADD CONSTRAINT scale_tickets_scale_id_fkey FOREIGN KEY (scale_id) REFERENCES weighbridge.scales(scale_id);
+
+
+--
+-- Name: scale_tickets scale_tickets_ticket_id_fkey; Type: FK CONSTRAINT; Schema: weighbridge; Owner: -
+--
+
+ALTER TABLE ONLY weighbridge.scale_tickets
+    ADD CONSTRAINT scale_tickets_ticket_id_fkey FOREIGN KEY (ticket_id) REFERENCES weighbridge.tickets(id);
+
+
+--
 -- Name: ticket_logs ticket_logs_ticket_id_fkey; Type: FK CONSTRAINT; Schema: weighbridge; Owner: -
 --
 
@@ -17776,5 +18340,5 @@ ALTER TABLE ONLY weighbridge.tickets
 -- PostgreSQL database dump complete
 --
 
-\unrestrict 11YpWYLQh7dZ1cWf3EoJHWAsdDUL4WZ76bnXmInYXgrhNUCqQO292N8tT2QXrHL
+\unrestrict 1egex71zjXwSwEnhmIG43q7czjigeEkPeIDovLuUJA7xaGTZKjGNolaxBnywXEy
 
