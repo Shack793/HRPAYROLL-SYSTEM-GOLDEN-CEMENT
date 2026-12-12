@@ -2,7 +2,9 @@
 # Keycloak for production: an optimised build (PostgreSQL, health and metrics on the management port),
 # the Golden Cement Ghana Ltd. sign-in theme, the blocked-password list and the production realm.
 #   docker build -f infra/keycloak/Dockerfile -t golden-cement/keycloak infra/keycloak
-FROM quay.io/keycloak/keycloak:26.8.2 AS build
+FROM quay.io/keycloak/keycloak:26.8.2 AS keycloak
+
+FROM keycloak AS build
 ENV KC_DB=postgres \
     KC_HEALTH_ENABLED=true \
     KC_METRICS_ENABLED=true \
@@ -22,7 +24,20 @@ ADD --chmod=644 --checksum=sha256:b530942257fb935f8b2cfaa5f8eb5bd59c555fd8e8d01b
     /opt/keycloak/lib/lib/main/com.google.guava.guava-33.6.0-jre.jar
 RUN /opt/keycloak/bin/kc.sh build
 
-FROM quay.io/keycloak/keycloak:26.8.2
+# Keycloak's image is rebuilt only now and then, so it can lag Red Hat's security fixes (glibc's CVE-2026-136270
+# was one), and it has no package manager of its own. This stage upgrades a copy of its system from Red Hat's free
+# UBI repositories and keeps only the files the upgrade wrote, the package database among them, for the image.
+FROM registry.access.redhat.com/ubi9 AS os-fixes
+COPY --from=keycloak / /rootfs
+RUN touch /tmp/before \
+    && dnf --installroot=/rootfs --releasever=9 --setopt=install_weak_deps=False --nodocs -y upgrade \
+    && dnf --installroot=/rootfs clean all \
+    && mkdir /fixes && cd /rootfs \
+    && find . -cnewer /tmp/before ! -type d ! -path './var/cache/*' ! -path './var/log/*' ! -path './var/lib/dnf/*' \
+        -exec cp -a --parents -t /fixes {} +
+
+FROM keycloak
+COPY --from=os-fixes /fixes/ /
 COPY --from=build /opt/keycloak/ /opt/keycloak/
 COPY keycloak.conf /opt/keycloak/conf/keycloak.conf
 COPY password-blacklists/ /opt/keycloak/data/password-blacklists/

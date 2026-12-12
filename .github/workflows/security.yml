@@ -55,16 +55,26 @@ jobs:
       - run: npm ci
       - name: npm audit (fails on high and critical)
         run: npm audit --audit-level=high --omit=dev
+      # The NVD API when the repository has an NVD_API_KEY secret, otherwise the NVD's own data feeds, which need no
+      # key (an empty key stopped the check before it began). The key is read from the environment, so it never
+      # reaches the command line or Maven's logs, and the NVD copy stays out of the cached Maven repository.
       - name: OWASP dependency-check for the API (fails on CVSS 9 and above)
         working-directory: apps/finance-api
         env:
           NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
-        run: ./mvnw -B -ntp org.owasp:dependency-check-maven:check -DfailBuildOnCVSS=9 -DnvdApiKey="$NVD_API_KEY" -Dformats=HTML,SARIF
+        run: |
+          if [ -n "$NVD_API_KEY" ]; then nvd=-DnvdApiKeyEnvironmentVariable=NVD_API_KEY
+          else nvd='-DnvdDatafeedUrl=https://nvd.nist.gov/feeds/json/cve/2.0/nvdcve-2.0-{0}.json.gz'; fi
+          ./mvnw -B -ntp org.owasp:dependency-check-maven:check -DfailBuildOnCVSS=9 "$nvd" \
+            -DsuppressionFile=dependency-check-suppressions.xml -DdataDirectory="$RUNNER_TEMP/dependency-check" \
+            -Dformats=HTML,SARIF
       # The Trivy image, not the action: the action's old version tags were removed, which broke this job.
+      # The API's POMs come from the Maven repository the check above filled, not from Maven Central, which turns
+      # runners away when they ask too often (429).
       - name: Trivy filesystem scan (fails on fixable critical and high)
         run: |
-          docker run --rm -v "$PWD:/src" -w /src aquasec/trivy:${{ env.TRIVY_VERSION }} fs \
-            --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 .
+          docker run --rm -v "$PWD:/src" -v "$HOME/.m2/repository:/root/.m2/repository:ro" -w /src \
+            aquasec/trivy:${{ env.TRIVY_VERSION }} fs --offline-scan --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 .
       - uses: actions/upload-artifact@v5
         if: always()
         with: { name: dependency-check, path: apps/finance-api/target/dependency-check-report.*, if-no-files-found: ignore }
@@ -74,6 +84,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+      # Four images and the scanner's databases outgrow the runner's free disk (the Keycloak scan ran out of room),
+      # so the SDKs the runner comes with and no step here uses make way.
+      - name: Disk space for the images
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
       - name: Build
         run: |
           docker build -t golden-cement/finance-api apps/finance-api
@@ -82,8 +98,10 @@ jobs:
           docker build -t golden-cement/hr apps/hr
       - name: Scan (fails on fixable critical and high)
         run: |
+          # One copy of the scanner's databases, downloaded once for every image.
           for image in finance-api finance-web keycloak; do
-            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:${{ env.TRIVY_VERSION }} image \
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$RUNNER_TEMP/trivy:/root/.cache" \
+              aquasec/trivy:${{ env.TRIVY_VERSION }} image \
               --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 "golden-cement/$image" || failed="$failed $image"
           done
           # Every image is scanned before the job fails, so one report shows all of them.

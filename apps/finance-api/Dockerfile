@@ -9,7 +9,10 @@ RUN --mount=type=cache,target=/root/.m2 \
     ./mvnw -q -B package -DskipTests && cp target/finance-api-*.jar /src/app.jar
 
 FROM eclipse-temurin:25-jre
-RUN useradd --system --uid 10001 finance && mkdir -p /var/lib/finance/documents && chown finance /var/lib/finance/documents
+# Ubuntu publishes security fixes days or weeks before the base image is rebuilt with them (glibc's
+# CVE-2026-136270 was one), so the image takes them when it is built.
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y && rm -rf /var/lib/apt/lists/* \
+    && useradd --system --uid 10001 finance && mkdir -p /var/lib/finance/documents && chown finance /var/lib/finance/documents
 USER finance
 WORKDIR /app
 COPY --from=build /src/app.jar app.jar

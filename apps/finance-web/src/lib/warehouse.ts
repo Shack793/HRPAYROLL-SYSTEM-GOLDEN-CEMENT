@@ -59,3 +59,19 @@ export function siteLine(d: Distribution | null): string | null {
   const parts = [d.siteName, d.siteAddress, d.digitalAddress, d.zone ? `zone ${d.zone}` : null].filter(Boolean);
   return parts.length ? parts.join(" · ") : null;
 }
+
+/** A truck number down to its letters and digits, so "gt8812", "GT 8812-21" and "GT-8812 21" are the same truck. */
+export function plateKey(reg: string | null | undefined): string {
+  return (reg ?? "").replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+}
+
+/** Does the truck number hold what was typed, whatever the case, spaces and dashes? Nothing typed finds every truck. */
+export function truckMatches(reg: string | null | undefined, typed: string | null | undefined): boolean {
+  const key = plateKey(typed);
+  return !key || plateKey(reg).includes(key);
+}
+
+/** One raw load on the board: a company truck's trip on its booking, or a supplier's truck on its gate pass. */
+export function rawLoadKey(l: RawLoad): string {
+  return l.kind === "COMPANY_TRUCK" ? `trip-${l.appointmentId}-${l.tripNo}` : `pass-${l.passNo}`;
+}
