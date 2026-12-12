@@ -100,7 +100,7 @@ test("step-up asks for the authenticator code and the session then shows a secon
   await expect(page.getByText("Signed in with a second factor")).toBeVisible();
 });
 
-test("giving someone the finance manager role waits for the finance manager to approve", async ({ page, browser }) => {
+test("roles a system administrator gives apply at once, without approval", async ({ page }) => {
   test.setTimeout(180_000);
   const stamp = Date.now().toString(36);
   const username = `adwoa.lead${stamp}`;
@@ -111,31 +111,19 @@ test("giving someone the finance manager role waits for the finance manager to a
   await dialog.getByLabel("Last name").fill(`Lead${stamp}`);
   await dialog.getByLabel("Email").fill(`${username}@pms.local`);
   await dialog.getByText("Finance manager", { exact: true }).click();
+  await dialog.getByText("System administrator", { exact: true }).click();
   await dialog.getByText("Auditor", { exact: true }).click();
   await dialog.getByRole("button", { name: "Create account" }).click();
-  await expect(page.getByText(/waits for the finance manager.s approval \(APR-/)).toBeVisible();
+  await expect(page.getByText(/can now sign in/).first()).toBeVisible();
+  await expect(page.getByRole("dialog")).not.toContainText("approval");
   await page.getByRole("button", { name: "Done" }).click();
   const row = page.locator("tbody tr").filter({ hasText: username });
+  await expect(row).toContainText("Finance manager");
+  await expect(row).toContainText("System administrator");
   await expect(row).toContainText("Auditor");
-  await expect(row).toContainText("Finance manager: awaiting approval");
-
-  // The finance manager approves it.
-  {
-    const { context, page: manager } = await fresh(browser);
-    await signIn(manager, "manager", "/finance/approvals");
-    const item = manager.getByRole("button", { name: new RegExp(`Give Adwoa Lead${stamp} the Finance manager role`) }).first();
-    await item.click();
-    await manager.getByRole("button", { name: "Approve" }).click();
-    await expect(manager.getByText(/Approved APR-/)).toBeVisible();
-    await context.close();
-  }
-
-  await page.reload();
-  const after = page.locator("tbody tr").filter({ hasText: username });
-  await expect(after).not.toContainText("awaiting approval");
-  await expect(after).toContainText("Finance manager");
+  await expect(row).not.toContainText("awaiting approval");
   await page.goto("/finance/audit?entity=user");
-  await expect(page.getByText("staff.role_granted").first()).toBeVisible();
+  await expect(page.getByText("staff.privileged_granted").first()).toBeVisible();
 
   // Clean up.
   await page.goto("/finance/staff");

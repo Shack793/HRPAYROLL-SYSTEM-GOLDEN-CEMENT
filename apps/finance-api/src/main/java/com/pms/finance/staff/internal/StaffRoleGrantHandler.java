@@ -13,9 +13,9 @@ import java.util.Set;
 import org.springframework.stereotype.Component;
 
 /**
- * Gives the finance manager role once a second person (the finance manager) has
- * approved it. Existing system administrator requests remain decidable for compatibility.
- * The person must still exist, be active and be staff; otherwise the approval is refused.
+ * Decides staff role requests made before a system administrator's roles applied at once. No new ones are
+ * made; {@link StaffRoleRequestsJob} closes those still waiting, and until it does a finance manager can still
+ * approve one. The person must still exist, be active and be staff; otherwise the approval is refused.
  */
 @Component
 class StaffRoleGrantHandler implements ApprovalHandler {

@@ -9175,7 +9175,6 @@ export interface components {
         Created: {
             member?: components["schemas"]["StaffMember"];
             temporaryPassword?: string;
-            pendingRequestNo?: string;
         };
         StaffMember: {
             id?: string;

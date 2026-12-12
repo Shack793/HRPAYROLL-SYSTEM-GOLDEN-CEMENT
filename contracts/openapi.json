@@ -22906,9 +22906,6 @@
           },
           "temporaryPassword": {
             "type": "string"
-          },
-          "pendingRequestNo": {
-            "type": "string"
           }
         }
       },

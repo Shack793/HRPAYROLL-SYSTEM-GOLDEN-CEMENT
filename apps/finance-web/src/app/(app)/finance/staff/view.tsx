@@ -21,7 +21,7 @@ type Member = {
   activeSessions: number; lastActive: string | null; you: boolean;
   lastSignIn: string | null; pendingRoles: string[]; pendingRequestNo: string | null;
 };
-type Created = { member: Member; temporaryPassword: string; pendingRequestNo: string | null };
+type Created = { member: Member; temporaryPassword: string };
 type RoleInfo = { name: string; label: string; description: string; kind: "STAFF" | "DISTRIBUTOR"; permissions: string[] };
 type Detail = {
   member: Member;
@@ -275,7 +275,6 @@ function MemberForm({ state, onClose, roles, onCreated }: {
   const [userTouched, setUserTouched] = React.useState(false);
   const [linked, setLinked] = React.useState<PickedCustomer | null>(null);
   const [created, setCreated] = React.useState<Created | null>(null);
-  const roleLabel = (r: string) => roles.find((x) => x.name === r)?.label ?? humanize(r);
 
   React.useEffect(() => {
     if (!state) return;
@@ -305,12 +304,6 @@ function MemberForm({ state, onClose, roles, onCreated }: {
     success: () => (editing ? "Details saved" : "Account created"), invalidate: INVALIDATE,
     onSuccess: (out) => {
       if (!editing) { setCreated(out as Created); return; }
-      const m = out as Member;
-      if (m.pendingRoles.length) {
-        toast.info(`${m.pendingRoles.map(roleLabel).join(" and ")}: awaiting approval`, {
-          description: `Giving this role needs the finance manager's approval (${m.pendingRequestNo}). It is added when they approve it.`, duration: 9000,
-        });
-      }
       onClose();
     },
   });
@@ -324,12 +317,6 @@ function MemberForm({ state, onClose, roles, onCreated }: {
       <Dialog open={!!state} onOpenChange={(o) => !o && onClose()} title={`${created.member.name} can now sign in`}
         footer={<><Button onClick={() => { onClose(); onCreated(created.member.id); }}>Open their account</Button><Button variant="primary" onClick={onClose}>Done</Button></>}>
         <div className="grid gap-4">
-          {created.pendingRequestNo ? (
-            <p className="flex items-start gap-2.5 rounded-xl border border-warn/25 bg-warn-soft px-3.5 py-3 text-[13px] text-fg">
-              <Hourglass className="mt-0.5 size-4 shrink-0 text-warn" />
-              <span><b className="font-semibold">{created.member.pendingRoles.map(roleLabel).join(" and ")}</b> waits for the finance manager&apos;s approval ({created.pendingRequestNo}). Until then they have {created.member.roles.length ? created.member.roles.map(roleLabel).join(", ") : "no role"}.</span>
-            </p>
-          ) : null}
           <p className="text-[13.5px] text-muted">Give them their username and this temporary password in person or by phone. It is shown only once; at first sign-in they choose their own{created.member.requiredActions.includes("CONFIGURE_TOTP") ? " and set up an authenticator app" : ""}.</p>
           <dl className="grid gap-3 rounded-xl border border-border bg-surface-2 p-4">
             <div className="flex items-center justify-between gap-3"><dt className="text-[12.5px] text-muted">Username</dt><dd className="font-mono text-[14px] text-fg">{created.member.username}</dd></div>

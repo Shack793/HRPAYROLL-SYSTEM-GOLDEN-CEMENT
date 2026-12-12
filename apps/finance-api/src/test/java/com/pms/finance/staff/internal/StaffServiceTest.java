@@ -3,6 +3,7 @@ package com.pms.finance.staff.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -73,50 +74,55 @@ class StaffServiceTest {
     }
 
     @Test
-    void systemAdministratorIsGrantedImmediatelyOnCreation() {
+    void everyRoleAnAdministratorGivesOnCreationAppliesAtOnce() {
         directory.add("manager", Set.of(Roles.FINANCE_MANAGER), true);
-        StaffService.Created created = asAdmin(() -> staff.create(input("new.admin", List.of(Roles.SYSTEM_ADMIN), null, false)));
-        assertThat(created.pendingRequestNo()).isNull();
-        assertThat(created.member().roles()).containsExactly(Roles.SYSTEM_ADMIN);
+        StaffService.Created created = asAdmin(() -> staff.create(
+                input("efua.mensah", List.of(Roles.FINANCE_MANAGER, Roles.SYSTEM_ADMIN, Roles.AUDITOR), null, false)));
+        assertThat(directory.byUsername("efua.mensah").roles)
+                .containsExactlyInAnyOrder(Roles.FINANCE_MANAGER, Roles.SYSTEM_ADMIN, Roles.AUDITOR);
+        assertThat(created.member().roles()).containsExactlyInAnyOrder(Roles.FINANCE_MANAGER, Roles.SYSTEM_ADMIN, Roles.AUDITOR);
         assertThat(created.member().pendingRoles()).isEmpty();
         verify(approvals, never()).submit(any());
+        verify(audit).record(eq("staff.privileged_granted"), eq("user"), any(), any(), any());
     }
 
     @Test
-    void systemAdministratorIsGrantedImmediatelyOnUpdate() {
+    void everyRoleAnAdministratorGivesOnUpdateAppliesAtOnce() {
         directory.add("manager", Set.of(Roles.FINANCE_MANAGER), true);
-        String id = directory.add("new.admin", Set.of(Roles.AUDITOR), true);
+        String id = directory.add("kojo", Set.of(Roles.CASHIER), true);
         StaffService.StaffMember member = asAdmin(() -> staff.update(id,
-                new StaffService.UpdateInput("New", "Admin", "admin@pms.local", List.of(Roles.SYSTEM_ADMIN), null)));
-        assertThat(member.roles()).containsExactly(Roles.SYSTEM_ADMIN);
+                new StaffService.UpdateInput("Kojo", "Antwi", "kojo@pms.local", List.of(Roles.CASHIER, Roles.FINANCE_MANAGER, Roles.SYSTEM_ADMIN), null)));
+        assertThat(directory.entries.get(id).roles).containsExactlyInAnyOrder(Roles.CASHIER, Roles.FINANCE_MANAGER, Roles.SYSTEM_ADMIN);
         assertThat(member.pendingRoles()).isEmpty();
         verify(approvals, never()).submit(any());
+        verify(audit).record(eq("staff.privileged_granted"), eq("user"), eq(id), any(), any());
+
+        // Ordinary roles don't get the extra audit line.
+        String other = directory.add("ama", Set.of(Roles.CASHIER), true);
+        asAdmin(() -> staff.update(other, new StaffService.UpdateInput("Ama", "Owusu", "ama@pms.local", List.of(Roles.CASHIER, Roles.AUDITOR), null)));
+        verify(audit, never()).record(eq("staff.privileged_granted"), eq("user"), eq(other), any(), any());
     }
 
     @Test
-    void privilegedRolesWaitForTheFinanceManager() {
-        directory.add("manager", Set.of(Roles.FINANCE_MANAGER), true);
-        StaffService.Created created = asAdmin(() -> staff.create(input("efua.mensah", List.of(Roles.FINANCE_MANAGER, Roles.AUDITOR), null, false)));
-        assertThat(created.pendingRequestNo()).isEqualTo("APR-2026-000042");
-        assertThat(directory.byUsername("efua.mensah").roles).containsExactly(Roles.AUDITOR);
-        ArgumentCaptor<ApprovalsApi.Submission> sent = ArgumentCaptor.forClass(ApprovalsApi.Submission.class);
-        verify(approvals).submit(sent.capture());
-        assertThat(sent.getValue().actionType()).isEqualTo("STAFF_ROLE_GRANT");
-        assertThat(sent.getValue().payload().get("roles")).isEqualTo(List.of(Roles.FINANCE_MANAGER));
+    void requestsLeftWaitingAreGivenAndClosed() {
+        String waiting = directory.add("rich", Set.of(Roles.AUDITOR), true);
+        String suspended = directory.add("yaw", Set.of(Roles.CASHIER), false);
+        UUID first = UUID.randomUUID();
+        UUID second = UUID.randomUUID();
+        UUID third = UUID.randomUUID();
+        when(approvals.pending("STAFF_ROLE_GRANT")).thenReturn(List.of(
+                new ApprovalsApi.Pending(first, "APR-2026-000032", null, "rich", Map.of("userId", waiting, "roles", List.of(Roles.SYSTEM_ADMIN))),
+                new ApprovalsApi.Pending(second, "APR-2026-000033", null, "yaw", Map.of("userId", suspended, "roles", List.of(Roles.FINANCE_MANAGER))),
+                new ApprovalsApi.Pending(third, "APR-2026-000034", null, "gone", Map.of("userId", "no-such-person", "roles", List.of(Roles.SYSTEM_ADMIN)))));
 
-        // Adding a privileged role later also waits; taking one away is immediate.
-        String id = directory.add("kojo", Set.of(Roles.CASHIER, Roles.SYSTEM_ADMIN), true);
-        asAdmin(() -> staff.update(id, new StaffService.UpdateInput("Kojo", "Antwi", "kojo@pms.local", List.of(Roles.CASHIER, Roles.FINANCE_MANAGER), null)));
-        assertThat(directory.entries.get(id).roles).containsExactly(Roles.CASHIER);
-    }
+        assertThat(asAdmin(staff::settleWaitingRoleRequests)).isEqualTo(3);
 
-    @Test
-    void withNobodyElseToApproveTheRoleIsGivenAndTheAuditSaysSo() {
-        StaffService.Created created = asAdmin(() -> staff.create(input("first.manager", List.of(Roles.FINANCE_MANAGER), null, false)));
-        assertThat(created.pendingRequestNo()).isNull();
-        assertThat(directory.byUsername("first.manager").roles).containsExactly(Roles.FINANCE_MANAGER);
-        verify(approvals, never()).submit(any());
-        verify(audit).record(eq("staff.privileged_grant_unreviewed"), eq("user"), any(), any(), any());
+        assertThat(directory.entries.get(waiting).roles).containsExactlyInAnyOrder(Roles.AUDITOR, Roles.SYSTEM_ADMIN);
+        assertThat(directory.entries.get(suspended).roles).containsExactly(Roles.CASHIER);
+        verify(approvals).withdraw(eq(first), contains("no longer need approval"));
+        verify(approvals).withdraw(eq(second), contains("suspended"));
+        verify(approvals).withdraw(eq(third), contains("no longer exists"));
+        verify(audit).record(eq("staff.role_granted"), eq("user"), eq(waiting), any(), any());
     }
 
     @Test
