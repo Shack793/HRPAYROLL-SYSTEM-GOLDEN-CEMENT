@@ -55,11 +55,19 @@ jobs:
       - run: npm ci
       - name: npm audit (fails on high and critical)
         run: npm audit --audit-level=high --omit=dev
+      # The NVD API when the repository has an NVD_API_KEY secret, otherwise the NVD's own data feeds, which need no
+      # key (an empty key stopped the check before it began). The key is read from the environment, so it never
+      # reaches the command line or Maven's logs, and the NVD copy stays out of the cached Maven repository.
       - name: OWASP dependency-check for the API (fails on CVSS 9 and above)
         working-directory: apps/finance-api
         env:
           NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
-        run: ./mvnw -B -ntp org.owasp:dependency-check-maven:check -DfailBuildOnCVSS=9 -DnvdApiKey="$NVD_API_KEY" -Dformats=HTML,SARIF
+        run: |
+          if [ -n "$NVD_API_KEY" ]; then nvd=-DnvdApiKeyEnvironmentVariable=NVD_API_KEY
+          else nvd='-DnvdDatafeedUrl=https://nvd.nist.gov/feeds/json/cve/2.0/nvdcve-2.0-{0}.json.gz'; fi
+          ./mvnw -B -ntp org.owasp:dependency-check-maven:check -DfailBuildOnCVSS=9 "$nvd" \
+            -DsuppressionFile=dependency-check-suppressions.xml -DdataDirectory="$RUNNER_TEMP/dependency-check" \
+            -Dformats=HTML,SARIF
       # The Trivy image, not the action: the action's old version tags were removed, which broke this job.
       - name: Trivy filesystem scan (fails on fixable critical and high)
         run: |

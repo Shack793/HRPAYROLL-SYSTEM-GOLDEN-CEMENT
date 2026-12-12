@@ -11,13 +11,13 @@ import { useTranslation } from 'react-i18next';
 
 export default function StripeSettings() {
   const { t } = useTranslation();
-  // Stripe Settings form state
+  // Stripe Settings form state; the keys start empty (the inputs show their format), since sample keys read as leaked secrets
   const [stripeSettings, setStripeSettings] = useState({
     enabled: false,
     testMode: true,
-    publishableKey: 'pk_test_51AbCdEfGhIjKlMnOpQrStUvWxYz12345678901234',
-    secretKey: 'sk_test_51AbCdEfGhIjKlMnOpQrStUvWxYz12345678901234',
-    webhookSecret: 'whsec_1234567890abcdefghijklmnopqrstuvwxyz1234'
+    publishableKey: '',
+    secretKey: '',
+    webhookSecret: ''
   });
 
   // Password visibility state
