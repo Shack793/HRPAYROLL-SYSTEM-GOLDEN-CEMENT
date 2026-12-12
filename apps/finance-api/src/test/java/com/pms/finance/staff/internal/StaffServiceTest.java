@@ -73,6 +73,27 @@ class StaffServiceTest {
     }
 
     @Test
+    void systemAdministratorIsGrantedImmediatelyOnCreation() {
+        directory.add("manager", Set.of(Roles.FINANCE_MANAGER), true);
+        StaffService.Created created = asAdmin(() -> staff.create(input("new.admin", List.of(Roles.SYSTEM_ADMIN), null, false)));
+        assertThat(created.pendingRequestNo()).isNull();
+        assertThat(created.member().roles()).containsExactly(Roles.SYSTEM_ADMIN);
+        assertThat(created.member().pendingRoles()).isEmpty();
+        verify(approvals, never()).submit(any());
+    }
+
+    @Test
+    void systemAdministratorIsGrantedImmediatelyOnUpdate() {
+        directory.add("manager", Set.of(Roles.FINANCE_MANAGER), true);
+        String id = directory.add("new.admin", Set.of(Roles.AUDITOR), true);
+        StaffService.StaffMember member = asAdmin(() -> staff.update(id,
+                new StaffService.UpdateInput("New", "Admin", "admin@pms.local", List.of(Roles.SYSTEM_ADMIN), null)));
+        assertThat(member.roles()).containsExactly(Roles.SYSTEM_ADMIN);
+        assertThat(member.pendingRoles()).isEmpty();
+        verify(approvals, never()).submit(any());
+    }
+
+    @Test
     void privilegedRolesWaitForTheFinanceManager() {
         directory.add("manager", Set.of(Roles.FINANCE_MANAGER), true);
         StaffService.Created created = asAdmin(() -> staff.create(input("efua.mensah", List.of(Roles.FINANCE_MANAGER, Roles.AUDITOR), null, false)));

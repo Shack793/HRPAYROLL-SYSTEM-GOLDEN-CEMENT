@@ -44,7 +44,7 @@ import org.springframework.transaction.annotation.Transactional;
  * The rules for managing people's sign-ins. Keycloak stores them; this decides what is allowed:
  * only the plant's roles can be given, a distributor login is tied to one real distributor and nothing
  * else, nobody can suspend, delete or re-role themselves, and the last active administrator stays.
- * Giving someone the finance manager or system administrator role needs a second person (the finance
+ * Giving someone the finance manager role needs a second person (the finance
  * manager, through approvals). When the installation enforces step-up, every change needs a fresh
  * second factor. Every change is audited (never a password) and the person is told by e-mail.
  */
@@ -85,8 +85,10 @@ public class StaffService {
             Map.entry(Roles.DISTRIBUTOR, new String[] {"Distributor", "Orders, pays and follows deliveries for their own account in the distributor portal."}),
             Map.entry(Roles.RETAILER, new String[] {"Retailer", "Orders cement through a distributor's account, added by that distributor; sees only their own orders, never the account's money."}));
 
-    /** Roles that are never given by one person alone. */
+    /** Roles monitored for privileged sign-in activity. */
     static final List<String> PRIVILEGED = List.of(Roles.FINANCE_MANAGER, Roles.SYSTEM_ADMIN);
+    /** Role assignments that need a finance manager approval. */
+    static final List<String> APPROVAL_REQUIRED = List.of(Roles.FINANCE_MANAGER);
     /** Sign-in events are kept 90 days in Keycloak; "last signed in" looks back that far. */
     static final Duration SIGN_IN_HISTORY = Duration.ofDays(90);
 
@@ -185,8 +187,8 @@ public class StaffService {
             attributes.put(CUSTOMER_ATTRIBUTE, List.of(in.customerId().toString()));
         }
         String id = directory.create(new NewPerson(username, names.first(), names.last(), names.email(), true, actions, attributes, password, true));
-        List<String> now = roles.stream().filter(r -> !PRIVILEGED.contains(r)).toList();
-        List<String> later = roles.stream().filter(PRIVILEGED::contains).toList();
+        List<String> now = roles.stream().filter(r -> !APPROVAL_REQUIRED.contains(r)).toList();
+        List<String> later = roles.stream().filter(APPROVAL_REQUIRED::contains).toList();
         directory.grant(id, now);
         audit.record("staff.created", "user", id, null, snapshot(username, names, now, in.customerId(), true, actions));
         String requestNo = later.isEmpty() ? null : grantPrivileged(id, username, names.first() + " " + names.last(), List.of(), later);
@@ -230,7 +232,7 @@ public class StaffService {
         Set<String> remove = new HashSet<>(pmsCurrent);
         remove.removeAll(wanted);
         // Taking a role away is immediate; giving a privileged one waits for a second person.
-        List<String> later = Roles.ALL.stream().filter(add::contains).filter(PRIVILEGED::contains).toList();
+        List<String> later = Roles.ALL.stream().filter(add::contains).filter(APPROVAL_REQUIRED::contains).toList();
         add.removeAll(later);
         directory.grant(id, add);
         directory.revoke(id, remove);

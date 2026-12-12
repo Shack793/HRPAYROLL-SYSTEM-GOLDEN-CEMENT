@@ -58,7 +58,8 @@ Development: demo users sign in with `Cement@2026!`; `manager` and `sysadmin` al
 - Every request carries a Keycloak token; permissions come from the person's roles.
 - `finance.security.require-mfa`: staff requests without a second factor get `403 MFA_REQUIRED`.
 - `finance.security.require-step-up`: approvals and every Manage Staff change need a second factor.
-- Giving the finance manager or system administrator role needs the finance manager's approval
+- System administrators assign the system administrator role immediately when creating or updating another account.
+- Giving the finance manager role needs the finance manager's approval
   (approval type *Staff role*); taking a role away is immediate. Nobody can approve their own promotion.
 - Rate limits per person (600/min), service account (1,200/min) and address for public endpoints (60/min);
   JSON bodies over 2 MB are refused.
