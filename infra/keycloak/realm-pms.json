@@ -741,6 +741,33 @@
       ]
     },
     {
+      "clientId": "hr-role-admin",
+      "name": "HR module role administration",
+      "description": "Service account HR uses to assign finance, sales and plant roles in this realm.",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "hr-role-admin-dev-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocol": "openid-connect",
+      "fullScopeAllowed": false,
+      "attributes": {
+        "access.token.lifespan": "300"
+      },
+      "defaultClientScopes": [
+        "kc-admin-api",
+        "roles",
+        "basic",
+        "profile",
+        "email",
+        "acr",
+        "web-origins"
+      ]
+    },
+    {
       "clientId": "weighbridge-service",
       "name": "Weighbridge integration",
       "description": "Site gateway: reads loading slips and sends weighbridge tickets; no inventory or payment grant.",
@@ -1291,6 +1318,22 @@
       ]
     },
     {
+      "username": "service-account-hr-role-admin",
+      "enabled": true,
+      "serviceAccountClientId": "hr-role-admin",
+      "clientRoles": {
+        "realm-management": [
+          "view-users",
+          "query-users",
+          "manage-users",
+          "view-realm"
+        ]
+      },
+      "realmRoles": [
+        "default-roles-pms"
+      ]
+    },
+    {
       "username": "service-account-weighbridge-service",
       "enabled": true,
       "serviceAccountClientId": "weighbridge-service",
@@ -1606,6 +1649,15 @@
           "manage-users",
           "view-realm",
           "view-events"
+        ]
+      },
+      {
+        "client": "hr-role-admin",
+        "roles": [
+          "view-users",
+          "query-users",
+          "manage-users",
+          "view-realm"
         ]
       }
     ]

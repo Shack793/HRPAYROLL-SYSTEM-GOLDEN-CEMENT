@@ -11,6 +11,7 @@ class Termination extends BaseModel
 
     protected $fillable = [
         'employee_id',
+        'termination_type_id',
         'termination_type',
         'termination_date',
         'notice_date',
@@ -41,6 +42,11 @@ class Termination extends BaseModel
     public function employee()
     {
         return $this->belongsTo(User::class, 'employee_id');
+    }
+
+    public function terminationType()
+    {
+        return $this->belongsTo(HrType::class, 'termination_type_id');
     }
 
     /**

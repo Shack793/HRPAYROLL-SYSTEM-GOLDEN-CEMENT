@@ -567,6 +567,7 @@ class User extends BaseAuthenticatable implements MustVerifyEmail
             // Employee ticket self-service
             'manage-own-tickets',
             'create-tickets',
+            'manage-own-visitors',
 
             // Employee Transfer permissions
             'manage-employee-transfers',
@@ -796,6 +797,8 @@ class User extends BaseAuthenticatable implements MustVerifyEmail
 
             // Workforce administration
             'manage-employees',
+            'manage-visitors', 'manage-any-visitors', 'view-visitors', 'create-visitors',
+            'edit-visitors', 'delete-visitors', 'checkout-visitors',
             'manage-employee-transfers', 'manage-own-employee-transfers', 'view-employee-transfers',
             'manage-promotions', 'manage-own-promotions', 'view-promotions',
             'manage-terminations', 'manage-own-terminations', 'view-terminations',
@@ -950,13 +953,14 @@ class User extends BaseAuthenticatable implements MustVerifyEmail
             'edit-award-types',
             'delete-award-types',
 
-            // Award Type management
-            'manage-award-types',
-            'manage-any-award-types',
-            'view-award-types',
-            'create-award-types',
-            'edit-award-types',
-            'delete-award-types',
+            // Configurable HR type management
+            'manage-hr-types',
+            'manage-any-hr-types',
+            'manage-own-hr-types',
+            'view-hr-types',
+            'create-hr-types',
+            'edit-hr-types',
+            'delete-hr-types',
 
             // Award management
             'manage-awards',
@@ -1026,6 +1030,11 @@ class User extends BaseAuthenticatable implements MustVerifyEmail
             'delete-complaints',
             'assign-complaints',
             'resolve-complaints',
+
+            // Employee ticket self-service
+            'manage-own-tickets',
+            'create-tickets',
+            'manage-own-visitors',
 
             // Employee Transfer management
             'manage-employee-transfers',
@@ -1499,6 +1508,7 @@ class User extends BaseAuthenticatable implements MustVerifyEmail
             'edit-payroll-runs',
             'delete-payroll-runs',
             'process-payroll-runs',
+            'reverse-payroll-runs',
 
             // Payslips management
             'manage-payslips',
@@ -1521,14 +1531,14 @@ class User extends BaseAuthenticatable implements MustVerifyEmail
             'view-employee-salaries', 'create-employee-salaries', 'edit-employee-salaries', 'delete-employee-salaries',
             'manage-payroll-runs', 'manage-any-payroll-runs', 'manage-own-payroll-runs',
             'view-payroll-runs', 'create-payroll-runs', 'edit-payroll-runs', 'delete-payroll-runs',
-            'process-payroll-runs', 'import-payroll-runs', 'export-payroll-runs',
+            'process-payroll-runs', 'reverse-payroll-runs', 'import-payroll-runs', 'export-payroll-runs',
             'manage-payslips', 'manage-any-payslips', 'manage-own-payslips',
             'view-payslips', 'create-payslips', 'download-payslips',
             'delete-payroll-entries',
         ];
 
         $visitor = [
-            'manage-visitors', 'manage-any-visitors', 'view-visitors',
+            'manage-visitors', 'manage-any-visitors', 'manage-own-visitors', 'view-visitors',
             'create-visitors', 'edit-visitors', 'delete-visitors', 'checkout-visitors',
         ];
 
@@ -1544,12 +1554,15 @@ class User extends BaseAuthenticatable implements MustVerifyEmail
             'manage-own-employees',
             'view-employees',
             'manage-visitors',
+            'manage-any-visitors',
             'manage-own-visitors',
             'view-visitors',
             'create-visitors',
             'edit-visitors',
             'delete-visitors',
             'checkout-visitors',
+            'manage-own-tickets',
+            'create-tickets',
         ];
     }
 }

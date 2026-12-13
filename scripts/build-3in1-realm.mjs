@@ -44,6 +44,7 @@ const SECRETS = {
   'weighbridge-entry': need('WEIGHBRIDGE_ENTRY_CLIENT_SECRET'),
   'weighbridge-exit': need('WEIGHBRIDGE_EXIT_CLIENT_SECRET'),
   'hr-web': need('HR_WEB_CLIENT_SECRET'),
+  'hr-role-admin': need('HR_ROLE_ADMIN_CLIENT_SECRET'),
 };
 
 const realm = JSON.parse(readFileSync(join(ROOT, 'infra/keycloak/realm-pms.json'), 'utf8'));

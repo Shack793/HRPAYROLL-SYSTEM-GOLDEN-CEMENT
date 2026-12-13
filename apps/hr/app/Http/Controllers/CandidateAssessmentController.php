@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\CandidateAssessment;
 use App\Models\Candidate;
+use App\Models\HrType;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -89,10 +90,17 @@ class CandidateAssessmentController extends Controller
                     ];
                 });
 
+            $assessmentTypes = HrType::active()
+                ->category('assessment')
+                ->whereIn('created_by', getCompanyAndUsersId())
+                ->orderBy('name')
+                ->get(['id', 'name']);
+
             return Inertia::render('hr/recruitment/candidate-assessments/index', [
                 'assessments'  => $assessments,
                 'candidates'   => $candidates,
                 'employees'    => $employees,
+                'assessmentTypes' => $assessmentTypes,
                 'statusCounts' => $statusCounts,
                 'filters'      => $request->all(['search', 'status', 'candidate_id', 'sort_field', 'sort_direction', 'per_page']),
             ]);
@@ -105,7 +113,8 @@ class CandidateAssessmentController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'candidate_id' => 'required|exists:candidates,id',
-            'assessment_name' => 'required|string|max:255',
+            'assessment_type_id' => 'nullable|exists:hr_types,id',
+            'assessment_name' => 'nullable|string|max:255',
             'score' => 'nullable|integer|min:0',
             'max_score' => 'nullable|integer|min:1',
             'pass_fail_status' => 'required|in:Pass,Fail,Pending',
@@ -118,9 +127,26 @@ class CandidateAssessmentController extends Controller
             return redirect()->back()->withErrors($validator)->withInput();
         }
 
+        $assessmentType = null;
+        if ($request->assessment_type_id) {
+            $assessmentType = HrType::where('id', $request->assessment_type_id)
+                ->category('assessment')
+                ->whereIn('created_by', getCompanyAndUsersId())
+                ->first();
+            if (!$assessmentType) {
+                return redirect()->back()->withErrors(['assessment_type_id' => __('Invalid assessment type selected')])->withInput();
+            }
+        }
+
+        $assessmentName = $assessmentType?->name ?? $request->assessment_name;
+        if (!$assessmentName) {
+            return redirect()->back()->withErrors(['assessment_type_id' => __('Assessment type is required')])->withInput();
+        }
+
         CandidateAssessment::create([
             'candidate_id' => $request->candidate_id,
-            'assessment_name' => $request->assessment_name,
+            'assessment_type_id' => $assessmentType?->id,
+            'assessment_name' => $assessmentName,
             'score' => $request->score,
             'max_score' => $request->max_score,
             'pass_fail_status' => $request->pass_fail_status,
@@ -141,7 +167,8 @@ class CandidateAssessmentController extends Controller
 
         $validator = Validator::make($request->all(), [
             'candidate_id' => 'required|exists:candidates,id',
-            'assessment_name' => 'required|string|max:255',
+            'assessment_type_id' => 'nullable|exists:hr_types,id',
+            'assessment_name' => 'nullable|string|max:255',
             'score' => 'nullable|integer|min:0',
             'max_score' => 'nullable|integer|min:1',
             'pass_fail_status' => 'required|in:Pass,Fail,Pending',
@@ -154,9 +181,26 @@ class CandidateAssessmentController extends Controller
             return redirect()->back()->withErrors($validator)->withInput();
         }
 
+        $assessmentType = null;
+        if ($request->assessment_type_id) {
+            $assessmentType = HrType::where('id', $request->assessment_type_id)
+                ->category('assessment')
+                ->whereIn('created_by', getCompanyAndUsersId())
+                ->first();
+            if (!$assessmentType) {
+                return redirect()->back()->withErrors(['assessment_type_id' => __('Invalid assessment type selected')])->withInput();
+            }
+        }
+
+        $assessmentName = $assessmentType?->name ?? $request->assessment_name;
+        if (!$assessmentName) {
+            return redirect()->back()->withErrors(['assessment_type_id' => __('Assessment type is required')])->withInput();
+        }
+
         $candidateAssessment->update([
             'candidate_id' => $request->candidate_id,
-            'assessment_name' => $request->assessment_name,
+            'assessment_type_id' => $assessmentType?->id,
+            'assessment_name' => $assessmentName,
             'score' => $request->score,
             'max_score' => $request->max_score,
             'pass_fail_status' => $request->pass_fail_status,

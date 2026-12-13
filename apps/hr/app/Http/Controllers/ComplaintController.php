@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Complaint;
 use App\Models\Employee;
+use App\Models\HrType;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -156,12 +157,19 @@ class ComplaintController extends Controller
                 ->pluck('complaint_type')
                 ->toArray();
 
+            $complaintTypeConfigs = HrType::active()
+                ->category('complaint')
+                ->whereIn('created_by', getCompanyAndUsersId())
+                ->orderBy('name')
+                ->get(['id', 'name']);
+
             return Inertia::render('hr/complaints/index', [
                 'complaints' => $complaints,
                 'complainants' => $this->getFilteredEmployees(),
                 'againstEmployees' => $againstEmployees,
                 'hrPersonnel' => $hrPersonnel,
                 'complaintTypes' => $complaintTypes,
+                'complaintTypeConfigs' => $complaintTypeConfigs,
                 'statusCounts' => $statusCounts,
                 'filters' => $request->all(['search', 'employee_id', 'against_employee_id', 'complaint_type', 'status', 'date_from', 'date_to', 'sort_field', 'sort_direction', 'per_page']),
             ]);
@@ -215,8 +223,15 @@ class ComplaintController extends Controller
 
         $tickets = $query->paginate($request->per_page ?? 10);
 
+        $complaintTypeConfigs = HrType::active()
+            ->category('complaint')
+            ->whereIn('created_by', getCompanyAndUsersId())
+            ->orderBy('name')
+            ->get(['id', 'name']);
+
         return Inertia::render('hr/my-tickets', [
             'tickets' => $tickets,
+            'complaintTypeConfigs' => $complaintTypeConfigs,
             'statusCounts' => $statusCounts,
             'filters' => $request->all(['search', 'status', 'sort_field', 'sort_direction', 'per_page']),
         ]);
@@ -229,7 +244,8 @@ class ComplaintController extends Controller
         }
 
         $validator = Validator::make($request->all(), [
-            'complaint_type' => 'required|string|max:255',
+            'complaint_type_id' => 'nullable|exists:hr_types,id',
+            'complaint_type' => 'nullable|string|max:255',
             'subject' => 'required|string|max:255',
             'complaint_date' => 'required|date',
             'description' => 'nullable|string',
@@ -239,6 +255,22 @@ class ComplaintController extends Controller
 
         if ($validator->fails()) {
             return redirect()->back()->withErrors($validator)->withInput();
+        }
+
+        $complaintType = null;
+        if ($request->complaint_type_id) {
+            $complaintType = HrType::where('id', $request->complaint_type_id)
+                ->category('complaint')
+                ->whereIn('created_by', getCompanyAndUsersId())
+                ->first();
+            if (!$complaintType) {
+                return redirect()->back()->withErrors(['complaint_type_id' => __('Invalid complaint type selected')])->withInput();
+            }
+        }
+
+        $complaintTypeName = $complaintType?->name ?? $request->complaint_type;
+        if (!$complaintTypeName) {
+            return redirect()->back()->withErrors(['complaint_type_id' => __('Complaint type is required')])->withInput();
         }
 
         $hrUser = User::whereIn('created_by', getCompanyAndUsersId())
@@ -258,13 +290,14 @@ class ComplaintController extends Controller
         Complaint::create([
             'employee_id' => Auth::id(),
             'against_employee_id' => null,
-            'complaint_type' => $request->complaint_type,
+            'complaint_type_id' => $complaintType?->id,
+            'complaint_type' => $complaintTypeName,
             'subject' => $request->subject,
             'complaint_date' => $request->complaint_date,
             'description' => $request->description,
             'status' => 'submitted',
             'documents' => $request->documents,
-            'is_anonymous' => $request->boolean('is_anonymous'),
+            'is_anonymous' => false,
             'assigned_to' => $hrUser?->id,
             'created_by' => creatorId(),
         ]);
@@ -310,7 +343,8 @@ class ComplaintController extends Controller
             $validator = Validator::make($request->all(), [
                 'employee_id' => 'required|exists:users,id',
                 'against_employee_id' => 'nullable|exists:users,id|different:employee_id',
-                'complaint_type' => 'required|string|max:255',
+                'complaint_type_id' => 'nullable|exists:hr_types,id',
+                'complaint_type' => 'nullable|string|max:255',
                 'subject' => 'required|string|max:255',
                 'complaint_date' => 'required|date',
                 'description' => 'nullable|string',
@@ -336,15 +370,32 @@ class ComplaintController extends Controller
                 }
             }
 
+            $complaintType = null;
+            if ($request->complaint_type_id) {
+                $complaintType = HrType::where('id', $request->complaint_type_id)
+                    ->category('complaint')
+                    ->whereIn('created_by', getCompanyAndUsersId())
+                    ->first();
+                if (!$complaintType) {
+                    return redirect()->back()->withErrors(['complaint_type_id' => __('Invalid complaint type selected')])->withInput();
+                }
+            }
+
+            $complaintTypeName = $complaintType?->name ?? $request->complaint_type;
+            if (!$complaintTypeName) {
+                return redirect()->back()->withErrors(['complaint_type_id' => __('Complaint type is required')])->withInput();
+            }
+
             $complaintData = [
                 'employee_id' => $request->employee_id,
                 'against_employee_id' => $request->against_employee_id,
-                'complaint_type' => $request->complaint_type,
+                'complaint_type_id' => $complaintType?->id,
+                'complaint_type' => $complaintTypeName,
                 'subject' => $request->subject,
                 'complaint_date' => $request->complaint_date,
                 'description' => $request->description,
                 'status' => 'submitted',
-                'is_anonymous' => $request->is_anonymous ?? false,
+                'is_anonymous' => false,
                 'created_by' => creatorId(),
             ];
 
@@ -375,7 +426,8 @@ class ComplaintController extends Controller
             $validator = Validator::make($request->all(), [
                 'employee_id' => 'required|exists:users,id',
                 'against_employee_id' => 'nullable|exists:users,id|different:employee_id',
-                'complaint_type' => 'required|string|max:255',
+                'complaint_type_id' => 'nullable|exists:hr_types,id',
+                'complaint_type' => 'nullable|string|max:255',
                 'subject' => 'required|string|max:255',
                 'complaint_date' => 'required|date',
                 'description' => 'nullable|string',
@@ -418,15 +470,32 @@ class ComplaintController extends Controller
                 }
             }
 
+            $complaintType = null;
+            if ($request->complaint_type_id) {
+                $complaintType = HrType::where('id', $request->complaint_type_id)
+                    ->category('complaint')
+                    ->whereIn('created_by', getCompanyAndUsersId())
+                    ->first();
+                if (!$complaintType) {
+                    return redirect()->back()->withErrors(['complaint_type_id' => __('Invalid complaint type selected')])->withInput();
+                }
+            }
+
+            $complaintTypeName = $complaintType?->name ?? $request->complaint_type ?? $complaint->complaint_type;
+            if (!$complaintTypeName) {
+                return redirect()->back()->withErrors(['complaint_type_id' => __('Complaint type is required')])->withInput();
+            }
+
             $complaintData = [
                 'employee_id' => $request->employee_id,
                 'against_employee_id' => $request->against_employee_id,
-                'complaint_type' => $request->complaint_type,
+                'complaint_type_id' => $complaintType?->id ?? $complaint->complaint_type_id,
+                'complaint_type' => $complaintTypeName,
                 'subject' => $request->subject,
                 'complaint_date' => $request->complaint_date,
                 'description' => $request->description,
                 'status' => $request->status ?? $complaint->status,
-                'is_anonymous' => $request->is_anonymous ?? $complaint->is_anonymous,
+                'is_anonymous' => $complaint->is_anonymous,
                 'assigned_to' => $request->assigned_to,
                 'resolution_deadline' => $request->resolution_deadline,
                 'investigation_notes' => $request->investigation_notes,

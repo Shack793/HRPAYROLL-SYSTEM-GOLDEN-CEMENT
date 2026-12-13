@@ -1,7 +1,7 @@
 // pages/hr/payroll-runs/show.tsx
-import { PageTemplate } from '@/components/page-template';
+import { PageTemplate, type PageAction } from '@/components/page-template';
 import { usePage, router } from '@inertiajs/react';
-import { ArrowLeft, Download, Users, DollarSign, Calendar, TrendingDown, TrendingUp, Clock, ChevronDown, ChevronUp, Trash2, FileText } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Download, Users, DollarSign, Calendar, TrendingDown, TrendingUp, Clock, ChevronDown, ChevronUp, Trash2, FileText, RotateCcw, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from '@/components/custom-toast';
 import { CrudDeleteModal } from '@/components/CrudDeleteModal';
@@ -17,6 +17,9 @@ export default function PayrollRunShow() {
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [currentEntry, setCurrentEntry] = useState<any>(null);
   const [expandedEntry, setExpandedEntry] = useState<number | null>(null);
+  const [isReverseModalOpen, setIsReverseModalOpen] = useState(false);
+  const [reversalReason, setReversalReason] = useState('');
+  const [isReversing, setIsReversing] = useState(false);
 
   const { themeColor, customColor } = useBrand();
   const primaryColor = themeColor === 'custom' ? customColor : THEME_COLORS[themeColor as keyof typeof THEME_COLORS] ?? '#10b77f';
@@ -28,7 +31,7 @@ export default function PayrollRunShow() {
     { title: payrollRun.title }
   ];
 
-  const pageActions = [
+  const pageActions: PageAction[] = [
     {
       label: t('Back'),
       icon: <ArrowLeft className="h-4 w-4 mr-2" />,
@@ -43,6 +46,15 @@ export default function PayrollRunShow() {
       icon: <Download className="h-4 w-4 mr-2" />,
       variant: 'default',
       onClick: () => handleGeneratePayslips()
+    });
+  }
+
+  if (['completed', 'processing'].includes(payrollRun.status) && permissions.includes('reverse-payroll-runs')) {
+    pageActions.unshift({
+      label: t('Reverse Payroll'),
+      icon: <RotateCcw className="h-4 w-4 mr-2" />,
+      variant: 'outline',
+      onClick: () => setIsReverseModalOpen(true)
     });
   }
 
@@ -61,6 +73,36 @@ export default function PayrollRunShow() {
       onError: (errors) => {
         toast.dismiss();
         toast.error(typeof errors === 'string' ? errors : t('Failed to generate payslips'));
+      }
+    });
+  };
+
+  const handleReversePayroll = () => {
+    if (!reversalReason.trim()) {
+      toast.error(t('Please provide a reason for reversing this payroll run.'));
+      return;
+    }
+
+    setIsReversing(true);
+    toast.loading(t('Reversing payroll run...'));
+    router.post(route('hr.payroll-runs.reverse', payrollRun.id), {
+      reversal_reason: reversalReason
+    }, {
+      onSuccess: (page) => {
+        setIsReversing(false);
+        toast.dismiss();
+        if (page.props.flash.success) {
+          toast.success(t(page.props.flash.success));
+          setIsReverseModalOpen(false);
+          setReversalReason('');
+        } else if (page.props.flash.error) {
+          toast.error(t(page.props.flash.error));
+        }
+      },
+      onError: (errors) => {
+        setIsReversing(false);
+        toast.dismiss();
+        toast.error(typeof errors === 'string' ? t(errors) : t('Failed to reverse payroll run'));
       }
     });
   };
@@ -407,6 +449,71 @@ export default function PayrollRunShow() {
         </div>
 
       </div>
+
+      {isReverseModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-lg rounded-xl border border-border bg-card shadow-xl">
+            <div className="flex items-start justify-between border-b border-border p-5">
+              <div className="flex items-start gap-3">
+                <div className="rounded-lg bg-red-100 p-2 text-red-600">
+                  <AlertTriangle className="h-5 w-5" />
+                </div>
+                <div>
+                  <h2 className="text-lg font-semibold text-foreground">{t('Reverse Payroll Run')}</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {t('This will permanently delete all payroll entries and generated payslips for this run and return it to draft status.')}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsReverseModalOpen(false)}
+                className="rounded-md p-1 text-muted-foreground hover:bg-muted"
+                disabled={isReversing}
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-4 p-5">
+              <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+                {t('This action cannot be undone. The salary records will remain unchanged, but all processed entries and payslips will be removed.')}
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-foreground">{t('Reason')}</label>
+                <textarea
+                  value={reversalReason}
+                  onChange={(e) => setReversalReason(e.target.value)}
+                  rows={4}
+                  className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                  placeholder={t('Explain why this payroll run needs to be reversed')}
+                  disabled={isReversing}
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-3 border-t border-border p-5">
+              <button
+                type="button"
+                onClick={() => setIsReverseModalOpen(false)}
+                className="rounded-md border border-border px-4 py-2 text-sm font-medium text-foreground hover:bg-muted"
+                disabled={isReversing}
+              >
+                {t('Cancel')}
+              </button>
+              <button
+                type="button"
+                onClick={handleReversePayroll}
+                className="inline-flex items-center gap-2 rounded-md bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
+                disabled={isReversing || !reversalReason.trim()}
+              >
+                <RotateCcw className="h-4 w-4" />
+                {isReversing ? t('Reversing...') : t('Reverse Payroll')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Delete Modal */}
       <CrudDeleteModal

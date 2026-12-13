@@ -11,7 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { Filter, Search, Plus, Eye, Edit, Trash2, KeyRound, Lock, Unlock, LayoutGrid, List, MoreHorizontal, History } from 'lucide-react';
+import { Filter, Search, Plus, Eye, Edit, Trash2, KeyRound, Lock, Unlock, LayoutGrid, List, MoreHorizontal, History, ShieldCheck } from 'lucide-react';
 import { hasPermission } from '@/utils/authorization';
 import { CrudTable } from '@/components/CrudTable';
 import { CrudFormModal } from '@/components/CrudFormModal';
@@ -21,6 +21,7 @@ import { useTranslation } from 'react-i18next';
 import { toast } from '@/components/custom-toast';
 import { useInitials } from '@/hooks/use-initials';
 import ViewPopup from './view';
+import ModuleRoles from './module-roles';
 
 export default function Users() {
   const { t } = useTranslation();
@@ -43,6 +44,7 @@ export default function Users() {
   const [isFormModalOpen, setIsFormModalOpen] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [isResetPasswordModalOpen, setIsResetPasswordModalOpen] = useState(false);
+  const [isModuleRolesModalOpen, setIsModuleRolesModalOpen] = useState(false);
   const [currentItem, setCurrentItem] = useState<any>(null);
   const [formMode, setFormMode] = useState<'create' | 'edit' | 'view'>('create');
 
@@ -96,6 +98,9 @@ export default function Users() {
         break;
       case 'reset-password':
         setIsResetPasswordModalOpen(true);
+        break;
+      case 'module-roles':
+        setIsModuleRolesModalOpen(true);
         break;
       case 'toggle-status':
         handleToggleStatus(item);
@@ -349,6 +354,13 @@ export default function Users() {
       requiredPermission: 'edit-users'
     },
     {
+      label: t('Module Roles'),
+      icon: 'ShieldCheck',
+      action: 'module-roles',
+      className: 'text-emerald-600',
+      requiredPermission: 'edit-users'
+    },
+    {
       label: t('Reset Password'),
       icon: 'KeyRound',
       action: 'reset-password',
@@ -529,6 +541,17 @@ export default function Users() {
                           <TooltipContent>{t('Edit')}</TooltipContent>
                         </Tooltip>
                       )}
+                      {hasPermission(permissions, 'edit-users') && (
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Button variant="ghost" size="sm" onClick={() => handleAction('module-roles', user)}
+                              className="h-8 w-8 p-0 text-emerald-600">
+                              <ShieldCheck className="h-4 w-4" />
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent>{t('Module Roles')}</TooltipContent>
+                        </Tooltip>
+                      )}
                       {hasPermission(permissions, 'reset-password-users') && (
                         <Tooltip>
                           <TooltipTrigger asChild>
@@ -628,6 +651,16 @@ export default function Users() {
       {/* View Modal */}
       <Dialog open={isViewModalOpen} onOpenChange={setIsViewModalOpen}>
         {currentItem && <ViewPopup record={currentItem} />}
+      </Dialog>
+
+      {/* Module Roles Modal */}
+      <Dialog open={isModuleRolesModalOpen} onOpenChange={setIsModuleRolesModalOpen}>
+        {currentItem && (
+          <ModuleRoles
+            user={currentItem}
+            onClose={() => setIsModuleRolesModalOpen(false)}
+          />
+        )}
       </Dialog>
 
       {/* Form Modal */}

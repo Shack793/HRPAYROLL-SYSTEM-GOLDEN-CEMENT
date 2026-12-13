@@ -116,6 +116,9 @@ export function AppSidebar() {
         if (hasPermission(permissions, 'manage-own-tickets')) {
             items.push({ title: t('My Tickets'), href: route('hr.my-tickets.index'), icon: Ticket, group: t('Overview') });
         }
+        if (hasPermission(permissions, 'manage-own-visitors')) {
+            items.push({ title: t('My Visitors'), href: route('hr.my-visitors.index'), icon: UserCheck, group: t('Overview') });
+        }
 
         // ── 2. WORKFORCE MANAGEMENT ──────────────────────────────────────────
         if (hasPermission(permissions, 'manage-employees')) {
@@ -137,6 +140,7 @@ export function AppSidebar() {
         if (hasPermission(permissions, 'manage-holidays')) orgChildren.push({ title: t('Holidays'), href: route('hr.holidays.index') });
         if (hasPermission(permissions, 'manage-announcements')) orgChildren.push({ title: t('Announcements'), href: route('hr.announcements.index') });
         if (hasPermission(permissions, 'manage-award-types')) orgChildren.push({ title: t('Award Types'), href: route('hr.award-types.index') });
+        if (hasPermission(permissions, 'manage-hr-types')) orgChildren.push({ title: t('HR Types'), href: route('hr.hr-types.index'), icon: Tag });
         if (hasPermission(permissions, 'manage-document-types')) orgChildren.push({ title: t('Document Types'), href: route('hr.document-types.index') });
         if (orgChildren.length > 0) items.push({ title: t('Organization Structure'), icon: Building2, children: orgChildren, group: t('Workforce Management') });
 
