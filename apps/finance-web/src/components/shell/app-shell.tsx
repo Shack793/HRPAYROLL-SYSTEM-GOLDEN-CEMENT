@@ -165,7 +165,7 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
   const plant = pathname.startsWith("/operations") || (perms.has("OPERATIONS_VIEW") && !perms.has("FINANCE_VIEW"));
   // Messages and the profile belong to everyone: the header names the workspace the person starts their day in.
   const area = pathname === "/messages" || pathname.startsWith("/profile") ? homeFor(me) : pathname;
-  const currentPage = groups.flatMap((g) => g.items).find((i) => isActive(i.href))?.label ?? (pathname.endsWith("/profile") ? "Profile" : pathname.endsWith("/messages") ? "Messages" : portal ? "Distributor portal" : "Finance workspace");
+  const currentPage = groups.flatMap((g) => g.items).find((i) => isActive(i.href))?.label ?? (pathname.endsWith("/profile") ? "Profile" : pathname.endsWith("/messages") ? "Live Chat" : portal ? "Distributor portal" : "Finance workspace");
 
   const renderNav = (compact: boolean) => (
     <nav aria-label={portal ? "Distributor navigation" : "Finance navigation"} className="flex flex-1 flex-col gap-5 overflow-y-auto px-3 pb-4 scrollbar-thin">
