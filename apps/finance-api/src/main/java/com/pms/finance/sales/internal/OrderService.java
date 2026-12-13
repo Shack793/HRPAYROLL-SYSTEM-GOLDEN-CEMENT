@@ -423,7 +423,7 @@ public class OrderService {
             throw new BusinessRuleException("NOT_ON_HOLD", "This order isn't waiting for payment or credit.");
         }
         if (WalletConfirmation.drawsOnWallet(o.paymentMethod())) {
-            confirmation.require("check this order again"); // going ahead takes the wallet's free money for it
+            confirmation.require("check this order again");
             confirmation.stamp(id);
         }
         return reserve(o);

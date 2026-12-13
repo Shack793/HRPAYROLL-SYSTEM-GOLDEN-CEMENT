@@ -4,7 +4,13 @@
 #   docker build -f infra/keycloak/Dockerfile -t golden-cement/keycloak infra/keycloak
 FROM quay.io/keycloak/keycloak:26.8.2 AS keycloak
 
+FROM maven:3.9.11-eclipse-temurin-21 AS enrollment
+WORKDIR /extension
+COPY enrollment/ ./
+RUN mvn -q -B package -DskipTests
+
 FROM keycloak AS build
+COPY --from=enrollment /extension/target/authenticator-enrollment.jar /opt/keycloak/providers/authenticator-enrollment.jar
 ENV KC_DB=postgres \
     KC_HEALTH_ENABLED=true \
     KC_METRICS_ENABLED=true \

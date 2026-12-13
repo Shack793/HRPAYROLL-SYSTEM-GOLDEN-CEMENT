@@ -25,7 +25,7 @@ export function WalletShield() {
   const until = s.confirmedUntil ? new Date(s.confirmedUntil).getTime() : 0;
   const left = Math.ceil((until - now) / 60_000);
   return (
-    <Tooltip content={left > 0 ? `Your last code counts until ${dateTime(s.confirmedUntil!)}.` : `Wallet payments need your authenticator code. One code covers ${s.minutes} minutes.`}>
+    <Tooltip content={left > 0 ? `Your last code counts until ${dateTime(s.confirmedUntil!)}.` : `Payments from your wallet need your authenticator code. One code covers ${s.minutes} minutes.`}>
       <span className="wallet-shield" data-testid="wallet-shield" tabIndex={0}>
         <ShieldCheck aria-hidden />Protected with 2FA{left > 0 ? <span className="wallet-shield-time">· confirmed, {left} min left</span> : null}
       </span>

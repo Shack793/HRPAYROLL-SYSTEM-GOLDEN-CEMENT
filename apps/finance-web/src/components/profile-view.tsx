@@ -14,6 +14,11 @@ import { signOut, useApi } from "@/lib/api";
 import { useMe, useRetailer } from "@/lib/me";
 import type { SecondFactorStatus } from "@/lib/second-factor";
 
+import { useQueryClient } from "@tanstack/react-query";
+import { AuthenticatorDisable } from "@/components/authenticator-disable";
+import { AuthenticatorSetup } from "@/components/authenticator-setup";
+import { authenticatorRequest, type AuthenticatorStatus } from "@/lib/authenticator";
+
 /** What each realm role is for, in the words people use at the plant. */
 const ROLES: Record<string, { label: string; purpose: string }> = {
   finance_officer: { label: "Finance officer", purpose: "Bills deliveries, records receipts and supplier bills, prepares journals." },
@@ -40,12 +45,18 @@ const OUTCOME: Record<Action, { success: string; cancelled: string }> = {
 
 /**
  * The signed-in person's own account. Details shown come from the session; every change (name and
- * email, password, second factors) happens on Keycloak's own pages and returns here.
+ * email and password) happens on Keycloak's pages; authenticator enrollment uses our secure modal.
  */
 export function ProfileView({ signedInAt, sessionEndsAt, accountUrl, portal = false }: {
   signedInAt: number; sessionEndsAt: number; accountUrl: string; portal?: boolean;
 }) {
   const me = useMe();
+  const [setupOpen, setSetupOpen] = React.useState(false);
+  const [disableOpen, setDisableOpen] = React.useState(false);
+  const queryClient = useQueryClient();
+  const [authenticator, setAuthenticator] = React.useState<AuthenticatorStatus | null>(null);
+  const refreshAuthenticator = React.useCallback(() => { void authenticatorRequest<AuthenticatorStatus>().then(setAuthenticator).catch(() => setAuthenticator(null)); }, []);
+  React.useEffect(refreshAuthenticator, [refreshAuthenticator]);
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -61,6 +72,15 @@ export function ProfileView({ signedInAt, sessionEndsAt, accountUrl, portal = fa
   const strong = Number(me.acr ?? 0) >= 2;
   const groups = portal ? [] : NAV.map((g) => ({ ...g, items: g.items.filter((i) => canAccessPage(me, i.href)) })).filter((g) => g.items.length);
   const go = (action: Action) => `/api/auth/login?action=${action}&returnTo=${encodeURIComponent(pathname)}`;
+
+  React.useEffect(() => {
+    if (params.get("setupAuthenticator") === "1") {
+      setSetupOpen(true);
+      const next = new URLSearchParams(params.toString());
+      next.delete("setupAuthenticator");
+      router.replace(`${pathname}${next.size ? `?${next}` : ""}`);
+    }
+  }, [params, pathname, router]);
 
   // Back from Keycloak: say what happened, then tidy the address.
   React.useEffect(() => {
@@ -78,6 +98,13 @@ export function ProfileView({ signedInAt, sessionEndsAt, accountUrl, portal = fa
   return (
     <div className="grid gap-6">
       <PageHeader title="Profile" />
+      <AuthenticatorSetup open={setupOpen} onClose={() => { setSetupOpen(false); refreshAuthenticator(); }} onComplete={() => { setSetupOpen(false); refreshAuthenticator(); router.refresh(); }} />
+      <AuthenticatorDisable open={disableOpen} digits={authenticator?.digits} walletProtected={walletAsks} mfaRequired={!!me.mfaRequired && !portal}
+        onClose={() => setDisableOpen(false)} onDisabled={() => {
+          setDisableOpen(false); refreshAuthenticator();
+          void queryClient.invalidateQueries({ queryKey: ["/api/v1/portal/second-factor"] });
+          router.refresh();
+        }} />
 
       <Card className="p-5">
         <div className="flex flex-wrap items-center gap-4">
@@ -119,11 +146,15 @@ export function ProfileView({ signedInAt, sessionEndsAt, accountUrl, portal = fa
               action={<Button asChild size="sm"><a href={go("UPDATE_PASSWORD")}>Change password</a></Button>} />
             <SecurityRow icon={<Smartphone />} title={<span className="flex flex-wrap items-center gap-2">Authenticator app
               {me.mfaRequired && !portal ? <Badge tone="violet" dot={false}>Required by your organisation</Badge> : null}
-              {portal && factors?.authenticator ? <Badge tone="good">On</Badge> : null}
+              {authenticator ? <Badge tone={authenticator.enabled ? "good" : "neutral"}>{authenticator.enabled ? "Enabled" : "Not set up"}</Badge> : null}
               {walletAsks ? <Badge tone="violet" dot={false}>Protects your wallet</Badge> : null}</span>}
-              text={me.mfaRequired && !portal ? "A six-digit code at every sign-in."
-                : walletAsks ? "Asked before wallet money moves." : "Six-digit codes from Google or Microsoft Authenticator."}
-              action={<Button asChild size="sm"><a href={go("CONFIGURE_TOTP")}>{portal && factors?.authenticator ? "Add a phone" : "Set up"}</a></Button>} />
+              text={authenticator?.devices.length ? `Connected authenticators: ${authenticator.devices.map((device) => device.name).join(", ")}`
+                : me.mfaRequired && !portal ? "A six-digit code at every sign-in."
+                : walletAsks ? "Required when paying from your wallet." : "Six-digit codes from Google or Microsoft Authenticator."}
+              action={<div className="flex flex-wrap gap-2">
+                <Button size="sm" onClick={() => setSetupOpen(true)}>{authenticator?.enabled ? "Add another authenticator" : "Set up"}</Button>
+                {authenticator?.enabled ? <Button size="sm" variant="ghost" className="text-bad hover:text-bad" onClick={() => setDisableOpen(true)}>Turn off</Button> : null}
+              </div>} />
             <SecurityRow icon={<Fingerprint />} title={<span className="flex flex-wrap items-center gap-2">Security key or passkey
               {portal && passkeys > 0 ? <Badge tone="good">{passkeys === 1 ? "1 added" : `${passkeys} added`}</Badge> : null}</span>}
               text={walletAsks ? "Works instead of a code." : "A faster second factor."}

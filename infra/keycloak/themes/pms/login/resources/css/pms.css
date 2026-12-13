@@ -256,3 +256,32 @@ body.pms {
   .pms-foot { flex-direction: column; gap: 2px; }
   .pms-foot span[aria-hidden] { display: none; }
 }
+
+/* Authenticator enrollment: a native modal on the branded sign-in shell. */
+.pms-enrollment .pms-card > :not(#pms-enrollment-dialog) { visibility: hidden; }
+.pms-enrollment-dialog {
+  position: fixed; inset: 8vh auto auto 50%; transform: translateX(-50%); margin: 0; padding: 0; width: min(576px, calc(100vw - 32px));
+  max-height: calc(100dvh - 8vh - 16px); overflow-y: auto; border: 1px solid var(--border); border-radius: 16px;
+  background: var(--surface); color: var(--fg); box-shadow: 0 24px 80px rgba(9,13,19,.24); font: inherit;
+}
+.pms-enrollment-dialog::backdrop { background: rgba(9,13,19,.42); backdrop-filter: blur(2px); }
+.pms-enrollment-header { padding: 16px 24px; border-bottom: 1px solid var(--border); }
+.pms-enrollment-header h1 { margin: 0 0 8px; font-size: 17px; line-height: 1.3; color: var(--ink); }
+.pms-enrollment-header p, .pms-enrollment-content p { font-size: 14px; line-height: 1.6; }
+.pms-enrollment-header p { margin: 0; color: var(--muted); }
+.pms-enrollment-content { padding: 20px 24px; display: grid; gap: 20px; }
+.pms-setup-progress { display: flex; list-style: none; gap: 24px; padding: 0; margin: 0; font-size: 13px; color: var(--muted); }
+.pms-setup-progress .is-active { color: var(--accent); font-weight: 650; }
+.pms-enrollment-content section { display: grid; gap: 12px; }
+.pms-enrollment-content #kc-totp-secret-qr-code { display: block; margin: 0 auto; max-width: 220px; }
+.pms-setup-manual, .pms-setup-help { font-size: 13px; color: var(--muted); }
+.pms-setup-manual summary, .pms-setup-help summary { cursor: pointer; color: var(--accent); }
+.pms-setup-manual code { display: block; padding: 14px 0; overflow-wrap: anywhere; user-select: all; color: var(--ink); }
+.pms-enrollment-dialog [hidden] { display: none !important; }
+.pms-enrollment-dialog #totp { text-align: center; font: 24px monospace; letter-spacing: .3em; }
+.pms-setup-progress { counter-reset: setup-step; gap: 20px; }
+.pms-setup-progress li { display: flex; align-items: center; gap: 9px; font-size: 13.5px; font-weight: 600; }
+.pms-setup-progress li::before { counter-increment: setup-step; content: counter(setup-step); display: grid; place-items: center; width: 22px; height: 22px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 11.5px; }
+.pms-setup-manual[open] { padding: 12px 14px; border: 1px dashed color-mix(in srgb, var(--accent) 40%, var(--border)); border-radius: 14px; background: var(--surface-2); }
+.pms-enrollment-dialog .pms-btn { height: 36px; border-radius: 8px; font-size: 13px; }
+.pms-enrollment-dialog .pms-box input { height: 38px; border-radius: 8px; font-size: 14px; }

@@ -5,9 +5,8 @@
  * WALLET_CONFIRM_REQUIRED until the person has confirmed with their authenticator code (or a passkey) in the last few
  * minutes. useAction then asks here, and sends the same request again once they have.
  *
- * The code is entered on Keycloak's page in a small window, so the page that asked keeps everything typed into it.
- * That window tells this one it's done over a BroadcastChannel: the site's Cross-Origin-Opener-Policy cuts the usual
- * window.opener link as soon as the window passes through the sign-in service.
+ * The code is entered in the application modal and verified by Keycloak. Its signed wallet-only proof
+ * is held in the server-side session, so the original form stays in place.
  */
 
 export const WALLET_CONFIRM = "WALLET_CONFIRM_REQUIRED";
@@ -42,11 +41,10 @@ export function secondFactorUrl(returnTo: string): string {
 
 /**
  * Asks the signed-in person to confirm it's them with their second factor. Resolves true once they have (send the
- * request again), false if they cancel. With no prompt on the page, goes to Keycloak in this window and comes back.
+ * request again), false if they cancel or no modal host is mounted.
  */
 export function confirmSecondFactor(detail?: string): Promise<boolean> {
   if (!host) {
-    window.location.href = secondFactorUrl(window.location.pathname + window.location.search);
     return Promise.resolve(false);
   }
   const show = host;

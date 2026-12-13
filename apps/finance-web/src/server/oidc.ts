@@ -82,6 +82,7 @@ export function sessionFromTokens(id: string, tokens: client.TokenEndpointRespon
     roles: access.realm_access?.roles ?? [],
     customerId: customer,
     accessToken: tokens.access_token,
+    walletConfirmation: previous?.walletConfirmation,
     refreshToken: tokens.refresh_token ?? previous?.refreshToken,
     idToken: tokens.id_token ?? previous?.idToken,
     expiresAt: Date.now() + (tokens.expires_in ?? 300) * 1000,
@@ -97,7 +98,8 @@ export async function freshToken(session: Session): Promise<string | null> {
   try {
     const tokens = await client.refreshTokenGrant(await oidc(), session.refreshToken);
     const next = sessionFromTokens(session.id, tokens, session);
-    await store.set(next);
+    const latest = await store.get(session.id);
+    await store.set({ ...next, walletConfirmation: latest?.walletConfirmation ?? next.walletConfirmation });
     return next.accessToken;
   } catch {
     await store.delete(session.id);

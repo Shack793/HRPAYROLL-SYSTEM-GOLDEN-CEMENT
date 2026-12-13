@@ -39,6 +39,7 @@ async function forward(request: NextRequest, ctx: { params: Promise<{ path: stri
   }
   const headers = new Headers();
   headers.set("authorization", `Bearer ${token}`);
+  if (session?.walletConfirmation) headers.set("x-wallet-confirmation", session.walletConfirmation);
   for (const h of ["content-type", "accept", "idempotency-key", "x-request-id", "last-event-id"]) {
     const v = request.headers.get(h);
     if (v) headers.set(h, v);

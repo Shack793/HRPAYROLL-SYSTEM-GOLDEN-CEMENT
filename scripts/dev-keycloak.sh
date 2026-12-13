@@ -21,6 +21,8 @@ if [ "${1:-}" = "--reset" ]; then
   rm -rf "$KC/data/h2" "$KC/data/import"
 fi
 
+bash "$ROOT/scripts/build-keycloak-enrollment.sh" "$KC"
+
 mkdir -p "$KC/data/import"
 cp "$ROOT/infra/keycloak/realm-pms.json" "$KC/data/import/realm-pms.json"
 rm -rf "$KC/themes/pms"

@@ -21,6 +21,8 @@ export type Session = {
   roles: string[];
   customerId?: string;
   accessToken: string;
+  /** Signed Keycloak wallet confirmation; never exposed to browser JavaScript. */
+  walletConfirmation?: string;
   refreshToken?: string;
   idToken?: string;
   expiresAt: number;

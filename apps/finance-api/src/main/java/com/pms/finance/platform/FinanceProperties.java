@@ -20,7 +20,7 @@ public record FinanceProperties(
      * Step-up: approvals and staff changes may require a token whose {@code acr} shows a second factor.
      * {@code requireMfa}: staff (anyone with a role other than customer) must have signed in with a second
      * factor for every request; customers and other modules' service accounts are not affected.
-     * {@code walletStepUp}: a distributor spends wallet money (pays an order from it, sends an order it pays) only
+     * {@code walletStepUp}: a distributor pays from the wallet or submits a wallet-funded order only
      * with a fresh second factor, one that is at most {@code walletStepUpMinutes} old.
      */
     public record Security(
@@ -29,7 +29,7 @@ public record FinanceProperties(
             @DefaultValue("finance-api") String clientId,
             @DefaultValue("false") boolean requireMfa,
             @DefaultValue RateLimit rateLimit,
-            @DefaultValue("false") boolean walletStepUp,
+            @DefaultValue("true") boolean walletStepUp,
             @DefaultValue("15") int walletStepUpMinutes) {
     }
 
