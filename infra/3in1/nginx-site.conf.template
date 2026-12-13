@@ -1,0 +1,119 @@
+# Dedicated HTTPS front door for the isolated Golden Cement 3-in-1 test stack.
+# The host installer obtains the certificate before installing this final config.
+map $http_upgrade $gc3_connection { default upgrade; '' close; }
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name __PORTAL_HOST__ __ID_HOST__ __MAIL_HOST__;
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/letsencrypt;
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name __PORTAL_HOST__;
+    client_max_body_size 25m;
+
+    ssl_certificate /etc/letsencrypt/live/__PORTAL_HOST__/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/__PORTAL_HOST__/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    # Each module has its own address, all served by the main web app: / (welcome and sign-in), /finance, /operations,
+    # /sales, /portal, /executive, and /api for its sign-in and data. HR & Payroll is a separate app under /hr.
+
+    # Live updates are a long-lived event stream: no buffering, and an hour before the connection is recycled.
+    location = /api/bff/api/v1/live/stream {
+        proxy_pass http://127.0.0.1:__FINANCE_PORT__;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_buffering off;
+        proxy_cache off;
+        proxy_read_timeout 1h;
+    }
+
+    # HR & Payroll: its pages under /hr, and what it serves from the site root: its compiled app (/build), scripts,
+    # images and face models, uploads (/storage), translations, the cookie banner, email templates, custom pages,
+    # its logo and health check. Its installer, updater and payment-gateway routes are deliberately not reachable.
+    location ~ ^/(?:(?:hr|build|js|images|models|storage|translations|cookie-consent|email-templates|page)(?:/|$)|(?:initial-locale|logo\.svg|up)$) {
+        proxy_pass http://127.0.0.1:__HR_PORT__;
+        # HR's web server sees plain HTTP behind this proxy; keep its own redirects (such as /hr/ to /hr) on HTTPS.
+        proxy_redirect http://$host/ https://$host/;
+        # HR's session and Inertia headers can outgrow nginx's default buffers.
+        proxy_buffer_size 128k;
+        proxy_buffers 4 256k;
+        proxy_busy_buffers_size 256k;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Port 443;
+        proxy_read_timeout 120s;
+    }
+
+    # Everything else is the main web app. It also moves the addresses used before December 2026 (/finance/welcome,
+    # /finance/plant/..., /finance/portal/...) to their new places.
+    location / {
+        proxy_pass http://127.0.0.1:__FINANCE_PORT__;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_read_timeout 120s;
+    }
+}
+
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name __ID_HOST__;
+
+    ssl_certificate /etc/letsencrypt/live/__PORTAL_HOST__/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/__PORTAL_HOST__/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    location /admin/ { return 403; }
+    location / {
+        proxy_pass http://127.0.0.1:__ID_PORT__;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Port 443;
+        proxy_buffer_size 128k;
+        proxy_buffers 4 256k;
+        proxy_busy_buffers_size 256k;
+    }
+}
+
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name __MAIL_HOST__;
+
+    ssl_certificate /etc/letsencrypt/live/__PORTAL_HOST__/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/__PORTAL_HOST__/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    location / {
+        proxy_pass http://127.0.0.1:__MAIL_PORT__;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $gc3_connection;
+        proxy_set_header X-Forwarded-Proto https;
+    }
+}

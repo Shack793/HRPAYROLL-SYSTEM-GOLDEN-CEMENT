@@ -1,0 +1,22 @@
+{
+  "name": "cement-pms-finance",
+  "private": true,
+  "description": "Cement PMS - Finance & Billing: Spring Boot service, Next.js web app, shared UI kit and API client",
+  "workspaces": [
+    "apps/finance-web",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @pms/finance-web",
+    "dev:stack": "python3 scripts/dev-stack.py",
+    "dev:status": "python3 scripts/dev-stack.py --status",
+    "build": "npm run build -w @pms/finance-web",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "api:generate": "npm run generate -w @pms/api-client"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "version": "1.0.0"
+}

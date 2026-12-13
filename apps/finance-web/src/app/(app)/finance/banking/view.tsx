@@ -1,0 +1,207 @@
+"use client";
+
+import { SearchBox } from "@/components/toolbar";
+import {
+  Badge, Button, cn, type ColumnDef, compactMoney, DataTable, date, Dialog, EmptyState, Field, money, NativeSelect, PageHeader, relative,
+  Segmented, StatusBadge, Textarea, toNumber, number } from "@pms/ui";
+import { ArrowDownLeft, ArrowUpRight, CircleCheck, FileUp, Landmark, Sparkles, X } from "lucide-react";
+import { AccessLink as Link } from "@/components/access-link";
+import { parseAsInteger, parseAsString, useQueryState } from "nuqs";
+import * as React from "react";
+import { CustomerPicker, type PickedCustomer } from "@/components/customer-picker";
+import { api, type Paged, useAction, useApi } from "@/lib/api";
+import { useCan } from "@/lib/me";
+
+type Account = { id: string; name: string; bank_name: string; account_number: string; currency: string; ledger_account: string; kind: string; active: boolean; open_lines: number; last_import: string | null; book_balance: string };
+type Line = {
+  id: string; import_id: string; line_date: string; description: string; reference: string | null; amount: string; direction: "IN" | "OUT";
+  status: string; confidence: number; match_reason: string | null; suggested_customer_id: string | null; suggested_customer_name: string | null;
+  suggested_invoice_id: string | null; suggested_invoice_no: string | null; receipt_id: string | null; receipt_no: string | null; decided_name: string | null;
+};
+type OpenItems = { invoices: { id: string; invoiceNo: string; balance: string; dueDate: string }[] };
+
+export default function BankingPage() {
+  const can = useCan();
+  const [account, setAccount] = useQueryState("account", parseAsString.withDefault(""));
+  const [status, setStatus] = useQueryState("status", parseAsString.withDefault("SUGGESTED"));
+  const [page, setPage] = useQueryState("page", parseAsInteger.withDefault(0));
+  const [size, setSize] = useQueryState("size", parseAsInteger.withDefault(25));
+  const [q, setQ] = useQueryState("q", parseAsString.withDefault(""));
+  const [direction, setDirection] = useQueryState("dir", parseAsString.withDefault(""));
+  const accounts = useApi<Account[]>("/api/v1/banking/accounts");
+  const lines = useApi<Paged<Line>>("/api/v1/banking/lines", { bankAccountId: account, status, direction, q, page, size }, { keepPrevious: true });
+  const counts = {
+    SUGGESTED: useApi<Paged<Line>>("/api/v1/banking/lines", { bankAccountId: account, status: "SUGGESTED", size: 1 }).data?.total,
+    UNMATCHED: useApi<Paged<Line>>("/api/v1/banking/lines", { bankAccountId: account, status: "UNMATCHED", size: 1 }).data?.total,
+  };
+  const [importing, setImporting] = React.useState(false);
+  const [match, setMatch] = React.useState<Line | null>(null);
+  const [ignore, setIgnore] = React.useState<Line | null>(null);
+
+  const confirmAll = useAction(() => api<{ confirmed: number }>("/api/v1/banking/lines/confirm-suggested", { body: { minConfidence: 85 } }), {
+    success: (r) => `${number(r.confirmed)} lines matched and receipted`, invalidate: ["/api/v1/banking", "/api/v1/receivables", "/api/v1/billing", "/api/v1/command-centre"],
+  });
+  const confirmOne = useAction((l: Line) => api(`/api/v1/banking/lines/${l.id}/confirm`, { body: { customerId: l.suggested_customer_id, invoiceId: l.suggested_invoice_id } }), {
+    success: "Matched and receipted", invalidate: ["/api/v1/banking", "/api/v1/receivables", "/api/v1/billing"],
+  });
+
+  const columns = React.useMemo<ColumnDef<Line, unknown>[]>(() => [
+    { accessorKey: "line_date", header: "Date", cell: ({ row: { original: l } }) => <span className="whitespace-nowrap text-muted">{date(l.line_date)}</span> },
+    { accessorKey: "description", header: "Statement line", cell: ({ row: { original: l } }) => (
+      <div className="max-w-[340px]"><p className="truncate font-medium text-fg">{l.description}</p><p className="font-mono text-[11.5px] text-faint">{l.reference ?? "—"}</p></div>
+    ) },
+    { accessorKey: "amount", header: "Amount", meta: { align: "right" }, cell: ({ row: { original: l } }) => (
+      <span className={cn("inline-flex items-center gap-1 font-semibold tabular", l.direction === "IN" ? "text-good" : "text-fg")}>
+        {l.direction === "IN" ? <ArrowDownLeft className="size-3.5" /> : <ArrowUpRight className="size-3.5" />}{money(l.amount)}
+      </span>
+    ) },
+    { id: "match", header: "Match", cell: ({ row: { original: l } }) => {
+      if (l.status === "MATCHED") return <span className="text-[12.5px] text-muted">{l.receipt_no ? <Link textOnly href={`/finance/receivables/receipts?open=${l.receipt_id}`} className="font-mono text-accent hover:underline">{l.receipt_no}</Link> : "Matched"} · {l.decided_name}</span>;
+      if (l.status === "SUGGESTED") return (
+        <div className="grid gap-1">
+          <p className="text-[13px] text-fg">{l.suggested_customer_name}{l.suggested_invoice_no ? <span className="font-mono text-[12px] text-muted"> · {l.suggested_invoice_no}</span> : null}</p>
+          <div className="flex items-center gap-2">
+            <div className="h-1 w-20 overflow-hidden rounded-full bg-surface-3"><div className="h-full rounded-full" style={{ width: `${l.confidence}%`, background: l.confidence >= 85 ? "var(--good)" : "var(--warn)" }} /></div>
+            <span className="text-[11.5px] text-faint">{l.confidence}% · {l.match_reason}</span>
+          </div>
+        </div>
+      );
+      return <StatusBadge status={l.status} />;
+    } },
+    { id: "act", header: "", cell: ({ row: { original: l } }) => can("BANK_RECONCILE") && (l.status === "SUGGESTED" || l.status === "UNMATCHED") ? (
+      <div className="flex justify-end gap-1">
+        {l.status === "SUGGESTED" && l.direction === "IN" ? <Button size="sm" variant="soft" loading={confirmOne.isPending && confirmOne.variables?.id === l.id} onClick={() => confirmOne.mutate(l)}><CircleCheck />Confirm</Button> : null}
+        {l.direction === "IN" ? <Button size="sm" variant="ghost" onClick={() => setMatch(l)}>Match…</Button> : null}
+        <Button size="icon-sm" variant="ghost" aria-label="Ignore line" onClick={() => setIgnore(l)}><X /></Button>
+      </div>
+    ) : null },
+  ], [can, confirmOne]);
+
+  return (
+    <>
+      <PageHeader title="Banking"
+        actions={can("BANK_RECONCILE") ? <div className="flex gap-2">
+          <Button onClick={() => setImporting(true)}><FileUp />Import statement</Button>
+          <Button variant="primary" disabled={!counts.SUGGESTED} loading={confirmAll.isPending} onClick={() => confirmAll.mutate(undefined)}><Sparkles />Confirm strong matches</Button>
+        </div> : null} />
+
+      <div className="mb-6 flex gap-3 overflow-x-auto pb-1 scrollbar-thin">
+        <AccountTile active={account === ""} onClick={() => { setAccount(null); setPage(0); }} name="All accounts" sub={`${(accounts.data ?? []).reduce((s, a) => s + a.open_lines, 0)} lines open`}
+          value={compactMoney((accounts.data ?? []).filter((a) => a.currency === "GHS").reduce((s, a) => s + toNumber(a.book_balance), 0))} />
+        {(accounts.data ?? []).map((a) => (
+          <AccountTile key={a.id} active={account === a.id} onClick={() => { setAccount(a.id); setPage(0); }}
+            name={a.name} sub={`${a.bank_name} · ${a.account_number}`} value={`${a.currency === "GHS" ? "GH₵" : a.currency} ${compactMoney(a.book_balance, false)}`}
+            badge={a.open_lines ? `${a.open_lines} open` : undefined} foot={a.last_import ? `Imported ${relative(a.last_import)}` : "No statement yet"} />
+        ))}
+      </div>
+
+      <div className="mb-4 flex flex-wrap items-center gap-2.5">
+        <SearchBox value={q} onChange={(v) => { setQ(v || null); setPage(0); }} placeholder="Narration, reference, distributor or invoice" />
+        <Segmented value={direction} onChange={(v) => { setDirection(v || null); setPage(0); }} options={[{ value: "", label: "In and out" }, { value: "IN", label: "Money in" }, { value: "OUT", label: "Money out" }]} />
+        <Segmented value={status} onChange={(v) => { setStatus(v); setPage(0); }} options={[
+          { value: "SUGGESTED", label: "Suggested", count: counts.SUGGESTED }, { value: "UNMATCHED", label: "Unmatched", count: counts.UNMATCHED },
+          { value: "MATCHED", label: "Matched" }, { value: "IGNORED", label: "Ignored" },
+        ]} />
+      </div>
+      <DataTable columns={columns} data={lines.data?.items} loading={lines.isLoading} getRowId={(l) => l.id}
+        page={page} pageSize={size} onPageSizeChange={(s) => { setSize(s === 25 ? null : s); setPage(0); }} total={lines.data?.total} onPageChange={setPage}
+        empty={<EmptyState icon={<Landmark />} title={status === "SUGGESTED" ? "No suggestions waiting" : "Nothing here"} />} />
+
+      <ImportDialog open={importing} onClose={() => setImporting(false)} accounts={accounts.data ?? []} />
+      <MatchDialog line={match} onClose={() => setMatch(null)} />
+      <IgnoreDialog line={ignore} onClose={() => setIgnore(null)} />
+    </>
+  );
+}
+
+function AccountTile({ name, sub, value, active, onClick, badge, foot }: { name: string; sub: string; value: string; active: boolean; onClick: () => void; badge?: string; foot?: string }) {
+  return (
+    <button type="button" onClick={onClick}
+      className={cn("grid min-w-[230px] gap-1 rounded-xl border bg-surface p-3.5 text-left shadow-card transition-colors",
+        active ? "border-accent ring-3 ring-accent/12" : "border-border hover:border-border-strong")}>
+      <div className="flex items-center justify-between gap-2"><p className="truncate text-[13px] font-semibold text-ink">{name}</p>{badge ? <Badge tone="warn" dot={false}>{badge}</Badge> : null}</div>
+      <p className="truncate text-[11.5px] text-faint">{sub}</p>
+      <p className="text-[19px] font-semibold tabular text-ink">{value}</p>
+      {foot ? <p className="text-[11.5px] text-faint">{foot}</p> : null}
+    </button>
+  );
+}
+
+function ImportDialog({ open, onClose, accounts }: { open: boolean; onClose: () => void; accounts: Account[] }) {
+  const [account, setAccount] = React.useState("");
+  const [file, setFile] = React.useState<File | null>(null);
+  const [drag, setDrag] = React.useState(false);
+  React.useEffect(() => { if (open && !account && accounts[0]) setAccount(accounts[0].id); }, [open, account, accounts]);
+  const m = useAction(() => {
+    const form = new FormData();
+    form.append("file", file!);
+    return api<{ lines: number; suggested: number; reconciled: number }>("/api/v1/banking/imports", { body: form, query: { bankAccountId: account } });
+  }, {
+    success: (r) => `Imported ${number(r.lines)} lines: ${number(r.suggested)} matches suggested, ${r.reconciled} already on record`, invalidate: ["/api/v1/banking"], onSuccess: () => { onClose(); setFile(null); },
+  });
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()} title="Import a statement"
+      footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={!file || !account} loading={m.isPending} onClick={() => m.mutate(undefined)}>Import</Button></>}>
+      <div className="grid gap-4">
+        <Field label="Account"><NativeSelect value={account} onChange={(e) => setAccount(e.target.value)}>{accounts.map((a) => <option key={a.id} value={a.id}>{a.name} · {a.account_number}</option>)}</NativeSelect></Field>
+        <label onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
+          onDrop={(e) => { e.preventDefault(); setDrag(false); const f = e.dataTransfer.files[0]; if (f) setFile(f); }}
+          className={cn("grid cursor-pointer place-items-center gap-2 rounded-xl border-2 border-dashed px-6 py-10 text-center transition-colors",
+            drag ? "border-accent bg-accent-soft" : "border-border bg-surface-2 hover:border-border-strong")}>
+          <FileUp className="size-6 text-muted" />
+          {file ? <p className="text-[13.5px] font-medium text-fg">{file.name} <span className="text-muted">· {(file.size / 1024).toFixed(0)} KB</span></p>
+            : <p className="text-[13.5px] text-muted"><span className="font-medium text-accent">Choose a file</span> or drop it here</p>}
+          <input type="file" accept=".csv,text/csv" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+        </label>
+      </div>
+    </Dialog>
+  );
+}
+
+function MatchDialog({ line, onClose }: { line: Line | null; onClose: () => void }) {
+  const [c, setC] = React.useState<PickedCustomer | null>(null);
+  const [invoice, setInvoice] = React.useState("");
+  const items = useApi<OpenItems>(c ? `/api/v1/receivables/customers/${c.id}/open-items` : null);
+  React.useEffect(() => {
+    if (line?.suggested_customer_id) setC({ id: line.suggested_customer_id, name: line.suggested_customer_name ?? "", code: "" });
+    else setC(null);
+    setInvoice(line?.suggested_invoice_id ?? "");
+  }, [line]);
+  const m = useAction(() => api(`/api/v1/banking/lines/${line?.id}/confirm`, { body: { customerId: c?.id, invoiceId: invoice || null } }), {
+    success: "Matched and receipted", invalidate: ["/api/v1/banking", "/api/v1/receivables", "/api/v1/billing"], onSuccess: onClose,
+  });
+  return (
+    <Dialog open={!!line} onOpenChange={(o) => !o && onClose()} title={`Match ${money(line?.amount)}`} description={line ? `${line.description} · ${line.reference ?? "no reference"} · ${date(line.line_date)}` : undefined}
+      footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={!c} loading={m.isPending} onClick={() => m.mutate(undefined)}>Record receipt</Button></>}>
+      <div className="grid gap-4">
+        <Field label="From distributor"><CustomerPicker value={c} onChange={(v) => { setC(v); setInvoice(""); }} /></Field>
+        <Field label="Against invoice">
+          <NativeSelect value={invoice} onChange={(e) => setInvoice(e.target.value)} disabled={!c}>
+            <option value="">Oldest first</option>
+            {(items.data?.invoices ?? []).map((i) => <option key={i.id} value={i.id}>{i.invoiceNo} · {money(i.balance)} · due {date(i.dueDate)}</option>)}
+          </NativeSelect>
+        </Field>
+      </div>
+    </Dialog>
+  );
+}
+
+function IgnoreDialog({ line, onClose }: { line: Line | null; onClose: () => void }) {
+  const [reason, setReason] = React.useState("");
+  const m = useAction(() => api(`/api/v1/banking/lines/${line?.id}/ignore`, { body: { reason } }), {
+    success: "Line set aside", invalidate: ["/api/v1/banking"], onSuccess: () => { onClose(); setReason(""); },
+  });
+  return (
+    <Dialog open={!!line} onOpenChange={(o) => !o && onClose()} title="Set this line aside?" description="Excludes this line from distributor receipts."
+      footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={reason.trim().length < 3} loading={m.isPending} onClick={() => m.mutate(undefined)}>Ignore line</Button></>}>
+      <div className="grid gap-3">
+        <div className="flex flex-wrap gap-1.5">
+          {["Bank charges", "Transfer between own accounts", "Supplier payment, booked in payables", "MoMo settlement batch"].map((x) => (
+            <button key={x} type="button" onClick={() => setReason(x)} className="rounded-full border border-border px-2.5 py-1 text-[12px] text-muted hover:border-border-strong hover:text-fg">{x}</button>
+          ))}
+        </div>
+        <Field label="Reason"><Textarea value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
+      </div>
+    </Dialog>
+  );
+}

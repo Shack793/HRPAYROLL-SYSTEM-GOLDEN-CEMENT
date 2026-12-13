@@ -1,0 +1,152 @@
+name: Test and deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hr-gc3-deploy
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: bcmath, ctype, fileinfo, gd, intl, mbstring, pdo_mysql, pdo_pgsql, pdo_sqlite, zip
+          coverage: none
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Prepare writable directories
+        run: mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache
+
+      - name: Install PHP dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Install JavaScript dependencies
+        run: npm ci
+
+      - name: Type-check frontend
+        continue-on-error: true
+        run: npm run types
+
+      - name: Build frontend
+        run: npm run build
+
+      - name: Run Laravel unit tests
+        run: php artisan test --testsuite=Unit
+        env:
+          APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+
+      - name: Package release
+        run: |
+          tar \
+            --exclude=.git \
+            --exclude=.github \
+            --exclude=.env \
+            --exclude='.env.*' \
+            --exclude=SERVER.MD \
+            --exclude=server.md \
+            --exclude=storage \
+            --exclude=node_modules \
+            --exclude=vendor \
+            --exclude=public/build \
+            --exclude=public/storage \
+            --exclude='bootstrap/cache/*.php' \
+            --exclude=.phpunit.result.cache \
+            --exclude=.DS_Store \
+            -czf /tmp/hr-release.tar.gz .
+          mv /tmp/hr-release.tar.gz release.tar.gz
+
+      - name: Upload release
+        uses: actions/upload-artifact@v4
+        with:
+          name: hr-release
+          path: release.tar.gz
+          retention-days: 1
+
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download release
+        uses: actions/download-artifact@v4
+        with:
+          name: hr-release
+
+      - name: Configure SSH
+        env:
+          SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
+          SERVER_KNOWN_HOSTS: ${{ secrets.SERVER_KNOWN_HOSTS }}
+        run: |
+          test -n "$SERVER_SSH_KEY"
+          test -n "$SERVER_KNOWN_HOSTS"
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s\n' "$SERVER_SSH_KEY" > "$HOME/.ssh/deploy_key"
+          printf '%s\n' "$SERVER_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/deploy_key" "$HOME/.ssh/known_hosts"
+
+      - name: Deploy HR app on gc3
+        env:
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+          SERVER_PORT: ${{ secrets.SERVER_PORT }}
+          SERVER_USER: ${{ secrets.SERVER_USER }}
+          SERVER_DEPLOY_PATH: ${{ secrets.SERVER_DEPLOY_PATH }}
+          SERVER_COMPOSE_PATH: ${{ secrets.SERVER_COMPOSE_PATH }}
+        run: |
+          set -euo pipefail
+          test -n "$SERVER_HOST"
+          test -n "$SERVER_PORT"
+          test -n "$SERVER_USER"
+          test -n "$SERVER_DEPLOY_PATH"
+          test -n "$SERVER_COMPOSE_PATH"
+          [[ "$SERVER_DEPLOY_PATH" == /opt/golden-cement-3in1/*/src/hr ]]
+          [[ "$SERVER_COMPOSE_PATH" == /opt/golden-cement-3in1/*/src/infra/3in1 ]]
+
+          SSH="ssh -p $SERVER_PORT -i $HOME/.ssh/deploy_key -o UserKnownHostsFile=$HOME/.ssh/known_hosts -o StrictHostKeyChecking=yes"
+
+          $SSH "$SERVER_USER@$SERVER_HOST" \
+            "test -f '$SERVER_DEPLOY_PATH/artisan' && test -f '$SERVER_COMPOSE_PATH/docker-compose.yml'"
+
+          mkdir release
+          tar -xzf release.tar.gz -C release
+
+          $SSH "$SERVER_USER@$SERVER_HOST" \
+            "tar --exclude=storage --exclude=public/storage --exclude=public/build -czf /tmp/hr-prev-\$(date +%Y%m%d%H%M%S).tgz -C '$SERVER_DEPLOY_PATH/..' hr"
+
+          rsync -rlptz --delete --no-owner --no-group -e "$SSH" \
+            --exclude='.git' \
+            --exclude='.github' \
+            --exclude='.env' \
+            --exclude='.env.*' \
+            --exclude='storage/***' \
+            --exclude='public/storage' \
+            --exclude='public/build' \
+            --exclude='public/uploads' \
+            --exclude='config/app.php' \
+            --exclude='config/verification.php' \
+            release/ "$SERVER_USER@$SERVER_HOST:$SERVER_DEPLOY_PATH/"
+
+          $SSH "$SERVER_USER@$SERVER_HOST" \
+            "cd '$SERVER_COMPOSE_PATH' && docker compose up -d --build --no-deps hr; rc=\$?; docker compose logs --tail=80 hr; exit \$rc"
+
+          $SSH "$SERVER_USER@$SERVER_HOST" \
+            "curl -fsS --retry 15 --retry-delay 2 --retry-all-errors -o /dev/null -w 'server HR HTTP %{http_code}\n' http://127.0.0.1:3320/"
+
+          curl -fsS --retry 15 --retry-delay 2 --retry-all-errors --max-time 60 -o /dev/null -w 'public HR HTTP %{http_code}\n' https://gc3.169-58-166-26.sslip.io/

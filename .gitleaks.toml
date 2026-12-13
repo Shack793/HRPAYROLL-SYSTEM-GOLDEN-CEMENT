@@ -1,0 +1,19 @@
+# Secret scanning (CI: .github/workflows/security.yml). The defaults catch keys, tokens and passwords;
+# the allowlist names the development-only values that are documented and never used in production
+# (production secrets come from the secret store; the production realm is checked separately).
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Development-only values (local stack and demo realm)"
+regexes = [
+  '''[a-z-]+-dev-secret''',
+  '''development-only-secret-change-me-please-32''',
+  '''Cement@2026!''',
+  '''PmsDemo(Manager|Sysadmin)Totp\d+''',
+  '''finance_app''',
+]
+paths = [
+  '''infra/keycloak/password-blacklists/.*''',
+  '''package-lock\.json''',
+]

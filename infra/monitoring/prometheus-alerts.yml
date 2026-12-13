@@ -1,0 +1,41 @@
+# Prometheus alert rules for the Golden Cement Ghana Ltd. finance system. Service metrics: port 9090, path /actuator/prometheus.
+# Keycloak on :9000/metrics (management ports, monitoring network only). Route "page" alerts to the
+# on-call phone and the rest to the security mailbox (docs/security/runbook.md).
+groups:
+  - name: finance-security
+    rules:
+      - alert: AuditTrailAltered
+        expr: finance_audit_chain_intact == 0
+        labels: { severity: page }
+        annotations:
+          summary: The audit trail's hash chain is broken
+          description: A row of platform.audit_log was changed or removed outside the application. Start the incident runbook.
+      - alert: SignInFailuresSpike
+        expr: sum(rate(keycloak_user_events_total{event="login", error!=""}[10m])) * 600 > 50
+        labels: { severity: warn }
+        annotations:
+          summary: More than 50 failed sign-ins in 10 minutes
+          description: Possible password guessing. Check the security alerts e-mail and Keycloak's events for the addresses involved.
+      - alert: ApiRateLimited
+        expr: sum(rate(http_server_requests_seconds_count{application="finance-api", status="429"}[5m])) * 300 > 100
+        labels: { severity: warn }
+        annotations:
+          summary: The API is refusing many requests for being too frequent
+          description: A client or another module is calling far more often than normal.
+  - name: finance-availability
+    rules:
+      - alert: FinanceApiDown
+        expr: up{job="finance-api"} == 0
+        for: 2m
+        labels: { severity: page }
+        annotations: { summary: finance-api is not answering }
+      - alert: KeycloakDown
+        expr: up{job="keycloak"} == 0
+        for: 2m
+        labels: { severity: page }
+        annotations: { summary: Keycloak is not answering; nobody can sign in }
+      - alert: ApiErrors
+        expr: sum(rate(http_server_requests_seconds_count{application="finance-api", status=~"5.."}[5m])) / sum(rate(http_server_requests_seconds_count{application="finance-api"}[5m])) > 0.02
+        for: 10m
+        labels: { severity: warn }
+        annotations: { summary: More than 2% of API requests are failing }

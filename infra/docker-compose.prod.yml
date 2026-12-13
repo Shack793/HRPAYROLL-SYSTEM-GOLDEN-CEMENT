@@ -1,0 +1,126 @@
+# Production layout for one server (or as the model for Kubernetes). Only the proxy publishes ports;
+# everything else sits on the internal network, unreachable from outside. Secrets are files under
+# /run/secrets (from the secret store), never in this file or in images.
+#   docker compose -f infra/docker-compose.prod.yml up -d
+name: golden-cement-finance
+
+networks:
+  edge: {}                       # the proxy, facing the plant network / internet
+  internal: { internal: true }   # no route out except through the proxy
+  monitoring: { internal: true } # Prometheus scrapes the management ports here
+
+secrets:
+  db_owner_password:    { file: /etc/golden-cement/secrets/db_owner_password }
+  db_app_password:      { file: /etc/golden-cement/secrets/db_app_password }
+  keycloak_db_password: { file: /etc/golden-cement/secrets/keycloak_db_password }
+  redis_password:       { file: /etc/golden-cement/secrets/redis_password }
+  redis_url:            { file: /etc/golden-cement/secrets/redis_url }   # redis://:<password>@redis:6379
+  session_secret:       { file: /etc/golden-cement/secrets/session_secret }
+  web_client_secret:    { file: /etc/golden-cement/secrets/web_client_secret }
+  admin_client_secret:  { file: /etc/golden-cement/secrets/admin_client_secret }
+
+services:
+  proxy:
+    image: nginx:1.29-alpine
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./proxy/nginx.conf:/etc/nginx/nginx.conf:ro
+      - /etc/golden-cement/tls:/etc/nginx/tls:ro
+    networks: [edge, internal]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    depends_on: [finance-web, keycloak]
+    restart: unless-stopped
+
+  finance-web:
+    build: { context: .., dockerfile: apps/finance-web/Dockerfile }
+    environment:
+      NODE_ENV: production
+      APP_URL: https://goldencementhrpayroll.jesghana.com
+      FINANCE_API_URL: http://finance-api:8080
+      OIDC_ISSUER: https://goldencementhrpayroll.jesghana.com/auth/realms/pms
+      OIDC_CLIENT_ID: finance-web
+      SESSION_SECRET_FILE: /run/secrets/session_secret
+      OIDC_CLIENT_SECRET_FILE: /run/secrets/web_client_secret
+      REDIS_URL_FILE: /run/secrets/redis_url
+    secrets: [session_secret, web_client_secret, redis_url]
+    networks: [internal]
+    read_only: true
+    tmpfs: [/tmp]
+    restart: unless-stopped
+
+  finance-api:
+    build: { context: ../apps/finance-api }
+    environment:
+      SPRING_PROFILES_ACTIVE: prod,rabbit
+      FINANCE_DB_URL: jdbc:postgresql://postgres:5432/finance?sslmode=verify-full&sslrootcert=/etc/golden-cement/tls/db-ca.pem
+      FINANCE_DB_USER: finance_app
+      FINANCE_DB_OWNER: finance
+      KEYCLOAK_ISSUER: https://goldencementhrpayroll.jesghana.com/auth/realms/pms
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/auth/realms/pms/protocol/openid-connect/certs
+      KEYCLOAK_ADMIN_URL: http://keycloak:8080/auth
+      FINANCE_PUBLIC_URL: https://goldencementhrpayroll.jesghana.com
+      FINANCE_DOCUMENTS_DIR: /var/lib/finance/documents
+      MANAGEMENT_PORT: "9090"
+      RABBITMQ_HOST: rabbitmq
+    # Mounted secret files are read as properties (spring.config.import=configtree:/run/secrets/):
+    secrets:
+      - { source: db_app_password,     target: spring.datasource.password }
+      - { source: db_owner_password,   target: spring.flyway.password }
+      - { source: admin_client_secret, target: finance.identity.client-secret }
+    volumes: [documents:/var/lib/finance/documents]
+    networks: [internal, monitoring]
+    restart: unless-stopped
+
+  keycloak:
+    build: { context: ./keycloak }
+    environment:
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak?sslmode=verify-full&sslrootcert=/etc/golden-cement/tls/db-ca.pem
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD_FILE: /run/secrets/keycloak_db_password
+      KC_HOSTNAME: https://goldencementhrpayroll.jesghana.com/auth
+      KC_HOSTNAME_ADMIN: https://id-admin.internal.goldencement.example
+      KC_HTTP_RELATIVE_PATH: /auth
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      APP_URL: https://goldencementhrpayroll.jesghana.com
+      FINANCE_WEB_CLIENT_SECRET: ${FINANCE_WEB_CLIENT_SECRET:?Set Finance client secret through the secret manager}
+      HR_WEB_CLIENT_SECRET: ${HR_WEB_CLIENT_SECRET:?Set HR client secret through the secret manager}
+      # The realm's ${...} placeholders (client secrets, SMTP) are environment variables injected by the
+      # secret store at start; see docs/security/README.md.
+    secrets: [keycloak_db_password]
+    networks: [internal, monitoring]
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: finance
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_owner_password
+      POSTGRES_DB: finance
+    command: >
+      postgres -c ssl=on -c ssl_cert_file=/etc/golden-cement/tls/db.pem -c ssl_key_file=/etc/golden-cement/tls/db-key.pem
+               -c shared_preload_libraries=pgaudit -c pgaudit.log=ddl,role -c log_connections=on
+               -c archive_mode=on -c archive_command='/usr/local/bin/archive-wal %p' -c wal_level=replica
+    secrets: [db_owner_password]
+    volumes:
+      - pg-data:/var/lib/postgresql
+      - /etc/golden-cement/tls:/etc/golden-cement/tls:ro
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/10-init.sql:ro
+    networks: [internal]
+    restart: unless-stopped
+
+  redis:
+    image: redis:8-alpine
+    command: ["sh", "-c", "exec redis-server --requirepass \"$(cat /run/secrets/redis_password)\" --appendonly yes"]
+    secrets: [redis_password]
+    networks: [internal]
+    restart: unless-stopped
+
+  rabbitmq:
+    image: rabbitmq:4
+    networks: [internal]
+    restart: unless-stopped
+
+volumes:
+  pg-data:
+  documents:

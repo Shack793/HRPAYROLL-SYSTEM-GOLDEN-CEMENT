@@ -1,0 +1,30 @@
+package com.pms.finance.approvals;
+
+import java.util.List;
+
+/** The actions that go through approval. */
+public final class ActionTypes {
+
+    public static final String CREDIT_NOTE = "CREDIT_NOTE";
+    public static final String WRITE_OFF = "WRITE_OFF";
+    public static final String REFUND = "REFUND";
+    public static final String RECEIPT_REVERSAL = "RECEIPT_REVERSAL";
+    public static final String MANUAL_JOURNAL = "MANUAL_JOURNAL";
+    public static final String PERIOD_REOPEN = "PERIOD_REOPEN";
+    public static final String CREDIT_OVERRIDE = "CREDIT_OVERRIDE";
+    public static final String CREDIT_LIMIT_CHANGE = "CREDIT_LIMIT_CHANGE";
+    /** Taking back credit that was applied to invoices on an earlier day (the same day, the desk undoes it directly). */
+    public static final String CREDIT_UNAPPLY = "CREDIT_UNAPPLY";
+    public static final String PRICE_LIST = "PRICE_LIST";
+    public static final String SUPPLIER_BILL = "SUPPLIER_BILL";
+    public static final String PAYMENT_RUN = "PAYMENT_RUN";
+    public static final String BUDGET = "BUDGET";
+    /** Giving someone the finance manager or system administrator role (staff module). */
+    public static final String STAFF_ROLE_GRANT = "STAFF_ROLE_GRANT";
+
+    public static final List<String> ALL = List.of(CREDIT_NOTE, WRITE_OFF, REFUND, RECEIPT_REVERSAL, MANUAL_JOURNAL,
+            PERIOD_REOPEN, CREDIT_OVERRIDE, CREDIT_LIMIT_CHANGE, CREDIT_UNAPPLY, PRICE_LIST, SUPPLIER_BILL, PAYMENT_RUN, BUDGET, STAFF_ROLE_GRANT);
+
+    private ActionTypes() {
+    }
+}

@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+<!--
+  The Golden Cement letterhead shared by every company document (invoices, receipts, orders, slips, waybills, notes,
+  statements). Each template includes:
+    styles                    in <head>
+    page                      once, first in <body>: the eagle watermark, the gold edge and the running footer
+    header(title, number)     the letterhead; a status pill when the template sets badge / badgeTone (good, warn, bad, gold),
+                              and numberLabel for a number that isn't one ("Period", "Day")
+    verify(note)              the "check this document" panel with the QR code
+  Rendered by openhtmltopdf: CSS 2.1 plus border-radius, rgba and transforms. Fixed elements repeat on every page.
+-->
+<style th:fragment="styles">
+  @page {
+    size: A4;
+    margin: 17mm 15mm 22mm 15mm;
+    /* A gold edge along the very top of every page, drawn by the top margin boxes. */
+    @top-left-corner { content: ""; border-top: 2.2mm solid #a8761f; }
+    @top-left { content: ""; border-top: 2.2mm solid #a8761f; }
+    @top-center { content: ""; border-top: 2.2mm solid #a8761f; }
+    @top-right { content: ""; border-top: 2.2mm solid #a8761f; }
+    @top-right-corner { content: ""; border-top: 2.2mm solid #a8761f; }
+    @bottom-left { content: element(footer); width: 152mm; vertical-align: top; padding-top: 6pt; border-top: 0.6pt solid #dcc79c; }
+    @bottom-right { content: "Page " counter(page) " of " counter(pages); width: 28mm; white-space: nowrap; vertical-align: top; padding-top: 6pt;
+                    border-top: 0.6pt solid #dcc79c; font-family: "Geist", Helvetica, sans-serif; font-size: 7pt; color: #9a8f7d; letter-spacing: 0.3pt; }
+  }
+  * { box-sizing: border-box; }
+  body { font-family: "Geist", Helvetica, Arial, sans-serif; font-size: 8.8pt; color: #2a241c; line-height: 1.5; margin: 0; }
+  p { margin: 0; }
+  .mono { font-family: "Geist Mono", "Courier New", monospace; }
+  .muted { color: #6f6455; }
+  .faint { color: #9a8f7d; }
+  .right { text-align: right; }
+  .strong { font-weight: 600; color: #1d1710; }
+  .nowrap { white-space: nowrap; }
+
+  /* The page: the eagle faintly behind, the footer on every page. */
+  .watermark { position: fixed; top: 60mm; left: 29mm; width: 122mm; z-index: -1; }
+  .footer { position: running(footer); font-size: 7pt; color: #9a8f7d; line-height: 1.55; }
+  .footer .who { color: #6f6455; font-weight: 600; }
+
+  /* The letterhead. */
+  .band { margin-bottom: 15pt; }
+  .band table { width: 100%; border-collapse: collapse; }
+  .band td { vertical-align: top; padding: 0; }
+  .logo { width: 58pt; height: auto; display: block; }
+  .company-cell { padding-left: 12pt !important; }
+  .company { font-size: 11pt; font-weight: 600; color: #1d1710; letter-spacing: -0.1pt; margin-top: 4pt; }
+  .company-lines { font-size: 7.8pt; color: #6f6455; line-height: 1.55; margin-top: 2pt; }
+  .doc-title { font-size: 21pt; font-weight: 600; color: #1d1710; letter-spacing: -0.5pt; line-height: 1.1; text-align: right; margin-top: 2pt; white-space: nowrap; }
+  .doc-no { font-family: "Geist Mono", monospace; font-size: 10pt; color: #8f611a; text-align: right; margin-top: 5pt; letter-spacing: 0.2pt; }
+  .doc-no-label { font-family: "Geist", sans-serif; font-size: 6.6pt; letter-spacing: 1.2pt; text-transform: uppercase; color: #b39a6c; margin-right: 4pt; }
+  .badge-row { text-align: right; margin-top: 7pt; }
+  .badge { display: inline-block; padding: 2.5pt 9pt 2.5pt 8pt; border-radius: 9pt; font-size: 6.8pt; font-weight: 600; letter-spacing: 1pt;
+           text-transform: uppercase; background-color: #f4ead6; color: #8f611a; white-space: nowrap; }
+  .badge .dot { display: inline-block; width: 4.5pt; height: 4.5pt; border-radius: 2.25pt; background-color: #a8761f; margin-right: 4pt; vertical-align: 0.5pt; }
+  .badge.good { background-color: #e2f1e8; color: #0b6a43; } .badge.good .dot { background-color: #0e7a4e; }
+  .badge.warn { background-color: #fbefd9; color: #8a5300; } .badge.warn .dot { background-color: #c27c0e; }
+  .badge.bad { background-color: #fbe4e1; color: #a51f14; } .badge.bad .dot { background-color: #b42318; }
+  .rule { border-top: 1.5pt solid #a8761f; margin-top: 12pt; }
+  .rule-thin { border-top: 0.5pt solid #d9c08a; margin-top: 1.8pt; }
+
+  /* Panels: the parties and the facts. */
+  .label { font-size: 6.6pt; letter-spacing: 1.2pt; text-transform: uppercase; color: #9a6b1f; font-weight: 600; margin-bottom: 4pt; }
+  .boxes { width: 100%; border-collapse: separate; border-spacing: 0; margin-bottom: 14pt; }
+  .boxes td { vertical-align: top; width: 50%; }
+  .box { border: 0.6pt solid #e5d6b6; border-radius: 7pt; padding: 10pt 12pt; background-color: rgba(168, 118, 31, 0.045); }
+  .box .party { font-size: 10.5pt; font-weight: 600; color: #1d1710; margin-bottom: 2pt; }
+  .kv { border-collapse: collapse; width: 100%; }
+  .kv td { padding: 1.6pt 0; vertical-align: top; }
+  .kv td.k { color: #7a6e5c; padding-right: 12pt; white-space: nowrap; width: 38%; }
+  .kv td.v { color: #1d1710; }
+
+  /* Lines. */
+  .section { font-size: 6.6pt; letter-spacing: 1.2pt; text-transform: uppercase; color: #9a6b1f; font-weight: 600; margin: 16pt 0 5pt; }
+  table.lines { width: 100%; border-collapse: collapse; margin-top: 2pt; -fs-table-paginate: paginate; }
+  table.lines th { font-size: 6.6pt; letter-spacing: 0.9pt; text-transform: uppercase; color: #6b5a3e; font-weight: 600; text-align: left;
+                   padding: 6pt 8pt; background-color: rgba(168, 118, 31, 0.085); border-top: 0.8pt solid #cdb27a; border-bottom: 0.8pt solid #cdb27a;
+                   white-space: nowrap; }
+  table.lines tr { page-break-inside: avoid; }
+  table.lines td { padding: 7pt 8pt; border-bottom: 0.5pt solid #ebe1cd; vertical-align: top; }
+  table.lines tbody tr:nth-child(even) td { background-color: rgba(168, 118, 31, 0.028); }
+  table.lines th.num, table.lines td.num { text-align: right; }
+  table.lines td.mono, table.lines td.num { font-size: 8.4pt; }
+  table.lines .sub { display: block; font-size: 7.2pt; color: #9a8f7d; margin-top: 1.5pt; }
+  table.lines tr.heading td { font-weight: 600; color: #1d1710; background-color: rgba(168, 118, 31, 0.06); }
+
+  /* Settlement: notes and words on the left, the sums on the right, the total in ink. */
+  .settle { width: 100%; border-collapse: collapse; margin-top: 12pt; page-break-inside: avoid; }
+  .settle > tbody > tr > td, .settle > tr > td { vertical-align: top; padding: 0; }
+  .settle .side { width: 52%; padding-right: 18pt; }
+  .sums { width: 100%; border-collapse: collapse; }
+  .sums td { padding: 3.2pt 10pt; }
+  .sums td.v { text-align: right; font-family: "Geist Mono", monospace; white-space: nowrap; color: #1d1710; }
+  .sums td.k { color: #6f6455; }
+  .sums tr.grand td { background-color: #1d1710; color: #ffffff; padding: 8pt 10pt; font-size: 10.5pt; font-weight: 600; }
+  .sums tr.grand td.k { color: #e9d3a3; font-size: 8pt; letter-spacing: 0.8pt; text-transform: uppercase; font-weight: 600; }
+  .sums tr.grand td.v { font-size: 12.5pt; color: #ffffff; }
+  .sums tr.gap td { padding: 0; height: 5pt; }
+  .sums tr.due td { color: #8f611a; font-weight: 600; border-bottom: 1.2pt solid #a8761f; padding-top: 6pt; padding-bottom: 6pt; }
+  .sums tr.due td.v { color: #8f611a; font-size: 10pt; }
+  .words { margin-top: 2pt; padding: 8pt 11pt; border-left: 2pt solid #a8761f; background-color: rgba(168, 118, 31, 0.05); }
+  .words .text { color: #1d1710; font-size: 8.6pt; line-height: 1.45; }
+  .note { color: #6f6455; font-size: 8pt; line-height: 1.55; margin-top: 8pt; }
+
+  /* Stamps and marks. */
+  .stamp { display: inline-block; margin-top: 12pt; border: 1.8pt solid #0e7a4e; color: #0e7a4e; border-radius: 6pt; padding: 3pt 12pt 2pt;
+           font-weight: 600; font-size: 13pt; letter-spacing: 3pt; text-transform: uppercase; transform: rotate(-6deg); }
+  .stamp .small { display: block; font-size: 6.4pt; letter-spacing: 1.2pt; text-align: center; margin-top: -1pt; }
+  .stamp.void, .stamp.bad { border-color: #b42318; color: #b42318; }
+  .evat { border: 0.8pt dashed #cdb27a; border-radius: 6pt; padding: 7pt 9pt; font-size: 7.5pt; margin-top: 10pt; }
+
+  /* Check this document. */
+  .verify { margin-top: 18pt; border: 0.6pt solid #e5d6b6; border-radius: 8pt; background-color: rgba(168, 118, 31, 0.04); page-break-inside: avoid; }
+  .verify table { width: 100%; border-collapse: collapse; }
+  .verify td { vertical-align: middle; padding: 10pt 12pt; }
+  .verify .qr-cell { width: 92pt; padding-right: 0; }
+  .qr-frame { background-color: #ffffff; border: 0.6pt solid #e5d6b6; border-radius: 6pt; padding: 5pt; width: 80pt; }
+  .qr { width: 69pt; height: 69pt; display: block; }
+  .verify .title { font-size: 9.5pt; font-weight: 600; color: #1d1710; margin-bottom: 2pt; }
+  .verify .url { font-family: "Geist Mono", monospace; font-size: 6.8pt; color: #9a8f7d; margin-top: 5pt; }
+  .verify .seal-cell { width: 70pt; text-align: right; }
+  .verify .seal { width: 46pt; height: auto; }
+
+  .signatures { width: 100%; border-collapse: collapse; margin-top: 26pt; page-break-inside: avoid; }
+  .signatures td { vertical-align: bottom; padding-right: 18pt; }
+  .signatures .line { border-bottom: 0.8pt solid #6f6455; height: 24pt; }
+  .signatures .who { font-size: 7.4pt; color: #7a6e5c; margin-top: 3pt; }
+</style>
+</head>
+<body>
+
+<div th:fragment="page">
+  <img class="watermark" th:if="${company.watermark != null}" th:src="${company.watermark}" alt="" />
+  <div class="footer">
+    <span class="who" th:text="${company.name}">Golden Cement Ghana Ltd.</span>
+    <span th:if="${company.tin != null and company.tin != ''}" th:text="' · TIN ' + ${company.tin}"> · TIN</span>
+    <span> · Amounts in Ghana cedis (GHS)</span>
+    <span th:if="${company.bankDetails != null and company.bankDetails != ''}" th:text="' · Pay to ' + ${company.bankDetails}"></span>
+  </div>
+</div>
+
+<div th:fragment="header(title, number)" class="band">
+  <table>
+    <tr>
+      <td style="width: 60pt;"><img class="logo" th:if="${company.logo != null}" th:src="${company.logo}" alt="Golden Cement Ghana Ltd." /></td>
+      <td class="company-cell">
+        <div class="company" th:text="${company.name}">Golden Cement Ghana Ltd.</div>
+        <div class="company-lines">
+          <div th:text="${company.address}">Tsopoli Manufacturing Plant, Ghana</div>
+          <div>
+            <span th:if="${company.tin != null and company.tin != ''}" th:text="'TIN ' + ${company.tin}">TIN</span>
+            <span th:if="${company.vatNumber != null and company.vatNumber != ''}" th:text="' · VAT ' + ${company.vatNumber}"> · VAT</span>
+          </div>
+          <div th:if="${company.phone != null and company.phone != ''}" th:text="${company.phone} + (${company.email} != null and ${company.email} != '' ? ' · ' + ${company.email} : '')">phone</div>
+        </div>
+      </td>
+      <td style="width: 46%;">
+        <div class="doc-title" th:text="${title}">Tax invoice</div>
+        <div class="doc-no" th:if="${number != null}"><span class="doc-no-label" th:text="${numberLabel != null ? numberLabel : 'No.'}">No.</span><span th:text="${number}">INV-2026-000001</span></div>
+        <div class="badge-row" th:if="${badge != null}">
+          <span class="badge" th:classappend="${badgeTone}"><span class="dot"></span><span th:text="${badge}">Paid</span></span>
+        </div>
+      </td>
+    </tr>
+  </table>
+  <div class="rule"></div>
+  <div class="rule-thin"></div>
+</div>
+
+<div th:fragment="verify(note)" class="verify">
+  <table>
+    <tr>
+      <td class="qr-cell" th:if="${qr != null}"><div class="qr-frame"><img class="qr" th:src="${qr}" alt="QR code" /></div></td>
+      <td>
+        <div class="title">Check this document</div>
+        <div class="muted" th:text="${note}">Scan the code to confirm this document matches our records.</div>
+        <div class="url" th:text="${verifyUrl}">url</div>
+      </td>
+      <td class="seal-cell" th:if="${company.logo != null}"><img class="seal" th:src="${company.logo}" alt="" /></td>
+    </tr>
+  </table>
+</div>
+
+</body>
+</html>

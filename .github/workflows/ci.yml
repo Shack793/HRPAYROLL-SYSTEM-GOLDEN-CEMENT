@@ -1,0 +1,105 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api:
+    name: finance-api (tests, module boundaries, contract)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: finance
+          POSTGRES_PASSWORD: finance
+          POSTGRES_DB: finance_test
+        ports: ["55432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U finance -d finance_test"
+          --health-interval 5s --health-retries 20
+    defaults:
+      run:
+        working-directory: apps/finance-api
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "25", cache: maven }
+      - name: Application database login (rows only; see db/migration/afterMigrate.sql)
+        run: PGPASSWORD=finance psql -h 127.0.0.1 -p 55432 -U finance -d finance_test -c "CREATE ROLE finance_app LOGIN PASSWORD 'finance_app'"
+      - name: Test (unit, property, integration against Postgres, Modulith verify)
+        run: ./mvnw -B -ntp verify
+        env:
+          FINANCE_TEST_DB_URL: jdbc:postgresql://127.0.0.1:55432/finance_test
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: module-docs, path: apps/finance-api/target/spring-modulith-docs, if-no-files-found: ignore }
+
+  web:
+    name: finance-web (types, unit tests, build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: "24", cache: npm }
+      - run: npm ci
+      - name: Generated API client matches the committed contract
+        run: npm run api:generate && git diff --exit-code packages/api-client/src/schema.d.ts
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  hr:
+    name: hr (PostgreSQL migrations, tests, build)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: hr
+          POSTGRES_PASSWORD: hr
+          POSTGRES_DB: hr_test
+        ports: ["55433:5432"]
+        options: >-
+          --health-cmd "pg_isready -U hr -d hr_test"
+          --health-interval 5s --health-retries 20
+    defaults:
+      run:
+        working-directory: apps/hr
+    env:
+      DB_CONNECTION: pgsql
+      DB_HOST: 127.0.0.1
+      DB_PORT: "55433"
+      DB_DATABASE: hr_test
+      DB_USERNAME: hr
+      DB_PASSWORD: hr
+      DB_SCHEMA: hr
+    steps:
+      - uses: actions/checkout@v5
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: "8.3", extensions: "pdo_pgsql, pdo_sqlite, gd, intl, zip, bcmath, exif", coverage: none }
+      - uses: actions/setup-node@v5
+        with: { node-version: "22", cache: npm, cache-dependency-path: apps/hr/package-lock.json }
+      - name: Folders Laravel writes to (not in Git)
+        run: mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - name: Application key for this run
+        run: echo "APP_KEY=base64:$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+      - name: Migrations and seeders on PostgreSQL, in schema hr
+        run: |
+          PGPASSWORD=hr psql -h 127.0.0.1 -p 55433 -U hr -d hr_test -c "CREATE SCHEMA hr"
+          php artisan migrate --force --no-interaction
+          php artisan db:seed --force --no-interaction
+      - name: Tests on PostgreSQL
+        run: vendor/bin/pest
+      - name: Tests on SQLite
+        run: vendor/bin/pest
+        env: { DB_CONNECTION: sqlite, DB_DATABASE: ":memory:" }

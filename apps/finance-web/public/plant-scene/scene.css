@@ -1,0 +1,63 @@
+:root { color-scheme: dark; font-family: Inter, "Segoe UI", Arial, sans-serif; background:#0f0c08; color:#f5efe3; }
+* { box-sizing:border-box; } body { margin:0; } html:not(.ready) .simulation { opacity:0; } .simulation { transition:opacity .6s ease; } @media (prefers-reduced-motion:reduce) { .simulation { transition:none; } } button { font:inherit; cursor:pointer; } button:focus-visible { outline:2px solid #e5d18d; outline-offset:4px; }
+.simulation { min-height:100dvh; padding:clamp(24px,4vw,56px); display:flex; flex-direction:column; overflow:hidden; background:radial-gradient(ellipse at 40% 43%,#4f3f1f2b,transparent 65%),#0f0c08; }
+header { display:flex; justify-content:space-between; align-items:center; gap:16px; }
+.eyebrow { font-size:10px; letter-spacing:2.5px; font-weight:700; color:#d9c792; }.eyebrow span { margin:0 8px; color:#8a7d64; }
+.simulation-label { color:#aea593; font-size:10px; white-space:nowrap; } i { display:inline-block; width:5px; height:5px; border-radius:50%; background:#dbbe84; box-shadow:0 0 9px #dbbe8450; margin-right:7px; }
+.intro { margin-top:clamp(28px,5vh,58px); }.edition { font-size:8px!important; letter-spacing:2px; color:#a0947b!important; margin-bottom:16px!important; }
+h1 { margin:0; font-size:clamp(34px,5.7vw,66px); font-weight:500; letter-spacing:-2.8px; line-height:1.04; }.intro > p:last-child { color:#aca597; font-size:12px; line-height:1.6; margin-top:18px; }
+.controls { display:flex; gap:8px; align-items:center; margin-top:22px; }.controls button { border:1px solid #574d38; background:#352d1e80; border-radius:7px; padding:8px 11px; color:#ded5c4; font-size:10px; transition:background .2s,border-color .2s; }.controls button:hover { background:#4e432d; border-color:#c4ad7e; }
+.scene-heading { display:flex; justify-content:space-between; gap:10px; align-items:center; margin:25px 0 0; font-size:9px; letter-spacing:1.2px; text-transform:uppercase; color:#b3a994; }.demo-label { font-size:8px; color:#847a66; }
+.scene { position:relative; margin:0 -15px; }.scene svg { width:100%; display:block; overflow:visible; }.scene svg text { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; }
+/* Traffic is driven by one forward-only clock, independent of finance tabs. */
+.scene svg { overflow:hidden; }
+.scene .gate-arm { transform-origin:686px 298px; transform:rotate(0deg); transition:transform .7s ease; }
+.scene.traffic-open .gate-arm { transform:rotate(-75deg); }
+.scene .traffic-wheel { transform-box:fill-box; transform-origin:center; transform:rotate(var(--wheel-angle,0deg)); }
+.scene .headlight { animation:headlight 4s ease-in-out infinite; }.scene .steam { animation:steam 7s linear infinite; transform-origin:center; }.scene .steam-two { animation-delay:-3s; }.scene .conveyor { stroke-dasharray:4 9; animation:conveyor 1.5s linear infinite; }.scene .signal { fill:#efbe64; }.scene.traffic-open .signal { fill:#e8cc94; }
+.scene .document { opacity:0; transform:translateY(8px); transition:opacity .6s,transform .6s; }.scene[data-stage="3"] .document,.scene[data-stage="4"] .document,.scene[data-stage="5"] .document { opacity:1; transform:translateY(0); }.scene .payment { opacity:0; transition:opacity .6s; }.scene[data-stage="4"] .payment,.scene[data-stage="5"] .payment { opacity:1; }.scene .reconciled { opacity:0; transition:opacity .6s; }.scene[data-stage="5"] .reconciled { opacity:1; }
+.hotspot { cursor:pointer; }.hotspot circle { transition:fill .2s,stroke .2s; }.hotspot:hover circle,.hotspot:focus circle { fill:#715e38; stroke:#eed8ac; }.hotspot:focus { outline:none; }
+.readout { display:flex; align-items:center; justify-content:space-between; gap:14px; margin-top:3px; }.metric { display:flex; align-items:baseline; flex-wrap:wrap; gap:10px; }#metric { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-variant-numeric:tabular-nums; font-size:clamp(30px,5.5vw,55px); letter-spacing:-2px; color:#f1f3dc; }#unit { color:#a49a87; font-size:12px; }.readout p { color:#958a74; font-family:ui-monospace,monospace; font-size:9px; margin:10px 0 0; }.stage-pill { border:1px solid #574d39; padding:6px 10px; border-radius:20px; font-family:ui-monospace,monospace; font-size:9px; color:#d5c8ae; white-space:nowrap; }
+.timeline { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:7px; margin-top:24px; }.timeline button { padding:0 0 11px; border:0; color:#9b907b; background:transparent; font-size:9px; text-align:left; position:relative; }.timeline button::after { content:''; position:absolute; bottom:0; left:0; right:0; height:3px; background:#423a2a; border-radius:4px; }.timeline button.done::after { background:#c0a46c; }.timeline button[aria-current="step"] { color:#f6ecd8; }.timeline button[aria-current="step"]::after { background:linear-gradient(90deg,#dfd69c var(--progress,0%),#493f2c var(--progress,0%)); }.timeline button:hover { color:#f6ecd8; }
+.story { display:flex; gap:13px; align-items:flex-start; margin-top:19px; min-height:40px; }.story > span { font-family:ui-monospace,monospace; color:#cbbf86; font-size:10px; padding-top:2px; }.story p { color:#a39984; font-size:11px; line-height:1.6; margin:0; max-width:62ch; }footer { display:flex; justify-content:space-between; gap:12px; border-top:1px solid #393223; margin-top:auto; padding-top:18px; color:#82755c; font-size:8px; letter-spacing:.7px; }footer i { width:4px;height:4px; }
+.paused *, .paused *::before { animation-play-state:paused!important; }
+@keyframes headlight { 50% { opacity:.45; } }@keyframes steam { from { opacity:0; transform:translateY(10px); } 25% { opacity:.2; } to { opacity:0; transform:translateY(-40px); } }@keyframes conveyor { to { stroke-dashoffset:-26; } }
+@media(min-width:1000px) { .simulation { max-width:1200px; margin:auto; } }
+@media(max-width:520px) { .simulation { padding:24px; min-height:700px; }.simulation-label { display:none; }h1 { font-size:43px; }.intro { margin-top:28px; }.edition { font-size:7px!important; }.demo-label { font-size:6px; }.scene { margin:10px -24px; }.timeline { gap:5px; }.timeline button { font-size:8px; }.stage-pill { font-size:8px; }.readout { margin-top:12px; }footer { margin-top:20px; } }
+@media(prefers-reduced-motion:reduce) { *,*::before { animation:none!important; transition:none!important; } }
+
+/* Photographic scene assets share a side-on camera and blue-hour lighting. */
+.scene { margin-top:16px; margin-bottom:16px; border-radius:12px; overflow:hidden; border:1px solid #e4cc9c20; box-shadow:0 16px 48px #0004; }
+
+.scene .document { transform:none; }
+@media(max-width:520px) { .scene { border-radius:0; border-inline:0; } }
+
+html.background-mode, html.background-mode body { width:100%; height:100%; overflow:hidden; background:transparent; }
+html.background-mode .simulation { position:relative; display:block; width:100%; max-width:none; height:100dvh; min-height:100dvh; padding:0; overflow:hidden; background:transparent; }
+html.background-mode .intro, html.background-mode .controls, html.background-mode .scene-heading, html.background-mode .readout, html.background-mode .timeline, html.background-mode .story, html.background-mode footer { display:none!important; }
+html.background-mode .scene { position:absolute; inset:0; width:100%; height:100%; min-height:0; margin:0; border:0; border-radius:0; box-shadow:none; }
+html.background-mode .scene svg { width:100%; height:100%; }
+html.background-mode .scene .photo-status, html.background-mode .scene .document, html.background-mode .scene .payment, html.background-mode .scene .reconciled, html.background-mode .scene svg > text { display:none!important; }
+
+/* Keep the full operation and its controls within the available frame. */
+.simulation {
+  height:100dvh; min-height:0; padding:clamp(16px,2.5vh,28px) clamp(20px,3vw,40px);
+  display:grid; grid-template-rows:auto auto auto minmax(120px,1fr) auto auto auto auto; gap:12px;
+}
+.intro { margin-top:0; }
+.edition { margin:0 0 8px!important; }
+h1 { font-size:clamp(28px,4.4vw,46px); letter-spacing:-1.7px; }
+.intro > p:last-child { margin:8px 0 0; }
+.controls, .scene-heading, .readout, .timeline, .story { margin-top:0; }
+.scene { margin:0; min-height:0; height:100%; }
+.scene svg { height:100%; width:100%; }
+.readout p { margin-top:5px; }
+#metric { font-size:clamp(28px,4.5vw,44px); }
+.story { min-height:0; }
+footer { margin-top:0; padding-top:10px; }
+@media(max-height:650px) {
+  .simulation { gap:8px; padding-block:14px; }
+  .intro > p, .edition { display:none; }
+  h1 { font-size:28px; }
+  .story p { font-size:10px; }
+}

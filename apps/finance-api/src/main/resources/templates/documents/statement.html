@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="UTF-8" />
+<title>Statement of account</title>
+<style th:replace="~{documents/_parts :: styles}"></style>
+<style>
+  .tiles { width: 100%; border-collapse: separate; border-spacing: 7pt 0; margin: 0 -7pt 14pt -7pt; }
+  .tiles td { width: 25%; vertical-align: top; }
+  .tile { border: 0.6pt solid #e5d6b6; border-radius: 7pt; padding: 8pt 10pt; background-color: rgba(168, 118, 31, 0.045); }
+  .tile .v { font-family: "Geist Mono", monospace; font-size: 11.5pt; font-weight: 600; color: #1d1710; }
+  .tile.ink { background-color: #1d1710; border-color: #1d1710; }
+  .tile.ink .label { color: #e9d3a3; }
+  .tile.ink .v { color: #ffffff; }
+  .tile.due .v { color: #8f611a; }
+</style>
+</head>
+<body>
+<div th:replace="~{documents/_parts :: page}"></div>
+<th:block th:with="numberLabel='Period'">
+  <div th:replace="~{documents/_parts :: header(${title}, ${#temporals.format(s.from, 'd MMM yyyy')} + ' to ' + ${#temporals.format(s.to, 'd MMM yyyy')})}"></div>
+</th:block>
+
+<table class="boxes">
+  <tr>
+    <td>
+      <div class="box">
+        <div class="label">Distributor</div>
+        <div class="party" th:text="${s.customer.name}">Customer</div>
+        <div class="muted" th:text="'Account ' + ${s.customer.code} + (${s.customer.tin} != null ? ' · TIN ' + ${s.customer.tin} : '')">Account</div>
+      </div>
+    </td>
+  </tr>
+</table>
+
+<table class="tiles">
+  <tr>
+    <td><div class="tile"><div class="label">Opening balance</div><div class="v" th:text="${#numbers.formatDecimal(s.opening, 1, 'COMMA', 2, 'POINT')}">0.00</div></div></td>
+    <td><div class="tile due"><div class="label">Of which overdue</div><div class="v" th:text="${#numbers.formatDecimal(s.overdue, 1, 'COMMA', 2, 'POINT')}">0.00</div></div></td>
+    <td><div class="tile"><div class="label">Unused credit</div><div class="v" th:text="${#numbers.formatDecimal(s.credit, 1, 'COMMA', 2, 'POINT')}">0.00</div></div></td>
+    <td><div class="tile ink"><div class="label">Closing balance</div><div class="v" th:text="${#numbers.formatDecimal(s.closing, 1, 'COMMA', 2, 'POINT')}">0.00</div></div></td>
+  </tr>
+</table>
+
+<table class="lines">
+  <thead>
+    <tr><th>Date</th><th>Document</th><th>Details</th><th class="num">Charges</th><th class="num">Paid / credited</th><th class="num">Balance</th></tr>
+  </thead>
+  <tbody>
+    <tr class="heading"><td colspan="5">Opening balance</td>
+      <td class="num mono" th:text="${#numbers.formatDecimal(s.opening, 1, 'COMMA', 2, 'POINT')}">0.00</td></tr>
+    <tr th:each="l : ${s.lines}">
+      <td class="nowrap" th:text="${#temporals.format(l.date, 'd MMM yyyy')}">date</td>
+      <td class="mono nowrap" th:text="${l.docNo}">INV</td>
+      <td th:text="${l.description}">details</td>
+      <td class="num mono" th:text="${l.debit.signum() > 0 ? #numbers.formatDecimal(l.debit, 1, 'COMMA', 2, 'POINT') : ''}">0.00</td>
+      <td class="num mono" th:text="${l.credit.signum() > 0 ? #numbers.formatDecimal(l.credit, 1, 'COMMA', 2, 'POINT') : ''}">0.00</td>
+      <td class="num mono" th:text="${#numbers.formatDecimal(l.balance, 1, 'COMMA', 2, 'POINT')}">0.00</td>
+    </tr>
+    <tr class="heading"><td colspan="5">Closing balance</td>
+      <td class="num mono" th:text="${#numbers.formatDecimal(s.closing, 1, 'COMMA', 2, 'POINT')}">0.00</td></tr>
+  </tbody>
+</table>
+
+<div class="section">Amounts owed by age</div>
+<table class="lines" style="page-break-inside: avoid;">
+  <thead><tr><th class="num">Current</th><th class="num">1–30 days</th><th class="num">31–60 days</th><th class="num">61–90 days</th><th class="num">Over 90 days</th></tr></thead>
+  <tbody><tr>
+    <td class="num mono" th:text="${#numbers.formatDecimal(s.ageing['current'], 1, 'COMMA', 2, 'POINT')}">0</td>
+    <td class="num mono" th:text="${#numbers.formatDecimal(s.ageing['d30'], 1, 'COMMA', 2, 'POINT')}">0</td>
+    <td class="num mono" th:text="${#numbers.formatDecimal(s.ageing['d60'], 1, 'COMMA', 2, 'POINT')}">0</td>
+    <td class="num mono" th:text="${#numbers.formatDecimal(s.ageing['d90'], 1, 'COMMA', 2, 'POINT')}">0</td>
+    <td class="num mono" th:text="${#numbers.formatDecimal(s.ageing['over90'], 1, 'COMMA', 2, 'POINT')}">0</td>
+  </tr></tbody>
+</table>
+<p class="note">Please contact the finance office within 14 days if anything on this statement is not as you expect.</p>
+</body>
+</html>

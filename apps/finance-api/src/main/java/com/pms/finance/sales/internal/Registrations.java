@@ -1,0 +1,283 @@
+package com.pms.finance.sales.internal;
+
+import com.pms.finance.platform.FinanceClock;
+import com.pms.finance.platform.FinanceProperties;
+import com.pms.finance.platform.Ids;
+import com.pms.finance.platform.Json;
+import com.pms.finance.platform.NumberSeries;
+import com.pms.finance.platform.audit.AuditService;
+import com.pms.finance.platform.error.BusinessRuleException;
+import com.pms.finance.platform.security.CurrentUser;
+import com.pms.finance.platform.security.CurrentUserProvider;
+import java.time.Duration;
+import java.time.OffsetDateTime;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+import java.util.regex.Pattern;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Distributors registering themselves on the public sign-up page. A sign-up is held until the
+ * e-mailed link is confirmed (only the link's SHA-256 is kept), then it becomes a submitted
+ * application with no sales officer; the sales manager names the officer when approving it.
+ * Every sign-up gets the same answer, so the page never tells whether an e-mail address is known,
+ * and sign-ups are limited per address and per e-mail. Unconfirmed sign-ups are deleted when they
+ * expire.
+ */
+@Service
+@Transactional
+public class Registrations {
+
+    private static final Logger log = LoggerFactory.getLogger(Registrations.class);
+
+    static final Duration VALID_FOR = Duration.ofHours(24);
+    static final int PER_ADDRESS_PER_HOUR = 5;
+    static final int PER_EMAIL_PER_DAY = 3;
+    private static final Pattern TOKEN = Pattern.compile("^[0-9a-f]{64}$");
+    private static final Pattern PHONE = Pattern.compile("^\\+?[0-9 ]{9,16}$");
+    private static final Pattern TIN = Pattern.compile("^([A-Z][0-9]{10}|GHA-[0-9]{9}-[0-9])$");
+    private static final Pattern GPS = Pattern.compile("^[A-Z]{2}-[0-9]{3,4}-[0-9]{3,5}$");
+    static final List<String> REGIONS = List.of("Ahafo", "Ashanti", "Bono", "Bono East", "Central", "Eastern", "Greater Accra", "North East",
+            "Northern", "Oti", "Savannah", "Upper East", "Upper West", "Volta", "Western", "Western North");
+    private static final Set<String> KINDS = Set.of("REGISTRATION", "GHANA_CARD", "TIN");
+    /** Files each document can take. */
+    static final int FILES_PER_DOCUMENT = 3;
+    private static final CurrentUser SIGN_UP = CurrentUser.system("Distributor registration");
+
+    private final JdbcClient jdbc;
+    private final NumberSeries numbers;
+    private final AuditService audit;
+    private final SalesNotices notices;
+    private final FinanceProperties properties;
+    private final FinanceClock clock;
+    private final Json json;
+
+    public Registrations(JdbcClient jdbc, NumberSeries numbers, AuditService audit, SalesNotices notices, FinanceProperties properties,
+                         FinanceClock clock, Json json) {
+        this.jdbc = jdbc;
+        this.numbers = numbers;
+        this.audit = audit;
+        this.notices = notices;
+        this.properties = properties;
+        this.clock = clock;
+        this.json = json;
+    }
+
+    /**
+     * Holds the sign-up and e-mails the confirmation link. Returns normally for every valid sign-up,
+     * whether or not the e-mail address is known; only invalid details and too many sign-ups from one
+     * address are refused.
+     */
+    public void register(SignUp in, List<Upload> files, String ip) {
+        CurrentUserProvider.runAs(SIGN_UP, () -> hold(in, files, ip));
+    }
+
+    private void hold(SignUp in, List<Upload> files, String ip) {
+        if (in.website() != null && !in.website().isBlank()) {
+            return; // the field people never see: a form-filling robot
+        }
+        Map<String, Object> details = details(in);
+        List<Upload> documents = documents(files);
+        String email = (String) details.get("email");
+        long fromAddress = jdbc.sql("SELECT count(*) FROM sales.registrations WHERE ip = :ip AND created_at > now() - interval '1 hour'")
+                .param("ip", ip).query(Long.class).single();
+        if (fromAddress >= PER_ADDRESS_PER_HOUR) {
+            throw new TooMany();
+        }
+        long forEmail = jdbc.sql("SELECT count(*) FROM sales.registrations WHERE lower(email) = :e AND created_at > now() - interval '1 day'")
+                .param("e", email).query(Long.class).single();
+        if (forEmail >= PER_EMAIL_PER_DAY) {
+            log.info("Distributor sign-up limit reached for one e-mail address; no more e-mails sent to it today");
+            return;
+        }
+        UUID id = Ids.newId();
+        String secret = Ids.newSecret();
+        boolean known = known(email);
+        OffsetDateTime now = clock.now();
+        jdbc.sql("""
+                INSERT INTO sales.registrations (id, email, token_hash, details, ip, created_at, expires_at)
+                VALUES (:id, :e, :h, CAST(:d AS jsonb), :ip, :now, :exp)
+                """).param("id", id).param("e", email).param("h", Ids.sha256Hex(secret)).param("d", known ? "{}" : json.write(details))
+                .param("ip", ip).param("now", now).param("exp", now.plus(VALID_FOR)).update();
+        if (known) {
+            notices.registrationKnown(email, id);
+            return;
+        }
+        for (Upload f : documents) {
+            jdbc.sql("""
+                    INSERT INTO sales.registration_files (id, registration_id, kind, filename, content_type, bytes)
+                    VALUES (:id, :r, :k, :f, :t, :b)
+                    """).param("id", Ids.newId()).param("r", id).param("k", f.kind()).param("f", DistributorService.safeName(f.filename()))
+                    .param("t", f.contentType().toLowerCase(Locale.ROOT)).param("b", f.bytes()).update();
+        }
+        notices.registrationLink(email, (String) details.get("contactFirst"), properties.publicBaseUrl() + "/register/confirm/" + secret, id);
+    }
+
+    /** The e-mailed link, confirmed: the sign-up becomes an application for the sales manager. */
+    public Map<String, Object> confirm(String token) {
+        return CurrentUserProvider.runAs(SIGN_UP, () -> {
+            if (token == null || !TOKEN.matcher(token).matches()) {
+                throw invalid();
+            }
+            Map<String, Object> r = jdbc.sql("""
+                    SELECT id, email, details::text AS details FROM sales.registrations
+                    WHERE token_hash = :h AND verified_at IS NULL AND expires_at > now() FOR UPDATE
+                    """).param("h", Ids.sha256Hex(token)).query().listOfRows().stream().findFirst().orElseThrow(Registrations::invalid);
+            Map<String, Object> d = json.readMap((String) r.get("details"));
+            if (d.isEmpty()) {
+                throw invalid();
+            }
+            String email = (String) r.get("email");
+            if (known(email)) {
+                throw new BusinessRuleException("ALREADY_REGISTERED",
+                        "This email already has a distributor account or an application with our sales team. Sign in, or contact your sales officer.");
+            }
+            UUID registrationId = (UUID) r.get("id");
+            UUID id = Ids.newId();
+            String appNo = numbers.next("DA", clock.today().getYear());
+            jdbc.sql("""
+                    INSERT INTO sales.applications (id, app_no, business_name, tin, segment, account_type, contact_first, contact_last,
+                        email, phone, region, address, digital_address, source, status)
+                    VALUES (:id, :no, :b, :tin, 'DISTRIBUTOR', 'PREPAID', :f, :l, :e, :p, :r, :a, :g, 'SELF', 'SUBMITTED')
+                    """).param("id", id).param("no", appNo).param("b", d.get("businessName")).param("tin", d.get("tin"))
+                    .param("f", d.get("contactFirst")).param("l", d.get("contactLast")).param("e", email).param("p", d.get("phone"))
+                    .param("r", d.get("region")).param("a", d.get("address")).param("g", d.get("digitalAddress")).update();
+            jdbc.sql("""
+                    INSERT INTO sales.application_files (id, application_id, kind, filename, content_type, bytes)
+                    SELECT gen_random_uuid(), :a, kind, filename, content_type, bytes FROM sales.registration_files WHERE registration_id = :r
+                    """).param("a", id).param("r", registrationId).update();
+            jdbc.sql("DELETE FROM sales.registration_files WHERE registration_id = :r").param("r", registrationId).update();
+            jdbc.sql("UPDATE sales.registrations SET verified_at = now(), application_id = :a, details = '{}'::jsonb WHERE id = :r")
+                    .param("a", id).param("r", registrationId).update();
+            String business = (String) d.get("businessName");
+            audit.record("sales.application_self_registered", "application", id, null, Map.of("appNo", appNo, "business", business));
+            notices.selfRegistered(appNo, business, id);
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("appNo", appNo);
+            out.put("businessName", business);
+            return out;
+        });
+    }
+
+    /** Unconfirmed sign-ups go when they expire; confirmed ones (no details left, only the trail) after 90 days. */
+    @Scheduled(cron = "0 5 * * * *", zone = "Africa/Accra")
+    @SchedulerLock(name = "sales.registration-cleanup")
+    public void cleanUp() {
+        int expired = jdbc.sql("DELETE FROM sales.registrations WHERE verified_at IS NULL AND expires_at < now()").update();
+        int old = jdbc.sql("DELETE FROM sales.registrations WHERE verified_at < now() - interval '90 days'").update();
+        if (expired + old > 0) {
+            log.info("Removed {} expired distributor sign-ups and {} old confirmed ones", expired, old);
+        }
+    }
+
+    /** An address that already has a portal sign-in, or an application not yet turned down. */
+    private boolean known(String email) {
+        return jdbc.sql("""
+                SELECT EXISTS (SELECT 1 FROM sales.distributor_users WHERE lower(email) = :e)
+                    OR EXISTS (SELECT 1 FROM sales.applications WHERE lower(email) = :e AND status IN ('DRAFT','SUBMITTED','APPROVED'))
+                """).param("e", email).query(Boolean.class).single();
+    }
+
+    private static Map<String, Object> details(SignUp in) {
+        Map<String, Object> d = new LinkedHashMap<>();
+        d.put("businessName", required(in.businessName(), 160, "Enter the business name as registered."));
+        d.put("contactFirst", required(in.contactFirst(), 80, "Enter your first name."));
+        d.put("contactLast", required(in.contactLast(), 80, "Enter your last name."));
+        String email = Objects.toString(in.email(), "").strip().toLowerCase(Locale.ROOT);
+        if (email.length() > 254 || !DistributorService.EMAIL.matcher(email).matches()) {
+            throw new BusinessRuleException("EMAIL_INVALID", "Enter your email address: it becomes your sign-in for the distributor portal.");
+        }
+        d.put("email", email);
+        String phone = required(in.phone(), 20, "Enter a phone number.");
+        if (!PHONE.matcher(phone).matches()) {
+            throw new BusinessRuleException("BAD_PHONE", "Enter the phone number in digits, for example 024 412 3456.");
+        }
+        d.put("phone", phone);
+        String tin = optional(in.tin(), 20);
+        if (tin != null && !TIN.matcher(tin.toUpperCase(Locale.ROOT)).matches()) {
+            throw new BusinessRuleException("BAD_TIN", "Enter the TIN as issued, for example C0012345678 or your Ghana Card number GHA-123456789-0.");
+        }
+        d.put("tin", tin == null ? null : tin.toUpperCase(Locale.ROOT));
+        String region = REGIONS.stream().filter(r -> r.equalsIgnoreCase(Objects.toString(in.region(), "").strip())).findFirst()
+                .orElseThrow(() -> new BusinessRuleException("BAD_REGION", "Choose your region."));
+        d.put("region", region);
+        d.put("address", required(in.address(), 300, "Enter the business address."));
+        String gps = optional(in.digitalAddress(), 20);
+        if (gps != null && !GPS.matcher(gps.toUpperCase(Locale.ROOT)).matches()) {
+            throw new BusinessRuleException("BAD_GPS", "Enter the GhanaPost digital address, for example GA-123-4567.");
+        }
+        d.put("digitalAddress", gps == null ? null : gps.toUpperCase(Locale.ROOT));
+        return d;
+    }
+
+    /** The business registration and the owner's Ghana Card are needed; the TIN certificate may follow. */
+    private static List<Upload> documents(List<Upload> files) {
+        List<Upload> present = files.stream().filter(f -> f != null && f.bytes() != null && f.bytes().length > 0).toList();
+        Map<String, Integer> perKind = new HashMap<>();
+        for (Upload f : present) {
+            if (!KINDS.contains(f.kind())) {
+                throw new BusinessRuleException("BAD_DOCUMENT", "Attach the documents the form asks for.");
+            }
+            // A document may take a few files: both sides of the Ghana Card, or a certificate photographed page by page.
+            if (perKind.merge(f.kind(), 1, Integer::sum) > FILES_PER_DOCUMENT) {
+                throw new BusinessRuleException("BAD_DOCUMENT", "Attach up to " + FILES_PER_DOCUMENT + " files for each document.");
+            }
+            DistributorService.checkFile(f.contentType(), f.bytes());
+        }
+        Set<String> seen = perKind.keySet();
+        if (!seen.contains("REGISTRATION") || !seen.contains("GHANA_CARD")) {
+            throw new BusinessRuleException("DOCUMENTS_REQUIRED", "Attach the business registration certificate and the owner's Ghana Card.");
+        }
+        return present;
+    }
+
+    private static String required(String value, int max, String message) {
+        String v = optional(value, max);
+        if (v == null) {
+            throw new BusinessRuleException("REQUIRED", message);
+        }
+        return v;
+    }
+
+    private static String optional(String value, int max) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        String v = value.strip().replaceAll("\\s+", " ");
+        if (v.length() > max || v.chars().anyMatch(Character::isISOControl)) {
+            throw new BusinessRuleException("TOO_LONG", "Keep each answer under " + max + " characters.");
+        }
+        return v;
+    }
+
+    private static BusinessRuleException invalid() {
+        return new BusinessRuleException("LINK_INVALID", "This link has expired or was already used. Register again to get a new one.");
+    }
+
+    public record SignUp(String businessName, String tin, String contactFirst, String contactLast, String email, String phone, String region,
+                         String address, String digitalAddress, String website) {
+    }
+
+    public record Upload(String kind, String filename, String contentType, byte[] bytes) {
+    }
+
+    /** Too many sign-ups from one address in the last hour. */
+    static final class TooMany extends RuntimeException {
+
+        TooMany() {
+            super("Too many registrations from this connection. Try again in an hour.", null, false, false);
+        }
+    }
+}

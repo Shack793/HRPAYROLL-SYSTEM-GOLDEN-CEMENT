@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="UTF-8" />
+<title th:text="${cn.cn_no}">Credit note</title>
+<style th:replace="~{documents/_parts :: styles}"></style>
+<style>
+  .reason { margin-bottom: 4pt; }
+  .reason .text { font-size: 9.5pt; color: #1d1710; line-height: 1.5; }
+</style>
+</head>
+<body>
+<div th:replace="~{documents/_parts :: page}"></div>
+<th:block th:with="badge=${cn.kind == 'VOID' ? 'Invoice voided' : 'Credited'}, badgeTone=${cn.kind == 'VOID' ? 'bad' : 'good'}">
+  <div th:replace="~{documents/_parts :: header(${title}, ${cn.cn_no})}"></div>
+</th:block>
+
+<table class="boxes">
+  <tr>
+    <td style="padding-right: 7pt;">
+      <div class="box">
+        <div class="label">Credited to</div>
+        <div class="party" th:text="${customer.name}">Customer</div>
+        <div class="muted" th:text="'Account ' + ${customer.code} + (${customer.tin} != null ? ' · TIN ' + ${customer.tin} : '')">Account</div>
+      </div>
+    </td>
+    <td style="padding-left: 7pt;">
+      <div class="box">
+        <div class="label">Credit note</div>
+        <table class="kv">
+          <tr><td class="k">Date</td><td class="v" th:text="${#temporals.format(cnDate, 'd MMMM yyyy')}">date</td></tr>
+          <tr><td class="k">Original invoice</td><td class="v mono" th:text="${cn.invoice_no}">INV</td></tr>
+          <tr><td class="k">Invoice date</td><td class="v" th:text="${cn.invoice_date}">date</td></tr>
+          <tr><td class="k">Approved by</td><td class="v" th:text="${cn.decided_name}">name</td></tr>
+        </table>
+      </div>
+    </td>
+  </tr>
+</table>
+
+<div class="words reason">
+  <div class="label">Reason</div>
+  <div class="text" th:text="${cn.reason}">reason</div>
+</div>
+
+<table class="settle">
+  <tr>
+    <td class="side">
+      <div class="words">
+        <div class="label">Amount in words</div>
+        <div class="text" th:text="${words.ghs(cn.total)}">words</div>
+      </div>
+      <div th:if="${cn.kind == 'VOID'}"><span class="stamp void">Invoice voided</span></div>
+    </td>
+    <td>
+      <table class="sums">
+        <tr><td class="k">Taxable value credited</td>
+            <td class="v" th:text="${#numbers.formatDecimal(cn.net_amount, 1, 'COMMA', 2, 'POINT')}">0.00</td></tr>
+        <tr th:each="t : ${taxes}"><td class="k" th:text="${t.component}">VAT</td>
+            <td class="v" th:text="${t.amount}">0.00</td></tr>
+        <tr class="gap"><td colspan="2"></td></tr>
+        <tr class="grand"><td class="k">Total credited · GHS</td>
+            <td class="v" th:text="${#numbers.formatDecimal(cn.total, 1, 'COMMA', 2, 'POINT')}">0.00</td></tr>
+      </table>
+    </td>
+  </tr>
+</table>
+
+<div th:replace="~{documents/_parts :: verify('Scan the code to confirm this credit note is genuine.')}"></div>
+</body>
+</html>
