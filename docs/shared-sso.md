@@ -52,9 +52,19 @@ KEYCLOAK_REALM=pms
 KEYCLOAK_CLIENT_ID=hr-web
 KEYCLOAK_CLIENT_SECRET=<secret for hr-web>
 KEYCLOAK_REDIRECT_URI=https://goldencementhrpayroll.jesghana.com/hr/sso/keycloak/callback
+KEYCLOAK_ADMIN_CLIENT_ID=hr-role-admin
+KEYCLOAK_ADMIN_CLIENT_SECRET=<secret for hr-role-admin>
+KEYCLOAK_ADMIN_URL=http://keycloak:8080
 FINANCE_APP_URL=/finance
 PLANT_APP_URL=/operations
 ```
+
+`hr-role-admin` is a service account used only to list and update the finance, sales and plant
+realm roles attached to a linked HR user. It never carries a password or a browser sign-in. The
+client must keep the `kc-admin-api` default client scope and its `realm-management` client-scope
+mappings, and its service account needs the `realm-management` roles `view-users`, `query-users`,
+`manage-users` and `view-realm`; without the scope Keycloak rejects Admin API requests with HTTP
+401, and without the mappings the token omits the roles and the request returns HTTP 403.
 
 Plant uses the Finance Keycloak client and the Finance API; there is no separate Plant client. Its
 roles are `appointment_officer`, `weighbridge_operator`, `raw_material_officer`,

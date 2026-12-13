@@ -5,9 +5,12 @@ namespace App\Http\Controllers;
 use App\Http\Requests\UserRequest;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\KeycloakRoleAdmin;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
 class UserController extends BaseController
@@ -146,6 +149,111 @@ class UserController extends BaseController
         } else {
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
+    }
+
+    public function moduleRoles(User $user, KeycloakRoleAdmin $roles)
+    {
+        if (! Auth::user()->can('view-users')) {
+            abort(403);
+        }
+
+        $this->ensureManagedUser($user);
+
+        try {
+            $subject = $user->keycloak_subject;
+            $linkedByEmail = false;
+
+            if (! $subject) {
+                $subject = $roles->findUserIdByEmail($user->email);
+                $linkedByEmail = $subject !== null;
+            }
+
+            return response()->json([
+                'user' => [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'email' => $user->email,
+                ],
+                'linked' => $subject !== null,
+                'linked_by_email' => $linkedByEmail,
+                'catalog' => $roles->catalog(),
+                'assigned' => $subject ? $roles->rolesFor($subject) : [],
+            ]);
+        } catch (\Throwable $exception) {
+            Log::error('Could not load Keycloak module roles.', [
+                'user_id' => $user->id,
+                'message' => $exception->getMessage(),
+            ]);
+
+            return response()->json(['message' => __('Keycloak role administration is unavailable.')], 503);
+        }
+    }
+
+    public function updateModuleRoles(Request $request, User $user, KeycloakRoleAdmin $roles)
+    {
+        if (! Auth::user()->can('edit-users')) {
+            abort(403);
+        }
+
+        $this->ensureManagedUser($user);
+
+        if ((int) $user->id === (int) Auth::id()) {
+            return back()->with('error', __('You cannot change your own module roles. Ask another HR administrator.'));
+        }
+
+        $validated = $request->validate([
+            'roles' => ['array'],
+            'roles.*' => ['string', Rule::in(array_keys(KeycloakRoleAdmin::CATALOG))],
+        ]);
+
+        try {
+            $subject = $user->keycloak_subject ?: $roles->findUserIdByEmail($user->email);
+
+            if (! $subject) {
+                return back()->with('error', __('This user is not linked to a Keycloak sign-in. Link the account before assigning module roles.'));
+            }
+
+            $assigned = $roles->sync($subject, $validated['roles'] ?? []);
+
+            if ($user->keycloak_subject !== $subject) {
+                $user->keycloak_subject = $subject;
+                $user->save();
+            }
+
+            try {
+                $roles->signOut($subject);
+            } catch (\Throwable $exception) {
+                Log::warning('Could not end Keycloak sessions after module role change.', [
+                    'user_id' => $user->id,
+                    'message' => $exception->getMessage(),
+                ]);
+            }
+
+            return back()->with('success', __('Module roles updated. :name must sign in again to see the new modules.', ['name' => $user->name]))
+                ->with('module_roles', $assigned);
+        } catch (\Throwable $exception) {
+            Log::error('Could not update Keycloak module roles.', [
+                'user_id' => $user->id,
+                'message' => $exception->getMessage(),
+            ]);
+
+            return back()->with('error', __('Could not update module roles because Keycloak rejected the request.'));
+        }
+    }
+
+    private function ensureManagedUser(User $user): void
+    {
+        if (Auth::user()->can('manage-any-users')) {
+            if ((int) $user->id === (int) getCompanyId(Auth::id()) || in_array($user->created_by, getCompanyAndUsersId())) {
+                return;
+            }
+        }
+
+        if (Auth::user()->can('manage-own-users') && (int) $user->created_by === (int) Auth::id()) {
+            return;
+        }
+
+        abort(403);
     }
 
     /**

@@ -17,7 +17,7 @@ import MediaPicker from '@/components/MediaPicker';
 
 export default function MyTickets() {
   const { t } = useTranslation();
-  const { auth, tickets, filters: pageFilters = {}, globalSettings, statusCounts = {} } = usePage().props as any;
+  const { auth, tickets, complaintTypeConfigs, filters: pageFilters = {}, globalSettings, statusCounts = {} } = usePage().props as any;
   const permissions = auth?.permissions || [];
 
   const [searchTerm, setSearchTerm] = useState(pageFilters.search || '');
@@ -198,19 +198,10 @@ export default function MyTickets() {
     },
   ] : [];
 
-  const complaintTypeOptions = [
-    'Harassment',
-    'Discrimination',
-    'Workplace Conditions',
-    'Bullying',
-    'Unfair Treatment',
-    'Compensation Issues',
-    'Work Schedule',
-    'Safety Concerns',
-    'Ethics Violation',
-    'Management Issues',
-    'Other',
-  ].map((value) => ({ value, label: t(value) }));
+  const complaintTypeOptions = (complaintTypeConfigs || []).map((type: any) => ({
+    value: type.id.toString(),
+    label: type.name,
+  }));
 
   return (
     <PageTemplate
@@ -287,7 +278,7 @@ export default function MyTickets() {
         formConfig={{
           fields: [
             {
-              name: 'complaint_type',
+              name: 'complaint_type_id',
               label: t('Ticket Type'),
               type: 'select',
               required: true,
@@ -327,11 +318,6 @@ export default function MyTickets() {
                   placeholder={t('Select document file...')}
                 />
               ),
-            },
-            {
-              name: 'is_anonymous',
-              label: t('Submit Anonymously'),
-              type: 'checkbox',
             },
           ],
           modalSize: 'lg',

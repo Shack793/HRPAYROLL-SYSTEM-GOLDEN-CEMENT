@@ -12,6 +12,7 @@ class Warning extends BaseModel
     protected $fillable = [
         'employee_id',
         'warning_by',
+        'warning_type_id',
         'warning_type',
         'subject',
         'severity',
@@ -48,6 +49,11 @@ class Warning extends BaseModel
     public function employee()
     {
         return $this->belongsTo(User::class, 'employee_id');
+    }
+
+    public function warningType()
+    {
+        return $this->belongsTo(HrType::class, 'warning_type_id');
     }
 
     /**

@@ -20,6 +20,9 @@ class PayrollRun extends BaseModel
         'employee_count',
         'status',
         'notes',
+        'reversed_at',
+        'reversed_by',
+        'reversal_reason',
         'created_by',
     ];
 
@@ -30,6 +33,7 @@ class PayrollRun extends BaseModel
         'total_gross_pay' => 'decimal:2',
         'total_deductions' => 'decimal:2',
         'total_net_pay' => 'decimal:2',
+        'reversed_at' => 'datetime',
     ];
 
     /**
@@ -54,6 +58,11 @@ class PayrollRun extends BaseModel
     public function creator()
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function reversedBy()
+    {
+        return $this->belongsTo(User::class, 'reversed_by');
     }
 
     /**

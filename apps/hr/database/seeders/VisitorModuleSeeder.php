@@ -18,7 +18,7 @@ class VisitorModuleSeeder extends Seeder
             ['name' => 'create-tickets', 'module' => 'tickets', 'label' => 'Create Tickets', 'description' => 'Can log complaints as tickets'],
             ['name' => 'manage-visitors', 'module' => 'visitors', 'label' => 'Manage Visitors', 'description' => 'Can manage visitor logs'],
             ['name' => 'manage-any-visitors', 'module' => 'visitors', 'label' => 'Manage All Visitors', 'description' => 'Can manage all visitor logs in the company'],
-            ['name' => 'manage-own-visitors', 'module' => 'visitors', 'label' => 'Manage Own Visitors', 'description' => 'Can manage visitor logs they created or are hosting'],
+            ['name' => 'manage-own-visitors', 'module' => 'visitors', 'label' => 'Manage Own Visitors', 'description' => 'Can view visitor logs they are hosting'],
             ['name' => 'view-visitors', 'module' => 'visitors', 'label' => 'View Visitors', 'description' => 'Can view visitor logs'],
             ['name' => 'create-visitors', 'module' => 'visitors', 'label' => 'Create Visitors', 'description' => 'Can log visitors'],
             ['name' => 'edit-visitors', 'module' => 'visitors', 'label' => 'Edit Visitors', 'description' => 'Can edit visitor logs'],
@@ -38,26 +38,41 @@ class VisitorModuleSeeder extends Seeder
         }
 
         $ticketPermissions = Permission::whereIn('name', ['manage-own-tickets', 'create-tickets'])->get();
+        $ownVisitorPermissions = Permission::whereIn('name', ['manage-own-visitors'])->get();
         $visitorPermissions = Permission::whereIn('name', [
-            'manage-visitors', 'manage-any-visitors', 'view-visitors',
+            'manage-visitors', 'manage-any-visitors', 'manage-own-visitors', 'view-visitors',
             'create-visitors', 'edit-visitors', 'delete-visitors', 'checkout-visitors',
         ])->get();
         $receptionistPermissions = Permission::whereIn('name', [
             'manage-dashboard', 'manage-calendar', 'view-calendar',
             'manage-own-employees', 'view-employees',
-            'manage-visitors', 'manage-own-visitors', 'view-visitors',
+            'manage-visitors', 'manage-any-visitors', 'manage-own-visitors', 'view-visitors',
             'create-visitors', 'edit-visitors', 'delete-visitors', 'checkout-visitors',
+            'manage-own-tickets', 'create-tickets',
         ])->get();
+
+        $companyRole = Role::where('name', 'company')->where('guard_name', 'web')->first();
+        if ($companyRole) {
+            $companyRole->givePermissionTo($visitorPermissions);
+        }
 
         foreach (User::where('type', 'company')->get() as $company) {
             $employeeRole = Role::where('name', 'employee')->where('guard_name', 'web')->where('created_by', $company->id)->first();
             if ($employeeRole) {
                 $employeeRole->givePermissionTo($ticketPermissions);
+                $employeeRole->givePermissionTo($ownVisitorPermissions);
+            }
+
+            $managerRole = Role::where('name', 'manager')->where('guard_name', 'web')->where('created_by', $company->id)->first();
+            if ($managerRole) {
+                $managerRole->givePermissionTo($ticketPermissions);
+                $managerRole->givePermissionTo($ownVisitorPermissions);
             }
 
             $hrRole = Role::where('name', 'hr')->where('guard_name', 'web')->where('created_by', $company->id)->first();
             if ($hrRole) {
                 $hrRole->givePermissionTo($visitorPermissions);
+                $hrRole->givePermissionTo($ticketPermissions);
             }
 
             $receptionistRole = Role::firstOrCreate(

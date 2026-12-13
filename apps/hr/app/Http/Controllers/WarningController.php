@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Employee;
+use App\Models\HrType;
 use App\Models\User as UserModel;
 use App\Models\Warning;
 use App\Models\User;
@@ -117,11 +118,18 @@ class WarningController extends Controller
                 ->pluck('warning_type')
                 ->toArray();
 
+            $warningTypeConfigs = HrType::active()
+                ->category('warning')
+                ->whereIn('created_by', getCompanyAndUsersId())
+                ->orderBy('name')
+                ->get(['id', 'name']);
+
             return Inertia::render('hr/warnings/index', [
                 'warnings' => $warnings,
                 'employees' => $this->getFilteredEmployees(),
                 'managers' => $managers,
                 'warningTypes' => $warningTypes,
+                'warningTypeConfigs' => $warningTypeConfigs,
                 'filters' => $request->all(['search', 'employee_id', 'warning_type', 'severity', 'status', 'date_from', 'date_to', 'sort_field', 'sort_direction', 'per_page']),
                 'statusCounts' => $statusCounts,
             ]);
@@ -167,7 +175,8 @@ class WarningController extends Controller
             $validator = Validator::make($request->all(), [
                 'employee_id' => 'required|exists:users,id',
                 'warning_by' => 'required|exists:users,id',
-                'warning_type' => 'required|string|max:255',
+                'warning_type_id' => 'nullable|exists:hr_types,id',
+                'warning_type' => 'nullable|string|max:255',
                 'subject' => 'required|string|max:255',
                 'severity' => 'required|string|in:verbal,written,final',
                 'warning_date' => 'required|date',
@@ -199,10 +208,27 @@ class WarningController extends Controller
                 return redirect()->back()->with('error', __('Invalid warning issuer selected'));
             }
 
+            $warningType = null;
+            if ($request->warning_type_id) {
+                $warningType = HrType::where('id', $request->warning_type_id)
+                    ->category('warning')
+                    ->whereIn('created_by', getCompanyAndUsersId())
+                    ->first();
+                if (!$warningType) {
+                    return redirect()->back()->withErrors(['warning_type_id' => __('Invalid warning type selected')])->withInput();
+                }
+            }
+
+            $warningTypeName = $warningType?->name ?? $request->warning_type;
+            if (!$warningTypeName) {
+                return redirect()->back()->withErrors(['warning_type_id' => __('Warning type is required')])->withInput();
+            }
+
             $warningData = [
                 'employee_id' => $request->employee_id,
                 'warning_by' => $request->warning_by,
-                'warning_type' => $request->warning_type,
+                'warning_type_id' => $warningType?->id,
+                'warning_type' => $warningTypeName,
                 'subject' => $request->subject,
                 'severity' => $request->severity,
                 'warning_date' => $request->warning_date,
@@ -243,7 +269,8 @@ class WarningController extends Controller
             $validator = Validator::make($request->all(), [
                 'employee_id' => 'required|exists:users,id',
                 'warning_by' => 'required|exists:users,id',
-                'warning_type' => 'required|string|max:255',
+                'warning_type_id' => 'nullable|exists:hr_types,id',
+                'warning_type' => 'nullable|string|max:255',
                 'subject' => 'required|string|max:255',
                 'severity' => 'required|string|in:verbal,written,final',
                 'warning_date' => 'required|date',
@@ -279,10 +306,27 @@ class WarningController extends Controller
                 return redirect()->back()->with('error', 'Invalid warning issuer selected');
             }
 
+            $warningType = null;
+            if ($request->warning_type_id) {
+                $warningType = HrType::where('id', $request->warning_type_id)
+                    ->category('warning')
+                    ->whereIn('created_by', getCompanyAndUsersId())
+                    ->first();
+                if (!$warningType) {
+                    return redirect()->back()->withErrors(['warning_type_id' => __('Invalid warning type selected')])->withInput();
+                }
+            }
+
+            $warningTypeName = $warningType?->name ?? $request->warning_type ?? $warning->warning_type;
+            if (!$warningTypeName) {
+                return redirect()->back()->withErrors(['warning_type_id' => __('Warning type is required')])->withInput();
+            }
+
             $warningData = [
                 'employee_id' => $request->employee_id,
                 'warning_by' => $request->warning_by,
-                'warning_type' => $request->warning_type,
+                'warning_type_id' => $warningType?->id ?? $warning->warning_type_id,
+                'warning_type' => $warningTypeName,
                 'subject' => $request->subject,
                 'severity' => $request->severity,
                 'warning_date' => $request->warning_date,
