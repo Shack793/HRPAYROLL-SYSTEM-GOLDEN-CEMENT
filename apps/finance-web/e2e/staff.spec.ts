@@ -30,12 +30,19 @@ async function freshContext(browser: Browser) {
   return { context, page: await context.newPage() };
 }
 
-test("only system administrators have Manage Staff", async ({ page }) => {
+test("finance managers do not have Manage Staff", async ({ page }) => {
   await signIn(page, "manager");
   await expect(page.locator(".workspace-header")).toBeVisible();
   await expect(page.locator("#desktop-sidebar").getByRole("link", { name: "Manage Staff" })).toHaveCount(0);
   await page.goto("/finance/staff");
   await expect(page).toHaveURL((u) => u.pathname === "/finance");
+});
+
+test("an HR administrator manages every sign-in from Manage Staff", async ({ page }) => {
+  await signIn(page, "hradmin", PASSWORD, "/finance/staff");
+  await expect(page.getByRole("heading", { name: "Manage Staff", level: 1 })).toBeVisible();
+  await expect(page.locator("#desktop-sidebar").getByRole("link", { name: "Manage Staff" })).toBeVisible();
+  await expect(page.locator("#desktop-sidebar").getByRole("link", { name: "Invoices" })).toHaveCount(0);
 });
 
 test("an administrator creates, edits, suspends, reactivates, resets and deletes a staff sign-in", async ({ page, browser }) => {

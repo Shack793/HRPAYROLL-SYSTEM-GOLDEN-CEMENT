@@ -43,7 +43,7 @@ import org.springframework.transaction.annotation.Transactional;
  * The rules for managing people's sign-ins. Keycloak stores them; this decides what is allowed:
  * only the plant's roles can be given, a distributor login is tied to one real distributor and nothing
  * else, nobody can suspend, delete or re-role themselves, and the last active administrator stays.
- * Only system administrators manage staff, so every role they give takes effect at once, the finance
+ * Only system and HR administrators manage staff, so every role they give takes effect at once, the finance
  * manager and system administrator roles included: there is no second approval. When the installation
  * enforces step-up, every change needs a fresh second factor. Every change is audited (never a password)
  * and the person is told by e-mail.

@@ -358,6 +358,10 @@ Route::middleware(['auth', 'verified', 'setting'])->group(function () {
             Route::get('users/{user}/module-roles', [UserController::class, 'moduleRoles'])->name('users.module-roles.show');
             Route::put('users/{user}/module-roles', [UserController::class, 'updateModuleRoles'])->middleware('permission:edit-users')->name('users.module-roles.update');
             Route::post('users/{user}/module-roles', [UserController::class, 'updateModuleRoles'])->middleware('permission:edit-users')->name('users.module-roles.post');
+
+            // Module roles for anyone who can sign in to the shared apps but has no HR account yet.
+            Route::get('users/sign-ins/{subject}/module-roles', [UserController::class, 'moduleRolesForSubject'])->name('users.module-roles.subject.show');
+            Route::post('users/sign-ins/{subject}/module-roles', [UserController::class, 'updateModuleRolesForSubject'])->middleware('permission:edit-users')->name('users.module-roles.subject.post');
         });
 
         // Organization Chart

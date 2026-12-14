@@ -15,7 +15,7 @@ type ModuleRole = {
 };
 
 type ModuleRolesPayload = {
-    user: { id: number; name: string; email: string };
+    user: { id: number | null; name: string | null; email: string | null; subject?: string | null };
     linked: boolean;
     linked_by_email: boolean;
     catalog: ModuleRole[];
@@ -23,7 +23,7 @@ type ModuleRolesPayload = {
 };
 
 type Props = {
-    user: { id: number; name: string; email: string };
+    user: { id: number | null; name: string; email: string; keycloak_subject?: string | null };
     onClose: () => void;
 };
 
@@ -35,13 +35,23 @@ export default function ModuleRoles({ user, onClose }: Props) {
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
+    const subject = user.keycloak_subject || undefined;
+    const showUrl = user.id ? route('users.module-roles.show', user.id) : subject ? route('users.module-roles.subject.show', subject) : null;
+    const postUrl = user.id ? route('users.module-roles.post', user.id) : subject ? route('users.module-roles.subject.post', subject) : null;
+
     useEffect(() => {
         let active = true;
+
+        if (!showUrl) {
+            setLoading(false);
+            setError(t('This sign-in cannot be identified. Reload the page and try again.'));
+            return;
+        }
 
         setLoading(true);
         setError(null);
 
-        fetch(route('users.module-roles.show', user.id), {
+        fetch(showUrl, {
             headers: { Accept: 'application/json' },
             credentials: 'same-origin',
         })
@@ -69,7 +79,7 @@ export default function ModuleRoles({ user, onClose }: Props) {
         return () => {
             active = false;
         };
-    }, [user.id, t]);
+    }, [showUrl, t]);
 
     const groups = useMemo(() => {
         const grouped = new Map<string, ModuleRole[]>();
@@ -87,10 +97,16 @@ export default function ModuleRoles({ user, onClose }: Props) {
     };
 
     const save = () => {
+        if (!postUrl) {
+            toast.error(t('This sign-in cannot be identified. Reload the page and try again.'));
+
+            return;
+        }
+
         setSaving(true);
 
         router.post(
-            route('users.module-roles.post', user.id),
+            postUrl,
             { roles: selected },
             {
                 preserveScroll: true,

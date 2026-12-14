@@ -134,6 +134,39 @@ class KeycloakRoleAdmin
     }
 
     /**
+     * Everyone who can sign in to the shared apps, excluding Keycloak's own service accounts.
+     *
+     * @return list<array{subject: string, username: string, name: string, email: string, enabled: bool}>
+     */
+    public function users(): array
+    {
+        $users = $this->request('get', '/users', [], [
+            'briefRepresentation' => 'true',
+            'first' => 0,
+            'max' => 2000,
+        ]);
+
+        return collect($users)
+            ->filter(fn ($user) => is_array($user) && isset($user['id']) && (string) $user['id'] !== '')
+            ->reject(fn ($user) => str_starts_with((string) ($user['username'] ?? ''), 'service-account-'))
+            ->map(function (array $user): array {
+                $username = (string) ($user['username'] ?? '');
+                $name = trim(((string) ($user['firstName'] ?? '')).' '.((string) ($user['lastName'] ?? '')));
+
+                return [
+                    'subject' => (string) $user['id'],
+                    'username' => $username,
+                    'name' => $name !== '' ? $name : $username,
+                    'email' => (string) ($user['email'] ?? ''),
+                    'enabled' => (bool) ($user['enabled'] ?? false),
+                ];
+            })
+            ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)
+            ->values()
+            ->all();
+    }
+
+    /**
      * @return list<string>
      */
     public function rolesFor(string $subject): array
