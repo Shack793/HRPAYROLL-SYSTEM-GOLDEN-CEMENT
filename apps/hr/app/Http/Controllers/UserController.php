@@ -81,7 +81,7 @@ class UserController extends BaseController
 
             // Handle pagination
             $perPage = $request->has('per_page') ? (int) $request->per_page : 10;
-            $users = $userQuery->where('type', '!=', 'employee')->paginate($perPage)->withQueryString();
+            $users = $userQuery->paginate($perPage)->withQueryString();
 
             // Transform data to resolve avatar URLs
             $users->getCollection()->transform(function ($user) {
@@ -105,11 +105,9 @@ class UserController extends BaseController
             // Roles listing - Get all roles without filtering
             if ($authUserRole == 'company') {
                 // $roles = Role::where('created_by', $authUser->id)->get();
-                $roles = Role::whereIn('created_by', getCompanyAndUsersId())
-                    ->where('name', '!=', 'employee')
-                    ->get();
+                $roles = Role::whereIn('created_by', getCompanyAndUsersId())->get();
             } else {
-                $roles = Role::where('name', '!=', 'employee')->whereIn('created_by', getCompanyAndUsersId())->get();
+                $roles = Role::whereIn('created_by', getCompanyAndUsersId())->get();
             }
 
             // Get plan limits (only in SaaS mode)
@@ -133,9 +131,33 @@ class UserController extends BaseController
                 }
             }
 
+            // Everyone who can sign in to the shared apps but has no HR account yet. The HR
+            // administrator can give them finance, sales and plant roles from the same page.
+            $keycloakUsers = [];
+            $keycloakError = null;
+            try {
+                $linkedSubjects = User::whereNotNull('keycloak_subject')
+                    ->pluck('keycloak_subject')
+                    ->filter()
+                    ->flip()
+                    ->all();
+
+                $keycloakUsers = array_values(array_filter(
+                    app(KeycloakRoleAdmin::class)->users(),
+                    fn (array $user) => ! isset($linkedSubjects[$user['subject']])
+                ));
+            } catch (\Throwable $exception) {
+                $keycloakError = __('The shared sign-in directory could not be loaded.');
+                Log::warning('Could not load the Keycloak user directory for the users page.', [
+                    'message' => $exception->getMessage(),
+                ]);
+            }
+
             return Inertia::render('users/index', [
                 'users' => $users,
                 'roles' => $roles,
+                'keycloakUsers' => $keycloakUsers,
+                'keycloakError' => $keycloakError,
                 'planLimits' => $planLimits,
                 'filters' => [
                     'search' => $request->search ?? '',
@@ -234,6 +256,74 @@ class UserController extends BaseController
         } catch (\Throwable $exception) {
             Log::error('Could not update Keycloak module roles.', [
                 'user_id' => $user->id,
+                'message' => $exception->getMessage(),
+            ]);
+
+            return back()->with('error', __('Could not update module roles because Keycloak rejected the request.'));
+        }
+    }
+
+    public function moduleRolesForSubject(string $subject, KeycloakRoleAdmin $roles)
+    {
+        if (! Auth::user()->can('view-users')) {
+            abort(403);
+        }
+
+        try {
+            return response()->json([
+                'user' => [
+                    'id' => null,
+                    'name' => null,
+                    'email' => null,
+                    'subject' => $subject,
+                ],
+                'linked' => true,
+                'linked_by_email' => false,
+                'catalog' => $roles->catalog(),
+                'assigned' => $roles->rolesFor($subject),
+            ]);
+        } catch (\Throwable $exception) {
+            Log::error('Could not load Keycloak module roles for a shared sign-in.', [
+                'subject' => $subject,
+                'message' => $exception->getMessage(),
+            ]);
+
+            return response()->json(['message' => __('Keycloak role administration is unavailable.')], 503);
+        }
+    }
+
+    public function updateModuleRolesForSubject(Request $request, string $subject, KeycloakRoleAdmin $roles)
+    {
+        if (! Auth::user()->can('edit-users')) {
+            abort(403);
+        }
+
+        if (Auth::user()->keycloak_subject && hash_equals((string) Auth::user()->keycloak_subject, $subject)) {
+            return back()->with('error', __('You cannot change your own module roles. Ask another HR administrator.'));
+        }
+
+        $validated = $request->validate([
+            'roles' => ['array'],
+            'roles.*' => ['string', Rule::in(array_keys(KeycloakRoleAdmin::CATALOG))],
+        ]);
+
+        try {
+            $assigned = $roles->sync($subject, $validated['roles'] ?? []);
+
+            try {
+                $roles->signOut($subject);
+            } catch (\Throwable $exception) {
+                Log::warning('Could not end Keycloak sessions after module role change.', [
+                    'subject' => $subject,
+                    'message' => $exception->getMessage(),
+                ]);
+            }
+
+            return back()->with('success', __('Module roles updated. The person must sign in again to see the new modules.'))
+                ->with('module_roles', $assigned);
+        } catch (\Throwable $exception) {
+            Log::error('Could not update Keycloak module roles for a shared sign-in.', [
+                'subject' => $subject,
                 'message' => $exception->getMessage(),
             ]);
 

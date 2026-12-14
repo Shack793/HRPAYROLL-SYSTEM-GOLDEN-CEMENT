@@ -1416,6 +1416,30 @@
       ]
     },
     {
+      "id": "e2438af0-adea-414d-9150-d97b59cd35a3",
+      "username": "multirole",
+      "email": "multirole@pms.local",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Adjoa",
+      "lastName": "Mensah",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Cement@2026!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "finance_officer",
+        "sales_officer",
+        "weighbridge_operator",
+        "hr_officer",
+        "employee",
+        "default-roles-pms"
+      ]
+    },
+    {
       "id": "6d2f8a1c-3b4e-4c5d-8e9f-0a1b2c3d4e5f",
       "username": "hrofficer",
       "email": "hrofficer@pms.local",

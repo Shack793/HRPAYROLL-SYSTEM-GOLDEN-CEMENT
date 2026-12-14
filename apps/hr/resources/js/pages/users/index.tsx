@@ -25,7 +25,7 @@ import ModuleRoles from './module-roles';
 
 export default function Users() {
   const { t } = useTranslation();
-  const { auth, users, roles, planLimits, filters: pageFilters = {} } = usePage().props as any;
+  const { auth, users, roles, planLimits, keycloakUsers = [], keycloakError = null, filters: pageFilters = {} } = usePage().props as any;
   const permissions = auth?.permissions || [];
   const getInitials = useInitials();
 
@@ -644,6 +644,46 @@ export default function Users() {
                 }}
               />
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Everyone who can sign in to the shared apps but has no HR account yet */}
+      {hasPermission(permissions, 'edit-users') && (keycloakUsers.length > 0 || keycloakError) && (
+        <div className="bg-card dark:bg-card mt-6 overflow-hidden rounded-lg border shadow">
+          <div className="border-b p-4">
+            <h2 className="text-foreground text-sm font-semibold">{t('Other system sign-ins')}</h2>
+            <p className="text-muted-foreground mt-1 text-sm">
+              {t('People who can sign in to Finance, Sales or Plant but do not have an HR user account yet. Assign their module roles here.')}
+            </p>
+            {keycloakError ? <p className="mt-2 text-sm text-amber-700">{t(keycloakError)}</p> : null}
+          </div>
+          <div className="divide-y">
+            {keycloakUsers.map((user: any) => (
+              <div key={user.subject} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                <div className="min-w-0">
+                  <div className="text-foreground truncate text-sm font-medium">{user.name}</div>
+                  <div className="text-muted-foreground truncate text-xs">{user.email || user.username}</div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <span
+                    className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ${
+                      user.enabled ? 'bg-emerald-50 text-emerald-700' : 'bg-muted text-muted-foreground'
+                    }`}
+                  >
+                    {user.enabled ? t('Enabled') : t('Disabled')}
+                  </span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleAction('module-roles', { ...user, id: null, keycloak_subject: user.subject })}
+                  >
+                    <ShieldCheck className="mr-2 h-4 w-4" />
+                    {t('Module Roles')}
+                  </Button>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       )}
