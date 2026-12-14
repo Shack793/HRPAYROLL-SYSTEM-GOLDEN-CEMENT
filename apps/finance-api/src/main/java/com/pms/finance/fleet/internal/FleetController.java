@@ -45,6 +45,13 @@ import org.springframework.web.bind.annotation.RestController;
 @PreAuthorize("hasAnyAuthority('PERM_APPOINTMENTS_MANAGE', 'PERM_FLEET_MANAGE', 'PERM_OPERATIONS_OVERSIGHT')")
 class FleetController {
 
+    /**
+     * Seeing the bookings: also the gate, which lets the trucks out and in, and the weighbridge, which weighs them. Booking,
+     * changing and moving a booking along stay with the appointments desk (each such endpoint says so itself).
+     */
+    static final String SEE_BOOKINGS = "hasAnyAuthority('PERM_APPOINTMENTS_MANAGE', 'PERM_FLEET_MANAGE', 'PERM_OPERATIONS_OVERSIGHT', "
+            + "'PERM_GATE_RECORD', 'PERM_WEIGHBRIDGE_RECORD')";
+
     private final FleetRegister register;
     private final Appointments appointments;
     private final Breakdowns breakdowns;
@@ -106,16 +113,19 @@ class FleetController {
         return register.saveDriver(id, in);
     }
 
-    @Operation(summary = "Appointments by departure date (default: the last week and the next month)")
+    @Operation(summary = "Appointments by departure date (default: the last week and the next month); with all=true and no dates, every booking")
     @GetMapping("/appointments")
+    @PreAuthorize(SEE_BOOKINGS)
     List<AppointmentView> appointments(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
                                        @RequestParam(required = false) String status,
-                                       @RequestParam(required = false) String purpose) {
-        return appointments.list(from, to, status, purpose);
+                                       @RequestParam(required = false) String purpose,
+                                       @RequestParam(defaultValue = "false") boolean all) {
+        return appointments.list(from, to, status, purpose, all);
     }
 
     @GetMapping("/appointments/{id}")
+    @PreAuthorize(SEE_BOOKINGS)
     AppointmentView appointment(@PathVariable UUID id) {
         return appointments.get(id);
     }
@@ -162,12 +172,14 @@ class FleetController {
 
     @Operation(summary = "A pickup's loads: out, loaded at the supplier, in over the weighbridge")
     @GetMapping("/appointments/{id}/loads")
+    @PreAuthorize(SEE_BOOKINGS)
     List<Appointments.TripLoad> loads(@PathVariable UUID id) {
         return appointments.loads(id);
     }
 
     @Operation(summary = "The trip's timeline: route chosen and approved, out, loaded, delivered, off route, back")
     @GetMapping("/appointments/{id}/timeline")
+    @PreAuthorize(SEE_BOOKINGS)
     List<TripLog.TripEvent> timeline(@PathVariable UUID id) {
         appointments.get(id);
         return log.list(id);
@@ -196,6 +208,7 @@ class FleetController {
 
     @Operation(summary = "The photo of the signed waybill taken at the customer's site")
     @GetMapping("/appointments/{id}/delivery-photo")
+    @PreAuthorize(SEE_BOOKINGS)
     ResponseEntity<byte[]> deliveryPhoto(@PathVariable UUID id) {
         Appointments.Photo photo = appointments.deliveryPhoto(id).orElseThrow(() -> NotFoundException.of("Delivery photo", id));
         return ResponseEntity.ok().contentType(MediaType.parseMediaType(photo.contentType()))

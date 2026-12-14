@@ -12,6 +12,7 @@ import { RouteChooser } from "@/components/fleet/route-chooser";
 import { LoadList, TripTimeline } from "@/components/fleet/trip-timeline";
 import { ConfirmDialog, DecideButtons, DecideDialog, OpsBadge } from "@/components/operations/bits";
 import { ReplaceTruckDialog } from "@/components/operations/breakdowns";
+import { OperationsError } from "@/components/operations/workspace";
 import { DateRange, Facts, Toolbar, today } from "@/components/toolbar";
 import { api, useAction, useApi } from "@/lib/api";
 import { arrival, type BulkBooking, clock, type GoogleWay, googleMapsUrl, km, type LatLng, minutes, ROUTE_STATUS, type RouteOptions, type TripEvent, type TripLoad } from "@/lib/fleet";
@@ -38,8 +39,11 @@ function what(a: Appointment) {
 export default function Appointments() {
   const can = useCan();
   const router = useRouter();
-  const [from, setFrom] = useQueryState("from", parseAsString.withDefault(today(-7)));
-  const [to, setTo] = useQueryState("to", parseAsString.withDefault(today(30)));
+  // The weighbridge and the gate see every truck with a booking, whatever its date; the appointments desk works in dates.
+  const desk = !can("APPOINTMENTS_MANAGE") && !can("OPERATIONS_OVERSIGHT") && !can("FLEET_MANAGE");
+  const [from, setFrom] = useQueryState("from", parseAsString.withDefault(desk ? "" : today(-7)));
+  const [to, setTo] = useQueryState("to", parseAsString.withDefault(desk ? "" : today(30)));
+  const all = !from && !to;
   const [status, setStatus] = useQueryState("status", parseAsString.withDefault(""));
   const [purpose, setPurpose] = useQueryState("purpose", parseAsString.withDefault(""));
   const [open, setOpen] = useQueryState("open", parseAsString);
@@ -49,7 +53,8 @@ export default function Appointments() {
   // Bulk bookings' "Book trucks in bulk": the booking, in bulk.
   const [bulkFor, setBulkFor] = useQueryState("bulk", parseAsString);
   React.useEffect(() => { if (bookFor || bulkFor) setBook("new"); }, [bookFor, bulkFor]);
-  const list = useApi<Appointment[]>(`${OPS}/appointments`, { from, to, status: status || undefined, purpose: purpose || undefined }, { keepPrevious: true, refetchInterval: 60_000 });
+  const list = useApi<Appointment[]>(`${OPS}/appointments`, { from: from || undefined, to: to || undefined, all: all || undefined, status: status || undefined, purpose: purpose || undefined },
+    { keepPrevious: true, refetchInterval: 60_000 });
   const one = useApi<Appointment>(open ? `${OPS}/appointments/${open}` : null);
   const current = open ? one.data ?? list.data?.find((a) => a.id === open) ?? null : null;
   const cols = React.useMemo<ColumnDef<Appointment, unknown>[]>(() => [
@@ -79,9 +84,10 @@ export default function Appointments() {
           {["SCHEDULED", "DEPARTED", "BETWEEN_TRIPS", "RETURNED", "COMPLETED", "REPLACED", "CANCELLED"].map((s) => <option key={s} value={s}>{{ SCHEDULED: "Booked", DEPARTED: "Out", BETWEEN_TRIPS: "Between loads", RETURNED: "Back", COMPLETED: "Completed", REPLACED: "Taken over", CANCELLED: "Cancelled" }[s]}</option>)}
         </NativeSelect>
       </Toolbar>
+      {list.error ? <OperationsError message={list.error.message} retry={() => list.refetch()} /> : null}
       <Card>
         <DataTable columns={cols} data={list.data} loading={list.isLoading} getRowId={(a) => a.id} onRowClick={(a) => setOpen(a.id)}
-          empty={<EmptyState icon={<CalendarCheck />} title="No bookings in these dates" />} />
+          empty={<EmptyState icon={<CalendarCheck />} title={all ? "No trucks booked" : "No bookings in these dates"} />} />
       </Card>
       <AppointmentSheet appointment={current} onClose={() => setOpen(null)} onChange={(a) => { setOpen(null); setBook(a); }} />
       <BookingDialog value={book} dischargeId={bookFor} startBulk={!!bulkFor} onClose={() => { setBook(null); if (bookFor) setBookFor(null); if (bulkFor) setBulkFor(null); }} onBooked={(a) => setOpen(a.id)}

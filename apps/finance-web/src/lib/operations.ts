@@ -259,6 +259,8 @@ export type RegisterDay = {
   date: string; tickets: RegisterTicket[]; onSite: number; reconciliation: ReconciliationRow[]; bySource: { source: TicketSource; tickets: number }[];
   dispatched: { name: string; trucks: number; kg: string }[]; received: { name: string; trucks: number; kg: string }[];
   turnaround: { purpose: GatePurpose; trucks: number; avg_minutes: string; max_minutes: string }[];
+  /** The last earlier day with a weighing. */
+  lastDay: string | null;
 };
 
 export const RECONCILIATION: Record<ReconciliationCheck, [string, Tone]> = {

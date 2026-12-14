@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge, Button, Card, CardHeader, type ColumnDef, DataTable, EmptyState, Input, PageHeader, Skeleton, StatCard, StatGrid, time, toNumber } from "@pms/ui";
+import { Badge, Button, Card, CardHeader, type ColumnDef, DataTable, date as dayLabel, EmptyState, Input, PageHeader, Skeleton, StatCard, StatGrid, time, toNumber } from "@pms/ui";
 import { CircleCheck, Download, Scale, TriangleAlert } from "lucide-react";
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
@@ -69,7 +69,7 @@ export default function Register() {
       <PageHeader eyebrow="Plant operations" title="Weighbridge register"
         actions={<Button onClick={() => download(`${OPS}/weighbridge/register.csv`, { date })}><Download />Download CSV</Button>} />
       <OperationsNav />
-      <div className="ops-section-heading"><div><h2>Daily closeout</h2></div><div className="flex flex-wrap gap-2"><Input type="date" value={date} max={today()} onChange={e => setDate(e.target.value === today() ? null : e.target.value || null)} className="h-9 w-40" aria-label="Day" /><RefreshStatus updatedAt={day.dataUpdatedAt} refreshing={day.isFetching} onRefresh={() => day.refetch()} /></div></div>
+      <div className="ops-section-heading"><div><h2>Daily closeout</h2></div><div className="flex flex-wrap gap-2"><Input type="date" value={date} max={today()} onChange={e => setDate(e.target.value === today() ? null : e.target.value || null)} className="h-9 w-40" aria-label="Day" />{d && d.tickets.length === 0 && d.lastDay ? <Button size="sm" onClick={() => setDate(d.lastDay)}>Last weighings: {dayLabel(d.lastDay)}</Button> : null}<RefreshStatus updatedAt={day.dataUpdatedAt} refreshing={day.isFetching} onRefresh={() => day.refetch()} /></div></div>
       {day.error ? <OperationsError message={day.error.message} retry={() => day.refetch()} /> : null}
       <StatGrid cols={5} className="mb-5">
         <StatCard label="Weighings" value={d ? d.tickets.length : null} onClick={() => { setOp(null); setHour(null); setProduct(null); toTable(); }} active={!!d && !filtered}
@@ -158,7 +158,8 @@ export default function Register() {
           </FilterNote>
         ) : null}
         <DataTable key={`${op}-${hour}-${product}`} columns={cols} data={d ? tickets : undefined} loading={day.isLoading} getRowId={(t) => t.id}
-          empty={<EmptyState icon={<Scale />} title={filtered ? "No weighings match" : "No weighings on this day"} />} />
+          empty={<EmptyState icon={<Scale />} title={filtered ? "No weighings match" : "No weighings on this day"}
+            action={!filtered && d?.lastDay ? <Button size="sm" onClick={() => setDate(d.lastDay)}>Go to {dayLabel(d.lastDay)}</Button> : undefined} />} />
       </Card></div>
     </div>
   );

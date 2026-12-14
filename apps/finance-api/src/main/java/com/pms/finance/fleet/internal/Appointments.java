@@ -109,6 +109,21 @@ public class Appointments implements FleetApi {
 
     @Transactional(readOnly = true)
     public List<AppointmentView> list(LocalDate from, LocalDate to, String status, String purpose) {
+        return list(from, to, status, purpose, false);
+    }
+
+    /**
+     * With {@code all} and no dates: every truck with a booking, whatever its date, as the weighbridge and the gate need
+     * them. Open bookings come first, then the rest, newest first.
+     */
+    public List<AppointmentView> list(LocalDate from, LocalDate to, String status, String purpose, boolean all) {
+        if (all && from == null && to == null) {
+            return jdbc.sql(SELECT + """
+                     WHERE (CAST(:status AS text) IS NULL OR a.status = :status)
+                       AND (CAST(:purpose AS text) IS NULL OR a.purpose = :purpose)
+                     ORDER BY a.status IN ('SCHEDULED', 'DEPARTED', 'BETWEEN_TRIPS', 'RETURNED') DESC, a.depart_at DESC, a.appt_no DESC LIMIT 1000""")
+                    .param("status", blankUpper(status)).param("purpose", blankUpper(purpose)).query(AppointmentView.class).list();
+        }
         LocalDate f = from != null ? from : clock.today().minusDays(7);
         LocalDate t = to != null ? to : clock.today().plusDays(30);
         if (t.isBefore(f) || f.plusDays(370).isBefore(t)) {
