@@ -1,7 +1,10 @@
 "use client";
 
-import { Badge, Button, Card, type ColumnDef, DataTable, date, dateTime, Dialog, EmptyState, Field, Input, NativeSelect, PageHeader, Segmented, Sheet, Textarea, toNumber } from "@pms/ui";
-import { CalendarCheck, Navigation, Plus } from "lucide-react";
+import { Badge, Button, Card, cn, type ColumnDef, DataTable, date, dateTime, Dialog, EmptyState, Field, Input, Menu, NativeSelect, PageHeader, relative, Segmented, Sheet, Textarea, time, toNumber } from "@pms/ui";
+import {
+  CalendarCheck, Check, ChevronLeft, ChevronRight, CircleCheck, CircleX, Clock, Copy, DoorOpen, Ellipsis, ExternalLink, FileText, Flag, Fuel, LogOut, type LucideIcon,
+  MapPin, Navigation, Package, Pencil, Phone, Plus, Printer, Repeat, Route as RouteIcon, Scale, ShieldAlert, Truck, UserRound, Wrench,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { parseAsString, useQueryState } from "nuqs";
@@ -9,13 +12,17 @@ import * as React from "react";
 import { useBulkBooking } from "@/components/fleet/bulk-booking";
 import { FleetMap, MAP_COLORS } from "@/components/fleet/fleet-map";
 import { RouteChooser } from "@/components/fleet/route-chooser";
-import { LoadList, TripTimeline } from "@/components/fleet/trip-timeline";
+import { HistoryFold } from "@/components/history-fold";
 import { ConfirmDialog, DecideButtons, DecideDialog, OpsBadge } from "@/components/operations/bits";
 import { ReplaceTruckDialog } from "@/components/operations/breakdowns";
+import { NextStep, Plate, Ref, type Step } from "@/components/operations/gate-sheet";
+import { copy, Kbd, useArrived, useCountUp } from "@/components/operations/ticket-sheet";
+import { TruckArt } from "@/components/portal/widgets";
+import { canAccessPage } from "@/lib/access";
 import { OperationsError } from "@/components/operations/workspace";
-import { DateRange, Facts, Toolbar, today } from "@/components/toolbar";
-import { api, useAction, useApi } from "@/lib/api";
-import { arrival, type BulkBooking, clock, type GoogleWay, googleMapsUrl, km, type LatLng, minutes, ROUTE_STATUS, type RouteOptions, type TripEvent, type TripLoad } from "@/lib/fleet";
+import { DateRange, Toolbar, today } from "@/components/toolbar";
+import { api, url, useAction, useApi } from "@/lib/api";
+import { arrival, type BulkBooking, clock, eventTone, type GoogleWay, googleMapsUrl, km, type LatLng, LOAD_STATUS, minutes, ROUTE_STATUS, type RouteOptions, TRIP_EVENT, type TripEvent, type TripLoad } from "@/lib/fleet";
 import { useCan, useMe } from "@/lib/me";
 import {
   type Appointment, type AppointmentOptions, decimalInput, type Driver, isoFromLocal, localFromIso, OPS, PURPOSE, type Purpose, tonnesOf, TRUCK_KIND,
@@ -55,7 +62,7 @@ export default function Appointments() {
   React.useEffect(() => { if (bookFor || bulkFor) setBook("new"); }, [bookFor, bulkFor]);
   const list = useApi<Appointment[]>(`${OPS}/appointments`, { from: from || undefined, to: to || undefined, all: all || undefined, status: status || undefined, purpose: purpose || undefined },
     { keepPrevious: true, refetchInterval: 60_000 });
-  const one = useApi<Appointment>(open ? `${OPS}/appointments/${open}` : null);
+  const one = useApi<Appointment>(open ? `${OPS}/appointments/${open}` : null, undefined, { refetchInterval: 30_000 });
   const current = open ? one.data ?? list.data?.find((a) => a.id === open) ?? null : null;
   const cols = React.useMemo<ColumnDef<Appointment, unknown>[]>(() => [
     { accessorKey: "apptNo", header: "Booking", cell: ({ row: { original: a } }) => <div><p className="font-mono text-[12.5px] font-medium text-ink">{a.apptNo}</p>
@@ -89,15 +96,23 @@ export default function Appointments() {
         <DataTable columns={cols} data={list.data} loading={list.isLoading} getRowId={(a) => a.id} onRowClick={(a) => setOpen(a.id)}
           empty={<EmptyState icon={<CalendarCheck />} title={all ? "No trucks booked" : "No bookings in these dates"} />} />
       </Card>
-      <AppointmentSheet appointment={current} onClose={() => setOpen(null)} onChange={(a) => { setOpen(null); setBook(a); }} />
+      <AppointmentSheet appointment={current} siblings={list.data ?? []} onNavigate={(a) => setOpen(a.id)} onClose={() => setOpen(null)} onChange={(a) => { setOpen(null); setBook(a); }} />
       <BookingDialog value={book} dischargeId={bookFor} startBulk={!!bulkFor} onClose={() => { setBook(null); if (bookFor) setBookFor(null); if (bulkFor) setBulkFor(null); }} onBooked={(a) => setOpen(a.id)}
         onBulkBooked={(b) => router.push(`/operations/bulk/${b.id}`)} />
     </>
   );
 }
 
-function AppointmentSheet({ appointment: a, onClose, onChange }: { appointment: Appointment | null; onClose: () => void; onChange: (a: Appointment) => void }) {
+/**
+ * One booking, laid out like the gate's vehicle sheet: who the truck is for and where the trip stands on its road, what
+ * comes next (with the desk's next step on it), its loads, its route, its papers and what happened. Refreshes while open;
+ * ← → step through the list it was opened from.
+ */
+function AppointmentSheet({ appointment: a, siblings, onNavigate, onClose, onChange }: {
+  appointment: Appointment | null; siblings: Appointment[]; onNavigate: (a: Appointment) => void; onClose: () => void; onChange: (a: Appointment) => void;
+}) {
   const can = useCan();
+  const me = useMe();
   const [scan, setScan] = useQueryState("scan", parseAsString);
   const pass = useApi<{appointment:Appointment;direction:string;valid:boolean;message:string}>(scan ? `${OPS}/appointments/scan` : null, {code:scan}, {refetchInterval:5_000});
   const usePass = useAction(() => api(`${OPS}/appointments/scan`,{body:{code:scan}}), {success:"Appointment QR consumed",invalidate});
@@ -111,8 +126,10 @@ function AppointmentSheet({ appointment: a, onClose, onChange }: { appointment: 
   const arrive = useAction(() => api(`${base}/arrive`, { body: {} }), { success: "Truck is back", invalidate });
   const finish = useAction((reason: string) => api(`${base}/finish`, { body: { reason } }), { success: "Booking finished", invalidate });
   const fleetEyes = can("APPOINTMENTS_MANAGE") || can("FLEET_APPROVE") || can("FLEET_TRACK") || can("OPERATIONS_OVERSIGHT");
-  const loads = useApi<TripLoad[]>(a && a.purpose === "RAW_MATERIAL_PICKUP" ? `${base}/loads` : null);
-  const timeline = useApi<TripEvent[]>(a ? `${base}/timeline` : null);
+  const live = !!a && ["SCHEDULED", "DEPARTED", "BETWEEN_TRIPS", "RETURNED"].includes(a.status);
+  const loads = useApi<TripLoad[]>(a && a.purpose === "RAW_MATERIAL_PICKUP" ? `${base}/loads` : null, undefined, { refetchInterval: live ? 30_000 : undefined });
+  const timeline = useApi<TripEvent[]>(a ? `${base}/timeline` : null, undefined, { refetchInterval: live ? 30_000 : undefined });
+  const pickupLoads = a ? loadsOf(a, loads.data) : undefined;
   const manage = can("APPOINTMENTS_MANAGE");
   // Pickups and errands are let out here; a delivery leaves on its loading slip, and a pickup comes back on its weighbridge receipt.
   // A relief truck for a delivery leaves empty to meet the broken-down truck. Deliveries and errands are marked back here.
@@ -120,56 +137,91 @@ function AppointmentSheet({ appointment: a, onClose, onChange }: { appointment: 
   const leaves = !!a && (a.purpose !== "FINISHED_PRODUCT_DELIVERY" || relief);
   const returns = !!a && a.purpose !== "RAW_MATERIAL_PICKUP";
   const onTheRoad = !!a && (a.status === "DEPARTED" || a.status === "BETWEEN_TRIPS");
+
+  const at = a ? siblings.findIndex((x) => x.id === a.id) : -1;
+  const prev = at > 0 ? siblings[at - 1] : null;
+  const next = at >= 0 && at < siblings.length - 1 ? siblings[at + 1] : null;
+  const dialogOpen = !!pick || extend || deliver || !!replace || !!scan;
+
+  // ← → move through the list, C copies the booking number; never while typing or with a dialog open.
+  React.useEffect(() => {
+    if (!a || dialogOpen) return;
+    const key = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (e.metaKey || e.ctrlKey || e.altKey || (el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName)))) return;
+      if (e.key === "ArrowLeft" && prev) { e.preventDefault(); onNavigate(prev); }
+      else if (e.key === "ArrowRight" && next) { e.preventDefault(); onNavigate(next); }
+      else if (e.key.toLowerCase() === "c") { e.preventDefault(); copy(a.apptNo, "Booking number"); }
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [a, dialogOpen, prev, next, onNavigate]);
+
+  // The desk's next step sits on the "what comes next" card; the rest are in the menu.
+  const primary = !a || !manage ? null
+    : leaves && a.status === "SCHEDULED" ? <Button variant="primary" onClick={() => setPick("depart")}><LogOut />Truck has left</Button>
+      : leaves && a.status === "BETWEEN_TRIPS" ? <Button variant="primary" onClick={() => setPick("depart")}><LogOut />Out for load {a.tripsDone + 1}</Button>
+        : a.purpose === "FINISHED_PRODUCT_DELIVERY" && a.status === "DEPARTED" && !a.deliveredAt ? <Button variant="primary" onClick={() => setDeliver(true)}><CircleCheck />Confirm the delivery</Button>
+          : returns && a.status === "DEPARTED" ? <Button variant="primary" onClick={() => setPick("arrive")}><DoorOpen />Truck is back</Button> : null;
+  const more = !a || !manage ? [] : [
+    ...(returns && a.status === "DEPARTED" && a.purpose === "FINISHED_PRODUCT_DELIVERY" && !a.deliveredAt ? [{ label: "Truck is back", icon: <DoorOpen />, onSelect: () => setPick("arrive") }] : []),
+    ...(a.purpose === "RAW_MATERIAL_PICKUP" && onTheRoad ? [{ label: "More loads or time", icon: <Plus />, onSelect: () => setExtend(true) }] : []),
+    ...(a.status === "BETWEEN_TRIPS" ? [{ label: "Finish early", icon: <Flag />, onSelect: () => setPick("finish") }] : []),
+    ...(a.status === "SCHEDULED" && !relief ? [{ label: "Change", icon: <Pencil />, onSelect: () => onChange(a) }] : []),
+    ...(a.status === "SCHEDULED" ? [{ label: "Replace truck", icon: <Repeat />, onSelect: () => setReplace(a) }] : []),
+    ...(a.status === "SCHEDULED" ? ["separator" as const, { label: "Cancel booking", icon: <CircleX />, danger: true, onSelect: () => setPick("cancel") }] : []),
+  ];
+  const orderHref = a?.orderId && canAccessPage(me, "/sales/orders") ? `/sales/orders/${a.orderId}` : null;
+  const bulkHref = a?.bulkId && canAccessPage(me, "/operations/bulk") ? `/operations/bulk/${a.bulkId}` : null;
+
   return (
     <><Dialog open={!!scan} onOpenChange={o=>!o&&setScan(null)} title="Appointment gate pass" footer={<><Button onClick={()=>setScan(null)}>Close</Button>{(can("GATE_RECORD") || can("APPOINTMENTS_MANAGE")) ? <Button variant="primary" disabled={!pass.data?.valid || usePass.isPending} onClick={()=>usePass.mutate(undefined)}>Confirm truck and use QR</Button>:null}</>}>{pass.data ? <div className="grid gap-3"><p className="font-semibold">{pass.data.appointment.vehicleReg} · {pass.data.direction}</p><p>{pass.data.appointment.driverName} · {pass.data.appointment.apptNo}</p><p>{pass.data.message}</p></div>:<p>{pass.error?.message ?? "Checking appointment…"}</p>}</Dialog>
-    <Sheet open={!!a} onOpenChange={(o) => !o && onClose()} title={a ? <span className="font-mono">{a.apptNo}</span> : "Booking"}
-      subtitle={a ? `${PURPOSE[a.purpose]} · ${a.vehicleReg} · ${a.driverName}` : undefined} actions={a ? <OpsBadge status={a.status} /> : null}>
+    <Sheet open={!!a} onOpenChange={(o) => !o && onClose()} width="max-w-2xl"
+      title={a ? <Plate reg={a.vehicleReg} /> : "Booking"}
+      subtitle={a ? <span className="flex flex-wrap items-center gap-x-1.5"><span className="font-mono">{a.apptNo}</span><span aria-hidden className="text-faint">·</span>{PURPOSE[a.purpose]}</span> : undefined}
+      actions={a ? (
+        <div className="flex items-center gap-2">
+          {onTheRoad ? <span className="hidden items-center gap-1.5 text-[11px] font-medium text-faint sm:inline-flex" title="Refreshes while the truck is out">
+            <span className="tk-live" style={{ color: "var(--accent)" }} />Live</span> : null}
+          <OpsBadge status={a.status} />
+          {siblings.length > 1 && at >= 0 ? (
+            <span className="ml-1 flex items-center rounded-lg border border-border">
+              <button type="button" disabled={!prev} onClick={() => prev && onNavigate(prev)} className="grid size-7 place-items-center text-muted hover:text-ink disabled:opacity-30" aria-label="Previous booking"><ChevronLeft className="size-4" /></button>
+              <span className="hidden px-1 text-[11px] tabular text-faint sm:inline">{at + 1}/{siblings.length}</span>
+              <button type="button" disabled={!next} onClick={() => next && onNavigate(next)} className="grid size-7 place-items-center text-muted hover:text-ink disabled:opacity-30" aria-label="Next booking"><ChevronRight className="size-4" /></button>
+            </span>
+          ) : null}
+          <Menu trigger={<Button size="icon-sm" variant="ghost" aria-label="More actions"><Ellipsis /></Button>} items={more} />
+        </div>
+      ) : null}>
       {a ? (
-        <div className="grid gap-5"><a className="text-sm font-medium text-accent hover:underline" href={`/api/bff${OPS}/appointments/${a.id}/pass.pdf`} target="_blank" rel="noopener">Print appointment · incoming and outgoing QR passes</a>
-          <Facts cols={2} items={[
-            ["Leaves", dateTime(a.departAt)], ["Back by", dateTime(a.returnBy)],
-            ["Truck", `${a.vehicleReg} · ${TRUCK_KIND[a.vehicleKind as Vehicle["kind"]] ?? a.vehicleKind} · ${toNumber(a.capacityT)} t`], ["Driver", `${a.driverName}${a.driverPhone ? ` · ${a.driverPhone}` : ""}`],
-            ...(a.purpose === "RAW_MATERIAL_PICKUP"
-              ? [["Collecting", `${a.itemCode} from ${a.supplierName}`], ["Expected", a.expectedTonnes ? `${tonnesOf(a.expectedTonnes)}${a.tripsPlanned > 1 ? " a load" : ""}` : null],
-                ["Loads", a.tripsPlanned > 1 ? `${a.tripsDone} of ${a.tripsPlanned} in` : "One"], ["Discharge", a.dischargeNo],
-                ["Pickup place", a.placeName ?? a.pickupLocation], ["Weighing", a.tripRef]] as [string, React.ReactNode][]
-              : a.purpose === "FINISHED_PRODUCT_DELIVERY"
-                ? [["Order", `${a.orderNo} · ${a.customerName}`], ["Deliver to", a.placeName ?? a.destination]] as [string, React.ReactNode][]
-                : [["Going to", a.placeName ?? a.destination]] as [string, React.ReactNode][]),
-            ...(a.bulkNo ? [["Bulk booking", <Link key="bulk" href={`/operations/bulk/${a.bulkId}`} className="font-mono text-accent hover:underline">{a.bulkNo}</Link>]] as [string, React.ReactNode][] : []),
-            ["Left", a.departedAt ? dateTime(a.departedAt) : null], ["Back", a.returnedAt ? dateTime(a.returnedAt) : null],
-            ...(a.replacesNo ? [["Takes over", `${a.replacesNo} (broken down)`]] as [string, React.ReactNode][] : []),
-            ...(a.relievedBy ? [["Taken over by", `${a.relievedBy}${a.replacedAt ? `, ${dateTime(a.replacedAt)}` : ""}`]] as [string, React.ReactNode][] : []),
-          ]} />
-          {a.note ? <p className="text-[13px] text-fg">{a.note}</p> : null}
-          {a.cancelReason ? <p className="text-[12.5px] text-muted">Cancelled {dateTime(a.cancelledAt)}: {a.cancelReason}</p> : null}
-          {a.finishedNote ? <p className="text-[12.5px] text-muted">Finished early: {a.finishedNote}</p> : null}
-          {a.deliveredAt ? (
-            <div className="grid gap-1 rounded-xl border border-good/30 bg-good/5 p-3 text-[13px]">
-              <p className="font-medium text-ink">Delivered {dateTime(a.deliveredAt)} · received by {a.receivedBy}{a.receiverPhone ? `, ${a.receiverPhone}` : ""}</p>
-              {a.deliveryNote ? <p className="text-muted">{a.deliveryNote}</p> : null}
-              <p className="flex flex-wrap gap-3">
-                {a.deliveryPhoto ? <a className="font-medium text-accent hover:underline" href={`/api/bff${OPS}/appointments/${a.id}/delivery-photo`} target="_blank" rel="noopener">Photo of the signed waybill</a> : null}
-                {a.deliveredLat != null && a.deliveredLng != null ? <span className="text-faint">Where: {a.deliveredLat.toFixed(5)}, {a.deliveredLng.toFixed(5)}</span> : null}
-              </p>
+        <div key={a.id} className="grid grid-cols-1 gap-4">
+          <BookingHero a={a} loads={pickupLoads} />
+          <NextStep step={nextFor(a, pickupLoads)} flash={false} action={primary} />
+
+          <div style={{ "--i": 2 } as React.CSSProperties} className="tk-rise flex flex-wrap gap-2">
+            <a className="gt-action" href={url(`${OPS}/appointments/${a.id}/pass.pdf`)} target="_blank" rel="noopener"><Printer />QR passes</a>
+            {a.driverPhone ? <a className="gt-action" href={`tel:${a.driverPhone.replace(/\s/g, "")}`}><Phone />Call driver</a> : null}
+            {onTheRoad && fleetEyes ? <Link className="gt-action" href={`/operations/tracking?trip=${a.id}`}><Navigation />Follow on the map</Link> : null}
+            {orderHref ? <Link className="gt-action" href={orderHref}><ExternalLink />Order</Link> : null}
+            {bulkHref ? <Link className="gt-action" href={bulkHref}><ExternalLink />Bulk booking</Link> : null}
+            <button type="button" className="gt-action" onClick={() => copy(a.apptNo, "Booking number")}><Copy />Booking number<Kbd>C</Kbd></button>
+          </div>
+
+          {a.purpose === "RAW_MATERIAL_PICKUP" ? <Loads a={a} loads={pickupLoads} /> : null}
+          {a.deliveredAt ? <Delivered a={a} /> : null}
+          {fleetEyes ? <TripRoute appointment={a} /> : null}
+          <Papers a={a} orderHref={orderHref} bulkHref={bulkHref} />
+          {a.note || a.finishedNote ? (
+            <div style={{ "--i": 6 } as React.CSSProperties} className="tk-rise grid gap-1 rounded-xl bg-surface-2 px-4 py-3 text-[13px] text-muted">
+              {a.note ? <p>{a.note}</p> : null}
+              {a.finishedNote ? <p>Finished early: {a.finishedNote}</p> : null}
             </div>
           ) : null}
-          {fleetEyes ? <TripRoute appointment={a} /> : null}
-          {a.purpose === "RAW_MATERIAL_PICKUP" ? <section><p className="mb-2 text-[13px] font-semibold text-ink">Loads</p><LoadList loads={loads.data} planned={a.tripsPlanned} /></section> : null}
-          {onTheRoad && fleetEyes ? <Link href={`/operations/tracking?trip=${a.id}`} className="inline-flex items-center gap-1.5 text-[13px] font-medium text-accent hover:underline"><Navigation className="size-4" />Follow on the map</Link> : null}
-          <p className="text-[12px] text-faint">Booked by {a.createdName}, {date(a.createdAt)}</p>
-          {manage ? (
-            <div className="flex flex-wrap gap-2 border-t border-border pt-4">
-              {leaves && a.status === "SCHEDULED" ? <Button variant="primary" onClick={() => setPick("depart")}>Truck has left</Button> : null}
-              {leaves && a.status === "BETWEEN_TRIPS" ? <Button variant="primary" onClick={() => setPick("depart")}>Out for load {a.tripsDone + 1}</Button> : null}
-              {a.purpose === "FINISHED_PRODUCT_DELIVERY" && a.status === "DEPARTED" && !a.deliveredAt ? <Button onClick={() => setDeliver(true)}>Confirm the delivery</Button> : null}
-              {returns && a.status === "DEPARTED" ? <Button variant="primary" onClick={() => setPick("arrive")}>Truck is back</Button> : null}
-              {a.purpose === "RAW_MATERIAL_PICKUP" && onTheRoad ? <Button onClick={() => setExtend(true)}>More loads or time</Button> : null}
-              {a.status === "BETWEEN_TRIPS" ? <Button variant="ghost" onClick={() => setPick("finish")}>Finish early</Button> : null}
-              {a.status === "SCHEDULED" && !relief ? <Button onClick={() => onChange(a)}>Change</Button> : null}
-              {a.status === "SCHEDULED" ? <Button onClick={() => setReplace(a)}>Replace truck</Button> : null}
-              {a.status === "SCHEDULED" ? <Button variant="ghost" className="text-bad hover:text-bad" onClick={() => setPick("cancel")}>Cancel booking</Button> : null}
-            </div>
+          <Happened a={a} events={timeline.data} />
+
+          {primary ? (
+            <div className="sticky -bottom-5 z-10 -mx-6 border-t border-border bg-surface/95 px-6 py-3 backdrop-blur sm:hidden [&>button]:w-full">{primary}</div>
           ) : null}
         </div>
       ) : null}
@@ -186,8 +238,335 @@ function AppointmentSheet({ appointment: a, onClose, onChange }: { appointment: 
         <ConfirmDialog open={pick === "arrive"} onClose={() => setPick(null)} title={`${a.vehicleReg} is back`} action="Mark as back" onConfirm={() => arrive.mutateAsync(undefined)} />
         <ReplaceTruckDialog appointment={replace} onClose={() => setReplace(null)} />
       </> : null}
-      {a ? <section className="mt-6"><p className="mb-2 text-[13px] font-semibold text-ink">Timeline</p><TripTimeline events={timeline.data} /></section> : null}
     </Sheet></>
+  );
+}
+
+/**
+ * A pickup's loads. A single-load pickup weighed in before loads were kept one by one has none on record, only its
+ * weighing: it counts as its one load in.
+ */
+function loadsOf(a: Appointment, loads?: TripLoad[]): TripLoad[] | undefined {
+  if (loads === undefined || loads.length || a.tripsDone || !a.tripRef || !(a.returnedAt || a.status === "COMPLETED")) return loads;
+  return [{ id: "weighing", tripNo: 1, status: "IN", departedAt: a.departedAt, loadedAt: null, waybillNo: null, waybillTonnes: null,
+    returnedAt: a.returnedAt ?? a.completedAt, ticketNo: a.tripRef, netTonnes: null, note: null }];
+}
+
+/** Loads weighed in. */
+function loadsIn(a: Appointment, loads?: TripLoad[]): number {
+  return Math.max(a.tripsDone, (loads ?? []).filter((l) => l.status === "IN").length);
+}
+
+/** Who or where the truck goes for: the supplier, the customer, or the place. */
+function partyOf(a: Appointment): string {
+  if (a.purpose === "RAW_MATERIAL_PICKUP") return a.supplierName ?? a.placeName ?? a.vehicleReg;
+  if (a.purpose === "FINISHED_PRODUCT_DELIVERY") return a.customerName ?? a.placeName ?? a.vehicleReg;
+  return a.placeName ?? a.destination ?? a.vehicleReg;
+}
+
+function BookingHero({ a, loads }: { a: Appointment; loads?: TripLoad[] }) {
+  const place = a.placeName ?? (a.purpose === "RAW_MATERIAL_PICKUP" ? a.pickupLocation : a.destination);
+  const material = a.purpose === "RAW_MATERIAL_PICKUP" && a.itemCode
+    ? `${a.itemCode}${a.expectedTonnes ? ` · ${tonnesOf(a.expectedTonnes)}${a.tripsPlanned > 1 ? " a load" : ""}` : ""}` : null;
+  return (
+    <section style={{ "--i": 0 } as React.CSSProperties} className="tk-rise tk-card p-4 sm:p-5" aria-label="The booking">
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-[10.5px] font-semibold uppercase tracking-[.14em] text-faint">{PURPOSE[a.purpose]}{a.orderNo ? ` · ${a.orderNo}` : ""}</p>
+          <h2 className="mt-1.5 truncate text-[21px] font-semibold tracking-tight text-ink">{partyOf(a)}</h2>
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-muted">
+            <span className="inline-flex items-center gap-1.5"><UserRound className="size-3.5 text-faint" />{a.driverName}</span>
+            {a.driverPhone ? <a href={`tel:${a.driverPhone.replace(/\s/g, "")}`} className="inline-flex items-center gap-1 text-accent-ink hover:underline"><Phone className="size-3" />{a.driverPhone}</a> : null}
+          </div>
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {material ? <span className="gt-chip"><Package className="size-3 shrink-0" /><span className="truncate">{material}</span></span> : null}
+            {place ? <span className="gt-chip"><MapPin className="size-3 shrink-0" /><span className="truncate">{place}</span></span> : null}
+            <span className="gt-chip"><Truck className="size-3 shrink-0" />{TRUCK_KIND[a.vehicleKind as Vehicle["kind"]] ?? a.vehicleKind} · {toNumber(a.capacityT)} t</span>
+          </div>
+        </div>
+        <TripRing a={a} loads={loads} />
+      </div>
+      <TripRoad a={a} stops={stopsFor(a, loads)} />
+    </section>
+  );
+}
+
+/** Loads in against loads booked for a pickup; for any other trip, its time out against the time allowed. */
+function TripRing({ a, loads }: { a: Appointment; loads?: TripLoad[] }) {
+  const arrived = useArrived(`ring:${a.id}`);
+  const c = 2 * Math.PI * 34;
+  const ended = ["CANCELLED", "REPLACED"].includes(a.status);
+  let pct: number, big: string, small: string, late = false;
+  if (a.purpose === "RAW_MATERIAL_PICKUP") {
+    const done = loadsIn(a, loads);
+    pct = done / Math.max(1, a.tripsPlanned);
+    big = `${done}/${a.tripsPlanned}`;
+    small = a.tripsPlanned === 1 ? "load in" : "loads in";
+  } else if (!a.departedAt) {
+    pct = 0;
+    big = time(a.departAt);
+    late = !ended && Date.now() > Date.parse(a.departAt);
+    small = ended ? "was to leave" : "leaves";
+  } else {
+    const start = Date.parse(a.departedAt);
+    const end = a.returnedAt ? Date.parse(a.returnedAt) : a.completedAt ? Date.parse(a.completedAt) : Date.now();
+    const minutes = Math.max(0, Math.round((end - start) / 60_000));
+    const allowed = Math.max(1, Date.parse(a.returnBy) - start);
+    pct = Math.min(1, (end - start) / allowed);
+    late = !a.returnedAt && end > Date.parse(a.returnBy);
+    const h = Math.floor(minutes / 60);
+    big = h ? `${h}:${String(minutes % 60).padStart(2, "0")}` : String(minutes);
+    small = a.returnedAt ? "trip time" : h ? "h out" : "min out";
+  }
+  const stroke = late ? "var(--warn)" : "var(--accent)";
+  return (
+    <div className="gt-ring" role="img" aria-label={`${big} ${small}${late ? ", late back" : ""}`}>
+      <svg viewBox="0 0 80 80" aria-hidden>
+        <circle cx="40" cy="40" r="34" fill="none" strokeWidth="6" className="gt-ring-track" />
+        <circle cx="40" cy="40" r="34" fill="none" strokeWidth="6" strokeLinecap="round" className="gt-ring-fill"
+          stroke={stroke} strokeDasharray={c} strokeDashoffset={arrived ? c * (1 - Math.max(pct, 0.02)) : c} opacity={ended ? 0.45 : 1} />
+      </svg>
+      <span className="gt-ring-text">
+        <strong>{big}</strong>
+        <small className={late ? "font-semibold text-warn" : undefined}>{late ? (a.departedAt ? "late back" : "late") : small}</small>
+      </span>
+    </div>
+  );
+}
+
+type TripStop = { label: string; at: string | null; done: boolean; sub?: string | null };
+
+/** The trip's stops in order. A stop is done once a later one is. */
+function stopsFor(a: Appointment, loads?: TripLoad[]): TripStop[] {
+  const booked: TripStop = { label: "Booked", at: a.createdAt, done: true };
+  if (a.status === "CANCELLED") return [booked, { label: "Cancelled", at: a.cancelledAt, done: true }];
+  const out: TripStop = { label: "Left", at: a.departedAt, done: !!a.departedAt };
+  const back = a.returnedAt ?? a.completedAt;
+  let list: TripStop[];
+  if (a.purpose === "RAW_MATERIAL_PICKUP") {
+    const done = [...(loads ?? [])].reverse();
+    const loaded = done.find((l) => l.loadedAt);
+    const weighed = done.find((l) => l.status === "IN");
+    list = [booked, out,
+      { label: "Loaded", at: loaded?.loadedAt ?? null, done: !!loaded, sub: loaded?.waybillNo ?? null },
+      { label: "Weighed in", at: weighed?.returnedAt ?? null, done: !!weighed || a.tripsDone > 0, sub: weighed?.netTonnes ? tonnesOf(weighed.netTonnes) : null },
+      { label: a.tripsPlanned > 1 ? "All loads in" : "Done", at: a.completedAt, done: a.status === "COMPLETED" }];
+  } else if (a.purpose === "FINISHED_PRODUCT_DELIVERY") {
+    list = [booked, out, { label: "Delivered", at: a.deliveredAt, done: !!a.deliveredAt }, { label: "Back", at: back, done: !!a.returnedAt || a.status === "COMPLETED" }];
+  } else {
+    list = [booked, out, { label: "Back", at: back, done: !!a.returnedAt || a.status === "COMPLETED" }];
+  }
+  if (a.status === "REPLACED") list = [...list.filter((s) => s.done), { label: "Taken over", at: a.replacedAt, done: true }];
+  for (let i = list.length - 2; i >= 0; i--) if (list[i + 1].done) list[i] = { ...list[i], done: true };
+  return list;
+}
+
+/** "12m", "1h 05m": the time between two stops, short enough to sit under a stop. */
+function gapOf(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  return h ? `${h}h ${String(minutes % 60).padStart(2, "0")}m` : `${minutes}m`;
+}
+
+/** The trip as a road, as on the gate: the truck drives towards its next stop; each stop reached shows when. */
+function TripRoad({ a, stops }: { a: Appointment; stops: TripStop[] }) {
+  const arrived = useArrived(`road:${a.id}`);
+  const now = stops.findIndex((s) => !s.done);
+  const late = (a.status === "DEPARTED" || a.status === "BETWEEN_TRIPS") ? Date.now() > Date.parse(a.returnBy) : a.status === "SCHEDULED" && Date.now() > Date.parse(a.departAt);
+  const last = stops.length - 1;
+  const pos = now < 0 ? 1 : Math.max(0, (now - 0.5) / last);
+  return (
+    <div className="gt-road" aria-label="Where the trip is">
+      <div className="gt-road-track" aria-hidden />
+      <div className="gt-road-fill" aria-hidden style={{ width: arrived ? `${pos * 100}%` : 0 }} />
+      <div className={cn("gt-road-truck", (a.status === "DEPARTED" || a.status === "BETWEEN_TRIPS") && !late && "is-live", late && "is-held")} aria-hidden style={{ left: arrived ? `${pos * 100}%` : 0 }}>
+        <TruckArt bulk={a.purpose === "RAW_MATERIAL_PICKUP"} />
+      </div>
+      <ol>
+        {stops.map((s, i) => {
+          const state = s.done ? "done" : i === now ? (late ? "held" : "now") : "next";
+          const before = i > 0 ? stops[i - 1].at : null;
+          const took = s.done && s.at && before ? Math.round((Date.parse(s.at) - Date.parse(before)) / 60_000) : null;
+          return (
+            <li key={s.label} aria-current={state === "now" || state === "held" ? "step" : undefined}>
+              <span className="gt-stop" data-state={state}>{s.done ? <Check /> : i + 1}</span>
+              <span className={cn("gt-stop-label", state === "held" ? "text-bad" : state === "next" ? "text-faint" : "text-ink")}>{s.label}</span>
+              {s.done && s.at ? <span className="gt-stop-time">{i === 0 ? date(s.at) : time(s.at)}{took !== null && took >= 1 && i > 1 ? <em> +{gapOf(took)}</em> : null}</span> : null}
+              {s.sub ? <span className="gt-stop-time">{s.sub}</span> : null}
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
+/** What comes next for the booking, in the gate's words. */
+function nextFor(a: Appointment, loads?: TripLoad[]): Step {
+  const back = a.returnedAt ?? a.completedAt;
+  const backBy = `Back by ${dateTime(a.returnBy)}`;
+  switch (a.status) {
+    case "CANCELLED": return { tone: "bad", icon: CircleX, eyebrow: "Cancelled", title: a.cancelledAt ? `Cancelled ${dateTime(a.cancelledAt)}` : "Cancelled", sub: a.cancelReason };
+    case "REPLACED": return { tone: "neutral", icon: Repeat, eyebrow: "Taken over", title: a.relievedBy ? `Taken over by ${a.relievedBy}` : "Another truck took it over", sub: a.replacedAt ? dateTime(a.replacedAt) : null };
+    case "COMPLETED": return { tone: "neutral", icon: CircleCheck, eyebrow: "Done", title: back ? `Completed ${dateTime(back)}` : "Completed",
+      sub: a.purpose === "RAW_MATERIAL_PICKUP" ? `${loadsIn(a, loads)} of ${a.tripsPlanned} load${a.tripsPlanned === 1 ? "" : "s"} in`
+        : a.finishedNote ? `Finished early: ${a.finishedNote}` : null };
+    case "RETURNED": return { tone: "good", icon: DoorOpen, eyebrow: "Back", title: back ? `Back at ${time(back)}` : "Back at the plant", sub: back ? date(back) : null };
+    case "BETWEEN_TRIPS": return { tone: "info", icon: Truck, eyebrow: "Next", title: `Load ${a.tripsDone + 1} of ${a.tripsPlanned}`, sub: `${a.tripsDone} in · ${backBy}` };
+    case "DEPARTED": {
+      const late = Date.now() > Date.parse(a.returnBy);
+      if (a.purpose === "RAW_MATERIAL_PICKUP") return { tone: late ? "bad" : "info", icon: Scale, eyebrow: late ? "Late back" : "On the road",
+        title: "Weighbridge on return", sub: `Loading at ${a.supplierName ?? a.placeName ?? "the supplier"} · ${backBy}` };
+      if (a.purpose === "FINISHED_PRODUCT_DELIVERY" && a.deliveredAt) return { tone: "good", icon: CircleCheck, eyebrow: "Delivered", title: `Delivered at ${time(a.deliveredAt)}`, sub: backBy };
+      return { tone: late ? "bad" : "info", icon: Truck, eyebrow: late ? "Late back" : "On the road",
+        title: a.purpose === "FINISHED_PRODUCT_DELIVERY" ? `Delivering to ${a.placeName ?? a.destination ?? a.customerName ?? "the customer"}` : `Going to ${a.placeName ?? a.destination ?? "the destination"}`, sub: backBy };
+    }
+    default: {
+      const overdue = Date.now() > Date.parse(a.departAt);
+      const route = a.routeStatus === "APPROVED" ? `Route approved${a.routeName ? ` · ${a.routeName}` : ""}` : a.routeStatus === "PROPOSED" ? "Route waiting for approval" : "No route yet";
+      return { tone: overdue ? "bad" : "info", icon: Clock, eyebrow: overdue ? "Late" : "Next",
+        title: overdue ? `Was to leave ${dateTime(a.departAt)}` : `Leaves ${dateTime(a.departAt)}`,
+        sub: a.purpose === "FINISHED_PRODUCT_DELIVERY" && !a.replacesId ? `Leaves on its loading slip · ${route}` : route };
+    }
+  }
+}
+
+/** A pickup's loads, as the gate shows weights: tonnes in against tonnes booked, a bar of the loads, and each load. */
+function Loads({ a, loads }: { a: Appointment; loads?: TripLoad[] }) {
+  const weighed = (loads ?? []).filter((l) => l.status === "IN");
+  const inT = weighed.reduce((s, l) => s + toNumber(l.netTonnes), 0);
+  const known = weighed.every((l) => l.netTonnes);
+  const done = loadsIn(a, loads);
+  const expected = a.expectedTonnes ? toNumber(a.expectedTonnes) * a.tripsPlanned : null;
+  const shown = useCountUp(inT);
+  const arrived = useArrived(`loads:${a.id}:${a.tripsDone}`);
+  const slots = Array.from({ length: Math.max(a.tripsPlanned, loads?.length ?? 0) }, (_, i) => loads?.find((l) => l.tripNo === i + 1) ?? null);
+  return (
+    <section style={{ "--i": 3 } as React.CSSProperties} className="tk-rise tk-card grid gap-4 p-4 sm:p-5" aria-label="Loads">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="flex items-center gap-2 text-[13px] font-semibold text-ink"><Scale className="size-4 text-accent" />Loads</p>
+        <span className="text-[11.5px] tabular text-faint">{done} of {a.tripsPlanned} in</span>
+      </div>
+      {known ? (
+        <div>
+          <p className="text-[12px] font-medium text-muted">Weighed in, {a.itemCode ?? "material"}</p>
+          <p className="text-[32px] font-semibold leading-none tracking-tight tabular text-ink">
+            {(shown ?? 0).toLocaleString("en-GH", { maximumFractionDigits: 2 })}<span className="ml-1.5 text-[14px] font-medium text-muted">t</span>
+          </p>
+          <p className="mt-1.5 text-[12px] text-faint">{expected ? `${tonnesOf(String(expected))} booked` : "Nothing booked by weight"}</p>
+        </div>
+      ) : null}
+      <div className="flex h-2 gap-[3px]" role="img" aria-label={`${done} of ${a.tripsPlanned} loads in`}>
+        {slots.map((l, i) => (
+          <span key={i} className="h-full flex-1 overflow-hidden rounded-full bg-surface-3">
+            <span className="block h-full rounded-full transition-[width] duration-700" style={{ width: arrived && l ? "100%" : 0, transitionDelay: `${i * 80}ms`,
+              background: l?.status === "IN" ? "var(--accent)" : l?.status === "ABANDONED" ? "var(--faint)" : "color-mix(in srgb,var(--accent) 35%,transparent)" }} />
+          </span>
+        ))}
+      </div>
+      <ol className="grid gap-1.5" aria-label="Each load">
+        {slots.map((l, i) => (
+          <li key={i} className={cn("flex items-center gap-3 rounded-xl px-3 py-2.5", l ? "bg-surface-2" : "border border-dashed border-border")}>
+            <span className={cn("grid size-7 shrink-0 place-items-center rounded-full [&_svg]:size-3.5", l?.status === "IN" ? "bg-accent-soft text-accent-ink" : l ? "bg-surface-3 text-muted" : "bg-surface-3 text-faint")}>
+              {l?.status === "IN" ? <Check /> : l ? <Truck /> : <Scale />}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[11.5px] text-muted">Load {i + 1}{l ? ` · ${LOAD_STATUS[l.status][0].toLowerCase()}` : ""}{l?.waybillNo ? ` · waybill ${l.waybillNo}` : ""}</span>
+              <span className="block text-[14px] font-semibold tabular text-ink">{l?.netTonnes ? tonnesOf(l.netTonnes)
+                : <span className="text-[12.5px] font-normal text-faint">{!l ? "Not out yet" : l.status === "IN" ? "Weight on its weighing" : l.status === "ABANDONED" ? "Taken over" : "On the way"}</span>}</span>
+              {l?.ticketNo ? <span className="block font-mono text-[11px] text-faint">{l.ticketNo}</span> : null}
+              {l?.note ? <span className="block text-[11.5px] text-faint">{l.note}</span> : null}
+            </span>
+            {l?.returnedAt ?? l?.loadedAt ?? l?.departedAt ? <span className="font-mono text-[11px] text-faint">{time((l.returnedAt ?? l.loadedAt ?? l.departedAt)!)}</span> : null}
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+/** The delivery's proof, from the driver's phone. */
+function Delivered({ a }: { a: Appointment }) {
+  return (
+    <section style={{ "--i": 3 } as React.CSSProperties} className="tk-rise tk-card grid gap-2 p-4 sm:p-5" aria-label="Delivery">
+      <p className="flex items-center gap-2 text-[13px] font-semibold text-ink"><CircleCheck className="size-4 text-good" />Delivered {dateTime(a.deliveredAt)}</p>
+      <p className="text-[13px] text-fg">Received by {a.receivedBy}{a.receiverPhone ? ` · ${a.receiverPhone}` : ""}</p>
+      {a.deliveryNote ? <p className="text-[12.5px] text-muted">{a.deliveryNote}</p> : null}
+      <div className="flex flex-wrap gap-2 pt-1">
+        {a.deliveryPhoto ? <a className="gt-action" href={url(`${OPS}/appointments/${a.id}/delivery-photo`)} target="_blank" rel="noopener"><FileText />Signed waybill</a> : null}
+        {a.deliveredLat != null && a.deliveredLng != null ? <a className="gt-action" href={`https://www.google.com/maps?q=${a.deliveredLat},${a.deliveredLng}`} target="_blank" rel="noopener noreferrer"><MapPin />Where it was delivered</a> : null}
+      </div>
+    </section>
+  );
+}
+
+/** The booking's papers and times; only what is known. */
+function Papers({ a, orderHref, bulkHref }: { a: Appointment; orderHref: string | null; bulkHref: string | null }) {
+  const rows: [string, React.ReactNode][] = [
+    ["Booking", <Ref key="b" value={a.apptNo} what="Booking number" />],
+    ...(a.purpose === "RAW_MATERIAL_PICKUP" ? [
+      ["Collecting", a.itemCode ? `${a.itemCode} from ${a.supplierName ?? "the supplier"}` : null],
+      ["Expected", a.expectedTonnes ? `${tonnesOf(a.expectedTonnes)}${a.tripsPlanned > 1 ? " a load" : ""}` : null],
+      ["Pickup place", a.placeName ?? a.pickupLocation],
+      ["Discharge", a.dischargeNo ? <Ref key="d" value={a.dischargeNo} what="Discharge number" /> : null],
+      ["Weighing", a.tripRef ? <Ref key="w" value={a.tripRef} what="Weighing number" /> : null],
+    ] as [string, React.ReactNode][] : a.purpose === "FINISHED_PRODUCT_DELIVERY" ? [
+      ["Order", a.orderNo ? <Ref key="o" value={a.orderNo} what="Order number" href={orderHref} /> : null],
+      ["Deliver to", a.placeName ?? a.destination],
+    ] as [string, React.ReactNode][] : [["Going to", a.placeName ?? a.destination]] as [string, React.ReactNode][]),
+    ["Bulk booking", a.bulkNo ? <Ref key="k" value={a.bulkNo} what="Bulk booking number" href={bulkHref} /> : null],
+    ["Leaves", dateTime(a.departAt)],
+    ["Back by", dateTime(a.returnBy)],
+    ["Left", a.departedAt ? dateTime(a.departedAt) : null],
+    ["Back", a.returnedAt ? dateTime(a.returnedAt) : null],
+    ["Truck", `${a.fleetNo ? `${a.fleetNo} · ` : ""}${TRUCK_KIND[a.vehicleKind as Vehicle["kind"]] ?? a.vehicleKind} · ${toNumber(a.capacityT)} t`],
+    ["Takes over", a.replacesNo ? `${a.replacesNo} (broken down)` : null],
+    ["Taken over by", a.relievedBy ? `${a.relievedBy}${a.replacedAt ? `, ${dateTime(a.replacedAt)}` : ""}` : null],
+    ["Booked", <span key="by">{date(a.createdAt)}<span className="font-normal text-muted"> · {a.createdName}</span></span>],
+  ];
+  const shown = rows.filter(([, v]) => v !== null && v !== undefined && v !== "");
+  return (
+    <section style={{ "--i": 5 } as React.CSSProperties} className="tk-rise tk-card p-4 sm:p-5" aria-label="Papers">
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
+        {shown.map(([k, v]) => (
+          <div key={k} className="min-w-0">
+            <dt className="text-[11.5px] text-muted">{k}</dt>
+            <dd className="mt-0.5 break-words text-[13.5px] font-medium text-ink">{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+const EVENT_ICON: Record<string, LucideIcon> = {
+  ROUTE_PROPOSED: RouteIcon, ROUTE_APPROVED: RouteIcon, ROUTE_REJECTED: RouteIcon, ROUTE_WITHDRAWN: RouteIcon, TRACKING_STARTED: MapPin,
+  OFF_ROUTE: ShieldAlert, LEFT_WITHOUT_ROUTE: ShieldAlert, BACK_ON_ROUTE: Navigation, LOADED: Package, DELIVERED: CircleCheck, ERRAND_DONE: CircleCheck,
+  TRIP_OUT: LogOut, TRIP_IN: Scale, FINISHED: Flag, FUEL: Fuel, BREAKDOWN: Wrench, NOTE: FileText,
+};
+const EVENT_TONE: Record<string, string> = { bad: "text-bad", good: "text-good", warn: "text-warn", neutral: "text-accent" };
+
+/** What happened on the trip, newest first, folded until opened. */
+function Happened({ a, events }: { a: Appointment; events?: TripEvent[] }) {
+  const list = [
+    ...(events ?? []).map((e) => ({ key: e.id, at: e.at, title: TRIP_EVENT[e.kind] ?? e.kind, detail: e.detail, who: e.actorName, icon: EVENT_ICON[e.kind] ?? Clock, tone: eventTone(e.kind) as string })),
+    { key: "booked", at: a.createdAt, title: "Booked", detail: null as string | null, who: a.createdName as string | null, icon: CalendarCheck, tone: "neutral" },
+  ].sort((x, y) => Date.parse(y.at) - Date.parse(x.at));
+  return (
+    <HistoryFold style={{ "--i": 7 } as React.CSSProperties} className="tk-rise" noun="event" count={list.length} latest={{ text: list[0].title, at: list[0].at }}>
+      <ol className="tk-history relative grid gap-3.5 pl-7">
+        <span className="absolute bottom-2 left-[11px] top-2 w-px bg-border" aria-hidden />
+        {list.map((e, i) => {
+          const Icon = e.icon;
+          return (
+            <li key={e.key} style={{ "--i": i } as React.CSSProperties} className="relative">
+              <span className={cn("absolute -left-7 top-0 grid size-[23px] place-items-center rounded-full border border-border bg-surface [&_svg]:size-3", EVENT_TONE[e.tone] ?? "text-accent")}><Icon /></span>
+              <p className="text-[13px] text-fg">{e.title}{e.who ? <span className="text-muted"> · {e.who}</span> : null}</p>
+              {e.detail ? <p className="text-[12.5px] text-muted">{e.detail}</p> : null}
+              <p className="text-[11.5px] text-faint" title={dateTime(e.at)}>{dateTime(e.at)} · {relative(e.at)}</p>
+            </li>
+          );
+        })}
+      </ol>
+    </HistoryFold>
   );
 }
 
@@ -215,9 +594,9 @@ function TripRoute({ appointment: a }: { appointment: Appointment }) {
   const dest: LatLng | null = o.destination ? [o.destination.lat, o.destination.lng] : null;
   const leaveAt = a.status === "SCHEDULED" ? a.departAt : null;
   return (
-    <section className="grid gap-3 rounded-xl border border-border p-4">
+    <section style={{ "--i": 4 } as React.CSSProperties} className="tk-rise tk-card grid gap-3 p-4 sm:p-5" aria-label="Route">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[13px] font-semibold text-ink">Route</p>
+        <p className="flex items-center gap-2 text-[13px] font-semibold text-ink"><RouteIcon className="size-4 text-accent" />Route</p>
         {r ? <Badge tone={ROUTE_STATUS[r.status][1]}>{ROUTE_STATUS[r.status][0]}</Badge> : <Badge tone={o.required && a.status === "SCHEDULED" ? "warn" : "neutral"}>None chosen</Badge>}
       </div>
       {r ? <>

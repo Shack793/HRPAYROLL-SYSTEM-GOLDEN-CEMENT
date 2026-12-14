@@ -299,7 +299,7 @@ function Road({ p, stops, bulk }: { p: GatePass; stops: Stop[]; bulk: boolean })
 
 /* ------------------------------------------------------------------ what comes next */
 
-type Step = { tone: "info" | "good" | "bad" | "neutral"; icon: LucideIcon; eyebrow: string; title: string; sub?: string | null };
+export type Step = { tone: "info" | "good" | "bad" | "neutral"; icon: LucideIcon; eyebrow: string; title: string; sub?: string | null };
 
 function nextFor(p: GatePass, s?: LoadingSlip): Step {
   const ex = exitState(p);
@@ -329,7 +329,7 @@ function nextFor(p: GatePass, s?: LoadingSlip): Step {
   return { tone: "info", icon: Timer, eyebrow: "On site", title: "Exit gate", sub: ex.why };
 }
 
-function NextStep({ step, flash, action }: { step: Step; flash: boolean; action: React.ReactNode }) {
+export function NextStep({ step, flash, action }: { step: Step; flash: boolean; action: React.ReactNode }) {
   const Icon = step.icon;
   return (
     <section style={{ "--i": 1 } as React.CSSProperties} className={cn("tk-rise gt-next", `gt-next-${step.tone}`, flash && "tk-flash")} aria-live="polite" aria-label="What comes next">
@@ -412,7 +412,7 @@ function Weights({ p, onTicket }: { p: GatePass; onTicket?: () => void }) {
 
 /* ------------------------------------------------------------------ the papers */
 
-function Ref({ value, what, href }: { value: string; what: string; href?: string | null }) {
+export function Ref({ value, what, href }: { value: string; what: string; href?: string | null }) {
   return (
     <span className="tk-copyable inline-flex items-center gap-1">
       {href ? <Link href={href} className="font-mono text-accent-ink hover:underline">{value}</Link> : <span className="font-mono">{value}</span>}
