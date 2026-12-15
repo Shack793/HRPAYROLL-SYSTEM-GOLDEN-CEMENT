@@ -216,6 +216,9 @@ export default function FaceVerificationDialog({
 
         const boot = async () => {
             try {
+                if (!window.isSecureContext) {
+                    throw new DOMException(t('Camera access requires HTTPS (or localhost). Open this site over HTTPS to use face clock-in.'), 'SecurityError');
+                }
                 if (!navigator.mediaDevices?.getUserMedia) {
                     throw new Error(t('This browser does not support webcam access.'));
                 }
@@ -241,11 +244,18 @@ export default function FaceVerificationDialog({
                 await startDetectionLoop();
             } catch (err) {
                 const raw = err instanceof Error ? err.message : String(err);
-                const friendly = /permission|denied|notallowed/i.test(raw)
+                const name = err instanceof Error ? err.name : '';
+                const friendly = name === 'NotAllowedError' || /permission|denied|notallowed/i.test(raw)
                     ? t('Camera permission was denied. Allow camera access and try again.')
-                    : /secure|https/i.test(raw)
-                        ? t('Camera access requires HTTPS (or localhost).')
-                        : raw;
+                    : name === 'NotFoundError'
+                        ? t('No camera was found. Connect a webcam and try again.')
+                        : name === 'NotReadableError'
+                            ? t('The camera is already in use by another app. Close it and try again.')
+                            : name === 'SecurityError' || !window.isSecureContext
+                                ? t('Camera access requires HTTPS (or localhost). Open this site over HTTPS to use face clock-in.')
+                                : /failed to fetch|networkerror|load from uri|404/i.test(raw)
+                                    ? t('Could not load the face recognition models from /models/face-api. Ask your administrator to deploy the model files.')
+                                    : raw;
                 setError(friendly);
             } finally {
                 if (!cancelled) setIsPreparing(false);

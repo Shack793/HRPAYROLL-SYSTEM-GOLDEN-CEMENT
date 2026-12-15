@@ -714,7 +714,7 @@ class AttendanceRecordController extends Controller
             return null;
         }
 
-        if (WorkAreaNetwork::isEnabled() && ! WorkAreaNetwork::allows($request->ip())) {
+        if (! WorkAreaNetwork::allowedFrom($request->ip(), Auth::user())) {
             return null;
         }
 
@@ -760,6 +760,10 @@ class AttendanceRecordController extends Controller
                 $record->update([
                     'clock_out' => $now->format('H:i:s'),
                 ]);
+
+                if ($verificationId > 0) {
+                    AttendanceFaceVerification::whereKey($verificationId)->update(['attendance_record_id' => $record->id]);
+                }
 
                 // Process complete attendance calculation if method exists
                 if (method_exists($record, 'processAttendance')) {
