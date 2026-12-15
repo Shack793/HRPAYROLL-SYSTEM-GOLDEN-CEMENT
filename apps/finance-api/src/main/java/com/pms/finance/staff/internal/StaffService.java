@@ -81,6 +81,7 @@ public class StaffService {
             Map.entry(Roles.HR_ADMIN, new String[] {"HR administrator", "Runs HR & Payroll: employees, payroll, leave and HR settings."}),
             Map.entry(Roles.HR_OFFICER, new String[] {"HR officer", "Keeps employee records, attendance and leave, and prepares payroll."}),
             Map.entry(Roles.HR_MANAGER, new String[] {"HR manager", "Manages a team in HR & Payroll: their leave, attendance and performance."}),
+            Map.entry(Roles.RECEPTIONIST, new String[] {"Receptionist", "Logs visitors and their hosts at the front desk, and can raise their own tickets."}),
             Map.entry(Roles.EMPLOYEE, new String[] {"Employee", "Sees their own payslips, leave and attendance in HR & Payroll."}),
             Map.entry(Roles.DISTRIBUTOR, new String[] {"Distributor", "Orders, pays and follows deliveries for their own account in the distributor portal."}),
             Map.entry(Roles.RETAILER, new String[] {"Retailer", "Orders cement through a distributor's account, added by that distributor; sees only their own orders, never the account's money."}));

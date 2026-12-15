@@ -1,6 +1,8 @@
 <?php
 
 use App\Models\Complaint;
+use App\Models\EmployeeGoal;
+use App\Models\GoalType;
 use App\Models\HrType;
 use App\Models\PayrollEntry;
 use App\Models\PayrollRun;
@@ -53,7 +55,9 @@ test('the role matrix grants tickets and own visitors while keeping visitor logs
         ->and($hr->can('manage-hr-types'))->toBeTrue()
         ->and($hr->can('reverse-payroll-runs'))->toBeTrue()
         ->and($hr->can('manage-own-tickets'))->toBeTrue()
-        ->and($hr->can('manage-own-visitors'))->toBeTrue();
+        ->and($hr->can('manage-own-visitors'))->toBeTrue()
+        ->and($hr->can('manage-employee-goals'))->toBeTrue()
+        ->and($hr->can('edit-employee-goals'))->toBeTrue();
 
     expect($manager->can('manage-visitors'))->toBeFalse()
         ->and($manager->can('manage-hr-types'))->toBeTrue()
@@ -71,7 +75,46 @@ test('the role matrix grants tickets and own visitors while keeping visitor logs
         ->and($employee->can('manage-hr-types'))->toBeFalse()
         ->and($employee->can('reverse-payroll-runs'))->toBeFalse()
         ->and($employee->can('manage-own-tickets'))->toBeTrue()
-        ->and($employee->can('manage-own-visitors'))->toBeTrue();
+        ->and($employee->can('manage-own-visitors'))->toBeTrue()
+        ->and($employee->can('manage-employee-goals'))->toBeFalse()
+        ->and($employee->can('edit-employee-goals'))->toBeFalse();
+});
+
+test('only HR officers and administrators can update employee goal progress', function () {
+    $company = phase7Company();
+    $hr = phase7User($company, 'hr');
+    $manager = phase7User($company, 'manager');
+    $employee = phase7User($company, 'employee');
+
+    $goalType = GoalType::create([
+        'name' => 'Delivery',
+        'status' => 'active',
+        'created_by' => $company->id,
+    ]);
+    $goal = EmployeeGoal::create([
+        'employee_id' => $employee->id,
+        'goal_type_id' => $goalType->id,
+        'title' => 'Ship the quarterly order',
+        'start_date' => now()->toDateString(),
+        'end_date' => now()->addMonth()->toDateString(),
+        'progress' => 0,
+        'status' => 'not_started',
+        'created_by' => $company->id,
+    ]);
+
+    $this->actingAs($manager)
+        ->put(route('hr.performance.employee-goals.update-progress', $goal), ['progress' => 40])
+        ->assertRedirect()
+        ->assertSessionHas('error');
+
+    expect($goal->fresh()->progress)->toBe(0);
+
+    $this->actingAs($hr)
+        ->put(route('hr.performance.employee-goals.update-progress', $goal), ['progress' => 40])
+        ->assertRedirect()
+        ->assertSessionHas('success');
+
+    expect($goal->fresh()->progress)->toBe(40);
 });
 
 test('the self-service and administration routes enforce the role matrix', function () {
@@ -82,6 +125,8 @@ test('the self-service and administration routes enforce the role matrix', funct
     $employee = phase7User($company, 'employee');
 
     $this->actingAs($employee)->get(route('hr.my-tickets.index'))->assertOk();
+    $this->actingAs($employee)->get(route('hr.my-performance'))->assertOk();
+    $this->actingAs($employee)->get(route('hr.performance.employee-goals.index'))->assertForbidden();
     $this->actingAs($employee)->get(route('hr.my-visitors.index'))->assertOk();
     $this->actingAs($employee)->get(route('hr.visitor-logs.index'))->assertForbidden();
     $this->actingAs($employee)->get(route('hr.hr-types.index'))->assertForbidden();

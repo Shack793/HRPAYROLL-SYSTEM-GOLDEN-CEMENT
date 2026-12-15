@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Employee;
 use App\Models\User;
 use App\Models\EmployeeGoal;
+use App\Models\EmployeeReview;
 use App\Models\GoalType;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -102,6 +103,32 @@ class EmployeeGoalController extends Controller
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
     }
+    /**
+     * Read-only view of the signed-in employee's own goals and reviews.
+     */
+    public function myPerformance(Request $request)
+    {
+        $employeeId = Auth::id();
+
+        $goals = EmployeeGoal::with('goalType')
+            ->where('employee_id', $employeeId)
+            ->whereIn('created_by', getCompanyAndUsersId())
+            ->orderByRaw('case when status = ? then 0 else 1 end', ['completed'])
+            ->orderBy('end_date')
+            ->get();
+
+        $reviews = EmployeeReview::with(['reviewer', 'reviewCycle'])
+            ->where('employee_id', $employeeId)
+            ->whereIn('created_by', getCompanyAndUsersId())
+            ->orderByDesc('review_date')
+            ->get();
+
+        return Inertia::render('hr/performance/my-performance', [
+            'goals' => $goals,
+            'reviews' => $reviews,
+        ]);
+    }
+
     private function getFilteredEmployees()
     {
         // Get employees for filter dropdown (compatible with getFilteredEmployees logic)
@@ -260,7 +287,13 @@ class EmployeeGoalController extends Controller
      */
     public function updateProgress(Request $request, EmployeeGoal $employeeGoal)
     {
-        if (Auth::user()->can('edit-employee-goals')) {
+        $user = Auth::user();
+
+        if (! $user->hasAnyRole(['company', 'hr'])) {
+            return redirect()->back()->with('error', __('Only HR officers and administrators can update goal progress.'));
+        }
+
+        if ($user->can('edit-employee-goals')) {
             // Check if goal belongs to current company
             if (!in_array($employeeGoal->created_by, getCompanyAndUsersId())) {
                 return redirect()->back()->with('error', __('You do not have permission to update this goal'));

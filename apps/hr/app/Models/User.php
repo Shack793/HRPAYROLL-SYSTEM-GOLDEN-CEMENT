@@ -617,8 +617,7 @@ class User extends BaseAuthenticatable implements MustVerifyEmail
             'manage-own-performance-indicators',
             'view-performance-indicators',
 
-            // Employee Goals
-            'manage-employee-goals',
+            // Employee Goals (view their own through My Performance; only HR changes progress)
             'manage-own-employee-goals',
             'view-employee-goals',
 

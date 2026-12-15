@@ -683,6 +683,9 @@ Route::middleware(['auth', 'verified', 'setting'])->group(function () {
 
         // Performance Module Routes
 
+        // Employee self-service: read-only goals and reviews (employees cannot change progress).
+        Route::get('my-performance', [EmployeeGoalController::class, 'myPerformance'])->name('hr.my-performance');
+
         // Performance Indicator Categories
         Route::middleware('permission:manage-performance-indicator-categories')->group(function () {
             Route::get('performance/indicator-categories', [PerformanceIndicatorCategoryController::class, 'index'])->name('hr.performance.indicator-categories.index');

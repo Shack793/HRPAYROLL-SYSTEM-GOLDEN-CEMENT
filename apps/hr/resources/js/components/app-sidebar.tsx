@@ -112,6 +112,7 @@ export function AppSidebar() {
         }
         if (hasPermission(permissions, 'manage-own-employees') && !hasPermission(permissions, 'manage-employees')) {
             items.push({ title: t('My Profile'), href: route('hr.my-profile'), icon: User, group: t('Overview') });
+            items.push({ title: t('My Performance'), href: route('hr.my-performance'), icon: BarChart2, group: t('Overview') });
         }
         if (hasPermission(permissions, 'manage-own-tickets')) {
             items.push({ title: t('My Tickets'), href: route('hr.my-tickets.index'), icon: Ticket, group: t('Overview') });
@@ -175,7 +176,7 @@ export function AppSidebar() {
         if (hasPermission(permissions, 'manage-candidate-assessments')) recruitmentChildren.push({ title: t('Candidate Assessments'), href: route('hr.recruitment.candidate-assessments.index') });
         if (hasPermission(permissions, 'manage-onboarding-checklists')) recruitmentChildren.push({ title: t('Onboarding Checklists'), href: route('hr.recruitment.onboarding-checklists.index') });
         if (hasPermission(permissions, 'manage-checklist-items')) recruitmentChildren.push({ title: t('Checklist Items'), href: route('hr.recruitment.checklist-items.index') });
-        if (hasPermission(permissions, 'manage-career-page') && companySlug) recruitmentChildren.push({ title: t('Career'), href: route('career.index', companySlug), target: '_blank' });
+        if (hasPermission(permissions, 'manage-career-page') && companySlug) recruitmentChildren.push({ title: t('Career'), href: route('career.index', { userSlug: companySlug }), target: '_blank' });
 
         // Setup / Configuration
         if (hasPermission(permissions, 'manage-job-categories')) recruitmentChildren.push({ title: t('Job Categories'), href: route('hr.recruitment.job-categories.index') });
@@ -270,15 +271,24 @@ export function AppSidebar() {
         const items = buildCommonNavItems();
 
         // 16. System Users
-        const staffChildren: any[] = [];
-        if (hasPermission(permissions, 'manage-users') && !sharedSignIn) {
-            staffChildren.push({ title: t('Users'), href: route('users.index') });
-        }
-        if (hasPermission(permissions, 'manage-roles')) {
-            staffChildren.push({ title: t('Roles'), href: route('roles.index') });
-        }
-        if (staffChildren.length > 0) {
-            items.push({ title: t('System Users'), icon: Users, children: staffChildren, group: t('System Control') });
+        if (sharedSignIn) {
+            if (sso?.staffUrl && (hasPermission(permissions, 'manage-users') || hasPermission(permissions, 'manage-roles'))) {
+                items.push({ title: t('Users'), href: sso.staffUrl, icon: Users, group: t('System Control'), external: true });
+            }
+            if (hasPermission(permissions, 'manage-roles')) {
+                items.push({ title: t('Roles'), href: route('roles.index'), icon: Users, group: t('System Control') });
+            }
+        } else {
+            const staffChildren: any[] = [];
+            if (hasPermission(permissions, 'manage-users')) {
+                staffChildren.push({ title: t('Users'), href: route('users.index') });
+            }
+            if (hasPermission(permissions, 'manage-roles')) {
+                staffChildren.push({ title: t('Roles'), href: route('roles.index') });
+            }
+            if (staffChildren.length > 0) {
+                items.push({ title: t('System Users'), icon: Users, children: staffChildren, group: t('System Control') });
+            }
         }
 
         // 17. Plans — SaaS only
@@ -329,15 +339,24 @@ export function AppSidebar() {
         }
 
         // 17. System Users
-        const staffChildren: any[] = [];
-        if (hasPermission(permissions, 'manage-users') && !sharedSignIn) {
-            staffChildren.push({ title: t('Users'), href: route('users.index') });
-        }
-        if (hasPermission(permissions, 'manage-roles')) {
-            staffChildren.push({ title: t('Roles'), href: route('roles.index') });
-        }
-        if (staffChildren.length > 0) {
-            items.push({ title: t('System Users'), icon: Users, children: staffChildren, group: t('System Control') });
+        if (sharedSignIn) {
+            if (sso?.staffUrl && (hasPermission(permissions, 'manage-users') || hasPermission(permissions, 'manage-roles'))) {
+                items.push({ title: t('Users'), href: sso.staffUrl, icon: Users, group: t('System Control'), external: true });
+            }
+            if (hasPermission(permissions, 'manage-roles')) {
+                items.push({ title: t('Roles'), href: route('roles.index'), icon: Users, group: t('System Control') });
+            }
+        } else {
+            const staffChildren: any[] = [];
+            if (hasPermission(permissions, 'manage-users')) {
+                staffChildren.push({ title: t('Users'), href: route('users.index') });
+            }
+            if (hasPermission(permissions, 'manage-roles')) {
+                staffChildren.push({ title: t('Roles'), href: route('roles.index') });
+            }
+            if (staffChildren.length > 0) {
+                items.push({ title: t('System Users'), icon: Users, children: staffChildren, group: t('System Control') });
+            }
         }
 
         // 18. Currency — Non-SaaS
@@ -358,7 +377,7 @@ export function AppSidebar() {
         title: module.label,
         href: module.url,
         icon: module.key === 'plant' ? Factory : Coins,
-        group: t('Modules'),
+        group: t('My Workspace'),
         external: true,
     }));
 

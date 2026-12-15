@@ -96,10 +96,11 @@ export default function Dashboard({ dashboardData }: { dashboardData: CompanyDas
     setTimeout(() => setIsRefreshing(false), 1000);
   };
 
+  const careerUrl = companySlug
+    ? route('career.index', { userSlug: companySlug })
+    : route('career.index');
+
   const handleCopyCareerLink = () => {
-    const careerUrl = companySlug ? route('career.index', companySlug) : route('career.index');
-    console.log(navigator);
-console.log(navigator.clipboard);
     navigator.clipboard.writeText(careerUrl).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
@@ -107,7 +108,6 @@ console.log(navigator.clipboard);
   };
 
   const openCareerPage = () => {
-    const careerUrl = companySlug ? route('career.index', companySlug) : route('career.index');
     window.open(careerUrl, '_blank');
   };
 
