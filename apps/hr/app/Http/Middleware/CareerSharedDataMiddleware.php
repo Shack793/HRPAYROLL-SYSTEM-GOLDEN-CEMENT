@@ -15,19 +15,25 @@ class CareerSharedDataMiddleware
         $userSlug = $request->route('userSlug');
         $userId = $this->getUserIdFromSlug($userSlug);
 
+        // Single-company installations (including the local demo) may open /career without a slug.
+        if (! $userId && ! $userSlug) {
+            $userId = User::where('type', 'company')->orderBy('id')->value('id');
+            if ($userId) {
+                $userSlug = User::whereKey($userId)->value('slug');
+            }
+        }
+
         if (! $userId) {
             abort(403, 'Company not found');
         }
 
         $companySettings = $this->getCompanySettings($userId);
         $companyCurrency = $companySettings['defaultCurrency'] ?? 'USD';
+        $currencySymbol = '$';
         if ($companyCurrency) {
             $getCurrencySymbol = Currency::where('code', $companyCurrency)->first();
-            $currencySymbol = null;
             if ($getCurrencySymbol) {
                 $currencySymbol = $getCurrencySymbol->symbol;
-            } else {
-                $currencySymbol = '$';
             }
         }
         $companySettings = array_merge($companySettings, [

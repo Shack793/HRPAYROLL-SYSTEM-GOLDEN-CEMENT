@@ -386,6 +386,10 @@
         "description": "HR manager: manages a team in HR & Payroll (their leave, attendance and performance)"
       },
       {
+        "name": "receptionist",
+        "description": "Receptionist: logs visitors and their hosts at the front desk"
+      },
+      {
         "name": "employee",
         "description": "Employee: their own payslips, leave and attendance in HR & Payroll"
       }

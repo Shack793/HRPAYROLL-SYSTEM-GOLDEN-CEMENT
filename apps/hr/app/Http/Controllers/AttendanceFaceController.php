@@ -29,7 +29,9 @@ class AttendanceFaceController extends Controller
             'sampleCount' => $enrollment?->sample_count ?? 0,
             'imageUrl' => $enrollment?->image_path ? getImagePath($enrollment->image_path) : null,
             'networkEnabled' => WorkAreaNetwork::isEnabled(),
-            'networkAllowed' => WorkAreaNetwork::allows($request->ip()),
+            'networkMode' => WorkAreaNetwork::mode(),
+            'networkAllowed' => WorkAreaNetwork::allowedFrom($request->ip()),
+            'ip' => $request->ip(),
         ]);
     }
 

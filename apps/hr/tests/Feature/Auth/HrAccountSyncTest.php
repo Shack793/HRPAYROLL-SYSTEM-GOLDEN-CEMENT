@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use Database\Seeders\PermissionSeeder;
 use Spatie\Permission\Models\Role;
 use Tests\Support\Keycloak;
 
@@ -27,6 +28,19 @@ test('an HR role creates the HR user, linked to the subject and owned by the com
         ->and($user->email_verified_at)->not->toBeNull()
         ->and($user->getRoleNames()->all())->toBe(['hr']);
     $this->assertAuthenticatedAs($user);
+});
+
+test('a receptionist role creates the front-desk user with visitor permissions', function () {
+    app(PermissionSeeder::class)->run();
+
+    signInWith(['receptionist'], ['email' => 'front.desk@example.com']);
+
+    $user = User::where('keycloak_subject', 'kc-subject-1')->firstOrFail();
+
+    expect($user->type)->toBe('receptionist')
+        ->and($user->getRoleNames()->all())->toBe(['receptionist'])
+        ->and($user->can('manage-visitors'))->toBeTrue()
+        ->and($user->can('manage-own-visitors'))->toBeTrue();
 });
 
 test('an existing company user with the same verified email is linked, not duplicated', function () {

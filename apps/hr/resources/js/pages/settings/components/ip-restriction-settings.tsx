@@ -118,8 +118,8 @@ export default function IpRestrictionSettings() {
 
   return (
     <SettingsSection
-      title={t("IP Restriction Settings")}
-      description={t("Manage allowed IP addresses and CIDR networks for company access")}
+      title={t("Work-area networks")}
+      description={t("Add the IP addresses or CIDR networks allowed to use face clock-in and clock-out when the face network is set to work-area only.")}
       action={
         <Button 
           onClick={handleAddNew}
