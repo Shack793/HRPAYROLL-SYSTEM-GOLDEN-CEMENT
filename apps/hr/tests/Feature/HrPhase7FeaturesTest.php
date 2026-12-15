@@ -1,14 +1,18 @@
 <?php
 
 use App\Models\Complaint;
+use App\Models\AttendanceFaceVerification;
+use App\Models\AttendanceRecord;
 use App\Models\EmployeeGoal;
 use App\Models\GoalType;
 use App\Models\HrType;
 use App\Models\PayrollEntry;
 use App\Models\PayrollRun;
 use App\Models\Payslip;
+use App\Models\Setting;
 use App\Models\User;
 use App\Models\VisitorLog;
+use App\Services\WorkAreaNetwork;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
 
@@ -78,6 +82,104 @@ test('the role matrix grants tickets and own visitors while keeping visitor logs
         ->and($employee->can('manage-own-visitors'))->toBeTrue()
         ->and($employee->can('manage-employee-goals'))->toBeFalse()
         ->and($employee->can('edit-employee-goals'))->toBeFalse();
+});
+
+test('an employee can be allowed to clock in from any network', function () {
+    $company = phase7Company();
+    $employee = phase7User($company, 'employee');
+    $employee->forceFill(['face_any_network' => true])->save();
+
+    expect(WorkAreaNetwork::allowedFrom(null, $employee->fresh()))->toBeTrue();
+});
+
+test('an any-network employee can use device biometrics when the allowlist is enabled', function () {
+    $company = phase7Company();
+    $employee = phase7User($company, 'employee');
+    $employee->forceFill(['face_any_network' => true])->save();
+
+    $installedMarker = storage_path('installed');
+    $createdInstalledMarker = ! file_exists($installedMarker);
+    if ($createdInstalledMarker && file_put_contents($installedMarker, '') === false) {
+        throw new RuntimeException('Unable to enable application settings for the network test.');
+    }
+
+    try {
+        Setting::updateOrCreate(
+            ['user_id' => $company->id, 'key' => 'ipRestrictionEnabled'],
+            ['value' => '1']
+        );
+
+        expect(WorkAreaNetwork::isEnabled())->toBeTrue();
+
+        $this->actingAs($employee)
+            ->withServerVariables(['REMOTE_ADDR' => '203.0.113.42'])
+            ->postJson(route('hr.attendance.webauthn.assertion-options'), ['action' => 'clock-in'])
+            ->assertStatus(409);
+
+        $record = AttendanceRecord::create([
+            'employee_id' => $employee->id,
+            'date' => now()->toDateString(),
+            'clock_in' => '08:00:00',
+            'status' => 'present',
+            'created_by' => $company->id,
+        ]);
+
+        $this->actingAs($employee)
+            ->withServerVariables(['REMOTE_ADDR' => '203.0.113.42'])
+            ->withSession([
+                'attendance_webauthn_verified' => [
+                    'user_id' => $employee->id,
+                    'action' => 'clock-out',
+                    'expires_at' => now()->addMinute()->timestamp,
+                ],
+            ])
+            ->post(route('hr.attendance.clock-out'), ['employee_id' => $employee->id])
+            ->assertSessionHas('success');
+
+        expect($record->fresh()->clock_out)->not->toBeNull();
+    } finally {
+        if ($createdInstalledMarker && file_exists($installedMarker)) {
+            unlink($installedMarker);
+        }
+    }
+});
+
+test('clock-out face verification is attached to the attendance record', function () {
+    $company = phase7Company();
+    $employee = phase7User($company, 'employee');
+
+    $record = AttendanceRecord::create([
+        'employee_id' => $employee->id,
+        'date' => now()->toDateString(),
+        'clock_in' => '08:00:00',
+        'status' => 'present',
+        'created_by' => $company->id,
+    ]);
+
+    $verification = AttendanceFaceVerification::create([
+        'user_id' => $employee->id,
+        'action' => 'clock-out',
+        'image_path' => 'face/verifications/test.jpg',
+        'distance' => 0.1,
+        'matched' => true,
+        'ip_address' => '203.0.113.42',
+        'created_by' => $company->id,
+    ]);
+
+    $this->actingAs($employee)
+        ->withSession([
+            'attendance_face_verified' => [
+                'user_id' => $employee->id,
+                'action' => 'clock-out',
+                'verification_id' => $verification->id,
+                'expires_at' => now()->addMinute()->timestamp,
+            ],
+        ])
+        ->post(route('hr.attendance.clock-out'), ['employee_id' => $employee->id])
+        ->assertSessionHas('success');
+
+    expect($record->fresh()->clock_out)->not->toBeNull()
+        ->and($verification->fresh()->attendance_record_id)->toBe($record->id);
 });
 
 test('only HR officers and administrators can update employee goal progress', function () {

@@ -1,7 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
 import { Plus } from 'lucide-react';
 import { CrudDeleteModal } from '@/components/CrudDeleteModal';
 import { CrudFormModal } from '@/components/CrudFormModal';
@@ -16,7 +18,7 @@ interface IpRestriction {
   created_at: string;
 }
 
-export default function IpRestrictionSettings() {
+export default function IpRestrictionSettings({ enabled = false }: { enabled?: boolean }) {
   const { t } = useTranslation();
   const { ipRestrictions = [], auth = {} } = usePage().props as any;
   const permissions = (auth?.permissions || []) as string[];
@@ -26,6 +28,28 @@ export default function IpRestrictionSettings() {
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [currentItem, setCurrentItem] = useState<IpRestriction | null>(null);
   const [formMode, setFormMode] = useState<'create' | 'edit'>('create');
+  const [restricted, setRestricted] = useState(enabled);
+
+  useEffect(() => {
+    setRestricted(enabled);
+  }, [enabled]);
+
+  const handleNetworkModeChange = (checked: boolean) => {
+    setRestricted(checked);
+
+    router.post(route('ip-restrictions.mode'), { ipRestrictionEnabled: checked ? 1 : 0 }, {
+      preserveScroll: true,
+      onSuccess: (page) => {
+        const flash = page.props.flash as { success?: string; error?: string } | undefined;
+        if (flash?.success) toast.success(t(flash.success));
+        if (flash?.error) toast.error(t(flash.error));
+      },
+      onError: () => {
+        setRestricted(!checked);
+        toast.error(t('Failed to update the face clock-in network.'));
+      }
+    });
+  };
 
 
 
@@ -119,7 +143,7 @@ export default function IpRestrictionSettings() {
   return (
     <SettingsSection
       title={t("Work-area networks")}
-      description={t("Add the IP addresses or CIDR networks allowed to use face clock-in and clock-out when the face network is set to work-area only.")}
+      description={t("Choose whether face or device-biometric attendance verification is limited to saved work-area networks. Individual employees can be exempted from the Employee form.")}
       action={
         <Button 
           onClick={handleAddNew}
@@ -127,10 +151,28 @@ export default function IpRestrictionSettings() {
           size="sm"
         >
           <Plus className="h-4 w-4 mr-2" />
-          {t('Add IP Address')}
+          {t('Add network')}
         </Button>
       }
     >
+      <Card className="mb-4">
+        <CardContent className="flex items-center justify-between gap-4 p-4">
+          <div className="space-y-1">
+            <Label htmlFor="face-network-restricted">{t('Attendance verification network')}</Label>
+            <p className="text-sm text-muted-foreground">
+              {restricted
+                ? t('Work-area only: face and device-biometric attendance must come from a saved network, unless the employee is individually allowed from any network.')
+                : t('Any network: employees can use face or device-biometric attendance from anywhere. Add networks below in case you switch to work-area only.')}
+            </p>
+          </div>
+          <Switch
+            id="face-network-restricted"
+            checked={restricted}
+            disabled={!permissions.includes('manage-ip-restriction-settings')}
+            onCheckedChange={handleNetworkModeChange}
+          />
+        </CardContent>
+      </Card>
       <Card>
         <CardContent className="p-0">
           <div className="max-h-96 overflow-y-auto">

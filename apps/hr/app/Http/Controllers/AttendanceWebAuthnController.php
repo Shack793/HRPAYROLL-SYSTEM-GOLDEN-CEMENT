@@ -221,7 +221,7 @@ class AttendanceWebAuthnController extends Controller
             return null;
         }
 
-        if (! WorkAreaNetwork::allows($request->ip())) {
+        if (! WorkAreaNetwork::allowedFrom($request->ip(), Auth::user())) {
             return response()->json(['message' => __('Connect to an allowed work-area network to use device biometrics.')], 403);
         }
 

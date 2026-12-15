@@ -27,6 +27,7 @@ class User extends BaseAuthenticatable implements MustVerifyEmail
         'lang',
         'delete_status',
         'is_enable_login',
+        'face_any_network',
         'mode',
         'created_by',
         'google2fa_enable',
@@ -75,6 +76,7 @@ class User extends BaseAuthenticatable implements MustVerifyEmail
             'plan_is_active' => 'integer',
             'is_active' => 'integer',
             'is_enable_login' => 'integer',
+            'face_any_network' => 'boolean',
             'google2fa_enable' => 'integer',
             'storage_limit' => 'float',
         ];
@@ -1521,8 +1523,8 @@ class User extends BaseAuthenticatable implements MustVerifyEmail
     private function getHRPermissions(): array
     {
         // HR officers run day-to-day HR and own payroll end-to-end. Company
-        // administration (users, roles, settings, branding, plans) stays with
-        // the "company" role, so it is deliberately absent here.
+        // administration (users, roles, branding, plans) stays with the
+        // "company" role; only the face clock-in network is granted here.
         $payroll = [
             'manage-salary-components', 'manage-any-salary-components', 'manage-own-salary-components',
             'view-salary-components', 'create-salary-components', 'edit-salary-components', 'delete-salary-components',
@@ -1541,7 +1543,13 @@ class User extends BaseAuthenticatable implements MustVerifyEmail
             'create-visitors', 'edit-visitors', 'delete-visitors', 'checkout-visitors',
         ];
 
-        return array_values(array_unique(array_merge($this->getManagerPermissions(), $payroll, $visitor)));
+        // HR admins decide who may clock in from outside the work-area network.
+        $faceNetwork = [
+            'manage-ip-restriction-settings', 'create-ip-restriction',
+            'edit-ip-restriction', 'delete-ip-restriction',
+        ];
+
+        return array_values(array_unique(array_merge($this->getManagerPermissions(), $payroll, $visitor, $faceNetwork)));
     }
 
     private function getReceptionistPermissions(): array

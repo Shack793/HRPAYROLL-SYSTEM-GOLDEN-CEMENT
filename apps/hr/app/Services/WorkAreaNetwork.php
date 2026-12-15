@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\IpRestriction;
+use App\Models\User;
 
 class WorkAreaNetwork
 {
@@ -28,9 +29,15 @@ class WorkAreaNetwork
             ->contains(fn ($network) => IpNetworkMatcher::contains($network, $address));
     }
 
-    /** Whether face attendance may be used from this address, including the "any network" mode. */
-    public static function allowedFrom(?string $address): bool
+    /** Whether the employee has been allowed to clock in from any network. */
+    public static function isExempt(?User $user): bool
     {
-        return ! self::isEnabled() || self::allows($address);
+        return (bool) $user?->face_any_network;
+    }
+
+    /** Whether face attendance may be used from this address, including any-network employees. */
+    public static function allowedFrom(?string $address, ?User $user = null): bool
+    {
+        return self::isExempt($user) || ! self::isEnabled() || self::allows($address);
     }
 }

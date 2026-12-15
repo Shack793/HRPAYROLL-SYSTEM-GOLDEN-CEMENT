@@ -10,6 +10,21 @@ use Illuminate\Validation\Rule;
 
 class IpRestrictionController extends Controller
 {
+    public function updateMode(Request $request)
+    {
+        if (! Auth::user()->can('manage-ip-restriction-settings')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $validated = $request->validate([
+            'ipRestrictionEnabled' => ['required', 'boolean'],
+        ]);
+
+        updateSetting('ipRestrictionEnabled', $validated['ipRestrictionEnabled'] ? 1 : 0);
+
+        return redirect()->back()->with('success', __('Face clock-in network updated successfully.'));
+    }
+
     public function store(Request $request)
     {
         if (Auth::user()->can('create-ip-restriction')) {

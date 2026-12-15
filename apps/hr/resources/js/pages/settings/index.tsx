@@ -39,6 +39,7 @@ export default function Settings() {
 
   const { systemSettings = {}, cacheSize = '0.00', timezones = {}, dateFormats = {}, timeFormats = {}, paymentSettings = {}, webhooks = [], auth = {}, globalSettings = {}, zektoSettings = {}, nocTemplates = [], joiningLetterTemplates = [], experienceCertificateTemplates = [], languages = [] } = usePage().props as any;
   const isSaas = globalSettings?.is_saas;
+  const faceNetworkRestricted = ['1', 'true', 1, true].includes(systemSettings?.ipRestrictionEnabled);
   const [activeSection, setActiveSection] = useState('system-settings');
 
   // Define all possible sidebar navigation items
@@ -416,9 +417,9 @@ export default function Settings() {
           )}
 
           {/* IP Restriction Settings Section */}
-          {auth.user?.type === 'company' && (auth.permissions?.includes('manage-ip-restriction-settings')) && (
+          {auth.user?.type !== 'superadmin' && auth.permissions?.includes('manage-ip-restriction-settings') && (
             <section id="ip-restriction-settings" ref={ipRestrictionSettingsRef} className="mb-8">
-              <IpRestrictionSettings />
+              <IpRestrictionSettings enabled={faceNetworkRestricted} />
             </section>
           )}
 
