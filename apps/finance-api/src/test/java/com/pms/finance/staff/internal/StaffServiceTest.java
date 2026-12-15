@@ -79,8 +79,8 @@ class StaffServiceTest {
         StaffService.Created created = asAdmin(() -> staff.create(
                 input("efua.mensah", List.of(Roles.FINANCE_MANAGER, Roles.SYSTEM_ADMIN, Roles.AUDITOR), null, false)));
         assertThat(directory.byUsername("efua.mensah").roles)
-                .containsExactlyInAnyOrder(Roles.FINANCE_MANAGER, Roles.SYSTEM_ADMIN, Roles.AUDITOR);
-        assertThat(created.member().roles()).containsExactlyInAnyOrder(Roles.FINANCE_MANAGER, Roles.SYSTEM_ADMIN, Roles.AUDITOR);
+                .containsExactlyInAnyOrder(Roles.FINANCE_MANAGER, Roles.SYSTEM_ADMIN, Roles.AUDITOR, Roles.EMPLOYEE);
+        assertThat(created.member().roles()).containsExactlyInAnyOrder(Roles.FINANCE_MANAGER, Roles.SYSTEM_ADMIN, Roles.AUDITOR, Roles.EMPLOYEE);
         assertThat(created.member().pendingRoles()).isEmpty();
         verify(approvals, never()).submit(any());
         verify(audit).record(eq("staff.privileged_granted"), eq("user"), any(), any(), any());
@@ -92,7 +92,7 @@ class StaffServiceTest {
         String id = directory.add("kojo", Set.of(Roles.CASHIER), true);
         StaffService.StaffMember member = asAdmin(() -> staff.update(id,
                 new StaffService.UpdateInput("Kojo", "Antwi", "kojo@pms.local", List.of(Roles.CASHIER, Roles.FINANCE_MANAGER, Roles.SYSTEM_ADMIN), null)));
-        assertThat(directory.entries.get(id).roles).containsExactlyInAnyOrder(Roles.CASHIER, Roles.FINANCE_MANAGER, Roles.SYSTEM_ADMIN);
+        assertThat(directory.entries.get(id).roles).containsExactlyInAnyOrder(Roles.CASHIER, Roles.FINANCE_MANAGER, Roles.SYSTEM_ADMIN, Roles.EMPLOYEE);
         assertThat(member.pendingRoles()).isEmpty();
         verify(approvals, never()).submit(any());
         verify(audit).record(eq("staff.privileged_granted"), eq("user"), eq(id), any(), any());
@@ -169,7 +169,7 @@ class StaffServiceTest {
     @Test
     void createsStaffWithATemporaryPasswordThatMustBeChanged() {
         StaffService.Created created = asAdmin(() -> staff.create(input("ama.owusu", List.of(Roles.CASHIER), null, true)));
-        assertThat(created.member().roles()).containsExactly(Roles.CASHIER);
+        assertThat(created.member().roles()).containsExactlyInAnyOrder(Roles.CASHIER, Roles.EMPLOYEE);
         assertThat(created.member().type()).isEqualTo("STAFF");
         assertThat(created.member().status()).isEqualTo("SETUP_PENDING");
         assertThat(created.temporaryPassword()).hasSize(16);
@@ -188,6 +188,29 @@ class StaffServiceTest {
         assertRule(() -> staff.create(new StaffService.CreateInput("kofi", "Kofi", "Mensah", "not-an-email", List.of(Roles.CASHIER), null, null, false)), "EMAIL_INVALID");
         assertRule(() -> staff.create(input("kofi", List.of(), null, false)), "ROLE_REQUIRED");
         assertRule(() -> staff.create(input("kofi", List.of("root"), null, false)), "UNKNOWN_ROLE");
+    }
+
+    @Test
+    void everyMemberOfStaffIsAnEmployeeButNoDistributorOrRetailerIs() {
+        StaffService.Created clerk = asAdmin(() -> staff.create(input("kweku", List.of(Roles.WAREHOUSE_OFFICER), null, false)));
+        assertThat(clerk.member().roles()).containsExactlyInAnyOrder(Roles.WAREHOUSE_OFFICER, Roles.EMPLOYEE);
+        StaffService.Created dealer = asAdmin(() -> staff.create(input("dede", List.of(Roles.DISTRIBUTOR), customerId, false)));
+        assertThat(dealer.member().roles()).containsExactly(Roles.DISTRIBUTOR);
+
+        // Unticking it changes nothing for staff; an administrator who isn't an employee yet still edits their own name.
+        String id = directory.byUsername("kweku").person.id();
+        asAdmin(() -> staff.update(id, new StaffService.UpdateInput("Ama", "Owusu", "kweku@pms.local", List.of(Roles.WAREHOUSE_OFFICER), null)));
+        assertThat(directory.entries.get(id).roles).containsExactlyInAnyOrder(Roles.WAREHOUSE_OFFICER, Roles.EMPLOYEE);
+        StaffService.StaffMember me = asAdmin(() -> staff.update(adminId,
+                new StaffService.UpdateInput("Ama", "Badu", "sysadmin@pms.local", List.of(Roles.SYSTEM_ADMIN), null)));
+        assertThat(me.roles()).containsExactlyInAnyOrder(Roles.SYSTEM_ADMIN, Roles.EMPLOYEE);
+    }
+
+    @Test
+    void editingOwnProfileWithoutRolesAlsoMakesLegacyStaffAnEmployee() {
+        StaffService.StaffMember me = asAdmin(() -> staff.update(adminId,
+                new StaffService.UpdateInput("Ama", "Badu", "sysadmin@pms.local", null, null)));
+        assertThat(me.roles()).containsExactlyInAnyOrder(Roles.SYSTEM_ADMIN, Roles.EMPLOYEE);
     }
 
     @Test

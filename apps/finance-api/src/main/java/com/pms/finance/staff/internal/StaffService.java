@@ -36,6 +36,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -200,8 +201,12 @@ public class StaffService {
         // Roles left out means "keep them as they are", including the distributor link.
         UUID customerId = in.roles() == null ? customerOf(p) : in.customerId();
         List<String> roles = in.roles() == null ? Roles.ALL.stream().filter(pmsCurrent::contains).toList() : validRoles(in.roles(), customerId);
+        if (in.roles() == null && roles.stream().noneMatch(Roles::isPortal) && !roles.contains(Roles.EMPLOYEE)) {
+            roles = Stream.concat(roles.stream(), Stream.of(Roles.EMPLOYEE)).toList();
+        }
         Set<String> wanted = new HashSet<>(roles);
-        if (!wanted.equals(pmsCurrent)) {
+        // Being made an employee is no change of access worth guarding: an administrator who isn't one yet still edits their own name.
+        if (!beyondEmployee(wanted).equals(beyondEmployee(pmsCurrent))) {
             if (isMe(id)) {
                 throw new BusinessRuleException("OWN_ROLES", "You can't change your own roles. Ask another administrator.");
             }
@@ -537,8 +542,18 @@ public class StaffService {
             }
         } else if (customerId != null) {
             throw new BusinessRuleException("STAFF_NOT_CUSTOMER", "Staff accounts are not linked to a distributor.");
+        } else if (!clean.contains(Roles.EMPLOYEE)) {
+            // Every member of staff is also an employee in HR & Payroll; distributor and retailer logins never are.
+            clean = Stream.concat(clean.stream(), Stream.of(Roles.EMPLOYEE)).toList();
         }
         return clean;
+    }
+
+    /** A person's roles apart from the employee role every member of staff holds. */
+    private static Set<String> beyondEmployee(Set<String> roles) {
+        Set<String> out = new HashSet<>(roles);
+        out.remove(Roles.EMPLOYEE);
+        return out;
     }
 
     private static Names names(String first, String last, String email) {

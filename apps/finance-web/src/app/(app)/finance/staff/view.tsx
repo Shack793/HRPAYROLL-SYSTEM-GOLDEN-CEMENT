@@ -279,7 +279,7 @@ function MemberForm({ state, onClose, roles, onCreated }: {
   React.useEffect(() => {
     if (!state) return;
     const m = state.member;
-    setF({ firstName: m?.firstName ?? "", lastName: m?.lastName ?? "", email: m?.email ?? "", username: m?.username ?? "", roles: m?.roles ?? (customer ? ["distributor"] : []), twoFactor: !customer });
+    setF({ firstName: m?.firstName ?? "", lastName: m?.lastName ?? "", email: m?.email ?? "", username: m?.username ?? "", roles: customer ? (m?.roles ?? ["distributor"]) : [...new Set([...(m?.roles ?? []), "employee"])], twoFactor: !customer });
     setLinked(m?.customerId ? { id: m.customerId, name: m.customerName ?? "", code: m.customerCode ?? "" } : null);
     setUserTouched(false);
     setCreated(null);
@@ -294,7 +294,9 @@ function MemberForm({ state, onClose, roles, onCreated }: {
     });
     if (k === "username") setUserTouched(true);
   };
-  const toggleRole = (r: string) => setF((s) => ({ ...s, roles: s.roles.includes(r) ? s.roles.filter((x) => x !== r) : [...s.roles, r] }));
+  // Every member of staff is an employee in HR & Payroll: that role stays ticked.
+  const toggleRole = (r: string) => r === "employee" ? undefined
+    : setF((s) => ({ ...s, roles: s.roles.includes(r) ? s.roles.filter((x) => x !== r) : [...s.roles, r] }));
 
   const save = useAction<undefined, unknown>(() => editing
     ? api<Member>(`/api/v1/staff/${editing.id}`, { method: "PATCH", body: { firstName: f.firstName, lastName: f.lastName, email: f.email, roles: editing.you ? null : f.roles, customerId: customer ? linked?.id : null } })
@@ -350,9 +352,10 @@ function MemberForm({ state, onClose, roles, onCreated }: {
             <legend className="mb-1 text-[13px] font-medium text-fg">Roles {editing?.you ? <span className="font-normal text-faint">(you can't change your own)</span> : null}</legend>
             <div className="grid gap-2 sm:grid-cols-2">
               {staffRoles.map((r) => (
-                <label key={r.name} className={cn("flex cursor-pointer items-start gap-3 rounded-xl border px-3.5 py-3 transition-colors",
+                <label key={r.name} title={r.name === "employee" ? "Every member of staff is an employee" : undefined}
+                  className={cn("flex items-start gap-3 rounded-xl border px-3.5 py-3 transition-colors", r.name === "employee" ? "cursor-default" : "cursor-pointer",
                   f.roles.includes(r.name) ? "border-accent bg-accent-soft/50" : "border-border bg-surface hover:border-border-strong")}>
-                  <input type="checkbox" checked={f.roles.includes(r.name)} onChange={() => toggleRole(r.name)} className="mt-0.5 size-4 accent-[var(--accent)]" />
+                  <input type="checkbox" checked={f.roles.includes(r.name)} disabled={r.name === "employee"} onChange={() => toggleRole(r.name)} className="mt-0.5 size-4 accent-[var(--accent)]" />
                   <span className="min-w-0"><span className="block text-[13.5px] font-medium text-fg">{r.label}</span><span className="block text-[12px] text-muted">{r.description}</span></span>
                 </label>
               ))}

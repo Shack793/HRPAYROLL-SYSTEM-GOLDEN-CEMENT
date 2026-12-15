@@ -886,6 +886,7 @@
       ],
       "realmRoles": [
         "finance_officer",
+        "employee",
         "default-roles-pms"
       ]
     },
@@ -906,6 +907,7 @@
       ],
       "realmRoles": [
         "cashier",
+        "employee",
         "default-roles-pms"
       ]
     },
@@ -926,6 +928,7 @@
       ],
       "realmRoles": [
         "credit_controller",
+        "employee",
         "default-roles-pms"
       ]
     },
@@ -946,6 +949,7 @@
       ],
       "realmRoles": [
         "finance_supervisor",
+        "employee",
         "default-roles-pms"
       ]
     },
@@ -972,6 +976,7 @@
       ],
       "realmRoles": [
         "finance_manager",
+        "employee",
         "default-roles-pms"
       ]
     },
@@ -992,6 +997,7 @@
       ],
       "realmRoles": [
         "auditor",
+        "employee",
         "default-roles-pms"
       ]
     },
@@ -1012,6 +1018,7 @@
       ],
       "realmRoles": [
         "executive",
+        "employee",
         "default-roles-pms"
       ]
     },
@@ -1038,6 +1045,7 @@
       ],
       "realmRoles": [
         "system_admin",
+        "employee",
         "default-roles-pms"
       ]
     },
@@ -1083,6 +1091,7 @@
       ],
       "realmRoles": [
         "sales_manager",
+        "employee",
         "default-roles-pms"
       ]
     },
@@ -1103,6 +1112,7 @@
       ],
       "realmRoles": [
         "sales_officer",
+        "employee",
         "default-roles-pms"
       ]
     },
@@ -1123,6 +1133,7 @@
       ],
       "realmRoles": [
         "sales_officer",
+        "employee",
         "default-roles-pms"
       ]
     },
@@ -1143,6 +1154,7 @@
       ],
       "realmRoles": [
         "appointment_officer",
+        "employee",
         "default-roles-pms"
       ]
     },
@@ -1163,6 +1175,7 @@
       ],
       "realmRoles": [
         "weighbridge_operator",
+        "employee",
         "default-roles-pms"
       ]
     },
@@ -1183,6 +1196,7 @@
       ],
       "realmRoles": [
         "raw_material_officer",
+        "employee",
         "default-roles-pms"
       ]
     },
@@ -1203,6 +1217,7 @@
       ],
       "realmRoles": [
         "finished_goods_officer",
+        "employee",
         "default-roles-pms"
       ]
     },
@@ -1223,6 +1238,7 @@
       ],
       "realmRoles": [
         "operations_supervisor",
+        "employee",
         "default-roles-pms"
       ]
     },
@@ -1243,6 +1259,7 @@
       ],
       "realmRoles": [
         "operations_viewer",
+        "employee",
         "default-roles-pms"
       ]
     },
@@ -1502,6 +1519,7 @@
       ],
       "realmRoles": [
         "gate_officer",
+        "employee",
         "default-roles-pms"
       ]
     },
@@ -1522,6 +1540,7 @@
       ],
       "realmRoles": [
         "driver",
+        "employee",
         "default-roles-pms"
       ]
     }
