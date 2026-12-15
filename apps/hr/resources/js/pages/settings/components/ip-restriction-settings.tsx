@@ -143,7 +143,7 @@ export default function IpRestrictionSettings({ enabled = false }: { enabled?: b
   return (
     <SettingsSection
       title={t("Work-area networks")}
-      description={t("Choose whether employees can clock in with their face from any network or only from the saved work-area networks. Individual employees can be exempted from the Employee form.")}
+      description={t("Choose whether face or device-biometric attendance verification is limited to saved work-area networks. Individual employees can be exempted from the Employee form.")}
       action={
         <Button 
           onClick={handleAddNew}
@@ -158,11 +158,11 @@ export default function IpRestrictionSettings({ enabled = false }: { enabled?: b
       <Card className="mb-4">
         <CardContent className="flex items-center justify-between gap-4 p-4">
           <div className="space-y-1">
-            <Label htmlFor="face-network-restricted">{t('Face clock-in network')}</Label>
+            <Label htmlFor="face-network-restricted">{t('Attendance verification network')}</Label>
             <p className="text-sm text-muted-foreground">
               {restricted
-                ? t('Work-area only: employees must be on one of the saved networks, unless they are individually allowed from any network.')
-                : t('Any network: all employees can clock in with their face from anywhere. Add networks below ready for when you switch to work-area only.')}
+                ? t('Work-area only: face and device-biometric attendance must come from a saved network, unless the employee is individually allowed from any network.')
+                : t('Any network: employees can use face or device-biometric attendance from anywhere. Add networks below in case you switch to work-area only.')}
             </p>
           </div>
           <Switch

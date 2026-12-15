@@ -416,9 +416,9 @@ export default function EmployeeCreate() {
                   onChange={(e) => handleChange('face_any_network', e.target.checked)}
                 />
                 <div className="space-y-1">
-                  <Label htmlFor="face_any_network">{t('Allow face clock-in from any network')}</Label>
+                  <Label htmlFor="face_any_network">{t('Allow face or device-biometric attendance from any network')}</Label>
                   <p className="text-sm text-muted-foreground">
-                    {t('Use this only for employees who must clock in outside the work-area network, such as field or remote staff.')}
+                    {t('Exempts this employee from the work-area network requirement for face and device-biometric clock-in and clock-out.')}
                   </p>
                 </div>
               </div>
