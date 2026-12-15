@@ -1465,6 +1465,27 @@
       ]
     },
     {
+      "id": "d1954e93-057b-47dd-a6c9-498c7ea23be4",
+      "username": "receptionist",
+      "email": "receptionist@pms.local",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Afua",
+      "lastName": "Sarpong",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Cement@2026!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "receptionist",
+        "employee",
+        "default-roles-pms"
+      ]
+    },
+    {
       "id": "5b8e2f40-9c1d-4a7e-b3f6-2d9a7c4e8f15",
       "username": "gate",
       "email": "gate@pms.local",
@@ -1544,6 +1565,7 @@
         "hr_admin",
         "hr_officer",
         "hr_manager",
+        "receptionist",
         "employee",
         "gate_officer",
         "warehouse_officer",
@@ -1579,6 +1601,7 @@
         "hr_admin",
         "hr_officer",
         "hr_manager",
+        "receptionist",
         "employee",
         "driver"
       ]
@@ -1611,6 +1634,7 @@
         "hr_admin",
         "hr_officer",
         "hr_manager",
+        "receptionist",
         "employee",
         "driver"
       ]
