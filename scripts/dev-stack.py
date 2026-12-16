@@ -58,12 +58,13 @@ def services(public):
             ("redis-tunnel", 6390, "tcp://127.0.0.1:6390",
              ["redis-server", "--port", "6390", "--bind", "127.0.0.1", "--save", "", "--appendonly", "no"], ROOT, {}, 30),
             # Finance for the tunnel: a production build (fast, and the dev server refuses other origins), started
-            # beside the dev server. Copies of generated files that iCloud makes ("x 2.ts") would fail its type check.
+            # beside the dev server. It builds into its own folder, so the dev server's open pages never reload.
+            # Copies of generated files that iCloud makes ("x 2.ts") would fail its type check.
             ("web-tunnel", 3001, "http://localhost:3001/",
-             ["bash", "-c", "find apps/finance-web/.next \\( -name '* [0-9]' -o -name '* [0-9].*' \\) -prune -exec rm -rf {} + 2>/dev/null;"
+             ["bash", "-c", "find apps/finance-web/.next-tunnel \\( -name '* [0-9]' -o -name '* [0-9].*' \\) -prune -exec rm -rf {} + 2>/dev/null;"
                             " npm run build -w @pms/finance-web && cd apps/finance-web && exec npx next start --port 3001"], ROOT,
              {"APP_URL": public, "MODULE_CHOOSER_URL": f"{public}/", "OIDC_ISSUER": f"{public}/realms/pms",
-              "OIDC_INTERNAL_URL": KEYCLOAK, "REDIS_URL": "redis://127.0.0.1:6390"}, 900),
+              "OIDC_INTERNAL_URL": KEYCLOAK, "REDIS_URL": "redis://127.0.0.1:6390", "NEXT_DIST_DIR": ".next-tunnel"}, 900),
             # HR for the tunnel: same code, data and sessions; browsers are sent to the public address, while its
             # own calls to Keycloak go to localhost on behalf of that address.
             ("hr-tunnel", 8001, "http://localhost:8001/up", ["bash", "scripts/dev-hr.sh"], ROOT, {
@@ -214,15 +215,8 @@ def main():
                 stop(name, port)
         MODE_FILE.write_text(public)
     subprocess.run(["bash", "scripts/dev-postgres.sh"], cwd=ROOT, check=True)
-    by_name = {s[0]: s for s in services(public)}
     for service in services(public):
-        started = ensure(*service)
-        if service[0] == "web-tunnel" and started and listening(by_name["web"][1]):
-            # The tunnel copy's production build rewrites the web app's build folder under the running dev server,
-            # which then reloads every open page in a loop. A fresh start of the dev server clears it.
-            print("web: restarting after the tunnel copy's build", flush=True)
-            stop("web", by_name["web"][1])
-            ensure(*by_name["web"])
+        ensure(*service)
         if service[0] == "keycloak" and public:
             allow_public_address(public)
     if public:

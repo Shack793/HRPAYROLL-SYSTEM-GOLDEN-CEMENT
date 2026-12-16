@@ -12,6 +12,7 @@ hs_err_pid*
 # Node
 node_modules/
 .next/
+.next-tunnel/
 out/
 coverage/
 playwright-report/
