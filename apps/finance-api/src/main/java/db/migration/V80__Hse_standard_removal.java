@@ -5,7 +5,7 @@ import java.sql.Statement;
 import org.flywaydb.core.api.migration.BaseJavaMigration;
 import org.flywaydb.core.api.migration.Context;
 
-public class V79__Hse_standard_removal extends BaseJavaMigration {
+public class V80__Hse_standard_removal extends BaseJavaMigration {
 
     private static final String[] SQL = {
             """

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Employee;
+use App\Models\HrType;
 use App\Models\User;
 use App\Models\Termination;
 use Illuminate\Http\Request;
@@ -118,10 +119,17 @@ class TerminationController extends Controller
                 ->pluck('termination_type')
                 ->toArray();
 
+            $terminationTypeConfigs = HrType::active()
+                ->category('termination')
+                ->whereIn('created_by', getCompanyAndUsersId())
+                ->orderBy('name')
+                ->get(['id', 'name']);
+
             return Inertia::render('hr/terminations/index', [
                 'terminations' => $terminations,
                 'employees' => $this->getFilteredEmployees(),
                 'terminationTypes' => $terminationTypes,
+                'terminationTypeConfigs' => $terminationTypeConfigs,
                 'filters' => $request->all(['search', 'employee_id', 'termination_type', 'status', 'date_from', 'date_to', 'sort_field', 'sort_direction', 'per_page']),
                 'statusCounts' => $statusCounts,
             ]);
@@ -165,7 +173,8 @@ class TerminationController extends Controller
         if (Auth::user()->can('create-terminations')) {
             $validator = Validator::make($request->all(), [
                 'employee_id' => 'required|exists:users,id',
-                'termination_type' => 'required|string|max:255',
+                'termination_type_id' => 'nullable|exists:hr_types,id',
+                'termination_type' => 'nullable|string|max:255',
                 'termination_date' => 'required|date',
                 'notice_date' => 'required|date|before_or_equal:termination_date',
                 'notice_period' => 'nullable|string|max:255',
@@ -184,9 +193,26 @@ class TerminationController extends Controller
                 return redirect()->back()->with('error', __('Invalid employee selected'));
             }
 
+            $terminationType = null;
+            if ($request->termination_type_id) {
+                $terminationType = HrType::where('id', $request->termination_type_id)
+                    ->category('termination')
+                    ->whereIn('created_by', getCompanyAndUsersId())
+                    ->first();
+                if (!$terminationType) {
+                    return redirect()->back()->withErrors(['termination_type_id' => __('Invalid termination type selected')])->withInput();
+                }
+            }
+
+            $terminationTypeName = $terminationType?->name ?? $request->termination_type;
+            if (!$terminationTypeName) {
+                return redirect()->back()->withErrors(['termination_type_id' => __('Termination type is required')])->withInput();
+            }
+
             $terminationData = [
                 'employee_id' => $request->employee_id,
-                'termination_type' => $request->termination_type,
+                'termination_type_id' => $terminationType?->id,
+                'termination_type' => $terminationTypeName,
                 'termination_date' => $request->termination_date,
                 'notice_date' => $request->notice_date,
                 'notice_period' => $request->notice_period,
@@ -232,7 +258,8 @@ class TerminationController extends Controller
 
             $validator = Validator::make($request->all(), [
                 'employee_id' => 'required|exists:users,id',
-                'termination_type' => 'required|string|max:255',
+                'termination_type_id' => 'nullable|exists:hr_types,id',
+                'termination_type' => 'nullable|string|max:255',
                 'termination_date' => 'required|date',
                 'notice_date' => 'required|date|before_or_equal:termination_date',
                 'notice_period' => 'nullable|string|max:255',
@@ -255,9 +282,26 @@ class TerminationController extends Controller
                 return redirect()->back()->with('error', 'Invalid employee selected');
             }
 
+            $terminationType = null;
+            if ($request->termination_type_id) {
+                $terminationType = HrType::where('id', $request->termination_type_id)
+                    ->category('termination')
+                    ->whereIn('created_by', getCompanyAndUsersId())
+                    ->first();
+                if (!$terminationType) {
+                    return redirect()->back()->withErrors(['termination_type_id' => __('Invalid termination type selected')])->withInput();
+                }
+            }
+
+            $terminationTypeName = $terminationType?->name ?? $request->termination_type ?? $termination->termination_type;
+            if (!$terminationTypeName) {
+                return redirect()->back()->withErrors(['termination_type_id' => __('Termination type is required')])->withInput();
+            }
+
             $terminationData = [
                 'employee_id' => $request->employee_id,
-                'termination_type' => $request->termination_type,
+                'termination_type_id' => $terminationType?->id ?? $termination->termination_type_id,
+                'termination_type' => $terminationTypeName,
                 'termination_date' => $request->termination_date,
                 'notice_date' => $request->notice_date,
                 'notice_period' => $request->notice_period,

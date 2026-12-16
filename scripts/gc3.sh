@@ -7,7 +7,7 @@
 #   scripts/gc3.sh rollback <release-id>                   undo that release (it must be the live one)
 #   scripts/gc3.sh reset-finance --yes                     fresh Finance & Plant demo data; HR is kept
 #
-# Services: finance-web, finance-api, hr. A release builds while the old one keeps serving, keeps gc3's own
+# Services: finance-web, finance-api, hr, keycloak. A release builds while the old one keeps serving, keeps gc3's own
 # settings (infra/3in1 on the server: .env, Keycloak realm, compose), tags the images it replaces as
 # before-<release-id>, then switches /opt/golden-cement-3in1/current and starts only the services named.
 # sudo (needed only to switch releases) reads its password from GC3_SUDO_PASSWORD or asks; it is never printed.
@@ -64,7 +64,7 @@ release() {
   local commit="$1" label="$2"; shift 2
   local svc sha id rel prev
   for svc in "$@"; do
-    case "$svc" in finance-web|finance-api|hr) ;; *) die "unknown service $svc (finance-web, finance-api, hr)";; esac
+    case "$svc" in finance-web|finance-api|hr|keycloak) ;; *) die "unknown service $svc (finance-web, finance-api, hr, keycloak)";; esac
   done
   sha=$(git -C "$REPO" rev-parse --short "$commit^{commit}") || die "unknown commit $commit"
   id="gc3-$sha-$label-$(date -u +%Y%m%d)"

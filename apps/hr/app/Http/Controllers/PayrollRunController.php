@@ -7,6 +7,8 @@ use App\Models\PayrollRun;
 use App\Models\Payslip;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Inertia\Inertia;
 use Carbon\Carbon;
@@ -267,6 +269,68 @@ class PayrollRunController extends Controller
         } else {
             return redirect()->back()->with('error', __('Permission Denied.'));
         }
+    }
+
+    public function reverse(Request $request, $payrollRunId)
+    {
+        if (!Auth::user()->can('reverse-payroll-runs')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $validator = Validator::make($request->all(), [
+            'reversal_reason' => 'required|string|max:2000',
+        ]);
+
+        if ($validator->fails()) {
+            return redirect()->back()->withErrors($validator)->withInput();
+        }
+
+        $result = DB::transaction(function () use ($payrollRunId, $request) {
+            $payrollRun = PayrollRun::where('id', $payrollRunId)
+                ->whereIn('created_by', getCompanyAndUsersId())
+                ->lockForUpdate()
+                ->first();
+
+            if (!$payrollRun) {
+                return ['error' => __('Payroll run not found.')];
+            }
+
+            if (!in_array($payrollRun->status, ['completed', 'processing'], true)) {
+                return ['error' => __('Only completed or processing payroll runs can be reversed.')];
+            }
+
+            $payslips = Payslip::whereHas('payrollEntry', function ($query) use ($payrollRun) {
+                $query->where('payroll_run_id', $payrollRun->id);
+            })->get();
+
+            $filePaths = $payslips->pluck('file_path')->filter()->values()->all();
+
+            Payslip::whereIn('id', $payslips->pluck('id'))->delete();
+            PayrollEntry::where('payroll_run_id', $payrollRun->id)->delete();
+
+            $payrollRun->update([
+                'status' => 'draft',
+                'total_gross_pay' => 0,
+                'total_deductions' => 0,
+                'total_net_pay' => 0,
+                'employee_count' => 0,
+                'reversed_at' => now(),
+                'reversed_by' => Auth::id(),
+                'reversal_reason' => $request->reversal_reason,
+            ]);
+
+            return ['file_paths' => $filePaths];
+        });
+
+        if (isset($result['error'])) {
+            return redirect()->back()->with('error', $result['error']);
+        }
+
+        foreach ($result['file_paths'] ?? [] as $filePath) {
+            Storage::disk('public')->delete($filePath);
+        }
+
+        return redirect()->back()->with('success', __('Payroll run reversed successfully. You can now edit and process it again.'));
     }
 
     public function destroyEntry($payrollEntryId)

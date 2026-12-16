@@ -22,6 +22,7 @@ const PROD = join(ROOT, "infra/keycloak/realm-pms.prod.json");
 
 const SECRETS = {
   "hr-web": "HR_WEB_CLIENT_SECRET",
+  "hr-role-admin": "HR_ROLE_ADMIN_CLIENT_SECRET",
   "finance-web": "FINANCE_WEB_CLIENT_SECRET",
   "finance-admin": "FINANCE_ADMIN_CLIENT_SECRET",
   "finance-api": "FINANCE_API_CLIENT_SECRET",

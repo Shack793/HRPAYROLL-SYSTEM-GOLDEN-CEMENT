@@ -189,3 +189,41 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start, { once: true });
   else start();
 })();
+
+// Required enrollment uses Keycloak's own form and validation inside a native accessible modal.
+(() => {
+  const dialog = document.getElementById("pms-enrollment-dialog");
+  if (!dialog) return;
+  dialog.removeAttribute("open");
+  dialog.showModal();
+  dialog.addEventListener("cancel", (event) => event.preventDefault());
+  const connect = dialog.querySelector("[data-pms-connect]");
+  const verify = dialog.querySelector("[data-pms-verify]");
+  const next = dialog.querySelector("[data-pms-next]");
+  const back = dialog.querySelector("[data-pms-back]");
+  const show = (verification) => {
+    connect.hidden = verification;
+    verify.hidden = !verification;
+    dialog.querySelector("[data-pms-connect-label]").classList.toggle("is-active", !verification);
+    dialog.querySelector("[data-pms-verify-label]").classList.toggle("is-active", verification);
+    if (verification) dialog.querySelector("#totp").focus();
+    else next.focus();
+  };
+  next.hidden = false;
+  back.hidden = false;
+  next.addEventListener("click", () => show(true));
+  back.addEventListener("click", () => show(false));
+  dialog.querySelector("[data-pms-copy-key]").addEventListener("click", async (event) => {
+    try {
+      await navigator.clipboard.writeText(dialog.querySelector("#pms-setup-key").textContent.trim());
+      event.target.textContent = "Copied";
+    } catch {
+      const selection = window.getSelection();
+      const range = document.createRange();
+      range.selectNodeContents(dialog.querySelector("#pms-setup-key"));
+      selection.removeAllRanges(); selection.addRange(range);
+    }
+  });
+  dialog.querySelector("#totp").addEventListener("input", (event) => { event.target.value = event.target.value.replace(/\D/g, ""); });
+  show(!!dialog.querySelector('[aria-invalid="true"], [role="alert"]'));
+})();

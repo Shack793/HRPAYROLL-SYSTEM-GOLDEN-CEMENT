@@ -1,0 +1,11 @@
+# Findings in old commits that are not secrets. The nightly scan reads the whole history, so these stay
+# listed even though the files no longer hold them. Add a line only after checking the value is not real.
+#
+# A made-up gate pass token in a browser test.
+6d3f72c4a80adf6de4eeb4a58ebf176241b2a1d7:apps/finance-web/e2e/gate.spec.ts:generic-api-key:4
+# The HR template's placeholder Stripe test-mode values (emptied in 4f3aca6).
+675a3f4559a84bb6c76330b192cff33c29b95c3d:apps/hr/resources/js/pages/settings/components/stripe-settings.tsx:generic-api-key:18
+675a3f4559a84bb6c76330b192cff33c29b95c3d:apps/hr/resources/js/pages/settings/components/stripe-settings.tsx:stripe-access-token:19
+675a3f4559a84bb6c76330b192cff33c29b95c3d:apps/hr/resources/js/pages/settings/components/stripe-settings.tsx:generic-api-key:20
+# A made-up TOTP secret in the authenticator extension's unit test.
+3febe66f39fb060f3174e3572d87a2f634248311:infra/keycloak/enrollment/src/test/java/com/pms/keycloak/EnrollmentResourceTest.java:generic-api-key:30

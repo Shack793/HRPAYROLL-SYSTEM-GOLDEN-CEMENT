@@ -17,7 +17,7 @@ async function signIn(browser: Browser, user: string, path: string, landing = tr
   await page.locator("#password").fill(process.env.E2E_PASSWORD ?? "Cement@2026!");
   await page.locator("#kc-login").click();
   await page.waitForURL(`**${path}**`);
-  if (landing) await expect(page.getByRole("heading", { name: "Messages", exact: true })).toBeVisible();
+  if (landing) await expect(page.getByRole("heading", { name: "Live Chat", exact: true })).toBeVisible();
   return page;
 }
 
@@ -92,11 +92,11 @@ test("the chat in the bottom right corner: written from the portal home, answere
   const token = Math.random().toString(36).slice(2, 8);
   const portal = await signIn(browser, "portal", "/portal", false);
   const sales = await signIn(browser, "salesofficer", "/sales", false);
-  await expect(portal.locator("#desktop-sidebar nav").getByRole("link", { name: /^Messages/ })).toHaveCount(0);
-  await expect(sales.locator("#desktop-sidebar nav").getByRole("link", { name: /^Messages/ })).toHaveCount(0);
+  await expect(portal.locator("#desktop-sidebar nav").getByRole("link", { name: /^Live Chat/ })).toHaveCount(0);
+  await expect(sales.locator("#desktop-sidebar nav").getByRole("link", { name: /^Live Chat/ })).toHaveCount(0);
 
   // The button sits in the bottom right corner of an ordinary page.
-  const launcher = portal.getByRole("button", { name: /^Messages/ });
+  const launcher = portal.getByRole("button", { name: /^Live Chat/ });
   await expect(launcher).toBeVisible();
   const box = (await launcher.boundingBox())!;
   expect(box.x + box.width).toBeGreaterThan(1440 - 40);
@@ -109,7 +109,7 @@ test("the chat in the bottom right corner: written from the portal home, answere
   await write(portal, `Corner chat ${token}`);
 
   // Sales sees the unread count on its own button, opens the window and answers there.
-  const salesLauncher = sales.getByRole("button", { name: /^Messages, \d+ unread/ });
+  const salesLauncher = sales.getByRole("button", { name: /^Live Chat, \d+ unread/ });
   await expect(salesLauncher).toBeVisible({ timeout: 15_000 });
   await salesLauncher.click();
   const salesChat = sales.getByRole("dialog", { name: "Chat" });
@@ -124,10 +124,10 @@ test("the chat in the bottom right corner: written from the portal home, answere
 
   // Back to the list, then closed; Messages itself has no corner button.
   await salesChat.getByRole("button", { name: "Back to conversations" }).click();
-  await expect(salesChat.getByRole("heading", { name: "Messages" })).toBeVisible();
+  await expect(salesChat.getByRole("heading", { name: "Live Chat" })).toBeVisible();
   await salesChat.getByRole("button", { name: "Close chat" }).click();
   await expect(salesChat).toBeHidden();
   await sales.goto("/messages");
-  await expect(sales.getByRole("heading", { name: "Messages", exact: true })).toBeVisible();
-  await expect(sales.getByRole("button", { name: /^Messages/ })).toHaveCount(0);
+  await expect(sales.getByRole("heading", { name: "Live Chat", exact: true })).toBeVisible();
+  await expect(sales.getByRole("button", { name: /^Live Chat/ })).toHaveCount(0);
 });

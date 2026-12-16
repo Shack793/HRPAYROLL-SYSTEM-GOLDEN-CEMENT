@@ -83,7 +83,7 @@ finance:
     require-step-up: ${FINANCE_REQUIRE_STEP_UP:false}
     require-mfa: ${FINANCE_REQUIRE_MFA:false}
     # A distributor confirms with their authenticator code (or passkey) before wallet money moves; one code lasts this many minutes.
-    wallet-step-up: ${FINANCE_WALLET_STEP_UP:false}
+    wallet-step-up: ${FINANCE_WALLET_STEP_UP:true}
     wallet-step-up-minutes: ${FINANCE_WALLET_STEP_UP_MINUTES:15}
     step-up-acr: "2"
     client-id: finance-api
@@ -148,8 +148,8 @@ finance:
   security:
     require-step-up: true
     require-mfa: true
-    # Off while the team tests; set FINANCE_WALLET_STEP_UP=true to ask for the code again.
-    wallet-step-up: ${FINANCE_WALLET_STEP_UP:false}
+    # Wallet payments and wallet-funded orders require a fresh second factor.
+    wallet-step-up: ${FINANCE_WALLET_STEP_UP:true}
   identity:
     # No default in production: the secret must come from the secret store.
     client-secret: ${KEYCLOAK_ADMIN_CLIENT_SECRET}

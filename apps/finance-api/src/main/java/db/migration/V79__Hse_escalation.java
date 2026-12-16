@@ -5,7 +5,7 @@ import java.sql.Statement;
 import org.flywaydb.core.api.migration.BaseJavaMigration;
 import org.flywaydb.core.api.migration.Context;
 
-public class V78__Hse_escalation extends BaseJavaMigration {
+public class V79__Hse_escalation extends BaseJavaMigration {
 
     private static final String DEPARTMENTS = "'PRODUCTION','LABORATORY','MAINTENANCE','WAREHOUSE','WEIGHBRIDGE_GATE','FLEET','OFFICES'";
 

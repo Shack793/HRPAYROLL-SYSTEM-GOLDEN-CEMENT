@@ -25029,6 +25029,40 @@
         }
       }
     },
+    "/api/v1/hse/standards/{id}/remove": {
+      "post": {
+        "tags": [
+          "HSE"
+        ],
+        "operationId": "hseRemoveStandard",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Reason"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
     "/api/v1/hse/summary": {
       "get": {
         "tags": [
@@ -26665,9 +26699,6 @@
             "$ref": "#/components/schemas/StaffMember"
           },
           "temporaryPassword": {
-            "type": "string"
-          },
-          "pendingRequestNo": {
             "type": "string"
           }
         }

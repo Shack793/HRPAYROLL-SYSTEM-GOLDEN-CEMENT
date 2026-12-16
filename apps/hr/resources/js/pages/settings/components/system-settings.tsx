@@ -418,9 +418,11 @@ export default function SystemSettings({
               <div className="grid gap-2 md:col-span-2">
                 <div className="flex items-center justify-between">
                   <div className="space-y-0.5">
-                    <Label htmlFor="ipRestrictionEnabled">{t("IP Restriction")}</Label>
+                    <Label htmlFor="ipRestrictionEnabled">{t("Attendance verification network")}</Label>
                     <p className="text-sm text-muted-foreground">
-                      {t("Require clock-in and clock-out from an allowed work-area IP or CIDR network")}
+                      {systemSettings.ipRestrictionEnabled
+                        ? t("Work-area network only: face or device-biometric clock-in and clock-out must come from a saved IP address or CIDR network.")
+                        : t("Any network: employees can clock in and out with face or device biometrics from anywhere. Turn this on to require a saved work-area network.")}
                     </p>
                   </div>
                   <Switch

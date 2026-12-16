@@ -68,6 +68,10 @@ public class Register {
                 FROM weighbridge.gate_passes WHERE status = 'LEFT' AND exited_at >= :from AND exited_at < :to GROUP BY purpose ORDER BY purpose
                 """).param("from", from).param("to", to).query().listOfRows());
         out.put("reconciliation", reconciliation(from, to));
+        // The last earlier day with a weighing, so a quiet day can step straight back to it.
+        List<LocalDate> last = jdbc.sql("SELECT max(CAST(weighed_at AT TIME ZONE :zone AS date)) FROM weighbridge.tickets WHERE weighed_at < :from")
+                .param("zone", clock.zone().getId()).param("from", from).query((rs, n) -> rs.getObject(1, LocalDate.class)).list();
+        out.put("lastDay", last.isEmpty() ? null : last.get(0));
         return out;
     }
 

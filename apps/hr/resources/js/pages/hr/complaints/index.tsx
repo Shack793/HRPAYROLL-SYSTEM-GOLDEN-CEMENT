@@ -22,7 +22,7 @@ import AvatarImg from '@/components/avatar-img';
 
 export default function Complaints() {
   const { t } = useTranslation();
-  const { auth, complaints, complainants, againstEmployees, hrPersonnel, complaintTypes, filters: pageFilters = {}, globalSettings, statusCounts = {} } = usePage().props as any;
+  const { auth, complaints, complainants, againstEmployees, hrPersonnel, complaintTypes, complaintTypeConfigs, filters: pageFilters = {}, globalSettings, statusCounts = {} } = usePage().props as any;
   const permissions = auth?.permissions || [];
   const getInitials = useInitials();
   // State
@@ -560,18 +560,10 @@ export default function Complaints() {
   ];
 
   // Prepare complaint type options for form
-  const complaintTypeFormOptions = [
-    { value: 'Harassment', label: t('Harassment') },
-    { value: 'Discrimination', label: t('Discrimination') },
-    { value: 'Workplace Conditions', label: t('Workplace Conditions') },
-    { value: 'Bullying', label: t('Bullying') },
-    { value: 'Unfair Treatment', label: t('Unfair Treatment') },
-    { value: 'Compensation Issues', label: t('Compensation Issues') },
-    { value: 'Work Schedule', label: t('Work Schedule') },
-    { value: 'Safety Concerns', label: t('Safety Concerns') },
-    { value: 'Ethics Violation', label: t('Ethics Violation') },
-    { value: 'Management Issues', label: t('Management Issues') }
-  ];
+  const complaintTypeFormOptions = (complaintTypeConfigs || []).map((type: any) => ({
+    value: type.id.toString(),
+    label: type.name
+  }));
 
   return (
     <PageTemplate
@@ -744,7 +736,7 @@ export default function Complaints() {
               }
             },
             {
-              name: 'complaint_type',
+              name: 'complaint_type_id',
               label: t('Complaint Type'),
               type: 'select',
               required: true,
@@ -784,11 +776,6 @@ export default function Complaints() {
                   placeholder={t('Select document file...')}
                 />
               )
-            },
-            {
-              name: 'is_anonymous',
-              label: t('Submit Anonymously'),
-              type: 'checkbox'
             },
             ...(formMode === 'edit' ? [
               {

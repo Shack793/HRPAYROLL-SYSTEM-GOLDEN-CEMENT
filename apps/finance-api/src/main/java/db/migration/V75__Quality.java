@@ -5,7 +5,7 @@ import java.sql.Statement;
 import org.flywaydb.core.api.migration.BaseJavaMigration;
 import org.flywaydb.core.api.migration.Context;
 
-public class V74__Quality extends BaseJavaMigration {
+public class V75__Quality extends BaseJavaMigration {
 
     private static final String PARAMETERS = "'BLAINE','RESIDUE_45','SO3','MILL_TEMP','LOI','IR','CHLORIDE','FREE_LIME','MGO','STRENGTH_2D','STRENGTH_7D',"
             + "'STRENGTH_28D','INITIAL_SET','SOUNDNESS','MOISTURE','CACO3'";

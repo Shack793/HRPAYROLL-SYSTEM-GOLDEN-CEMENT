@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Models\Currency;
 use App\Models\Setting;
+use App\Models\User;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -62,20 +63,7 @@ class HandleInertiaRequests extends Middleware
                 'availableLanguages' => $availableLanguages,
             ];
 
-            $companySlug = '';
-            $checkUser = Auth::user();
-            if ($checkUser && $checkUser->hasRole('company')) {
-                $companySlug = Auth::user()->slug ?? '';
-            } else {
-                $authUser = Auth::user();
-                if ($authUser) {
-                    $getCompanyId = getCompanyId($authUser->id);
-                    $getUser = Auth::user()->where('id', $getCompanyId)->first();
-                    if ($getUser) {
-                        $companySlug = $getUser->slug;
-                    }
-                }
-            }
+            $companySlug = $this->companySlug();
         } else {
             // Get system settings
             $settings = settings();
@@ -128,21 +116,7 @@ class HandleInertiaRequests extends Middleware
                 }
             }
 
-            $companySlug = '';
-            $checkUser = Auth::user();
-            if ($checkUser && $checkUser->hasRole('company')) {
-                $companySlug = Auth::user()->slug ?? '';
-            } else {
-                $authUser = Auth::user();
-                if ($authUser) {
-                    $getCompanyId = getCompanyId($authUser->id);
-                    $getUser = Auth::user()->where('id', $getCompanyId)->first();
-                    if ($getUser) {
-                        $companySlug = $getUser->slug;
-                    }
-                }
-
-            }
+            $companySlug = $this->companySlug();
         }
 
         return [
@@ -203,5 +177,33 @@ class HandleInertiaRequests extends Middleware
                 'staffUrl' => RequireSharedSignIn::enabled() ? PortalRouter::financeUrl().'/staff' : null,
             ],
         ];
+    }
+
+    /**
+     * The company's public slug. A shared-sign-in administrator may be linked to a
+     * company record that was created before slugs existed; generate it once so the
+     * public career link always has a usable address.
+     */
+    private function companySlug(): string
+    {
+        $authUser = Auth::user();
+        if (! $authUser) {
+            return '';
+        }
+
+        $company = $authUser->hasRole('company')
+            ? $authUser
+            : User::whereKey(getCompanyId($authUser->id))->first();
+
+        if (! $company) {
+            return '';
+        }
+
+        if (empty($company->slug)) {
+            $company->slug = User::generateUniqueSlug($company->name);
+            $company->saveQuietly();
+        }
+
+        return (string) $company->slug;
     }
 }

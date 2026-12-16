@@ -72,7 +72,7 @@ export function Messenger({ portal = false }: { portal?: boolean }) {
     <div className="chat-messenger grid h-[calc(100dvh-76px-4rem)] min-h-[520px] overflow-hidden rounded-2xl border border-border bg-surface shadow-[0_1px_2px_rgba(11,27,51,.05)] md:grid-cols-[minmax(300px,360px)_1fr]">
       <aside className={cn("flex min-h-0 flex-col border-border md:border-r", current && "hidden md:flex")} aria-label="Conversations">
         <div className="flex items-center gap-2 px-4 pb-3 pt-4">
-          <h1 className="mr-auto text-[18px] font-semibold text-ink">Messages</h1>
+          <h1 className="mr-auto text-[18px] font-semibold text-ink">Live Chat</h1>
           <Alerts />
           <Button size="sm" variant="primary" onClick={() => setNewOpen(true)}><Plus />New</Button>
         </div>

@@ -38,6 +38,8 @@ public final class RoleGrants {
             Map.entry(Roles.RETAILER, EnumSet.of(PORTAL_SELF)),
             Map.entry(Roles.SYSTEM_ADMIN, EnumSet.of(FINANCE_VIEW, SETTINGS_EDIT, APPROVAL_POLICIES_EDIT, LEDGER_ADMIN, AUDIT_VIEW, STAFF_MANAGE,
                     SUPPLIERS_MANAGE)),
+            // HR administrators manage every sign-in and its roles, but open no finance data of their own.
+            Map.entry(Roles.HR_ADMIN, EnumSet.of(STAFF_MANAGE)),
             Map.entry(Roles.SALES_MANAGER, EnumSet.of(FINANCE_VIEW, SALES_VIEW, SALES_ORDERS, SALES_APPROVE, REPORTS_VIEW)),
             Map.entry(Roles.SALES_OFFICER, EnumSet.of(FINANCE_VIEW, SALES_VIEW, SALES_ORDERS)),
             Map.entry(Roles.APPOINTMENT_OFFICER, EnumSet.of(OPERATIONS_VIEW, FLEET_MANAGE, APPOINTMENTS_MANAGE, FLEET_APPROVE, FLEET_TRACK,

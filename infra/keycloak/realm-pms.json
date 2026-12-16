@@ -384,6 +384,10 @@
         "description": "HR manager: manages a team in HR & Payroll (their leave, attendance and performance)"
       },
       {
+        "name": "receptionist",
+        "description": "Receptionist: logs visitors and their hosts at the front desk"
+      },
+      {
         "name": "employee",
         "description": "Employee: their own payslips, leave and attendance in HR & Payroll"
       },
@@ -765,6 +769,33 @@
       ]
     },
     {
+      "clientId": "hr-role-admin",
+      "name": "HR module role administration",
+      "description": "Service account HR uses to assign finance, sales and plant roles in this realm.",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "hr-role-admin-dev-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocol": "openid-connect",
+      "fullScopeAllowed": false,
+      "attributes": {
+        "access.token.lifespan": "300"
+      },
+      "defaultClientScopes": [
+        "kc-admin-api",
+        "roles",
+        "basic",
+        "profile",
+        "email",
+        "acr",
+        "web-origins"
+      ]
+    },
+    {
       "clientId": "weighbridge-service",
       "name": "Weighbridge integration",
       "description": "Site gateway: reads loading slips and sends weighbridge tickets; no inventory or payment grant.",
@@ -879,6 +910,7 @@
       ],
       "realmRoles": [
         "finance_officer",
+        "employee",
         "default-roles-pms"
       ]
     },
@@ -899,6 +931,7 @@
       ],
       "realmRoles": [
         "cashier",
+        "employee",
         "default-roles-pms"
       ]
     },
@@ -919,6 +952,7 @@
       ],
       "realmRoles": [
         "credit_controller",
+        "employee",
         "default-roles-pms"
       ]
     },
@@ -939,6 +973,7 @@
       ],
       "realmRoles": [
         "finance_supervisor",
+        "employee",
         "default-roles-pms"
       ]
     },
@@ -965,6 +1000,7 @@
       ],
       "realmRoles": [
         "finance_manager",
+        "employee",
         "default-roles-pms"
       ]
     },
@@ -985,6 +1021,7 @@
       ],
       "realmRoles": [
         "auditor",
+        "employee",
         "default-roles-pms"
       ]
     },
@@ -1005,6 +1042,7 @@
       ],
       "realmRoles": [
         "executive",
+        "employee",
         "default-roles-pms"
       ]
     },
@@ -1031,6 +1069,7 @@
       ],
       "realmRoles": [
         "system_admin",
+        "employee",
         "default-roles-pms"
       ]
     },
@@ -1076,6 +1115,7 @@
       ],
       "realmRoles": [
         "sales_manager",
+        "employee",
         "default-roles-pms"
       ]
     },
@@ -1096,6 +1136,7 @@
       ],
       "realmRoles": [
         "sales_officer",
+        "employee",
         "default-roles-pms"
       ]
     },
@@ -1116,6 +1157,7 @@
       ],
       "realmRoles": [
         "sales_officer",
+        "employee",
         "default-roles-pms"
       ]
     },
@@ -1136,6 +1178,7 @@
       ],
       "realmRoles": [
         "appointment_officer",
+        "employee",
         "default-roles-pms"
       ]
     },
@@ -1156,6 +1199,7 @@
       ],
       "realmRoles": [
         "weighbridge_operator",
+        "employee",
         "default-roles-pms"
       ]
     },
@@ -1176,6 +1220,7 @@
       ],
       "realmRoles": [
         "raw_material_officer",
+        "employee",
         "default-roles-pms"
       ]
     },
@@ -1196,6 +1241,7 @@
       ],
       "realmRoles": [
         "finished_goods_officer",
+        "employee",
         "default-roles-pms"
       ]
     },
@@ -1216,6 +1262,7 @@
       ],
       "realmRoles": [
         "operations_supervisor",
+        "employee",
         "default-roles-pms"
       ]
     },
@@ -1236,6 +1283,7 @@
       ],
       "realmRoles": [
         "operations_viewer",
+        "employee",
         "default-roles-pms"
       ]
     },
@@ -1308,6 +1356,22 @@
           "manage-users",
           "view-realm",
           "view-events"
+        ]
+      },
+      "realmRoles": [
+        "default-roles-pms"
+      ]
+    },
+    {
+      "username": "service-account-hr-role-admin",
+      "enabled": true,
+      "serviceAccountClientId": "hr-role-admin",
+      "clientRoles": {
+        "realm-management": [
+          "view-users",
+          "query-users",
+          "manage-users",
+          "view-realm"
         ]
       },
       "realmRoles": [
@@ -1397,6 +1461,30 @@
       ]
     },
     {
+      "id": "e2438af0-adea-414d-9150-d97b59cd35a3",
+      "username": "multirole",
+      "email": "multirole@pms.local",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Adjoa",
+      "lastName": "Mensah",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Cement@2026!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "finance_officer",
+        "sales_officer",
+        "weighbridge_operator",
+        "hr_officer",
+        "employee",
+        "default-roles-pms"
+      ]
+    },
+    {
       "id": "6d2f8a1c-3b4e-4c5d-8e9f-0a1b2c3d4e5f",
       "username": "hrofficer",
       "email": "hrofficer@pms.local",
@@ -1418,6 +1506,27 @@
       ]
     },
     {
+      "id": "d1954e93-057b-47dd-a6c9-498c7ea23be4",
+      "username": "receptionist",
+      "email": "receptionist@pms.local",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Afua",
+      "lastName": "Sarpong",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Cement@2026!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "receptionist",
+        "employee",
+        "default-roles-pms"
+      ]
+    },
+    {
       "id": "5b8e2f40-9c1d-4a7e-b3f6-2d9a7c4e8f15",
       "username": "gate",
       "email": "gate@pms.local",
@@ -1434,6 +1543,7 @@
       ],
       "realmRoles": [
         "gate_officer",
+        "employee",
         "default-roles-pms"
       ]
     },
@@ -1454,6 +1564,7 @@
       ],
       "realmRoles": [
         "driver",
+        "employee",
         "default-roles-pms"
       ]
     },
@@ -1617,6 +1728,7 @@
         "hr_admin",
         "hr_officer",
         "hr_manager",
+        "receptionist",
         "employee",
         "gate_officer",
         "warehouse_officer",
@@ -1658,6 +1770,7 @@
         "hr_admin",
         "hr_officer",
         "hr_manager",
+        "receptionist",
         "employee",
         "driver",
         "hse_officer",
@@ -1696,6 +1809,7 @@
         "hr_admin",
         "hr_officer",
         "hr_manager",
+        "receptionist",
         "employee",
         "driver",
         "hse_officer",
@@ -1768,6 +1882,15 @@
           "manage-users",
           "view-realm",
           "view-events"
+        ]
+      },
+      {
+        "client": "hr-role-admin",
+        "roles": [
+          "view-users",
+          "query-users",
+          "manage-users",
+          "view-realm"
         ]
       }
     ]

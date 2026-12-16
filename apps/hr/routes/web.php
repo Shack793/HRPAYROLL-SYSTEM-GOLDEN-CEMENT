@@ -44,6 +44,7 @@ use App\Http\Controllers\FlutterwavePaymentController;
 use App\Http\Controllers\GoalTypeController;
 use App\Http\Controllers\HolidayController;
 use App\Http\Controllers\HrDocumentController;
+use App\Http\Controllers\HrTypeController;
 use App\Http\Controllers\ImpersonateController;
 use App\Http\Controllers\IyzipayPaymentController;
 use App\Http\Controllers\KhaltiPaymentController;
@@ -354,6 +355,13 @@ Route::middleware(['auth', 'verified', 'setting'])->group(function () {
             // Additional user routes
             Route::put('users/{user}/reset-password', [UserController::class, 'resetPassword'])->middleware('permission:reset-password-users')->name('users.reset-password');
             Route::put('users/{user}/toggle-status', [UserController::class, 'toggleStatus'])->middleware('permission:toggle-status-users')->name('users.toggle-status');
+            Route::get('users/{user}/module-roles', [UserController::class, 'moduleRoles'])->name('users.module-roles.show');
+            Route::put('users/{user}/module-roles', [UserController::class, 'updateModuleRoles'])->middleware('permission:edit-users')->name('users.module-roles.update');
+            Route::post('users/{user}/module-roles', [UserController::class, 'updateModuleRoles'])->middleware('permission:edit-users')->name('users.module-roles.post');
+
+            // Module roles for anyone who can sign in to the shared apps but has no HR account yet.
+            Route::get('users/sign-ins/{subject}/module-roles', [UserController::class, 'moduleRolesForSubject'])->name('users.module-roles.subject.show');
+            Route::post('users/sign-ins/{subject}/module-roles', [UserController::class, 'updateModuleRolesForSubject'])->middleware('permission:edit-users')->name('users.module-roles.subject.post');
         });
 
         // Organization Chart
@@ -436,6 +444,10 @@ Route::middleware(['auth', 'verified', 'setting'])->group(function () {
             Route::post('my-tickets', [ComplaintController::class, 'storeMyTicket'])->middleware('permission:create-tickets')->name('hr.my-tickets.store');
         });
 
+        Route::middleware('permission:manage-own-visitors')->group(function () {
+            Route::get('my-visitors', [VisitorLogController::class, 'myVisitors'])->name('hr.my-visitors.index');
+        });
+
         // Award Type Routes
         Route::middleware('permission:manage-award-types')->group(function () {
             Route::get('award-types', [AwardTypeController::class, 'index'])->name('hr.award-types.index');
@@ -443,6 +455,15 @@ Route::middleware(['auth', 'verified', 'setting'])->group(function () {
             Route::put('award-types/{awardType}', [AwardTypeController::class, 'update'])->middleware('permission:edit-award-types')->name('hr.award-types.update');
             Route::delete('award-types/{awardType}', [AwardTypeController::class, 'destroy'])->middleware('permission:delete-award-types')->name('hr.award-types.destroy');
             Route::put('award-types/{awardType}/toggle-status', [AwardTypeController::class, 'toggleStatus'])->middleware('permission:edit-award-types')->name('hr.award-types.toggle-status');
+        });
+
+        // Configurable HR type routes
+        Route::middleware('permission:manage-hr-types')->group(function () {
+            Route::get('hr-types', [HrTypeController::class, 'index'])->name('hr.hr-types.index');
+            Route::post('hr-types', [HrTypeController::class, 'store'])->middleware('permission:create-hr-types')->name('hr.hr-types.store');
+            Route::put('hr-types/{hrType}', [HrTypeController::class, 'update'])->middleware('permission:edit-hr-types')->name('hr.hr-types.update');
+            Route::delete('hr-types/{hrType}', [HrTypeController::class, 'destroy'])->middleware('permission:delete-hr-types')->name('hr.hr-types.destroy');
+            Route::put('hr-types/{hrType}/toggle-status', [HrTypeController::class, 'toggleStatus'])->middleware('permission:edit-hr-types')->name('hr.hr-types.toggle-status');
         });
 
         // Award Routes
@@ -661,6 +682,9 @@ Route::middleware(['auth', 'verified', 'setting'])->group(function () {
         });
 
         // Performance Module Routes
+
+        // Employee self-service: read-only goals and reviews (employees cannot change progress).
+        Route::get('my-performance', [EmployeeGoalController::class, 'myPerformance'])->name('hr.my-performance');
 
         // Performance Indicator Categories
         Route::middleware('permission:manage-performance-indicator-categories')->group(function () {
@@ -1187,6 +1211,7 @@ Route::middleware(['auth', 'verified', 'setting'])->group(function () {
             Route::put('payroll-runs/{payrollRun}', [PayrollRunController::class, 'update'])->middleware('permission:edit-payroll-runs')->name('hr.payroll-runs.update');
             Route::delete('payroll-runs/{payrollRun}', [PayrollRunController::class, 'destroy'])->middleware('permission:delete-payroll-runs')->name('hr.payroll-runs.destroy');
             Route::post('payroll-runs/{payrollRun}/process', [PayrollRunController::class, 'process'])->middleware('permission:process-payroll-runs')->name('hr.payroll-runs.process');
+            Route::post('payroll-runs/{payrollRun}/reverse', [PayrollRunController::class, 'reverse'])->middleware('permission:reverse-payroll-runs')->name('hr.payroll-runs.reverse');
             Route::delete('payroll-entries/{payrollEntry}', [PayrollRunController::class, 'destroyEntry'])->name('hr.payroll-entries.destroy');
         });
 

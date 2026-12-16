@@ -9934,6 +9934,22 @@ export interface paths {
         patch: operations["hseAssessStandard"];
         trace?: never;
     };
+    "/api/v1/hse/standards/{id}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["hseRemoveStandard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hse/summary": {
         parameters: {
             query?: never;
@@ -10587,7 +10603,6 @@ export interface components {
         Created: {
             member?: components["schemas"]["StaffMember"];
             temporaryPassword?: string;
-            pendingRequestNo?: string;
         };
         StaffMember: {
             id?: string;
@@ -31985,6 +32000,30 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["StandardView"];
                 };
+            };
+        };
+    };
+    hseRemoveStandard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Reason"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

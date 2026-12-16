@@ -21,7 +21,7 @@ import AvatarImg from '@/components/avatar-img';
 
 export default function Warnings() {
   const { t } = useTranslation();
-  const { auth, warnings, employees, managers, warningTypes, filters: pageFilters = {}, globalSettings, statusCounts = {} } = usePage().props as any;
+  const { auth, warnings, employees, managers, warningTypes, warningTypeConfigs, filters: pageFilters = {}, globalSettings, statusCounts = {} } = usePage().props as any;
   const permissions = auth?.permissions || [];
   const getInitials = useInitials();
 
@@ -485,16 +485,10 @@ export default function Warnings() {
   ];
 
   // Prepare warning type options for form
-  const warningTypeFormOptions = [
-    { value: 'Attendance', label: t('Attendance') },
-    { value: 'Performance', label: t('Performance') },
-    { value: 'Conduct', label: t('Conduct') },
-    { value: 'Policy Violation', label: t('Policy Violation') },
-    { value: 'Safety', label: t('Safety') },
-    { value: 'Communication', label: t('Communication') },
-    { value: 'Insubordination', label: t('Insubordination') },
-    { value: 'Confidentiality', label: t('Confidentiality') }
-  ];
+  const warningTypeFormOptions = (warningTypeConfigs || []).map((type: any) => ({
+    value: type.id.toString(),
+    label: type.name
+  }));
 
   return (
     <PageTemplate
@@ -641,7 +635,7 @@ export default function Warnings() {
               })) || []
             },
             {
-              name: 'warning_type',
+              name: 'warning_type_id',
               label: t('Warning Type'),
               type: 'select',
               required: true,

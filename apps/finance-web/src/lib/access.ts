@@ -100,7 +100,7 @@ const PLANT_HOME: [string, string][] = [
   ["hse_manager", "/operations/hse"], ["hse_officer", "/operations/hse"], ["quality_manager", "/operations/lab"], ["lab_analyst", "/operations/lab"],
   ["corporate_affairs_head", "/corporate"], ["corporate_affairs_officer", "/corporate"], ["operations_viewer", "/operations"],
 ];
-const STAFF_PERMISSIONS = ["FINANCE_VIEW", "OPERATIONS_VIEW", "COMPLIANCE_VIEW"];
+const STAFF_PERMISSIONS = ["FINANCE_VIEW", "OPERATIONS_VIEW", "COMPLIANCE_VIEW", "STAFF_MANAGE"];
 export function isStaff(permissions: readonly string[] | null | undefined): boolean {
   return (permissions ?? []).some((p) => STAFF_PERMISSIONS.includes(p));
 }

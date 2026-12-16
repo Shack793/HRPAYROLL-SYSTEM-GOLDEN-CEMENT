@@ -11,6 +11,7 @@ class CandidateAssessment extends BaseModel
 
     protected $fillable = [
         'candidate_id',
+        'assessment_type_id',
         'assessment_name',
         'score',
         'max_score',
@@ -28,6 +29,11 @@ class CandidateAssessment extends BaseModel
     public function candidate()
     {
         return $this->belongsTo(Candidate::class);
+    }
+
+    public function assessmentType()
+    {
+        return $this->belongsTo(HrType::class, 'assessment_type_id');
     }
 
     public function conductor()

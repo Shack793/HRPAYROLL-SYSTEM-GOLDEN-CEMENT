@@ -21,7 +21,7 @@ type Member = {
   activeSessions: number; lastActive: string | null; you: boolean;
   lastSignIn: string | null; pendingRoles: string[]; pendingRequestNo: string | null;
 };
-type Created = { member: Member; temporaryPassword: string; pendingRequestNo: string | null };
+type Created = { member: Member; temporaryPassword: string };
 type RoleInfo = { name: string; label: string; description: string; kind: "STAFF" | "DISTRIBUTOR"; permissions: string[] };
 type Detail = {
   member: Member;
@@ -275,12 +275,11 @@ function MemberForm({ state, onClose, roles, onCreated }: {
   const [userTouched, setUserTouched] = React.useState(false);
   const [linked, setLinked] = React.useState<PickedCustomer | null>(null);
   const [created, setCreated] = React.useState<Created | null>(null);
-  const roleLabel = (r: string) => roles.find((x) => x.name === r)?.label ?? humanize(r);
 
   React.useEffect(() => {
     if (!state) return;
     const m = state.member;
-    setF({ firstName: m?.firstName ?? "", lastName: m?.lastName ?? "", email: m?.email ?? "", username: m?.username ?? "", roles: m?.roles ?? (customer ? ["distributor"] : []), twoFactor: !customer });
+    setF({ firstName: m?.firstName ?? "", lastName: m?.lastName ?? "", email: m?.email ?? "", username: m?.username ?? "", roles: customer ? (m?.roles ?? ["distributor"]) : [...new Set([...(m?.roles ?? []), "employee"])], twoFactor: !customer });
     setLinked(m?.customerId ? { id: m.customerId, name: m.customerName ?? "", code: m.customerCode ?? "" } : null);
     setUserTouched(false);
     setCreated(null);
@@ -295,7 +294,9 @@ function MemberForm({ state, onClose, roles, onCreated }: {
     });
     if (k === "username") setUserTouched(true);
   };
-  const toggleRole = (r: string) => setF((s) => ({ ...s, roles: s.roles.includes(r) ? s.roles.filter((x) => x !== r) : [...s.roles, r] }));
+  // Every member of staff is an employee in HR & Payroll: that role stays ticked.
+  const toggleRole = (r: string) => r === "employee" ? undefined
+    : setF((s) => ({ ...s, roles: s.roles.includes(r) ? s.roles.filter((x) => x !== r) : [...s.roles, r] }));
 
   const save = useAction<undefined, unknown>(() => editing
     ? api<Member>(`/api/v1/staff/${editing.id}`, { method: "PATCH", body: { firstName: f.firstName, lastName: f.lastName, email: f.email, roles: editing.you ? null : f.roles, customerId: customer ? linked?.id : null } })
@@ -305,12 +306,6 @@ function MemberForm({ state, onClose, roles, onCreated }: {
     success: () => (editing ? "Details saved" : "Account created"), invalidate: INVALIDATE,
     onSuccess: (out) => {
       if (!editing) { setCreated(out as Created); return; }
-      const m = out as Member;
-      if (m.pendingRoles.length) {
-        toast.info(`${m.pendingRoles.map(roleLabel).join(" and ")}: awaiting approval`, {
-          description: `Giving this role needs the finance manager's approval (${m.pendingRequestNo}). It is added when they approve it.`, duration: 9000,
-        });
-      }
       onClose();
     },
   });
@@ -324,12 +319,6 @@ function MemberForm({ state, onClose, roles, onCreated }: {
       <Dialog open={!!state} onOpenChange={(o) => !o && onClose()} title={`${created.member.name} can now sign in`}
         footer={<><Button onClick={() => { onClose(); onCreated(created.member.id); }}>Open their account</Button><Button variant="primary" onClick={onClose}>Done</Button></>}>
         <div className="grid gap-4">
-          {created.pendingRequestNo ? (
-            <p className="flex items-start gap-2.5 rounded-xl border border-warn/25 bg-warn-soft px-3.5 py-3 text-[13px] text-fg">
-              <Hourglass className="mt-0.5 size-4 shrink-0 text-warn" />
-              <span><b className="font-semibold">{created.member.pendingRoles.map(roleLabel).join(" and ")}</b> waits for the finance manager&apos;s approval ({created.pendingRequestNo}). Until then they have {created.member.roles.length ? created.member.roles.map(roleLabel).join(", ") : "no role"}.</span>
-            </p>
-          ) : null}
           <p className="text-[13.5px] text-muted">Give them their username and this temporary password in person or by phone. It is shown only once; at first sign-in they choose their own{created.member.requiredActions.includes("CONFIGURE_TOTP") ? " and set up an authenticator app" : ""}.</p>
           <dl className="grid gap-3 rounded-xl border border-border bg-surface-2 p-4">
             <div className="flex items-center justify-between gap-3"><dt className="text-[12.5px] text-muted">Username</dt><dd className="font-mono text-[14px] text-fg">{created.member.username}</dd></div>
@@ -363,9 +352,10 @@ function MemberForm({ state, onClose, roles, onCreated }: {
             <legend className="mb-1 text-[13px] font-medium text-fg">Roles {editing?.you ? <span className="font-normal text-faint">(you can't change your own)</span> : null}</legend>
             <div className="grid gap-2 sm:grid-cols-2">
               {staffRoles.map((r) => (
-                <label key={r.name} className={cn("flex cursor-pointer items-start gap-3 rounded-xl border px-3.5 py-3 transition-colors",
+                <label key={r.name} title={r.name === "employee" ? "Every member of staff is an employee" : undefined}
+                  className={cn("flex items-start gap-3 rounded-xl border px-3.5 py-3 transition-colors", r.name === "employee" ? "cursor-default" : "cursor-pointer",
                   f.roles.includes(r.name) ? "border-accent bg-accent-soft/50" : "border-border bg-surface hover:border-border-strong")}>
-                  <input type="checkbox" checked={f.roles.includes(r.name)} onChange={() => toggleRole(r.name)} className="mt-0.5 size-4 accent-[var(--accent)]" />
+                  <input type="checkbox" checked={f.roles.includes(r.name)} disabled={r.name === "employee"} onChange={() => toggleRole(r.name)} className="mt-0.5 size-4 accent-[var(--accent)]" />
                   <span className="min-w-0"><span className="block text-[13.5px] font-medium text-fg">{r.label}</span><span className="block text-[12px] text-muted">{r.description}</span></span>
                 </label>
               ))}

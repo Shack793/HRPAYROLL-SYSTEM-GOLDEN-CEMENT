@@ -4,6 +4,7 @@
 
 # Java
 apps/finance-api/target/
+infra/keycloak/enrollment/target/
 apps/finance-api/.documents/
 *.class
 hs_err_pid*

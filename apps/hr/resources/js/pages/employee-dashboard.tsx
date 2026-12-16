@@ -43,12 +43,18 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
   const [hasBiometricPasskey, setHasBiometricPasskey] = useState(false);
   const [isRegisteringPasskey, setIsRegisteringPasskey] = useState(false);
   const [hasFaceProfile, setHasFaceProfile] = useState(false);
+  const [faceNetwork, setFaceNetwork] = useState<{ mode: 'any' | 'allowlist'; allowed: boolean; ip: string }>({
+    mode: 'any',
+    allowed: true,
+    ip: '',
+  });
   const [verificationMethod, setVerificationMethod] = useState<'face' | 'device'>('face');
   const [faceDialog, setFaceDialog] = useState<{
     open: boolean;
     mode: 'enroll' | 'verify';
     action: 'clock-in' | 'clock-out';
-  }>({ open: false, mode: 'enroll', action: 'clock-in' });
+    continueAfterEnroll: boolean;
+  }>({ open: false, mode: 'enroll', action: 'clock-in', continueAfterEnroll: false });
 
   useEffect(() => {
     setMounted(true);
@@ -139,7 +145,13 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
         return response.json();
       })
       .then((result) => {
-        if (active) setHasFaceProfile(Boolean(result.enrolled));
+        if (!active) return;
+        setHasFaceProfile(Boolean(result.enrolled));
+        setFaceNetwork({
+          mode: result.networkMode === 'allowlist' ? 'allowlist' : 'any',
+          allowed: result.networkAllowed !== false,
+          ip: String(result.ip ?? ''),
+        });
       })
       .catch((error) => {
         console.error('Failed to load attendance face status:', error);
@@ -321,17 +333,27 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
     });
   };
 
-  const openFaceDialog = (mode: 'enroll' | 'verify', action: 'clock-in' | 'clock-out') => {
-    setFaceDialog({ open: true, mode, action });
+  const openFaceDialog = (
+    mode: 'enroll' | 'verify',
+    action: 'clock-in' | 'clock-out',
+    continueAfterEnroll = false,
+  ) => {
+    setFaceDialog({ open: true, mode, action, continueAfterEnroll });
   };
 
   const handleFaceSuccess = () => {
-    const { mode, action } = faceDialog;
+    const { mode, action, continueAfterEnroll } = faceDialog;
     setFaceDialog((prev) => ({ ...prev, open: false }));
 
     if (mode === 'enroll') {
       setHasFaceProfile(true);
       toast.success(t('Face profile saved.'));
+      if (continueAfterEnroll) {
+        window.setTimeout(
+          () => setFaceDialog({ open: true, mode: 'verify', action, continueAfterEnroll: false }),
+          600,
+        );
+      }
       return;
     }
 
@@ -342,11 +364,18 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
     }
   };
 
+  const faceNetworkReady = () => {
+    if (faceNetwork.allowed) return true;
+    toast.error(t('Connect to an allowed work-area network to clock in with your face.'));
+    return false;
+  };
+
   const handleClockIn = async () => {
     if (verificationMethod === 'face') {
+      if (!faceNetworkReady()) return;
       if (!hasFaceProfile) {
         toast.error(t('Register your face before clocking in.'));
-        openFaceDialog('enroll', 'clock-in');
+        openFaceDialog('enroll', 'clock-in', true);
         return;
       }
       openFaceDialog('verify', 'clock-in');
@@ -368,9 +397,10 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
 
   const handleClockOut = async () => {
     if (verificationMethod === 'face') {
+      if (!faceNetworkReady()) return;
       if (!hasFaceProfile) {
         toast.error(t('Register your face before clocking out.'));
-        openFaceDialog('enroll', 'clock-out');
+        openFaceDialog('enroll', 'clock-out', true);
         return;
       }
       openFaceDialog('verify', 'clock-out');
@@ -663,6 +693,12 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
                     ? t('Your webcam verifies your face directly in the browser. The face profile is stored on your server and never sent to third parties.')
                     : t('Face or fingerprint verification is provided by Windows Hello, Touch ID, or your device passkey. A standard webcam is not used, and biometric data stays on your device.')}
                 </p>
+                {verificationMethod === 'face' && !faceNetwork.allowed && (
+                  <p className="mt-2 rounded-md bg-amber-50 px-3 py-2 text-center text-xs font-medium text-amber-700 dark:bg-amber-950/40 dark:text-amber-300">
+                    {t('Face clock-in is limited to the work-area network. Connect to it and try again.')}
+                    {faceNetwork.ip ? ` (${t('Your IP')}: ${faceNetwork.ip})` : ''}
+                  </p>
+                )}
               </CardContent>
             </Card>
 

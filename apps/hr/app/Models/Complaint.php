@@ -12,6 +12,7 @@ class Complaint extends BaseModel
     protected $fillable = [
         'employee_id',
         'against_employee_id',
+        'complaint_type_id',
         'complaint_type',
         'subject',
         'complaint_date',
@@ -44,6 +45,11 @@ class Complaint extends BaseModel
     public function employee()
     {
         return $this->belongsTo(User::class, 'employee_id');
+    }
+
+    public function complaintType()
+    {
+        return $this->belongsTo(HrType::class, 'complaint_type_id');
     }
 
     /**

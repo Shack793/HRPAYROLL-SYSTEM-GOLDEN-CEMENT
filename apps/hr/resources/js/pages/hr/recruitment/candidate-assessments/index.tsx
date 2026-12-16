@@ -18,7 +18,7 @@ import { getImagePath } from '@/utils/helpers';
 
 export default function CandidateAssessments() {
   const { t } = useTranslation();
-  const { auth, assessments, candidates, employees, filters: pageFilters = {}, globalSettings, statusCounts = {} } = usePage().props as any;
+  const { auth, assessments, candidates, employees, assessmentTypes, filters: pageFilters = {}, globalSettings, statusCounts = {} } = usePage().props as any;
   const permissions = auth?.permissions || [];
 
   const [searchTerm, setSearchTerm] = useState(pageFilters.search || '');
@@ -450,11 +450,16 @@ export default function CandidateAssessments() {
               searchable: true
             },
             {
-              name: 'assessment_name',
-              label: t('Assessment Name'),
-              type: 'text',
+              name: 'assessment_type_id',
+              label: t('Assessment Type'),
+              type: 'select',
               required: true,
-              placeholder: t('e.g. Technical Skills Assessment')
+              placeholder: t('Select Assessment Type'),
+              options: (assessmentTypes || []).map((type: any) => ({
+                value: type.id.toString(),
+                label: type.name
+              })),
+              searchable: true
             },
             {
               name: 'score',

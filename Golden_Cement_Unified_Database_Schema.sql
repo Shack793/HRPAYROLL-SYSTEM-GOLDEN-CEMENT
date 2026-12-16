@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict iONb1nCJhZeQv4opSlb3aXy1T2WCE1pccCPaTz673eahJDQYYqqWye7AdDc39LA
+\restrict T8W5QmRKSjMmK9xyhSR5wBRr7OtWyIfKMMUdvpohcuDjWyBsJtBMqeSzV3Q3EZ4
 
 -- Dumped from database version 16.15 (Homebrew)
 -- Dumped by pg_dump version 16.15 (Homebrew)
@@ -7412,11 +7412,17 @@ CREATE TABLE hse.standards (
     updated_name text,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     version integer DEFAULT 0 NOT NULL,
+    removed_at timestamp with time zone,
+    removed_by text,
+    removed_name text,
+    remove_reason text,
     CONSTRAINT standards_authority_check CHECK (((length(authority) >= 2) AND (length(authority) <= 160))),
     CONSTRAINT standards_check CHECK (((next_review_on IS NULL) OR (reviewed_on IS NULL) OR (next_review_on >= reviewed_on))),
     CONSTRAINT standards_how_we_comply_check CHECK ((length(how_we_comply) <= 1000)),
     CONSTRAINT standards_owner_name_check CHECK ((length(owner_name) <= 120)),
     CONSTRAINT standards_reference_check CHECK (((length(reference) >= 2) AND (length(reference) <= 80))),
+    CONSTRAINT standards_remove_reason_check CHECK (((length(remove_reason) >= 3) AND (length(remove_reason) <= 500))),
+    CONSTRAINT standards_removed_check CHECK (((removed_at IS NULL) = (remove_reason IS NULL))),
     CONSTRAINT standards_requirement_check CHECK (((length(requirement) >= 2) AND (length(requirement) <= 1000))),
     CONSTRAINT standards_status_check CHECK ((status = ANY (ARRAY['COMPLIANT'::text, 'PARTLY'::text, 'NOT_COMPLIANT'::text, 'NOT_ASSESSED'::text, 'WATCH'::text]))),
     CONSTRAINT standards_title_check CHECK (((length(title) >= 2) AND (length(title) <= 300)))
@@ -13080,14 +13086,6 @@ ALTER TABLE ONLY hse.standards
 
 
 --
--- Name: standards standards_reference_key; Type: CONSTRAINT; Schema: hse; Owner: -
---
-
-ALTER TABLE ONLY hse.standards
-    ADD CONSTRAINT standards_reference_key UNIQUE (reference);
-
-
---
 -- Name: trainings trainings_pkey; Type: CONSTRAINT; Schema: hse; Owner: -
 --
 
@@ -15179,6 +15177,13 @@ CREATE INDEX ix_hse_risks_active ON hse.risks USING btree (status, residual_scor
 --
 
 CREATE INDEX ix_hse_trainings_on ON hse.trainings USING btree (held_on DESC);
+
+
+--
+-- Name: ux_hse_standards_reference; Type: INDEX; Schema: hse; Owner: -
+--
+
+CREATE UNIQUE INDEX ux_hse_standards_reference ON hse.standards USING btree (lower(reference)) WHERE (removed_at IS NULL);
 
 
 --
@@ -19989,5 +19994,5 @@ ALTER TABLE ONLY weighbridge.tickets
 -- PostgreSQL database dump complete
 --
 
-\unrestrict iONb1nCJhZeQv4opSlb3aXy1T2WCE1pccCPaTz673eahJDQYYqqWye7AdDc39LA
+\unrestrict T8W5QmRKSjMmK9xyhSR5wBRr7OtWyIfKMMUdvpohcuDjWyBsJtBMqeSzV3Q3EZ4
 

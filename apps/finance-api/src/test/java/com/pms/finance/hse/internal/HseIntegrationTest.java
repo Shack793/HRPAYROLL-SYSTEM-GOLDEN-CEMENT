@@ -18,6 +18,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -214,7 +215,8 @@ class HseIntegrationTest {
         assertThat((BigDecimal) rates.get("ltifr")).isNotNull().isPositive();
         assertThat(as(OFFICER, dashboard::overview).get("daysWithoutLti")).isNotNull();
 
-        var act = new Monitoring.StandardInput("Test Act 9", "A test act", "Test authority", "Keep a register", null, null, null, null, null);
+        String reference = "Test Act " + UUID.randomUUID().toString().substring(0, 8);
+        var act = new Monitoring.StandardInput(reference, "A test act", "Test authority", "Keep a register", null, null, null, null, null);
         var added = as(OFFICER, () -> monitoring.addStandard(act));
         assertRule(() -> as(OFFICER, () -> { monitoring.removeStandard(added.id(), " "); return null; }), "REQUIRED");
         as(OFFICER, () -> { monitoring.removeStandard(added.id(), "Entered by mistake"); return null; });
@@ -223,7 +225,7 @@ class HseIntegrationTest {
                 .isInstanceOf(NotFoundException.class);
         assertThat(jdbc.sql("SELECT remove_reason FROM hse.standards WHERE id = :id").param("id", added.id()).query(String.class).single())
                 .isEqualTo("Entered by mistake");
-        assertThat(as(OFFICER, () -> monitoring.addStandard(act)).reference()).isEqualTo("Test Act 9");
+        assertThat(as(OFFICER, () -> monitoring.addStandard(act)).reference()).isEqualTo(reference);
     }
 
     @Test

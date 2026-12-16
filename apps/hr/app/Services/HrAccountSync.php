@@ -19,6 +19,7 @@ class HrAccountSync
         'hr_admin' => 'company',
         'hr_officer' => 'hr',
         'hr_manager' => 'manager',
+        'receptionist' => 'receptionist',
         'employee' => 'employee',
     ];
 
@@ -99,7 +100,7 @@ class HrAccountSync
                 ->first();
         };
 
-        if ($find('hr') === null || $find('manager') === null || $find('employee') === null) {
+        if ($find('hr') === null || $find('manager') === null || $find('receptionist') === null || $find('employee') === null) {
             $company->companyDefaultData($company);
         }
         if ($find('company') === null) {
@@ -129,6 +130,7 @@ class HrAccountSync
             'hr_admin' => 'company',
             'hr_officer' => 'hr',
             'hr_manager' => 'manager',
+            'receptionist' => 'receptionist',
             'employee' => 'employee',
         ];
         foreach ($typeByRealmRole as $realmRole => $type) {

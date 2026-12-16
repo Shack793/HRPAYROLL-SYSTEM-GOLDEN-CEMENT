@@ -47,6 +47,8 @@ export async function GET(request: NextRequest) {
     ...(prompt === "login" && !action ? { prompt: "login", acr_values: "2" } : {}),
     ...(request.nextUrl.searchParams.get("retry") === "1" && prompt !== "login" && !action ? { prompt: "login" } : {}),
     ...(request.nextUrl.searchParams.get("mfa") === "1" && prompt !== "login" && !action ? { acr_values: "2" } : {}),
+    ...(["1", "2"].includes(request.nextUrl.searchParams.get("reauth") ?? "") && !action
+      ? { prompt: "login", max_age: "0", ...(request.nextUrl.searchParams.get("reauth") === "2" ? { acr_values: "2" } : {}) } : {}),
     ...(action ? { kc_action: action } : {}),
   });
   const res = NextResponse.redirect(url);

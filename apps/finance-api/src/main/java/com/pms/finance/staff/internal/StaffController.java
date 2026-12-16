@@ -24,7 +24,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Managing who can sign in. System administrators only. */
+/** Managing who can sign in. System and HR administrators. */
 @RestController
 @RequestMapping("/api/v1/staff")
 @PreAuthorize("hasAuthority('PERM_STAFF_MANAGE')")

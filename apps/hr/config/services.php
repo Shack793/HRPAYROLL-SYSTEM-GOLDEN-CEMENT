@@ -49,6 +49,9 @@ return [
         'issuer' => env('KEYCLOAK_ISSUER'),
         // Where this server reaches Keycloak when the browser uses another address (a tunnel or proxy in front).
         'internal_url' => env('KEYCLOAK_INTERNAL_URL'),
+        'admin_url' => env('KEYCLOAK_ADMIN_URL', env('KEYCLOAK_INTERNAL_URL', env('KEYCLOAK_BASE_URL'))),
+        'admin_client_id' => env('KEYCLOAK_ADMIN_CLIENT_ID'),
+        'admin_client_secret' => env('KEYCLOAK_ADMIN_CLIENT_SECRET'),
     ],
 
     'finance' => [

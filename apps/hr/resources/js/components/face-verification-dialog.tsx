@@ -19,6 +19,9 @@ type TensorFlowBackendRuntime = {
 
 const MODEL_URL = '/models/face-api';
 
+/** Consecutive frames with a detected face before the dialog saves automatically. */
+const AUTO_SUBMIT_FRAMES = 6;
+
 let faceApiPromise: Promise<FaceApi> | null = null;
 
 const getFaceApi = (): Promise<FaceApi> => {
@@ -74,6 +77,11 @@ export default function FaceVerificationDialog({
     const loopActiveRef = useRef(false);
     const latestDescriptor = useRef<Float32Array | null>(null);
     const busyRef = useRef(false);
+    const submittingRef = useRef(false);
+    const stableFramesRef = useRef(0);
+    const autoSubmittedRef = useRef(false);
+    const retryTimerRef = useRef<number | null>(null);
+    const submitRef = useRef<(() => void) | null>(null);
 
     const [isPreparing, setIsPreparing] = useState(false);
     const [isProcessing, setIsProcessing] = useState(false);
@@ -160,8 +168,15 @@ export default function FaceVerificationDialog({
                         latestDescriptor.current = result.descriptor;
                         setFaceDetected(true);
                         drawDetection(result.detection.box);
+
+                        stableFramesRef.current += 1;
+                        if (!autoSubmittedRef.current && !submittingRef.current && stableFramesRef.current >= AUTO_SUBMIT_FRAMES) {
+                            autoSubmittedRef.current = true;
+                            submitRef.current?.();
+                        }
                     } else {
                         latestDescriptor.current = null;
+                        stableFramesRef.current = 0;
                         setFaceDetected(false);
                         const canvas = canvasRef.current;
                         canvas?.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
@@ -184,17 +199,26 @@ export default function FaceVerificationDialog({
 
     useEffect(() => {
         if (!open) {
+            if (retryTimerRef.current !== null) {
+                window.clearTimeout(retryTimerRef.current);
+                retryTimerRef.current = null;
+            }
             stopCamera();
             return;
         }
 
         let cancelled = false;
+        stableFramesRef.current = 0;
+        autoSubmittedRef.current = false;
         setError(null);
         setMessage(null);
         setIsPreparing(true);
 
         const boot = async () => {
             try {
+                if (!window.isSecureContext) {
+                    throw new DOMException(t('Camera access requires HTTPS (or localhost). Open this site over HTTPS to use face clock-in.'), 'SecurityError');
+                }
                 if (!navigator.mediaDevices?.getUserMedia) {
                     throw new Error(t('This browser does not support webcam access.'));
                 }
@@ -220,11 +244,18 @@ export default function FaceVerificationDialog({
                 await startDetectionLoop();
             } catch (err) {
                 const raw = err instanceof Error ? err.message : String(err);
-                const friendly = /permission|denied|notallowed/i.test(raw)
+                const name = err instanceof Error ? err.name : '';
+                const friendly = name === 'NotAllowedError' || /permission|denied|notallowed/i.test(raw)
                     ? t('Camera permission was denied. Allow camera access and try again.')
-                    : /secure|https/i.test(raw)
-                        ? t('Camera access requires HTTPS (or localhost).')
-                        : raw;
+                    : name === 'NotFoundError'
+                        ? t('No camera was found. Connect a webcam and try again.')
+                        : name === 'NotReadableError'
+                            ? t('The camera is already in use by another app. Close it and try again.')
+                            : name === 'SecurityError' || !window.isSecureContext
+                                ? t('Camera access requires HTTPS (or localhost). Open this site over HTTPS to use face clock-in.')
+                                : /failed to fetch|networkerror|load from uri|404/i.test(raw)
+                                    ? t('Could not load the face recognition models from /models/face-api. Ask your administrator to deploy the model files.')
+                                    : raw;
                 setError(friendly);
             } finally {
                 if (!cancelled) setIsPreparing(false);
@@ -235,27 +266,48 @@ export default function FaceVerificationDialog({
 
         return () => {
             cancelled = true;
+            if (retryTimerRef.current !== null) {
+                window.clearTimeout(retryTimerRef.current);
+                retryTimerRef.current = null;
+            }
             stopCamera();
         };
     }, [open, startDetectionLoop, stopCamera, t]);
 
+    const rearmAutoSubmit = (delay = 2500) => {
+        if (retryTimerRef.current !== null) {
+            window.clearTimeout(retryTimerRef.current);
+        }
+        retryTimerRef.current = window.setTimeout(() => {
+            retryTimerRef.current = null;
+            stableFramesRef.current = 0;
+            autoSubmittedRef.current = false;
+        }, delay);
+    };
+
     const submit = async () => {
+        if (submittingRef.current) return;
+
         const descriptor = latestDescriptor.current;
         if (!descriptor) {
             setError(t('No face detected. Look directly at the camera.'));
+            rearmAutoSubmit(1200);
             return;
         }
 
         const image = captureImage();
         if (!image) {
             setError(t('Could not capture the camera image. Please try again.'));
+            rearmAutoSubmit();
             return;
         }
 
+        submittingRef.current = true;
         setIsProcessing(true);
         setError(null);
         setMessage(null);
 
+        let status = 0;
         try {
             const csrfToken = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content;
             if (!csrfToken) {
@@ -279,6 +331,7 @@ export default function FaceVerificationDialog({
                 },
                 body: JSON.stringify(payload),
             });
+            status = response.status;
 
             const result = await readFaceApiSuccess(response, {
                 failed: t('Face verification failed.'),
@@ -290,11 +343,19 @@ export default function FaceVerificationDialog({
             setMessage(result.message || (mode === 'enroll' ? t('Face profile saved.') : t('Face verified.')));
             onSuccess(result);
         } catch (err) {
-            setError(err instanceof Error ? err.message : t('Face verification failed.'));
+            const message = err instanceof Error ? err.message : t('Face verification failed.');
+            setError(message);
+            // A 403 means this network is not allowed; retrying will not help until it changes.
+            if (status !== 403 && !/network|work-area/i.test(message)) {
+                rearmAutoSubmit();
+            }
         } finally {
+            submittingRef.current = false;
             setIsProcessing(false);
         }
     };
+
+    submitRef.current = submit;
 
     const title = mode === 'enroll' ? t('Register your face') : t('Verify with your face');
 
@@ -308,8 +369,8 @@ export default function FaceVerificationDialog({
                     </DialogTitle>
                     <DialogDescription>
                         {mode === 'enroll'
-                            ? t('Center your face in the frame and click Save. Your face data stays on this server and is never sent to third parties.')
-                            : t('Look at the camera and click Verify to confirm it is you before recording attendance.')}
+                            ? t('Center your face in the frame and hold still. It saves automatically once your face is steady. Your face data stays on this server and is never sent to third parties.')
+                            : t('Look at the camera and hold still. It verifies automatically once your face is steady and then records your attendance.')}
                     </DialogDescription>
                 </DialogHeader>
 
@@ -334,7 +395,11 @@ export default function FaceVerificationDialog({
                     {!isPreparing && !error && (
                         <div className={`absolute left-3 top-3 flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${faceDetected ? 'bg-emerald-500 text-white' : 'bg-amber-500 text-white'}`}>
                             <Camera className="h-3.5 w-3.5" />
-                            {faceDetected ? t('Face detected') : t('Searching for face...')}
+                            {faceDetected
+                                ? isProcessing
+                                    ? t('Saving...')
+                                    : t('Face detected — hold still')
+                                : t('Searching for face...')}
                         </div>
                     )}
                 </div>

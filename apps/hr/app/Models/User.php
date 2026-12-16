@@ -27,6 +27,7 @@ class User extends BaseAuthenticatable implements MustVerifyEmail
         'lang',
         'delete_status',
         'is_enable_login',
+        'face_any_network',
         'mode',
         'created_by',
         'google2fa_enable',
@@ -75,6 +76,7 @@ class User extends BaseAuthenticatable implements MustVerifyEmail
             'plan_is_active' => 'integer',
             'is_active' => 'integer',
             'is_enable_login' => 'integer',
+            'face_any_network' => 'boolean',
             'google2fa_enable' => 'integer',
             'storage_limit' => 'float',
         ];
@@ -567,6 +569,7 @@ class User extends BaseAuthenticatable implements MustVerifyEmail
             // Employee ticket self-service
             'manage-own-tickets',
             'create-tickets',
+            'manage-own-visitors',
 
             // Employee Transfer permissions
             'manage-employee-transfers',
@@ -616,8 +619,7 @@ class User extends BaseAuthenticatable implements MustVerifyEmail
             'manage-own-performance-indicators',
             'view-performance-indicators',
 
-            // Employee Goals
-            'manage-employee-goals',
+            // Employee Goals (view their own through My Performance; only HR changes progress)
             'manage-own-employee-goals',
             'view-employee-goals',
 
@@ -796,6 +798,8 @@ class User extends BaseAuthenticatable implements MustVerifyEmail
 
             // Workforce administration
             'manage-employees',
+            'manage-visitors', 'manage-any-visitors', 'view-visitors', 'create-visitors',
+            'edit-visitors', 'delete-visitors', 'checkout-visitors',
             'manage-employee-transfers', 'manage-own-employee-transfers', 'view-employee-transfers',
             'manage-promotions', 'manage-own-promotions', 'view-promotions',
             'manage-terminations', 'manage-own-terminations', 'view-terminations',
@@ -950,13 +954,14 @@ class User extends BaseAuthenticatable implements MustVerifyEmail
             'edit-award-types',
             'delete-award-types',
 
-            // Award Type management
-            'manage-award-types',
-            'manage-any-award-types',
-            'view-award-types',
-            'create-award-types',
-            'edit-award-types',
-            'delete-award-types',
+            // Configurable HR type management
+            'manage-hr-types',
+            'manage-any-hr-types',
+            'manage-own-hr-types',
+            'view-hr-types',
+            'create-hr-types',
+            'edit-hr-types',
+            'delete-hr-types',
 
             // Award management
             'manage-awards',
@@ -1026,6 +1031,11 @@ class User extends BaseAuthenticatable implements MustVerifyEmail
             'delete-complaints',
             'assign-complaints',
             'resolve-complaints',
+
+            // Employee ticket self-service
+            'manage-own-tickets',
+            'create-tickets',
+            'manage-own-visitors',
 
             // Employee Transfer management
             'manage-employee-transfers',
@@ -1499,6 +1509,7 @@ class User extends BaseAuthenticatable implements MustVerifyEmail
             'edit-payroll-runs',
             'delete-payroll-runs',
             'process-payroll-runs',
+            'reverse-payroll-runs',
 
             // Payslips management
             'manage-payslips',
@@ -1512,8 +1523,8 @@ class User extends BaseAuthenticatable implements MustVerifyEmail
     private function getHRPermissions(): array
     {
         // HR officers run day-to-day HR and own payroll end-to-end. Company
-        // administration (users, roles, settings, branding, plans) stays with
-        // the "company" role, so it is deliberately absent here.
+        // administration (users, roles, branding, plans) stays with the
+        // "company" role; only the face clock-in network is granted here.
         $payroll = [
             'manage-salary-components', 'manage-any-salary-components', 'manage-own-salary-components',
             'view-salary-components', 'create-salary-components', 'edit-salary-components', 'delete-salary-components',
@@ -1521,18 +1532,24 @@ class User extends BaseAuthenticatable implements MustVerifyEmail
             'view-employee-salaries', 'create-employee-salaries', 'edit-employee-salaries', 'delete-employee-salaries',
             'manage-payroll-runs', 'manage-any-payroll-runs', 'manage-own-payroll-runs',
             'view-payroll-runs', 'create-payroll-runs', 'edit-payroll-runs', 'delete-payroll-runs',
-            'process-payroll-runs', 'import-payroll-runs', 'export-payroll-runs',
+            'process-payroll-runs', 'reverse-payroll-runs', 'import-payroll-runs', 'export-payroll-runs',
             'manage-payslips', 'manage-any-payslips', 'manage-own-payslips',
             'view-payslips', 'create-payslips', 'download-payslips',
             'delete-payroll-entries',
         ];
 
         $visitor = [
-            'manage-visitors', 'manage-any-visitors', 'view-visitors',
+            'manage-visitors', 'manage-any-visitors', 'manage-own-visitors', 'view-visitors',
             'create-visitors', 'edit-visitors', 'delete-visitors', 'checkout-visitors',
         ];
 
-        return array_values(array_unique(array_merge($this->getManagerPermissions(), $payroll, $visitor)));
+        // HR admins decide who may clock in from outside the work-area network.
+        $faceNetwork = [
+            'manage-ip-restriction-settings', 'create-ip-restriction',
+            'edit-ip-restriction', 'delete-ip-restriction',
+        ];
+
+        return array_values(array_unique(array_merge($this->getManagerPermissions(), $payroll, $visitor, $faceNetwork)));
     }
 
     private function getReceptionistPermissions(): array
@@ -1544,12 +1561,15 @@ class User extends BaseAuthenticatable implements MustVerifyEmail
             'manage-own-employees',
             'view-employees',
             'manage-visitors',
+            'manage-any-visitors',
             'manage-own-visitors',
             'view-visitors',
             'create-visitors',
             'edit-visitors',
             'delete-visitors',
             'checkout-visitors',
+            'manage-own-tickets',
+            'create-tickets',
         ];
     }
 }

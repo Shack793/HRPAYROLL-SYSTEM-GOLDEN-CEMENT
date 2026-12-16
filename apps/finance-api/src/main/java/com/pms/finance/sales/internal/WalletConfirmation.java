@@ -27,14 +27,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Wallet money moves only with a fresh second factor (2FA). A distributor confirms it's them with the six-digit code
- * from their authenticator app, or a passkey, on the sign-in page; the confirmation lasts a few minutes, so paying
- * several orders in a row needs one code. Someone who has never set one up is shown how, there and then.
- * <p>
- * Asked before: paying an order from the wallet, and sending (or re-sending after a change, or checking again) any order
- * not on credit, because approving such an order takes the wallet's free money for it. Seeing the wallet and reporting a
- * top-up need only the usual sign-in. Golden Cement staff acting for a distributor prove their own second factor at
- * sign-in, so this asks it of portal sign-ins only. Lost phone: the sales manager resets it from the distributor's page.
+ * A fresh second factor is required for wallet-funded payments, including submitting an order
+ * explicitly paid from the wallet. Bank, mobile-money and credit orders, and wallet top-ups,
+ * use the normal sign-in. Confirmation lasts for the configured window.
  */
 @Component
 class WalletConfirmation {
@@ -47,8 +42,10 @@ class WalletConfirmation {
     private final SalesAccess access;
     private final FinanceClock clock;
     private final StaffApi staff;
+    private final WalletConfirmationProof proof;
 
-    WalletConfirmation(JdbcClient jdbc, FinanceProperties properties, SalesAccess access, FinanceClock clock, StaffApi staff) {
+    WalletConfirmation(JdbcClient jdbc, FinanceProperties properties, SalesAccess access, FinanceClock clock, StaffApi staff, WalletConfirmationProof proof) {
+        this.proof = proof;
         this.jdbc = jdbc;
         this.properties = properties;
         this.access = access;
@@ -61,9 +58,9 @@ class WalletConfirmation {
         return properties.security().walletStepUp() && access.isPortal();
     }
 
-    /** Would this order draw on the wallet when it goes ahead? Every order but one on credit. */
+    /** Has the distributor explicitly chosen to pay this order from the wallet? */
     static boolean drawsOnWallet(String paymentMethod) {
-        return !"CREDIT".equals(paymentMethod);
+        return "WALLET".equals(paymentMethod);
     }
 
     int minutes() {
@@ -73,12 +70,21 @@ class WalletConfirmation {
     /** Until when the signed-in person's last 2FA confirmation counts; null when they have none. */
     Instant until() {
         CurrentUser u = access.user();
-        return u.secondFactorUntil(properties.security().stepUpAcr(), Duration.ofMinutes(minutes()));
+        Instant tokenUntil = u.secondFactorUntil(properties.security().stepUpAcr(), Duration.ofMinutes(minutes()));
+        Instant modalUntil = proof.until(minutes());
+        return modalUntil != null && (tokenUntil == null || modalUntil.isAfter(tokenUntil)) ? modalUntil : tokenUntil;
     }
 
     boolean confirmed() {
         Instant until = until();
-        return until != null && until.isAfter(clock.instant());
+        if (until == null || !until.isAfter(clock.instant())) return false;
+        // Removing the last second factor also invalidates otherwise unexpired wallet confirmation.
+        try {
+            StaffApi.SecondFactors factors = staff.distributorSecondFactors(access.user().id());
+            return factors != null && factors.any();
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 
     /** Stops a wallet payment the person hasn't confirmed with 2FA in the last few minutes, saying what it was for. */

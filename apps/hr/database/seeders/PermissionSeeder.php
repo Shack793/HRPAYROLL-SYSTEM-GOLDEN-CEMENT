@@ -224,6 +224,15 @@ class PermissionSeeder extends Seeder
             ['name' => 'edit-award-types', 'module' => 'award_types', 'label' => 'Edit Award Types', 'description' => 'Can edit award types'],
             ['name' => 'delete-award-types', 'module' => 'award_types', 'label' => 'Delete Award Types', 'description' => 'Can delete award types'],
 
+            // Configurable HR types
+            ['name' => 'manage-hr-types', 'module' => 'hr_types', 'label' => 'Manage HR Types', 'description' => 'Can manage configurable HR types'],
+            ['name' => 'manage-any-hr-types', 'module' => 'hr_types', 'label' => 'Manage All HR Types', 'description' => 'Can manage all HR types in the company'],
+            ['name' => 'manage-own-hr-types', 'module' => 'hr_types', 'label' => 'Manage Own HR Types', 'description' => 'Can manage HR types created by own'],
+            ['name' => 'view-hr-types', 'module' => 'hr_types', 'label' => 'View HR Types', 'description' => 'Can view HR types'],
+            ['name' => 'create-hr-types', 'module' => 'hr_types', 'label' => 'Create HR Types', 'description' => 'Can create HR types'],
+            ['name' => 'edit-hr-types', 'module' => 'hr_types', 'label' => 'Edit HR Types', 'description' => 'Can edit HR types'],
+            ['name' => 'delete-hr-types', 'module' => 'hr_types', 'label' => 'Delete HR Types', 'description' => 'Can delete HR types'],
+
             // Award management
             ['name' => 'manage-awards', 'module' => 'awards', 'label' => 'Manage Awards', 'description' => 'Can manage awards'],
             ['name' => 'manage-any-awards', 'module' => 'awards', 'label' => 'Manage All Awards', 'description' => 'Manage Any Awards'],
@@ -896,6 +905,7 @@ class PermissionSeeder extends Seeder
             ['name' => 'edit-payroll-runs', 'module' => 'payroll_runs', 'label' => 'Edit Payroll Runs', 'description' => 'Can edit payroll runs'],
             ['name' => 'delete-payroll-runs', 'module' => 'payroll_runs', 'label' => 'Delete Payroll Runs', 'description' => 'Can delete payroll runs'],
             ['name' => 'process-payroll-runs', 'module' => 'payroll_runs', 'label' => 'Process Payroll Runs', 'description' => 'Can process payroll runs'],
+            ['name' => 'reverse-payroll-runs', 'module' => 'payroll_runs', 'label' => 'Reverse Payroll Runs', 'description' => 'Can reverse completed payroll runs and reset them to draft'],
             ['name' => 'import-payroll-runs', 'module' => 'payroll_runs', 'label' => 'Import Payroll Runs', 'description' => 'Can Import Payroll Runs'],
             ['name' => 'export-payroll-runs', 'module' => 'payroll_runs', 'label' => 'Export Payroll Runs', 'description' => 'Can Export Payroll Runs'],
 

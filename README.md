@@ -57,7 +57,9 @@ second factor is asked for (step-up before an approval, or always when `FINANCE_
 | `manager` (Esi Adjei) | Finance manager | Everything above, approval rules, budgets, write-offs, period reopen |
 | `auditor` (Nana Ofori) | Auditor | Read-only, audit trail and exports |
 | `executive` (Kojo Darko) | Executive | Chairman cockpit, sourced insights, cash scenarios, board view and PDF packs |
-| `sysadmin` (Ama Badu) | System administrator | Settings, chart of accounts, approval rules |
+| `sysadmin` (Ama Badu) | System administrator | Settings, chart of accounts, approval rules, Manage Staff |
+| `multirole` (Adjoa Mensah) | Finance officer, sales officer, weighbridge operator and HR officer | Finance receipts, sales orders, plant dashboard and HR, from one sign-in |
+| `receptionist` (Afua Sarpong) | Receptionist | HR front desk: visitors and their hosts, and their own tickets |
 | `salesmanager` | Sales manager | Distributor approvals, orders and held-truck decisions |
 | `salesofficer` | Sales officer | Assigned distributors, orders and loading release |
 | `weighbridge` | Weighbridge operator | Dashboard, scale tickets, manual entries, loading bay and register |

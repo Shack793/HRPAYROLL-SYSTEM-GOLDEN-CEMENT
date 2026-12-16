@@ -45,10 +45,10 @@ class PortalRouter
     public const CORPORATE_ROLES = ['corporate_affairs_officer', 'corporate_affairs_head'];
 
     /** Realm roles that make a person HR department staff: HR is their main workspace. */
-    public const HR_STAFF_ROLES = ['hr_admin', 'hr_officer'];
+    public const HR_STAFF_ROLES = ['hr_admin', 'hr_officer', 'receptionist'];
 
     /** Every realm role that gives a session in HR & Payroll. */
-    public const HR_ROLES = ['hr_admin', 'hr_officer', 'hr_manager', 'employee'];
+    public const HR_ROLES = ['hr_admin', 'hr_officer', 'hr_manager', 'receptionist', 'employee'];
 
     /**
      * Where this person lands after signing in.

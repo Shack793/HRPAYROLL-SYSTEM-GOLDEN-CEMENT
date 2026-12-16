@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Models\VisitorLog;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -33,55 +34,9 @@ class VisitorLogController extends Controller
                 }
             });
 
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('visitor_name', 'like', "%{$search}%")
-                    ->orWhere('visitor_phone', 'like', "%{$search}%")
-                    ->orWhere('visitor_email', 'like', "%{$search}%")
-                    ->orWhere('visitor_company', 'like', "%{$search}%")
-                    ->orWhere('purpose', 'like', "%{$search}%")
-                    ->orWhereHas('host', function ($host) use ($search) {
-                        $host->where('name', 'like', "%{$search}%");
-                    })
-                    ->orWhereHas('loggedBy', function ($logger) use ($search) {
-                        $logger->where('name', 'like', "%{$search}%");
-                    });
-            });
-        }
-
-        if ($request->filled('status') && $request->status !== 'all') {
-            $query->where('status', $request->status);
-        }
-
-        if ($request->filled('purpose')) {
-            $query->where('purpose', $request->purpose);
-        }
-
-        if ($request->filled('date_from')) {
-            $query->whereDate('check_in_at', '>=', $request->date_from);
-        }
-
-        if ($request->filled('date_to')) {
-            $query->whereDate('check_in_at', '<=', $request->date_to);
-        }
-
-        $counts = (clone $query)->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
-
-        $statusCounts = [
-            'all' => (clone $query)->count(),
-            'checked_in' => (int) ($counts['checked_in'] ?? 0),
-            'checked_out' => (int) ($counts['checked_out'] ?? 0),
-            'cancelled' => (int) ($counts['cancelled'] ?? 0),
-        ];
-
-        $allowedSortFields = ['id', 'visitor_name', 'purpose', 'check_in_at', 'check_out_at', 'duration_minutes', 'status'];
-        if ($request->filled('sort_field') && in_array($request->sort_field, $allowedSortFields)) {
-            $sortDirection = in_array($request->sort_direction, ['asc', 'desc']) ? $request->sort_direction : 'asc';
-            $query->orderBy($request->sort_field, $sortDirection);
-        } else {
-            $query->orderByDesc('check_in_at');
-        }
+        $this->applyFilters($request, $query);
+        $statusCounts = $this->visitorStatusCounts($query);
+        $this->applySorting($request, $query);
 
         $visitorLogs = $query->paginate($request->per_page ?? 10);
 
@@ -109,6 +64,38 @@ class VisitorLogController extends Controller
         return Inertia::render('hr/visitors/index', [
             'visitorLogs' => $visitorLogs,
             'employees' => $employees,
+            'purposes' => $purposes,
+            'statusCounts' => $statusCounts,
+            'filters' => $request->all(['search', 'status', 'purpose', 'date_from', 'date_to', 'sort_field', 'sort_direction', 'per_page']),
+        ]);
+    }
+
+    public function myVisitors(Request $request)
+    {
+        if (!Auth::user()->can('manage-own-visitors')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $query = VisitorLog::with(['host.employee', 'loggedBy'])
+            ->whereIn('created_by', getCompanyAndUsersId())
+            ->where('host_user_id', Auth::id());
+
+        $this->applyFilters($request, $query);
+        $statusCounts = $this->visitorStatusCounts($query);
+        $this->applySorting($request, $query);
+
+        $visitorLogs = $query->paginate($request->per_page ?? 10);
+
+        $purposes = VisitorLog::whereIn('created_by', getCompanyAndUsersId())
+            ->where('host_user_id', Auth::id())
+            ->select('purpose')
+            ->distinct()
+            ->pluck('purpose')
+            ->values()
+            ->toArray();
+
+        return Inertia::render('hr/visitors/my-visitors', [
+            'visitorLogs' => $visitorLogs,
             'purposes' => $purposes,
             'statusCounts' => $statusCounts,
             'filters' => $request->all(['search', 'status', 'purpose', 'date_from', 'date_to', 'sort_field', 'sort_direction', 'per_page']),
@@ -256,6 +243,67 @@ class VisitorLogController extends Controller
 
         return Auth::user()->can('manage-own-visitors')
             && ($visitorLog->logged_by === Auth::id() || $visitorLog->host_user_id === Auth::id());
+    }
+
+    private function applyFilters(Request $request, Builder $query): void
+    {
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('visitor_name', 'like', "%{$search}%")
+                    ->orWhere('visitor_phone', 'like', "%{$search}%")
+                    ->orWhere('visitor_email', 'like', "%{$search}%")
+                    ->orWhere('visitor_company', 'like', "%{$search}%")
+                    ->orWhere('purpose', 'like', "%{$search}%")
+                    ->orWhereHas('host', function ($host) use ($search) {
+                        $host->where('name', 'like', "%{$search}%");
+                    })
+                    ->orWhereHas('loggedBy', function ($logger) use ($search) {
+                        $logger->where('name', 'like', "%{$search}%");
+                    });
+            });
+        }
+
+        if ($request->filled('status') && $request->status !== 'all') {
+            $query->where('status', $request->status);
+        }
+
+        if ($request->filled('purpose')) {
+            $query->where('purpose', $request->purpose);
+        }
+
+        if ($request->filled('date_from')) {
+            $query->whereDate('check_in_at', '>=', $request->date_from);
+        }
+
+        if ($request->filled('date_to')) {
+            $query->whereDate('check_in_at', '<=', $request->date_to);
+        }
+    }
+
+    private function visitorStatusCounts(Builder $query): array
+    {
+        $counts = (clone $query)->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
+
+        return [
+            'all' => (clone $query)->count(),
+            'checked_in' => (int) ($counts['checked_in'] ?? 0),
+            'checked_out' => (int) ($counts['checked_out'] ?? 0),
+            'cancelled' => (int) ($counts['cancelled'] ?? 0),
+        ];
+    }
+
+    private function applySorting(Request $request, Builder $query): void
+    {
+        $allowedSortFields = ['id', 'visitor_name', 'purpose', 'check_in_at', 'check_out_at', 'duration_minutes', 'status'];
+
+        if ($request->filled('sort_field') && in_array($request->sort_field, $allowedSortFields)) {
+            $sortDirection = in_array($request->sort_direction, ['asc', 'desc']) ? $request->sort_direction : 'asc';
+            $query->orderBy($request->sort_field, $sortDirection);
+            return;
+        }
+
+        $query->orderByDesc('check_in_at');
     }
 
     private function rules(): array

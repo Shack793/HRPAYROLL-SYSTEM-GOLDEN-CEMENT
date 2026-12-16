@@ -21,7 +21,7 @@ import AvatarImg from '@/components/avatar-img';
 
 export default function Terminations() {
   const { t } = useTranslation();
-  const { auth, terminations, employees, terminationTypes, filters: pageFilters = {}, globalSettings, statusCounts = {} } = usePage().props as any;
+  const { auth, terminations, employees, terminationTypes, terminationTypeConfigs, filters: pageFilters = {}, globalSettings, statusCounts = {} } = usePage().props as any;
   const permissions = auth?.permissions || [];
   const getInitials = useInitials();
 
@@ -400,16 +400,10 @@ export default function Terminations() {
   ];
 
   // Prepare termination type options for form
-  const terminationTypeFormOptions = [
-    { value: 'Voluntary', label: t('Voluntary') },
-    { value: 'Involuntary', label: t('Involuntary') },
-    { value: 'Layoff', label: t('Layoff') },
-    { value: 'Retirement', label: t('Retirement') },
-    { value: 'Contract Completion', label: t('Contract Completion') },
-    { value: 'Probation Failure', label: t('Probation Failure') },
-    { value: 'Misconduct', label: t('Misconduct') },
-    { value: 'Performance Issues', label: t('Performance Issues') }
-  ];
+  const terminationTypeFormOptions = (terminationTypeConfigs || []).map((type: any) => ({
+    value: type.id.toString(),
+    label: type.name
+  }));
 
   return (
     <PageTemplate
@@ -533,7 +527,7 @@ export default function Terminations() {
               searchable: true
             },
             {
-              name: 'termination_type',
+              name: 'termination_type_id',
               label: t('Termination Type'),
               type: 'select',
               required: true,

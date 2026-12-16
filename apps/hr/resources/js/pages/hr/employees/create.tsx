@@ -35,6 +35,7 @@ export default function EmployeeCreate() {
   const [formData, setFormData] = useState<Record<string, any>>({
     name: '',
     biometric_emp_id: '',
+    face_any_network: false,
     email: '',
     password: '',
     phone: '',
@@ -201,6 +202,8 @@ export default function EmployeeCreate() {
         }
       }
     });
+
+    submitData.set('face_any_network', formData.face_any_network ? '1' : '0');
 
     // Add profile image if selected
     if (profileImage) {
@@ -402,6 +405,22 @@ export default function EmployeeCreate() {
                 />
                 <p className="text-sm text-muted-foreground">{t('This ID will be used to map employee with biometric device.')}</p>
                 {errors.biometric_emp_id && <p className="text-red-500 text-xs">{errors.biometric_emp_id}</p>}
+              </div>
+
+              <div className="flex items-start gap-3 rounded-md border p-3 md:col-span-2">
+                <input
+                  id="face_any_network"
+                  type="checkbox"
+                  className="mt-1 h-4 w-4 rounded border-gray-300"
+                  checked={Boolean(formData.face_any_network)}
+                  onChange={(e) => handleChange('face_any_network', e.target.checked)}
+                />
+                <div className="space-y-1">
+                  <Label htmlFor="face_any_network">{t('Allow face or device-biometric attendance from any network')}</Label>
+                  <p className="text-sm text-muted-foreground">
+                    {t('Exempts this employee from the work-area network requirement for face and device-biometric clock-in and clock-out.')}
+                  </p>
+                </div>
               </div>
 
               <div className="space-y-2">

@@ -30,7 +30,7 @@ export function ChatDrawer({ open, onOpenChange, target, portal = false }: {
         <D.Overlay style={{ zIndex: LAYERS.modal }} className="fixed inset-0 bg-[rgba(9,13,19,.32)] data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0" />
         <D.Content style={{ zIndex: LAYERS.modal }} aria-describedby={undefined}
           className="fixed inset-y-0 right-0 flex w-full max-w-[440px] flex-col border-l border-border bg-bg shadow-pop outline-none data-[state=open]:animate-in data-[state=open]:slide-in-from-right data-[state=open]:duration-300 data-[state=closed]:animate-out data-[state=closed]:slide-out-to-right data-[state=closed]:duration-200">
-          <D.Title className="sr-only">Messages</D.Title>
+          <D.Title className="sr-only">Live Chat</D.Title>
           {conversation.data ? (
             <ChatThread conversation={conversation.data} target={target} portal={portal}
               onStarted={(c) => qc.setQueryData(key, c)}

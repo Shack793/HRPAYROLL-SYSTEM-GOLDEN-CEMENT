@@ -5,7 +5,7 @@ import java.sql.Statement;
 import org.flywaydb.core.api.migration.BaseJavaMigration;
 import org.flywaydb.core.api.migration.Context;
 
-public class V73__Hse extends BaseJavaMigration {
+public class V74__Hse extends BaseJavaMigration {
 
     private static final String[] SQL = {
             "CREATE SCHEMA IF NOT EXISTS hse",

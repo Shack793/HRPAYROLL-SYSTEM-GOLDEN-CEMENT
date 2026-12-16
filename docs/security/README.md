@@ -58,8 +58,9 @@ Development: demo users sign in with `Cement@2026!`; `manager` and `sysadmin` al
 - Every request carries a Keycloak token; permissions come from the person's roles.
 - `finance.security.require-mfa`: staff requests without a second factor get `403 MFA_REQUIRED`.
 - `finance.security.require-step-up`: approvals and every Manage Staff change need a second factor.
-- Giving the finance manager or system administrator role needs the finance manager's approval
-  (approval type *Staff role*); taking a role away is immediate. Nobody can approve their own promotion.
+- Only system and HR administrators manage staff, and every role they give applies at once, the finance manager
+  and system administrator roles included; there is no approval step. Giving one of those two roles writes
+  its own `staff.privileged_granted` audit line. Nobody can change their own roles.
 - Rate limits per person (600/min), service account (1,200/min) and address for public endpoints (60/min);
   JSON bodies over 2 MB are refused.
 - Errors never carry database or Java detail: fixed words, a `code` and a `requestId` to quote; the detail
@@ -100,3 +101,105 @@ contacts. Manage Staff also offers the **Access review** CSV for the quarterly r
 | `scripts/backup.sh`, `scripts/restore-drill.sh` | Encrypted backup and restore drill |
 
 To try production behaviour locally: `FINANCE_REQUIRE_MFA=true FINANCE_REQUIRE_STEP_UP=true` for finance-api.
+
+
+## Authenticator setup
+
+Profile → Sign-in and security → Set up opens an in-page, two-step dialog for staff and portal users.
+The first step shows a QR code with an expandable manual setup key; the second verifies a current code
+before enabling the authenticator. Setup uses the same responsive dialog frame and numbered sections as wallet top-up. Connected device names and the
+actual enrollment state are shown for staff as well as distributors. Adding another device requires a
+recent sign-in with the existing second factor. Enrollment does not itself authorise a wallet payment. A separate code entered in the payment
+confirmation modal is verified by Keycloak, which issues a signed wallet-only confirmation.
+
+Keycloak owns generation, verification and storage through `infra/keycloak/enrollment`, a realm resource
+provider at `/realms/pms/pms-authenticator`. Only online user tokens issued to `finance-web` are accepted.
+The browser calls `/api/account/authenticator`; the web server forwards its server-held token and enforces
+same-origin writes, the CSRF header and per-user rate limits. No admin token or password grant is used.
+Setup requires authentication within five minutes. Pending secrets are bound to the realm, user and
+Keycloak session, expire after five minutes, and are consumed atomically on verification. Incorrect codes
+retain the original expiry and allow five attempts. Cancel discards pending setup; it never removes a
+verified credential. QR generation is local to Keycloak, and responses carry `Cache-Control: no-store`.
+Successful enrollment emits Keycloak's `UPDATE_TOTP` event for the existing audit and email listeners.
+
+Mandatory enrollment at first sign-in uses the themed `login-config-totp.ftl` native dialog. Keycloak's
+required-action validation remains in control; users cannot dismiss the dialog to access the application.
+Recovery guidance offers a second authenticator and the established administrator reset process.
+Recovery codes are not generated or claimed by this flow.
+
+Deployment requires **both Keycloak and finance-web images** to be rebuilt. The Keycloak Dockerfile builds
+and installs the provider before `kc.sh build`. Upgrade Keycloak first, then the web app; the new modal
+reports setup unavailable if it encounters an older Keycloak without the provider. Existing OTP credentials,
+realm policy, MFA enforcement and approval rules are preserved. For gc3:
+
+```sh
+scripts/gc3.sh release HEAD authenticator-modal keycloak finance-web
+```
+
+Local startup (`scripts/dev-keycloak.sh`) compiles the provider against the installed Keycloak libraries
+using `scripts/build-keycloak-enrollment.sh`. Restart a running local Keycloak after provider changes.
+Validate with:
+
+```sh
+./apps/finance-api/mvnw -f infra/keycloak/enrollment/pom.xml test
+npm run typecheck -w @pms/finance-web
+cd apps/finance-web && npx playwright test e2e/authenticator-setup.spec.ts
+```
+
+Browser tests create and delete isolated test users against local Keycloak. They require a running local
+stack and the development admin credentials (overridable with `E2E_KC_ADMIN`, `E2E_KC_PASSWORD`,
+and `E2E_KEYCLOAK`). Never point these tests at the live server.
+
+
+## Portal wallet payment confirmation
+
+Two-factor confirmation is enabled by default (`FINANCE_WALLET_STEP_UP=true`) for payments made from
+the distributor's wallet. It is also required when submitting or resubmitting an order whose selected
+payment method is WALLET. Bank transfer, mobile-money and credit order submissions, and reporting wallet
+top-ups, use normal sign-in. Reading balances and saving unsent drafts do not require confirmation.
+The API rejects unconfirmed wallet payments before changing money or saving a wallet-funded submission.
+
+Confirmation remains valid for 15 minutes (`FINANCE_WALLET_STEP_UP_MINUTES`). Password-only sessions,
+expired confirmation and tokens without an authentication timestamp cannot authorise a wallet payment.
+Authenticator enrollment alone does not satisfy this check. Staff retain their own sign-in policy.
+The test profile disables the guard for ordinary business fixtures; `WalletTwoFactorIntegrationTest`
+enables it and verifies both protected wallet payments and exempt payment methods.
+
+
+### Wallet code entry stays on the current page
+
+The wallet confirmation dialog accepts the authenticator code directly; it opens no sign-in window and
+performs no login redirect. `POST /api/account/authenticator/confirm` is protected by the existing session,
+same-origin/CSRF checks and per-user rate limits. Its server-side call to Keycloak's `pms-authenticator/confirm`
+validates an enrolled OTP credential through Keycloak's credential provider, preserving the realm's OTP
+policy and replay prevention. Invalid codes are subject to Keycloak brute-force protection plus a
+five-attempt, five-minute wallet-code limit per realm/user.
+
+Keycloak signs a wallet-only JWT with the realm's access-token signing key. The proof names the user,
+Keycloak session, issuer, finance-api audience, wallet purpose and a maximum 15-minute lifetime. It contains
+no roles, permissions or elevated ACR. The BFF keeps it in the server-side session and attaches it to API
+requests itself; it does not forward a browser-supplied confirmation header or return the proof to JavaScript.
+The API independently validates the signature, issuer, audience, purpose, timestamp, and binding to the
+current access token's subject and session. The configured confirmation window can shorten its lifetime.
+This wallet-only proof cannot satisfy staff MFA, approval step-up or other authentication requirements.
+After verification, the original order/payment request is retried with the form still in place.
+
+Deploy **Keycloak, finance-api and finance-web** for this code-entry change. An outdated or unavailable
+sign-in service leaves the dialog open with an error; it does not silently navigate to sign-in.
+
+### Turning off authenticator apps
+
+Profile → Sign-in and security → Authenticator app → Turn off opens a confirmation modal using the
+same dialog frame as wallet top-up. The user must enter a current, unused authenticator code.
+`POST /api/account/authenticator/disable` applies the normal session, CSRF and rate-limit checks, then
+Keycloak verifies the code using the same credential and brute-force checks as wallet confirmation.
+The endpoint takes no user or credential ID from the browser: it removes only OTP credentials belonging
+to the authenticated user. Passwords, passkeys and required setup actions remain unchanged.
+Keycloak records `REMOVE_TOTP` through the existing event/audit and email listeners.
+
+The web session's wallet proof is cleared after removal. The API also checks that at least one enrolled
+second factor still exists before accepting an unexpired wallet confirmation, so another signed-in
+session cannot keep paying with a stale proof after the last factor is removed. Wallet payment protection
+and organisation MFA requirements stay enabled; setup may be required again before a wallet payment
+or at the next sign-in. A user who has lost access to their authenticator uses the established administrator
+reset process instead of this self-service code-confirmed removal.

@@ -115,6 +115,26 @@ describe("role-scoped workspace access", () => {
     expect(canAccessPage(admin, "/finance/suppliers")).toBe(true);
     expect(isStaff([])).toBe(false);
   });
+  it("adds up the pages of a sign-in that holds roles from several modules", () => {
+    const multiRole = viewer([
+      "FINANCE_VIEW", "RECEIPTS_RECORD", "ALLOCATE",
+      "SALES_VIEW", "SALES_ORDERS",
+      "OPERATIONS_VIEW", "WEIGHBRIDGE_RECORD",
+    ], ["finance_officer", "sales_officer", "weighbridge_operator", "hr_officer", "employee"]);
+    expect(homeFor(multiRole)).toBe("/sales/day");
+    for (const path of ["/finance/receivables/receipts", "/sales/orders", "/operations/dashboard", "/operations/weighbridge"]) {
+      expect(canAccessPage(multiRole, path)).toBe(true);
+    }
+    expect(canAccessPage(multiRole, "/finance/settings")).toBe(false);
+  });
+  it("lets an HR administrator manage every sign-in without opening finance data", () => {
+    const hrAdmin = viewer(["STAFF_MANAGE"], ["hr_admin"]);
+    expect(canAccessPage(hrAdmin, "/finance/staff")).toBe(true);
+    expect(homeFor(hrAdmin)).toBe("/finance/staff");
+    for (const path of ["/finance", "/finance/customers", "/operations", "/sales/orders", "/finance/settings"]) {
+      expect(canAccessPage(hrAdmin, path)).toBe(false);
+    }
+  });
   it("matches approver seniority without granting approval powers to administrators", () => {
     expect(canReviewRequest(viewer([], ["finance_manager"]), "finance_supervisor")).toBe(true);
     expect(canReviewRequest(viewer([], ["finance_supervisor"]), "finance_manager")).toBe(false);

@@ -19,7 +19,6 @@ import com.pms.finance.staff.internal.IdentityDirectory.NewPerson;
 import com.pms.finance.staff.internal.IdentityDirectory.Person;
 import com.pms.finance.staff.internal.IdentityDirectory.Session;
 import com.pms.finance.staff.internal.IdentityDirectory.SignInEvent;
-import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -37,6 +36,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -44,9 +44,10 @@ import org.springframework.transaction.annotation.Transactional;
  * The rules for managing people's sign-ins. Keycloak stores them; this decides what is allowed:
  * only the plant's roles can be given, a distributor login is tied to one real distributor and nothing
  * else, nobody can suspend, delete or re-role themselves, and the last active administrator stays.
- * Giving someone the finance manager or system administrator role needs a second person (the finance
- * manager, through approvals). When the installation enforces step-up, every change needs a fresh
- * second factor. Every change is audited (never a password) and the person is told by e-mail.
+ * Only system and HR administrators manage staff, so every role they give takes effect at once, the finance
+ * manager and system administrator roles included: there is no second approval. When the installation
+ * enforces step-up, every change needs a fresh second factor. Every change is audited (never a password)
+ * and the person is told by e-mail.
  */
 @Service
 @Transactional // the audit row commits with the change it records; a refused change leaves no audit row
@@ -87,11 +88,12 @@ public class StaffService {
             Map.entry(Roles.HR_ADMIN, new String[] {"HR administrator", "Runs HR & Payroll: employees, payroll, leave and HR settings."}),
             Map.entry(Roles.HR_OFFICER, new String[] {"HR officer", "Keeps employee records, attendance and leave, and prepares payroll."}),
             Map.entry(Roles.HR_MANAGER, new String[] {"HR manager", "Manages a team in HR & Payroll: their leave, attendance and performance."}),
+            Map.entry(Roles.RECEPTIONIST, new String[] {"Receptionist", "Logs visitors and their hosts at the front desk, and can raise their own tickets."}),
             Map.entry(Roles.EMPLOYEE, new String[] {"Employee", "Sees their own payslips, leave and attendance in HR & Payroll."}),
             Map.entry(Roles.DISTRIBUTOR, new String[] {"Distributor", "Orders, pays and follows deliveries for their own account in the distributor portal."}),
             Map.entry(Roles.RETAILER, new String[] {"Retailer", "Orders cement through a distributor's account, added by that distributor; sees only their own orders, never the account's money."}));
 
-    /** Roles that are never given by one person alone. */
+    /** Manager and administrator roles: their sign-ins are watched, and giving one is audited on its own. */
     static final List<String> PRIVILEGED = List.of(Roles.FINANCE_MANAGER, Roles.SYSTEM_ADMIN);
     /** Sign-in events are kept 90 days in Keycloak; "last signed in" looks back that far. */
     static final Duration SIGN_IN_HISTORY = Duration.ofDays(90);
@@ -191,12 +193,10 @@ public class StaffService {
             attributes.put(CUSTOMER_ATTRIBUTE, List.of(in.customerId().toString()));
         }
         String id = directory.create(new NewPerson(username, names.first(), names.last(), names.email(), true, actions, attributes, password, true));
-        List<String> now = roles.stream().filter(r -> !PRIVILEGED.contains(r)).toList();
-        List<String> later = roles.stream().filter(PRIVILEGED::contains).toList();
-        directory.grant(id, now);
-        audit.record("staff.created", "user", id, null, snapshot(username, names, now, in.customerId(), true, actions));
-        String requestNo = later.isEmpty() ? null : grantPrivileged(id, username, names.first() + " " + names.last(), List.of(), later);
-        return new Created(detail(id).member(), password, requestNo);
+        directory.grant(id, roles);
+        audit.record("staff.created", "user", id, null, snapshot(username, names, roles, in.customerId(), true, actions));
+        auditPrivileged(id, username, List.of(), roles);
+        return new Created(detail(id).member(), password);
     }
 
     public StaffMember update(String id, UpdateInput in) {
@@ -207,8 +207,12 @@ public class StaffService {
         // Roles left out means "keep them as they are", including the distributor link.
         UUID customerId = in.roles() == null ? customerOf(p) : in.customerId();
         List<String> roles = in.roles() == null ? Roles.ALL.stream().filter(pmsCurrent::contains).toList() : validRoles(in.roles(), customerId);
+        if (in.roles() == null && roles.stream().noneMatch(Roles::isPortal) && !roles.contains(Roles.EMPLOYEE)) {
+            roles = Stream.concat(roles.stream(), Stream.of(Roles.EMPLOYEE)).toList();
+        }
         Set<String> wanted = new HashSet<>(roles);
-        if (!wanted.equals(pmsCurrent)) {
+        // Being made an employee is no change of access worth guarding: an administrator who isn't one yet still edits their own name.
+        if (!beyondEmployee(wanted).equals(beyondEmployee(pmsCurrent))) {
             if (isMe(id)) {
                 throw new BusinessRuleException("OWN_ROLES", "You can't change your own roles. Ask another administrator.");
             }
@@ -235,9 +239,6 @@ public class StaffService {
         add.removeAll(pmsCurrent);
         Set<String> remove = new HashSet<>(pmsCurrent);
         remove.removeAll(wanted);
-        // Taking a role away is immediate; giving a privileged one waits for a second person.
-        List<String> later = Roles.ALL.stream().filter(add::contains).filter(PRIVILEGED::contains).toList();
-        add.removeAll(later);
         directory.grant(id, add);
         directory.revoke(id, remove);
         List<String> applied = Roles.ALL.stream().filter(r -> (pmsCurrent.contains(r) && !remove.contains(r)) || add.contains(r)).toList();
@@ -248,9 +249,7 @@ public class StaffService {
                     "Your access to the Golden Cement Ghana Ltd. finance system changed. You now have: " + labels(applied) + ".\n\n"
                             + "If you didn't expect this, tell your system administrator.", "roles");
         }
-        if (!later.isEmpty()) {
-            grantPrivileged(id, p.username(), names.first() + " " + names.last(), applied, later);
-        }
+        auditPrivileged(id, p.username(), List.copyOf(pmsCurrent), List.copyOf(add));
         return detail(id).member();
     }
 
@@ -393,35 +392,54 @@ public class StaffService {
         return "\"" + s.replace("\"", "\"\"") + "\"";
     }
 
-    /* ------------------------------------------------------------------ privileged roles (two people) */
+    /* ------------------------------------------------------------------ privileged roles */
 
     /**
-     * Asks the finance manager to approve giving {@code roles}. If nobody else could approve (a new installation
-     * with one administrator and no finance manager yet), the roles are given now and the audit row says so.
+     * Records, on its own audit line, that a system administrator gave someone the finance manager or system
+     * administrator role. The role is already given: an administrator's word is enough.
      */
-    private String grantPrivileged(String id, String username, String name, List<String> current, List<String> roles) {
-        String me = CurrentUserProvider.current().id();
-        long approvers = directory.members(List.of(Roles.FINANCE_MANAGER)).getOrDefault(Roles.FINANCE_MANAGER, Set.of()).stream()
-                .filter(a -> !a.equals(me) && !a.equals(id))
-                .map(directory::person).flatMap(Optional::stream).filter(Person::enabled).count();
-        if (approvers == 0) {
-            directory.grant(id, roles);
-            audit.record("staff.privileged_grant_unreviewed", "user", id, Map.of("roles", current),
-                    Map.of("roles", roles, "reason", "No finance manager other than the requester and the person could approve it."));
-            return null;
+    private void auditPrivileged(String id, String username, List<String> before, List<String> given) {
+        List<String> privileged = Roles.ALL.stream().filter(given::contains).filter(PRIVILEGED::contains).toList();
+        if (!privileged.isEmpty()) {
+            audit.record("staff.privileged_granted", "user", id, Map.of("roles", before.stream().sorted().toList()),
+                    Map.of("username", username, "added", privileged, "by", CurrentUserProvider.current().label()));
         }
-        Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("userId", id);
-        payload.put("username", username);
-        payload.put("name", name);
-        payload.put("roles", roles);
-        List<String> after = new ArrayList<>(current);
-        roles.stream().filter(r -> !after.contains(r)).forEach(after::add);
-        ApprovalsApi.Ticket ticket = approvals.submit(new ApprovalsApi.Submission(ActionTypes.STAFF_ROLE_GRANT, "user", UUID.fromString(id),
-                username, BigDecimal.ZERO, "Give " + name + " the " + labels(roles) + " role" + (roles.size() > 1 ? "s" : ""),
-                payload, Map.of("roles", labels(current)), Map.of("roles", labels(after))));
-        audit.record("staff.role_grant_requested", "user", id, null, Map.of("roles", roles, "request", ticket.requestNo()));
-        return ticket.requestNo();
+    }
+
+    /**
+     * Requests made before administrators' roles applied at once, still waiting for a finance manager: the
+     * roles are given now (as the administrator asked) and the request is closed. A request for someone who
+     * has since been deleted, suspended or turned into a distributor login is closed without giving anything.
+     * Returns how many requests were closed.
+     */
+    public int settleWaitingRoleRequests() {
+        int closed = 0;
+        for (ApprovalsApi.Pending r : approvals.pending(ActionTypes.STAFF_ROLE_GRANT)) {
+            String id = String.valueOf(r.payload().get("userId"));
+            List<String> roles = r.payload().get("roles") instanceof List<?> list
+                    ? list.stream().map(String::valueOf).filter(Roles.ALL::contains).distinct().toList() : List.of();
+            Optional<Person> person = directory.person(id);
+            Set<String> current = person.map(p -> normalised(directory.rolesOf(id))).orElse(Set.of());
+            String reason;
+            if (person.isEmpty() || !person.get().enabled() || current.stream().anyMatch(Roles::isPortal) || roles.isEmpty()) {
+                reason = person.isEmpty() ? "The account no longer exists."
+                        : !person.get().enabled() ? person.get().username() + " is suspended; give the role again from Manage Staff if they come back."
+                        : roles.isEmpty() ? "The request names no role." : "A distributor login can't hold staff roles.";
+            } else {
+                List<String> missing = roles.stream().filter(role -> !current.contains(role)).toList();
+                directory.grant(id, missing);
+                audit.record("staff.role_granted", "user", id, Map.of("roles", current.stream().filter(Roles.ALL::contains).sorted().toList()),
+                        Map.of("added", roles, "request", r.requestNo(), "reason", "Given by a system administrator; no approval needed."));
+                Person p = person.get();
+                tell(p, p.email(), "Golden Cement Ghana Ltd.: you have a new role",
+                        "You now have the " + labels(roles) + " role in the Golden Cement Ghana Ltd. finance system.\n\n"
+                                + "If you didn't expect this, tell your system administrator.", "roles");
+                reason = "Given directly: roles a system administrator gives no longer need approval.";
+            }
+            approvals.withdraw(r.id(), reason);
+            closed++;
+        }
+        return closed;
     }
 
     /** Pending privileged grants, by person. */
@@ -544,8 +562,18 @@ public class StaffService {
             }
         } else if (customerId != null) {
             throw new BusinessRuleException("STAFF_NOT_CUSTOMER", "Staff accounts are not linked to a distributor.");
+        } else if (!clean.contains(Roles.EMPLOYEE)) {
+            // Every member of staff is also an employee in HR & Payroll; distributor and retailer logins never are.
+            clean = Stream.concat(clean.stream(), Stream.of(Roles.EMPLOYEE)).toList();
         }
         return clean;
+    }
+
+    /** A person's roles apart from the employee role every member of staff holds. */
+    private static Set<String> beyondEmployee(Set<String> roles) {
+        Set<String> out = new HashSet<>(roles);
+        out.remove(Roles.EMPLOYEE);
+        return out;
     }
 
     private static Names names(String first, String last, String email) {
@@ -648,8 +676,7 @@ public class StaffService {
     public record UpdateInput(String firstName, String lastName, String email, List<String> roles, UUID customerId) {
     }
 
-    /** {@code pendingRequestNo}: set when a privileged role waits for the finance manager's approval. */
-    public record Created(StaffMember member, String temporaryPassword, String pendingRequestNo) {
+    public record Created(StaffMember member, String temporaryPassword) {
     }
 
     public record PasswordReset(String temporaryPassword) {

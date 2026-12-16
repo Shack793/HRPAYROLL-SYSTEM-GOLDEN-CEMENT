@@ -45,7 +45,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 /**
  * Wallet money moves only with a fresh second factor (2FA): a distributor who signed in with only a password, or whose
  * code is older than the window, can't pay from the wallet or send an order the wallet pays; one who confirmed in the
- * last few minutes can, and the order then shows it was verified. Credit orders, staff and top-ups are not asked.
+ * last few minutes can, and the order then shows it was verified. Only wallet-funded payments require confirmation; other payment methods and top-ups do not.
  * The sales manager resets a distributor's 2FA after a lost phone.
  */
 @SpringBootTest(properties = {"finance.security.wallet-step-up=true", "finance.security.wallet-step-up-minutes=15"})
@@ -74,6 +74,7 @@ class WalletTwoFactorIntegrationTest {
 
     @BeforeEach
     void setUp() {
+        when(staff.distributorSecondFactors(anyString())).thenReturn(new StaffApi.SecondFactors(true, 0));
         as(FINANCE, () -> {
             pricing.upsertProduct(new PricingService.ProductInput("CEM-SALES-50", "Test cement 42.5R, 50 kg", "CEMENT_BAGGED", "BAG",
                     new BigDecimal("50"), null, "STD", true, "LOCAL"));
@@ -109,7 +110,7 @@ class WalletTwoFactorIntegrationTest {
 
         // Placing and sending at once: refused before anything is written, so the same request can be sent again.
         long count = orderCount(c);
-        BusinessRuleException refused = rule(() -> as(password, () -> orders.create(order(c, 600, "BANK_TRANSFER", true))));
+        BusinessRuleException refused = rule(() -> as(password, () -> orders.create(order(c, 600, "WALLET", true))));
         assertThat(refused.code()).isEqualTo(WalletConfirmation.REQUIRED);
         assertThat(refused.getMessage()).isEqualTo("Confirm it's you with your authenticator code to send this order.");
         assertThat(refused.details()).containsEntry("minutes", 15);
@@ -130,10 +131,10 @@ class WalletTwoFactorIntegrationTest {
                 .isEqualTo(WalletConfirmation.REQUIRED);
         assertThat(as(fresh, () -> orders.update(sent.id(), order(c, 1200, "WALLET", false))).status()).isEqualTo("SUBMITTED");
 
-        // Telling accounts about a top-up brings money in: the usual sign-in is enough.
+        // Reporting incoming money does not spend from the wallet and needs no second factor.
         byte[] proof = "%PDF-1.4 test proof".getBytes(StandardCharsets.US_ASCII);
-        assertThat(as(password, () -> wallet.topUp(new DistributorService.NoticeInput(new BigDecimal("1000"), "MOMO",
-                "TOPUP-" + Ids.newToken(), LocalDate.now()), "proof.pdf", "application/pdf", proof)).get("id")).isNotNull();
+        var topUp = new DistributorService.NoticeInput(new BigDecimal("1000"), "MOMO", "TOPUP-" + Ids.newToken(), LocalDate.now());
+        assertThat(as(password, () -> wallet.topUp(topUp, "proof.pdf", "application/pdf", proof)).get("id")).isNotNull();
         assertThat(as(password, wallet::summary)).containsKey("available");
     }
 
@@ -185,7 +186,7 @@ class WalletTwoFactorIntegrationTest {
     }
 
     @Test
-    void creditOrdersAndStaffAreNotAsked() {
+    void onlyWalletFundedOrdersNeedConfirmation() {
         CustomerView account = distributor("ACCOUNT");
         CurrentUser password = portal(account, "t-2fa-" + Ids.newToken().substring(0, 8), "1", Instant.now());
         Sales.OrderView onCredit = as(password, () -> orders.create(order(account, 600, "CREDIT", true)));
@@ -194,12 +195,29 @@ class WalletTwoFactorIntegrationTest {
         // An order on credit moved to the wallet is a wallet payment: that is asked.
         assertThat(rule(() -> as(password, () -> orders.create(order(account, 600, "WALLET", true)))).code()).isEqualTo(WalletConfirmation.REQUIRED);
 
-        // Golden Cement staff taking an order for a distributor prove their own second factor at sign-in.
         CustomerView prepaid = distributor("PREPAID");
+        CurrentUser payer = portal(prepaid, "t-bank-" + Ids.newToken().substring(0, 8), "1", Instant.now());
+        for (String method : List.of("BANK_TRANSFER", "MOMO")) {
+            Sales.OrderView sent = as(payer, () -> orders.create(order(prepaid, 600, method, true)));
+            assertThat(sent.status()).isEqualTo("SUBMITTED");
+            assertThat(confirmed(sent.id()).get("wallet_confirmed_at")).isNull();
+        }
+        // Staff keep their own sign-in policy.
         Sales.OrderView taken = as(MANAGER, () -> orders.create(order(prepaid, 600, "BANK_TRANSFER", true)));
         assertThat(taken.status()).isEqualTo("SUBMITTED");
         assertThat(confirmed(taken.id()).get("wallet_confirmed_at")).as("only portal confirmations are stamped").isNull();
         assertThat(as(MANAGER, () -> confirmation.required())).isFalse();
+    }
+
+    @Test
+    void removingTheLastFactorInvalidatesAnUnexpiredConfirmation() {
+        CustomerView c = distributor("PREPAID");
+        String id = "t-disabled-" + Ids.newToken().substring(0, 8);
+        CurrentUser fresh = portal(c, id, "2", Instant.now());
+        assertThat(as(fresh, confirmation::confirmed)).isTrue();
+        when(staff.distributorSecondFactors(id)).thenReturn(new StaffApi.SecondFactors(false, 0));
+        assertThat(as(fresh, confirmation::confirmed)).isFalse();
+        assertThat(rule(() -> as(fresh, () -> orders.create(order(c, 600, "WALLET", true)))).code()).isEqualTo(WalletConfirmation.REQUIRED);
     }
 
     @Test
