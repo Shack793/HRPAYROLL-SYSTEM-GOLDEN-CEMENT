@@ -209,10 +209,10 @@ Route::middleware(['career.shared'])->prefix('{userSlug?}/career')->name('career
 });
 
 // Email Templates routes (no middleware for testing)
-Route::get('email-templates', [EmailTemplateController::class, 'index'])->name('email-templates.index');
-Route::get('email-templates/{emailTemplate}', [EmailTemplateController::class, 'show'])->name('email-templates.show');
-Route::put('email-templates/{emailTemplate}/settings', [EmailTemplateController::class, 'updateSettings'])->name('email-templates.update-settings');
-Route::put('email-templates/{emailTemplate}/content', [EmailTemplateController::class, 'updateContent'])->name('email-templates.update-content');
+Route::get('email-templates', [EmailTemplateController::class, 'index'])->middleware(['auth', 'permission:manage-email-settings'])->name('email-templates.index');
+Route::get('email-templates/{emailTemplate}', [EmailTemplateController::class, 'show'])->middleware(['auth', 'permission:manage-email-settings'])->name('email-templates.show');
+Route::put('email-templates/{emailTemplate}/settings', [EmailTemplateController::class, 'updateSettings'])->middleware(['auth', 'permission:manage-email-settings'])->name('email-templates.update-settings');
+Route::put('email-templates/{emailTemplate}/content', [EmailTemplateController::class, 'updateContent'])->middleware(['auth', 'permission:manage-email-settings'])->name('email-templates.update-content');
 
 Route::prefix('hr')->group(function () {
 Route::middleware(['auth', 'verified', 'setting'])->group(function () {
@@ -1282,10 +1282,10 @@ Route::middleware(['auth', 'verified', 'setting'])->group(function () {
         Route::get('language/load', [LanguageController::class, 'load'])->name('language.load');
         Route::match(['POST', 'PATCH'], 'language/save', [LanguageController::class, 'save'])->middleware('permission:edit-language')->name('language.save');
         Route::post('languages/change', [LanguageController::class, 'changeLanguage'])->name('languages.change');
-        Route::post('/languages/create', [LanguageController::class, 'createLanguage'])->name('languages.create');
-        Route::delete('/languages/{languageCode}', [LanguageController::class, 'deleteLanguage'])->name('languages.delete');
-        Route::patch('/languages/{languageCode}/toggle', [LanguageController::class, 'toggleLanguageStatus'])->name('languages.toggle');
-        Route::post('/languages/{locale}/update', [LanguageController::class, 'updateTranslations'])->name('languages.update');
+        Route::post('/languages/create', [LanguageController::class, 'createLanguage'])->middleware('permission:edit-language')->name('languages.create');
+        Route::delete('/languages/{languageCode}', [LanguageController::class, 'deleteLanguage'])->middleware('permission:edit-language')->name('languages.delete');
+        Route::patch('/languages/{languageCode}/toggle', [LanguageController::class, 'toggleLanguageStatus'])->middleware('permission:edit-language')->name('languages.toggle');
+        Route::post('/languages/{locale}/update', [LanguageController::class, 'updateTranslations'])->middleware('permission:edit-language')->name('languages.update');
 
         // Landing Page content management (Super Admin only)
         Route::middleware('App\Http\Middleware\SuperAdminMiddleware')->group(function () {
@@ -1344,5 +1344,5 @@ Route::match(['GET', 'POST'], 'payments/easebuzz/success', [EasebuzzPaymentContr
 Route::post('payments/easebuzz/callback', [EasebuzzPaymentController::class, 'callback'])->name('easebuzz.callback');
 
 // Cookie consent routes
-Route::post('/cookie-consent/store', [CookieConsentController::class, 'store'])->name('cookie.consent.store');
-Route::get('/cookie-consent/download', [CookieConsentController::class, 'download'])->name('cookie.consent.download');
+Route::post('/cookie-consent/store', [CookieConsentController::class, 'store'])->middleware('throttle:20,1')->name('cookie.consent.store');
+Route::get('/cookie-consent/download', [CookieConsentController::class, 'download'])->middleware(['auth', 'permission:manage-cookie-settings'])->name('cookie.consent.download');

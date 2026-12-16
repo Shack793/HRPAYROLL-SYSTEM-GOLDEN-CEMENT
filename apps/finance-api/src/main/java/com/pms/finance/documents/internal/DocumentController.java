@@ -52,6 +52,10 @@ public class DocumentController {
         if (!user.has(Permission.FINANCE_VIEW) && (user.customerId() == null || !user.customerId().equals(doc.customerId()))) {
             throw NotFoundException.of("Document", id);
         }
+        if (!user.has(Permission.FINANCE_VIEW) && !user.has(Permission.PORTAL_ACCOUNT)
+                && accessSources.orderedStream().noneMatch(s -> s.supports(doc.docType()))) {
+            throw NotFoundException.of("Document", id);
+        }
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_PDF)
                 .header(HttpHeaders.CONTENT_DISPOSITION, (download ? ContentDisposition.attachment() : ContentDisposition.inline())

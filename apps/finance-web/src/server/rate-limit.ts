@@ -23,18 +23,22 @@ export async function rateLimit(bucket: string, key: string, perMinute: number):
       count = await redis.incr(k);
       if (count === 1) await redis.expire(k, 70);
     } catch {
-      return { allowed: true, remaining: perMinute, retryAfter }; // Redis down: don't lock everyone out
+      count = countHere(bucket, key, minute);
     }
   } else {
-    const map = (holder.__pmsLimits ??= new Map());
-    const k = `${bucket}:${key}`;
-    const w = map.get(k);
-    if (!w || w.minute !== minute) map.set(k, { minute, count: 1 });
-    else w.count++;
-    count = map.get(k)!.count;
-    if (map.size > 20_000) for (const [mk, mv] of map) if (mv.minute < minute) map.delete(mk);
+    count = countHere(bucket, key, minute);
   }
   return { allowed: count <= perMinute, remaining: Math.max(0, perMinute - count), retryAfter };
+}
+
+function countHere(bucket: string, key: string, minute: number): number {
+  const map = (holder.__pmsLimits ??= new Map());
+  const k = `${bucket}:${key}`;
+  const w = map.get(k);
+  if (!w || w.minute !== minute) map.set(k, { minute, count: 1 });
+  else w.count++;
+  if (map.size > 20_000) for (const [mk, mv] of map) if (mv.minute < minute) map.delete(mk);
+  return map.get(k)!.count;
 }
 
 export function tooMany(retryAfter: number, json = true): Response {

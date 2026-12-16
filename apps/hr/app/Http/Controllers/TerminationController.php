@@ -378,6 +378,10 @@ class TerminationController extends Controller
                 return redirect()->back()->with('error', __('You do not have permission to access this document'));
             }
 
+            if (!Auth::user()->can('manage-any-terminations') && $termination->created_by != Auth::id() && $termination->employee_id != Auth::id()) {
+                return redirect()->back()->with('error', __('You do not have permission to access this document'));
+            }
+
             if (!$termination->documents) {
                 return redirect()->back()->with('error', __('Document file not found'));
             }

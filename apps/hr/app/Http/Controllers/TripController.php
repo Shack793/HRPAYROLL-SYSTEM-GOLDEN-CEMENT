@@ -436,6 +436,10 @@ class TripController extends Controller
             return redirect()->back()->with('error', 'You do not have permission to access this document');
         }
 
+        if (!Auth::user()->can('manage-any-trips') && $trip->created_by != Auth::id() && $trip->employee_id != Auth::id()) {
+            return redirect()->back()->with('error', 'You do not have permission to access this document');
+        }
+
         if (!$trip->documents) {
             return redirect()->back()->with('error', 'Document file not found');
         }

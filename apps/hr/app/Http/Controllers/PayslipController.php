@@ -208,6 +208,9 @@ class PayslipController extends Controller
             $payslip = Payslip::with(['employee', 'payrollEntry.payrollRun', 'payrollEntry.employee.employee'])
                 ->where('id', $payslipId)
                 ->whereIn('created_by', getCompanyAndUsersId())
+                ->when(!Auth::user()->can('manage-any-payslips'), function ($q) {
+                    $q->where('employee_id', Auth::id());
+                })
                 ->first();
 
             if (!$payslip) {

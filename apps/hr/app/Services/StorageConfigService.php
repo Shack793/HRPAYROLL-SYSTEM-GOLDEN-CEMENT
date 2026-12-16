@@ -41,7 +41,8 @@ class StorageConfigService
 
         return [
             'mimes:' . $allowedTypes,
-            'max:' . $maxSize
+            'max:' . $maxSize,
+            new \App\Rules\SafeUpload(),
         ];
     }
 

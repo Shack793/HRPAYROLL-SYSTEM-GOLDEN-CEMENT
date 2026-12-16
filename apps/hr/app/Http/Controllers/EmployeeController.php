@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Inertia\Inertia;
 use Spatie\Permission\Models\Role;
+use Illuminate\Support\Str;
 
 class EmployeeController extends Controller
 {
@@ -302,7 +303,7 @@ class EmployeeController extends Controller
                 if ($request->hasFile('profile_image')) {
                     $filenameWithExt = $request->file('profile_image')->getClientOriginalName();
                     $extension = $request->file('profile_image')->getClientOriginalExtension();
-                    $fileNameToStore = 'avatar_' . time() . '.' . $extension;
+                    $fileNameToStore = 'avatar_' . Str::random(32) . '.' . $extension;
                     $upload = upload_file($request, 'profile_image', $fileNameToStore, 'avatars');
 
                     if ($upload['status'] == true) {
@@ -372,7 +373,7 @@ class EmployeeController extends Controller
                         if ($request->hasFile("documents.$index.file")) {
                             $file = $request->file("documents.$index.file");
                             $extension = $file->getClientOriginalExtension();
-                            $fileNameToStore = 'document_' . time() . '_' . $index . '.' . $extension;
+                            $fileNameToStore = 'document_' . Str::random(32) . '_' . $index . '.' . $extension;
 
                             $upload = upload_file($request, "documents.$index.file", $fileNameToStore, 'employee_document', ['mimes:jpeg,png,jpg,pdf,doc,docx', 'max:5120']);
 
@@ -427,6 +428,10 @@ class EmployeeController extends Controller
             // Check if employee belongs to current company
             $companyUserIds = getCompanyAndUsersId();
             if (!in_array($employee->created_by, $companyUserIds)) {
+                return redirect()->back()->with('error', __('You do not have permission to view this employee'));
+            }
+
+            if (!Auth::user()->can('manage-any-employees') && $employee->created_by != Auth::id() && $employee->user_id != Auth::id()) {
                 return redirect()->back()->with('error', __('You do not have permission to view this employee'));
             }
 
@@ -553,7 +558,7 @@ class EmployeeController extends Controller
         }
 
         $file = $request->file('file');
-        $fileNameToStore = 'document_' . time() . '_' . $user->id . '.' . $file->getClientOriginalExtension();
+        $fileNameToStore = 'document_' . Str::random(32) . '_' . $user->id . '.' . $file->getClientOriginalExtension();
 
         $upload = upload_file($request, 'file', $fileNameToStore, 'employee_document', ['mimes:jpeg,png,jpg,pdf,doc,docx', 'max:5120']);
 
@@ -767,7 +772,7 @@ class EmployeeController extends Controller
                     }
                     $filenameWithExt = $request->file('profile_image')->getClientOriginalName();
                     $extension = $request->file('profile_image')->getClientOriginalExtension();
-                    $fileNameToStore = 'avatar_' . time() . '.' . $extension;
+                    $fileNameToStore = 'avatar_' . Str::random(32) . '.' . $extension;
                     $upload = upload_file($request, 'profile_image', $fileNameToStore, 'avatars');
 
                     if ($upload['status'] == true) {
@@ -821,7 +826,7 @@ class EmployeeController extends Controller
                         if ($request->hasFile("documents.$index.file")) {
                             $file = $request->file("documents.$index.file");
                             $extension = $file->getClientOriginalExtension();
-                            $fileNameToStore = 'document_' . time() . '_' . $index . '.' . $extension;
+                            $fileNameToStore = 'document_' . Str::random(32) . '_' . $index . '.' . $extension;
 
                             $upload = upload_file($request, "documents.$index.file", $fileNameToStore, 'employee_document', ['mimes:jpeg,png,jpg,pdf,doc,docx', 'max:5120']);
 
@@ -1041,6 +1046,10 @@ class EmployeeController extends Controller
 
         $companyUserIds = getCompanyAndUsersId();
         if (!in_array($user->created_by, $companyUserIds)) {
+            return redirect()->back()->with('error', __('You do not have permission to access this employee'));
+        }
+
+        if (!Auth::user()->can('manage-any-employees') && $user->created_by != Auth::id() && $user->id != Auth::id()) {
             return redirect()->back()->with('error', __('You do not have permission to access this employee'));
         }
 
@@ -1484,7 +1493,7 @@ class EmployeeController extends Controller
     public function parseFile(Request $request)
     {
         if (Auth::user()->can('import-employee')) {
-            $rules = ['file' => 'required|mimes:csv,txt,xlsx,xls'];
+            $rules = ['file' => ['required', 'mimes:csv,txt,xlsx,xls', new \App\Rules\SafeUpload()]];
             $validator = Validator::make($request->all(), $rules);
 
             if ($validator->fails()) {

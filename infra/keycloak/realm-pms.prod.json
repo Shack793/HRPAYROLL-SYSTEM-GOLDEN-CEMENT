@@ -388,6 +388,30 @@
       {
         "name": "employee",
         "description": "Employee: their own payslips, leave and attendance in HR & Payroll"
+      },
+      {
+        "name": "hse_officer",
+        "description": "HSE officer: records incidents, hazards, inspections, permits to work, environmental readings and training"
+      },
+      {
+        "name": "hse_manager",
+        "description": "HSE manager: approves permits to work (never their own), closes incidents with consequences and sets the limits"
+      },
+      {
+        "name": "lab_analyst",
+        "description": "Lab analyst: registers samples from raw materials to dispatch, records test results and bag weight checks"
+      },
+      {
+        "name": "quality_manager",
+        "description": "Quality manager: sets the specifications, accepts or rejects raw materials and releases or holds cement"
+      },
+      {
+        "name": "corporate_affairs_officer",
+        "description": "Corporate affairs officer: logs requests, carries out the actions, files evidence and keeps the licences"
+      },
+      {
+        "name": "corporate_affairs_head",
+        "description": "Head of corporate affairs: signs or returns requests (never their own) and follows progress by pillar"
       }
     ],
     "client": {
@@ -953,7 +977,13 @@
         "gate_officer",
         "warehouse_officer",
         "weighbridge_supervisor",
-        "driver"
+        "driver",
+        "hse_officer",
+        "hse_manager",
+        "lab_analyst",
+        "quality_manager",
+        "corporate_affairs_officer",
+        "corporate_affairs_head"
       ]
     },
     {
@@ -985,7 +1015,13 @@
         "hr_officer",
         "hr_manager",
         "employee",
-        "driver"
+        "driver",
+        "hse_officer",
+        "hse_manager",
+        "lab_analyst",
+        "quality_manager",
+        "corporate_affairs_officer",
+        "corporate_affairs_head"
       ]
     }
   ],

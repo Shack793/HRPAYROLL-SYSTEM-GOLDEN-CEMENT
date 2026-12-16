@@ -625,6 +625,10 @@ class ComplaintController extends Controller
                 return redirect()->back()->with('error', __('You do not have permission to access this document'));
             }
 
+            if (!Auth::user()->can('manage-any-complaints') && $complaint->created_by != Auth::id() && $complaint->against_employee_id != Auth::id() && $complaint->assigned_to != Auth::id()) {
+                return redirect()->back()->with('error', __('You do not have permission to access this document'));
+            }
+
             if (!$complaint->documents) {
                 return redirect()->back()->with('error', __('Document file not found'));
             }

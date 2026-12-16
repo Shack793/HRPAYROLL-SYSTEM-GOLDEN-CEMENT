@@ -85,8 +85,12 @@ function check(realm) {
     if (c.fullScopeAllowed !== false) problems.push(`${c.clientId} has full scope`);
     if (c.secret && !/^\$\{[A-Z0-9_]+\}$/.test(c.secret)) problems.push(`${c.clientId} has a literal secret`);
     if (c.publicClient && c.clientId !== "account-console") problems.push(`${c.clientId} is a public client`);
+    for (const uri of c.redirectUris ?? []) if (uri === "*" || /^(\$\{[A-Za-z0-9_]+\}|https?:\/\/[^/]+)\/\*$/.test(uri)) problems.push(`${c.clientId} accepts any redirect address (${uri})`);
+    if ((c.webOrigins ?? []).includes("*")) problems.push(`${c.clientId} allows every web origin`);
     for (const uri of [...(c.redirectUris ?? []), ...(c.webOrigins ?? [])]) if (/localhost|127\.0\.0\.1/.test(uri)) problems.push(`${c.clientId} points at ${uri}`);
   }
+  if (realm.bruteForceProtected !== true) problems.push("brute-force protection must be on");
+  if (!(realm.failureFactor <= 10)) problems.push("failureFactor must be 10 or fewer");
   if (!realm.browserFlow || realm.browserFlow === "browser") problems.push("the levels-of-authentication browser flow is not in use");
   if (!realm.eventsEnabled || !realm.adminEventsEnabled) problems.push("sign-in and admin events must be on");
   if (!/passwordBlacklist/.test(realm.passwordPolicy ?? "")) problems.push("the password policy has no blocked-password list");

@@ -108,6 +108,7 @@ class FleetController {
 
     @Operation(summary = "Appointments by departure date (default: the last week and the next month)")
     @GetMapping("/appointments")
+    @PreAuthorize("hasAnyAuthority('PERM_APPOINTMENTS_MANAGE', 'PERM_FLEET_MANAGE', 'PERM_OPERATIONS_OVERSIGHT', 'PERM_GATE_RECORD', 'PERM_WEIGHBRIDGE_RECORD')")
     List<AppointmentView> appointments(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
                                        @RequestParam(required = false) String status,
@@ -116,6 +117,7 @@ class FleetController {
     }
 
     @GetMapping("/appointments/{id}")
+    @PreAuthorize("hasAnyAuthority('PERM_APPOINTMENTS_MANAGE', 'PERM_FLEET_MANAGE', 'PERM_OPERATIONS_OVERSIGHT', 'PERM_GATE_RECORD', 'PERM_WEIGHBRIDGE_RECORD')")
     AppointmentView appointment(@PathVariable UUID id) {
         return appointments.get(id);
     }
@@ -162,12 +164,14 @@ class FleetController {
 
     @Operation(summary = "A pickup's loads: out, loaded at the supplier, in over the weighbridge")
     @GetMapping("/appointments/{id}/loads")
+    @PreAuthorize("hasAnyAuthority('PERM_APPOINTMENTS_MANAGE', 'PERM_FLEET_MANAGE', 'PERM_OPERATIONS_OVERSIGHT', 'PERM_GATE_RECORD', 'PERM_WEIGHBRIDGE_RECORD')")
     List<Appointments.TripLoad> loads(@PathVariable UUID id) {
         return appointments.loads(id);
     }
 
     @Operation(summary = "The trip's timeline: route chosen and approved, out, loaded, delivered, off route, back")
     @GetMapping("/appointments/{id}/timeline")
+    @PreAuthorize("hasAnyAuthority('PERM_APPOINTMENTS_MANAGE', 'PERM_FLEET_MANAGE', 'PERM_OPERATIONS_OVERSIGHT', 'PERM_GATE_RECORD', 'PERM_WEIGHBRIDGE_RECORD')")
     List<TripLog.TripEvent> timeline(@PathVariable UUID id) {
         appointments.get(id);
         return log.list(id);

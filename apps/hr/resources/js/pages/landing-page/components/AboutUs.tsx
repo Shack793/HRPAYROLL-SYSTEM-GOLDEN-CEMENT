@@ -3,6 +3,7 @@ import { Target, Heart, Award, Lightbulb, Star, Shield, Users, Zap } from 'lucid
 import { useTranslation } from 'react-i18next';
 import { useScrollAnimation } from '../../../hooks/useScrollAnimation';
 import { getImagePath } from '@/utils/helpers';
+import { sanitizeHtml } from '@/lib/sanitize';
 
 interface AboutUsProps {
   brandColor?: string;
@@ -145,7 +146,7 @@ export default function AboutUs({ settings, sectionData, brandColor = '#3b82f6' 
         {sectionData.story_title || t('Connecting every team behind Golden Cement')}
       </h3>
       <div className="text-muted-foreground mb-8 leading-relaxed" dangerouslySetInnerHTML={{
-        __html: (sectionData.story_content || t('Golden Cement’s day-to-day operations depend on coordinated teams across the plant, office, and field. This workplace brings employee information, payroll, shifts, attendance, and internal services together, helping teams stay informed and giving authorized managers a clearer view of workforce operations.')).replace(/\n/g, '</p><p class="mb-6">')
+        __html: sanitizeHtml((sectionData.story_content || t('Golden Cement’s day-to-day operations depend on coordinated teams across the plant, office, and field. This workplace brings employee information, payroll, shifts, attendance, and internal services together, helping teams stay informed and giving authorized managers a clearer view of workforce operations.')).replace(/\n/g, '</p><p class="mb-6">'))
       }} />
       {stats.length > 0 && (
         <div className={`flex items-center gap-8 ${centered ? 'justify-center' : ''}`}>
@@ -179,7 +180,7 @@ export default function AboutUs({ settings, sectionData, brandColor = '#3b82f6' 
                   {sectionData.story_title || t('Connecting every team behind Golden Cement')}
                 </h3>
                 <div className="mb-6 leading-relaxed opacity-90" dangerouslySetInnerHTML={{
-                  __html: (sectionData.story_content || t('Golden Cement’s day-to-day operations depend on coordinated teams across the plant, office, and field. This workplace brings employee information, payroll, shifts, attendance, and internal services together, helping teams stay informed and giving authorized managers a clearer view of workforce operations.')).replace(/\n/g, '</p><p class="mb-4">')
+                  __html: sanitizeHtml((sectionData.story_content || t('Golden Cement’s day-to-day operations depend on coordinated teams across the plant, office, and field. This workplace brings employee information, payroll, shifts, attendance, and internal services together, helping teams stay informed and giving authorized managers a clearer view of workforce operations.')).replace(/\n/g, '</p><p class="mb-4">'))
                 }} />
                 {stats.length > 0 && (
                   <div className="flex items-center justify-center gap-8">

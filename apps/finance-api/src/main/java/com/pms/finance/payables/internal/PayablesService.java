@@ -679,6 +679,34 @@ public class PayablesService implements PayablesApi {
 
     /* ================================================================ types and handlers */
 
+    @Override
+    @Transactional
+    public UUID addOperationsSupplier(SupplierProfile p) {
+        if (!OPERATIONS_CATEGORIES.contains(p.category())) {
+            throw new BusinessRuleException("BAD_CATEGORY", "Choose raw material, packaging or logistics.");
+        }
+        Map<String, Object> created = saveSupplier(null, new SupplierInput(p.name(), p.tin(), p.category(), null, null, null, null, p.email(), p.phone(),
+                p.address(), null, null, null, null, null, null));
+        return (UUID) created.get("id");
+    }
+
+    @Override
+    @Transactional
+    public void updateSupplierProfile(UUID supplierId, SupplierProfile p) {
+        if (!OPERATIONS_CATEGORIES.contains(String.valueOf(supplier(supplierId).get("category"))) || !OPERATIONS_CATEGORIES.contains(p.category())) {
+            throw new BusinessRuleException("BAD_CATEGORY", "Only raw material, packaging and logistics suppliers are kept here.");
+        }
+        saveSupplier(supplierId, new SupplierInput(p.name(), p.tin(), p.category(), null, null, null, null, p.email(), p.phone(), p.address(), null, null,
+                null, null, null, null));
+    }
+
+    @Override
+    @Transactional
+    public void setSupplierStatus(UUID supplierId, String status) {
+        supplier(supplierId);
+        saveSupplier(supplierId, new SupplierInput(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, status));
+    }
+
     public record SupplierInput(String name, String tin, String category, String currency, Integer termsDays, String whtType,
                                 Boolean vatRegistered, String email, String phone, String address, String bankName,
                                 String bankAccount, String momoNumber, String defaultExpenseAccount, Boolean resident,

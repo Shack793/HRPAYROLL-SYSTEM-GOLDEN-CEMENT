@@ -28,7 +28,7 @@ class ProfileUpdateRequest extends FormRequest
                 Rule::unique(User::class)->ignore($this->user()->id),
             ],
 
-            'avatar' => ['nullable', 'image', 'mimes:jpeg,png,jpg,gif'],
+            'avatar' => ['nullable', 'image', 'mimes:jpeg,png,jpg,gif', new \App\Rules\SafeUpload()],
             '_method' => ['sometimes', 'string', 'in:PATCH'],
         ];
     }

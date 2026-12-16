@@ -78,6 +78,12 @@ public class StaffService {
             Map.entry(Roles.OPERATIONS_VIEWER, new String[] {"Operations viewer", "Sees plant operations; changes nothing."}),
             Map.entry(Roles.WEIGHBRIDGE_SUPERVISOR, new String[] {"Weighbridge supervisor", "Reviews weighing exceptions at the weighbridge and approves receipt adjustments; never their own."}),
             Map.entry(Roles.WAREHOUSE_OFFICER, new String[] {"Warehouse officer", "Confirms raw-material offloads into the warehouse."}),
+            Map.entry(Roles.HSE_OFFICER, new String[] {"HSE officer", "Records incidents, hazards, inspections, permits to work, environmental readings and training; follows corrective actions."}),
+            Map.entry(Roles.HSE_MANAGER, new String[] {"HSE manager", "Runs health, safety and environment: approves permits to work (never their own), closes incidents and sets the limits."}),
+            Map.entry(Roles.LAB_ANALYST, new String[] {"Lab analyst", "Registers samples from raw materials to dispatch, records test results and bag weight checks."}),
+            Map.entry(Roles.QUALITY_MANAGER, new String[] {"Quality manager", "Sets the specifications, accepts or rejects raw materials and releases or holds cement for dispatch."}),
+            Map.entry(Roles.CORPORATE_AFFAIRS_OFFICER, new String[] {"Corporate affairs officer", "Logs corporate affairs requests, carries out the actions, files the evidence and keeps the licences."}),
+            Map.entry(Roles.CORPORATE_AFFAIRS_HEAD, new String[] {"Head of corporate affairs", "Approves or returns corporate affairs requests (never their own) and follows progress by pillar."}),
             Map.entry(Roles.HR_ADMIN, new String[] {"HR administrator", "Runs HR & Payroll: employees, payroll, leave and HR settings."}),
             Map.entry(Roles.HR_OFFICER, new String[] {"HR officer", "Keeps employee records, attendance and leave, and prepares payroll."}),
             Map.entry(Roles.HR_MANAGER, new String[] {"HR manager", "Manages a team in HR & Payroll: their leave, attendance and performance."}),
@@ -301,6 +307,8 @@ public class StaffService {
     public PasswordReset resetPassword(String id) {
         freshSecondFactor();
         Person p = require(id);
+        refuseTakeover(id, "reset the password of", "You can't set a temporary password for a finance manager or system administrator. "
+                + "Require the action \"change password\" for them instead, so they choose it themselves when they next sign in.");
         String password = Passwords.temporary();
         directory.setPassword(id, password, true);
         directory.signOut(id);
@@ -345,6 +353,8 @@ public class StaffService {
     public StaffMember removeCredential(String id, String credentialId) {
         freshSecondFactor();
         Person p = require(id);
+        refuseTakeover(id, "remove a sign-in method from", "You can't remove a sign-in method from a finance manager or system administrator here. "
+                + "The server administrator does it in the identity server's admin console.");
         Credential c = directory.credentials(id).stream().filter(x -> x.id().equals(credentialId)).findFirst()
                 .orElseThrow(() -> new NotFoundException("That sign-in method"));
         if ("password".equals(c.type())) {
@@ -434,6 +444,16 @@ public class StaffService {
     }
 
     /* ------------------------------------------------------------------ rules */
+
+    private void refuseTakeover(String id, String what, String privilegedMessage) {
+        if (isMe(id)) {
+            throw new BusinessRuleException("OWN_ACCOUNT", "You can't " + what + " your own account here. Ask another system administrator.");
+        }
+        Set<String> held = directory.rolesOf(id);
+        if (PRIVILEGED.stream().anyMatch(held::contains)) {
+            throw new BusinessRuleException("SECOND_ADMIN_REQUIRED", privilegedMessage);
+        }
+    }
 
     /** When step-up is enforced, staff changes need a sign-in with a second factor (acr 2). */
     private void freshSecondFactor() {

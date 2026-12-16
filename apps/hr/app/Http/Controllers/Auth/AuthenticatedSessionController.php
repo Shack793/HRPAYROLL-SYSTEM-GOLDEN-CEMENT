@@ -65,8 +65,8 @@ class AuthenticatedSessionController extends Controller
                         'ignore_errors' => true
                     ]
                 ]);
-                $response = @file_get_contents('http://ip-api.com/php/' . $ip, false, $context);
-                $query = $response ? @unserialize($response) : [];
+                $response = @file_get_contents('http://ip-api.com/json/' . $ip, false, $context);
+                $query = $response ? json_decode($response, true) : [];
                 if (!is_array($query)) {
                     $query = [];
                 }

@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { toast } from '@/components/custom-toast';
 import { hasPermission } from '@/utils/authorization';
+import { sanitizeHtml } from '@/lib/sanitize';
 import {
   ArrowLeft, Edit, Calendar, MapPin, Building, DollarSign, Clock, Star,
   Briefcase, Users, FileText, CheckCircle2, Copy, ExternalLink,
@@ -256,7 +257,7 @@ export default function ShowJobPosting() {
                 <CardContent className="pt-4 max-h-[150px] overflow-x-auto">
                   <div
                     className="prose dark:prose-invert max-w-none prose-headings:font-semibold prose-headings:text-foreground dark:prose-headings:text-foreground prose-h1:text-xl prose-h2:text-lg prose-h3:text-base prose-p:text-foreground dark:prose-p:text-foreground prose-p:leading-relaxed prose-strong:text-foreground dark:prose-strong:text-foreground prose-ul:text-foreground dark:prose-ul:text-foreground prose-ol:text-foreground dark:prose-ol:text-foreground prose-li:my-1 prose-a:text-primary hover:prose-a:underline prose-blockquote:border-l-4 prose-blockquote:border-primary/40 prose-blockquote:pl-4 prose-blockquote:italic prose-code:bg-muted prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded prose-code:text-sm"
-                    dangerouslySetInnerHTML={{ __html: jobPosting.description }}
+                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(jobPosting.description) }}
                   />
                 </CardContent>
               </Card>
@@ -274,7 +275,7 @@ export default function ShowJobPosting() {
                 <CardContent className="pt-4 max-h-[150px] overflow-x-auto">
                   <div
                     className="prose dark:prose-invert max-w-none prose-headings:font-semibold prose-headings:text-foreground dark:prose-headings:text-foreground prose-h1:text-xl prose-h2:text-lg prose-h3:text-base prose-p:text-foreground dark:prose-p:text-foreground prose-p:leading-relaxed prose-strong:text-foreground dark:prose-strong:text-foreground prose-ul:text-foreground dark:prose-ul:text-foreground prose-ol:text-foreground dark:prose-ol:text-foreground prose-li:my-1 prose-a:text-primary hover:prose-a:underline prose-blockquote:border-l-4 prose-blockquote:border-primary/40 prose-blockquote:pl-4 prose-blockquote:italic prose-code:bg-muted prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded prose-code:text-sm"
-                    dangerouslySetInnerHTML={{ __html: jobPosting.requirements }}
+                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(jobPosting.requirements) }}
                   />
                 </CardContent>
               </Card>
@@ -292,7 +293,7 @@ export default function ShowJobPosting() {
                 <CardContent className="pt-4 max-h-[150px] overflow-x-auto">
                   <div
                     className="prose dark:prose-invert max-w-none prose-headings:font-semibold prose-headings:text-foreground dark:prose-headings:text-foreground prose-h1:text-xl prose-h2:text-lg prose-h3:text-base prose-p:text-foreground dark:prose-p:text-foreground prose-p:leading-relaxed prose-strong:text-foreground dark:prose-strong:text-foreground prose-ul:text-foreground dark:prose-ul:text-foreground prose-ol:text-foreground dark:prose-ol:text-foreground prose-li:my-1 prose-a:text-primary hover:prose-a:underline prose-blockquote:border-l-4 prose-blockquote:border-primary/40 prose-blockquote:pl-4 prose-blockquote:italic prose-code:bg-muted prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded prose-code:text-sm"
-                    dangerouslySetInnerHTML={{ __html: jobPosting.benefits }}
+                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(jobPosting.benefits) }}
                   />
                 </CardContent>
               </Card>

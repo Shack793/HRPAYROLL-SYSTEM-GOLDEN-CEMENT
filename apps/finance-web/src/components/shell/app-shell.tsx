@@ -78,6 +78,11 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
   const fleet = useApi<{ total: number }>(!portal && perms.has("FLEET_APPROVE") ? "/api/v1/operations/fleet/approvals/counts" : null, undefined, { refetchInterval: 60_000 });
   const supply = useApi<{ awaitingSignOff: number; unmatched: number }>(!portal && (perms.has("SUPPLY_MANAGE") || perms.has("OPERATIONS_APPROVE"))
     ? "/api/v1/supply/summary" : null, undefined, { refetchInterval: 120_000 });
+  const hse = useApi<{ attention: number }>(!portal && perms.has("HSE_MANAGE") ? "/api/v1/hse/summary" : null, undefined, { refetchInterval: 120_000 });
+  const lab = useApi<{ attention: number }>(!portal && perms.has("QUALITY_RECORD") ? "/api/v1/quality/summary" : null, undefined, { refetchInterval: 120_000 });
+  const corporate = useApi<{ attention: number }>(!portal && perms.has("COMPLIANCE_VIEW") ? "/api/v1/compliance/summary" : null, undefined, { refetchInterval: 120_000 });
+  const planning = useApi<{ orderNow: number; runsOut: number }>(!portal && canAccessPage(me, "/operations/planning") ? "/api/v1/operations/inventory/forecast/summary" : null,
+    undefined, { refetchInterval: 120_000 });
   const badges: Record<string, number | undefined> = {
     approvals: counts.data?.awaitingMe,
     unbilled: unbilled.data?.unbilled,
@@ -93,6 +98,10 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
     stockLow: portalHome.data?.stockLow,
     fleet: fleet.data?.total,
     supply: supply.data ? (perms.has("SUPPLY_MANAGE") ? supply.data.unmatched : 0) + (perms.has("OPERATIONS_APPROVE") ? supply.data.awaitingSignOff : 0) : undefined,
+    hse: hse.data?.attention,
+    lab: lab.data?.attention,
+    corporate: corporate.data?.attention,
+    planning: (planning.data?.orderNow ?? 0) + (planning.data?.runsOut ?? 0) || undefined,
   };
 
   const toggle = () => {
@@ -160,7 +169,7 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
   const currentHref = portal && tab && tab !== "invoices" ? `${pathname}?tab=${tab}` : pathname;
   const isActive = (href: string) => portal
     ? href === currentHref || (!href.includes("?") && href !== "/portal" && !(href === "/portal/team" && currentHref === "/portal/team/dashboard") && currentHref.startsWith(`${href}/`))
-    : href === "/finance" || href === "/sales" || href === "/operations" ? pathname === href
+    : ["/finance", "/sales", "/operations", "/operations/hse", "/operations/lab", "/corporate"].includes(href) ? pathname === href
       : href === "/driver" ? pathname === href || pathname.startsWith("/driver/trips/") : pathname === href || pathname.startsWith(`${href}/`);
   const plant = pathname.startsWith("/operations") || (perms.has("OPERATIONS_VIEW") && !perms.has("FINANCE_VIEW"));
   // Messages and the profile belong to everyone: the header names the workspace the person starts their day in.
@@ -242,7 +251,7 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
         <header className="workspace-header sticky top-0 z-30 flex h-[76px] items-center gap-3 border-b border-border bg-bg/80 px-4 backdrop-blur-md md:px-6">
           <button ref={mobileTrigger} className="navigation-trigger lg:hidden" onClick={() => setMobileOpen(true)} aria-expanded={mobileOpen} aria-haspopup="dialog" aria-label="Open navigation"><PanelLeft className="size-5" /></button>
           <button className="navigation-trigger hidden lg:inline-flex" onClick={toggle} aria-expanded={!collapsed} aria-controls="desktop-sidebar" aria-label={collapsed ? "Expand navigation" : "Collapse navigation"}><PanelLeft className="size-[18px]" /></button>
-          <div className="mr-auto hidden min-w-0 md:block"><p className="text-[10px] font-semibold uppercase tracking-[.18em] text-faint">Workspace / {portal ? "Distributor portal" : area.startsWith("/executive") ? "Executive" : plant || area.startsWith("/operations") ? "Operations" : area.startsWith("/sales") ? "Sales" : "Finance"}</p><p className="mt-1 truncate text-sm font-semibold text-ink">{currentPage}</p></div>
+          <div className="mr-auto hidden min-w-0 md:block"><p className="text-[10px] font-semibold uppercase tracking-[.18em] text-faint">Workspace / {portal ? "Distributor portal" : area.startsWith("/executive") ? "Executive" : area.startsWith("/corporate") ? "Corporate affairs" : plant || area.startsWith("/operations") ? "Operations" : area.startsWith("/sales") ? "Sales" : "Finance"}</p><p className="mt-1 truncate text-sm font-semibold text-ink">{currentPage}</p></div>
           <button onClick={() => setPaletteOpen(true)} aria-label="Search anything"
             className="flex size-9 shrink-0 items-center justify-center gap-2 rounded-lg border border-border bg-surface text-[13.5px] text-faint shadow-[0_1px_1px_rgba(11,27,51,.03)] transition-colors hover:border-border-strong sm:h-9 sm:w-auto sm:min-w-0 sm:max-w-[330px] sm:flex-1 sm:justify-start sm:px-3">
             <Search className="size-4" />

@@ -36,7 +36,13 @@ class PortalRouter
         'operations_supervisor',
         'operations_viewer',
         'driver',
+        'hse_officer',
+        'hse_manager',
+        'lab_analyst',
+        'quality_manager',
     ];
+
+    public const CORPORATE_ROLES = ['corporate_affairs_officer', 'corporate_affairs_head'];
 
     /** Realm roles that make a person HR department staff: HR is their main workspace. */
     public const HR_STAFF_ROLES = ['hr_admin', 'hr_officer'];
@@ -62,7 +68,7 @@ class PortalRouter
             return $hr;
         }
 
-        if (array_intersect($roles, [...self::FINANCE_ROLES, ...self::PLANT_ROLES]) !== []) {
+        if (array_intersect($roles, [...self::FINANCE_ROLES, ...self::PLANT_ROLES, ...self::CORPORATE_ROLES]) !== []) {
             return ['key' => 'finance', 'url' => self::financeUrl()];
         }
 
@@ -121,6 +127,10 @@ class PortalRouter
             $modules[] = ['key' => 'plant', 'label' => 'Plant Operations', 'url' => self::plantUrl()];
         }
 
+        if (array_intersect($roles, self::CORPORATE_ROLES) !== []) {
+            $modules[] = ['key' => 'corporate', 'label' => 'Corporate Affairs', 'url' => self::corporateUrl()];
+        }
+
         return $modules;
     }
 
@@ -133,6 +143,13 @@ class PortalRouter
         }
 
         return $url;
+    }
+
+    public static function corporateUrl(): string
+    {
+        $plant = self::plantUrl();
+
+        return str_ends_with($plant, '/operations') ? substr($plant, 0, -strlen('/operations')).'/corporate' : '/corporate';
     }
 
     public static function plantUrl(): string

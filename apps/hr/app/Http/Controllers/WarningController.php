@@ -430,6 +430,10 @@ class WarningController extends Controller
                 return redirect()->back()->with('error', __('You do not have permission to access this document'));
             }
 
+            if (!Auth::user()->can('manage-any-warnings') && $warning->created_by != Auth::id() && $warning->employee_id != Auth::id()) {
+                return redirect()->back()->with('error', __('You do not have permission to access this document'));
+            }
+
             if (!$warning->documents) {
                 return redirect()->back()->with('error', __('Document file not found'));
             }

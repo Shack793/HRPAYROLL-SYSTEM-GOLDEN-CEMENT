@@ -4,6 +4,7 @@ import { ACCOUNT_ACTIONS, type AccountAction, oidc, redirectUri, sealTransaction
 import { clientIp } from "@/server/client-ip";
 import { env } from "@/server/env";
 import { rateLimit, tooMany } from "@/server/rate-limit";
+import { safePath } from "@/lib/safe-path";
 
 /**
  * Starts sign-in: Authorization Code with PKCE. The verifier, state and nonce travel in an encrypted cookie.
@@ -56,7 +57,5 @@ export async function GET(request: NextRequest) {
 }
 
 function safeReturn(v: string | null): string {
-  // Only this site's own pages; "/" is the welcome page, which sends a signed-in person on to their own work.
-  if (!v || !v.startsWith("/") || v.startsWith("//") || v.startsWith("/\\")) return "/";
-  return v;
+  return safePath(v);
 }

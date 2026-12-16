@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { AuthLanding } from "@/components/auth-landing";
+import { safePath } from "@/lib/safe-path";
 
 export const metadata: Metadata = { title: "Unavailable" };
 
@@ -21,6 +22,6 @@ export default async function Unavailable({ searchParams }: { searchParams: Prom
   const params = await searchParams;
   const first = (value?: string | string[]) => (Array.isArray(value) ? value[0] : value);
   const asked = first(params.returnTo);
-  const returnTo = asked?.startsWith("/") && !asked.startsWith("//") ? asked : "/";
+  const returnTo = safePath(asked);
   return <AuthLanding {...message(first(params.reason), returnTo)} />;
 }

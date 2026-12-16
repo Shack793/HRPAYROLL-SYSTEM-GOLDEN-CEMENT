@@ -16,6 +16,17 @@ public interface PayablesApi {
     /** The Payments module paid a payment-run item. */
     void confirmPayout(UUID runItemId, String payoutRef, OffsetDateTime paidAt);
 
+    List<String> OPERATIONS_CATEGORIES = List.of("RAW_MATERIAL", "PACKAGING", "LOGISTICS");
+
+    UUID addOperationsSupplier(SupplierProfile profile);
+
+    void updateSupplierProfile(UUID supplierId, SupplierProfile profile);
+
+    void setSupplierStatus(UUID supplierId, String status);
+
+    record SupplierProfile(String name, String category, String tin, String phone, String email, String address) {
+    }
+
     /** {@code ticketNo}: the weighbridge ticket it was weighed on, when it came through the weighbridge. */
     record GoodsReceived(String grnNo, String poRef, String supplierRef, LocalDate receivedOn, String currency,
                          String inventory, List<ReceivedLine> lines, String ticketNo) {

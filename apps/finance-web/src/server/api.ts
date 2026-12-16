@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { env } from "./env";
 import { freshToken } from "./oidc";
 import { getSession } from "./session";
+import { safePath } from "@/lib/safe-path";
 
 /**
  * A server-side API call as the signed-in user (used by layouts to know who is there). No session:
@@ -13,7 +14,7 @@ import { getSession } from "./session";
  */
 export async function serverApi<T>(path: string): Promise<T> {
   const back = (await headers()).get("x-pms-path") ?? "/";
-  const returnTo = encodeURIComponent(back.startsWith("/") && !back.startsWith("//") ? back : "/");
+  const returnTo = encodeURIComponent(safePath(back));
   const session = await getSession();
   const token = session ? await freshToken(session) : null;
   if (!token) redirect(`${env.appUrl}/api/auth/login?returnTo=${returnTo}`);

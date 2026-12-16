@@ -2,13 +2,14 @@ import {
   BellRing, BookCheck, BookOpen, Boxes, Building, CalendarCheck, ChartColumn, ClipboardCheck, Coins, DoorOpen, Factory, FileText, Fuel, Gauge, HandCoins, Inbox,
   Landmark, LayoutDashboard, ListChecks, MapPinned, MessageSquareWarning, Navigation, PackageCheck, PackageSearch, PencilLine, PiggyBank, Receipt, Route,
   Scale, ScrollText, Settings, ShieldCheck, Ship, Store, Sun, Tags, Target, Truck, Undo2, UserCog, UserPlus, Users, Wallet, Warehouse,
+  BadgeCheck, ChartSpline, ClipboardList, FileCheck2, FlaskConical, Handshake, HardHat, Leaf, Siren, TestTubes, TriangleAlert, Weight,
 } from "lucide-react";
 import type * as React from "react";
 
 export type NavItem = {
   href: string; label: string; icon: React.ReactNode;
   badge?: "approvals" | "unbilled" | "bank" | "orders" | "held" | "claims" | "applications" | "notices" | "needs" | "retailerOrders" | "stockLow"
-    | "fleet" | "supply";
+    | "fleet" | "supply" | "hse" | "lab" | "corporate" | "planning";
   /** Shown in the menu only to people with one of these permissions (the page itself may admit more). */
   menuFor?: string[];
   /** Hidden from the menu for people with one of these permissions. */
@@ -60,6 +61,7 @@ export const NAV: NavGroup[] = [
       { href: "/operations/register", label: "Weighbridge register", icon: <BookCheck /> },
       { href: "/operations/warehouse", label: "Warehouse", icon: <Warehouse /> },
       { href: "/operations/production", label: "Production", icon: <Factory /> },
+      { href: "/operations/planning", label: "Stock planning", icon: <ChartSpline />, badge: "planning" },
     ],
   },
   {
@@ -76,6 +78,35 @@ export const NAV: NavGroup[] = [
     label: "Supply",
     items: [
       { href: "/operations/supply", label: "Bulk discharges", icon: <Ship />, badge: "supply" },
+    ],
+  },
+  {
+    label: "Health and safety",
+    items: [
+      { href: "/operations/hse", label: "Safety dashboard", icon: <HardHat />, badge: "hse" },
+      { href: "/operations/hse/incidents", label: "Incidents", icon: <Siren /> },
+      { href: "/operations/hse/permits", label: "Permits to work", icon: <FileCheck2 /> },
+      { href: "/operations/hse/risks", label: "Risks and inspections", icon: <TriangleAlert /> },
+      { href: "/operations/hse/environment", label: "Environment", icon: <Leaf /> },
+      { href: "/operations/hse/standards", label: "Training and standards", icon: <BookCheck /> },
+      { href: "/operations/hse/report", label: "Report a safety concern", icon: <MessageSquareWarning />, menuHiddenFor: ["HSE_MANAGE"] },
+    ],
+  },
+  {
+    label: "Laboratory",
+    items: [
+      { href: "/operations/lab", label: "Lab dashboard", icon: <FlaskConical />, badge: "lab" },
+      { href: "/operations/lab/samples", label: "Samples and results", icon: <TestTubes /> },
+      { href: "/operations/lab/bags", label: "Bag weights", icon: <Weight /> },
+      { href: "/operations/lab/specifications", label: "Specifications", icon: <ListChecks /> },
+    ],
+  },
+  {
+    label: "Corporate affairs",
+    items: [
+      { href: "/corporate", label: "CA&C dashboard", icon: <BadgeCheck />, badge: "corporate" },
+      { href: "/corporate/requests", label: "Requests and approvals", icon: <ClipboardList /> },
+      { href: "/corporate/licences", label: "Licences and permits", icon: <ScrollText /> },
     ],
   },
   {
@@ -129,6 +160,7 @@ export const NAV: NavGroup[] = [
     label: "Administration",
     items: [
       { href: "/finance/staff", label: "Manage Staff", icon: <UserCog /> },
+      { href: "/finance/suppliers", label: "Suppliers", icon: <Handshake /> },
       { href: "/finance/pricing", label: "Prices and tax", icon: <Tags /> },
       { href: "/finance/ledger/accounts", label: "Chart of accounts", icon: <Gauge /> },
       { href: "/finance/settings", label: "Settings", icon: <Settings /> },

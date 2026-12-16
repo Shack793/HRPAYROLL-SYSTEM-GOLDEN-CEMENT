@@ -8,6 +8,7 @@ use App\Models\Setting;
 use App\Models\PlanOrder;
 use App\Models\PaymentSetting;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 class BankPaymentController extends Controller
 {
@@ -34,7 +35,7 @@ class BankPaymentController extends Controller
             // Handle receipt upload (skip in demo mode)
             if (!isDemo() && $request->hasFile('receipt')) {
                 $extension = $request->file('receipt')->getClientOriginalExtension();
-                $fileNameToStore = 'bank_receipt_' . time() . '.' . $extension;
+                $fileNameToStore = 'bank_receipt_' . Str::random(32) . '.' . $extension;
                 $upload = upload_file($request, 'receipt', $fileNameToStore, 'bank-receipts');
 
                 if ($upload['status'] == true) {

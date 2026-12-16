@@ -216,6 +216,10 @@ class AttendanceFaceController extends Controller
             return null;
         }
 
+        if (\App\Rules\SafeUpload::hasActiveContent($binary)) {
+            return null;
+        }
+
         $extension = stripos($dataUrl, 'image/png') !== false ? 'png' : 'jpg';
         $filename = $folder.'/'.Auth::id().'_'.now()->format('YmdHis').'_'.Str::lower(Str::random(8)).'.'.$extension;
 

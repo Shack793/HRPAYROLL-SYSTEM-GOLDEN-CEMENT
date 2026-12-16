@@ -1,15 +1,12 @@
+// Plant operations: the shapes the API returns, their labels and units, and helpers for dates, numbers and forms.
 import type { Tone } from "@pms/ui";
 import { toNumber } from "@pms/ui";
-
-/** Plant operations: the shapes the API returns (decimals arrive as strings), their labels, and units. */
 
 export const OPS = "/api/v1/operations";
 
 export type Uom = "TONNE" | "BAG" | "PIECE";
 export type Location = "RAW_MATERIALS" | "PRODUCTION" | "FINISHED_GOODS";
 export type ItemKind = "RAW_MATERIAL" | "PACKAGING" | "FINISHED_GOOD";
-
-/* ------------------------------------------------------------------ stock */
 
 export type Item = {
   id: string; code: string; name: string; kind: ItemKind; uom: Uom; sku: string | null; kgPerUnit: string | null;
@@ -41,14 +38,11 @@ export type InventorySummary = {
   receivedToday: StockLine[]; dispatchedToday: StockLine[];
 };
 
-/* ------------------------------------------------------------------ weighbridge */
-
 export type Operation = "DISPATCH" | "RECEIPT";
 export type TicketSource = "SCALE" | "MANUAL";
 export type Outcome = "RECORDED" | "UNMATCHED" | "NOT_CLEARED" | "WEIGHED_IN" | "SALES_HOLD" | "DISPATCHED" | "RELOADED" | "RECEIVED";
 export type ReviewStatus = "PENDING" | "APPROVED" | "REJECTED";
 
-/** One weighing: from the weighbridge software (its own number) or Manual Entry (WBM-…), SmartPort-style. */
 export type Ticket = {
   id: string; ticketNo: string; source: TicketSource; operation: Operation; weighedAt: string; vehicleReg: string; vehicleId: string | null;
   grossKg: string | null; tareKg: string | null; netKg: string | null; status: "PENDING" | "EXITED" | "FLAGGED"; scaleName: string | null;
@@ -60,28 +54,25 @@ export type Ticket = {
   duplicateAck: boolean; hasPhoto: boolean; reviewStatus: ReviewStatus | null; reviewedName: string | null; reviewedAt: string | null;
   reviewNote: string | null; voidedAt: string | null; voidedName: string | null; voidReason: string | null; correctsTicketNo: string | null;
   correctedBy: string | null; waybillDiffKg: string | null; version: number; createdAt: string; updatedAt: string;
-  /** Each weight on its own: which bridge took it, when, who, and whether the scale sent it or it was typed by hand. */
+
   tareBridge?: Bridge | null; tareAt?: string | null; tareBy?: string | null; tareSource?: TicketSource | null;
   grossBridge?: Bridge | null; grossAt?: string | null; grossBy?: string | null; grossSource?: TicketSource | null;
-  /** The exit bridge's own number when its software numbered the second weighing apart. */
+
   secondTicketNo?: string | null;
   gatePassId?: string | null; gatePassNo?: string | null; gatePassStatus?: "ON_SITE" | "LEFT" | null;
-  /** The truck's usual empty weight and, when this one is far from it, how far: noted, never blocking. */
+
   usualTareKg?: string | null; tareNote?: string | null;
-  /** Weighed coming in with no gate record of the truck coming in. */
+
   gateNote?: string | null;
 };
 
-/** The two weighbridges: the entry bridge weighs trucks coming in, the exit bridge trucks going out. */
 export type Bridge = "ENTRY" | "EXIT";
 export const BRIDGE: Record<Bridge, string> = { ENTRY: "Entry bridge", EXIT: "Exit bridge" };
 
-/** Which bridge takes the empty and the loaded weight for each kind of job: cement goes out loaded, material comes in loaded. */
 export function bridgeFor(operation: Operation, weight: "tare" | "gross"): Bridge {
   return (operation === "DISPATCH") === (weight === "gross") ? "EXIT" : "ENTRY";
 }
 
-/** What each weight is called for each job, in the weighbridge's words. */
 export function weightName(operation: Operation, weight: "tare" | "gross"): string {
   return weight === "tare" ? (operation === "DISPATCH" ? "Empty weight (tare)" : "Empty weight (tare), after offloading") : operation === "DISPATCH" ? "Loaded weight (gross)" : "Loaded weight (gross), on arrival";
 }
@@ -91,7 +82,6 @@ export type TicketHistory = { id: number; action: string; actor_name: string | n
 
 export type TicketDetail = { ticket: Ticket; history: TicketHistory[]; corrects?: Ticket; correctedBy?: Ticket };
 
-/** A truck's loading slip as the weighbridge, gate and loading bay see it. */
 export type LoadingSlip = {
   id: string; slipNo: string; token: string; orderId: string; orderNo: string; orderStatus: string; collection: "PICKUP" | "DELIVERY";
   customerId: string; customerName: string; customerCode: string | null; truckSeq: number; sku: string; product: string; quantity: string;
@@ -101,21 +91,12 @@ export type LoadingSlip = {
   dispatchedAt: string | null; invoiceNo: string | null;
 };
 
-/**
- * May the truck on this slip come in (and be dispatched)? Sales answers. The plant sees no money: `cleared` says only whether
- * sales has cleared the load, and `problems` say in plain words what stands in the way.
- */
 export type GateCheck = { slip: LoadingSlip; mayEnter: boolean; problems: string[]; cleared: boolean };
 
 export type SlipLookup = { cementSlip: LoadingSlip; gate: GateCheck; tickets: Ticket[] };
 
-/**
- * A loading slip found by search, at Manual Entry or the gate: a slip still to use says whether it may go ahead now; one already
- * gone shows when. The gate also gets the slip's latest pass, so a truck already in on it is shown inside, not offered again.
- */
 export type SlipMatch = { slip: LoadingSlip; ready: boolean; cleared: boolean | null; problem: string | null; pass?: GatePass | null; late?: boolean };
 
-/** A truck the weighbridge weighed in before the gate recorded it coming in. */
 export type LateEntry = { ticketNo: string; weighedAt: string; bridge: Bridge | null; note: string | null };
 
 export type CompanyTruck = {
@@ -123,27 +104,25 @@ export type CompanyTruck = {
   storedTareAt: string | null; roadworthyUntil: string | null; insuranceUntil: string | null;
 };
 
-/** Manual Entry on typing a registration: the truck's history, a released slip naming it, a possible duplicate. */
 export type TruckLookup = {
   reg: string; found?: boolean; lastSeenAt?: string; lastTicketNo?: string; lastTare?: string | null; lastGross?: string | null;
   lastDriver?: string | null; lastParty?: string | null; lastOperation?: Operation; recentTares?: string[]; recentGrosses?: string[];
   duplicate?: { ticketNo: string; source: TicketSource; weighedAt: string; minutesAgo: number; netKg: string | null };
   companyTruck?: CompanyTruck; pickup?: { apptNo: string; supplierName: string | null; itemCode: string | null; status: string };
-  /** The slip it is here for now; how many more are booked after it; whether its loaded weight waits for the loading bay. */
+
   cementSlip?: LoadingSlip; gate?: GateCheck; moreSlips?: number; bayConfirms?: boolean;
-  /** Its unfinished tickets on older slips: logging the empty weight on the slip it is here for closes them. */
+
   supersedes?: { ticket_no: string; slip_no: string; weighed_at: string }[];
-  /** Its weighing still waiting for the other bridge; the next weight completes it. */
+
   openTicket?: Ticket;
-  /** A cement truck's loaded weight once its empty weight is known: the empty weight plus its load. The exit bridge logs exactly this. */
+
   loadedGrossKg?: string;
-  /** Its usual empty weight: a company truck's stored one, or the middle of its last few. */
+
   usualTare?: { kg: string; tolerance: string; basis: string };
 };
 
 type Figures = { tickets: number; manual: number; scale: number; dispatched_trucks: number; dispatched_kg: string; received_trucks: number; received_kg: string };
 
-/** The live figures: today so far against the same time yesterday, hour by hour, and what is waiting. */
 export type WeighbridgeSummary = {
   today: Figures; yesterday: Figures;
   hours: { hour: number; tickets: number; dispatched_kg: string; received_kg: string; manual: number }[];
@@ -163,7 +142,6 @@ export type DuplicatePair = {
   other_gross: string | null; other_net: string | null; other_source: TicketSource; minutes_apart: number; confidence: "high" | "medium" | "low";
 };
 
-/** Who approved a manual entry that is approved as it is logged: no supervisor reviews it. */
 export const AUTO_APPROVED = "Approved automatically";
 
 export const OPERATION: Record<Operation, string> = { DISPATCH: "Cement out", RECEIPT: "Material in" };
@@ -178,8 +156,6 @@ export const REVIEW: Record<ReviewStatus, [string, Tone]> = {
   PENDING: ["Awaiting review", "warn"], APPROVED: ["Approved", "good"], REJECTED: ["Rejected", "bad"],
 };
 
-/* ------------------------------------------------------------------ the gate */
-
 export type GatePurpose = "CEMENT_DISPATCH" | "SUPPLIER_DELIVERY" | "OTHER";
 
 export type GatePass = {
@@ -187,36 +163,28 @@ export type GatePass = {
   party: string | null; driverName: string | null; note: string | null; status: "ON_SITE" | "LEFT"; enteredAt: string; enteredName: string;
   exitedAt: string | null; exitedName: string | null; exitRef: string | null; ticketNo: string | null; ticketStatus: string | null;
   slipStatus: string | null; minutesOnSite: number; mayExit: boolean; exitReason: string; exitCode?: string | null; documentRequired: boolean;
-  /** This visit's weighing at the two bridges. */
+
   ticketId?: string | null; tareKg?: string | null; grossKg?: string | null; netKg?: string | null; tareAt?: string | null; grossAt?: string | null;
   tareBridge?: Bridge | null; grossBridge?: Bridge | null; tareNote?: string | null; loadingPoint?: number | null; expectedKg?: string | null;
 };
 
 export type GateExitCheck = { mayExit: boolean; code: string | null; reason: string; documentRequired: boolean; invoiceNo: string | null; waybills: string[] };
 export type GateSlipCheck = { slip: LoadingSlip; gate: GateCheck; pass?: GatePass; late?: LateEntry };
-/**
- * Arrival clearance by vehicle number: the truck's pass if it is inside, else the slip it is here for (checked as a slip is), the
- * truck's other open slips for later trips, and its last trip out. No slip: nothing open for this truck.
- */
+
 export type GateVehicleCheck = Partial<GateSlipCheck> & { vehicleReg: string; inside?: GatePass; lastTrip?: GatePass; others: LoadingSlip[] };
 
-/** A truck weighed coming in that the gate has no record of, for the gate to record late. */
 export type UnrecordedTruck = {
   id: string; ticket_no: string; vehicle_reg: string; operation: Operation; slip_no: string | null; order_no: string | null; party: string | null;
   weighed_at: string; bridge: Bridge | null; gate_note: string; slip_token: string | null;
 };
 
-/* ------------------------------------------------------------------ the two bridges */
-
 export type BridgeStage = "LOADING" | "READY" | "OFFLOADING" | "OUT_TO_COLLECT" | "UNMATCHED" | string;
 
-/** One weighing at either bridge in the last hours: the empty or the loaded weight of a ticket. */
 export type BridgeWeighing = {
   id: string; ticket_no: string; second_ticket_no: string | null; vehicle_reg: string; operation: Operation; bridge: Bridge | null; kind: "TARE" | "GROSS";
   kg: string; at: string; source: TicketSource | null; weighed_by: string | null; net_kg: string | null; outcome: Outcome; party: string | null; note: string | null;
 };
 
-/** The entry and exit bridges side by side: who each is waiting for, and what each weighed. */
 export type BridgesBoard = {
   toWeighIn: GatePass[];
   toWeighOut: { ticket: Ticket; slip: LoadingSlip | null; stage: BridgeStage; bridge: Bridge }[];
@@ -227,18 +195,12 @@ export const GATE_PURPOSE: Record<GatePurpose, string> = {
   CEMENT_DISPATCH: "Cement collection", SUPPLIER_DELIVERY: "Supplier delivery", OTHER: "Other visit",
 };
 
-/* ------------------------------------------------------------------ the loading bay */
-
-/** A bay truck's ticket: its empty weight (first_kg), the loaded weight once the exit bridge logs it, and the loaded weight the bay noted. */
 export type BayTicket = { slip_id: string; ticket_no: string; status: Outcome; source: TicketSource; first_kg: string | null; gross_kg: string | null;
   first_at: string; hold_reason: string | null; bay_gross_kg: string | null };
 
 export type BayLane = { point: number | null; label: string; trucks: { slip: LoadingSlip; ticket: BayTicket | null }[] };
 
-/** weightTolerance: the % a load may differ from its slip before the exit bridge holds the truck for sales. */
 export type LoadingBoard = { date: string; lanes: BayLane[]; weighbridgeDispatch: boolean; weightTolerance?: string | number };
-
-/* ------------------------------------------------------------------ the register */
 
 export type RegisterTicket = {
   id: string; ticket_no: string; source: TicketSource; operation: Operation; outcome: Outcome; status: string; vehicle_reg: string; party: string | null;
@@ -267,8 +229,6 @@ export const RECONCILIATION: Record<ReconciliationCheck, [string, Tone]> = {
 };
 
 export type Supplier = { id: string; code: string; name: string; category: string };
-
-/* ------------------------------------------------------------------ fleet and appointments */
 
 export type Vehicle = {
   id: string; fleetNo: string; regNo: string; kind: "TIPPER" | "FLATBED" | "TANKER"; makeModel: string | null; capacityT: string; status: string;
@@ -309,7 +269,6 @@ export type Appointment = {
   bulkId: string | null; bulkNo: string | null;
 };
 
-/** A truck or driver that could take over a booking or a trip out on the road; reason says why not when it can't. */
 export type Candidate = { id: string; label: string; detail: string; kind: string | null; capacityT: string | null; fits: boolean; reason: string | null };
 
 export type ReplacementOptions = {
@@ -351,8 +310,6 @@ export type AppointmentOptions = {
   places: import("@/lib/fleet").Place[]; discharges: import("@/lib/fleet").OpenDischarge[];
 };
 
-/* ------------------------------------------------------------------ production */
-
 export type BoqLine = { itemId: string; itemCode: string; itemName: string; itemKind: ItemKind; uom: Uom; qtyPerTonne: string; allowancePct: string };
 
 export type Boq = {
@@ -390,14 +347,11 @@ export type ProductionSummary = {
   madeToday: { product_sku: string; name: string; uom: Uom; quantity: string; tonnes: string }[];
 };
 
-/* ------------------------------------------------------------------ labels */
-
 export const LOCATION: Record<Location, string> = {
   RAW_MATERIALS: "Raw-material store", PRODUCTION: "Production", FINISHED_GOODS: "Finished-goods store",
 };
 
 export const ITEM_KIND: Record<ItemKind, string> = { RAW_MATERIAL: "Raw material", PACKAGING: "Packaging", FINISHED_GOOD: "Finished good" };
-
 
 export const PURPOSE: Record<Purpose, string> = {
   RAW_MATERIAL_PICKUP: "Raw-material pickup", FINISHED_PRODUCT_DELIVERY: "Delivery to a customer", OTHER: "Other trip",
@@ -415,30 +369,28 @@ export const REASON: Record<string, string> = {
 };
 
 const STATUS: Record<string, [string, Tone]> = {
-  // weighbridge tickets
+
   OPEN: ["On site", "accent"], HELD: ["Held for the supervisor", "bad"], AWAITING_OFFLOAD: ["Waiting for offload", "warn"],
   SALES_HOLD: ["Held for the sales manager", "bad"], RELOADED: ["Sent back to reload", "neutral"],
   COMPLETED: ["Completed", "good"], CANCELLED: ["Cancelled", "neutral"],
-  // gate passes
+
   ON_SITE: ["On site", "accent"], LEFT: ["Left", "neutral"],
-  // appointments
+
   SCHEDULED: ["Booked", "accent"], DEPARTED: ["Out", "violet"], RETURNED: ["Back at the plant", "warn"], REPLACED: ["Taken over", "neutral"],
   BETWEEN_TRIPS: ["Between loads", "accent"],
-  // production orders
+
   PLANNED: ["Planned", "neutral"], IN_PROGRESS: ["In production", "accent"], CLOSING: ["Loss to approve", "warn"], CLOSED: ["Closed", "good"],
-  // bills of quantities
+
   DRAFT: ["Draft", "neutral"], SUBMITTED: ["Waiting for approval", "warn"], ACTIVE: ["In use", "good"], REJECTED: ["Declined", "bad"],
   RETIRED: ["Replaced", "neutral"],
-  // adjustments, counts, corrections
+
   PENDING: ["Waiting for approval", "warn"], APPROVED: ["Approved", "good"],
-  // trucks
+
   AVAILABLE: ["Available", "good"], MAINTENANCE: ["In maintenance", "warn"], BROKEN_DOWN: ["Broken down", "bad"],
 };
 
-/** A breakdown: open until the truck is repaired or written off. */
 const BREAKDOWN: Record<string, [string, Tone]> = { OPEN: ["Open", "bad"], RESOLVED: ["Resolved", "good"] };
 
-/** Where a truck's loading slip is, from sales' side. */
 const SLIP: Record<string, [string, Tone]> = {
   ISSUED: ["Expected", "neutral"], WEIGHED_IN: ["Weighed in, loading", "accent"], LOADED: ["Loaded, to weigh out", "violet"],
   HELD: ["Held for the sales manager", "bad"], DISPATCHED: ["Dispatched", "good"], CANCELLED: ["Cancelled", "neutral"],
@@ -452,12 +404,9 @@ export function statusMeta(status: string, context?: "count" | "trip" | "slip" |
   return STATUS[status] ?? [status.replace(/_/g, " ").toLowerCase().replace(/^./, (c) => c.toUpperCase()), "neutral"];
 }
 
-/* ------------------------------------------------------------------ units */
-
 const int = new Intl.NumberFormat("en-GH", { maximumFractionDigits: 0 });
 const dec3 = new Intl.NumberFormat("en-GH", { minimumFractionDigits: 0, maximumFractionDigits: 3 });
 
-/** A quantity in its unit: tonnes to three decimals, bags and pieces whole. */
 export function qty(v: string | number | null | undefined, uom: Uom | string): string {
   if (v === null || v === undefined || v === "") return "—";
   const n = toNumber(v);
@@ -482,7 +431,6 @@ export function tonnesOf(v: string | number | null | undefined): string {
 
 export const UNIT: Record<Uom, string> = { TONNE: "t", BAG: "bags", PIECE: "pcs" };
 
-/** Digits and one decimal point, for number fields. */
 export function decimalInput(v: string, negative = false): string {
   const cleaned = v.replace(negative ? /[^0-9.-]/g : /[^0-9.]/g, "");
   const sign = negative && cleaned.startsWith("-") ? "-" : "";
@@ -490,14 +438,12 @@ export function decimalInput(v: string, negative = false): string {
   return sign + whole + (rest.length ? `.${rest.join("")}` : "");
 }
 
-/** A local date-time field value ("2026-11-30T07:00") as an ISO instant, read in the browser's zone. */
 export function isoFromLocal(v: string): string | null {
   if (!v) return null;
   const d = new Date(v);
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
 
-/** An ISO instant as the value of a local date-time field. */
 export function localFromIso(v: string | null | undefined): string {
   if (!v) return "";
   const d = new Date(v);
@@ -505,8 +451,34 @@ export function localFromIso(v: string | null | undefined): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+export function localIn(minutes: number, now = Date.now()): string {
+  return localFromIso(new Date(now + minutes * 60_000).toISOString());
+}
+
+export function localWithin(v: string, fromMinutes: number, toMinutes: number, now = Date.now()): boolean {
+  const t = new Date(v).getTime();
+  return !Number.isNaN(t) && t >= now + fromMinutes * 60_000 && t <= now + toMinutes * 60_000;
+}
+
+export function addYears(day: string, years: number): string {
+  const [year, month, date] = day.split("-").map(Number);
+  const last = new Date(Date.UTC(year + years, month, 0)).getUTCDate();
+  return `${year + years}-${day.slice(5, 7)}-${String(Math.min(date, last)).padStart(2, "0")}`;
+}
+
+export function decimalOk(v: string, min: number, max: number, places: number): boolean {
+  if (!/^(\d+\.?\d*|\.\d+)$/.test(v)) return false;
+  const n = Number(v);
+  return n >= min && n <= max && (v.split(".")[1] ?? "").replace(/0+$/, "").length <= places;
+}
+
+export function tooShort(v: string, min: number): string | undefined {
+  const length = v.trim().length;
+  return length > 0 && length < min ? `At least ${min} characters.` : undefined;
+}
+
 export type ScaleState = "CONNECTED" | "OFFLINE" | "SOURCE_UNAVAILABLE" | "ATTENTION" | "NEVER_CONNECTED" | "DISABLED";
-/** A scale PC (entry or exit) as the plant sees it. */
+
 export type ScalePc = {
   scaleId: string; bridge: "ENTRY" | "EXIT"; label: string; clientId: string; enabled: boolean; state: ScaleState;
   lastSeenAt: string | null; lastHeartbeatAt: string | null; sourceReachable: boolean | null; pending: number; parked: number; scanErrors: number;
@@ -519,5 +491,4 @@ export type GatewayConnection = {
     tareKg: string | null; netKg: string | null; capturedAt: string; receivedAt: string; status: Outcome; kind: Operation }[];
 };
 
-/** Whether a weighed truck's waybill can be printed, whether it has been, and the seals and licence it carries. */
 export type WaybillState = { ready: boolean; printed: boolean; printedAt: string | null; bulk: boolean; sealNos: string | null; driverLicence: string | null };

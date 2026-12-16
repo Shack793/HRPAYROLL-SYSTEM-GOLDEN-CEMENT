@@ -1850,6 +1850,7 @@ public class Tickets {
         if (bytes.length == 0 || bytes.length > 5 * 1024 * 1024) {
             throw new BusinessRuleException("PHOTO_TOO_BIG", "The photo must be under 5 MB.");
         }
+        com.pms.finance.platform.files.FileGuard.check(null, bytes, PHOTO_TYPES, 5L * 1024 * 1024);
         String file = OperationsAccess.text(name, 120, "The photo name");
         return new Photo(file != null ? file : "evidence." + type.substring(6), type, bytes);
     }

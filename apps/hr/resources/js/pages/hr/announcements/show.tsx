@@ -11,6 +11,7 @@ import { router, usePage } from '@inertiajs/react';
 import { ArrowLeft, BarChart, Download, Edit, Trash } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { sanitizeHtml } from '@/lib/sanitize';
 
 export default function AnnouncementShow() {
     const { t } = useTranslation();
@@ -196,7 +197,7 @@ export default function AnnouncementShow() {
             {/* Announcement content */}
             <Card className="mb-6">
                 <CardContent className="pt-6">
-                    <div className="prose dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: announcement.content }} />
+                    <div className="prose dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: sanitizeHtml(announcement.content) }} />
                 </CardContent>
                 {announcement.attachments && (
                     <CardFooter>

@@ -1,11 +1,14 @@
 package com.pms.finance.notifications.internal;
 
+import com.pms.finance.platform.Json;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -23,19 +26,25 @@ public class SmsGateway {
 
     private final String url;
     private final String apiKey;
+    private final Json json;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
 
-    public SmsGateway(@Value("${finance.sms.url:}") String url, @Value("${finance.sms.api-key:}") String apiKey) {
+    public SmsGateway(@Value("${finance.sms.url:}") String url, @Value("${finance.sms.api-key:}") String apiKey, Json json) {
+        this.json = json;
         this.url = url;
         this.apiKey = apiKey;
     }
 
     public void send(String to, String message, String senderId) {
         if (url == null || url.isBlank()) {
-            log.info("SMS to {} ({}): {}", to, senderId, message);
+            log.info("SMS to {} ({}): {} characters, not sent (no gateway configured)", mask(to), senderId, message == null ? 0 : message.length());
             return;
         }
-        String body = "{\"sender\":%s,\"recipient\":%s,\"message\":%s}".formatted(quote(senderId), quote(to), quote(message));
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("sender", senderId);
+        payload.put("recipient", to);
+        payload.put("message", message);
+        String body = json.write(payload);
         try {
             HttpResponse<String> res = http.send(HttpRequest.newBuilder(URI.create(url))
                     .timeout(Duration.ofSeconds(20))
@@ -54,7 +63,7 @@ public class SmsGateway {
         }
     }
 
-    private static String quote(String s) {
-        return s == null ? "null" : "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n") + "\"";
+    private static String mask(String number) {
+        return number == null || number.length() <= 3 ? "***" : "***" + number.substring(number.length() - 3);
     }
 }

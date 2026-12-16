@@ -1607,7 +1607,7 @@ if (!function_exists('upload_file')) {
                         ]
                     );
                     $max_size = !empty($storage_settings['storage_max_upload_size']) ? $storage_settings['storage_max_upload_size'] : '2048';
-                    $mimes = !empty($storage_settings['storage_file_types']) ? $storage_settings['storage_file_types'] : 'jpeg,jpg,png,svg,zip,txt,gif,docx';
+                    $mimes = !empty($storage_settings['storage_file_types']) ? $storage_settings['storage_file_types'] : 'jpeg,jpg,png,zip,txt,gif,docx';
                 } elseif ($storage_settings['storage_type'] == 'aws_s3') {
                     config(
                         [
@@ -1623,10 +1623,10 @@ if (!function_exists('upload_file')) {
                         ]
                     );
                     $max_size = !empty($storage_settings['storage_max_upload_size']) ? $storage_settings['storage_max_upload_size'] : '2048';
-                    $mimes = !empty($storage_settings['storage_file_types']) ? $storage_settings['storage_file_types'] : 'jpeg,jpg,png,svg,zip,txt,gif,docx';
+                    $mimes = !empty($storage_settings['storage_file_types']) ? $storage_settings['storage_file_types'] : 'jpeg,jpg,png,zip,txt,gif,docx';
                 } else {
                     $max_size = !empty($storage_settings['storage_max_upload_size']) ? $storage_settings['storage_max_upload_size'] : '2048';
-                    $mimes = !empty($storage_settings['storage_file_types']) ? $storage_settings['storage_file_types'] : 'jpeg,jpg,png,svg,zip,txt,gif,docx';
+                    $mimes = !empty($storage_settings['storage_file_types']) ? $storage_settings['storage_file_types'] : 'jpeg,jpg,png,zip,txt,gif,docx';
                 }
                 $file = $request->$key_name;
 
@@ -1648,6 +1648,7 @@ if (!function_exists('upload_file')) {
                         'max:' . $max_size,
                     ];
                 }
+                $validation = array_merge((array) $validation, [new \App\Rules\SafeUpload()]);
                 $validator = Validator::make($request->all(), [
                     $key_name => $validation,
                 ]);
@@ -1717,7 +1718,7 @@ if (!function_exists('multi_upload_file')) {
                         ]
                     );
                     $max_size = !empty($storage_settings['storage_max_upload_size']) ? $storage_settings['storage_max_upload_size'] : '2048';
-                    $mimes = !empty($storage_settings['storage_file_types']) ? $storage_settings['storage_file_types'] : 'jpeg,jpg,png,svg,zip,txt,gif,docx';
+                    $mimes = !empty($storage_settings['storage_file_types']) ? $storage_settings['storage_file_types'] : 'jpeg,jpg,png,zip,txt,gif,docx';
                 } elseif ($storage_settings['storage_type'] == 'aws_s3') {
                     config(
                         [
@@ -1730,10 +1731,10 @@ if (!function_exists('multi_upload_file')) {
                         ]
                     );
                     $max_size = !empty($storage_settings['storage_max_upload_size']) ? $storage_settings['storage_max_upload_size'] : '2048';
-                    $mimes = !empty($storage_settings['storage_file_types']) ? $storage_settings['storage_file_types'] : 'jpeg,jpg,png,svg,zip,txt,gif,docx';
+                    $mimes = !empty($storage_settings['storage_file_types']) ? $storage_settings['storage_file_types'] : 'jpeg,jpg,png,zip,txt,gif,docx';
                 } else {
                     $max_size = !empty($storage_settings['storage_max_upload_size']) ? $storage_settings['storage_max_upload_size'] : '2048';
-                    $mimes = !empty($storage_settings['storage_file_types']) ? $storage_settings['storage_file_types'] : 'jpeg,jpg,png,svg,zip,txt,gif,docx';
+                    $mimes = !empty($storage_settings['storage_file_types']) ? $storage_settings['storage_file_types'] : 'jpeg,jpg,png,zip,txt,gif,docx';
                 }
 
                 $extension = strtolower($file->getClientOriginalExtension());
@@ -1754,6 +1755,7 @@ if (!function_exists('multi_upload_file')) {
                         'max:' . $max_size,
                     ];
                 }
+                $validation = array_merge((array) $validation, [new \App\Rules\SafeUpload()]);
 
                 $validator = Validator::make([$key_name => $file], [
                     $key_name => $validation,

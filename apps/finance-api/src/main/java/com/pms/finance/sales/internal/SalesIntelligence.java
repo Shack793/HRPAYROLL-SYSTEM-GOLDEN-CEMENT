@@ -112,6 +112,7 @@ public class SalesIntelligence {
   for(var f:photos){
    byte[] b=f.getBytes();String type=f.getContentType();
    if(b.length>5242880||!Set.of("image/jpeg","image/png").contains(type==null?"":type)||!plausiblePhoto(b,type))throw new BusinessRuleException("PHOTO","Attach JPEG or PNG photos up to 5 MB each.");
+   com.pms.finance.platform.files.FileGuard.check(f.getOriginalFilename(),b,Set.of("image/jpeg","image/png"),5242880L);
    bytes.add(b);types.add(type);
   }
   UUID id=Ids.newId();db.sql("INSERT INTO sales.activities(id,customer_id,officer_id,officer_name,kind,note,due_on,done,latitude,longitude) VALUES(:id,:c,:me,:name,'VISIT',:note,:due,:done,:lat,:lon)").param("id",id).param("c",customer).param("me",access.user().id()).param("name",access.user().label()).param("note",note).param("due",due).param("done",due==null).param("lat",latitude).param("lon",longitude).update();

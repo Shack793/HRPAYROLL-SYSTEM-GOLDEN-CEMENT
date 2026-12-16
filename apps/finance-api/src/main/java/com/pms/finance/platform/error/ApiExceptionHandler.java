@@ -54,6 +54,9 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler({AccessDeniedException.class, AuthorizationDeniedException.class})
     ProblemDetail denied(RuntimeException e) {
+        if (!(e instanceof AuthorizationDeniedException)) {
+            log.warn("Access denied (request {}): {}", MDC.get("requestId"), e.getMessage());
+        }
         return problem(HttpStatus.FORBIDDEN, "Not permitted", "Your role does not allow this action.", "FORBIDDEN");
     }
 

@@ -355,6 +355,10 @@ class ResignationController extends Controller
                 return redirect()->back()->with('error', __('You do not have permission to access this document'));
             }
 
+            if (!Auth::user()->can('manage-any-resignations') && $resignation->created_by != Auth::id() && $resignation->employee_id != Auth::id()) {
+                return redirect()->back()->with('error', __('You do not have permission to access this document'));
+            }
+
             if (!$resignation->documents) {
                 return redirect()->back()->with('error', __('Document file not found'));
             }

@@ -83,7 +83,7 @@ export default function Warehouse() {
         <Tile label="Waiting for the supervisor" value={s ? waiting : "—"} tone={waiting ? "warn" : undefined} />
       </div>
       <BulkInProgress raw={raw} fg={fg} />
-      <Segmented className="mb-4" value={tab} onChange={(v) => setTab(v === first ? null : v)} options={tabs} />
+      <div className="mb-4 max-w-full overflow-x-auto"><Segmented value={tab} onChange={(v) => setTab(v === first ? null : v)} options={tabs} /></div>
       {tab === "receiving" ? <Receiving /> : tab === "loading" ? <WarehouseLoading raw={raw} fg={fg} /> : tab === "stock" ? <Stock summary={s} raw={raw} fg={fg} /> : tab === "movements" ? <Movements items={s?.items ?? []} fallback={raw && !fg ? "RAW_MATERIALS" : fg && !raw ? "FINISHED_GOODS" : ""} />
         : tab === "adjustments" ? <Adjustments /> : tab === "counts" ? <Counts /> : <Materials />}
       <PackagingDialog open={dialog === "packaging"} onClose={() => setDialog(null)} items={s?.items ?? []} />

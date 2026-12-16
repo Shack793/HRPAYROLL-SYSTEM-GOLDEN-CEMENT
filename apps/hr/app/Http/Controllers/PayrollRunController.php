@@ -353,7 +353,7 @@ class PayrollRunController extends Controller
     public function parseFile(Request $request)
     {
         if (Auth::user()->can('import-payroll-runs')) {
-            $rules = ['file' => 'required|mimes:csv,txt,xlsx,xls'];
+            $rules = ['file' => ['required', 'mimes:csv,txt,xlsx,xls', new \App\Rules\SafeUpload()]];
             $validator = \Illuminate\Support\Facades\Validator::make($request->all(), $rules);
 
             if ($validator->fails()) {

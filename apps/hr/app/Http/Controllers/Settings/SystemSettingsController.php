@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
 use App\Services\StorageConfigService;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
 
 class SystemSettingsController extends Controller
 {
@@ -246,7 +247,7 @@ class SystemSettingsController extends Controller
                 $filenameWithExt = $request->file('metaImage')->getClientOriginalName();
                 $filename = pathinfo($filenameWithExt, PATHINFO_FILENAME);
                 $extension = $request->file('metaImage')->getClientOriginalExtension();
-                $fileNameToStore = $filename . '_' . time() . '.' . $extension;
+                $fileNameToStore = Str::random(32) . '.' . strtolower($extension);
 
                 $upload = upload_file($request, 'metaImage', $fileNameToStore, 'seo');
                 if ($upload['status'] == true) {
@@ -280,7 +281,7 @@ class SystemSettingsController extends Controller
             $validated = $request->validate([
                 'googleCalendarEnabled' => 'boolean',
                 'googleCalendarId' => 'nullable|string|max:255',
-                'googleCalendarJson' => 'nullable|file|mimes:json|max:2048',
+                'googleCalendarJson' => ['nullable', 'file', 'mimes:json', 'max:2048', new \App\Rules\SafeUpload()],
             ]);
 
             $settings = [
@@ -316,7 +317,7 @@ class SystemSettingsController extends Controller
         try {
             $validated = $request->validate([
                 'googleWalletIssuerId' => 'nullable|string|max:255',
-                'googleWalletJson' => 'nullable|file|mimes:json|max:2048',
+                'googleWalletJson' => ['nullable', 'file', 'mimes:json', 'max:2048', new \App\Rules\SafeUpload()],
             ]);
 
             $settings = [

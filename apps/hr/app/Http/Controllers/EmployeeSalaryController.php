@@ -384,6 +384,11 @@ class EmployeeSalaryController extends Controller
         try {
             $employeeSalary = EmployeeSalary::where('id', $employeeSalaryId)
                 ->whereIn('created_by', getCompanyAndUsersId())
+                ->when(!Auth::user()->can('manage-any-employee-salaries'), function ($q) {
+                    $q->where(function ($own) {
+                        $own->where('created_by', Auth::id())->orWhere('employee_id', Auth::id());
+                    });
+                })
                 ->with('employee')
                 ->first();
 

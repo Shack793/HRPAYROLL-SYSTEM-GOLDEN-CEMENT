@@ -1286,6 +1286,7 @@ public class Appointments implements FleetApi {
         if (!looksRight) {
             throw new BusinessRuleException("BAD_PHOTO", "The photo is not the picture it says it is.");
         }
+        com.pms.finance.platform.files.FileGuard.check(null, bytes, java.util.Set.of("image/jpeg", "image/png", "image/webp"), MOST_PHOTO_BYTES);
         return new Photo(null, type, bytes);
     }
 

@@ -1,9 +1,14 @@
 package com.pms.finance.platform.security;
 
 import com.pms.finance.platform.FinanceProperties;
+import com.pms.finance.platform.audit.RequestLogFilter;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.authorization.AuthorizationEventPublisher;
+import org.springframework.security.authorization.SpringAuthorizationEventPublisher;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -24,6 +29,7 @@ public class SecurityConfig {
 
     @Bean
     SecurityFilterChain apiSecurity(HttpSecurity http, KeycloakJwtConverter converter, FinanceProperties properties,
+                                    JdbcClient jdbc, SecurityEventsLog events,
                                     @Value("${server.port:8080}") int serverPort,
                                     @Value("${management.server.port:-1}") int managementPort) throws Exception {
         RequestMatcher monitoringPort = request -> managementPort > 0 && managementPort != serverPort
@@ -37,13 +43,20 @@ public class SecurityConfig {
                                 "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers("/actuator/**").hasAuthority(Permission.SETTINGS_EDIT.authority())
                         .anyRequest().authenticated())
-                .oauth2ResourceServer(o -> o.jwt(jwt -> jwt.jwtAuthenticationConverter(converter)))
-                .addFilterAfter(new MfaEnforcementFilter(properties), BearerTokenAuthenticationFilter.class)
+                .oauth2ResourceServer(o -> o.jwt(jwt -> jwt.jwtAuthenticationConverter(converter))
+                        .authenticationEntryPoint(events.entryPoint()))
+                .addFilterAfter(new RequestLogFilter(jdbc), BearerTokenAuthenticationFilter.class)
+                .addFilterAfter(new MfaEnforcementFilter(properties), RequestLogFilter.class)
                 .addFilterAfter(new RateLimitFilter(properties), MfaEnforcementFilter.class)
                 .headers(h -> h
                         .referrerPolicy(r -> r.policy(
                                 org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER))
                         .frameOptions(f -> f.deny()));
         return http.build();
+    }
+
+    @Bean
+    static AuthorizationEventPublisher authorizationEvents(ApplicationEventPublisher publisher) {
+        return new SpringAuthorizationEventPublisher(publisher);
     }
 }

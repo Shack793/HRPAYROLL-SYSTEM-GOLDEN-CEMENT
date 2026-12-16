@@ -15,6 +15,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
     && docker-php-ext-install -j"$(nproc)" pdo_pgsql pdo_mysql pdo_sqlite bcmath gd intl zip exif opcache \
     && a2enmod rewrite headers \
+    && printf 'ServerTokens Prod\nServerSignature Off\n' > /etc/apache2/conf-available/zz-hide-version.conf \
+    && a2enconf zz-hide-version \
+    && printf 'expose_php = Off\n' > /usr/local/etc/php/conf.d/zz-hide-version.ini \
     && rm -rf /var/lib/apt/lists/*
 
 FROM php-base AS vendor

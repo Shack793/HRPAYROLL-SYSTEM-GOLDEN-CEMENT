@@ -16,7 +16,10 @@ import { getSession } from "@/server/session";
  */
 async function forward(request: NextRequest, ctx: { params: Promise<{ path: string[] }> }) {
   const { path } = await ctx.params;
-  const target = "/" + path.join("/");
+  if (!path.every(safeSegment)) {
+    return NextResponse.json({ title: "Not found", code: "NOT_FOUND" }, { status: 404 });
+  }
+  const target = "/" + path.map(encodeURIComponent).join("/");
   if (!target.startsWith("/api/v1/")) {
     return NextResponse.json({ title: "Not found", code: "NOT_FOUND" }, { status: 404 });
   }
@@ -39,9 +42,13 @@ async function forward(request: NextRequest, ctx: { params: Promise<{ path: stri
   }
   const headers = new Headers();
   headers.set("authorization", `Bearer ${token}`);
-  for (const h of ["content-type", "accept", "idempotency-key", "x-request-id", "last-event-id"]) {
+  for (const h of ["content-type", "accept", "last-event-id"]) {
     const v = request.headers.get(h);
     if (v) headers.set(h, v);
+  }
+  for (const h of ["idempotency-key", "x-request-id"]) {
+    const v = request.headers.get(h);
+    if (v && /^[A-Za-z0-9._:-]{8,100}$/.test(v)) headers.set(h, v);
   }
   headers.set("x-forwarded-for", clientIp(request.headers));
   const hasBody = !["GET", "HEAD"].includes(request.method);
@@ -66,6 +73,10 @@ async function forward(request: NextRequest, ctx: { params: Promise<{ path: stri
     out.set("connection", "keep-alive");
   }
   return new Response(upstream.body, { status: upstream.status, headers: out });
+}
+
+function safeSegment(segment: string): boolean {
+  return segment.length > 0 && segment.length <= 200 && segment !== "." && segment !== ".." && !/[\/\\?#%\u0000-\u001f\u007f]/.test(segment);
 }
 
 export const GET = forward;

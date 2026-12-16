@@ -1,5 +1,6 @@
 package com.pms.finance.sales.internal;
 
+import com.pms.finance.platform.audit.AuditService;
 import com.pms.finance.platform.error.BusinessRuleException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -19,7 +20,8 @@ import org.springframework.web.bind.annotation.*;
 public class DistributorExpenses {
     private final JdbcClient jdbc;
     private final SalesAccess access;
-    public DistributorExpenses(JdbcClient jdbc, SalesAccess access) { this.jdbc = jdbc; this.access = access; }
+    private final AuditService audit;
+    public DistributorExpenses(JdbcClient jdbc, SalesAccess access, AuditService audit) { this.jdbc = jdbc; this.access = access; this.audit = audit; }
     @GetMapping
     public List<Map<String, Object>> list() {
         access.requireOwner("view the account's expenses");
@@ -46,14 +48,19 @@ public class DistributorExpenses {
             """).param("id", id).param("c", access.portalCustomer()).param("k", in.category()).param("d", in.description().trim())
                 .param("a", in.amount()).param("on", in.expenseDate()).param("due", in.dueDate()).param("ref", in.reference())
                 .param("reg", in.vehicleReg()).param("paid", in.paid()).param("by", access.user().id()).update();
+        audit.record("expense.created", "distributor_expense", id, null, Map.of("customerId", access.portalCustomer(),
+                "category", in.category(), "amount", in.amount(), "expenseDate", in.expenseDate(), "paid", in.paid()));
         return Map.of("id", id);
     }
     @PostMapping("/{id}/paid")
     public Map<String, Object> paid(@PathVariable UUID id) {
         access.requirePortal(SalesAccess.PAYING, "mark expenses paid");
+        Map<String, Object> before = jdbc.sql("SELECT amount, paid FROM sales.distributor_expenses WHERE id = :id AND customer_id = :c")
+                .param("id", id).param("c", access.portalCustomer()).query().listOfRows().stream().findFirst().orElse(null);
         int changed = jdbc.sql("UPDATE sales.distributor_expenses SET paid = true WHERE id = :id AND customer_id = :c")
                 .param("id", id).param("c", access.portalCustomer()).update();
         if (changed == 0) throw new BusinessRuleException("EXPENSE_NOT_FOUND", "Expense not found.");
+        audit.record("expense.paid", "distributor_expense", id, before, Map.of("amount", before.get("amount"), "paid", true));
         return Map.of("id", id, "paid", true);
     }
 }

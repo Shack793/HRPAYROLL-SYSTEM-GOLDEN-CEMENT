@@ -53,12 +53,19 @@ public final class Roles {
     public static final String HR_MANAGER = "hr_manager";
     /** HR & Payroll: every member of staff (their own payslips, leave and attendance). */
     public static final String EMPLOYEE = "employee";
+    public static final String HSE_OFFICER = "hse_officer";
+    public static final String HSE_MANAGER = "hse_manager";
+    public static final String LAB_ANALYST = "lab_analyst";
+    public static final String QUALITY_MANAGER = "quality_manager";
+    public static final String CORPORATE_AFFAIRS_OFFICER = "corporate_affairs_officer";
+    public static final String CORPORATE_AFFAIRS_HEAD = "corporate_affairs_head";
     public static final String SYSTEM_ADMIN = "system_admin";
 
     public static final List<String> ALL = List.of(FINANCE_OFFICER, CASHIER, CREDIT_CONTROLLER, FINANCE_SUPERVISOR,
             FINANCE_MANAGER, AUDITOR, EXECUTIVE, SALES_MANAGER, SALES_OFFICER, APPOINTMENT_OFFICER, WEIGHBRIDGE_OPERATOR,
             RAW_MATERIAL_OFFICER, FINISHED_GOODS_OFFICER, OPERATIONS_SUPERVISOR, OPERATIONS_VIEWER, WEIGHBRIDGE_SUPERVISOR,
-            WAREHOUSE_OFFICER, GATE_OFFICER, DRIVER, HR_ADMIN, HR_OFFICER, HR_MANAGER, EMPLOYEE, DISTRIBUTOR,
+            WAREHOUSE_OFFICER, GATE_OFFICER, DRIVER, HSE_OFFICER, HSE_MANAGER, LAB_ANALYST, QUALITY_MANAGER, CORPORATE_AFFAIRS_OFFICER,
+            CORPORATE_AFFAIRS_HEAD, HR_ADMIN, HR_OFFICER, HR_MANAGER, EMPLOYEE, DISTRIBUTOR,
             RETAILER, SYSTEM_ADMIN);
 
     /** A distributor sign-in, under the current or the former role name. */

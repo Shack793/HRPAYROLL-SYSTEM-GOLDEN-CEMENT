@@ -2,6 +2,36 @@
 # The host installer obtains the certificate before installing this final config.
 map $http_upgrade $gc3_connection { default upgrade; '' close; }
 
+geo $gc_internal { default 0; 127.0.0.0/8 1; 10.0.0.0/8 1; 172.16.0.0/12 1; 192.168.0.0/16 1; }
+map $gc_internal $gc_client { 1 ""; default $binary_remote_addr; }
+
+map $uri $gc_unknown_key {
+    default $binary_remote_addr;
+    ~^/(?:(?:finance|sales|operations|corporate|driver|executive|messages|profile|account|api|confirmed|portal|privacy|register|staff-test|unavailable|verify|welcome|brand|plant-scene|share|_next|hr|build|js|images|models|storage|translations|cookie-consent|email-templates|page)(?:/|$)|[^/]+/career(?:/|$)|(?:icon\.svg|apple-icon\.png|favicon\.ico|robots\.txt|sitemap\.xml|initial-locale|logo\.svg|up)$|$) "";
+}
+
+map $uri $gc_scanner {
+    default 0;
+    ~^/\.well-known/ 0;
+    ~^/(?:storage|hr|api|_next)/ 0;
+    ~/\. 1;
+    ~*(?:^|/)wp-(?:admin|content|includes|login|json|config|cron|signup|trackback|comments-post)(?:[./]|$) 1;
+    ~*(?:^|/)xmlrpc\.php$ 1;
+    ~*^/(?:.*/)?(?:phpmyadmin|pma|adminer|myadmin|mysqladmin)(?:[./]|$) 1;
+    ~*^/(?:.*/)?cgi-bin(?:/|$) 1;
+    ~*^/vendor/ 1;
+    ~*^/server-(?:status|info)(?:/|$) 1;
+    ~*^/actuator(?:/|$) 1;
+    ~*^/swagger(?:-ui)?(?:[./]|$) 1;
+    ~*^/v[23]/api-docs(?:/|$) 1;
+    ~*\.(?:bak|old|orig|sql|sqlite|zip|tar|gz|tgz|rar|7z|log|ini|env|swp)$ 1;
+}
+
+limit_req_zone $gc_client zone=gc_signin:10m rate=20r/m;
+limit_req_zone $binary_remote_addr zone=gc_api:20m rate=20r/s;
+limit_req_zone $binary_remote_addr zone=gc_pages:20m rate=30r/s;
+limit_req_zone $gc_unknown_key zone=gc_unknown:10m rate=10r/m;
+
 server {
     listen 80;
     listen [::]:80;
@@ -21,6 +51,16 @@ server {
     listen [::]:443 ssl http2;
     server_name __PORTAL_HOST__;
     client_max_body_size 25m;
+    client_header_timeout 15s;
+    client_body_timeout 15s;
+    keepalive_timeout 30s;
+    limit_req_status 429;
+
+    add_header Strict-Transport-Security "max-age=63072000; includeSubDomains" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+
+    if ($gc_scanner) { return 444; }
 
     ssl_certificate /etc/letsencrypt/live/__PORTAL_HOST__/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/__PORTAL_HOST__/privkey.pem;
@@ -31,6 +71,10 @@ server {
 
     # Live updates are a long-lived event stream: no buffering, and an hour before the connection is recycled.
     location = /api/bff/api/v1/live/stream {
+        limit_req zone=gc_api burst=60 nodelay;
+        proxy_hide_header Strict-Transport-Security;
+        proxy_hide_header X-Content-Type-Options;
+        proxy_hide_header Referrer-Policy;
         proxy_pass http://127.0.0.1:__FINANCE_PORT__;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
@@ -44,7 +88,39 @@ server {
     # HR & Payroll: its pages under /hr, and what it serves from the site root: its compiled app (/build), scripts,
     # images and face models, uploads (/storage), translations, the cookie banner, email templates, custom pages,
     # its logo and health check. Its installer, updater and payment-gateway routes are deliberately not reachable.
+    location ~ ^/hr/(?:login|sso/keycloak/(?:redirect|callback)|portal/login)(?:/|$) {
+        limit_req zone=gc_signin burst=10 nodelay;
+        add_header Strict-Transport-Security "max-age=63072000; includeSubDomains" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        add_header Permissions-Policy "camera=(self), microphone=(), geolocation=(), payment=(), usb=()" always;
+        proxy_hide_header Strict-Transport-Security;
+        proxy_hide_header X-Content-Type-Options;
+        proxy_hide_header Referrer-Policy;
+        proxy_pass http://127.0.0.1:__HR_PORT__;
+        proxy_redirect http://$host/ https://$host/;
+        proxy_buffer_size 128k;
+        proxy_buffers 4 256k;
+        proxy_busy_buffers_size 256k;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Port 443;
+        proxy_read_timeout 120s;
+    }
+
     location ~ ^/(?:(?:hr|build|js|images|models|storage|translations|cookie-consent|email-templates|page)(?:/|$)|(?:initial-locale|logo\.svg|up)$) {
+        limit_req zone=gc_pages burst=60 nodelay;
+        add_header Strict-Transport-Security "max-age=63072000; includeSubDomains" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        add_header Permissions-Policy "camera=(self), microphone=(), geolocation=(), payment=(), usb=()" always;
+        proxy_hide_header Strict-Transport-Security;
+        proxy_hide_header X-Content-Type-Options;
+        proxy_hide_header Referrer-Policy;
         proxy_pass http://127.0.0.1:__HR_PORT__;
         # HR's web server sees plain HTTP behind this proxy; keep its own redirects (such as /hr/ to /hr) on HTTPS.
         proxy_redirect http://$host/ https://$host/;
@@ -62,9 +138,8 @@ server {
         proxy_read_timeout 120s;
     }
 
-    # Everything else is the main web app. It also moves the addresses used before December 2026 (/finance/welcome,
-    # /finance/plant/..., /finance/portal/...) to their new places.
-    location / {
+    location ^~ /api/auth/ {
+        limit_req zone=gc_signin burst=10 nodelay;
         proxy_pass http://127.0.0.1:__FINANCE_PORT__;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
@@ -72,6 +147,40 @@ server {
         proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto https;
         proxy_read_timeout 120s;
+        proxy_hide_header Strict-Transport-Security;
+        proxy_hide_header X-Content-Type-Options;
+        proxy_hide_header Referrer-Policy;
+    }
+
+    location ^~ /api/ {
+        limit_req zone=gc_api burst=60 nodelay;
+        proxy_pass http://127.0.0.1:__FINANCE_PORT__;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_read_timeout 120s;
+        proxy_hide_header Strict-Transport-Security;
+        proxy_hide_header X-Content-Type-Options;
+        proxy_hide_header Referrer-Policy;
+    }
+
+    # Everything else is the main web app. It also moves the addresses used before December 2026 (/finance/welcome,
+    # /finance/plant/..., /finance/portal/...) to their new places.
+    location / {
+        limit_req zone=gc_pages burst=60 nodelay;
+        limit_req zone=gc_unknown burst=5 nodelay;
+        proxy_pass http://127.0.0.1:__FINANCE_PORT__;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_read_timeout 120s;
+        proxy_hide_header Strict-Transport-Security;
+        proxy_hide_header X-Content-Type-Options;
+        proxy_hide_header Referrer-Policy;
     }
 }
 
@@ -79,13 +188,23 @@ server {
     listen 443 ssl http2;
     listen [::]:443 ssl http2;
     server_name __ID_HOST__;
+    client_header_timeout 15s;
+    client_body_timeout 15s;
+    keepalive_timeout 30s;
+    limit_req_status 429;
 
     ssl_certificate /etc/letsencrypt/live/__PORTAL_HOST__/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/__PORTAL_HOST__/privkey.pem;
     ssl_protocols TLSv1.2 TLSv1.3;
 
-    location /admin/ { return 403; }
-    location / {
+    add_header Strict-Transport-Security "max-age=63072000; includeSubDomains" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()" always;
+
+    if ($gc_scanner) { return 444; }
+
+    location ~ ^/realms/pms/(?:login-actions/|protocol/openid-connect/(?:auth|token)(?:$|[/?])) {
+        limit_req zone=gc_signin burst=10 nodelay;
         proxy_pass http://127.0.0.1:__ID_PORT__;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
@@ -96,19 +215,72 @@ server {
         proxy_buffer_size 128k;
         proxy_buffers 4 256k;
         proxy_busy_buffers_size 256k;
+        proxy_hide_header Strict-Transport-Security;
+        proxy_hide_header X-Content-Type-Options;
     }
+    location /realms/pms/ {
+        limit_req zone=gc_pages burst=60 nodelay;
+        proxy_pass http://127.0.0.1:__ID_PORT__;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Port 443;
+        proxy_buffer_size 128k;
+        proxy_buffers 4 256k;
+        proxy_busy_buffers_size 256k;
+        proxy_hide_header Strict-Transport-Security;
+        proxy_hide_header X-Content-Type-Options;
+    }
+    location ^~ /resources/ {
+        limit_req zone=gc_pages burst=60 nodelay;
+        proxy_pass http://127.0.0.1:__ID_PORT__;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Port 443;
+        proxy_hide_header Strict-Transport-Security;
+        proxy_hide_header X-Content-Type-Options;
+    }
+    location = /robots.txt {
+        limit_req zone=gc_pages burst=60 nodelay;
+        proxy_pass http://127.0.0.1:__ID_PORT__;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Port 443;
+        proxy_hide_header Strict-Transport-Security;
+        proxy_hide_header X-Content-Type-Options;
+    }
+    location / { return 404; }
 }
 
 server {
     listen 443 ssl http2;
     listen [::]:443 ssl http2;
     server_name __MAIL_HOST__;
+    client_header_timeout 15s;
+    client_body_timeout 15s;
+    keepalive_timeout 30s;
+    limit_req_status 429;
 
     ssl_certificate /etc/letsencrypt/live/__PORTAL_HOST__/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/__PORTAL_HOST__/privkey.pem;
     ssl_protocols TLSv1.2 TLSv1.3;
 
+    add_header Strict-Transport-Security "max-age=63072000; includeSubDomains" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()" always;
+
     location / {
+        limit_req zone=gc_pages burst=60 nodelay;
+        proxy_hide_header Strict-Transport-Security;
+        proxy_hide_header X-Content-Type-Options;
         proxy_pass http://127.0.0.1:__MAIL_PORT__;
         proxy_http_version 1.1;
         proxy_set_header Host $host;

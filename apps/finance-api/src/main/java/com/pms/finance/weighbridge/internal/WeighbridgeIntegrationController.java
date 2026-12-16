@@ -2,12 +2,15 @@ package com.pms.finance.weighbridge.internal;
 
 import com.pms.finance.platform.idempotency.IdempotencyService;
 import com.pms.finance.platform.error.NotFoundException;
+import com.pms.finance.platform.security.CurrentUserProvider;
 import com.pms.finance.weighbridge.internal.Tickets.ScaleTicket;
 import com.pms.finance.weighbridge.internal.Tickets.TicketView;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -25,6 +28,8 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "Integration")
 @RestController
 class WeighbridgeIntegrationController {
+
+    private static final Set<String> SCALE_PC_CLIENTS = Set.of("weighbridge-entry", "weighbridge-exit");
 
     private final Tickets tickets;
     private final IdempotencyService idempotency;
@@ -44,6 +49,9 @@ class WeighbridgeIntegrationController {
     @PostMapping("/api/v1/integration/weighbridge/tickets")
     @PreAuthorize("hasAnyAuthority('SCOPE_finance.weighbridge.write', 'SCOPE_finance.inventory.write')")
     ResponseEntity<TicketView> ticket(@RequestHeader(value = "Idempotency-Key", required = false) String key, @RequestBody ScaleTicket in) {
+        if (SCALE_PC_CLIENTS.contains(CurrentUserProvider.current().clientId())) {
+            throw new AccessDeniedException("Scale PCs send through their own scale endpoints.");
+        }
         if (key == null || key.isBlank()) {
             return ResponseEntity.ok(tickets.ingest(in));
         }

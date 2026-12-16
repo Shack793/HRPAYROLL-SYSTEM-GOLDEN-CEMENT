@@ -4,6 +4,7 @@ import com.pms.finance.platform.FinanceProperties;
 import com.pms.finance.platform.PageResult;
 import com.pms.finance.platform.audit.AuditService;
 import com.pms.finance.platform.audit.AuditService.AuditEntry;
+import com.pms.finance.platform.audit.AuditService.RequestEntry;
 import com.pms.finance.platform.live.LiveHub;
 import com.pms.finance.platform.security.CurrentUser;
 import com.pms.finance.platform.security.CurrentUserProvider;
@@ -97,8 +98,21 @@ public class PlatformController {
         return audit.verify();
     }
 
+    @GetMapping("/audit/requests")
+    @PreAuthorize("hasAuthority('PERM_AUDIT_VIEW')")
+    public PageResult<RequestEntry> auditRequests(@RequestParam(required = false) String actor,
+                                             @RequestParam(required = false) String method,
+                                             @RequestParam(required = false) Integer status,
+                                             @RequestParam(required = false) String path,
+                                             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                                             @RequestParam(required = false) Integer page,
+                                             @RequestParam(required = false) Integer size) {
+        return audit.searchRequests(actor, method, status, path, from, to, page, size);
+    }
+
     @GetMapping("/audit/{entityType}/{entityId}")
-    @PreAuthorize("hasAuthority('PERM_FINANCE_VIEW')")
+    @PreAuthorize("hasAuthority('PERM_AUDIT_VIEW')")
     public List<AuditEntry> history(@PathVariable String entityType, @PathVariable String entityId) {
         return audit.forEntity(entityType, entityId);
     }

@@ -500,7 +500,7 @@ public class DistributorService {
         if (!"OPEN".equals(k.status())) {
             throw new BusinessRuleException("CLAIM_DECIDED", "This claim has been decided.");
         }
-        checkFile(contentType, bytes);
+        checkFile(filename, contentType, bytes);
         if (k.photos() >= 6) {
             throw new BusinessRuleException("TOO_MANY", "Up to six photos per claim.");
         }
@@ -752,7 +752,7 @@ public class DistributorService {
             throw new BusinessRuleException("TOO_MANY_FILES", "Attach up to " + MAX_PROOFS + " photos or PDFs.");
         }
         for (NamedFile f : files) {
-            checkFile(f.contentType(), f.bytes());
+            checkFile(f.filename(), f.contentType(), f.bytes());
         }
         return files;
     }
@@ -860,7 +860,7 @@ public class DistributorService {
         if (!Set.of("REGISTRATION", "TIN", "GHANA_CARD", "OTHER").contains(k)) {
             throw new BusinessRuleException("BAD_KIND", "Choose the kind of document.");
         }
-        checkFile(contentType, bytes);
+        checkFile(filename, contentType, bytes);
         UUID fid = Ids.newId();
         jdbc.sql("INSERT INTO sales.application_files (id, application_id, kind, filename, content_type, bytes) VALUES (:id, :a, :k, :f, :t, :b)")
                 .param("id", fid).param("a", id).param("k", k).param("f", safeName(filename)).param("t", contentType).param("b", bytes).update();
@@ -994,6 +994,10 @@ public class DistributorService {
     }
 
     static void checkFile(String contentType, byte[] bytes) {
+        checkFile(null, contentType, bytes);
+    }
+
+    static void checkFile(String fileName, String contentType, byte[] bytes) {
         if (bytes == null || bytes.length == 0) {
             throw new BusinessRuleException("FILE_EMPTY", "The file is empty.");
         }
@@ -1006,6 +1010,7 @@ public class DistributorService {
         if (!looksLike(contentType.toLowerCase(Locale.ROOT), bytes)) {
             throw new BusinessRuleException("FILE_TYPE", "The file's contents don't match its type.");
         }
+        com.pms.finance.platform.files.FileGuard.check(fileName, bytes, IMAGE_OR_PDF, MAX_FILE);
     }
 
     /** Checks the first bytes, so a renamed file can't pass as a photo or PDF. */

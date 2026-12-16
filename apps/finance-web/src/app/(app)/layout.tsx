@@ -4,12 +4,13 @@ import { currentViewer, homeAddress } from "@/server/access";
 import { getSession } from "@/server/session";
 import { env } from "@/server/env";
 import { hasHrRole } from "@/lib/modules";
+import { isStaff } from "@/lib/access";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const session = await getSession();
   if (!session) redirect(`${env.appUrl}/api/auth/login`);
   const me = await currentViewer();
-  const staff = (me.permissions ?? []).some((p) => p === "FINANCE_VIEW" || p === "OPERATIONS_VIEW");
+  const staff = isStaff(me.permissions);
   // Distributors to the portal, HR-only people into HR, anyone with nothing yet to the page that says so. Not to the
   // welcome page: it would only bring them back here.
   if (!staff) redirect(await homeAddress());

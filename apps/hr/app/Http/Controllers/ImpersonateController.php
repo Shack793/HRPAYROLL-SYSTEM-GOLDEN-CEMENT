@@ -13,6 +13,10 @@ class ImpersonateController extends Controller
     {
         $user = User::findOrFail($userId);
 
+        if (!isSaas() && !in_array($user->id, getCompanyAndUsersId())) {
+            abort(404);
+        }
+
         // Log impersonation event
         Log::info('Impersonation started', [
             'acting_user_id' => auth()->id(),

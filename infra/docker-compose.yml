@@ -12,7 +12,7 @@ services:
       POSTGRES_PASSWORD: finance
       POSTGRES_DB: finance
       TZ: UTC
-    ports: ["55432:5432"]
+    ports: ["127.0.0.1:55432:5432"]
     volumes:
       - pg-data:/var/lib/postgresql
       - ./postgres/init.sql:/docker-entrypoint-initdb.d/10-init.sql:ro
@@ -32,7 +32,7 @@ services:
       KC_HOSTNAME: http://localhost:8180
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: admin
-    ports: ["8180:8180"]
+    ports: ["127.0.0.1:8180:8180"]
     volumes:
       - ./keycloak/realm-pms.json:/opt/keycloak/data/import/realm-pms.json:ro
       - ./keycloak/password-blacklists:/opt/keycloak/data/password-blacklists:ro
@@ -42,14 +42,14 @@ services:
 
   redis:
     image: redis:8-alpine
-    ports: ["6379:6379"]
+    ports: ["127.0.0.1:6379:6379"]
 
   rabbitmq:
     image: rabbitmq:4-management
     environment:
       RABBITMQ_DEFAULT_USER: finance
       RABBITMQ_DEFAULT_PASS: finance
-    ports: ["5672:5672", "15672:15672"]
+    ports: ["127.0.0.1:5672:5672", "127.0.0.1:15672:15672"]
 
   minio:
     image: minio/minio:latest
@@ -57,12 +57,12 @@ services:
     environment:
       MINIO_ROOT_USER: finance
       MINIO_ROOT_PASSWORD: finance-documents
-    ports: ["9000:9000", "9001:9001"]
+    ports: ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
     volumes: [minio-data:/data]
 
   mailpit:
     image: axllent/mailpit:latest
-    ports: ["1025:1025", "8025:8025"]
+    ports: ["127.0.0.1:1025:1025", "127.0.0.1:8025:8025"]
 
   finance-api:
     profiles: [app]
@@ -79,7 +79,7 @@ services:
       FINANCE_PUBLIC_URL: http://localhost:3000
       FINANCE_DOCUMENTS_DIR: /var/lib/finance/documents
       FINANCE_DEMO_DATA: "true"
-    ports: ["8080:8080"]
+    ports: ["127.0.0.1:8080:8080"]
     volumes: [documents:/var/lib/finance/documents]
     depends_on:
       postgres: { condition: service_healthy }
@@ -98,7 +98,7 @@ services:
       OIDC_CLIENT_SECRET: finance-web-dev-secret
       SESSION_SECRET: change-me-to-32-or-more-random-characters
       REDIS_URL: redis://redis:6379
-    ports: ["3000:3000"]
+    ports: ["127.0.0.1:3000:3000"]
     depends_on: [finance-api, redis]
 
 volumes:

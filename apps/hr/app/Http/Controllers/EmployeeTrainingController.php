@@ -396,6 +396,14 @@ class EmployeeTrainingController extends Controller
 
     public function downloadCertification(EmployeeTraining $employeeTraining)
     {
+        if (! in_array($employeeTraining->created_by, getCompanyAndUsersId())) {
+            return redirect()->back()->with('error', __('You do not have permission to access this document'));
+        }
+
+        if (! Auth::user()->can('manage-any-employee-trainings') && $employeeTraining->created_by != Auth::id() && $employeeTraining->employee_id != Auth::id()) {
+            return redirect()->back()->with('error', __('You do not have permission to access this document'));
+        }
+
         if (! $employeeTraining->certification) {
             return redirect()->back()->with('error', __('Certification file not found'));
         }

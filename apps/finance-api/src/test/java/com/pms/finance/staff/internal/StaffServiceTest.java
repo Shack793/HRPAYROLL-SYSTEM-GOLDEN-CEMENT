@@ -229,6 +229,22 @@ class StaffServiceTest {
     }
 
     @Test
+    void privilegedAccountsAreNeverTakenOverThroughTheAdminScreen() {
+        String manager = directory.add("fm.target", Set.of(Roles.FINANCE_MANAGER), true);
+        String other = directory.add("other.admin", Set.of(Roles.SYSTEM_ADMIN), true);
+        for (String target : List.of(manager, other)) {
+            assertRule(() -> staff.resetPassword(target), "SECOND_ADMIN_REQUIRED");
+            assertRule(() -> staff.removeCredential(target, "pw-" + target), "SECOND_ADMIN_REQUIRED");
+            assertThat(directory.entries.get(target).password).isNull();
+        }
+        assertRule(() -> staff.resetPassword(adminId), "OWN_ACCOUNT");
+        assertRule(() -> staff.removeCredential(adminId, "pw-" + adminId), "OWN_ACCOUNT");
+        asAdmin(() -> staff.require(manager, List.of("UPDATE_PASSWORD")));
+        assertThat(directory.entries.get(manager).person.requiredActions()).contains("UPDATE_PASSWORD");
+        assertThat(directory.entries.get(manager).password).isNull();
+    }
+
+    @Test
     void temporaryPasswordsMeetTheRealmPolicyAndAvoidLookalikes() {
         for (int i = 0; i < 2_000; i++) {
             String p = Passwords.temporary();

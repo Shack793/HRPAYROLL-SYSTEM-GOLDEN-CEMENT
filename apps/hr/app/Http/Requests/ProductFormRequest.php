@@ -25,7 +25,7 @@ class ProductFormRequest extends FormRequest
             'description'    => 'required|string|max:1000',
             'price'          => 'required|numeric|min:0',
             'category_id'    => 'nullable|exists:categories,id',
-            'featured_image' => 'nullable|mimes:jpeg,png,jpg,gif,webp,avif|max:2048',
+            'featured_image' => ['nullable', 'mimes:jpeg,png,jpg,gif,webp,avif', 'max:2048', new \App\Rules\SafeUpload()],
         ];
     }
 

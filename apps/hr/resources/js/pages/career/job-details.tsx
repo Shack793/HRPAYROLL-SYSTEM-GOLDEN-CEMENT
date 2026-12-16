@@ -9,6 +9,7 @@ import { getImagePath } from '@/utils/helpers';
 import { useTranslation } from 'react-i18next';
 import { useFavicon } from '@/hooks/use-favicon';
 import { useBrandTheme } from '@/hooks/use-brand-theme';
+import { sanitizeHtml } from '@/lib/sanitize';
 
 export default function JobDetails() {
   const { t } = useTranslation();
@@ -142,7 +143,7 @@ export default function JobDetails() {
                 <CardContent>
                   <div
                     className="prose prose-sm max-w-none prose-headings:text-foreground prose-headings:font-semibold prose-h3:text-lg prose-p:text-foreground prose-p:leading-relaxed prose-ul:text-foreground prose-li:my-1"
-                    dangerouslySetInnerHTML={{ __html: jobPosting.description }}
+                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(jobPosting.description) }}
                   />
                 </CardContent>
               </Card>
@@ -156,7 +157,7 @@ export default function JobDetails() {
                   <CardContent>
                     <div
                       className="prose prose-sm max-w-none prose-headings:text-foreground prose-headings:font-semibold prose-h3:text-lg prose-p:text-foreground prose-p:leading-relaxed prose-ul:text-foreground prose-li:my-1"
-                      dangerouslySetInnerHTML={{ __html: jobPosting.requirements }}
+                      dangerouslySetInnerHTML={{ __html: sanitizeHtml(jobPosting.requirements) }}
                     />
                   </CardContent>
                 </Card>
@@ -171,7 +172,7 @@ export default function JobDetails() {
                   <CardContent>
                     <div
                       className="prose prose-sm max-w-none prose-headings:text-foreground prose-headings:font-semibold prose-h3:text-lg prose-p:text-foreground prose-p:leading-relaxed prose-ul:text-foreground prose-li:my-1"
-                      dangerouslySetInnerHTML={{ __html: jobPosting.benefits }}
+                      dangerouslySetInnerHTML={{ __html: sanitizeHtml(jobPosting.benefits) }}
                     />
                   </CardContent>
                 </Card>

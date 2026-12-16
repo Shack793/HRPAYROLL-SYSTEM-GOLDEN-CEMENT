@@ -49,7 +49,9 @@ export default function Appointments() {
   // Bulk bookings' "Book trucks in bulk": the booking, in bulk.
   const [bulkFor, setBulkFor] = useQueryState("bulk", parseAsString);
   React.useEffect(() => { if (bookFor || bulkFor) setBook("new"); }, [bookFor, bulkFor]);
-  const list = useApi<Appointment[]>(`${OPS}/appointments`, { from, to, status: status || undefined, purpose: purpose || undefined }, { keepPrevious: true, refetchInterval: 60_000 });
+  const span = (Date.parse(to) - Date.parse(from)) / 86_400_000;
+  const rangeOk = !(span < 0 || span > 370);
+  const list = useApi<Appointment[]>(rangeOk ? `${OPS}/appointments` : null, { from, to, status: status || undefined, purpose: purpose || undefined }, { keepPrevious: true, refetchInterval: 60_000 });
   const one = useApi<Appointment>(open ? `${OPS}/appointments/${open}` : null);
   const current = open ? one.data ?? list.data?.find((a) => a.id === open) ?? null : null;
   const cols = React.useMemo<ColumnDef<Appointment, unknown>[]>(() => [
@@ -80,8 +82,10 @@ export default function Appointments() {
         </NativeSelect>
       </Toolbar>
       <Card>
-        <DataTable columns={cols} data={list.data} loading={list.isLoading} getRowId={(a) => a.id} onRowClick={(a) => setOpen(a.id)}
-          empty={<EmptyState icon={<CalendarCheck />} title="No bookings in these dates" />} />
+        <DataTable columns={cols} data={rangeOk ? list.data : []} loading={rangeOk && list.isLoading} getRowId={(a) => a.id} onRowClick={(a) => setOpen(a.id)}
+          empty={!rangeOk ? <EmptyState icon={<CalendarCheck />} title="Choose a date range of up to a year" />
+            : list.error ? <EmptyState icon={<CalendarCheck />} title="The bookings could not be loaded" description={list.error.message} />
+            : <EmptyState icon={<CalendarCheck />} title="No bookings in these dates" />} />
       </Card>
       <AppointmentSheet appointment={current} onClose={() => setOpen(null)} onChange={(a) => { setOpen(null); setBook(a); }} />
       <BookingDialog value={book} dischargeId={bookFor} startBulk={!!bulkFor} onClose={() => { setBook(null); if (bookFor) setBookFor(null); if (bulkFor) setBulkFor(null); }} onBooked={(a) => setOpen(a.id)}

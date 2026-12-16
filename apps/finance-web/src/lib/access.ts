@@ -70,6 +70,7 @@ export const PAGE_ACCESS: Record<string, readonly string[]> = {
   "/operations/register": ["WEIGHBRIDGE_RECORD", "OPERATIONS_OVERSIGHT"],
   "/operations/warehouse": ["RAW_MATERIALS_MANAGE", "FINISHED_GOODS_MANAGE", "OPERATIONS_OVERSIGHT"],
   "/operations/production": ["FINISHED_GOODS_MANAGE", "RAW_MATERIALS_MANAGE", "OPERATIONS_OVERSIGHT"],
+  "/operations/planning": ["RAW_MATERIALS_MANAGE", "FINISHED_GOODS_MANAGE", "OPERATIONS_OVERSIGHT"],
   "/operations/fleet": ["FLEET_MANAGE", "OPERATIONS_OVERSIGHT"],
   // The fleet on the road: where trucks are, the routes they follow, their approvals and fuel.
   "/operations/tracking": ["FLEET_TRACK", "OPERATIONS_OVERSIGHT"],
@@ -78,20 +79,31 @@ export const PAGE_ACCESS: Record<string, readonly string[]> = {
   "/operations/fuel": ["FUEL_REQUEST", "FUEL_ISSUE", "FLEET_APPROVE", "OPERATIONS_OVERSIGHT"],
   // Supply: bulk discharges of raw material against the tonnes expected.
   "/operations/supply": ["SUPPLY_MANAGE", "OPERATIONS_OVERSIGHT", "OPERATIONS_APPROVE", "APPOINTMENTS_MANAGE"],
+  "/operations/hse": ["HSE_VIEW"],
+  "/operations/hse/report": ["OPERATIONS_VIEW"],
+  "/operations/lab": ["QUALITY_VIEW"],
+  "/corporate": ["COMPLIANCE_VIEW"],
+  "/finance/suppliers": ["SUPPLIERS_MANAGE"],
   // A company driver's own trips, from their phone.
   "/driver": ["DRIVER_APP"],
   // Everyone's own account page; distributors have theirs at /portal/profile.
-  "/profile": ["FINANCE_VIEW", "OPERATIONS_VIEW"],
+  "/profile": ["FINANCE_VIEW", "OPERATIONS_VIEW", "COMPLIANCE_VIEW"],
   // Messages: everyone's own conversations; distributors have theirs at /portal/messages.
-  "/messages": ["FINANCE_VIEW", "OPERATIONS_VIEW"],
+  "/messages": ["FINANCE_VIEW", "OPERATIONS_VIEW", "COMPLIANCE_VIEW"],
 };
 /** Where each plant role starts its day. */
 const PLANT_HOME: [string, string][] = [
   ["driver", "/driver"],
   ["operations_supervisor", "/operations/approvals"], ["weighbridge_operator", "/operations/dashboard"],
   ["raw_material_officer", "/operations/warehouse"], ["finished_goods_officer", "/operations/production"],
-  ["appointment_officer", "/operations/appointments"], ["gate_officer", "/operations/gate"], ["operations_viewer", "/operations"],
+  ["appointment_officer", "/operations/appointments"], ["gate_officer", "/operations/gate"],
+  ["hse_manager", "/operations/hse"], ["hse_officer", "/operations/hse"], ["quality_manager", "/operations/lab"], ["lab_analyst", "/operations/lab"],
+  ["corporate_affairs_head", "/corporate"], ["corporate_affairs_officer", "/corporate"], ["operations_viewer", "/operations"],
 ];
+const STAFF_PERMISSIONS = ["FINANCE_VIEW", "OPERATIONS_VIEW", "COMPLIANCE_VIEW"];
+export function isStaff(permissions: readonly string[] | null | undefined): boolean {
+  return (permissions ?? []).some((p) => STAFF_PERMISSIONS.includes(p));
+}
 /** Pages that belong to the person rather than to a job: reachable, but never anyone's landing page. */
 const PERSONAL_PAGES = ["/profile", "/messages"];
 

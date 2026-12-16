@@ -1,3 +1,4 @@
+// Production planned from confirmed sales orders, the material issued and used, the recipes behind it, and lab feedback for the mill.
 "use client";
 
 import { Button, Card, type ColumnDef, DataTable, date, EmptyState, PageHeader, Segmented, Skeleton, toNumber } from "@pms/ui";
@@ -9,6 +10,7 @@ import { BoqEditor, BoqSheet, OrderSheet, PlanDialog } from "@/components/operat
 import { useApi } from "@/lib/api";
 import { useCan } from "@/lib/me";
 import { type Boq, type Demand, type Item, OPS, type ProductionOrder, type ProductionSummary, qty, tonnesOf, UNIT } from "@/lib/operations";
+import { LabFeedback } from "@/components/operations/lab-feedback";
 
 const TABS = [{ value: "orders", label: "Production orders" }, { value: "demand", label: "Confirmed orders to plan" }, { value: "boqs", label: "Bills of quantities" }];
 const STATUSES = [
@@ -16,10 +18,8 @@ const STATUSES = [
   { value: "CLOSING", label: "Loss to approve" }, { value: "CLOSED", label: "Closed" }, { value: "CANCELLED", label: "Cancelled" }, { value: "ALL", label: "All" },
 ];
 
-/** Production planned from confirmed sales orders, the material issued and used, and the recipes behind it. */
 export default function Production() {
   const can = useCan();
-  // The finished-goods officer plans and keeps the recipes; the raw-material officer only issues and takes back material.
   const planner = can("FINISHED_GOODS_MANAGE") || can("OPERATIONS_OVERSIGHT");
   const tabs = TABS.filter((t) => t.value === "orders" || (t.value === "demand" ? planner : planner || can("BOQ_EDIT")));
   const [tabParam, setTab] = useQueryState("tab", parseAsString.withDefault("orders"));
@@ -40,7 +40,12 @@ export default function Production() {
           : <Tile label="Waiting for material" value={s?.planned ?? "—"} tone={s?.planned ? "warn" : undefined} />}
         <Tile label="Waiting for the supervisor" value={(s?.closing ?? 0) + (s?.pendingBoqs ?? 0)} />
       </div>
-      {tabs.length > 1 ? <Segmented className="mb-4" value={tab} onChange={(v) => setTab(v === "orders" ? null : v)} options={tabs} /> : null}
+      <LabFeedback />
+      {tabs.length > 1 ? (
+        <div className="-mx-1 mb-4 overflow-x-auto px-1 pb-0.5">
+          <Segmented className="min-w-max" value={tab} onChange={(v) => setTab(v === "orders" ? null : v)} options={tabs} />
+        </div>
+      ) : null}
       {tab === "orders" ? <Orders onOpen={setOpen} /> : tab === "demand" ? <DemandList onPlan={(sku) => setPlan({ sku })} /> : <Boqs />}
       <OrderSheet id={open} onClose={() => setOpen(null)} />
       <PlanDialog value={plan} onClose={() => setPlan(null)} onPlanned={(o) => { setTab(null); setOpen(o.id); }} />
@@ -61,7 +66,9 @@ function Orders({ onOpen }: { onOpen: (id: string) => void }) {
   ], []);
   return (
     <>
-      <Segmented className="mb-4" value={status} onChange={(v) => setStatus(v === "OPEN" ? null : v)} options={STATUSES} />
+      <div className="-mx-1 mb-4 overflow-x-auto px-1 pb-0.5">
+        <Segmented className="min-w-max" value={status} onChange={(v) => setStatus(v === "OPEN" ? null : v)} options={STATUSES} />
+      </div>
       <Card><DataTable columns={cols} data={list.data} loading={list.isLoading} getRowId={(o) => o.id} onRowClick={(o) => onOpen(o.id)}
         empty={<EmptyState icon={<Factory />} title="No production orders in this view" />} /></Card>
     </>

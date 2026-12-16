@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canAccessPage, canReviewRequest, homeFor } from "./access";
+import { canAccessPage, canReviewRequest, homeFor, isStaff } from "./access";
 
 const viewer = (permissions: string[], roles: string[] = []) => ({ permissions, roles });
 
@@ -45,14 +45,15 @@ describe("role-scoped workspace access", () => {
   });
   it("gives each plant role only its own stage of the line, and keeps it out of finance", () => {
     const PLANT = ["/operations", "/operations/dashboard", "/operations/approvals", "/operations/appointments", "/operations/gate", "/operations/weighbridge", "/operations/manual-entry",
-      "/operations/manual-records", "/operations/loading", "/operations/register", "/operations/warehouse", "/operations/production", "/operations/fleet"];
+      "/operations/manual-records", "/operations/loading", "/operations/register", "/operations/warehouse", "/operations/production", "/operations/planning", "/operations/fleet"];
     const roles: [string, string[], string, string[]][] = [
       ["appointment_officer", ["FLEET_MANAGE", "APPOINTMENTS_MANAGE"], "/operations/appointments", ["/operations/appointments", "/operations/fleet"]],
       ["gate_officer", ["GATE_RECORD"], "/operations/gate", ["/operations/gate", "/operations/appointments"]],
       ["weighbridge_operator", ["WEIGHBRIDGE_RECORD"], "/operations/dashboard",
         ["/operations/appointments", "/operations/dashboard", "/operations/weighbridge", "/operations/manual-entry", "/operations/manual-records", "/operations/loading", "/operations/register"]],
-      ["raw_material_officer", ["RAW_MATERIALS_MANAGE"], "/operations/warehouse", ["/operations/warehouse", "/operations/production"]],
-      ["finished_goods_officer", ["FINISHED_GOODS_MANAGE", "BOQ_EDIT"], "/operations/production", ["/operations/loading", "/operations/warehouse", "/operations/production"]],
+      ["raw_material_officer", ["RAW_MATERIALS_MANAGE"], "/operations/warehouse", ["/operations/warehouse", "/operations/production", "/operations/planning"]],
+      ["finished_goods_officer", ["FINISHED_GOODS_MANAGE", "BOQ_EDIT"], "/operations/production",
+        ["/operations/loading", "/operations/warehouse", "/operations/production", "/operations/planning"]],
       ["operations_supervisor", ["OPERATIONS_OVERSIGHT", "OPERATIONS_APPROVE"], "/operations/approvals", PLANT.filter((p) => p !== "/operations/manual-entry")],
       ["operations_viewer", ["OPERATIONS_OVERSIGHT"], "/operations", PLANT.filter((p) => p !== "/operations/approvals" && p !== "/operations/manual-entry")],
     ];
@@ -94,6 +95,25 @@ describe("role-scoped workspace access", () => {
     const driver = viewer(["OPERATIONS_VIEW", "DRIVER_APP"], ["driver"]);
     for (const path of ["/operations", "/operations/appointments", "/operations/fleet", "/operations/gate", "/", "/sales/orders"]) expect(canAccessPage(driver, path)).toBe(false);
     expect(canAccessPage(driver, "/profile")).toBe(true);
+  });
+  it("sends the HSE, laboratory and corporate affairs roles to their own work and keeps them out of each other's", () => {
+    const hse = viewer(["OPERATIONS_VIEW", "HSE_VIEW", "HSE_MANAGE"], ["hse_officer"]);
+    expect(homeFor(hse)).toBe("/operations/hse");
+    for (const path of ["/operations/hse", "/operations/hse/permits", "/operations/hse/report", "/messages", "/profile"]) expect([path, canAccessPage(hse, path)]).toEqual([path, true]);
+    for (const path of ["/operations/lab", "/corporate", "/operations/supply", "/finance/suppliers"]) expect([path, canAccessPage(hse, path)]).toEqual([path, false]);
+    const lab = viewer(["OPERATIONS_VIEW", "QUALITY_VIEW", "QUALITY_RECORD", "QUALITY_APPROVE"], ["quality_manager"]);
+    expect(homeFor(lab)).toBe("/operations/lab");
+    expect(canAccessPage(lab, "/operations/lab/specifications")).toBe(true);
+    expect(canAccessPage(lab, "/operations/hse")).toBe(false);
+    expect(canAccessPage(lab, "/operations/hse/report")).toBe(true);
+    const corporate = viewer(["COMPLIANCE_VIEW", "COMPLIANCE_MANAGE"], ["corporate_affairs_officer"]);
+    expect(isStaff(corporate.permissions)).toBe(true);
+    expect(homeFor(corporate)).toBe("/corporate");
+    for (const path of ["/corporate", "/corporate/requests/abc", "/corporate/licences", "/messages", "/profile"]) expect([path, canAccessPage(corporate, path)]).toEqual([path, true]);
+    for (const path of ["/operations/hse/report", "/operations", "/finance"]) expect([path, canAccessPage(corporate, path)]).toEqual([path, false]);
+    const admin = viewer(["FINANCE_VIEW", "SETTINGS_EDIT", "STAFF_MANAGE", "SUPPLIERS_MANAGE"], ["system_admin"]);
+    expect(canAccessPage(admin, "/finance/suppliers")).toBe(true);
+    expect(isStaff([])).toBe(false);
   });
   it("matches approver seniority without granting approval powers to administrators", () => {
     expect(canReviewRequest(viewer([], ["finance_manager"]), "finance_supervisor")).toBe(true);

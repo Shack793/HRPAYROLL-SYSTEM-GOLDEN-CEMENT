@@ -94,7 +94,7 @@ class LanguageController extends Controller
     public function createLanguage(Request $request)
     {
         $request->validate([
-            'code' => 'required|string|max:10',
+            'code' => ['required', 'string', 'max:10', 'regex:/^[a-z]{2,3}(-[A-Za-z]{2,4})?$/'],
             'name' => 'required|string|max:255',
             'countryCode' => 'required|string|size:2'
         ], [
@@ -154,6 +154,10 @@ class LanguageController extends Controller
 
     public function deleteLanguage($languageCode)
     {
+        if (!preg_match('/^[a-z]{2,3}(-[A-Za-z]{2,4})?$/', $languageCode)) {
+            return response()->json(['error' => __('Invalid language code')], 422);
+        }
+
         if ($languageCode === 'en') {
             return response()->json(['error' => __('Cannot delete English language')], 422);
         }
@@ -179,6 +183,10 @@ class LanguageController extends Controller
 
     public function toggleLanguageStatus($languageCode)
     {
+        if (!preg_match('/^[a-z]{2,3}(-[A-Za-z]{2,4})?$/', $languageCode)) {
+            return response()->json(['error' => __('Invalid language code')], 422);
+        }
+
         if ($languageCode === 'en') {
             return response()->json(['error' => __('Cannot disable English language')], 422);
         }
@@ -203,6 +211,10 @@ class LanguageController extends Controller
 
     public function updateTranslations(Request $request, $locale)
     {
+        if (!preg_match('/^[a-z]{2,3}(-[A-Za-z]{2,4})?$/', $locale)) {
+            return response()->json(['error' => __('Invalid language code')], 422);
+        }
+
         $newTranslations = $request->input('translations');
         $path = resource_path("lang/{$locale}.json");
 

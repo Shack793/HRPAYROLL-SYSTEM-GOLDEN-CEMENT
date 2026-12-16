@@ -100,6 +100,47 @@ public class AuditService {
         return new PageResult<>(items, page == null ? 0 : page, PageResult.limit(size), total);
     }
 
+    public PageResult<RequestEntry> searchRequests(String actor, String method, Integer status, String path,
+                                                   LocalDate from, LocalDate to, Integer page, Integer size) {
+        StringBuilder where = new StringBuilder(" WHERE 1=1");
+        List<Object> args = new ArrayList<>();
+        if (actor != null && !actor.isBlank()) {
+            where.append(" AND actor_name ILIKE ?");
+            args.add("%" + actor + "%");
+        }
+        if (method != null && !method.isBlank()) {
+            where.append(" AND method = ?");
+            args.add(method.toUpperCase());
+        }
+        if (status != null) {
+            where.append(" AND status = ?");
+            args.add(status);
+        }
+        if (path != null && !path.isBlank()) {
+            where.append(" AND position(lower(?) in lower(path)) > 0");
+            args.add(path);
+        }
+        if (from != null) {
+            where.append(" AND at >= ?");
+            args.add(from.atStartOfDay());
+        }
+        if (to != null) {
+            where.append(" AND at < ?");
+            args.add(to.plusDays(1).atStartOfDay());
+        }
+        long total = jdbc.sql("SELECT count(*) FROM platform.request_log" + where).params(args).query(Long.class).single();
+        List<Object> pageArgs = new ArrayList<>(args);
+        pageArgs.add(PageResult.limit(size));
+        pageArgs.add(PageResult.offset(page, size));
+        List<RequestEntry> items = jdbc.sql("""
+                SELECT id, at, actor_id, actor_name, roles, client_id, method, path, status, duration_ms, ip, user_agent, request_id
+                FROM platform.request_log""" + where + " ORDER BY id DESC LIMIT ? OFFSET ?")
+                .params(pageArgs)
+                .query(RequestEntry.class)
+                .list();
+        return new PageResult<>(items, page == null ? 0 : page, PageResult.limit(size), total);
+    }
+
     public List<AuditEntry> forEntity(String entityType, String entityId) {
         return jdbc.sql("""
                 SELECT id, at, actor_id, actor_name, roles, client_id, action, entity_type, entity_id,
@@ -132,5 +173,10 @@ public class AuditService {
     public record AuditEntry(long id, OffsetDateTime at, String actorId, String actorName, String roles,
                              String clientId, String action, String entityType, String entityId,
                              String beforeState, String afterState, String ip, String requestId, String hash) {
+    }
+
+    public record RequestEntry(long id, OffsetDateTime at, String actorId, String actorName, String roles, String clientId,
+                               String method, String path, int status, int durationMs, String ip, String userAgent,
+                               String requestId) {
     }
 }

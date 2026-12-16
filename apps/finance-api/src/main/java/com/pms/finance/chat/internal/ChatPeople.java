@@ -81,7 +81,7 @@ class ChatPeople implements LiveAudience {
             }
             return java.util.Optional.of(new Who(u.id(), u.label(), true, u.customerId(), "BUYER".equals(access), Set.of(), Set.of()));
         }
-        if (!u.has(Permission.FINANCE_VIEW) && !u.has(Permission.OPERATIONS_VIEW)) {
+        if (!u.has(Permission.FINANCE_VIEW) && !u.has(Permission.OPERATIONS_VIEW) && !u.has(Permission.COMPLIANCE_VIEW)) {
             return java.util.Optional.empty();
         }
         Set<Desk> desks = EnumSet.noneOf(Desk.class);

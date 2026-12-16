@@ -601,6 +601,7 @@ class ChatService {
         if (type == null) {
             throw rule("Attach a photo (JPG or PNG) or a PDF.");
         }
+        com.pms.finance.platform.files.FileGuard.check(fileName, data, java.util.Set.of("image/jpeg", "image/png", "application/pdf"), 5L * 1024 * 1024);
         String name = fileName == null ? "" : fileName.replaceAll(".*[/\\\\]", "").replaceAll("[\\p{Cntrl}]", "").strip();
         if (name.isEmpty()) {
             name = "attachment" + (type.equals("application/pdf") ? ".pdf" : type.equals("image/png") ? ".png" : ".jpg");

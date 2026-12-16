@@ -62,11 +62,13 @@ public class PlatformWebConfig {
     @Order(Ordered.HIGHEST_PRECEDENCE)
     static class RequestIdFilter extends OncePerRequestFilter {
 
+        private static final java.util.regex.Pattern REQUEST_ID = java.util.regex.Pattern.compile("^[A-Za-z0-9._:-]{8,64}$");
+
         @Override
         protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
                 throws ServletException, IOException {
             String id = request.getHeader("X-Request-Id");
-            if (id == null || id.isBlank() || id.length() > 64) {
+            if (id == null || !REQUEST_ID.matcher(id).matches()) {
                 id = UUID.randomUUID().toString();
             }
             MDC.put("requestId", id);

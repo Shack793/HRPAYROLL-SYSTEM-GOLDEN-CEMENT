@@ -12,6 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Inertia\Inertia;
+use Illuminate\Support\Str;
 
 class CareerController extends Controller
 {
@@ -313,7 +314,7 @@ class CareerController extends Controller
                 $filenameWithExt = $request->file('resume')->getClientOriginalName();
                 $filename = pathinfo($filenameWithExt, PATHINFO_FILENAME);
                 $extension = $request->file('resume')->getClientOriginalExtension();
-                $fileNameToStore = $filename . '_' . time() . '.' . $extension;
+                $fileNameToStore = Str::random(32) . '.' . strtolower($extension);
 
                 $upload = upload_file($request, 'resume', $fileNameToStore, 'candidates/candidate_resumes');
                 if ($upload['status'] == true) {
@@ -329,7 +330,7 @@ class CareerController extends Controller
                 $filenameWithExt = $request->file('cover_letter_file')->getClientOriginalName();
                 $filename = pathinfo($filenameWithExt, PATHINFO_FILENAME);
                 $extension = $request->file('cover_letter_file')->getClientOriginalExtension();
-                $fileNameToStore = $filename . '_' . time() . '.' . $extension;
+                $fileNameToStore = Str::random(32) . '.' . strtolower($extension);
 
                 $upload = upload_file($request, 'cover_letter_file', $fileNameToStore, 'candidates/candidate_cover_letters');
                 if ($upload['status'] == true) {

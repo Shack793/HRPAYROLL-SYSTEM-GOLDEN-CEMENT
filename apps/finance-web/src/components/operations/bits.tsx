@@ -1,3 +1,4 @@
+// Shared pieces for plant operations screens: figures, confirm dialogs and approve or decline buttons.
 "use client";
 
 import { Badge, Button, cn, Dialog, Field, Textarea } from "@pms/ui";
@@ -9,7 +10,6 @@ export function OpsBadge({ status, context, className }: { status: string; conte
   return <Badge tone={tone} className={className}>{label}</Badge>;
 }
 
-/** A labelled figure in a quiet tile. */
 export function Tile({ label, value, sub, tone, className }: {
   label: string; value: React.ReactNode; sub?: React.ReactNode; tone?: "good" | "warn" | "bad"; className?: string;
 }) {
@@ -23,7 +23,6 @@ export function Tile({ label, value, sub, tone, className }: {
   );
 }
 
-/** The figures a person checks before a change to stock or a decision goes through. */
 export function Figures({ rows }: { rows: [React.ReactNode, React.ReactNode][] }) {
   return (
     <dl className="grid gap-2 rounded-xl border border-border bg-surface-2 p-4 text-[13.5px]">
@@ -37,19 +36,15 @@ export function Figures({ rows }: { rows: [React.ReactNode, React.ReactNode][] }
   );
 }
 
-/**
- * Confirms an action and shows its figures. {@code note} adds a note field: "required" needs three
- * characters or more, "optional" may stay empty.
- */
-export function ConfirmDialog({ open, onClose, title, description, figures, action, danger, note, noteLabel = "Note", placeholder, onConfirm, disabled, wide, children }: {
+export function ConfirmDialog({ open, onClose, title, description, figures, action, danger, note, noteLabel = "Note", noteMin = 3, noteMax = 500, placeholder, onConfirm, disabled, wide, children }: {
   open: boolean; onClose: () => void; title: string; description?: string; figures?: [React.ReactNode, React.ReactNode][];
-  action: string; danger?: boolean; note?: "required" | "optional"; noteLabel?: string; placeholder?: string;
+  action: string; danger?: boolean; note?: "required" | "optional"; noteLabel?: string; noteMin?: number; noteMax?: number; placeholder?: string;
   onConfirm: (note: string) => Promise<unknown>; disabled?: boolean; wide?: boolean; children?: React.ReactNode;
 }) {
   const [text, setText] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   React.useEffect(() => { if (open) setText(""); }, [open]);
-  const ok = !disabled && (note !== "required" || text.trim().length >= 3);
+  const ok = !disabled && (note !== "required" || text.trim().length >= noteMin);
   return (
     <Dialog open={open} onOpenChange={(o) => !o && !busy && onClose()} title={title} description={description} className={wide ? "max-w-2xl" : undefined}
       footer={<>
@@ -64,7 +59,7 @@ export function ConfirmDialog({ open, onClose, title, description, figures, acti
         {children}
         {note ? (
           <Field label={note === "optional" ? `${noteLabel} (optional)` : noteLabel}>
-            <Textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} maxLength={500} placeholder={placeholder} />
+            <Textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} maxLength={noteMax} placeholder={placeholder} />
           </Field>
         ) : null}
       </div>
@@ -72,7 +67,6 @@ export function ConfirmDialog({ open, onClose, title, description, figures, acti
   );
 }
 
-/** Approve or decline someone else's request. Declining needs a reason. */
 export function DecideDialog({ value, onClose, what, figures, onDecide, children }: {
   value: "approve" | "decline" | null; onClose: () => void; what: string; figures?: [React.ReactNode, React.ReactNode][];
   onDecide: (approve: boolean, note: string) => Promise<unknown>; children?: React.ReactNode;
@@ -86,7 +80,6 @@ export function DecideDialog({ value, onClose, what, figures, onDecide, children
   );
 }
 
-/** Approve and decline buttons for a request waiting on the supervisor. */
 export function DecideButtons({ onPick, size = "sm" }: { onPick: (v: "approve" | "decline") => void; size?: "sm" | "md" }) {
   return (
     <div className="flex gap-2">

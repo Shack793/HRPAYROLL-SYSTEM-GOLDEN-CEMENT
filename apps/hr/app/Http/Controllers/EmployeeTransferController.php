@@ -478,6 +478,10 @@ class EmployeeTransferController extends Controller
             return redirect()->back()->with('error', __('You do not have permission to access this document'));
         }
 
+        if (!Auth::user()->can('manage-any-employee-transfers') && $transfer->created_by != Auth::id() && $transfer->employee_id != Auth::id()) {
+            return redirect()->back()->with('error', __('You do not have permission to access this document'));
+        }
+
         if (!$transfer->documents) {
             return redirect()->back()->with('error', __('Document file not found'));
         }

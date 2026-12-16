@@ -315,6 +315,10 @@ class AwardController extends Controller
                 return redirect()->back()->with('error', __('You do not have permission to access this certificate'));
             }
 
+            if (!Auth::user()->can('manage-any-awards') && $award->created_by != Auth::id() && $award->employee_id != Auth::id()) {
+                return redirect()->back()->with('error', __('You do not have permission to access this certificate'));
+            }
+
             if (!$award->certificate) {
                 return redirect()->back()->with('error', __('Certificate file not found'));
             }
@@ -339,6 +343,10 @@ class AwardController extends Controller
         if (Auth::user()->can('view-awards')) {
             // Check if award belongs to current company
             if (!in_array($award->created_by, getCompanyAndUsersId())) {
+                return redirect()->back()->with('error', __('You do not have permission to access this photo'));
+            }
+
+            if (!Auth::user()->can('manage-any-awards') && $award->created_by != Auth::id() && $award->employee_id != Auth::id()) {
                 return redirect()->back()->with('error', __('You do not have permission to access this photo'));
             }
 

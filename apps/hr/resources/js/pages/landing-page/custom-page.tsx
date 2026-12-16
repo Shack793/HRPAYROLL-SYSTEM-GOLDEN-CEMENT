@@ -3,6 +3,7 @@ import { usePage, Head } from '@inertiajs/react';
 import Header from './components/Header';
 import Footer from './components/Footer';
 import { useFavicon } from '@/hooks/use-favicon';
+import { sanitizeHtml } from '@/lib/sanitize';
 
 interface CustomPage {
   id: number;
@@ -176,7 +177,7 @@ export default function CustomPage() {
               <article className="prose prose-lg max-w-none">
                 <div 
                   className="text-foreground leading-relaxed"
-                  dangerouslySetInnerHTML={{ __html: page.content }} 
+                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(page.content) }} 
                 />
               </article>
             </div>

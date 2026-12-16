@@ -1183,7 +1183,7 @@ class AssetController extends Controller
     public function parseFile(Request $request)
     {
         if (Auth::user()->can('import-assets')) {
-            $rules = ['file' => 'required|mimes:csv,txt,xlsx,xls'];
+            $rules = ['file' => ['required', 'mimes:csv,txt,xlsx,xls', new \App\Rules\SafeUpload()]];
             $validator = Validator::make($request->all(), $rules);
 
             if ($validator->fails()) {

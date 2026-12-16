@@ -24,7 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with: { fetch-depth: 0 }
-      - uses: gitleaks/gitleaks-action@v2
+      - uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_CONFIG: .gitleaks.toml
@@ -121,7 +121,7 @@ jobs:
         working-directory: apps/finance-api
         run: ./mvnw -B -ntp org.cyclonedx:cyclonedx-maven-plugin:makeAggregateBom -DoutputFormat=json -DoutputName=finance-api-sbom
       - name: CycloneDX for the web app
-        run: npx --yes @cyclonedx/cyclonedx-npm --output-file finance-web-sbom.json --workspace apps/finance-web
+        run: npx --yes @cyclonedx/cyclonedx-npm@7.0.1 --output-file finance-web-sbom.json --workspace apps/finance-web
       - uses: actions/upload-artifact@v5
         with:
           name: sbom

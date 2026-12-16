@@ -86,7 +86,17 @@ public enum Permission {
     /** A company driver's own trips: choose the route, share the location on the road, confirm deliveries, ask for fuel. */
     DRIVER_APP,
     /** Bulk discharges of raw material: open them, match their loads, finish them against the expected tonnes. */
-    SUPPLY_MANAGE;
+    SUPPLY_MANAGE,
+    HSE_VIEW,
+    HSE_MANAGE,
+    HSE_APPROVE,
+    QUALITY_VIEW,
+    QUALITY_RECORD,
+    QUALITY_APPROVE,
+    COMPLIANCE_VIEW,
+    COMPLIANCE_MANAGE,
+    COMPLIANCE_APPROVE,
+    SUPPLIERS_MANAGE;
 
     public String authority() {
         return "PERM_" + name();

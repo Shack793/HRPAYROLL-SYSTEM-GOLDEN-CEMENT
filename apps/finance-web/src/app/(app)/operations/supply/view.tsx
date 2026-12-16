@@ -1,7 +1,8 @@
+// Bulk discharges: open discharges with their loads, and raw material receipts not yet on a discharge.
 "use client";
 
 import { Badge, Button, Card, date, dateTime, Dialog, EmptyState, Field, Input, Meter, NativeSelect, PageHeader, Segmented, Textarea, toNumber } from "@pms/ui";
-import { Plus, Ship } from "lucide-react";
+import { CircleX, Plus, Ship } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { parseAsString, useQueryState } from "nuqs";
@@ -16,10 +17,6 @@ import { decimalInput, kg, type Supplier, tonnesOf } from "@/lib/operations";
 
 const invalidate = ["/api/v1/supply", "/api/v1/operations"];
 
-/**
- * Bulk discharges of raw material: a vessel's cargo trucked from the port, a quarry run, a supplier's contract quantity.
- * Every load weighed in counts against its discharge; finishing compares what arrived with what was expected.
- */
 export default function Supply() {
   const can = useCan();
   const router = useRouter();
@@ -89,7 +86,6 @@ const DISCHARGE_SORTS: Record<string, string> = {
   "": "Latest first", material: "Material", supplier: "Supplier", vessel: "Vessel", received: "Most received", remaining: "Most still to come",
 };
 
-/** The list as the server orders it (in progress first, newest first), or by the field chosen. */
 function sortDischarges(rows: Discharge[] | undefined, by: string): Discharge[] | undefined {
   if (!rows || !by || !(by in DISCHARGE_SORTS)) return rows;
   const text = (d: Discharge) => (by === "material" ? d.itemName : by === "supplier" ? d.supplierName : d.vesselName ?? "￿").toLowerCase();
@@ -103,7 +99,7 @@ function UnmatchedList({ rows, loading, manage }: { rows: Unmatched[] | undefine
     { success: "Load added to the discharge", invalidate });
   return (
     <Card className="p-4">
-      <p className="mb-3 text-[12.5px] text-muted">Raw material received in the last 30 days that is on no discharge: no discharge was open for its supplier and material, or more than one was.</p>
+      <p className="mb-3 text-[12.5px] text-muted">Raw material received in the last 30 days that is not on a discharge yet. Where a discharge of the same supplier and material is open, add the load to it.</p>
       {loading ? <p className="text-[13px] text-muted">Loading…</p> : (
         <MiniTable rows={rows} empty="Every receipt is on a discharge." pageSize={25} cols={[
           { h: "Weighing", sort: (u) => u.load.weighedAt, c: (u) => <div><p className="font-mono text-[12.5px] text-ink">{u.load.ticketNo}</p><p className="text-[11.5px] text-faint">{dateTime(u.load.weighedAt)}</p></div> },
@@ -111,10 +107,14 @@ function UnmatchedList({ rows, loading, manage }: { rows: Unmatched[] | undefine
           { h: "Driver", sort: (u) => u.load.driverName, c: (u) => u.load.driverName ?? <span className="text-faint">—</span> },
           { h: "Material · supplier", sort: (u) => u.load.material, c: (u) => <span>{u.load.material ?? "—"}<span className="block text-[11.5px] text-faint">{u.load.supplierName ?? "—"}</span></span> },
           { h: "Net", right: true, sort: (u) => toNumber(u.load.netKg), c: (u) => kg(u.load.netKg) },
-          { h: "Discharge", c: (u) => u.discharges.length && manage ? (
-            <NativeSelect className="h-8 w-56" value="" onChange={(e) => e.target.value && assign.mutate({ id: e.target.value, ticket: u.load.ticketId })} aria-label={`Discharge for ${u.load.ticketNo}`}>
-              <option value="">Add to…</option>{u.discharges.map((d) => <option key={d.id} value={d.id}>{d.dischargeNo} · {d.supplierName} · {d.source}</option>)}
-            </NativeSelect>) : <span className="text-faint">{u.discharges.length ? "—" : "No open discharge for it"}</span> },
+          { h: "Discharged", c: (u) => (
+            <div className="flex items-center gap-2">
+              <Badge tone="warn" dot={false}><CircleX className="size-3.5" aria-hidden />No</Badge>
+              {u.discharges.length > 0 && manage ? (
+                <NativeSelect className="h-8 w-56" value="" onChange={(e) => e.target.value && assign.mutate({ id: e.target.value, ticket: u.load.ticketId })} aria-label={`Add ${u.load.ticketNo} to a discharge`}>
+                  <option value="">Add to…</option>{u.discharges.map((d) => <option key={d.id} value={d.id}>{d.dischargeNo} · {d.supplierName} · {d.source}</option>)}
+                </NativeSelect>) : null}
+            </div>) },
         ]} />
       )}
     </Card>
@@ -132,7 +132,6 @@ function OpenDischargeDialog({ open, onClose, onOpened }: { open: boolean; onClo
       dueBy: f.dueBy || null, note: f.note || null, ...vesselBody(f) },
   }), { success: (d) => `${d.dischargeNo} opened`, invalidate, onSuccess: (d) => { onClose(); onOpened(d); } });
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
-  // A vessel's name says where it comes from; without one, say it (the quarry, the supplier's yard).
   const ok = !!f.itemCode && !!f.supplierId && (f.source.trim().length >= 2 || f.vesselName.trim().length >= 2) && toNumber(f.expectedTonnes) > 0;
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()} title="Open a discharge" className="max-w-2xl"

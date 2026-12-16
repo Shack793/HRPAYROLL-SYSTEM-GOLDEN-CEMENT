@@ -72,6 +72,34 @@
     {
       "name": "Production",
       "description": "Bills of quantities and production orders from confirmed sales orders"
+    },
+    {
+      "name": "Mill feedback",
+      "description": "Lab results that call for a mill adjustment"
+    },
+    {
+      "name": "HSE reports",
+      "description": "Safety concerns reported by plant staff"
+    },
+    {
+      "name": "HSE",
+      "description": "Health, safety and environment"
+    },
+    {
+      "name": "Corporate affairs",
+      "description": "Corporate affairs and compliance"
+    },
+    {
+      "name": "Quality",
+      "description": "Laboratory and quality control"
+    },
+    {
+      "name": "Suppliers",
+      "description": "Raw material suppliers, kept by the system administrator"
+    },
+    {
+      "name": "Stock planning",
+      "description": "Cement forecast, materials needed, reorder points and suggested orders"
     }
   ],
   "paths": {
@@ -21352,6 +21380,3738 @@
           }
         }
       }
+    },
+    "/api/v1/audit/requests": {
+      "get": {
+        "tags": [
+          "Platform"
+        ],
+        "operationId": "auditRequests",
+        "parameters": [
+          {
+            "name": "actor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "method",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResultRequestEntry"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/compliance/evidence/{id}": {
+      "get": {
+        "tags": [
+          "Corporate affairs"
+        ],
+        "operationId": "complianceDownload",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/compliance/licences": {
+      "get": {
+        "tags": [
+          "Corporate affairs"
+        ],
+        "operationId": "complianceLicences",
+        "parameters": [
+          {
+            "name": "all",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LicenceView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Corporate affairs"
+        ],
+        "operationId": "complianceAddLicence",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LicenceInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenceView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/compliance/licences/{id}": {
+      "patch": {
+        "tags": [
+          "Corporate affairs"
+        ],
+        "operationId": "complianceChangeLicence",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LicenceInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenceView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/compliance/licences/{id}/active": {
+      "post": {
+        "tags": [
+          "Corporate affairs"
+        ],
+        "operationId": "complianceSetActive",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Active"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenceView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/compliance/options": {
+      "get": {
+        "tags": [
+          "Corporate affairs"
+        ],
+        "summary": "The choices the forms offer, and who can own or sign requests",
+        "operationId": "complianceOptions",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/compliance/overview": {
+      "get": {
+        "tags": [
+          "Corporate affairs"
+        ],
+        "summary": "Progress by pillar for a quarter (cycle like 2026-Q4; the current one by default), open work and licences due",
+        "operationId": "complianceOverview",
+        "parameters": [
+          {
+            "name": "cycle",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/compliance/pillars/{pillar}": {
+      "put": {
+        "tags": [
+          "Corporate affairs"
+        ],
+        "summary": "Set who signs requests for a pillar by default (the head of corporate affairs)",
+        "operationId": "complianceSetApprover",
+        "parameters": [
+          {
+            "name": "pillar",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Approver"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PillarView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/compliance/requests": {
+      "get": {
+        "tags": [
+          "Corporate affairs"
+        ],
+        "operationId": "complianceList",
+        "parameters": [
+          {
+            "name": "filter",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pillar",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ComplianceRequestView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Corporate affairs"
+        ],
+        "operationId": "complianceCreate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComplianceRequestInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComplianceRequestView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/compliance/requests/{id}": {
+      "get": {
+        "tags": [
+          "Corporate affairs"
+        ],
+        "operationId": "complianceDetail",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Corporate affairs"
+        ],
+        "operationId": "complianceChange",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComplianceRequestInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComplianceRequestView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/compliance/requests/{id}/action-done": {
+      "post": {
+        "tags": [
+          "Corporate affairs"
+        ],
+        "summary": "The owner carried out the task; it completes once evidence is filed",
+        "operationId": "complianceActionDone",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Note"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComplianceRequestView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/compliance/requests/{id}/approve": {
+      "post": {
+        "tags": [
+          "Corporate affairs"
+        ],
+        "summary": "The pillar approver signs the request; never their own",
+        "operationId": "complianceApprove",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Note"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComplianceRequestView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/compliance/requests/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Corporate affairs"
+        ],
+        "operationId": "complianceCancel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Reason"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComplianceRequestView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/compliance/requests/{id}/evidence": {
+      "post": {
+        "tags": [
+          "Corporate affairs"
+        ],
+        "summary": "File evidence (minutes, photos, receipts, letters or reports): a PDF or photo of up to 5 MB",
+        "operationId": "complianceEvidence",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": [
+                  "file"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvidenceView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/compliance/requests/{id}/resubmit": {
+      "post": {
+        "tags": [
+          "Corporate affairs"
+        ],
+        "operationId": "complianceResubmit",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComplianceRequestView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/compliance/requests/{id}/return": {
+      "post": {
+        "tags": [
+          "Corporate affairs"
+        ],
+        "operationId": "complianceReturnToOwner",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Reason"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComplianceRequestView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/compliance/summary": {
+      "get": {
+        "tags": [
+          "Corporate affairs"
+        ],
+        "summary": "The sidebar count: requests waiting for my signature, and my requests returned or waiting for evidence",
+        "operationId": "complianceSummary",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/quality/bags": {
+      "get": {
+        "tags": [
+          "Quality"
+        ],
+        "operationId": "qualityBags",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BagView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Quality"
+        ],
+        "operationId": "qualityCheckBags",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BagInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BagView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/quality/bags/{id}": {
+      "get": {
+        "tags": [
+          "Quality"
+        ],
+        "operationId": "qualityBag",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/quality/due": {
+      "get": {
+        "tags": [
+          "Quality"
+        ],
+        "summary": "Tests due today, tomorrow or overdue (strength tests fall due 2, 7 and 28 days after sampling)",
+        "operationId": "qualityDue",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/quality/feedback": {
+      "get": {
+        "tags": [
+          "Mill feedback"
+        ],
+        "operationId": "millFeedbackList",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FeedbackView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/quality/feedback/{id}/acknowledge": {
+      "post": {
+        "tags": [
+          "Mill feedback"
+        ],
+        "summary": "The mill was adjusted: say what was done",
+        "operationId": "millFeedbackAcknowledge",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Note"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/quality/options": {
+      "get": {
+        "tags": [
+          "Quality"
+        ],
+        "summary": "The choices the forms offer: stages, tests with their units, cement grades, raw materials and the lab settings",
+        "operationId": "qualityOptions",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/quality/overview": {
+      "get": {
+        "tags": [
+          "Quality"
+        ],
+        "operationId": "qualityOverview",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/quality/receipts": {
+      "get": {
+        "tags": [
+          "Quality"
+        ],
+        "summary": "Raw material deliveries of the last three days with no sample yet",
+        "operationId": "qualityReceipts",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/quality/samples": {
+      "get": {
+        "tags": [
+          "Quality"
+        ],
+        "operationId": "qualitySamples",
+        "parameters": [
+          {
+            "name": "stage",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SampleView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Quality"
+        ],
+        "operationId": "qualityRegister",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SampleInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SampleView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/quality/samples/{id}": {
+      "get": {
+        "tags": [
+          "Quality"
+        ],
+        "operationId": "qualitySample",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/quality/samples/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Quality"
+        ],
+        "operationId": "qualityCancel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Reason"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SampleView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/quality/samples/{id}/complete": {
+      "post": {
+        "tags": [
+          "Quality"
+        ],
+        "operationId": "qualityComplete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Note"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SampleView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/quality/samples/{id}/decision": {
+      "post": {
+        "tags": [
+          "Quality"
+        ],
+        "summary": "Accept or reject a raw material delivery on its sample's results",
+        "operationId": "qualityDecide",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SampleDecisionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SampleView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/quality/samples/{id}/results": {
+      "post": {
+        "tags": [
+          "Quality"
+        ],
+        "summary": "Record results; a result already recorded is corrected only with a reason. A mill result out of specification goes to the control room",
+        "operationId": "qualityResults",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResultsInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/quality/settings": {
+      "get": {
+        "tags": [
+          "Quality"
+        ],
+        "operationId": "qualitySettings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Quality"
+        ],
+        "operationId": "qualitySaveSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsView"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/quality/silos": {
+      "get": {
+        "tags": [
+          "Quality"
+        ],
+        "operationId": "qualitySilos",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SiloView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Quality"
+        ],
+        "summary": "Release a silo for dispatch on an in-specification sample, or hold it with the reason",
+        "operationId": "qualityDecideSilo",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SiloInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiloView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/quality/silos/history": {
+      "get": {
+        "tags": [
+          "Quality"
+        ],
+        "operationId": "qualitySiloHistory",
+        "parameters": [
+          {
+            "name": "silo",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SiloView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/quality/specs": {
+      "get": {
+        "tags": [
+          "Quality"
+        ],
+        "operationId": "qualitySpecs",
+        "parameters": [
+          {
+            "name": "all",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SpecView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Quality"
+        ],
+        "operationId": "qualitySaveSpec",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpecInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpecView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/quality/specs/{id}/retire": {
+      "post": {
+        "tags": [
+          "Quality"
+        ],
+        "operationId": "qualityRetireSpec",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpecView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/quality/summary": {
+      "get": {
+        "tags": [
+          "Quality"
+        ],
+        "summary": "The sidebar count: strength tests due and deliveries waiting for a sample",
+        "operationId": "qualitySummary",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/suppliers": {
+      "get": {
+        "tags": [
+          "Suppliers"
+        ],
+        "summary": "Raw material suppliers, active first, with the discharges and deliveries of the last year",
+        "operationId": "suppliersList",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SupplierView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Suppliers"
+        ],
+        "operationId": "suppliersAdd",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupplierProfileInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/suppliers/{id}": {
+      "patch": {
+        "tags": [
+          "Suppliers"
+        ],
+        "operationId": "suppliersChange",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupplierProfileInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/suppliers/{id}/status": {
+      "post": {
+        "tags": [
+          "Suppliers"
+        ],
+        "summary": "ACTIVE suppliers are offered in bookings, discharges and at the weighbridge; BLOCKED ones are not",
+        "operationId": "suppliersStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Status"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/inventory/forecast": {
+      "get": {
+        "tags": [
+          "Stock planning"
+        ],
+        "summary": "Cement forecast for the next 7, 14 or 30 days, what production needs, and when to order each material",
+        "operationId": "forecastPlan",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/inventory/forecast/items/{id}": {
+      "put": {
+        "tags": [
+          "Stock planning"
+        ],
+        "summary": "Lead time and order size of a material, or days of cover kept for a cement product",
+        "operationId": "forecastSaveItem",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanningItemInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanningItemView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/inventory/forecast/items/{id}/reorder-level": {
+      "put": {
+        "tags": [
+          "Stock planning"
+        ],
+        "summary": "Set a material's reorder level, usually to the reorder point the plan suggests",
+        "operationId": "forecastSetReorderLevel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReorderLevelInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/inventory/forecast/settings": {
+      "get": {
+        "tags": [
+          "Stock planning"
+        ],
+        "operationId": "forecastSettings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Stock planning"
+        ],
+        "operationId": "forecastSaveSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanningSettingsInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanningSettingsView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/inventory/forecast/summary": {
+      "get": {
+        "tags": [
+          "Stock planning"
+        ],
+        "summary": "Materials to order now or soon, and cement products running out, for the menu badge",
+        "operationId": "forecastSummary",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/actions": {
+      "get": {
+        "tags": [
+          "HSE"
+        ],
+        "operationId": "hseActions",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ActionView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "HSE"
+        ],
+        "operationId": "hseAddAction",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/actions/{id}/cancel": {
+      "post": {
+        "tags": [
+          "HSE"
+        ],
+        "operationId": "hseActionCancel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Reason"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/actions/{id}/done": {
+      "post": {
+        "tags": [
+          "HSE"
+        ],
+        "operationId": "hseActionDone",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Note"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/actions/{id}/verify": {
+      "post": {
+        "tags": [
+          "HSE"
+        ],
+        "summary": "Check that a done action worked: effective closes it, not effective sends it back with a new due date",
+        "operationId": "hseVerifyAction",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/files": {
+      "get": {
+        "tags": [
+          "HSE"
+        ],
+        "operationId": "hseFiles",
+        "parameters": [
+          {
+            "name": "subjectId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FileView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "HSE"
+        ],
+        "summary": "Attach a PDF or a photo (JPG, PNG or WebP) of up to 5 MB to an incident, permit, inspection, register entry or action",
+        "operationId": "hseUpload",
+        "parameters": [
+          {
+            "name": "subjectType",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subjectId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": [
+                  "file"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/files/{id}": {
+      "get": {
+        "tags": [
+          "HSE"
+        ],
+        "operationId": "hseDownload",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/hours": {
+      "get": {
+        "tags": [
+          "HSE"
+        ],
+        "operationId": "hseHours",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HoursView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "HSE"
+        ],
+        "operationId": "hseSetHours",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HoursInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoursView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/incidents": {
+      "get": {
+        "tags": [
+          "HSE"
+        ],
+        "operationId": "hseIncidents",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/IncidentView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "HSE"
+        ],
+        "operationId": "hseRecord",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IncidentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/incidents/{id}": {
+      "get": {
+        "tags": [
+          "HSE"
+        ],
+        "operationId": "hseIncident",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "HSE"
+        ],
+        "operationId": "hseChange",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IncidentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/incidents/{id}/authority": {
+      "post": {
+        "tags": [
+          "HSE"
+        ],
+        "summary": "Record the statutory notice: which authority was told, when, and its reference",
+        "operationId": "hseNotifyAuthority",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthorityInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/incidents/{id}/close": {
+      "post": {
+        "tags": [
+          "HSE"
+        ],
+        "summary": "Close an incident; one with consequences or high potential needs the HSE manager, a root cause and lessons, and every action checked",
+        "operationId": "hseClose",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloseInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/incidents/{id}/investigate": {
+      "post": {
+        "tags": [
+          "HSE"
+        ],
+        "operationId": "hseInvestigate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/incidents/{id}/resume-work": {
+      "post": {
+        "tags": [
+          "HSE"
+        ],
+        "summary": "Let stopped work restart, naming the controls now in place; the HSE manager only",
+        "operationId": "hseResumeWork",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Note"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/incidents/{id}/stop-work": {
+      "post": {
+        "tags": [
+          "HSE"
+        ],
+        "summary": "Stop the work at the scene until the controls are in place; HSE staff or the operations supervisor",
+        "operationId": "hseStopWork",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Note"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/inspections": {
+      "get": {
+        "tags": [
+          "HSE"
+        ],
+        "operationId": "hseInspections",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InspectionView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "HSE"
+        ],
+        "operationId": "hseInspect",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InspectionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InspectionView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/inspections/{id}": {
+      "get": {
+        "tags": [
+          "HSE"
+        ],
+        "operationId": "hseInspection",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/lessons": {
+      "get": {
+        "tags": [
+          "HSE"
+        ],
+        "summary": "Lessons from incidents closed in the last year",
+        "operationId": "hseLessons",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Lesson"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/limits": {
+      "get": {
+        "tags": [
+          "HSE"
+        ],
+        "operationId": "hseLimits",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LimitView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/limits/{parameter}": {
+      "put": {
+        "tags": [
+          "HSE"
+        ],
+        "operationId": "hseSetLimit",
+        "parameters": [
+          {
+            "name": "parameter",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnvLimitInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LimitView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/options": {
+      "get": {
+        "tags": [
+          "HSE"
+        ],
+        "summary": "The choices the forms offer",
+        "operationId": "hseOptions",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/overview": {
+      "get": {
+        "tags": [
+          "HSE"
+        ],
+        "summary": "Safety rates, open work and what needs attention",
+        "operationId": "hseOverview",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/permits": {
+      "get": {
+        "tags": [
+          "HSE"
+        ],
+        "operationId": "hsePermits",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PermitView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "HSE"
+        ],
+        "operationId": "hseRequestPermit",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PermitInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermitView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/permits/{id}": {
+      "get": {
+        "tags": [
+          "HSE"
+        ],
+        "operationId": "hsePermit",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/permits/{id}/approve": {
+      "post": {
+        "tags": [
+          "HSE"
+        ],
+        "operationId": "hseApprovePermit",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PermitDecisionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermitView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/permits/{id}/cancel": {
+      "post": {
+        "tags": [
+          "HSE"
+        ],
+        "operationId": "hseCancelPermit",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Reason"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermitView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/permits/{id}/close": {
+      "post": {
+        "tags": [
+          "HSE"
+        ],
+        "operationId": "hseClosePermit",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Note"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermitView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/permits/{id}/reject": {
+      "post": {
+        "tags": [
+          "HSE"
+        ],
+        "operationId": "hseRejectPermit",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PermitDecisionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermitView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/readings": {
+      "get": {
+        "tags": [
+          "HSE"
+        ],
+        "operationId": "hseReadings",
+        "parameters": [
+          {
+            "name": "parameter",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReadingView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "HSE"
+        ],
+        "operationId": "hseAddReading",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadingInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/reports": {
+      "get": {
+        "tags": [
+          "HSE reports"
+        ],
+        "summary": "The reports I sent in the last six months",
+        "operationId": "hseMyReports",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/IncidentView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "HSE reports"
+        ],
+        "operationId": "hseSendReport",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IncidentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/reports/department-actions": {
+      "get": {
+        "tags": [
+          "HSE reports"
+        ],
+        "summary": "HSE actions owned by my department: the laboratory for lab staff, the plant departments for the operations supervisor",
+        "operationId": "hseDepartmentActions",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ActionView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/reports/department-actions/{id}/done": {
+      "post": {
+        "tags": [
+          "HSE reports"
+        ],
+        "operationId": "hseDepartmentActionDone",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Note"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/reports/department-actions/{id}/files": {
+      "post": {
+        "tags": [
+          "HSE reports"
+        ],
+        "summary": "Add evidence (a PDF or a photo of up to 5 MB) to an action my department owns",
+        "operationId": "hseDepartmentActionEvidence",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": [
+                  "file"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/reports/lessons": {
+      "get": {
+        "tags": [
+          "HSE reports"
+        ],
+        "summary": "Lessons from incidents closed in the last year, shared with every plant worker",
+        "operationId": "hseReportLessons",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Lesson"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/reports/{id}/files": {
+      "post": {
+        "tags": [
+          "HSE reports"
+        ],
+        "summary": "Add a photo (JPG, PNG or WebP) or a PDF of up to 5 MB to one of my open reports",
+        "operationId": "hseReportPhoto",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": [
+                  "file"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/risks": {
+      "get": {
+        "tags": [
+          "HSE"
+        ],
+        "operationId": "hseRisks",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RiskView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "HSE"
+        ],
+        "operationId": "hseAddRisk",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RiskInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiskView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/risks/{id}": {
+      "get": {
+        "tags": [
+          "HSE"
+        ],
+        "operationId": "hseRisk",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "HSE"
+        ],
+        "operationId": "hseChangeRisk",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RiskInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiskView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/risks/{id}/retire": {
+      "post": {
+        "tags": [
+          "HSE"
+        ],
+        "operationId": "hseRetireRisk",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Reason"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiskView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/standards": {
+      "get": {
+        "tags": [
+          "HSE"
+        ],
+        "operationId": "hseStandards",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StandardView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "HSE"
+        ],
+        "operationId": "hseAddStandard",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StandardInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StandardView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/standards/{id}": {
+      "patch": {
+        "tags": [
+          "HSE"
+        ],
+        "operationId": "hseAssessStandard",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StandardInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StandardView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/summary": {
+      "get": {
+        "tags": [
+          "HSE"
+        ],
+        "summary": "The sidebar count: staff reports to review and permits waiting for a decision",
+        "operationId": "hseSummary",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hse/trainings": {
+      "get": {
+        "tags": [
+          "HSE"
+        ],
+        "operationId": "hseTrainings",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TrainingView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "HSE"
+        ],
+        "operationId": "hseAddTraining",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrainingInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingView"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -31981,6 +35741,2431 @@
           "total": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "ActionInput": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "sourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "ownerName": {
+            "type": "string"
+          },
+          "dueOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "priority": {
+            "type": "string"
+          },
+          "department": {
+            "type": "string"
+          }
+        }
+      },
+      "ActionView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "actionNo": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "sourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sourceNo": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "ownerName": {
+            "type": "string"
+          },
+          "dueOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "status": {
+            "type": "string"
+          },
+          "priority": {
+            "type": "string"
+          },
+          "department": {
+            "type": "string"
+          },
+          "overdue": {
+            "type": "boolean"
+          },
+          "doneNote": {
+            "type": "string"
+          },
+          "doneBy": {
+            "type": "string"
+          },
+          "doneName": {
+            "type": "string"
+          },
+          "doneAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "verifiedName": {
+            "type": "string"
+          },
+          "verifiedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "verifyNote": {
+            "type": "string"
+          },
+          "reworks": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reworkNote": {
+            "type": "string"
+          },
+          "escalation": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "escalatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cancelReason": {
+            "type": "string"
+          },
+          "createdName": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "evidence": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "Active": {
+        "type": "object",
+        "properties": {
+          "active": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Approver": {
+        "type": "object",
+        "properties": {
+          "approverId": {
+            "type": "string"
+          }
+        }
+      },
+      "BagInput": {
+        "type": "object",
+        "properties": {
+          "packer": {
+            "type": "string"
+          },
+          "spout": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "weights": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      },
+      "BagView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "checkNo": {
+            "type": "string"
+          },
+          "packer": {
+            "type": "string"
+          },
+          "spout": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "bags": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "meanKg": {
+            "type": "number"
+          },
+          "minKg": {
+            "type": "number"
+          },
+          "maxKg": {
+            "type": "number"
+          },
+          "sdKg": {
+            "type": "number"
+          },
+          "nominalKg": {
+            "type": "number"
+          },
+          "toleranceKg": {
+            "type": "number"
+          },
+          "underTolerance": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string"
+          },
+          "checkedName": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "CloseInput": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string"
+          },
+          "rootCause": {
+            "type": "string"
+          },
+          "lessons": {
+            "type": "string"
+          }
+        }
+      },
+      "ComplianceRequestInput": {
+        "type": "object",
+        "properties": {
+          "pillar": {
+            "type": "string"
+          },
+          "trigger": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "details": {
+            "type": "string"
+          },
+          "ownerId": {
+            "type": "string"
+          },
+          "approverId": {
+            "type": "string"
+          },
+          "dueOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "licenceId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "ComplianceRequestView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "requestNo": {
+            "type": "string"
+          },
+          "pillar": {
+            "type": "string"
+          },
+          "trigger": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "details": {
+            "type": "string"
+          },
+          "ownerId": {
+            "type": "string"
+          },
+          "ownerName": {
+            "type": "string"
+          },
+          "approverId": {
+            "type": "string"
+          },
+          "approverName": {
+            "type": "string"
+          },
+          "dueOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "status": {
+            "type": "string"
+          },
+          "overdue": {
+            "type": "boolean"
+          },
+          "licenceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "licenceName": {
+            "type": "string"
+          },
+          "returnReason": {
+            "type": "string"
+          },
+          "approvedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "approvalNote": {
+            "type": "string"
+          },
+          "actionNote": {
+            "type": "string"
+          },
+          "actionAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "completedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "completedName": {
+            "type": "string"
+          },
+          "cancelReason": {
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdName": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "evidence": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "EnvLimitInput": {
+        "type": "object",
+        "properties": {
+          "limitValue": {
+            "type": "number"
+          },
+          "basis": {
+            "type": "string"
+          }
+        }
+      },
+      "EvidenceView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "contentType": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "uploadedName": {
+            "type": "string"
+          },
+          "uploadedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "FeedbackView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sampleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sampleNo": {
+            "type": "string"
+          },
+          "point": {
+            "type": "string"
+          },
+          "parameter": {
+            "type": "string"
+          },
+          "value": {
+            "type": "number"
+          },
+          "minValue": {
+            "type": "number"
+          },
+          "maxValue": {
+            "type": "number"
+          },
+          "message": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "acknowledgedName": {
+            "type": "string"
+          },
+          "acknowledgedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "actionNote": {
+            "type": "string"
+          }
+        }
+      },
+      "FileView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "contentType": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "uploadedName": {
+            "type": "string"
+          },
+          "uploadedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "HoursInput": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string",
+            "format": "date"
+          },
+          "employeeHours": {
+            "type": "number"
+          },
+          "contractorHours": {
+            "type": "number"
+          }
+        }
+      },
+      "HoursView": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string",
+            "format": "date"
+          },
+          "employeeHours": {
+            "type": "number"
+          },
+          "contractorHours": {
+            "type": "number"
+          },
+          "updatedName": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "IncidentInput": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "area": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "immediateAction": {
+            "type": "string"
+          },
+          "personName": {
+            "type": "string"
+          },
+          "personType": {
+            "type": "string"
+          },
+          "daysLost": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rootCause": {
+            "type": "string"
+          },
+          "department": {
+            "type": "string"
+          },
+          "dangerNow": {
+            "type": "boolean"
+          },
+          "potential": {
+            "type": "string"
+          },
+          "workStopped": {
+            "type": "boolean"
+          }
+        }
+      },
+      "IncidentView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "incidentNo": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "area": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "immediateAction": {
+            "type": "string"
+          },
+          "personName": {
+            "type": "string"
+          },
+          "personType": {
+            "type": "string"
+          },
+          "daysLost": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rootCause": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "fromStaff": {
+            "type": "boolean"
+          },
+          "reportedBy": {
+            "type": "string"
+          },
+          "reportedName": {
+            "type": "string"
+          },
+          "reportedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reviewedName": {
+            "type": "string"
+          },
+          "reviewedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "closedName": {
+            "type": "string"
+          },
+          "closedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "closeNote": {
+            "type": "string"
+          },
+          "department": {
+            "type": "string"
+          },
+          "dangerNow": {
+            "type": "boolean"
+          },
+          "potential": {
+            "type": "string"
+          },
+          "escalatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "workStoppedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "workStoppedName": {
+            "type": "string"
+          },
+          "workStopNote": {
+            "type": "string"
+          },
+          "workResumedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "workResumedName": {
+            "type": "string"
+          },
+          "workResumeNote": {
+            "type": "string"
+          },
+          "authority": {
+            "type": "string"
+          },
+          "authorityNotifiedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "authorityRef": {
+            "type": "string"
+          },
+          "lessons": {
+            "type": "string"
+          },
+          "openActions": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unverifiedActions": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "files": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "InspectionInput": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "area": {
+            "type": "string"
+          },
+          "inspectedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InspectionItem"
+            }
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      },
+      "InspectionItem": {
+        "type": "object",
+        "properties": {
+          "item": {
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      },
+      "InspectionView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "inspectionNo": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "area": {
+            "type": "string"
+          },
+          "inspectedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "checked": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "failed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "note": {
+            "type": "string"
+          },
+          "createdName": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "openActions": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "files": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "LicenceInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "authority": {
+            "type": "string"
+          },
+          "law": {
+            "type": "string"
+          },
+          "referenceNo": {
+            "type": "string"
+          },
+          "issuedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "expiresOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "renewDaysBefore": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "ownerName": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      },
+      "LicenceView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "authority": {
+            "type": "string"
+          },
+          "law": {
+            "type": "string"
+          },
+          "referenceNo": {
+            "type": "string"
+          },
+          "issuedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "expiresOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "renewDaysBefore": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "ownerName": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "state": {
+            "type": "string"
+          },
+          "daysLeft": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "openRequestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "openRequestNo": {
+            "type": "string"
+          },
+          "updatedName": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "LimitView": {
+        "type": "object",
+        "properties": {
+          "parameter": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "limitValue": {
+            "type": "number"
+          },
+          "basis": {
+            "type": "string"
+          },
+          "updatedName": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PageResultRequestEntry": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RequestEntry"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PermitDecisionInput": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string"
+          },
+          "gasTest": {
+            "type": "string"
+          }
+        }
+      },
+      "PermitInput": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "work": {
+            "type": "string"
+          },
+          "crew": {
+            "type": "string"
+          },
+          "precautions": {
+            "type": "string"
+          },
+          "isolationPoints": {
+            "type": "string"
+          },
+          "gasTest": {
+            "type": "string"
+          },
+          "validFrom": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "validTo": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PermitView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "permitNo": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "work": {
+            "type": "string"
+          },
+          "crew": {
+            "type": "string"
+          },
+          "precautions": {
+            "type": "string"
+          },
+          "isolationPoints": {
+            "type": "string"
+          },
+          "gasTest": {
+            "type": "string"
+          },
+          "validFrom": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "validTo": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "requestedBy": {
+            "type": "string"
+          },
+          "requestedName": {
+            "type": "string"
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "decidedName": {
+            "type": "string"
+          },
+          "decidedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "decisionNote": {
+            "type": "string"
+          },
+          "closedName": {
+            "type": "string"
+          },
+          "closedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "closeNote": {
+            "type": "string"
+          },
+          "cancelReason": {
+            "type": "string"
+          },
+          "files": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "PillarView": {
+        "type": "object",
+        "properties": {
+          "pillar": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "weightPct": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "approverId": {
+            "type": "string"
+          },
+          "approverName": {
+            "type": "string"
+          },
+          "completed": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "progressPct": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ReadingInput": {
+        "type": "object",
+        "properties": {
+          "parameter": {
+            "type": "string"
+          },
+          "point": {
+            "type": "string"
+          },
+          "measuredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "value": {
+            "type": "number"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      },
+      "ReadingView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "parameter": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "point": {
+            "type": "string"
+          },
+          "measuredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "value": {
+            "type": "number"
+          },
+          "limitValue": {
+            "type": "number"
+          },
+          "exceeded": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string"
+          },
+          "recordedName": {
+            "type": "string"
+          },
+          "recordedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "RequestEntry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "actorId": {
+            "type": "string"
+          },
+          "actorName": {
+            "type": "string"
+          },
+          "roles": {
+            "type": "string"
+          },
+          "clientId": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "durationMs": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "ip": {
+            "type": "string"
+          },
+          "userAgent": {
+            "type": "string"
+          },
+          "requestId": {
+            "type": "string"
+          }
+        }
+      },
+      "ResultInput": {
+        "type": "object",
+        "properties": {
+          "parameter": {
+            "type": "string"
+          },
+          "value": {
+            "type": "number"
+          }
+        }
+      },
+      "ResultsInput": {
+        "type": "object",
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResultInput"
+            }
+          },
+          "testedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "correctionNote": {
+            "type": "string"
+          }
+        }
+      },
+      "RiskInput": {
+        "type": "object",
+        "properties": {
+          "area": {
+            "type": "string"
+          },
+          "activity": {
+            "type": "string"
+          },
+          "hazard": {
+            "type": "string"
+          },
+          "consequence": {
+            "type": "string"
+          },
+          "likelihood": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "severity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "controls": {
+            "type": "string"
+          },
+          "controlLevel": {
+            "type": "string"
+          },
+          "residualLikelihood": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "residualSeverity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "ownerName": {
+            "type": "string"
+          },
+          "reviewOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "aspect": {
+            "type": "string"
+          },
+          "occasion": {
+            "type": "string"
+          }
+        }
+      },
+      "RiskView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "riskNo": {
+            "type": "string"
+          },
+          "area": {
+            "type": "string"
+          },
+          "activity": {
+            "type": "string"
+          },
+          "hazard": {
+            "type": "string"
+          },
+          "consequence": {
+            "type": "string"
+          },
+          "aspect": {
+            "type": "string"
+          },
+          "occasion": {
+            "type": "string"
+          },
+          "likelihood": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "severity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "score": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "controls": {
+            "type": "string"
+          },
+          "controlLevel": {
+            "type": "string"
+          },
+          "residualLikelihood": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "residualSeverity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "residualScore": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rating": {
+            "type": "string"
+          },
+          "residualRating": {
+            "type": "string"
+          },
+          "ownerName": {
+            "type": "string"
+          },
+          "reviewOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "reviewDue": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string"
+          },
+          "retireReason": {
+            "type": "string"
+          },
+          "updatedName": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "openActions": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "SampleDecisionInput": {
+        "type": "object",
+        "properties": {
+          "decision": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      },
+      "SampleInput": {
+        "type": "object",
+        "properties": {
+          "stage": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "point": {
+            "type": "string"
+          },
+          "dispatchKind": {
+            "type": "string"
+          },
+          "ticketId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sealNo": {
+            "type": "string"
+          },
+          "sampledAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      },
+      "SampleView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sampleNo": {
+            "type": "string"
+          },
+          "stage": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "point": {
+            "type": "string"
+          },
+          "dispatchKind": {
+            "type": "string"
+          },
+          "ticketId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ticketNo": {
+            "type": "string"
+          },
+          "vehicleReg": {
+            "type": "string"
+          },
+          "supplierName": {
+            "type": "string"
+          },
+          "sealNo": {
+            "type": "string"
+          },
+          "sampledAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "note": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "completeNote": {
+            "type": "string"
+          },
+          "decision": {
+            "type": "string"
+          },
+          "decisionNote": {
+            "type": "string"
+          },
+          "decidedName": {
+            "type": "string"
+          },
+          "decidedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "retainUntil": {
+            "type": "string",
+            "format": "date"
+          },
+          "cancelReason": {
+            "type": "string"
+          },
+          "createdName": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "results": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "outOfSpec": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "SettingsView": {
+        "type": "object",
+        "properties": {
+          "bagNominalKg": {
+            "type": "number"
+          },
+          "bagToleranceKg": {
+            "type": "number"
+          },
+          "bagBasis": {
+            "type": "string"
+          },
+          "retainDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "retainBasis": {
+            "type": "string"
+          },
+          "updatedName": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "SiloInput": {
+        "type": "object",
+        "properties": {
+          "silo": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "decision": {
+            "type": "string"
+          },
+          "sampleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      },
+      "SiloView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "silo": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "decision": {
+            "type": "string"
+          },
+          "sampleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sampleNo": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "decidedName": {
+            "type": "string"
+          },
+          "decidedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "SpecInput": {
+        "type": "object",
+        "properties": {
+          "subject": {
+            "type": "string"
+          },
+          "subjectKind": {
+            "type": "string"
+          },
+          "parameter": {
+            "type": "string"
+          },
+          "stages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "minValue": {
+            "type": "number"
+          },
+          "maxValue": {
+            "type": "number"
+          },
+          "basis": {
+            "type": "string"
+          }
+        }
+      },
+      "SpecView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "subjectKind": {
+            "type": "string"
+          },
+          "parameter": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "stages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "minValue": {
+            "type": "number"
+          },
+          "maxValue": {
+            "type": "number"
+          },
+          "basis": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "updatedName": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "StandardInput": {
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "authority": {
+            "type": "string"
+          },
+          "requirement": {
+            "type": "string"
+          },
+          "howWeComply": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "reviewedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "nextReviewOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "ownerName": {
+            "type": "string"
+          }
+        }
+      },
+      "StandardView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "authority": {
+            "type": "string"
+          },
+          "requirement": {
+            "type": "string"
+          },
+          "howWeComply": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "reviewedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "nextReviewOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "reviewDue": {
+            "type": "boolean"
+          },
+          "ownerName": {
+            "type": "string"
+          },
+          "updatedName": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "files": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "Status": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "SupplierProfileInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "tin": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          }
+        }
+      },
+      "SupplierView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "tin": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "discharges": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "receiptsYear": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "TrainingInput": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "topic": {
+            "type": "string"
+          },
+          "heldOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "facilitator": {
+            "type": "string"
+          },
+          "attendees": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      },
+      "TrainingView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "topic": {
+            "type": "string"
+          },
+          "heldOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "facilitator": {
+            "type": "string"
+          },
+          "attendees": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "note": {
+            "type": "string"
+          },
+          "recordedName": {
+            "type": "string"
+          },
+          "recordedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ForecastAccuracy": {
+        "type": "object",
+        "properties": {
+          "forecasts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "error": {
+            "type": "number"
+          },
+          "bias": {
+            "type": "number"
+          }
+        }
+      },
+      "MaterialPlanView": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "uom": {
+            "type": "string"
+          },
+          "inWarehouse": {
+            "type": "number"
+          },
+          "inProduction": {
+            "type": "number"
+          },
+          "onHand": {
+            "type": "number"
+          },
+          "arrivals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanArrival"
+            }
+          },
+          "expected": {
+            "type": "number"
+          },
+          "dailyNeed": {
+            "type": "number"
+          },
+          "needSource": {
+            "type": "string"
+          },
+          "horizonNeed": {
+            "type": "number"
+          },
+          "recentUse": {
+            "type": "number"
+          },
+          "recentUseDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "leadTimeDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "leadTimeSet": {
+            "type": "boolean"
+          },
+          "orderMultiple": {
+            "type": "number"
+          },
+          "safetyStock": {
+            "type": "number"
+          },
+          "suggestedReorderPoint": {
+            "type": "number"
+          },
+          "reorderLevel": {
+            "type": "number"
+          },
+          "reorderPoint": {
+            "type": "number"
+          },
+          "position": {
+            "type": "number"
+          },
+          "coverDays": {
+            "type": "number"
+          },
+          "runsOutOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "orderBy": {
+            "type": "string",
+            "format": "date"
+          },
+          "suggestedOrder": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string"
+          },
+          "usedBy": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "PlanArrival": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "ref": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "onHold": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PlanMaterialNeed": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "uom": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          }
+        }
+      },
+      "PlanTotals": {
+        "type": "object",
+        "properties": {
+          "forecastTonnes": {
+            "type": "number"
+          },
+          "lowTonnes": {
+            "type": "number"
+          },
+          "highTonnes": {
+            "type": "number"
+          },
+          "committedTonnes": {
+            "type": "number"
+          },
+          "orderNow": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "orderSoon": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "shortages": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "PlanView": {
+        "type": "object",
+        "properties": {
+          "today": {
+            "type": "string",
+            "format": "date"
+          },
+          "days": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/PlanningSettingsView"
+          },
+          "products": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProductPlanView"
+            }
+          },
+          "materials": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MaterialPlanView"
+            }
+          },
+          "totals": {
+            "$ref": "#/components/schemas/PlanTotals"
+          },
+          "accuracy": {
+            "$ref": "#/components/schemas/ForecastAccuracy"
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "PlanWeek": {
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date"
+          },
+          "days": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "actual": {
+            "type": "number"
+          },
+          "forecast": {
+            "type": "number"
+          }
+        }
+      },
+      "PlanningItemInput": {
+        "type": "object",
+        "properties": {
+          "leadTimeDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "orderMultiple": {
+            "type": "number"
+          },
+          "coverDays": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "PlanningItemView": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "uom": {
+            "type": "string"
+          },
+          "leadTimeDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "orderMultiple": {
+            "type": "number"
+          },
+          "coverDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "configured": {
+            "type": "boolean"
+          },
+          "updatedName": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PlanningSettingsInput": {
+        "type": "object",
+        "properties": {
+          "serviceLevelPct": {
+            "type": "number"
+          },
+          "historyDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reviewDays": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "PlanningSettingsView": {
+        "type": "object",
+        "properties": {
+          "serviceLevelPct": {
+            "type": "number"
+          },
+          "historyDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reviewDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "updatedName": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ProductPlanView": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "uom": {
+            "type": "string"
+          },
+          "kgPerUnit": {
+            "type": "number"
+          },
+          "method": {
+            "type": "string"
+          },
+          "alpha": {
+            "type": "number"
+          },
+          "beta": {
+            "type": "number"
+          },
+          "weekday": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "historyDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "confidence": {
+            "type": "string"
+          },
+          "weekError": {
+            "type": "number"
+          },
+          "forecastTonnes": {
+            "type": "number"
+          },
+          "lowTonnes": {
+            "type": "number"
+          },
+          "highTonnes": {
+            "type": "number"
+          },
+          "dailyTonnes": {
+            "type": "number"
+          },
+          "committedTonnes": {
+            "type": "number"
+          },
+          "committedOrders": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "likelyTonnes": {
+            "type": "number"
+          },
+          "demandTonnes": {
+            "type": "number"
+          },
+          "onHand": {
+            "type": "number"
+          },
+          "onHandTonnes": {
+            "type": "number"
+          },
+          "plannedTonnes": {
+            "type": "number"
+          },
+          "coverDays": {
+            "type": "number"
+          },
+          "runsOutOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "coverTargetDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "suggestedTonnes": {
+            "type": "number"
+          },
+          "state": {
+            "type": "string"
+          },
+          "hasBoq": {
+            "type": "boolean"
+          },
+          "materials": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanMaterialNeed"
+            }
+          },
+          "weeks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanWeek"
+            }
+          },
+          "accuracy": {
+            "$ref": "#/components/schemas/ForecastAccuracy"
+          }
+        }
+      },
+      "ReorderLevelInput": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "type": "number"
+          }
+        }
+      },
+      "AuthorityInput": {
+        "type": "object",
+        "properties": {
+          "authority": {
+            "type": "string"
+          },
+          "notifiedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "reference": {
+            "type": "string"
+          }
+        }
+      },
+      "Lesson": {
+        "type": "object",
+        "properties": {
+          "incidentNo": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "area": {
+            "type": "string"
+          },
+          "department": {
+            "type": "string"
+          },
+          "lessons": {
+            "type": "string"
+          },
+          "closedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "VerifyInput": {
+        "type": "object",
+        "properties": {
+          "effective": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string"
+          },
+          "dueOn": {
+            "type": "string",
+            "format": "date"
           }
         }
       }

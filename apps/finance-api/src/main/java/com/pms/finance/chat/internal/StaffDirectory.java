@@ -39,6 +39,12 @@ class StaffDirectory {
         OTHER_ROLES.put(Roles.RAW_MATERIAL_OFFICER, "Raw materials");
         OTHER_ROLES.put(Roles.WAREHOUSE_OFFICER, "Warehouse");
         OTHER_ROLES.put(Roles.OPERATIONS_VIEWER, "Operations");
+        OTHER_ROLES.put(Roles.HSE_MANAGER, "HSE");
+        OTHER_ROLES.put(Roles.HSE_OFFICER, "HSE");
+        OTHER_ROLES.put(Roles.QUALITY_MANAGER, "Laboratory");
+        OTHER_ROLES.put(Roles.LAB_ANALYST, "Laboratory");
+        OTHER_ROLES.put(Roles.CORPORATE_AFFAIRS_HEAD, "Corporate affairs");
+        OTHER_ROLES.put(Roles.CORPORATE_AFFAIRS_OFFICER, "Corporate affairs");
     }
 
     private final StaffApi staff;

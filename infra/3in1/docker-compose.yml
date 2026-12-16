@@ -157,6 +157,7 @@ services:
       VITE_DEV_SERVER: "false"
       WEBAUTHN_RP_ID: ${PORTAL_HOST}
       SESSION_SECURE_COOKIE: "true"
+      SESSION_ENCRYPT: "true"
       ASSET_URL: ""
     ports: ["127.0.0.1:${HR_PORT:-3320}:80"]
     volumes:
