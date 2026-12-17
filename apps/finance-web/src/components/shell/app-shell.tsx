@@ -8,7 +8,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
 import { Dialog as NavigationDialog } from "radix-ui";
 import { BrandLockup, Emblem } from "@/components/brand";
-import { HR_ROLES } from "@/lib/modules";
+import { rankRoles, roleLabel, roleTitle } from "@/lib/roles";
 import { useTheme } from "@/components/providers";
 import { api, markSigningOut, signOut, useApi } from "@/lib/api";
 import { LiveProvider, useLive } from "@/lib/live";
@@ -296,8 +296,9 @@ function Brand({ collapsed, portal = false }: { collapsed: boolean; portal?: boo
 function SidebarFooter({ me, collapsed, portal = false }: { me: Me; collapsed: boolean; portal?: boolean }) {
   const router = useRouter();
   const initials = (me.name ?? me.username ?? "?").split(/\s+/).map((p) => p[0]).slice(0, 2).join("").toUpperCase();
-  // Here the finance, sales or plant role describes the person best; HR roles come second.
-  const role = ((me.roles ?? []).find((r) => !HR_ROLES.includes(r)) ?? me.roles?.[0] ?? "").replace(/_/g, " ");
+  // The role that reaches furthest names the person; all of them show on hover.
+  const role = roleTitle(me.roles);
+  const allRoles = rankRoles(me.roles).map(roleLabel).join(", ");
   return (
     <div className="border-t border-border p-3">
       <Menu
@@ -308,7 +309,7 @@ function SidebarFooter({ me, collapsed, portal = false }: { me: Me; collapsed: b
             {!collapsed ? (
               <span className="min-w-0">
                 <span className="block truncate text-[13px] font-medium text-fg">{me.name}</span>
-                <span className="block truncate text-[11.5px] capitalize text-faint">{role}</span>
+                <span className="block truncate text-[11.5px] text-faint" title={allRoles}>{role}</span>
               </span>
             ) : null}
           </button>
