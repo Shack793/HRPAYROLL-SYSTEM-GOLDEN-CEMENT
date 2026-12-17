@@ -391,6 +391,16 @@
 .portal-truck-scene.is-moving svg { animation:portal-truck-idle 2.4s ease-in-out infinite; }
 .portal-truck-stage { display:flex; gap:5px; }
 .portal-truck-stage span { height:4px; flex:1; border-radius:4px; background:var(--surface-3); }
+/* Truck board: search, filters and the grid or table switch in one row; cards keep their width on a short last page. */
+.portal-board-tools { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-bottom:20px; }
+.portal-board-view { margin-left:auto; }
+.portal-board-tools [role=tablist] { max-width:100%; overflow-x:auto; scrollbar-width:none; }
+.portal-board-tools [role=tab] { white-space:nowrap; flex-shrink:0; }
+.portal-truck-grid.is-board { grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr)); }
+.portal-board-pages { margin-top:16px; border:1px solid var(--border); border-radius:14px; background:var(--surface); }
+.portal-truck-thumb { display:grid; place-items:center; width:50px; height:32px; flex-shrink:0; border-radius:9px; background:var(--surface-2); color:var(--ink); }
+.portal-truck-thumb svg { width:44px; height:20px; }
+@media (max-width: 640px) { .portal-board-view { margin-left:0; } }
 .portal-truck-stage span.is-done { background:var(--accent); }
 .portal-facts { display:grid; grid-template-columns:1fr 1fr; gap:12px; font-size:12px; }
 .portal-facts dt { color:var(--muted); font-size:11px; }

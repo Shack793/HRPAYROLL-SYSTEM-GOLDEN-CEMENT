@@ -3,17 +3,19 @@ import * as React from "react";
 import Link from "next/link";
 import {
   ArrowRight, BadgeCheck, Ban, Bookmark, CalendarClock, Check, CheckCheck, ChevronDown, CircleAlert, Copy, Factory, FileCheck2, FilePlus2, FileText,
-  HandCoins, Hourglass, type LucideIcon, PackageCheck, PencilLine, RefreshCw, Scale, Send, Tag, Timer, Trash2, Truck, Undo2, Wallet,
+  HandCoins, Hourglass, LayoutGrid, type LucideIcon, PackageCheck, PencilLine, RefreshCw, Rows3, Scale, Send, Tag, Timer, Trash2, Truck, Undo2, Wallet,
 } from "lucide-react";
-import { Button, cn, compactMoney, Dialog, EmptyState, Field, Input, money, relative, Skeleton, toNumber, dateTime } from "@pms/ui";
+import { useRouter } from "next/navigation";
+import { Button, cn, type ColumnDef, compactMoney, DataTable, Dialog, EmptyState, Field, Input, money, Pagination, relative, Segmented, Skeleton, toNumber, dateTime, usePaged } from "@pms/ui";
 import { useApi } from "@/lib/api";
 import { MessageMenu } from "@/components/chat/drawer";
 import { truckChats } from "@/lib/chat";
 import { useRetailer } from "@/lib/me";
 import { usePortalPreferences } from "@/lib/portal";
-import { changeNote, collectionExpired, eventNote, eventTitle, type EventView, type OrderStatus, type Position, type SlipView, STEPS, stepOf, shortDay, qty } from "@/lib/sales";
+import { changeNote, collectionExpired, eventNote, eventTitle, type EventView, type OrderStatus, type Position, type SlipStatus, type SlipView, STEPS, stepOf, shortDay, qty } from "@/lib/sales";
 import { ChangeRows, OrderBadge, SlipBadge } from "@/components/sales/bits";
 import { kg, tonnesOfKg, weighedFull } from "@/components/sales/weights";
+import { SearchBox } from "@/components/toolbar";
 
 export function TruckArt({ bulk = false, kind }: { bulk?: boolean; kind?: string }) {
   const tanker = kind ? kind === "TANKER" : bulk;
@@ -44,34 +46,108 @@ export function CreditPanel({ position, overdue = 0 }: { position: Position; ove
   </section>;
 }
 
+type BoardFilter = 'ALL' | 'PLANT' | 'ROAD';
+type BoardView = 'grid' | 'table';
+const AT_PLANT: SlipStatus[] = ['ISSUED', 'WEIGHED_IN', 'LOADED', 'HELD'];
+const BOARD_VIEW_KEY = 'pms-truck-board-view';
+const GRID_SIZES = [8, 12, 24, 48] as const;
+const slipHref = (s: SlipView) => `/portal/orders/${s.orderId}#slip-${s.id}`;
+const inFilter = (s: SlipView, f: BoardFilter) => f === 'ALL' || (f === 'PLANT' ? AT_PLANT.includes(s.status) : s.status === 'DISPATCHED');
+/** How far the truck has come: booked, weighed in, loaded, weighed out. A held truck stays at loading. */
+const truckStage = (s: SlipView) => s.status === 'HELD' ? 2 : ['ISSUED', 'WEIGHED_IN', 'LOADED', 'DISPATCHED'].indexOf(s.status);
+const truckLoad = (s: SlipView) => qty(s.status === 'DISPATCHED' && s.bagsLoaded && s.uom === 'BAG' ? s.bagsLoaded : s.quantity, s.uom);
+function truckNote(s: SlipView) {
+  const ticket = s.weighbridgeTicket ? ` · weighing ${s.weighbridgeTicket}` : '';
+  return s.leftAt ? `Left the plant ${dateTime(s.leftAt)}${ticket}` : s.dispatchedAt ? `Weighed out ${dateTime(s.dispatchedAt)}${ticket}` : s.weighedInAt ? `Loading since ${dateTime(s.weighedInAt)}` : 'Awaiting weigh-in';
+}
+/** The same, short enough for a table cell. */
+function truckNoteShort(s: SlipView) {
+  const ticket = s.weighbridgeTicket ? ` · ${s.weighbridgeTicket}` : '';
+  return s.leftAt ? `Left ${dateTime(s.leftAt)}${ticket}` : s.dispatchedAt ? `Weighed out ${dateTime(s.dispatchedAt)}${ticket}` : s.weighedInAt ? `In since ${dateTime(s.weighedInAt)}` : 'Awaiting weigh-in';
+}
+function StageBar({ s, className }: { s: SlipView; className?: string }) {
+  const stage = truckStage(s);
+  return <div className={cn('portal-truck-stage', className)} aria-hidden="true">{[0, 1, 2, 3].map(i => <span key={i} className={i <= stage ? 'is-done' : ''} />)}</div>;
+}
+
+/** The distributor's trucks: cards or a table, filtered, searched and in pages. On the home page, the first three as cards. */
 export function TruckBoard({ compact = false }: { compact?: boolean }) {
   const retailer = useRetailer();
+  const router = useRouter();
   const q = useApi<SlipView[]>('/api/v1/portal/tracking', undefined, { refetchInterval:15000 });
   const [search, setSearch] = React.useState('');
-  const [filter, setFilter] = React.useState('ALL');
+  const [filter, setFilter] = React.useState<BoardFilter>('ALL');
+  const [view, setViewState] = React.useState<BoardView>('grid');
+  const top = React.useRef<HTMLElement>(null);
+  // The chosen view is remembered on this computer; it is read after the first paint so the server and browser agree.
+  React.useEffect(() => { try { if (localStorage.getItem(BOARD_VIEW_KEY) === 'table') setViewState('table'); } catch { /* private mode */ } }, []);
+  const setView = (v: BoardView) => { setViewState(v); try { localStorage.setItem(BOARD_VIEW_KEY, v); } catch { /* private mode */ } };
   const all = q.data ?? [];
-  const filtered = all.filter(s => (filter === 'ALL' || (filter === 'PLANT' ? ['ISSUED','WEIGHED_IN','LOADED','HELD'].includes(s.status) : s.status === 'DISPATCHED')) && [s.vehicleReg,s.driverName,s.orderNo,s.slipNo].join(' ').toLowerCase().includes(search.toLowerCase()));
-  const rows = compact ? filtered.slice(0,3) : filtered;
-  return <section className={compact ? 'portal-panel' : ''} aria-label="Truck operations">
-    <div className="portal-section-head"><div><h2>{compact ? 'Your trucks, in focus' : 'Your truck board'}</h2></div>{compact ? <Link href="/portal/tracking" className="text-xs font-semibold text-accent-ink">View all trucks →</Link> : <Button size="sm" loading={q.isFetching} onClick={() => q.refetch()}><RefreshCw />Refresh</Button>}</div>
-    {!compact ? <Input className="mb-4 max-w-md" aria-label="Find a truck" placeholder="Registration, driver, order or slip" value={search} onChange={e=>setSearch(e.target.value)} /> : null}
-    {!compact ? <div className="mb-5 flex flex-wrap gap-2">{[['ALL','All trucks'],['PLANT','At the plant'],['ROAD','Dispatched']].map(([value,label]) => <Button key={value} size="sm" variant={filter===value ? 'primary' : 'secondary'} onClick={() => setFilter(value)}>{label}</Button>)}</div> : null}
-    {q.error ? <EmptyState title="Truck updates are unavailable" action={<Button onClick={() => q.refetch()}>Try again</Button>} /> : !q.data ? <Skeleton className="h-52" /> : !rows.length ? <EmptyState icon={<Truck />} title="No trucks in this view" /> : <div className="portal-truck-grid">{rows.map(s => {
-      const stage = s.status === 'HELD' ? 2 : ['ISSUED','WEIGHED_IN','LOADED','DISPATCHED'].indexOf(s.status);
-      const gone = s.status === 'DISPATCHED';
-      return <article className="portal-truck" key={s.id}>
-        <Link href={`/portal/orders/${s.orderId}#slip-${s.id}`} className="portal-truck-link" aria-label={`${s.vehicleReg || 'Truck'} on ${s.orderNo}`} />
-        <div className="flex flex-wrap justify-between items-center gap-2"><strong className="text-sm text-ink">{s.vehicleReg || 'Truck not assigned'}</strong><SlipBadge status={s.status} left={s.leftAt} /></div>
-        <div className={`portal-truck-scene ${['WEIGHED_IN','LOADED','DISPATCHED'].includes(s.status) ? 'is-moving' : ''}`}><TruckArt bulk={s.uom === 'TONNE'} /></div>
-        <div className="portal-truck-stage" aria-hidden="true">{[0,1,2,3].map(i => <span key={i} className={i <= stage ? 'is-done' : ''} />)}</div>
-        <dl className="portal-facts"><div><dt>Driver</dt><dd>{s.driverName || 'Awaiting assignment'}</dd></div><div><dt>Load</dt><dd>{qty(gone && s.bagsLoaded && s.uom === 'BAG' ? s.bagsLoaded : s.quantity,s.uom)}</dd></div>{gone ? <><div><dt>Cement weighed</dt><dd className="tabular">{weighedFull(s) ? <><strong className="text-ink">{kg(s.netKg)}</strong> <span className="text-faint">({tonnesOfKg(s.netKg)})</span></> : <span className="text-warn">Not weighed</span>}</dd></div><div><dt>Invoice</dt><dd className="font-mono">{s.invoiceNo ?? 'Being issued'}</dd></div></>
-          : s.tareKg != null ? <><div><dt>Empty weight</dt><dd className="tabular">{kg(s.tareKg)}</dd></div><div><dt>Full weight</dt><dd className="tabular">{s.grossKg != null ? kg(s.grossKg) : 'Loading now'}</dd></div></> : <><div><dt>Loading point</dt><dd>{s.loadingPoint || 'Not assigned'}</dd></div><div><dt>Scheduled</dt><dd>{shortDay(s.scheduledDate)}</dd></div></>}</dl>
-        {s.holdReason ? <p className="rounded-lg bg-warn-soft p-3 text-xs text-warn">{s.holdReason}</p> : null}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3"><Link className="portal-truck-above text-xs font-medium text-accent-ink" href={`/portal/orders/${s.orderId}#slip-${s.id}`}>{s.orderNo} →</Link><span className="flex items-center gap-3"><a className="portal-truck-above text-xs text-muted hover:text-ink" href={`/api/bff/api/v1/portal/slips/${s.id}/pdf`} target="_blank" rel="noopener"><FileText className="inline size-3 mr-1" />Loading slip</a>{!retailer && s.vehicleReg && s.status !== 'CANCELLED' ? <MessageMenu portal options={truckChats(s.id)} className="portal-truck-above h-7 px-2 text-xs" /> : null}</span></div>
-        <p className="text-[10px] text-faint">{s.leftAt ? `Left the plant ${dateTime(s.leftAt)}${s.weighbridgeTicket ? ` · weighing ${s.weighbridgeTicket}` : ''}` : s.dispatchedAt ? `Weighed out ${dateTime(s.dispatchedAt)}${s.weighbridgeTicket ? ` · weighing ${s.weighbridgeTicket}` : ''}` : s.weighedInAt ? `Loading since ${dateTime(s.weighedInAt)}` : 'Awaiting weigh-in'}</p>
-      </article>;
-    })}</div>}
+  const needle = search.trim().toLowerCase();
+  const found = needle ? all.filter(s => [s.vehicleReg, s.driverName, s.orderNo, s.slipNo, s.invoiceNo].join(' ').toLowerCase().includes(needle)) : all;
+  const filtered = found.filter(s => inFilter(s, filter));
+  const count = (f: BoardFilter) => q.data ? found.filter(s => inFilter(s, f)).length : undefined;
+  const paged = usePaged(filtered, 12);
+  const toPage = (p: number) => {
+    paged.pager.onPageChange(p);
+    if (top.current && top.current.getBoundingClientRect().top < 0) top.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  const columns = React.useMemo<ColumnDef<SlipView, unknown>[]>(() => [
+    { id: 'truck', header: 'Truck', accessorFn: s => s.vehicleReg ?? '', cell: ({ row: { original: s } }) => <div className="flex items-center gap-3">
+      <span className="portal-truck-thumb"><TruckArt bulk={s.uom === 'TONNE'} /></span>
+      <div className="whitespace-nowrap"><p className={s.vehicleReg ? 'font-semibold text-ink' : 'text-muted'}>{s.vehicleReg || 'Not assigned'}</p><p className="font-mono text-[11.5px] text-faint">{s.slipNo}</p></div></div> },
+    { id: 'status', header: 'Status', accessorFn: truckStage, cell: ({ row: { original: s } }) => <div className="grid w-max gap-1.5 whitespace-nowrap"><span className="justify-self-start"><SlipBadge status={s.status} left={s.leftAt} /></span><StageBar s={s} /></div> },
+    { id: 'driver', header: 'Driver', accessorFn: s => s.driverName ?? '', cell: ({ row: { original: s } }) => s.driverName ? <div className="whitespace-nowrap"><p className="font-medium text-fg">{s.driverName}</p>{s.driverPhone ? <a href={`tel:${s.driverPhone}`} onClick={e => e.stopPropagation()} className="text-[11.5px] text-faint hover:text-accent-ink">{s.driverPhone}</a> : null}</div> : <span className="whitespace-nowrap text-muted">Awaiting assignment</span> },
+    { id: 'load', header: 'Load', accessorFn: s => toNumber(s.tonnes), cell: ({ row: { original: s } }) => <div className="whitespace-nowrap"><p className="font-medium text-fg">{truckLoad(s)}</p>{s.uom !== 'TONNE' ? <p className="text-[11.5px] text-faint tabular">{toNumber(s.tonnes).toLocaleString('en-GH')} t</p> : null}</div> },
+    { id: 'weighbridge', header: 'Weighbridge', enableSorting: false, cell: ({ row: { original: s } }) => <div className="whitespace-nowrap">
+      {s.status === 'DISPATCHED' ? <p className="whitespace-nowrap tabular">{weighedFull(s) ? <><strong className="text-ink">{kg(s.netKg)}</strong> <span className="text-faint">({tonnesOfKg(s.netKg)})</span></> : <span className="text-warn">Not weighed</span>}</p>
+        : s.tareKg != null ? <p className="whitespace-nowrap tabular text-fg">{kg(s.tareKg)} empty · {s.grossKg != null ? `${kg(s.grossKg)} full` : 'loading now'}</p> : null}
+      {s.holdReason ? <p className="max-w-64 truncate text-[11.5px] text-warn" title={s.holdReason}>{s.holdReason}</p> : <p className="text-[11.5px] text-faint">{truckNoteShort(s)}</p>}</div> },
+    { id: 'scheduled', header: 'Scheduled', accessorFn: s => s.scheduledDate ?? '', cell: ({ row: { original: s } }) => <div className="whitespace-nowrap"><p className="font-medium text-fg">{shortDay(s.scheduledDate)}</p><p className="text-[11.5px] text-faint">{s.loadingPoint ? `Loading point ${s.loadingPoint}` : 'No loading point yet'}</p></div> },
+    { id: 'order', header: 'Order', accessorFn: s => s.orderNo, cell: ({ row: { original: s } }) => <div className="whitespace-nowrap"><Link href={slipHref(s)} onClick={e => e.stopPropagation()} className="font-mono text-[12.5px] font-medium text-accent-ink hover:underline">{s.orderNo}</Link>{s.invoiceNo ? <p className="font-mono text-[11.5px] text-faint">{s.invoiceNo}</p> : null}</div> },
+    { id: 'actions', header: () => <span className="sr-only">Actions</span>, enableSorting: false, meta: { align: 'right' }, cell: ({ row: { original: s } }) => <span className="inline-flex items-center justify-end gap-1.5" onClick={e => e.stopPropagation()}>
+      <Button asChild size="sm" variant="ghost" className="h-7 px-2"><a href={`/api/bff/api/v1/portal/slips/${s.id}/pdf`} target="_blank" rel="noopener" aria-label={`Loading slip ${s.slipNo}`} title="Loading slip"><FileText /></a></Button>
+      {!retailer && s.vehicleReg && s.status !== 'CANCELLED' ? <MessageMenu portal compact options={truckChats(s.id)} className="h-7 px-2" /> : null}</span> },
+  ], [retailer]);
+
+  if (compact) {
+    const first = filtered.slice(0, 3);
+    return <section className="portal-panel" aria-label="Truck operations">
+      <div className="portal-section-head"><div><h2>Your trucks, in focus</h2></div><Link href="/portal/tracking" className="text-xs font-semibold text-accent-ink">View all trucks →</Link></div>
+      {q.error ? <EmptyState title="Truck updates are unavailable" action={<Button onClick={() => q.refetch()}>Try again</Button>} /> : !q.data ? <Skeleton className="h-52" /> : !first.length ? <EmptyState icon={<Truck />} title="No trucks in this view" />
+        : <div className="portal-truck-grid">{first.map(s => <TruckCard key={s.id} s={s} retailer={retailer} />)}</div>}
+    </section>;
+  }
+
+  return <section ref={top} aria-label="Truck operations" className="min-w-0 scroll-mt-24">
+    <div className="portal-section-head"><div><h2>Your truck board</h2></div><Button size="sm" loading={q.isFetching} onClick={() => q.refetch()}><RefreshCw />Refresh</Button></div>
+    <div className="portal-board-tools">
+      <SearchBox value={search} onChange={setSearch} placeholder="Registration, driver, order or slip" className="sm:w-80" />
+      <Segmented value={filter} onChange={setFilter} options={[{ value: 'ALL', label: 'All trucks', count: count('ALL') }, { value: 'PLANT', label: 'At the plant', count: count('PLANT') }, { value: 'ROAD', label: 'Dispatched', count: count('ROAD') }]} />
+      <Segmented className="portal-board-view" value={view} onChange={setView} options={[{ value: 'grid', label: <><LayoutGrid className="size-3.5" aria-hidden="true" />Grid</> }, { value: 'table', label: <><Rows3 className="size-3.5" aria-hidden="true" />Table</> }]} />
+    </div>
+    {q.error ? <EmptyState title="Truck updates are unavailable" action={<Button onClick={() => q.refetch()}>Try again</Button>} />
+      : !q.data ? (view === 'table' ? <Skeleton className="h-72 rounded-xl" /> : <div className="portal-truck-grid is-board">{[1, 2, 3, 4].map(i => <Skeleton key={i} className="h-80 rounded-[19px]" />)}</div>)
+      : !filtered.length ? <EmptyState icon={<Truck />} title={needle ? 'No trucks match your search' : 'No trucks in this view'} action={needle ? <Button onClick={() => setSearch('')}>Clear search</Button> : undefined} />
+      : view === 'table' ? <DataTable dense columns={columns} data={filtered} getRowId={s => s.id} onRowClick={s => router.push(slipHref(s))} rowClassName={s => s.status === 'HELD' ? 'bg-warn-soft/40' : undefined} />
+      : <><div className="portal-truck-grid is-board portal-enter" key={`${filter}-${paged.pager.page}`}>{paged.rows.map(s => <TruckCard key={s.id} s={s} retailer={retailer} />)}</div>
+        <Pagination {...paged.pager} onPageChange={toPage} sizes={GRID_SIZES} className="portal-board-pages" /></>}
   </section>;
+}
+
+function TruckCard({ s, retailer }: { s: SlipView; retailer: boolean }) {
+  const gone = s.status === 'DISPATCHED';
+  return <article className="portal-truck">
+    <Link href={slipHref(s)} className="portal-truck-link" aria-label={`${s.vehicleReg || 'Truck'} on ${s.orderNo}`} />
+    <div className="flex flex-wrap justify-between items-center gap-2"><strong className="text-sm text-ink">{s.vehicleReg || 'Truck not assigned'}</strong><SlipBadge status={s.status} left={s.leftAt} /></div>
+    <div className={`portal-truck-scene ${['WEIGHED_IN','LOADED','DISPATCHED'].includes(s.status) ? 'is-moving' : ''}`}><TruckArt bulk={s.uom === 'TONNE'} /></div>
+    <StageBar s={s} />
+    <dl className="portal-facts"><div><dt>Driver</dt><dd>{s.driverName || 'Awaiting assignment'}</dd></div><div><dt>Load</dt><dd>{truckLoad(s)}</dd></div>{gone ? <><div><dt>Cement weighed</dt><dd className="tabular">{weighedFull(s) ? <><strong className="text-ink">{kg(s.netKg)}</strong> <span className="text-faint">({tonnesOfKg(s.netKg)})</span></> : <span className="text-warn">Not weighed</span>}</dd></div><div><dt>Invoice</dt><dd className="font-mono">{s.invoiceNo ?? 'Being issued'}</dd></div></>
+      : s.tareKg != null ? <><div><dt>Empty weight</dt><dd className="tabular">{kg(s.tareKg)}</dd></div><div><dt>Full weight</dt><dd className="tabular">{s.grossKg != null ? kg(s.grossKg) : 'Loading now'}</dd></div></> : <><div><dt>Loading point</dt><dd>{s.loadingPoint || 'Not assigned'}</dd></div><div><dt>Scheduled</dt><dd>{shortDay(s.scheduledDate)}</dd></div></>}</dl>
+    {s.holdReason ? <p className="rounded-lg bg-warn-soft p-3 text-xs text-warn">{s.holdReason}</p> : null}
+    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3"><Link className="portal-truck-above text-xs font-medium text-accent-ink" href={slipHref(s)}>{s.orderNo} →</Link><span className="flex items-center gap-3"><a className="portal-truck-above text-xs text-muted hover:text-ink" href={`/api/bff/api/v1/portal/slips/${s.id}/pdf`} target="_blank" rel="noopener"><FileText className="inline size-3 mr-1" />Loading slip</a>{!retailer && s.vehicleReg && s.status !== 'CANCELLED' ? <MessageMenu portal options={truckChats(s.id)} className="portal-truck-above h-7 px-2 text-xs" /> : null}</span></div>
+    <p className="text-[10px] text-faint">{truckNote(s)}</p>
+  </article>;
 }
 
 const EVENT_ICON: Record<string, LucideIcon> = {

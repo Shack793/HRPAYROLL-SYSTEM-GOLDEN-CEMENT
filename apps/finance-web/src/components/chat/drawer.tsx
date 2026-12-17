@@ -53,14 +53,17 @@ export function ChatDrawer({ open, onOpenChange, target, portal = false }: {
 }
 
 /** "Message the gate": opens the conversation about this truck or order in a side panel. */
-export function MessageButton({ target, label, portal = false, variant = "secondary", size = "sm", className }: {
+export function MessageButton({ target, label, portal = false, variant = "secondary", size = "sm", className, compact = false }: {
   target: ChatTarget; label: string; portal?: boolean; variant?: "primary" | "secondary" | "ghost"; size?: "sm" | "md"; className?: string;
+  /** Just the icon, with the label read out and shown on hover: for rows in a table. */
+  compact?: boolean;
 }) {
   const [open, setOpen] = React.useState(false);
   return (
     <>
-      <Button type="button" variant={variant} size={size} className={className} onClick={(e) => { e.stopPropagation(); e.preventDefault(); setOpen(true); }}>
-        <MessageSquare />{label}
+      <Button type="button" variant={variant} size={size} className={className} aria-label={compact ? label : undefined} title={compact ? label : undefined}
+        onClick={(e) => { e.stopPropagation(); e.preventDefault(); setOpen(true); }}>
+        <MessageSquare />{compact ? null : label}
       </Button>
       {open ? <ChatDrawer open={open} onOpenChange={setOpen} target={target} portal={portal} /> : null}
     </>
@@ -68,15 +71,18 @@ export function MessageButton({ target, label, portal = false, variant = "second
 }
 
 /** "Message" with a choice of who: the gate, the weighbridge, the loading bay, Sales, the distributor. */
-export function MessageMenu({ options, label = "Message", portal = false, size = "sm", className }: {
+export function MessageMenu({ options, label = "Message", portal = false, size = "sm", className, compact = false }: {
   options: { label: string; target: ChatTarget }[]; label?: string; portal?: boolean; size?: "sm" | "md"; className?: string;
+  /** Just the icon and the arrow, with the label read out and shown on hover: for rows in a table. */
+  compact?: boolean;
 }) {
   const [target, setTarget] = React.useState<ChatTarget | null>(null);
   if (!options.length) return null;
-  if (options.length === 1) return <MessageButton target={options[0].target} label={options[0].label} portal={portal} size={size} className={className} />;
+  if (options.length === 1) return <MessageButton target={options[0].target} label={options[0].label} portal={portal} size={size} className={className} compact={compact} />;
   return (
     <>
-      <Menu trigger={<Button type="button" size={size} className={className} onClick={(e) => e.stopPropagation()}><MessageSquare />{label}<ChevronDown className="opacity-60" /></Button>}
+      <Menu trigger={<Button type="button" size={size} className={className} aria-label={compact ? label : undefined} title={compact ? label : undefined}
+        onClick={(e) => e.stopPropagation()}><MessageSquare />{compact ? null : label}<ChevronDown className="opacity-60" /></Button>}
         items={options.map((o) => ({ label: o.label, icon: <MessageSquare />, onSelect: () => setTarget(o.target) }))} />
       {target ? <ChatDrawer open onOpenChange={(o) => { if (!o) setTarget(null); }} target={target} portal={portal} /> : null}
     </>

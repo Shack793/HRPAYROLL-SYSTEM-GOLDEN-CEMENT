@@ -1,0 +1,104 @@
+import { expect, test, type Page } from '@playwright/test';
+
+// The distributor's truck board: cards or a table, in pages, with the filters counting what each shows.
+test.use({ viewport: { width: 1440, height: 1000 } });
+test.beforeEach(({ page }) => { page.setDefaultTimeout(20000); });
+
+async function login(page: Page) {
+  await page.goto('/api/auth/login', { waitUntil: 'domcontentloaded' });
+  await page.locator('#username').fill('portal');
+  await page.locator('#password').fill(process.env.E2E_PASSWORD ?? 'Cement@2026!');
+  await page.locator('#kc-login').click();
+  await page.waitForURL((u) => u.origin === 'http://localhost:3000' && !u.pathname.startsWith('/api/auth/'), { waitUntil: 'domcontentloaded' });
+}
+
+const at = '2026-12-17T09:30:00Z';
+const STATUSES = ['ISSUED', 'WEIGHED_IN', 'LOADED', 'HELD', 'DISPATCHED', 'DISPATCHED'] as const;
+// 30 trucks: 20 at the plant (booked, loading, loaded, held) and 10 that have left, every fifth without a truck yet.
+const trucks = Array.from({ length: 30 }, (_, i) => {
+  const status = STATUSES[i % STATUSES.length];
+  const n = String(i + 1).padStart(2, '0');
+  const assigned = i % 5 !== 0;
+  const gone = status === 'DISPATCHED';
+  return {
+    id: `77777777-7777-4777-8777-7777777777${n}`, slipNo: `LS-BOARD-${n}`, token: `t${n}`, orderId: '88888888-8888-4888-8888-888888888888', orderNo: `SO-BOARD-${n}`,
+    truckSeq: i + 1, sku: 'CEM-BOARD', quantity: '600', uom: 'BAG', tonnes: '30', status, truckId: null,
+    vehicleReg: assigned ? `GR ${1000 + i}-26` : null, driverName: assigned ? `Driver ${n}` : null, driverPhone: assigned ? '0244000000' : null,
+    loadingPoint: 1, tareKg: status === 'ISSUED' ? null : '15000', grossKg: ['LOADED', 'HELD', 'DISPATCHED'].includes(status) ? '45000' : null,
+    netKg: gone ? '30000' : null, bagsLoaded: gone ? '600' : null, weighbridgeTicket: status === 'ISSUED' ? null : `WB-${n}`,
+    holdReason: status === 'HELD' ? 'Seal number does not match' : null, weighedInAt: status === 'ISSUED' ? null : at,
+    loadedAt: gone ? at : null, dispatchedAt: gone ? at : null, leftAt: gone ? at : null, receivedAt: null, invoiceId: null,
+    invoiceNo: gone ? `INV-BOARD-${n}` : null, scheduledDate: '2026-12-19', customerName: 'Board test',
+  };
+});
+
+test('the truck board pages its cards, switches to a table and keeps the choice', async ({ page }) => {
+  test.setTimeout(120000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await login(page);
+  await page.route('**/api/bff/api/v1/portal/tracking*', (r) => r.fulfill({ json: trucks }));
+  await page.goto('/portal/tracking', { waitUntil: 'domcontentloaded' });
+  await page.evaluate(() => localStorage.removeItem('pms-truck-board-view'));
+  await page.reload({ waitUntil: 'domcontentloaded' });
+
+  // The filters count what each one shows.
+  await expect(page.getByRole('tab', { name: 'All trucks 30' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'At the plant 20' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Dispatched 10' })).toBeVisible();
+
+  // Cards, 12 to a page; the last page keeps the cards their usual width.
+  const cards = page.locator('article.portal-truck');
+  await expect(cards).toHaveCount(12);
+  const pages = page.getByRole('navigation', { name: 'Pages' });
+  await expect(pages).toContainText('1–12 of 30');
+  const width = (await cards.first().boundingBox())!.width;
+  await pages.getByRole('button', { name: 'Last page' }).click();
+  await expect(pages).toContainText('25–30 of 30');
+  await expect(cards).toHaveCount(6);
+  expect(Math.abs((await cards.first().boundingBox())!.width - width)).toBeLessThan(2);
+
+  // A filter starts again at page 1; a search narrows it.
+  await page.getByRole('tab', { name: /Dispatched/ }).click();
+  await expect(cards).toHaveCount(10);
+  await expect(pages).toContainText('1–10 of 10');
+  await expect(pages.getByRole('button', { name: 'Next page' })).toHaveCount(0);
+  await page.getByRole('tab', { name: /All trucks/ }).click();
+  await page.getByPlaceholder('Registration, driver, order or slip').fill('SO-BOARD-07');
+  await expect(cards).toHaveCount(1);
+  await expect(page.getByRole('tab', { name: 'All trucks 1' })).toBeVisible();
+  await page.getByRole('button', { name: 'Clear search' }).click();
+  await expect(cards).toHaveCount(12);
+
+  // The table: 15 rows a page, every truck's weights and latest step, sortable.
+  await page.getByRole('tab', { name: /Table/ }).click();
+  const rows = page.locator('table tbody tr');
+  await expect(rows).toHaveCount(15);
+  await expect(page.locator('table thead')).toContainText('Truck');
+  await expect(page.locator('table thead')).toContainText('Weighbridge');
+  const held = rows.filter({ hasText: 'GR 1003-26' });
+  await expect(held).toContainText('Held');
+  await expect(held).toContainText('Seal number does not match');
+  await expect(rows.filter({ hasText: 'GR 1004-26' })).toContainText('30,000 kg');
+  await expect(rows.first()).toContainText('Not assigned');
+  await page.getByRole('columnheader', { name: 'Order' }).click();
+  await page.getByRole('columnheader', { name: 'Order' }).click();
+  await expect(rows.first()).toContainText('SO-BOARD-30');
+  await expect(pages).toContainText('1–15 of 30');
+
+  // The choice is kept, and a row opens its truck on the order.
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(rows).toHaveCount(15);
+  await rows.filter({ hasText: 'GR 1001-26' }).getByText('Driver 02').click();
+  await page.waitForURL(/\/portal\/orders\/88888888-8888-4888-8888-888888888888#slip-77777777-7777-4777-8777-777777777702/);
+
+  // Narrow screens: nothing spills sideways in either view.
+  await page.goto('/portal/tracking', { waitUntil: 'domcontentloaded' });
+  await page.setViewportSize({ width: 390, height: 900 });
+  for (const view of ['Table', 'Grid']) {
+    await page.getByRole('tab', { name: new RegExp(view) }).click();
+    await expect(view === 'Grid' ? cards.first() : rows.first()).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `${view} fits at 390`).toBe(true);
+  }
+  expect(errors).toEqual([]);
+});
