@@ -78,13 +78,24 @@ test('an office document passes but one with macros is refused', function () {
     expect(problem('cv.pdf', officeZip($clean)))->not->toBeNull();
 });
 
+// Random-looking bytes that are the same on every run. Fresh random_bytes() spelled a marker such as
+// "<svg " or "<html" in about one run in fifty, which failed CI by chance.
+function noise(string $seed, int $length): string
+{
+    $out = '';
+    for ($block = 0; strlen($out) < $length; $block++) {
+        $out .= hash('sha512', "$seed:$block", true);
+    }
+    return substr($out, 0, $length);
+}
+
 test('random compressed-looking payloads behind image headers are not refused', function () {
     for ($i = 0; $i < 40; $i++) {
-        $body = "\xFF\xD8\xFF\xE0\x00\x10JFIF\x00" . random_bytes(5 * 1024 * 1024);
+        $body = "\xFF\xD8\xFF\xE0\x00\x10JFIF\x00" . noise("jpg-$i", 5 * 1024 * 1024);
         expect(problem('photo.jpg', $body))->toBeNull();
     }
     for ($i = 0; $i < 10; $i++) {
-        $body = substr(png(), 0, 33) . random_bytes(5 * 1024 * 1024);
+        $body = substr(png(), 0, 33) . noise("png-$i", 5 * 1024 * 1024);
         expect(problem('photo.png', $body))->toBeNull();
     }
 });

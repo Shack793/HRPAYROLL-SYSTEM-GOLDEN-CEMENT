@@ -11,7 +11,10 @@ RUN --mount=type=cache,target=/root/.m2 \
 FROM eclipse-temurin:25-jre
 # Ubuntu publishes security fixes days or weeks before the base image is rebuilt with them (glibc's
 # CVE-2026-136270 was one), so the image takes them when it is built.
+# The base image also ships Canonical's pebble service manager, built with an old Go; the API runs java
+# directly and never starts it, so it is removed rather than left for the scanner to flag.
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y && rm -rf /var/lib/apt/lists/* \
+    && rm -f /usr/bin/pebble \
     && useradd --system --uid 10001 finance && mkdir -p /var/lib/finance/documents && chown finance /var/lib/finance/documents
 USER finance
 WORKDIR /app
