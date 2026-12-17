@@ -167,13 +167,20 @@ class SalesFlowIntegrationTest {
         String ref="DN-NO-ORDER-"+Ids.newToken();
         as(OFFICER,()->billing.ingest(new com.pms.finance.billing.BillableEvent(new com.pms.finance.billing.BillableEvent.Source("inventory","DELIVERY_NOTE",ref),
                 java.time.OffsetDateTime.now(),c.id().toString(),null,List.of(new com.pms.finance.billing.BillableEvent.DeliveryLine("CEM-SALES-50",BigDecimal.valueOf(100),"BAG",null,null)),null,Map.of())));
+        // Wait for credit control and for the wallet, which pays a prepaid invoice the moment it is issued: checking before the
+        // wallet had run let this pass by luck while the wallet still spent the order's money.
         long until=System.currentTimeMillis()+15_000;
         while(jdbc.sql("SELECT count(*) FROM event_publication WHERE listener_id LIKE '%onDeliveries%' AND serialized_event LIKE :r AND completion_date IS NOT NULL")
-                .param("r","%"+ref+"%").query(Long.class).single()==0){
-            assertThat(System.currentTimeMillis()).as("the delivery reached credit control").isLessThan(until);
+                .param("r","%"+ref+"%").query(Long.class).single()==0
+                || jdbc.sql("SELECT count(*) FROM event_publication WHERE listener_id LIKE '%WalletService.onInvoiceIssued%' AND serialized_event LIKE :c AND completion_date IS NOT NULL")
+                .param("c","%"+c.id()+"%").query(Long.class).single()==0
+                || jdbc.sql("SELECT count(*) FROM event_publication WHERE serialized_event LIKE :c AND completion_date IS NULL")
+                .param("c","%"+c.id()+"%").query(Long.class).single()>0){
+            assertThat(System.currentTimeMillis()).as("the delivery reached credit control and the wallet").isLessThan(until);
             Thread.sleep(100);
         }
         assertThat(credit.reserved(c.id())).isEqualByComparingTo("54000");
+        assertThat(receivables.depositBalance(c.id())).as("the order's money is still in the wallet").isEqualByComparingTo("54000");
         assertThat(loading.gate(loading.forOrder(o.id()).getFirst().slipNo()).payment().cleared()).isTrue();
     }
 

@@ -1,7 +1,7 @@
 spring:
   datasource:
     hikari:
-      maximum-pool-size: 8
+      maximum-pool-size: 16
       minimum-idle: 1
     url: ${FINANCE_TEST_DB_URL:jdbc:postgresql://127.0.0.1:55432/finance_test}
     username: ${FINANCE_DB_USER:finance}

@@ -22,6 +22,12 @@ public interface CreditControlApi {
      */
     BigDecimal reservedDeposits(UUID customerId);
 
+    /**
+     * Wallet money held for orders other than the named ones (order numbers). Money held for a paid order stays with that
+     * order: an invoice for anything else may take only what no other order holds. Holds that name no order are not counted.
+     */
+    BigDecimal reservedDepositsForOtherOrders(UUID customerId, java.util.Collection<String> orderRefs);
+
     /** Where an account stands now, without recording a check: for dashboards and order screens. */
     Position position(UUID customerId);
 

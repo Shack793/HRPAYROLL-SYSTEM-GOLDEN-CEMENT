@@ -42,6 +42,7 @@ class SalesJobs {
     private final OrderService orders;
     private final BillingApi billing;
     private final com.pms.finance.receivables.ReceivablesApi receipts;
+    private final com.pms.finance.creditcontrol.CreditControlApi credit;
     private final SettingsService settings;
     private final NotificationsApi notifications;
     private final SalesNotices notices;
@@ -49,11 +50,13 @@ class SalesJobs {
     private final TransactionTemplate tx;
 
     SalesJobs(JdbcClient jdbc, OrderService orders, BillingApi billing, SettingsService settings, NotificationsApi notifications,
-              SalesNotices notices, FinanceProperties properties, PlatformTransactionManager txManager, com.pms.finance.receivables.ReceivablesApi receipts) {
+              SalesNotices notices, FinanceProperties properties, PlatformTransactionManager txManager, com.pms.finance.receivables.ReceivablesApi receipts,
+              com.pms.finance.creditcontrol.CreditControlApi credit) {
         this.jdbc = jdbc;
         this.orders = orders;
         this.billing = billing;
         this.receipts=receipts;
+        this.credit=credit;
         this.settings = settings;
         this.notifications = notifications;
         this.notices = notices;
@@ -75,7 +78,11 @@ class SalesJobs {
             if(line.sourceRef()!=null&&jdbc.sql("SELECT count(*) FROM sales.loading_slips s JOIN sales.orders o ON o.id=s.order_id WHERE s.slip_no=:ref AND o.customer_id=:c AND o.payment_method<>'CREDIT'").param("ref",line.sourceRef()).param("c",e.customerId()).query(Long.class).single()>0)
                 eligible=eligible.add(line.net()).add(line.tax());
         }
-        BigDecimal take=eligible.subtract(invoice.header().paidTotal()).max(BigDecimal.ZERO).min(invoice.header().balance()).min(receipts.depositBalance(e.customerId()));
+        // Money held for another paid order stays with it: only what no other order holds pays this invoice.
+        List<String> own=jdbc.sql("SELECT order_ref FROM billing.invoice_lines WHERE invoice_id=:i AND order_ref IS NOT NULL UNION SELECT order_ref FROM billing.invoices WHERE id=:i AND order_ref IS NOT NULL")
+                .param("i",e.invoiceId()).query(String.class).list();
+        BigDecimal free=receipts.depositBalance(e.customerId()).subtract(credit.reservedDepositsForOtherOrders(e.customerId(),own));
+        BigDecimal take=eligible.subtract(invoice.header().paidTotal()).max(BigDecimal.ZERO).min(invoice.header().balance()).min(free);
         if(take.signum()>0){
             BigDecimal amount=take;
             CurrentUserProvider.runAs(ACTOR,()->receipts.applyDeposits(e.customerId(),List.of(new com.pms.finance.receivables.ReceivablesApi.Allocation(e.invoiceId(),amount))));

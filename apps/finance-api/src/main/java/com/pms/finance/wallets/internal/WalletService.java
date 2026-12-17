@@ -78,7 +78,9 @@ public class WalletService {
 
     @Transactional
     public BigDecimal settle(UUID customerId, UUID invoiceId) {
-        BigDecimal credit = receivables.depositBalance(customerId);
+        // Money held for another paid order stays with it, or that order's trucks would be turned away at the gate.
+        BigDecimal credit = receivables.depositBalance(customerId)
+                .subtract(this.credit.reservedDepositsForOtherOrders(customerId, ordersOn(invoiceId)));
         if (credit.signum() <= 0) {
             return Amounts.ZERO;
         }
@@ -88,6 +90,14 @@ public class WalletService {
             return Amounts.ZERO;
         }
         return receivables.applyDeposits(customerId, List.of(new ReceivablesApi.Allocation(invoiceId, take)));
+    }
+
+    /** The orders an invoice bills (order numbers): their own holds may pay it. */
+    private List<String> ordersOn(UUID invoiceId) {
+        return jdbc.sql("""
+                SELECT order_ref FROM billing.invoice_lines WHERE invoice_id = :i AND order_ref IS NOT NULL
+                UNION SELECT order_ref FROM billing.invoices WHERE id = :i AND order_ref IS NOT NULL
+                """).param("i", invoiceId).query(String.class).list();
     }
 
     /** Keep calls through the service proxy rather than reading its target's fields. */

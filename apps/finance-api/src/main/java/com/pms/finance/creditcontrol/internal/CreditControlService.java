@@ -187,6 +187,17 @@ public class CreditControlService implements CreditControlApi, ApprovalHandler {
         return reserved(customerId, DEPOSIT);
     }
 
+    @Override
+    public BigDecimal reservedDepositsForOtherOrders(UUID customerId, java.util.Collection<String> orderRefs) {
+        // An empty list would make "NOT IN ()" invalid SQL; no order number matches the blank.
+        List<String> own = orderRefs == null || orderRefs.isEmpty() ? List.of("") : List.copyOf(orderRefs);
+        return Amounts.money(jdbc.sql("""
+                SELECT coalesce(sum(remaining), 0) FROM creditcontrol.reservations
+                WHERE customer_id = :c AND status = 'ACTIVE' AND expires_at > now() AND funding = :f
+                  AND order_ref IS NOT NULL AND order_ref NOT IN (:own)
+                """).param("c", customerId).param("f", DEPOSIT).param("own", own).query(BigDecimal.class).single());
+    }
+
     /** Active reservations of one kind (CREDIT or DEPOSIT), or of both when {@code funding} is null. */
     private BigDecimal reserved(UUID customerId, String funding) {
         return Amounts.money(jdbc.sql("""
