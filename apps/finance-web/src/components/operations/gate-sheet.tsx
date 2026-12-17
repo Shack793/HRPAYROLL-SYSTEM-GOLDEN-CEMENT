@@ -9,7 +9,8 @@ import * as React from "react";
 import { HistoryFold } from "@/components/history-fold";
 import { OpsBadge } from "@/components/operations/bits";
 import { copy, Gauge, Kbd, TicketSheet, useArrived, useCountUp } from "@/components/operations/ticket-sheet";
-import { TruckArt } from "@/components/portal/widgets";
+import { JourneyRoad, RecordIssues } from "./journey-road";
+import { durationText, gateJourney, gateRecordIssues, type JourneyStop } from "@/lib/vehicle-progress";
 import { canAccessPage } from "@/lib/access";
 import { url, useApi } from "@/lib/api";
 import { useCan, useMe } from "@/lib/me";
@@ -22,10 +23,7 @@ export const LONG_STAY = 180;
 
 /** "1 h 05 min" on site. */
 export function onSiteFor(minutes: number): string {
-  if (minutes < 1) return "Just in";
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  return h ? `${h} h ${String(m).padStart(2, "0")} min` : `${m} min`;
+  return minutes < 1 ? "Just in" : durationText(minutes);
 }
 
 /** Whether the vehicle may leave now, and if not, why not. */
@@ -47,13 +45,14 @@ const STOPPED: Record<string, string> = {
  * One vehicle at the gate: where it is on its visit and what comes next, its time on site, its weights against the slip,
  * its papers, and what happened so far. Refreshes with the board; ← → step through the list it was opened from.
  */
-export function GateSheet({ pass: p, siblings, record, onClose, onNavigate, onExit }: {
+export function GateSheet({ pass: board, siblings, record, onClose, onNavigate, onExit }: {
   pass: GatePass | null; siblings: GatePass[]; record: boolean; onClose: () => void; onNavigate: (p: GatePass) => void; onExit: (p: GatePass) => void;
 }) {
   const can = useCan();
   const me = useMe();
   const [ticketOpen, setTicketOpen] = React.useState(false);
-  const lookup = useApi<GateSlipCheck>(p?.slipNo ? `${OPS}/gate/check` : null, { ref: p?.slipNo ?? "" }, { refetchInterval: p?.status === "ON_SITE" ? 10_000 : undefined });
+  const lookup = useApi<GateSlipCheck>(board?.slipNo ? `${OPS}/gate/check` : null, { ref: board?.slipNo ?? "" }, { refetchInterval: board?.status === "ON_SITE" ? 10_000 : undefined });
+  const p = board && lookup.data?.pass?.id === board.id ? lookup.data.pass : board;
   const slip = p && lookup.data?.slip.id === p.slipId ? lookup.data.slip : undefined;
   const minutes = useMinutesOnSite(p);
 
@@ -85,7 +84,7 @@ export function GateSheet({ pass: p, siblings, record, onClose, onNavigate, onEx
   const live = p?.status === "ON_SITE";
 
   return (
-    <Sheet open={!!p} onOpenChange={(o) => !o && onClose()} width="max-w-2xl"
+    <Sheet open={!!p} onOpenChange={(o) => !o && onClose()} width="max-w-2xl" className="op-detail-sheet"
       title={p ? <Plate reg={p.vehicleReg} /> : "Gate pass"}
       subtitle={p ? <span className="flex flex-wrap items-center gap-x-1.5"><span className="font-mono">{p.passNo}</span><span aria-hidden className="text-faint">·</span>{GATE_PURPOSE[p.purpose]}</span> : undefined}
       actions={p ? (
@@ -106,6 +105,7 @@ export function GateSheet({ pass: p, siblings, record, onClose, onNavigate, onEx
       {p && step && exit ? (
         <div key={p.id} className="grid grid-cols-1 gap-4">
           <Hero p={p} slip={slip} minutes={minutes} />
+          <RecordIssues issues={gateRecordIssues(p, slip)} />
           <NextStep step={step} flash={flash} action={mayLetOut ? <Button variant="primary" className="max-sm:hidden" onClick={() => onExit(p)}><LogOut />Let out<Kbd>L</Kbd></Button> : null} />
 
           <div style={{ "--i": 2 } as React.CSSProperties} className="tk-rise flex flex-wrap gap-2">
@@ -137,7 +137,6 @@ export function GateSheet({ pass: p, siblings, record, onClose, onNavigate, onEx
 export function Plate({ reg }: { reg: string }) {
   return (
     <span className="gt-plate">
-      <span className="gt-plate-flag" aria-hidden><i />GH</span>
       <span className="gt-plate-reg font-mono">{reg}</span>
     </span>
   );
@@ -180,33 +179,8 @@ function useMovedOn(p: GatePass | null, step: Step | null) {
 
 /* ------------------------------------------------------------------ where it is */
 
-type Stop = { label: string; at: string | null; done: boolean; sub?: string | null };
-
-/** The visit's stops in order. A stop is done once a later one is. */
-function stopsFor(p: GatePass, s?: LoadingSlip): Stop[] {
-  const left = p.status === "LEFT";
-  const list: Stop[] = p.purpose === "CEMENT_DISPATCH" ? (() => {
-    const st = p.slipStatus ?? s?.status ?? "";
-    const loaded = !!s?.loadedAt || ["LOADED", "DISPATCHED"].includes(st) || !!p.grossKg;
-    return [
-      { label: "Admitted", at: p.enteredAt, done: true },
-      { label: "Weighed in", at: p.tareAt ?? s?.weighedInAt ?? null, done: !!p.tareKg || st === "WEIGHED_IN", sub: p.tareKg ? kg(p.tareKg) : null },
-      { label: "Loaded", at: s?.loadedAt ?? null, done: loaded, sub: p.loadingPoint ? `Point ${p.loadingPoint}` : null },
-      { label: "Weighed out", at: p.grossAt ?? null, done: st === "DISPATCHED", sub: p.grossKg ? kg(p.grossKg) : null },
-      { label: "Left", at: p.exitedAt, done: left },
-    ];
-  })() : p.purpose === "SUPPLIER_DELIVERY" ? [
-    { label: "Admitted", at: p.enteredAt, done: true },
-    { label: "Weighed loaded", at: p.grossAt ?? null, done: !!p.grossKg, sub: p.grossKg ? kg(p.grossKg) : null },
-    { label: "Weighed empty", at: p.tareAt ?? null, done: !!p.tareKg, sub: p.tareKg ? kg(p.tareKg) : null },
-    { label: "Left", at: p.exitedAt, done: left },
-  ] : [
-    { label: "Admitted", at: p.enteredAt, done: true },
-    { label: "Left", at: p.exitedAt, done: left },
-  ];
-  for (let i = list.length - 2; i >= 0; i--) if (list[i + 1].done) list[i] = { ...list[i], done: true };
-  return list;
-}
+type Stop = JourneyStop;
+const stopsFor = gateJourney;
 
 function Hero({ p, slip, minutes }: { p: GatePass; slip?: LoadingSlip; minutes: number }) {
   const driver = slip?.driverName ?? p.driverName;
@@ -216,14 +190,15 @@ function Hero({ p, slip, minutes }: { p: GatePass; slip?: LoadingSlip; minutes: 
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <p className="text-[10.5px] font-semibold uppercase tracking-[.14em] text-faint">{GATE_PURPOSE[p.purpose]}</p>
-          <h2 className="mt-1.5 truncate text-[21px] font-semibold tracking-tight text-ink">{p.party ?? p.vehicleReg}</h2>
+          <h2 className="mt-1.5 break-words text-[21px] font-semibold tracking-tight text-ink">{p.party ?? p.vehicleReg}</h2>
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-muted">
             <span className="inline-flex items-center gap-1.5"><UserRound className="size-3.5 text-faint" />{driver ?? "Driver not recorded"}</span>
             {slip?.driverPhone ? <a href={`tel:${slip.driverPhone.replace(/\s/g, "")}`} className="inline-flex items-center gap-1 text-accent-ink hover:underline"><Phone className="size-3" />{slip.driverPhone}</a> : null}
           </div>
+          <p className="mt-2 text-[12px] text-muted">{p.status === "LEFT" ? "Time on site" : "On site"}: {durationText(minutes)}</p>
           {load || p.loadingPoint ? (
             <div className="mt-3 flex flex-wrap gap-1.5">
-              {load ? <span className="gt-chip"><Package className="size-3 shrink-0" /><span className="truncate">{load}</span></span> : null}
+              {load ? <span className="gt-chip"><Package className="size-3 shrink-0" /><span className="whitespace-normal break-words">{load}</span></span> : null}
               {p.loadingPoint ? <span className="gt-chip"><Factory className="size-3 shrink-0" />Point {p.loadingPoint}</span> : null}
             </div>
           ) : null}
@@ -251,50 +226,16 @@ function StayRing({ minutes, left }: { minutes: number; left: boolean }) {
           stroke={stroke} strokeDasharray={c} strokeDashoffset={arrived ? c * (1 - Math.max(pct, 0.02)) : c} opacity={left ? 0.55 : 1} />
       </svg>
       <span className="gt-ring-text">
-        <strong>{minutes < 1 ? "0" : h ? `${h}:${String(minutes % 60).padStart(2, "0")}` : minutes}</strong>
+        <strong>{minutes < 1 ? "0" : minutes >= 1440 ? `${Math.floor(minutes / 1440)}d ${Math.floor(minutes % 1440 / 60)}h` : h ? `${h}h ${minutes % 60}m` : `${minutes}m`}</strong>
         <small className={cn(long && !left && "font-semibold text-warn")}>{long && !left ? "long stay" : h ? "h on site" : "min on site"}</small>
       </span>
     </div>
   );
 }
 
-/** "12m", "1h 05m": the time between two stops, short enough to sit under a stop. */
-function gap(minutes: number): string {
-  const h = Math.floor(minutes / 60);
-  return h ? `${h}h ${String(minutes % 60).padStart(2, "0")}m` : `${minutes}m`;
-}
-
 /** The visit as a road: the truck drives towards its next stop; each stop reached shows when, and how long since the last. */
 function Road({ p, stops, bulk }: { p: GatePass; stops: Stop[]; bulk: boolean }) {
-  const arrived = useArrived(p.id);
-  const now = stops.findIndex((s) => !s.done);
-  const held = heldAt(p) && p.status === "ON_SITE";
-  const last = stops.length - 1;
-  const pos = now < 0 ? 1 : Math.max(0, (now - 0.5) / last);
-  return (
-    <div className="gt-road" aria-label="Where the vehicle is">
-      <div className="gt-road-track" aria-hidden />
-      <div className="gt-road-fill" aria-hidden style={{ width: arrived ? `${pos * 100}%` : 0 }} />
-      <div className={cn("gt-road-truck", p.status === "ON_SITE" && !held && "is-live", held && "is-held")} aria-hidden style={{ left: arrived ? `${pos * 100}%` : 0 }}>
-        <TruckArt bulk={bulk} />
-      </div>
-      <ol>
-        {stops.map((s, i) => {
-          const state = s.done ? "done" : i === now ? (held ? "held" : "now") : "next";
-          const before = i > 0 ? stops[i - 1].at : null;
-          const took = s.done && s.at && before ? Math.round((Date.parse(s.at) - Date.parse(before)) / 60_000) : null;
-          return (
-            <li key={s.label} aria-current={state === "now" || state === "held" ? "step" : undefined}>
-              <span className="gt-stop" data-state={state}>{s.done ? <Check /> : i + 1}</span>
-              <span className={cn("gt-stop-label", state === "held" ? "text-bad" : state === "next" ? "text-faint" : "text-ink")}>{state === "held" ? "Held" : s.label}</span>
-              {s.done && s.at ? <span className="gt-stop-time">{time(s.at)}{took !== null && took >= 1 ? <em> +{gap(took)}</em> : null}</span> : null}
-              {s.sub ? <span className="gt-stop-time">{s.sub}</span> : null}
-            </li>
-          );
-        })}
-      </ol>
-    </div>
-  );
+  return <JourneyRoad id={p.id} stops={stops} moving={p.status === "ON_SITE"} held={heldAt(p) && p.status === "ON_SITE"} bulk={bulk} title="This plant visit" />;
 }
 
 /* ------------------------------------------------------------------ what comes next */
@@ -315,10 +256,12 @@ function nextFor(p: GatePass, s?: LoadingSlip): Step {
   if (p.exitCode && STOPPED[p.exitCode]) return { tone: "bad", icon: ShieldAlert, eyebrow: "Stopped", title: STOPPED[p.exitCode], sub: ex.why };
   if (p.exitCode === "DOCUMENT_NOT_READY") return { tone: "info", icon: FileText, eyebrow: "Next", title: "Waybill to print", sub: ex.why };
   if (p.purpose === "CEMENT_DISPATCH") {
-    const st = p.slipStatus ?? s?.status;
+    const st = s?.status ?? p.slipStatus;
     if (!p.tareKg && (!st || st === "ISSUED")) return { tone: "info", icon: Scale, eyebrow: "Next stop", title: BRIDGE[bridgeFor("DISPATCH", "tare")], sub: "Weigh empty" };
-    if (st === "WEIGHED_IN") return { tone: "info", icon: Factory, eyebrow: "Next stop", title: p.loadingPoint ? `Loading point ${p.loadingPoint}` : "Loading bay", sub: "Loading" };
-    if (st === "LOADED") return { tone: "info", icon: Scale, eyebrow: "Next stop", title: BRIDGE[bridgeFor("DISPATCH", "gross")], sub: "Weigh loaded" };
+    // The same stages the road draws, so the card never names a stop the road shows as passed.
+    const [, weighedIn, loaded, weighedOut] = gateJourney(p, s);
+    if (weighedIn.done && !loaded.done) return { tone: "info", icon: Factory, eyebrow: "Next stop", title: p.loadingPoint ? `Loading point ${p.loadingPoint}` : "Loading bay", sub: "Loading" };
+    if (loaded.done && !weighedOut.done) return { tone: "info", icon: Scale, eyebrow: "Next stop", title: BRIDGE[bridgeFor("DISPATCH", "gross")], sub: "Weigh loaded" };
     return { tone: "info", icon: DoorOpen, eyebrow: "Next stop", title: "Exit gate", sub: ex.why };
   }
   if (p.purpose === "SUPPLIER_DELIVERY") {
@@ -372,7 +315,7 @@ function Weights({ p, onTicket }: { p: GatePass; onTicket?: () => void }) {
         <div>
           <p className="text-[12px] font-medium text-muted">Net, {op === "DISPATCH" ? "cement" : "material"}</p>
           <p className="text-[32px] font-semibold leading-none tracking-tight tabular text-ink">
-            {shownNet !== null ? <>{Math.round(shownNet).toLocaleString("en-GH")}<span className="ml-1.5 text-[14px] font-medium text-muted">kg</span></> : <span className="text-faint">—</span>}
+            {shownNet !== null ? <>{Math.round(shownNet).toLocaleString("en-GH")}<span className="ml-1.5 text-[14px] font-medium text-muted">kg</span></> : <span className="text-[17px] font-medium text-muted">Awaiting weigh-in</span>}
           </p>
           <p className="mt-1.5 text-[12px] text-faint">
             {net !== null ? tonnesOf(net / 1000) : gross || tare ? "Waiting for the second weight" : "Not weighed yet"}
@@ -400,7 +343,7 @@ function Weights({ p, onTicket }: { p: GatePass; onTicket?: () => void }) {
                 <span className="block text-[11.5px] text-muted">{bridge} · {w === "gross" ? "loaded" : "empty"}</span>
                 <span className="block text-[14px] font-semibold tabular text-ink">{value ? kg(value) : <span className="text-[12.5px] font-normal text-faint">Waiting</span>}</span>
               </span>
-              {when ? <span className="font-mono text-[11px] text-faint">{time(when)}</span> : null}
+              {when ? <span className="font-mono text-[11px] text-faint">{dateTime(when)}</span> : null}
             </li>
           );
         })}
@@ -429,8 +372,8 @@ function Details({ p, slip, orderHref }: { p: GatePass; slip?: LoadingSlip; orde
       ["Invoice", slip?.invoiceNo ? <Ref key="i" value={slip.invoiceNo} what="Invoice number" /> : null],
     ] as [string, React.ReactNode][] : [["Here for", p.party ?? GATE_PURPOSE[p.purpose]]] as [string, React.ReactNode][]),
     ["Weighing", p.ticketNo ? <Ref key="t" value={p.ticketNo} what="Weighing number" /> : null],
-    ["Admitted", <span key="a">{time(p.enteredAt)}<span className="font-normal text-muted"> · {p.enteredName}</span></span>],
-    ["Left", p.exitedAt ? <span key="l">{time(p.exitedAt)}{p.exitedName ? <span className="font-normal text-muted"> · {p.exitedName}</span> : null}</span> : null],
+    ["Admitted", <span key="a">{dateTime(p.enteredAt)}<span className="font-normal text-muted"> · {p.enteredName}</span></span>],
+    ["Left", p.exitedAt ? <span key="l">{dateTime(p.exitedAt)}{p.exitedName ? <span className="font-normal text-muted"> · {p.exitedName}</span> : null}</span> : null],
     ["Exit document", p.exitRef && p.exitRef !== slip?.invoiceNo ? <Ref key="x" value={p.exitRef} what="Document number" /> : null],
   ];
   const shown = rows.filter(([, v]) => v !== null && v !== undefined && v !== "");

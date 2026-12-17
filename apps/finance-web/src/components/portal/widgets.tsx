@@ -15,11 +15,13 @@ import { changeNote, collectionExpired, eventNote, eventTitle, type EventView, t
 import { ChangeRows, OrderBadge, SlipBadge } from "@/components/sales/bits";
 import { kg, tonnesOfKg, weighedFull } from "@/components/sales/weights";
 
-export function TruckArt({ bulk = false }: { bulk?: boolean }) {
-  return <svg viewBox="0 0 240 100" aria-hidden="true"><ellipse cx="124" cy="84" rx="100" ry="5" fill="currentColor" opacity=".09" />
-    <path d="M19 62h168v13H19z" fill="#6c7971" /><path d="M187 38h22l15 21v17h-39V42z" fill={bulk ? '#4d6b87' : '#28543e'} /><path d="M195 43h12l11 16h-23z" fill="#b5d2d5" /><path d="M217 67h7v5h-7z" fill="#e6ce80" />
-    {bulk ? <><rect x="26" y="31" width="150" height="33" rx="16" fill="#b6bfc0" /><path d="M40 35h121" stroke="#e1e6df" strokeWidth="3" /><path d="M54 64l9 10 10-10m60 0 9 10 10-10" fill="#879390" /></> : <><path d="M23 44h156v20H23z" fill="#45664a" />{[0,1,2,3,4,5].map(i => <g key={i}><rect x={27+i*24} y="32" width="22" height="13" rx="2" fill="#d7c99e" stroke="#a79d7e" /><rect x={27+i*24} y="19" width="22" height="12" rx="2" fill="#e4d8b7" stroke="#b3a686" /></g>)}<path d="M35 18v45m65-45v45m65-45v45" stroke="#7d765e" strokeWidth="2" /></>}
-    <text x="78" y={bulk ? 52 : 59} fill={bulk ? '#31483e' : '#e5d59e'} fontSize="8" fontWeight="700" letterSpacing="1">GOLDEN CEMENT</text>
+export function TruckArt({ bulk = false, kind }: { bulk?: boolean; kind?: string }) {
+  const tanker = kind ? kind === "TANKER" : bulk;
+  const neutral = kind === "UNKNOWN" || (kind !== undefined && !["TIPPER", "FLATBED", "TANKER"].includes(kind));
+  return <svg viewBox="0 0 240 100" aria-hidden="true" data-vehicle-kind={kind ?? (bulk ? "TANKER" : "CEMENT_TRUCK")}><ellipse cx="124" cy="84" rx="100" ry="5" fill="currentColor" opacity=".09" />
+    <path d="M19 62h168v13H19z" fill="#6c7971" /><path d="M187 38h22l15 21v17h-39V42z" fill={tanker ? '#4d6b87' : '#28543e'} /><path d="M195 43h12l11 16h-23z" fill="#b5d2d5" /><path d="M217 67h7v5h-7z" fill="#e6ce80" />
+    {neutral ? <path d="M24 55h152v9H24z" fill="#879390" /> : kind === "TIPPER" ? <><path d="M25 32h150l-13 31H38z" fill="#71816e" /><path d="M40 38h117M53 38v23m27-23v23m27-23v23m27-23v23" stroke="#a8b59d" strokeWidth="3" /></> : tanker ? <><rect x="26" y="31" width="150" height="33" rx="16" fill="#b6bfc0" /><path d="M40 35h121" stroke="#e1e6df" strokeWidth="3" /><path d="M54 64l9 10 10-10m60 0 9 10 10-10" fill="#879390" /></> : kind === "FLATBED" ? <path d="M23 54h156v10H23z" fill="#45664a" /> : <><path d="M23 44h156v20H23z" fill="#45664a" />{[0,1,2,3,4,5].map(i => <g key={i}><rect x={27+i*24} y="32" width="22" height="13" rx="2" fill="#d7c99e" stroke="#a79d7e" /><rect x={27+i*24} y="19" width="22" height="12" rx="2" fill="#e4d8b7" stroke="#b3a686" /></g>)}<path d="M35 18v45m65-45v45m65-45v45" stroke="#7d765e" strokeWidth="2" /></>}
+    <text x="78" y={tanker ? 52 : 59} fill={tanker ? '#31483e' : '#e5d59e'} fontSize="8" fontWeight="700" letterSpacing="1">GOLDEN CEMENT</text>
     {[40,66,155,205].map(x => <g key={x}><circle cx={x} cy="76" r="10" fill="#242b2a" /><circle cx={x} cy="76" r="5" fill="#a7aeaa" /><circle cx={x} cy="76" r="2" fill="#66716b" /></g>)}</svg>;
 }
 

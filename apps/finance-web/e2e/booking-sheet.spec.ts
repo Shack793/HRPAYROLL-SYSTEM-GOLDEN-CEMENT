@@ -53,8 +53,8 @@ test("the weighbridge opens a booking laid out like the gate, and steps through 
   const sheet = page.getByRole("dialog");
   await expect(sheet.getByRole("heading", { name: "Clinker Imports FZE" })).toBeVisible();
   await expect(sheet.getByRole("heading", { name: "Clinker Imports FZE" })).toBeVisible();
-  await expect(sheet.getByRole("img", { name: /^1\/3 loads in/ })).toBeVisible();
-  await expect(sheet.getByLabel("What comes next", { exact: true })).toContainText("Load 2 of 3");
+  await expect(sheet.getByRole("img", { name: /^1\/3 loads received/ })).toBeVisible();
+  await expect(sheet.getByLabel("What comes next", { exact: true })).toContainText("Next: load 2 of 3");
   await expect(sheet.getByLabel("Loads", { exact: true })).toContainText("27.85");
   await expect(sheet.getByLabel("Loads", { exact: true })).toContainText("ENTRY-1001");
   // The weighbridge sees the booking but doesn't run it: no desk actions, no menu.
@@ -62,7 +62,7 @@ test("the weighbridge opens a booking laid out like the gate, and steps through 
   await expect(sheet.getByRole("button", { name: /Out for load/ })).toHaveCount(0);
   await page.keyboard.press("ArrowRight");
   await expect(sheet.getByRole("heading", { name: "Accra head office" })).toBeVisible();
-  await expect(sheet.getByLabel("What comes next", { exact: true })).toContainText("Leaves");
+  await expect(sheet.getByLabel("What comes next", { exact: true })).toContainText("Scheduled departure");
   await page.keyboard.press("ArrowLeft");
   await expect(sheet.getByRole("heading", { name: "Clinker Imports FZE" })).toBeVisible();
 });

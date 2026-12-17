@@ -1461,3 +1461,21 @@ a.shop-chip:hover { border-color:var(--accent); color:var(--accent-ink); }
 @media (prefers-reduced-motion:reduce) { .chat-typing i { animation:none; opacity:.6; } }
 /* On a phone the portal's quick navigation sits along the bottom: Messages stops above it. */
 @media (max-width:767px) { .portal-shell .chat-messenger { height:calc(100dvh - 76px - 4rem - 64px); } }
+
+/* Narrow panels use a vertical journey so stage names and full timestamps stay readable. */
+@media (max-width: 639px) {
+  .op-journey { margin: 14px 0 0; padding-top: 0; }
+  .op-journey > .gt-road-track, .op-journey > .gt-road-fill, .op-journey > .gt-road-truck { display: none; }
+  .op-journey ol { display: grid; gap: 14px; }
+  .op-journey li { display: grid; width: auto; grid-template-columns: 26px minmax(0,1fr); column-gap: 10px; align-items: start; }
+  .op-journey .gt-stop { grid-column: 1; grid-row: 1 / span 3; }
+  .op-journey .gt-stop-label, .op-journey .gt-stop-time { grid-column: 2; width: auto; text-align: left; margin-top: 2px; }
+}
+
+@media (max-width: 639px) {
+  .op-detail-sheet > div:first-child { position: relative; flex-wrap: wrap; gap: 10px; }
+  .op-detail-sheet > div:first-child > div:first-child { width: 100%; flex: none; padding-right: 32px; }
+  .op-detail-sheet > div:first-child > div:last-child { width: 100%; }
+  .op-detail-sheet > div:first-child > div:last-child > div { width: 100%; min-width: 0; flex-wrap: wrap; gap: 6px; }
+  .op-detail-sheet > div:first-child > div:last-child > button { position: absolute; top: 14px; right: 16px; }
+}
