@@ -13,6 +13,7 @@ map $uri $gc_unknown_key {
 map $uri $gc_scanner {
     default 0;
     ~^/\.well-known/ 0;
+    ~^/realms/pms/\.well-known/ 0;
     ~^/(?:storage|hr|api|_next)/ 0;
     ~/\. 1;
     ~*(?:^|/)wp-(?:admin|content|includes|login|json|config|cron|signup|trackback|comments-post)(?:[./]|$) 1;
