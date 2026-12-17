@@ -146,6 +146,7 @@ class DatabaseSeeder extends Seeder
                 NewsletterSeeder::class,
                 NocTemplateSeeder::class,
                 JoiningLetterTemplateSeeder::class,
+                PlatformAdminSeeder::class,
 
 
 

@@ -718,7 +718,20 @@ class DashboardController extends Controller
         ]);
     }
 
-    private function renderEmployeeDashboard()
+    public function myAttendance()
+    {
+        $user = auth()->user();
+
+        abort_unless($user->can('clock-in-out'), 403);
+
+        if (! Employee::where('user_id', $user->id)->exists()) {
+            return redirect()->route('dashboard')->with('error', __('Your employee profile is not configured. Please contact HR.'));
+        }
+
+        return $this->renderEmployeeDashboard(false);
+    }
+
+    private function renderEmployeeDashboard(bool $closePreviousAttendance = true)
     {
         $user = auth()->user();
         $companyUserIds = $this->getCompanyUserIds();
@@ -781,23 +794,24 @@ class DashboardController extends Controller
         }
 
         // Auto clock out previous days like yesterday and alll thing if not clocked out
-        $previousAttendance = AttendanceRecord::where('employee_id', $user->id)
-            ->where('date', '<', \Carbon\Carbon::today())
-            ->whereNotNull('clock_in')
-            ->whereNull('clock_out')
-            ->get();
+        if ($closePreviousAttendance) {
+            $previousAttendance = AttendanceRecord::where('employee_id', $user->id)
+                ->where('date', '<', \Carbon\Carbon::today())
+                ->whereNotNull('clock_in')
+                ->whereNull('clock_out')
+                ->get();
 
-        foreach ($previousAttendance as $record) {
-            $recordDate = \Carbon\Carbon::parse($record->date);
-            $shift = Shift::find($record->shift_id) ?? $employeeShift;
+            foreach ($previousAttendance as $record) {
+                $shift = Shift::find($record->shift_id) ?? $employeeShift;
 
-            if ($shift) {
-                $record->update([
-                    'clock_out' => $shift->end_time,
-                ]);
+                if ($shift) {
+                    $record->update([
+                        'clock_out' => $shift->end_time,
+                    ]);
 
-                if (method_exists($record, 'processAttendance')) {
-                    $record->processAttendance();
+                    if (method_exists($record, 'processAttendance')) {
+                        $record->processAttendance();
+                    }
                 }
             }
         }

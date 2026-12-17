@@ -16,6 +16,7 @@ scripts/gc3.sh status                                   # live release, containe
 scripts/gc3.sh release HEAD <label> finance-web hr      # build beside the live release, then switch
 scripts/gc3.sh rollback <release-id>                    # back to the release it replaced
 scripts/gc3.sh reset-finance --yes                      # fresh Finance & Plant demo data; HR is kept
+scripts/gc3.sh seed-admin                               # idempotently seed platformadmin in live Keycloak and HR
 ```
 
 HR & Payroll runs from `apps/hr` on the shared PostgreSQL database (login and schema `hr` in database `finance`)
@@ -32,9 +33,9 @@ realm under the ignored `.local/3in1/` directory, then creates
 or realm file.
 
 HR builds from `apps/hr`. On first start, the HR container runs migrations and demo seeders, then links the seeded
-manager and employee to their Keycloak subjects. Seeders run only when the HR users
-table is empty. Startup fails visibly if migrations, seeding, or identity linking
-fail.
+manager and employee to their Keycloak subjects. Database seeders run only when the HR users table is empty;
+`PlatformAdminSeeder` also runs idempotently on every `IS_DEMO=true` start to keep the seeded administrator and
+its HR Employee profile ready. Startup fails visibly if migrations, seeding, or identity linking fail.
 
 ## Install on the test host
 
@@ -71,5 +72,13 @@ All non-service-account Keycloak demo identities share the generated
 `TEST_USER_PASSWORD` in the private `.env`. HR specifically provisions
 `manager@example.com` and `employee@example.com`; these are linked to the matching
 Keycloak `manager` and `employee` identities. The remaining Finance/Plant demo
-identities are in the generated realm. Retrieve credentials locally from the
-private state directory after deployment; do not put them in Git or public logs.
+identities are in the generated realm. The generated realm also includes
+`platformadmin` (`platformadmin@pms.local`) with `hr_admin`, `system_admin`,
+`operations_supervisor`, and `employee`; HR's idempotent `PlatformAdminSeeder`
+creates its local HR account and Employee attendance setup. Normal
+`scripts/gc3.sh release` runs the Keycloak seeder idempotently after switching;
+`scripts/gc3.sh seed-admin` runs both the Keycloak and HR seeders. Existing
+shared Keycloak realms can also be brought in line directly with
+`scripts/seed-platform-admin.mjs`.
+Retrieve credentials locally from the private state directory after deployment;
+do not put them in Git or public logs.

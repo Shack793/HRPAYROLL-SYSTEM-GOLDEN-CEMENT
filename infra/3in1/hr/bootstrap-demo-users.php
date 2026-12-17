@@ -199,3 +199,5 @@ foreach ($identities as $email => $subject) {
         }
     }
 }
+
+(new \Database\Seeders\PlatformAdminSeeder)->run();

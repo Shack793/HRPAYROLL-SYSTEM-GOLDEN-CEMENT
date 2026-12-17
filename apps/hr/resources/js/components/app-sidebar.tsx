@@ -107,6 +107,9 @@ export function AppSidebar() {
         if (hasPermission(permissions, 'manage-dashboard')) {
             items.push({ title: t('Dashboard'), href: route('dashboard'), icon: LayoutGrid, group: t('Overview') });
         }
+        if (hasPermission(permissions, 'manage-dashboard') && hasPermission(permissions, 'clock-in-out')) {
+            items.push({ title: t('My Attendance'), href: route('hr.my-attendance'), icon: Clock, group: t('Overview') });
+        }
         if (hasPermission(permissions, 'view-calendar') || hasPermission(permissions, 'manage-calendar')) {
             items.push({ title: t('Calendar'), href: route('calendar.index'), icon: CalendarDays, group: t('Overview') });
         }
