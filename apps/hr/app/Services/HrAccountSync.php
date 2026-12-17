@@ -2,6 +2,9 @@
 
 namespace App\Services;
 
+use App\Models\AttendancePolicy;
+use App\Models\Employee;
+use App\Models\Shift;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Support\Facades\Hash;
@@ -39,6 +42,8 @@ class HrAccountSync
     {
         $user = User::where('keycloak_subject', $subject)->first();
         if ($user !== null) {
+            self::refreshIdentity($user, $claims);
+
             return $user;
         }
 
@@ -61,13 +66,15 @@ class HrAccountSync
             $existing->keycloak_subject = $subject;
             $existing->save();
 
+            self::refreshIdentity($existing, $claims);
+
             return $existing;
         }
 
-        $name = $claims['name'] ?? $claims['preferred_username'] ?? $email;
+        $name = self::claimName($claims) ?? $email;
 
         $user = new User;
-        $user->name = is_string($name) && $name !== '' ? $name : $email;
+        $user->name = $name;
         $user->email = $email;
         $user->password = Hash::make(Str::random(64));
         $user->type = 'employee';
@@ -144,5 +151,103 @@ class HrAccountSync
         }
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        self::ensureEmployeeProfile($user);
+    }
+
+    /** @param  array<string, mixed>  $claims */
+    private static function claimName(array $claims): ?string
+    {
+        foreach (['name', 'preferred_username'] as $key) {
+            $value = $claims[$key] ?? null;
+            if (is_string($value) && trim($value) !== '') {
+                return trim($value);
+            }
+        }
+
+        return null;
+    }
+
+    /** @param  array<string, mixed>  $claims */
+    private static function refreshIdentity(User $user, array $claims): void
+    {
+        $name = self::claimName($claims);
+        if ($name !== null && $user->name !== $name) {
+            $user->name = $name;
+        }
+
+        $email = isset($claims['email']) && is_string($claims['email']) ? trim($claims['email']) : '';
+        $verified = filter_var($claims['email_verified'] ?? false, FILTER_VALIDATE_BOOLEAN);
+
+        if ($email !== '' && $verified && strcasecmp($user->email, $email) !== 0) {
+            $emailTaken = User::whereRaw('lower(email) = ?', [strtolower($email)])
+                ->where('id', '!=', $user->id)
+                ->exists();
+
+            if (! $emailTaken) {
+                $user->email = $email;
+                $user->email_verified_at = now();
+            }
+        }
+
+        if ($user->isDirty()) {
+            $user->save();
+        }
+    }
+
+    /**
+     * Staff who may clock in need an Employee profile. Shared sign-ins are
+     * created as users only, so create the profile the first time they qualify.
+     */
+    private static function ensureEmployeeProfile(User $user): void
+    {
+        $company = self::company();
+        if ($company === null) {
+            return;
+        }
+
+        $employee = Employee::where('user_id', $user->id)->first();
+        if ($employee === null) {
+            $user->unsetRelation('roles')->unsetRelation('permissions');
+
+            if (! $user->can('clock-in-out')) {
+                return;
+            }
+        }
+
+        $shiftId = Shift::where('created_by', $company->id)
+            ->where('status', 'active')
+            ->orderBy('id')
+            ->value('id');
+        $policyId = AttendancePolicy::where('created_by', $company->id)
+            ->where('status', 'active')
+            ->orderBy('id')
+            ->value('id');
+
+        if ($employee === null) {
+            Employee::create([
+                'user_id' => $user->id,
+                'employee_id' => Employee::generateEmployeeId(),
+                'date_of_joining' => now()->toDateString(),
+                'employment_type' => 'Full-time',
+                'employee_status' => 'active',
+                'shift_id' => $shiftId,
+                'attendance_policy_id' => $policyId,
+                'created_by' => $company->id,
+            ]);
+
+            return;
+        }
+
+        $changes = [];
+        if ($employee->shift_id === null && $shiftId !== null) {
+            $changes['shift_id'] = $shiftId;
+        }
+        if ($employee->attendance_policy_id === null && $policyId !== null) {
+            $changes['attendance_policy_id'] = $policyId;
+        }
+        if ($changes !== []) {
+            $employee->update($changes);
+        }
     }
 }

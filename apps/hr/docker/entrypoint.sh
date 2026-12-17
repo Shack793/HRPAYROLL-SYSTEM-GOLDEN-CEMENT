@@ -16,6 +16,7 @@ php artisan migrate --force
 
 if [ "${IS_DEMO:-false}" = "true" ]; then
     php /opt/3in1/bootstrap-demo-users.php
+    php artisan db:seed --class='Database\Seeders\PlatformAdminSeeder' --force
 fi
 
 touch storage/installed

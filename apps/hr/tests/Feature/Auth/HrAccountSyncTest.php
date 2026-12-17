@@ -1,7 +1,11 @@
 <?php
 
+use App\Models\AttendancePolicy;
+use App\Models\Employee;
+use App\Models\Shift;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
+use Database\Seeders\RoleSeeder;
 use Spatie\Permission\Models\Role;
 use Tests\Support\Keycloak;
 
@@ -111,6 +115,120 @@ test('an HR administrator created from the token works inside the company', func
 test('the company itself stays the top of its own data', function () {
     expect($this->company->creatorId())->toBe($this->company->id)
         ->and(getCompanyId($this->company->id))->toBe($this->company->id);
+});
+
+test('a shared sign-in that may clock in gets an employee profile', function () {
+    app(PermissionSeeder::class)->run();
+    app(RoleSeeder::class)->run();
+
+    signInWith(['hr_admin']);
+
+    $user = User::where('keycloak_subject', 'kc-subject-1')->firstOrFail();
+    $employee = Employee::where('user_id', $user->id)->first();
+
+    expect($employee)->not->toBeNull()
+        ->and($employee->employee_id)->toStartWith('EMP')
+        ->and($employee->employee_status)->toBe('active')
+        ->and($employee->created_by)->toBe($this->company->id);
+});
+
+test('a shared sign-in that may clock in gets the active default shift and attendance policy', function () {
+    app(PermissionSeeder::class)->run();
+    app(RoleSeeder::class)->run();
+
+    $shift = Shift::create([
+        'name' => 'Morning Shift',
+        'start_time' => '08:00:00',
+        'end_time' => '17:00:00',
+        'status' => 'active',
+        'created_by' => $this->company->id,
+    ]);
+    $policy = AttendancePolicy::create([
+        'name' => 'Standard Attendance Policy',
+        'status' => 'active',
+        'created_by' => $this->company->id,
+    ]);
+
+    signInWith(['hr_admin', 'employee']);
+
+    $user = User::where('keycloak_subject', 'kc-subject-1')->firstOrFail();
+    $employee = Employee::where('user_id', $user->id)->firstOrFail();
+
+    expect($employee->shift_id)->toBe($shift->id)
+        ->and($employee->attendance_policy_id)->toBe($policy->id);
+});
+
+test('an existing employee profile gets missing default attendance on a later sign-in', function () {
+    app(PermissionSeeder::class)->run();
+    app(RoleSeeder::class)->run();
+
+    signInWith(['employee']);
+    $user = User::where('keycloak_subject', 'kc-subject-1')->firstOrFail();
+    $employee = Employee::where('user_id', $user->id)->firstOrFail();
+    expect($employee->shift_id)->toBeNull()
+        ->and($employee->attendance_policy_id)->toBeNull();
+
+    $shift = Shift::create([
+        'name' => 'Morning Shift',
+        'start_time' => '08:00:00',
+        'end_time' => '17:00:00',
+        'status' => 'active',
+        'created_by' => $this->company->id,
+    ]);
+    $policy = AttendancePolicy::create([
+        'name' => 'Standard Attendance Policy',
+        'status' => 'active',
+        'created_by' => $this->company->id,
+    ]);
+
+    auth()->logout();
+    signInWith(['employee']);
+
+    $employee->refresh();
+    expect($employee->shift_id)->toBe($shift->id)
+        ->and($employee->attendance_policy_id)->toBe($policy->id);
+});
+
+test('a combined staff sign-in with the employee role gets an employee profile for face clock-in', function () {
+    app(PermissionSeeder::class)->run();
+
+    signInWith(['raw_material_officer', 'employee']);
+
+    $user = User::where('keycloak_subject', 'kc-subject-1')->firstOrFail();
+
+    expect($user->can('clock-in-out'))->toBeTrue()
+        ->and(Employee::where('user_id', $user->id)->exists())->toBeTrue();
+});
+
+test('a linked user takes the current Keycloak name and verified email on the next sign-in', function () {
+    $user = User::factory()->create([
+        'name' => 'Old Name',
+        'email' => 'old@example.com',
+        'created_by' => $this->company->id,
+    ]);
+    $user->keycloak_subject = 'kc-subject-1';
+    $user->save();
+
+    signInWith(['employee'], ['name' => 'New Name', 'email' => 'new.person@example.com', 'email_verified' => true]);
+
+    $user->refresh();
+    expect($user->name)->toBe('New Name')
+        ->and($user->email)->toBe('new.person@example.com');
+});
+
+test('a linked user keeps their email when Keycloak says the new one is unverified', function () {
+    $user = User::factory()->create([
+        'email' => 'old@example.com',
+        'created_by' => $this->company->id,
+    ]);
+    $user->keycloak_subject = 'kc-subject-1';
+    $user->save();
+
+    signInWith(['employee'], ['name' => 'New Name', 'email' => 'new.person@example.com', 'email_verified' => false]);
+
+    $user->refresh();
+    expect($user->name)->toBe('New Name')
+        ->and($user->email)->toBe('old@example.com');
 });
 
 test('a token without any HR role gives no HR session and creates no user', function () {

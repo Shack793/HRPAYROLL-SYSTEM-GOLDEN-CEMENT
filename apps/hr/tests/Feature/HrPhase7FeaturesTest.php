@@ -2,13 +2,16 @@
 
 use App\Models\Complaint;
 use App\Models\AttendanceFaceVerification;
+use App\Models\AttendancePolicy;
 use App\Models\AttendanceRecord;
+use App\Models\Employee;
 use App\Models\EmployeeGoal;
 use App\Models\GoalType;
 use App\Models\HrType;
 use App\Models\PayrollEntry;
 use App\Models\PayrollRun;
 use App\Models\Payslip;
+use App\Models\Shift;
 use App\Models\Setting;
 use App\Models\User;
 use App\Models\VisitorLog;
@@ -42,6 +45,70 @@ function phase7User(User $company, string $type): User
 
     return $user;
 }
+
+test('clock-in creates a today attendance record for the employee', function () {
+    $company = phase7Company();
+    $employee = phase7User($company, 'employee');
+
+    $shift = Shift::create([
+        'name' => 'Test shift',
+        'start_time' => '08:00:00',
+        'end_time' => '17:00:00',
+        'status' => 'active',
+        'created_by' => $company->id,
+    ]);
+    $policy = AttendancePolicy::create([
+        'name' => 'Test policy',
+        'status' => 'active',
+        'created_by' => $company->id,
+    ]);
+    Employee::create([
+        'user_id' => $employee->id,
+        'employee_id' => 'ATT-TEST-'.$employee->id,
+        'shift_id' => $shift->id,
+        'attendance_policy_id' => $policy->id,
+        'created_by' => $company->id,
+    ]);
+
+    $installedMarker = storage_path('installed');
+    $createdInstalledMarker = ! file_exists($installedMarker);
+    if ($createdInstalledMarker && file_put_contents($installedMarker, '') === false) {
+        throw new RuntimeException('Unable to enable application settings for the attendance test.');
+    }
+
+    try {
+        Setting::updateOrCreate(
+            ['user_id' => $company->id, 'key' => 'working_days'],
+            ['value' => json_encode(range(0, 6))]
+        );
+
+        $this->actingAs($employee)
+            ->withSession([
+                'attendance_face_verified' => [
+                    'user_id' => $employee->id,
+                    'action' => 'clock-in',
+                    'verification_id' => 0,
+                    'expires_at' => now()->addMinute()->timestamp,
+                ],
+            ])
+            ->post(route('hr.attendance.clock-in'), ['employee_id' => $employee->id])
+            ->assertSessionHas('success');
+
+        $record = AttendanceRecord::where('employee_id', $employee->id)
+            ->whereDate('date', now()->toDateString())
+            ->firstOrFail();
+
+        expect($record->clock_in)->not->toBeNull()
+            ->and($record->clock_out)->toBeNull()
+            ->and($record->status)->toBe('present')
+            ->and($record->shift_id)->toBe($shift->id)
+            ->and($record->attendance_policy_id)->toBe($policy->id);
+    } finally {
+        if ($createdInstalledMarker && file_exists($installedMarker)) {
+            unlink($installedMarker);
+        }
+    }
+});
 
 test('the role matrix grants tickets and own visitors while keeping visitor logs administrative', function () {
     $company = phase7Company();

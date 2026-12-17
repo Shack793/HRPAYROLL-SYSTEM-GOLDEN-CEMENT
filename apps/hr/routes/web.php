@@ -308,6 +308,9 @@ Route::middleware(['auth', 'verified', 'setting'])->group(function () {
     Route::middleware('plan.access')->group(function () {
         Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
         Route::get('dashboard/redirect', [DashboardController::class, 'redirectToFirstAvailablePage'])->name('dashboard.redirect');
+        Route::get('my-attendance', [DashboardController::class, 'myAttendance'])
+            ->middleware('permission:clock-in-out')
+            ->name('hr.my-attendance');
 
         Route::get('media-library', function () {
             return Inertia::render('media-library');
