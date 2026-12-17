@@ -56,24 +56,34 @@ read_live_env() {
 }
 
 seed_platform_admin_keycloak() {
-  local id_url admin_user admin_pw test_pw attempt
-  id_url=$(read_live_env ID_URL) || return 1
+  local admin_user admin_pw test_pw id_port port tunnel attempt ok=1
   admin_user=$(read_live_env KEYCLOAK_ADMIN) || true
   admin_user="${admin_user:-admin}"
   admin_pw=$(read_live_env KEYCLOAK_ADMIN_PASSWORD) || return 1
   test_pw=$(read_live_env TEST_USER_PASSWORD) || return 1
-  [ -n "$id_url" ] && [ -n "$admin_pw" ] && [ -n "$test_pw" ] || {
-    echo "gc3: live Keycloak env is missing ID_URL, KEYCLOAK_ADMIN_PASSWORD or TEST_USER_PASSWORD" >&2
+  id_port=$(read_live_env ID_PORT) || true
+  id_port="${id_port:-3321}"
+  [ -n "$admin_pw" ] && [ -n "$test_pw" ] || {
+    echo "gc3: live Keycloak env is missing KEYCLOAK_ADMIN_PASSWORD or TEST_USER_PASSWORD" >&2
     return 1
   }
+  # gc3's public sign-in address serves only the pms realm's pages, so the admin API is reached over SSH on the
+  # server's own Keycloak port.
+  port=$((20000 + RANDOM % 20000))
+  ssh -i "$KEY" -o BatchMode=yes -o ConnectTimeout=20 -o ExitOnForwardFailure=yes -N -L "$port:127.0.0.1:$id_port" "$HOST" &
+  tunnel=$!
+  for attempt in $(seq 1 40); do nc -z 127.0.0.1 "$port" 2>/dev/null && break; sleep 0.25; done
   for attempt in 1 2 3 4 5; do
-    if KEYCLOAK_URL="$id_url" KEYCLOAK_ADMIN="$admin_user" KEYCLOAK_ADMIN_PASSWORD="$admin_pw" \
+    if KEYCLOAK_URL="http://127.0.0.1:$port" KEYCLOAK_ADMIN="$admin_user" KEYCLOAK_ADMIN_PASSWORD="$admin_pw" \
       PLATFORM_ADMIN_PASSWORD="$test_pw" node "$REPO/scripts/seed-platform-admin.mjs"; then
-      return 0
+      ok=0
+      break
     fi
     [ "$attempt" -eq 5 ] || sleep 4
   done
-  return 1
+  kill "$tunnel" 2>/dev/null || true
+  wait "$tunnel" 2>/dev/null || true
+  return "$ok"
 }
 
 seed_admin() {
