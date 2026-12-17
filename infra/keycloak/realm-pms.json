@@ -1585,6 +1585,7 @@
       ],
       "realmRoles": [
         "hse_officer",
+        "employee",
         "default-roles-pms"
       ]
     },
@@ -1605,6 +1606,7 @@
       ],
       "realmRoles": [
         "hse_manager",
+        "employee",
         "default-roles-pms"
       ]
     },
@@ -1625,6 +1627,7 @@
       ],
       "realmRoles": [
         "lab_analyst",
+        "employee",
         "default-roles-pms"
       ]
     },
@@ -1645,6 +1648,7 @@
       ],
       "realmRoles": [
         "quality_manager",
+        "employee",
         "default-roles-pms"
       ]
     },
@@ -1665,6 +1669,7 @@
       ],
       "realmRoles": [
         "corporate_affairs_officer",
+        "employee",
         "default-roles-pms"
       ]
     },
@@ -1685,6 +1690,7 @@
       ],
       "realmRoles": [
         "corporate_affairs_head",
+        "employee",
         "default-roles-pms"
       ]
     }
