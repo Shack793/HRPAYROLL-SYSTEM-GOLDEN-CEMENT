@@ -77,6 +77,10 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
           qc.invalidateQueries({ predicate: (q) => typeof q.queryKey[0] === "string" && (q.queryKey[0] as string).startsWith("/api/v1/sales") });
         });
       }
+      // A truck in at the gate or a slip moving: the loading bay refreshes at once.
+      source.addEventListener("bay", () => {
+        qc.invalidateQueries({ predicate: (q) => typeof q.queryKey[0] === "string" && (q.queryKey[0] as string).startsWith("/api/v1/operations") });
+      });
       source.addEventListener("approval", () => {
         qc.invalidateQueries({ predicate: (q) => typeof q.queryKey[0] === "string" && (q.queryKey[0] as string).startsWith("/api/v1/approvals") });
       });

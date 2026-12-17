@@ -1,9 +1,9 @@
 "use client";
 
-import { Button, cn, relative, Skeleton, StatCard } from "@pms/ui";
+import { Button, cn, NativeSelect, relative, Skeleton, StatCard } from "@pms/ui";
 import { ChevronRight, RefreshCw } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { DashboardHero } from "@/components/dashboard-hero";
 import { useCan } from "@/lib/me";
@@ -28,7 +28,21 @@ export function OperationsNav() {
     { href: "/operations/loading", title: "Loading bay", permission: "FINISHED_GOODS_MANAGE" },
     { href: "/operations/register", title: "Daily register", permission: "WEIGHBRIDGE_RECORD" },
   ].filter(p => can(p.permission) || can("OPERATIONS_OVERSIGHT") || (p.href === "/operations/loading" && can("WEIGHBRIDGE_RECORD")));
-  return <nav className="ops-nav" aria-label="Plant workflow">{pages.map((p, i) => <Link key={p.href} href={p.href} aria-current={pathname === p.href ? "page" : undefined}><span>{String(i + 1).padStart(2, "0")}</span>{p.title}<ChevronRight /></Link>)}</nav>;
+  return <>
+    <nav className="ops-nav" aria-label="Plant workflow">{pages.map((p, i) => <Link key={p.href} href={p.href} aria-current={pathname === p.href ? "page" : undefined}><span>{String(i + 1).padStart(2, "0")}</span>{p.title}<ChevronRight /></Link>)}</nav>
+    <OperationsMenu pages={pages} pathname={pathname} />
+  </>;
+}
+
+/** On a phone the stations fold into one menu, so the page's own work comes first. */
+function OperationsMenu({ pages, pathname }: { pages: { href: string; title: string }[]; pathname: string }) {
+  const router = useRouter();
+  if (pages.length < 2) return null;
+  return <NativeSelect className="ops-nav-menu" aria-label="Plant workflow" value={pages.some((p) => p.href === pathname) ? pathname : ""}
+    onChange={(e) => e.target.value && router.push(e.target.value)}>
+    {pages.some((p) => p.href === pathname) ? null : <option value="">Go to…</option>}
+    {pages.map((p, i) => <option key={p.href} value={p.href}>{String(i + 1).padStart(2, "0")} · {p.title}</option>)}
+  </NativeSelect>;
 }
 
 export function OperationsMetric({ label, value, tone = "default", onClick }: {

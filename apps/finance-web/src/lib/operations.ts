@@ -88,7 +88,7 @@ export type LoadingSlip = {
   uom: "BAG" | "TONNE"; tonnes: string; status: string; vehicleReg: string | null; driverName: string | null; driverPhone: string | null;
   loadingPoint: number | null; scheduledDate: string | null; tareKg: string | null; grossKg: string | null; netKg: string | null;
   bagsLoaded: string | null; weighbridgeTicket: string | null; holdReason: string | null; weighedInAt: string | null; loadedAt: string | null;
-  dispatchedAt: string | null; invoiceNo: string | null;
+  dispatchedAt: string | null; invoiceNo: string | null; loadedBy?: string | null;
 };
 
 export type GateCheck = { slip: LoadingSlip; mayEnter: boolean; problems: string[]; cleared: boolean };
@@ -198,7 +198,18 @@ export const GATE_PURPOSE: Record<GatePurpose, string> = {
 export type BayTicket = { slip_id: string; ticket_no: string; status: Outcome; source: TicketSource; first_kg: string | null; gross_kg: string | null;
   first_at: string; hold_reason: string | null; bay_gross_kg: string | null };
 
-export type BayLane = { point: number | null; label: string; trucks: { slip: LoadingSlip; ticket: BayTicket | null }[] };
+/** The truck's latest gate pass on its slip: in (on site) or out. */
+export type BayPass = { pass_no: string; status: "ON_SITE" | "LEFT"; entered_at: string; exited_at: string | null };
+
+/**
+ * A truck on the loading bay. {@code loadable}: the bay can mark it loaded now; {@code blocked}: why not, while it waits
+ * to be loaded; {@code onBaySince}: when it reached the bay (weighed in empty, or let in at the gate).
+ */
+export type BayTruck = {
+  slip: LoadingSlip; ticket: BayTicket | null; pass?: BayPass | null; loadable?: boolean; blocked?: string | null; onBaySince?: string | null;
+};
+
+export type BayLane = { point: number | null; label: string; trucks: BayTruck[] };
 
 export type LoadingBoard = { date: string; lanes: BayLane[]; weighbridgeDispatch: boolean; weightTolerance?: string | number };
 

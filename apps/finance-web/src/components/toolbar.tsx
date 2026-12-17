@@ -10,8 +10,10 @@ export function Toolbar({ children, className }: { children: React.ReactNode; cl
   return <div className={cn("mb-4 flex flex-wrap items-center gap-2.5", className)}>{children}</div>;
 }
 
-export function SearchBox({ value, onChange, placeholder = "Search…", className }: {
+export function SearchBox({ value, onChange, placeholder = "Search…", className, onSubmit, inputRef, label }: {
   value: string; onChange: (v: string) => void; placeholder?: string; className?: string;
+  /** Enter pressed (a scanner sends it after the code): the search applies at once. */
+  onSubmit?: (v: string) => void; inputRef?: React.Ref<HTMLInputElement>; label?: string;
 }) {
   const [local, setLocal] = React.useState(value);
   React.useEffect(() => setLocal(value), [value]);
@@ -23,7 +25,8 @@ export function SearchBox({ value, onChange, placeholder = "Search…", classNam
   return (
     <div className={cn("relative w-full sm:w-72", className)}>
       <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-faint" />
-      <Input value={local} onChange={(e) => setLocal(e.target.value)} placeholder={placeholder} className="h-9 pl-9 pr-8" />
+      <Input ref={inputRef} value={local} onChange={(e) => setLocal(e.target.value)} placeholder={placeholder} className="h-9 pl-9 pr-8" aria-label={label}
+        onKeyDown={onSubmit ? (e) => { if (e.key === "Enter") { e.preventDefault(); onChange(local); onSubmit(local); } } : undefined} />
       {local ? (
         <button type="button" aria-label="Clear search" onClick={() => { setLocal(""); onChange(""); }}
           className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-faint hover:text-fg"><X className="size-3.5" /></button>

@@ -67,8 +67,21 @@ public interface LoadingApi {
      */
     Slip weighInWithdrawn(String ref, String reason);
 
-    /** Packing confirmed the bags on the truck. */
+    /**
+     * The loading bay put the bags on the truck (bulk: filled it). Said again with another count, the count is corrected,
+     * until the truck is weighed out or leaves. With the weighbridge dispatching, only after the empty weigh-in; without it,
+     * once the gate has let the truck in.
+     */
     Slip loaded(String ref, BigDecimal bagsLoaded);
+
+    /** The bay marked the truck loaded by mistake: it is back to waiting for loading, without its count. */
+    Slip loadUndone(String ref, String reason);
+
+    /**
+     * Without the weighbridge dispatching, the gate let a truck the bay loaded out: it is dispatched and billed for what the
+     * bay put on it, then it has left. Refused, in plain words, if sales no longer clears the load.
+     */
+    Slip dispatchedAtExit(String ref, OffsetDateTime at);
 
     /** The truck was weighed loaded: within tolerance it is dispatched and billed, otherwise held for the sales manager. */
     WeighOut weighedOut(String ref, BigDecimal grossKg, BigDecimal tareKg, String ticketNo, OffsetDateTime at);
@@ -102,7 +115,7 @@ public interface LoadingApi {
                 BigDecimal tonnes, String status, String vehicleReg, String driverName, String driverPhone, Integer loadingPoint,
                 LocalDate scheduledDate, BigDecimal tareKg, BigDecimal grossKg, BigDecimal netKg, BigDecimal bagsLoaded,
                 String weighbridgeTicket, String holdReason, OffsetDateTime weighedInAt, OffsetDateTime loadedAt,
-                OffsetDateTime dispatchedAt, String invoiceNo) {
+                OffsetDateTime dispatchedAt, String invoiceNo, String loadedBy) {
 
         /** What the truck should weigh loaded, net: bags × their weight, or the bulk tonnes. */
         public BigDecimal expectedKg() {

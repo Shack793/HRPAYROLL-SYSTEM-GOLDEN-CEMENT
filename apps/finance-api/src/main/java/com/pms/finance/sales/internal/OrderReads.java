@@ -241,7 +241,8 @@ public class OrderReads {
                 // With the weighbridge dispatching, loading starts at the first truck's weigh-in and each truck is loaded,
                 // dispatched and billed at its weigh-out: sales has nothing to press.
                 staff && "CONFIRMED".equals(s) && openSlips && !settings.flag(SettingKey.SALES_WEIGHBRIDGE_DISPATCH),
-                staff && "LOADING".equals(s) && !settings.flag(SettingKey.SALES_WEIGHBRIDGE_DISPATCH)
+                // The loading bay marks each truck loaded; the sales manager keeps the order's button as a fallback.
+                decider && "LOADING".equals(s) && !settings.flag(SettingKey.SALES_WEIGHBRIDGE_DISPATCH)
                         && slips.stream().anyMatch(x -> Set.of("ISSUED", "WEIGHED_IN", "LOADED").contains(x.status()))
                         && slips.stream().noneMatch(x -> "HELD".equals(x.status())),
                 false);

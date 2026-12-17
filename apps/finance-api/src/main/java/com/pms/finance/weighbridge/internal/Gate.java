@@ -73,9 +73,11 @@ public class Gate {
     private final OperationsAccess access;
     private final SettingsService settings;
     private final Tickets tickets;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
     Gate(JdbcClient jdbc, LoadingApi loading, FleetApi fleet, NumberSeries numbers, AuditService audit, FinanceClock clock, OperationsAccess access, SettingsService settings,
-         Tickets tickets) {
+         Tickets tickets, org.springframework.context.ApplicationEventPublisher events) {
+        this.events = events;
         this.tickets = tickets;
         this.jdbc = jdbc;
         this.loading = loading;
@@ -309,6 +311,7 @@ public class Gate {
         UUID id = insert("CEMENT_DISPATCH", latest.vehicleReg(), latest, latest.customerName(), latest.driverName(), null);
         PassView p = get(id);
         audit.record("gate.cement_in", "gate_pass", id, null, Map.of("slip", slip.slipNo(), "truck", slip.vehicleReg()));
+        events.publishEvent(new BayLive.Arrived(latest.id(), latest.slipNo(), latest.vehicleReg()));
         return p;
     }
 
@@ -349,7 +352,8 @@ public class Gate {
 
     /**
      * A truck out. A cement truck only once its slip is dispatched, after the document reference (tax invoice
-     * or waybill) has been checked; no truck while it has been weighed only once.
+     * or waybill) has been checked; no truck while it has been weighed only once. Without the weighbridge dispatching,
+     * a truck the loading bay marked loaded is dispatched and billed as it is let out.
      */
     public PassView exit(UUID id, String reference) {
         access.require(Permission.GATE_RECORD, "let trucks out");
@@ -384,10 +388,18 @@ public class Gate {
         }
         CurrentUser u = access.user();
         OffsetDateTime now = clock.now();
+        boolean billNow = slip != null && billedAtExit(slip);
+        if (billNow) {
+            // Billed for what the bay put on it; the distributor hears it has left. The invoice is the pass's document.
+            LoadingApi.Slip billed = loading.dispatchedAtExit(slip.slipNo(), now);
+            if (ref == null && billed.invoiceNo() != null) ref = billed.invoiceNo();
+        }
         jdbc.sql("""
                 UPDATE weighbridge.gate_passes SET status = 'LEFT', exited_at = :at, exited_by = :by, exited_name = :name, exit_ref = :ref WHERE id = :id
                 """).param("at", now).param("by", u.id()).param("name", u.label()).param("ref", ref).param("id", id).update();
-        if (slip != null && "DISPATCHED".equals(slip.status())) {
+        if (billNow) {
+            fleet.deliveryLeft(slip.slipNo(), p.vehicleReg(), now);
+        } else if (slip != null && "DISPATCHED".equals(slip.status())) {
             fleet.deliveryLeft(slip.slipNo(), p.vehicleReg(), now);
             loading.left(slip.slipNo(), now);
         }
@@ -431,7 +443,8 @@ public class Gate {
             VisitTicket other=tickets.stream().filter(t -> "DISPATCH".equals(t.operation()) && t.slipId()!=null && !slip.id().equals(t.slipId())).findFirst().orElse(null);
             if (other!=null) return blocked("WRONG_LOADING_SLIP","Weighed on another loading slip ("+other.ticketNo()+"), not "+slip.slipNo()+". Ask the weighbridge to correct it.");
             if ("HELD".equals(slip.status())) return blocked("HELD","Held at the weighbridge. The sales manager must resolve the hold.");
-            if (!Set.of("DISPATCHED","CANCELLED").contains(slip.status())) return blocked("NOT_DISPATCHED",
+            if (!billedAtExit(slip) && !Set.of("DISPATCHED","CANCELLED").contains(slip.status())) return blocked("NOT_DISPATCHED",
+                !settings.flag(SettingKey.SALES_WEIGHBRIDGE_DISPATCH)?"Not loaded yet: the loading bay marks it loaded":
                 "LOADED".equals(slip.status())?"Loaded: to weigh out":"WEIGHED_IN".equals(slip.status())?"At the loading bay":"To weigh in");
             if ("CANCELLED".equals(slip.status()) && (slip.bagsLoaded()!=null || slip.netKg()!=null))
                 return blocked("LOAD_NOT_CLEARED","A cancelled slip has a recorded load. Resolve it with the weighbridge before exit.");
@@ -444,6 +457,7 @@ public class Gate {
             if ("DISPATCH".equals(t.operation()) && (slip==null || !slip.id().equals(t.slipId())))
                 return blocked("WRONG_LOADING_SLIP","A dispatch ticket for this vehicle does not match this gate pass's loading slip.");
         }
+        if (slip!=null && billedAtExit(slip)) return new ExitCheck(true,null,"Loaded at the bay: billed as it leaves",false,null,List.of());
         if ("SUPPLIER_DELIVERY".equals(p.purpose()) && tickets.stream().noneMatch(t -> "RECEIPT".equals(t.operation()) && "RECEIVED".equals(t.outcome())))
             return blocked("WEIGHING_REQUIRED","Waiting for a completed, recorded material receipt for this visit.");
         if (slip!=null && "DISPATCHED".equals(slip.status())) {
@@ -456,6 +470,10 @@ public class Gate {
             return new ExitCheck(true,null,"Dispatched: check the invoice or issued waybill",true,slip.invoiceNo(),waybills);
         }
         return new ExitCheck(true,null,slip!=null?"Slip cancelled: leaves empty":tickets.isEmpty()?"No weighing required":"Weighing completed",false,null,List.of());
+    }
+    /** Without the weighbridge dispatching, a truck the bay loaded is billed as the gate lets it out. */
+    private boolean billedAtExit(LoadingApi.Slip slip) {
+        return "LOADED".equals(slip.status()) && !settings.flag(SettingKey.SALES_WEIGHBRIDGE_DISPATCH);
     }
     private static ExitCheck blocked(String code,String reason) { return new ExitCheck(false,code,reason,false,null,List.of()); }
     private PassView withExit(PassView p) {

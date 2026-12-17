@@ -1601,3 +1601,60 @@ a.shop-chip:hover { border-color:var(--accent); color:var(--accent-ink); }
   .op-detail-sheet > div:first-child > div:last-child > div { width: 100%; min-width: 0; flex-wrap: wrap; gap: 6px; }
   .op-detail-sheet > div:first-child > div:last-child > button { position: absolute; top: 14px; right: 16px; }
 }
+
+/* ---------- The loading bay: counts, number plates, the bay's cards and sheet ---------- */
+.bay-page { padding-bottom:88px; } /* room for the Live Chat button */
+.ops-nav-menu { display:none; }
+@media (max-width:600px) { .ops-nav { display:none; } .ops-nav-menu { display:block; } }
+.bay-counts { display:flex; gap:8px; overflow-x:auto; scrollbar-width:none; margin:0 -4px; padding:0 4px 2px; }
+.bay-counts::-webkit-scrollbar { display:none; }
+.bay-count { display:inline-flex; align-items:center; gap:8px; flex-shrink:0; white-space:nowrap; height:36px; padding:0 13px; border:1px solid var(--border); border-radius:999px; background:var(--surface); font-size:12.5px; font-weight:500; color:var(--muted); transition:border-color .2s, background .2s, color .2s; }
+.bay-count strong { font-size:13px; font-weight:700; color:var(--ink); }
+.bay-count:hover { border-color:var(--accent); color:var(--ink); }
+.bay-count[aria-pressed="true"] { border-color:var(--accent); background:var(--accent-soft); color:var(--accent-ink); }
+.bay-count[aria-pressed="true"] strong { color:var(--accent-ink); }
+.bay-count-dot { width:8px; height:8px; flex:none; border-radius:999px; background:var(--border-strong); }
+.bay-count[data-stage="bay"] .bay-count-dot { background:var(--accent); }
+.bay-count[data-stage="loaded"] .bay-count-dot { background:var(--violet); }
+.bay-count[data-stage="held"] .bay-count-dot { background:var(--bad); }
+.bay-count[data-stage="coming"] .bay-count-dot { background:var(--faint); }
+
+/* A Ghana number plate: white, black letters, a thin dark rim. */
+.bay-plate { display:inline-flex; align-items:center; gap:6px; width:max-content; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:2px 9px 2px 4px; border:1.5px solid #20262e; border-radius:6px; background:#fff; color:#111418; font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:14.5px; font-weight:700; letter-spacing:.06em; line-height:1.35; box-shadow:inset 0 0 0 1px #fff, 0 1px 0 #0000000d; }
+.bay-plate::before { content:"GH"; padding:1px 3px; border-radius:3px; background:#0f6b3a; color:#fff; font-size:8.5px; letter-spacing:.04em; line-height:1.2; }
+
+.bay-where { display:flex; align-items:center; gap:7px; min-width:0; border-radius:8px; padding:5px 8px; font-size:11.5px; font-weight:500; }
+.bay-where.is-good { background:var(--good-soft); color:var(--good); }
+.bay-where.is-good .bay-live, .bay-where.is-good .bay-live::after { background:var(--good); }
+.bay-where.is-warn { background:var(--warn-soft); color:var(--warn); }
+.bay-where.is-warn .bay-live, .bay-where.is-warn .bay-live::after { background:var(--warn); }
+.bay-where.is-violet { background:var(--violet-soft); color:var(--violet); }
+.bay-where.is-muted { background:var(--surface-2); color:var(--muted); }
+.bay-where.is-faint { padding:0; color:var(--faint); }
+.bay-load { height:42px; font-size:14px; font-weight:600; }
+.bay-card-new { animation:bay-arrived 1.6s ease-out 3; }
+@keyframes bay-arrived { 0% { box-shadow:0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); } 100% { box-shadow:0 0 0 12px transparent; } }
+.bay-free { display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:12px; color:var(--faint); }
+.bay-free span { padding:2px 8px; border-radius:999px; background:var(--surface-2); color:var(--muted); font-weight:600; font-size:11px; }
+
+.bay-stepper { display:inline-flex; align-items:stretch; overflow:hidden; border:1px solid var(--border); border-radius:12px; background:var(--surface); }
+.bay-stepper > button { display:grid; place-items:center; width:46px; color:var(--ink); background:var(--surface-2); transition:background .15s; }
+.bay-stepper > button:hover:not(:disabled) { background:var(--accent-soft); color:var(--accent-ink); }
+.bay-stepper > button:disabled { color:var(--faint); cursor:not-allowed; }
+.bay-stepper > button svg { width:18px; height:18px; }
+.bay-stepper input { border-top:0; border-bottom:0; box-shadow:none; }
+
+.bay-scan { position:relative; overflow:hidden; aspect-ratio:4/3; border-radius:14px; background:#0b0d10; }
+.bay-scan video { width:100%; height:100%; object-fit:cover; }
+.bay-scan span { position:absolute; inset:18% 22%; border:2px solid #ffffffd9; border-radius:14px; box-shadow:0 0 0 999px #0000004d; }
+
+/* Large text, for a tablet mounted at the bay. */
+.bay-large .bay-lanes, .bay-large .bay-counts { zoom:1.18; }
+
+/* On a phone the truck's sheet rises from the bottom, its buttons in reach of the thumb. */
+@media (max-width:639px) {
+  .bay-sheet { top:auto !important; bottom:0; left:0 !important; width:100% !important; max-width:none !important; --tw-translate-x:0 !important; --tw-translate-y:0 !important; translate:0 0 !important; transform:none !important; border-radius:20px 20px 0 0 !important; padding-bottom:env(safe-area-inset-bottom); }
+  .bay-sheet > div:last-child { border-radius:0 !important; }
+  .bay-sheet > div:last-child button { flex:1; }
+}
+@media (prefers-reduced-motion:reduce) { .bay-card-new { animation:none; box-shadow:0 0 0 3px var(--accent-soft); } }

@@ -58,12 +58,14 @@ const truckStage = (s: SlipView) => s.status === 'HELD' ? 2 : ['ISSUED', 'WEIGHE
 const truckLoad = (s: SlipView) => qty(s.status === 'DISPATCHED' && s.bagsLoaded && s.uom === 'BAG' ? s.bagsLoaded : s.quantity, s.uom);
 function truckNote(s: SlipView) {
   const ticket = s.weighbridgeTicket ? ` · weighing ${s.weighbridgeTicket}` : '';
-  return s.leftAt ? `Left the plant ${dateTime(s.leftAt)}${ticket}` : s.dispatchedAt ? `Weighed out ${dateTime(s.dispatchedAt)}${ticket}` : s.weighedInAt ? `Loading since ${dateTime(s.weighedInAt)}` : 'Awaiting weigh-in';
+  return s.leftAt ? `Left the plant ${dateTime(s.leftAt)}${ticket}` : s.dispatchedAt ? `${s.grossKg ? 'Weighed out' : 'Billed'} ${dateTime(s.dispatchedAt)}${ticket}`
+    : s.status === 'LOADED' && s.loadedAt ? `Loaded at the bay ${dateTime(s.loadedAt)}` : s.weighedInAt ? `Loading since ${dateTime(s.weighedInAt)}` : 'Waiting to load';
 }
 /** The same, short enough for a table cell. */
 function truckNoteShort(s: SlipView) {
   const ticket = s.weighbridgeTicket ? ` · ${s.weighbridgeTicket}` : '';
-  return s.leftAt ? `Left ${dateTime(s.leftAt)}${ticket}` : s.dispatchedAt ? `Weighed out ${dateTime(s.dispatchedAt)}${ticket}` : s.weighedInAt ? `In since ${dateTime(s.weighedInAt)}` : 'Awaiting weigh-in';
+  return s.leftAt ? `Left ${dateTime(s.leftAt)}${ticket}` : s.dispatchedAt ? `${s.grossKg ? 'Weighed out' : 'Billed'} ${dateTime(s.dispatchedAt)}${ticket}`
+    : s.status === 'LOADED' && s.loadedAt ? `Loaded ${dateTime(s.loadedAt)}` : s.weighedInAt ? `In since ${dateTime(s.weighedInAt)}` : 'Waiting to load';
 }
 function StageBar({ s, className }: { s: SlipView; className?: string }) {
   const stage = truckStage(s);

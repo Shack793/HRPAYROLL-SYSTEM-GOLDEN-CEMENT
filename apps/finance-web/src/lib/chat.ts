@@ -214,8 +214,8 @@ export function unlockSound() {
 }
 
 /** One bell note: the note itself, with its octave and twelfth fading faster, as a struck bell does. */
-function bell(ctx: AudioContext, out: AudioNode, freq: number, start: number) {
-  ([[1, 0.6, 0.9, "triangle"], [2, 0.22, 0.55, "sine"], [3, 0.1, 0.3, "sine"]] as const).forEach(([times, peak, length, type]) => {
+function bell(ctx: AudioContext, out: AudioNode, freq: number, start: number, level = 1) {
+  ([[1, 0.6 * level, 0.9, "triangle"], [2, 0.22 * level, 0.55, "sine"], [3, 0.1 * level, 0.3, "sine"]] as const).forEach(([times, peak, length, type]) => {
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = type;
@@ -300,4 +300,15 @@ export function wideOn(): boolean {
 }
 export function setWide(on: boolean) {
   try { localStorage.setItem(WIDE_KEY, on ? "on" : "off"); } catch { /* Browsers may disable storage. */ }
+}
+
+/** A soft two-note chime, once: a truck has come in to the loading bay. Quieter than a chat message. */
+export function arrivalChime() {
+  try {
+    const s = soundOutput();
+    if (!s) return;
+    if (s.ctx.state === "suspended") void s.ctx.resume().catch(() => undefined);
+    const t = s.ctx.currentTime + 0.03;
+    [659.25, 987.77].forEach((freq, i) => bell(s.ctx, s.out, freq, t + i * 0.16, 0.35));
+  } catch { /* No sound on this browser. */ }
 }
