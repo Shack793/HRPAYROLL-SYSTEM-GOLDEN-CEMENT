@@ -71,12 +71,13 @@ public class AuditService {
             args.add(entityId);
         }
         if (actor != null && !actor.isBlank()) {
-            where.append(" AND actor_name ILIKE ?");
+            where.append(" AND (actor_name ILIKE ? OR actor_id ILIKE ?)");
+            args.add("%" + actor + "%");
             args.add("%" + actor + "%");
         }
         if (action != null && !action.isBlank()) {
-            where.append(" AND action = ?");
-            args.add(action);
+            where.append(" AND position(lower(?) in lower(regexp_replace(action, '[._[:space:]]+', ' ', 'g'))) > 0");
+            args.add(action.replaceAll("[._\\s]+", " ").trim());
         }
         if (from != null) {
             where.append(" AND at >= ?");
