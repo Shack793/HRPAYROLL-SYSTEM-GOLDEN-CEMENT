@@ -3,18 +3,67 @@
 <style>
   .copy { page-break-after: always; }
   .copy.last { page-break-after: auto; }
-  .boxes { margin-bottom: 10pt; }
-  .consignment { margin-bottom: 10pt; }
-  .consignment .kv td.k { width: 30%; }
+  .band { margin-bottom: 11pt; }
+
+  /* Where the load goes, and the truck carrying it. */
+  .route { width: 185.64mm; margin: 0 0 9pt -8pt; border-collapse: separate; border-spacing: 8pt 0; }
+  .route td { vertical-align: top; border: 0.6pt solid #e5d6b6; border-radius: 7pt; padding: 9pt 12pt; background-color: rgba(168, 118, 31, 0.045); }
+  .route .party { font-size: 10pt; font-weight: 600; color: #1d1710; margin-bottom: 2pt; }
+  .plate { display: inline-block; border: 1.6pt solid #1d1710; border-radius: 4pt; background-color: #fbf9f2; padding: 3pt 7pt 2pt;
+           font-family: "Geist Mono", monospace; font-size: 11.5pt; color: #14110c; letter-spacing: 0.4pt; white-space: nowrap; }
+  .trailer { font-size: 7.4pt; color: #6f6455; margin-top: 3pt; }
+
+  /* The weighbridge record: each weight where, when and by whom; the net in ink. */
+  .record { border: 0.8pt solid #cdb27a; border-radius: 8pt; margin-bottom: 9pt; page-break-inside: avoid; }
+  .record-head { width: 100%; border-collapse: collapse; }
+  .record-head td { padding: 8pt 12pt 0; vertical-align: bottom; }
+  .record-head .no { text-align: right; font-size: 7.4pt; color: #7a6e5c; }
+  .record-head .no .mono { color: #1d1710; font-size: 8.4pt; }
+  .weights { width: 100%; border-collapse: separate; border-spacing: 8pt 8pt; }
+  .weights td { vertical-align: top; border-radius: 6pt; padding: 8pt 10pt; width: 32%; }
+  .weights td.w { border: 0.6pt solid #e5d6b6; background-color: rgba(168, 118, 31, 0.045); }
+  .weights td.net { width: 36%; background-color: #1d1710; color: #ffffff; }
+  .step { font-size: 6.6pt; letter-spacing: 1.1pt; text-transform: uppercase; color: #9a6b1f; font-weight: 600; }
+  .weights td.net .step { color: #e9d3a3; }
+  .kgs { font-family: "Geist Mono", monospace; font-size: 17pt; color: #1d1710; margin-top: 3pt; line-height: 1.15; white-space: nowrap; }
+  .kgs .unit { font-family: "Geist", sans-serif; font-size: 8.5pt; color: #7a6e5c; margin-left: 2pt; }
+  .weights td.net .kgs { font-size: 21pt; color: #ffffff; }
+  .weights td.net .unit { color: #e9d3a3; }
+  .tonnes { font-size: 8pt; color: #e9d3a3; margin-top: 2pt; }
+  .where { font-size: 7.6pt; color: #4a4033; margin-top: 4pt; line-height: 1.45; }
+  .where .faint { font-size: 7.2pt; }
+  .in-words { margin: 0 8pt; padding: 6pt 10pt; border-left: 2pt solid #a8761f; background-color: rgba(168, 118, 31, 0.06); }
+  .in-words .k { font-size: 6.4pt; letter-spacing: 1.1pt; text-transform: uppercase; color: #9a6b1f; font-weight: 600; margin-right: 6pt; }
+  .in-words .v { font-family: "Geist Mono", monospace; font-size: 8.6pt; color: #1d1710; letter-spacing: 0.6pt; }
+  .facts { width: 100%; border-collapse: collapse; margin: 7pt 0 9pt; }
+  .facts td { padding: 0 18pt 0 18pt; vertical-align: top; font-size: 7.8pt; color: #4a4033; }
+  .facts .k { display: block; font-size: 6.4pt; letter-spacing: 1.1pt; text-transform: uppercase; color: #9a8f7d; font-weight: 600; margin-bottom: 1pt; }
+  .verdict { font-weight: 600; }
+  .verdict.good { color: #0b6a43; }
+  .verdict.warn { color: #8a5300; }
+
+  .consignment { margin-bottom: 8pt; padding: 8pt 12pt; }
+  .consignment .kv td.k { width: 32%; }
   .split { width: 100%; border-collapse: collapse; }
   .split > tbody > tr > td, .split > tr > td { width: 50%; vertical-align: top; padding: 0; }
   .split td.left { padding-right: 12pt; }
   .blank { color: #9a8f7d; }
-  td.net { font-weight: 600; color: #1d1710; }
-  .statement { color: #6f6455; font-size: 8pt; margin: 9pt 0 10pt; }
-  .fill { border-bottom: 0.6pt solid #9a8f7d; height: 17pt; }
-  .fill-label { font-size: 7.4pt; color: #7a6e5c; margin-top: 2pt; }
-  .verify { margin-top: 12pt; }
+  .statement { color: #6f6455; font-size: 7.6pt; margin: 0 0 8pt; }
+  /* Who handed over and who received: three signatures, then what arrived. */
+  .handover { padding: 8pt 12pt 6pt; page-break-inside: avoid; }
+  .marks { width: 100%; border-collapse: collapse; }
+  .marks td { width: 33.3%; vertical-align: top; padding: 0 14pt 6pt 0; }
+  .marks td.last { padding-right: 0; }
+  .fill { border-bottom: 0.6pt solid #9a8f7d; height: 15pt; }
+  .fill.sign { height: 24pt; }
+  .fill-label { font-size: 7.2pt; color: #7a6e5c; margin-top: 2pt; }
+  .name { font-size: 7.4pt; color: #1d1710; font-weight: 600; min-height: 10pt; }
+  .verify { margin-top: 9pt; }
+  .verify td { padding: 6pt 12pt; }
+  .verify .qr-cell { width: 70pt; }
+  .qr-frame { width: 60pt; padding: 4pt; }
+  .qr { width: 51pt; height: 51pt; }
+  .verify .seal { width: 38pt; }
 </style></head><body>
 <div th:replace="~{documents/_parts :: page}"></div>
 <div th:each="copy, s : ${copies}" class="copy" th:classappend="${s.last} ? 'last' : ''">
@@ -22,19 +71,48 @@
   <div th:replace="~{documents/_parts :: header(${title}, ${number})}"></div>
 </th:block>
 
-<table class="boxes"><tr>
-  <td style="padding-right: 7pt;"><div class="box"><div class="label">Consignor / origin</div><div class="party" th:text="${origin}"></div></div></td>
-  <td style="padding-left: 7pt;"><div class="box"><div class="label">Consignee / destination</div><div class="party" th:text="${consignee}"></div>
-    <div class="muted" th:text="${destination}"></div></div></td>
+<table class="route"><tr>
+  <td style="width: 35%;"><div class="label">From</div><div class="party" th:text="${origin}"></div></td>
+  <td style="width: 35%;"><div class="label">To</div><div class="party" th:text="${consignee}"></div><div class="muted" th:text="${destination}"></div></td>
+  <td style="width: 30%;"><div class="label">Truck</div><span class="plate" th:text="${ticket.vehicleReg}">GR 3728-23</span>
+    <div class="trailer" th:if="${ticket.trailerNo != null}" th:text="'Trailer ' + ${ticket.trailerNo}"></div></td>
 </tr></table>
+
+<div class="record">
+  <table class="record-head"><tr>
+    <td><div class="label" style="margin-bottom: 0;">Weighbridge record</div></td>
+    <td class="no">Weighing <span class="mono" th:text="${weighingNos}">WBM-2026-000010</span></td>
+  </tr></table>
+  <table class="weights"><tr>
+    <td class="w" th:each="w, i : ${weighings}">
+      <div class="step" th:text="${i.count + ' · ' + w.state + ' (' + w.term + ')'}">1 · Empty (tare)</div>
+      <div class="kgs"><span th:text="${w.kg}">15,650</span><span class="unit">kg</span></div>
+      <div class="where"><span th:text="${w.bridge}">Entry weighbridge</span><br/>
+        <span th:text="${w.day != null ? w.day + ', ' + w.time : 'Time not recorded'}">Thu 10 Dec 2026, 16:27 GMT</span><br/>
+        <span class="faint" th:if="${w.by != null or w.how != null}" th:text="${w.by != null and w.how != null ? w.by + ' · ' + w.how : (w.by ?: w.how)}">Yaw Mensah · Entered by hand</span></div>
+    </td>
+    <td class="net">
+      <div class="step" th:text="${netWhat}">Net cement</div>
+      <div class="kgs"><span th:text="${netKg}">30,000</span><span class="unit">kg</span></div>
+      <div class="tonnes" th:text="${netTonnes}">30 tonnes</div>
+    </td>
+  </tr></table>
+  <div class="in-words"><span class="k">Net in words</span><span class="v" th:text="${netWords}">THREE ZERO ZERO ZERO ZERO KILOGRAMS</span></div>
+  <table class="facts"><tr>
+    <td th:if="${check != null}"><span class="k" th:text="${check.against}">On the loading slip</span><span th:text="${check.expected + ' kg'}">30,000 kg</span></td>
+    <td th:if="${check != null}"><span class="k">Difference</span><span th:text="${check.difference}">0 kg</span>
+      <span class="verdict" th:classappend="${check.tone}" th:text="${' · ' + check.verdict}"> · Matches the slip</span></td>
+    <td th:if="${between != null}"><span class="k">Between weighings</span><span th:text="${between}">1 h 46 min</span></td>
+  </tr></table>
+</div>
 
 <div class="box consignment">
   <div class="label">Consignment</div>
   <table class="split"><tr>
     <td class="left">
       <table class="kv">
-        <tr><td class="k">Weighed</td><td class="v" th:text="${#temporals.format(ticket.weighedAt, 'EEE d MMM yyyy, HH:mm') + ' GMT'}"></td></tr>
-        <tr><td class="k">Truck / trailer</td><td class="v mono" th:text="${ticket.vehicleReg + (ticket.trailerNo != null ? ' / ' + ticket.trailerNo : '')}"></td></tr>
+        <tr><td class="k">Goods</td><td class="v" th:text="${ticket.product ?: ticket.material}"></td></tr>
+        <tr><td class="k">Quantity</td><td class="v" th:text="${quantity}"></td></tr>
         <tr><td class="k">Driver</td><td class="v" th:text="${(ticket.driverName ?: 'Not recorded') + (ticket.driverPhone != null ? ' · ' + ticket.driverPhone : '')}"></td></tr>
         <tr><td class="k">Licence</td><td th:if="${ticket.driverLicence != null}" class="v mono" th:text="${ticket.driverLicence}"></td><td th:unless="${ticket.driverLicence != null}" class="blank">____________________</td></tr>
         <tr th:if="${bulk or ticket.sealNos != null}"><td class="k">Seals</td><td th:if="${ticket.sealNos != null}" class="v mono" th:text="${ticket.sealNos}"></td><td th:unless="${ticket.sealNos != null}" class="blank">____________________</td></tr>
@@ -42,37 +120,33 @@
     </td>
     <td>
       <table class="kv">
-        <tr><td class="k">Order</td><td class="v mono" th:text="${ticket.orderNo ?: 'Not applicable'}"></td></tr>
-        <tr><td class="k">Loading slip</td><td class="v mono" th:text="${ticket.slipNo ?: 'Not applicable'}"></td></tr>
-        <tr><td class="k">Weighbridge</td><td class="v mono" th:text="${ticket.ticketNo}"></td></tr>
-        <tr><td class="k">Invoice</td><td class="v mono" th:text="${ticket.invoiceNo ?: 'Pending'}"></td></tr>
-        <tr><td class="k">Scale</td><td class="v" th:text="${(ticket.scaleName ?: 'Not recorded') + (ticket.source == 'MANUAL' ? ' · by hand' : '')}"></td></tr>
+        <tr th:if="${ticket.orderNo != null}"><td class="k">Order</td><td class="v mono" th:text="${ticket.orderNo}"></td></tr>
+        <tr th:if="${ticket.slipNo != null}"><td class="k">Loading slip</td><td class="v mono" th:text="${ticket.slipNo}"></td></tr>
+        <tr th:if="${ticket.operation == 'DISPATCH'}"><td class="k">Invoice</td><td class="v mono" th:text="${ticket.invoiceNo ?: 'Pending'}"></td></tr>
+        <tr th:if="${ticket.waybillNo != null}"><td class="k">Supplier waybill</td><td class="v mono" th:text="${ticket.waybillNo}"></td></tr>
+        <tr th:if="${ticket.apptNo != null}"><td class="k">Booking</td><td class="v mono" th:text="${ticket.apptNo}"></td></tr>
+        <tr th:if="${ticket.gatePassNo != null}"><td class="k">Gate pass</td><td class="v mono" th:text="${ticket.gatePassNo}"></td></tr>
       </table>
     </td>
   </tr></table>
 </div>
-
-<table class="lines"><thead><tr><th>Goods</th><th>Quantity</th><th class="num">Gross kg</th><th class="num">Tare kg</th><th class="num">Net kg</th></tr></thead>
-<tbody><tr><td th:text="${ticket.product ?: ticket.material}"></td><td th:text="${quantity}"></td>
-  <td class="num mono" th:text="${#numbers.formatDecimal(ticket.grossKg, 1, 'COMMA', 0, 'POINT')}"></td>
-  <td class="num mono" th:text="${#numbers.formatDecimal(ticket.tareKg, 1, 'COMMA', 0, 'POINT')}"></td>
-  <td class="num mono net" th:text="${#numbers.formatDecimal(ticket.netKg, 1, 'COMMA', 0, 'POINT')}"></td></tr></tbody></table>
 <p class="statement">This waybill records the consignment and its measured truck weights. It is not a tax invoice or a new gate-entry authorisation.</p>
 
-<div class="box">
-  <div class="label">Receipt of goods</div>
-  <table class="split"><tr>
-    <td class="left"><div class="fill"></div><div class="fill-label">Quantity received</div></td>
-    <td><div class="fill"></div><div class="fill-label">Date and time</div></td>
-  </tr></table>
-  <div class="fill" style="margin-top: 4pt;"></div><div class="fill-label">Shortages, damage or other remarks</div>
+<div class="box handover">
+  <div class="label">Signatures and receipt of goods</div>
+  <table class="marks">
+    <tr>
+      <td><div class="fill sign"></div><div class="fill-label">Weighbridge operator</div><div class="name" th:text="${operator ?: ' '}">Yaw Mensah</div></td>
+      <td><div class="fill sign"></div><div class="fill-label">Driver / carrier</div><div class="name" th:text="${ticket.driverName ?: ' '}">Kofi Asante</div></td>
+      <td class="last"><div class="fill sign"></div><div class="fill-label">Received by · company stamp</div><div class="name"> </div></td>
+    </tr>
+    <tr>
+      <td><div class="fill"></div><div class="fill-label">Quantity received</div></td>
+      <td><div class="fill"></div><div class="fill-label">Date and time received</div></td>
+      <td class="last"><div class="fill"></div><div class="fill-label">Shortages, damage or remarks</div></td>
+    </tr>
+  </table>
 </div>
-
-<table class="signatures"><tr>
-  <td><div class="line"></div><div class="who">Dispatched by</div></td>
-  <td><div class="line"></div><div class="who">Driver / carrier</div></td>
-  <td><div class="line"></div><div class="who">Received by · company stamp</div></td>
-</tr></table>
 <div th:replace="~{documents/_parts :: verify('Scan to verify this consignment and its current status.')}"></div>
 </div>
 </body></html>
