@@ -6,7 +6,7 @@
 #   scripts/gc3.sh release <commit> <label> <service>...  e.g. scripts/gc3.sh release HEAD signout finance-web
 #   scripts/gc3.sh rollback <release-id>                   undo that release (it must be the live one)
 #   scripts/gc3.sh reset-finance --yes                     fresh Finance & Plant demo data; HR is kept
-#   scripts/gc3.sh seed-admin                              idempotently seed platformadmin in live Keycloak and HR
+#   scripts/gc3.sh seed-admin                              idempotently seed platformadmin and admin in live Keycloak, platformadmin in HR
 #
 # Services: finance-web, finance-api, hr, keycloak. A release builds while the old one keeps serving, keeps gc3's own
 # settings (infra/3in1 on the server: .env, Keycloak realm, compose), tags the images it replaces as
@@ -74,8 +74,12 @@ seed_platform_admin_keycloak() {
   tunnel=$!
   for attempt in $(seq 1 40); do nc -z 127.0.0.1 "$port" 2>/dev/null && break; sleep 0.25; done
   for attempt in 1 2 3 4 5; do
+    # platformadmin signs in with gc3's shared test password; admin with the demo password the owner chose for it.
     if KEYCLOAK_URL="http://127.0.0.1:$port" KEYCLOAK_ADMIN="$admin_user" KEYCLOAK_ADMIN_PASSWORD="$admin_pw" \
-      PLATFORM_ADMIN_PASSWORD="$test_pw" node "$REPO/scripts/seed-platform-admin.mjs"; then
+      PLATFORM_ADMIN_PASSWORD="$test_pw" node "$REPO/scripts/seed-platform-admin.mjs" \
+      && KEYCLOAK_URL="http://127.0.0.1:$port" KEYCLOAK_ADMIN="$admin_user" KEYCLOAK_ADMIN_PASSWORD="$admin_pw" \
+      PLATFORM_ADMIN_USERNAME=admin PLATFORM_ADMIN_EMAIL=admin@pms.local PLATFORM_ADMIN_FIRST_NAME=System \
+      PLATFORM_ADMIN_PASSWORD='Cement@2026!' node "$REPO/scripts/seed-platform-admin.mjs"; then
       ok=0
       break
     fi
@@ -90,7 +94,7 @@ seed_admin() {
   seed_platform_admin_keycloak || die "Keycloak admin seed failed; check connectivity and retry: scripts/gc3.sh seed-admin"
   remote "cd $ROOT/current/src/infra/3in1 && docker compose exec -T hr php artisan db:seed --class='Database\\Seeders\\PlatformAdminSeeder' --force" \
     || die "HR admin seed failed; deploy the HR release first, then retry: scripts/gc3.sh seed-admin"
-  echo "gc3: platformadmin is seeded in Keycloak and HR"
+  echo "gc3: platformadmin is seeded in Keycloak and HR; admin in Keycloak (HR makes its account at first sign-in)"
 }
 
 status() {

@@ -1484,6 +1484,29 @@
       ]
     },
     {
+      "id": "3c7e9a14-6b2d-4f58-a0e1-9d4b2c7f5a83",
+      "username": "admin",
+      "email": "admin@pms.local",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "System",
+      "lastName": "Administrator",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Cement@2026!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "hr_admin",
+        "system_admin",
+        "operations_supervisor",
+        "employee",
+        "default-roles-pms"
+      ]
+    },
+    {
       "id": "e2438af0-adea-414d-9150-d97b59cd35a3",
       "username": "multirole",
       "email": "multirole@pms.local",

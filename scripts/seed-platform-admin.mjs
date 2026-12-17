@@ -9,6 +9,8 @@
  *   PLATFORM_ADMIN_PASSWORD='...' node scripts/seed-platform-admin.mjs
  *   KEYCLOAK_URL=https://id.example KEYCLOAK_ADMIN_PASSWORD=... PLATFORM_ADMIN_PASSWORD='...' \
  *     node scripts/seed-platform-admin.mjs
+ *   PLATFORM_ADMIN_USERNAME=admin PLATFORM_ADMIN_EMAIL=admin@pms.local PLATFORM_ADMIN_FIRST_NAME=System \
+ *     PLATFORM_ADMIN_PASSWORD='...' node scripts/seed-platform-admin.mjs   (the same roles under another sign-in)
  */
 const base = (process.env.KEYCLOAK_URL ?? 'http://localhost:8180').replace(/\/$/, '');
 const realm = process.env.KEYCLOAK_REALM ?? 'pms';
@@ -16,8 +18,8 @@ const adminUser = process.env.KEYCLOAK_ADMIN ?? 'admin';
 const adminPassword = process.env.KEYCLOAK_ADMIN_PASSWORD ?? 'admin';
 const username = process.env.PLATFORM_ADMIN_USERNAME ?? 'platformadmin';
 const email = process.env.PLATFORM_ADMIN_EMAIL ?? 'platformadmin@pms.local';
-const firstName = 'Platform';
-const lastName = 'Administrator';
+const firstName = process.env.PLATFORM_ADMIN_FIRST_NAME ?? 'Platform';
+const lastName = process.env.PLATFORM_ADMIN_LAST_NAME ?? 'Administrator';
 const roles = ['hr_admin', 'system_admin', 'operations_supervisor', 'employee'];
 const resetPassword = process.env.PLATFORM_ADMIN_RESET_PASSWORD === 'true';
 const local = ['localhost', '127.0.0.1', '[::1]'].includes(new URL(base).hostname);
