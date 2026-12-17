@@ -206,3 +206,49 @@ export function chime() {
 export function onlineLabel(names: readonly string[] | undefined): string {
   return names?.length ? `${names.join(", ")} Online` : "Online";
 }
+
+/* ------------------------------------------------------------ a new message, shown beside the corner button */
+
+export type Peek = { conversationId: string; senderName: string; body: string; at: number };
+let peek: Peek | null = null;
+const peekListeners = new Set<() => void>();
+
+export function showPeek(p: Omit<Peek, "at">) {
+  peek = { ...p, at: Date.now() };
+  peekListeners.forEach((l) => l());
+}
+
+export function clearPeek() {
+  if (!peek) return;
+  peek = null;
+  peekListeners.forEach((l) => l());
+}
+
+export function usePeek(): Peek | null {
+  return React.useSyncExternalStore(
+    (l) => { peekListeners.add(l); return () => { peekListeners.delete(l); }; },
+    () => peek,
+    () => null,
+  );
+}
+
+/** What a distributor usually asks each desk: one tap fills the box. */
+export const STARTERS: Record<string, string[]> = {
+  SALES: ["Has my order been approved?", "When can my truck load?", "I'd like to place an order."],
+  ACCOUNTS: ["Has my payment been received?", "Please send my statement.", "What do I owe?"],
+  WEIGHBRIDGE: ["Has my truck been weighed?", "What is the net weight?"],
+  GATE: ["Is my truck inside?", "Has my truck left the plant?"],
+  LOADING_BAY: ["Has loading started?", "When will my truck be loaded?"],
+};
+
+/** A few faces and signs for the box, no picker to load. */
+export const EMOJI = ["👍", "🙏", "✅", "👌", "😊", "🙂", "⏳", "🚚", "📄", "💰", "☎️", "⚠️", "❌", "🎉", "👋", "🔥"];
+
+/** The corner window wide (two panes) or narrow, as each person last left it. */
+const WIDE_KEY = "pms-chat-wide";
+export function wideOn(): boolean {
+  try { return localStorage.getItem(WIDE_KEY) === "on"; } catch { return false; }
+}
+export function setWide(on: boolean) {
+  try { localStorage.setItem(WIDE_KEY, on ? "on" : "off"); } catch { /* Browsers may disable storage. */ }
+}

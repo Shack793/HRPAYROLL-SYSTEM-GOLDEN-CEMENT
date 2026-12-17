@@ -80,9 +80,8 @@ test("the loading bay and the weighbridge talk desk to desk", async ({ browser }
   await expect(row).toBeVisible({ timeout: 15_000 });
   await row.click();
   await expect(bridge.getByRole("heading", { name: "Loading bay" })).toBeVisible();
-  // Each desk has one-tap answers.
-  await bridge.getByRole("button", { name: "Quick replies" }).click();
-  await bridge.getByRole("menuitem", { name: "Weighed out. Go to the gate." }).click();
+  // Each desk has one-tap answers above the box.
+  await bridge.getByRole("group", { name: "Quick replies" }).getByRole("button", { name: "Weighed out. Go to the gate." }).click();
   await bridge.getByLabel("Message", { exact: true }).press("Enter");
   await expect(bay.getByRole("log")).toContainText("Weighed out. Go to the gate.", { timeout: 15_000 });
 });
