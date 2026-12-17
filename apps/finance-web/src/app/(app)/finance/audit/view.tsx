@@ -1,8 +1,8 @@
 "use client";
 
 import type { AuditEntry } from "@pms/api-client";
-import { Badge, Button, cn, type ColumnDef, DataTable, dateTime, EmptyState, humanize, PageHeader, Sheet } from "@pms/ui";
-import { CircleCheck, ShieldCheck, TriangleExclamationPoint } from "lucide-react";
+import { Badge, Button, cn, type ColumnDef, DataTable, dateTime, EmptyState, humanize, PageHeader, Sheet, toast } from "@pms/ui";
+import { ChevronLeft, ChevronRight, CircleCheck, Copy, ShieldCheck, TriangleExclamationPoint } from "lucide-react";
 import { parseAsInteger, parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
 import { DateRange, SearchBox, Toolbar } from "@/components/toolbar";
@@ -27,6 +27,21 @@ export default function AuditPage() {
   const check = useAction(() => api<Verify>("/api/v1/audit/verify"), { invalidate: [], onSuccess: setVerify });
   React.useEffect(() => { check.mutate(undefined); /* once on open */ // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const entries = list.data?.items;
+  const position = entries?.findIndex((entry) => entry.id === open?.id) ?? -1;
+  const previous = position > 0 ? entries?.[position - 1] : undefined;
+  const next = position >= 0 ? entries?.[position + 1] : undefined;
+  React.useEffect(() => {
+    if (!open) return;
+    const move = (event: KeyboardEvent) => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+        || (event.target instanceof HTMLElement && event.target.closest("input,textarea,select,[contenteditable=true]"))) return;
+      if (event.key === "ArrowLeft" && previous) { event.preventDefault(); setOpen(previous); }
+      if (event.key === "ArrowRight" && next) { event.preventDefault(); setOpen(next); }
+    };
+    window.addEventListener("keydown", move);
+    return () => window.removeEventListener("keydown", move);
+  }, [open, previous, next]);
 
   const columns = React.useMemo<ColumnDef<AuditEntry, unknown>[]>(() => [
     { accessorKey: "id", header: "#", cell: ({ row: { original: a } }) => <span className="font-mono text-[12px] text-faint">{a.id}</span> },
@@ -57,7 +72,19 @@ export default function AuditPage() {
       </Toolbar>
       <DataTable columns={columns} data={list.data?.items} loading={list.isLoading} onRowClick={setOpen} getRowId={(a) => String(a.id)} dense
         page={page} pageSize={size} onPageSizeChange={(s) => { setSize(s === 25 ? null : s); setPage(0); }} total={list.data?.total} onPageChange={setPage} empty={<EmptyState icon={<ShieldCheck />} title="No entries match" />} />
-      <Sheet open={!!open} onOpenChange={(o) => !o && setOpen(null)} title={auditAction(open?.action)} subtitle={open ? `Entry #${open.id} · ${open.actorName} · ${dateTime(open.at)}` : null}>
+      <Sheet open={!!open} onOpenChange={(o) => !o && setOpen(null)} width="max-w-3xl"
+        title={open ? <span className="inline-flex items-center gap-2"><ShieldCheck className="size-4 text-faint" /><span>Entry <span className="font-mono">#{open.id}</span></span></span> : "Audit entry"}
+        subtitle={open ? `${auditLabel(open.entityType)} · ${dateTime(open.at)}` : null}
+        actions={open ? <div className="flex items-center gap-2">
+          <span className="hidden sm:inline-flex"><Badge tone="neutral" dot={false}>Recorded</Badge></span>
+          <button type="button" aria-label="Copy audit entry number" title="Copy entry number" className="grid size-7 place-items-center rounded-md text-faint hover:bg-surface-3 hover:text-ink"
+            onClick={async () => { try { await navigator.clipboard.writeText(String(open.id)); toast.success("Entry number copied"); } catch { toast.error("Could not copy the entry number"); } }}><Copy className="size-3.5" /></button>
+          {entries && entries.length > 1 && position >= 0 ? <span className="flex items-center rounded-lg border border-border">
+            <button type="button" aria-label="Previous audit entry" title="Previous entry (left arrow)" disabled={!previous} onClick={() => previous && setOpen(previous)} className="grid size-7 place-items-center text-muted hover:text-ink disabled:opacity-30"><ChevronLeft className="size-4" /></button>
+            <span className="hidden px-1 text-[11px] tabular text-faint sm:inline">{position + 1}/{entries.length}</span>
+            <button type="button" aria-label="Next audit entry" title="Next entry (right arrow)" disabled={!next} onClick={() => next && setOpen(next)} className="grid size-7 place-items-center text-muted hover:text-ink disabled:opacity-30"><ChevronRight className="size-4" /></button>
+          </span> : null}
+        </div> : null}>
         {open ? <AuditDetail entry={open} /> : null}
       </Sheet>
     </>
