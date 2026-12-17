@@ -130,3 +130,48 @@ test("the chat in the bottom right corner: written from the portal home, answere
   await expect(sales.getByRole("heading", { name: "Live Chat", exact: true })).toBeVisible();
   await expect(sales.getByRole("button", { name: /^Live Chat/ })).toHaveCount(0);
 });
+
+test("a new message rings loud on the other screen, even before anyone has opened the chat", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const token = Math.random().toString(36).slice(2, 8);
+  const portal = await signIn(browser, "portal", "/portal", false);
+  const sales = await signIn(browser, "salesofficer", "/sales", false);
+  // Listen in on the Sales screen's sound: each note's loudest point, and whether the browser let it play.
+  await sales.context().addInitScript(() => {
+    const w = window as unknown as { __sound: { peaks: number[]; ctx?: AudioContext }; AudioContext: typeof AudioContext };
+    w.__sound = { peaks: [] };
+    const Real = w.AudioContext;
+    w.AudioContext = class extends Real {
+      constructor(options?: AudioContextOptions) { super(options); w.__sound.ctx = this; }
+      createGain() {
+        const gain = super.createGain();
+        const ramp = gain.gain.exponentialRampToValueAtTime.bind(gain.gain);
+        gain.gain.exponentialRampToValueAtTime = (value: number, at: number) => {
+          if (value > 0.01) w.__sound.peaks.push(value);
+          return ramp(value, at);
+        };
+        return gain;
+      }
+    };
+  });
+  await sales.reload();
+  await expect(sales.getByRole("button", { name: /^Live Chat/ })).toBeVisible();
+  // Whoever sits at the Sales desk has clicked somewhere on the page; the chat itself stays closed.
+  await sales.locator("main").click({ position: { x: 4, y: 4 } });
+
+  await portal.getByRole("button", { name: /^Live Chat/ }).click();
+  await portal.getByRole("dialog", { name: "Chat" }).getByRole("button", { name: "New", exact: true }).click();
+  await portal.getByRole("dialog", { name: "New message" }).getByRole("button", { name: /^Sales/ }).click();
+  await write(portal, `Ring for me ${token}`);
+
+  // Three rising bell notes, rung twice, loud, and actually playing.
+  await expect.poll(() => sales.evaluate(() => (window as unknown as { __sound: { peaks: number[] } }).__sound.peaks.length),
+    { timeout: 15_000 }).toBeGreaterThanOrEqual(18);
+  const heard = await sales.evaluate(() => {
+    const s = (window as unknown as { __sound: { peaks: number[]; ctx?: AudioContext } }).__sound;
+    return { loudest: Math.max(...s.peaks), state: s.ctx?.state };
+  });
+  expect(heard.loudest).toBeGreaterThanOrEqual(0.6);
+  expect(heard.state).toBe("running");
+  await expect(sales.getByRole("status").filter({ hasText: `Ring for me ${token}` })).toBeVisible();
+});

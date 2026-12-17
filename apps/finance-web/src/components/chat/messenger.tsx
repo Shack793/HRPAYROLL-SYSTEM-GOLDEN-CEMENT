@@ -6,7 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
 import { api, ApiError, useApi } from "@/lib/api";
 import {
-  type ChatTarget, type ChatUnread, type Conversation, CONVERSATIONS, desksOf, setSound, soundOn, UNREAD, waited, waiting,
+  type ChatTarget, type ChatUnread, chime, type Conversation, CONVERSATIONS, desksOf, setSound, soundOn, UNREAD, waited, waiting,
 } from "@/lib/chat";
 import { useMe } from "@/lib/me";
 import { NewChat } from "./new-chat";
@@ -194,7 +194,7 @@ function Alerts() {
       ) : null}
       <Tooltip content={sound ? "Sound on" : "Sound off"}>
         <Button size="icon-sm" variant="ghost" aria-label={sound ? "Turn sound off" : "Turn sound on"} aria-pressed={sound}
-          onClick={() => { setSound(!sound); setSoundState(!sound); }}>{sound ? <Volume2 /> : <VolumeX />}</Button>
+          onClick={() => { setSound(!sound); setSoundState(!sound); if (!sound) chime(true); }}>{sound ? <Volume2 /> : <VolumeX />}</Button>
       </Tooltip>
     </>
   );
