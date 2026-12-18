@@ -180,29 +180,135 @@ export function setSound(on: boolean) {
 }
 
 let audio: AudioContext | null = null;
-/** A soft two-note chime, made on the spot (no sound file to load). */
-export function chime() {
-  if (!soundOn() || typeof window === "undefined") return;
+let out: AudioNode | null = null;
+let lastChime = 0;
+
+/** One sound output for the page: loud notes pass through a limiter, so they ring out without crackling. */
+function soundOutput(): { ctx: AudioContext; out: AudioNode } | null {
+  if (typeof window === "undefined") return null;
+  if (!audio) {
+    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctx) return null;
+    audio = new Ctx();
+    const limiter = audio.createDynamicsCompressor();
+    limiter.threshold.value = -6;
+    limiter.knee.value = 3;
+    limiter.ratio.value = 12;
+    limiter.attack.value = 0.002;
+    limiter.release.value = 0.15;
+    limiter.connect(audio.destination);
+    out = limiter;
+  }
+  return { ctx: audio, out: out! };
+}
+
+/**
+ * Browsers keep a page silent until the person first clicks or types on it. Called on every click and key press, so
+ * sound is ready before the first message arrives (and comes back if the browser paused it).
+ */
+export function unlockSound() {
   try {
-    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    audio ??= new Ctx();
-    const t = audio.currentTime;
-    [[880, 0], [1318.5, 0.12]].forEach(([freq, at]) => {
-      const osc = audio!.createOscillator();
-      const gain = audio!.createGain();
-      osc.type = "sine";
-      osc.frequency.value = freq;
-      gain.gain.setValueAtTime(0.0001, t + at);
-      gain.gain.exponentialRampToValueAtTime(0.12, t + at + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + at + 0.35);
-      osc.connect(gain).connect(audio!.destination);
-      osc.start(t + at);
-      osc.stop(t + at + 0.4);
-    });
+    const s = soundOutput();
+    if (s && s.ctx.state === "suspended") void s.ctx.resume().catch(() => undefined);
+  } catch { /* No sound on this browser. */ }
+}
+
+/** One bell note: the note itself, with its octave and twelfth fading faster, as a struck bell does. */
+function bell(ctx: AudioContext, out: AudioNode, freq: number, start: number, level = 1) {
+  ([[1, 0.6 * level, 0.9, "triangle"], [2, 0.22 * level, 0.55, "sine"], [3, 0.1 * level, 0.3, "sine"]] as const).forEach(([times, peak, length, type]) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.value = freq * times;
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(peak, start + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + length);
+    osc.connect(gain).connect(out);
+    osc.start(start);
+    osc.stop(start + length + 0.05);
+  });
+}
+
+/** Rising notes, rung twice: loud and bright, so a new message is heard across the room. Made on the spot (no file to load). */
+const RING = [784, 1046.5, 1568];
+const NOTE_GAP = 0.14;
+const RING_AGAIN = 0.75;
+
+/** The new-message sound. A burst of messages rings once; nothing plays when sound is turned off on Live Chat. */
+export function chime(force = false) {
+  if (!force && !soundOn()) return;
+  const now = Date.now();
+  if (!force && now - lastChime < 1500) return;
+  lastChime = now;
+  try {
+    const s = soundOutput();
+    if (!s) return;
+    if (s.ctx.state === "suspended") void s.ctx.resume().catch(() => undefined);
+    const t = s.ctx.currentTime + 0.03;
+    for (const round of [0, RING_AGAIN]) {
+      RING.forEach((freq, i) => bell(s.ctx, s.out, freq, t + round + i * NOTE_GAP));
+    }
   } catch { /* No sound on this browser. */ }
 }
 
 /** Presence names come from the signed-in people with a live connection to this party. */
 export function onlineLabel(names: readonly string[] | undefined): string {
   return names?.length ? `${names.join(", ")} Online` : "Online";
+}
+
+/* ------------------------------------------------------------ a new message, shown beside the corner button */
+
+export type Peek = { conversationId: string; senderName: string; body: string; at: number };
+let peek: Peek | null = null;
+const peekListeners = new Set<() => void>();
+
+export function showPeek(p: Omit<Peek, "at">) {
+  peek = { ...p, at: Date.now() };
+  peekListeners.forEach((l) => l());
+}
+
+export function clearPeek() {
+  if (!peek) return;
+  peek = null;
+  peekListeners.forEach((l) => l());
+}
+
+export function usePeek(): Peek | null {
+  return React.useSyncExternalStore(
+    (l) => { peekListeners.add(l); return () => { peekListeners.delete(l); }; },
+    () => peek,
+    () => null,
+  );
+}
+
+/** What a distributor usually asks each desk: one tap fills the box. */
+export const STARTERS: Record<string, string[]> = {
+  SALES: ["Has my order been approved?", "When can my truck load?", "I'd like to place an order."],
+  ACCOUNTS: ["Has my payment been received?", "Please send my statement.", "What do I owe?"],
+  WEIGHBRIDGE: ["Has my truck been weighed?", "What is the net weight?"],
+  GATE: ["Is my truck inside?", "Has my truck left the plant?"],
+  LOADING_BAY: ["Has loading started?", "When will my truck be loaded?"],
+};
+
+/** A few faces and signs for the box, no picker to load. */
+export const EMOJI = ["👍", "🙏", "✅", "👌", "😊", "🙂", "⏳", "🚚", "📄", "💰", "☎️", "⚠️", "❌", "🎉", "👋", "🔥"];
+
+/** The corner window wide (two panes) or narrow, as each person last left it. */
+const WIDE_KEY = "pms-chat-wide";
+export function wideOn(): boolean {
+  try { return localStorage.getItem(WIDE_KEY) === "on"; } catch { return false; }
+}
+export function setWide(on: boolean) {
+  try { localStorage.setItem(WIDE_KEY, on ? "on" : "off"); } catch { /* Browsers may disable storage. */ }
+}
+
+/** A soft two-note chime, once: a truck has come in to the loading bay. Quieter than a chat message. */
+export function arrivalChime() {
+  try {
+    const s = soundOutput();
+    if (!s) return;
+    if (s.ctx.state === "suspended") void s.ctx.resume().catch(() => undefined);
+    const t = s.ctx.currentTime + 0.03;
+    [659.25, 987.77].forEach((freq, i) => bell(s.ctx, s.out, freq, t + i * 0.16, 0.35));
+  } catch { /* No sound on this browser. */ }
 }

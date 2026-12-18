@@ -201,7 +201,7 @@ test("the gate records a truck the weighbridge weighed in before the gate saw it
   await expect(weights).toContainText("Exit bridge · loaded");
   await expect(weights).toContainText("Waiting");
   await expect(weights).toContainText("1,550 kg heavier than usual");
-  await expect(page.getByLabel("Where the vehicle is")).toContainText("Point 2");
+  await expect(page.getByRole("region", { name: "What comes next" })).toContainText("Loading point 2");
   await page.keyboard.press("Escape");
 
   // Weighed in with no gate record: the guard checks the truck and records its entry late, on its slip.

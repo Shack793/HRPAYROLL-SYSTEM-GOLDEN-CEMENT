@@ -5,12 +5,25 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import * as React from "react";
 
+const statusOf = (e: unknown) => (e as { status?: number } | null)?.status;
+
+/** Not allowed and not found are final. "Too many requests" waits a few seconds, spread out so the tabs in one office
+ *  do not all come back in the same instant; anything else retries quickly. */
+function retries(n: number, e: unknown) {
+  const status = statusOf(e);
+  if (status === 403 || status === 404) return false;
+  return n < (status === 429 ? 3 : 2);
+}
+function retryDelay(n: number, e: unknown) {
+  return statusOf(e) === 429 ? 4_000 + Math.random() * 6_000 : Math.min(1_000 * 2 ** n, 30_000);
+}
+
 export function Providers({ children }: { children: React.ReactNode }) {
   const [client] = React.useState(
     () =>
       new QueryClient({
         defaultOptions: {
-          queries: { staleTime: 15_000, refetchOnWindowFocus: true, retry: (n, e) => n < 2 && (e as { status?: number }).status !== 403 && (e as { status?: number }).status !== 404 },
+          queries: { staleTime: 15_000, refetchOnWindowFocus: true, retry: retries, retryDelay },
         },
       }),
   );

@@ -19,6 +19,7 @@ import com.pms.finance.sales.internal.LoadingService;
 import com.pms.finance.sales.internal.OrderService;
 import com.pms.finance.sales.internal.Sales;
 import com.pms.finance.staff.StaffApi;
+import com.pms.finance.sales.LoadingApi;
 import com.pms.finance.weighbridge.internal.Gate;
 import com.pms.finance.weighbridge.internal.LoadingBay;
 import com.pms.finance.weighbridge.internal.Register;
@@ -180,6 +181,9 @@ class WeighbridgeIntegrationTest {
                     .doesNotContainPattern("\\d{4}-\\d{2}-\\d{2}T");
             // Labels and copy names print in spaced capitals, so they are matched without the spacing.
             assertThat(text.replaceAll("\\s+", "").toUpperCase()).contains("RECEIPTOFGOODS","CUSTOMERCOPY·1OF4","DRIVERCOPY·2OF4","GATECOPY·3OF4","OFFICECOPY·4OF4");
+            // Built around the weighing, as a weighbridge ticket is: both weights, the net spelled digit by digit, and the net against the slip.
+            assertThat(text).contains("15,000","45,000","Kofi Asante");
+            assertThat(text.replaceAll("\\s+", "").toUpperCase()).contains("WEIGHBRIDGERECORD","NETINWORDS","THREEZEROZEROZEROZEROKILOGRAMS","MATCHESTHESLIP");
         } catch(java.io.IOException ex) {throw new RuntimeException(ex);}
         assertThat(as(OPERATOR,()->waybills.pdf(out.id()))).isEqualTo(waybill);
         assertThat(waybills.state(out.id()).printed()).isTrue();
@@ -654,6 +658,84 @@ class WeighbridgeIntegrationTest {
         assertThat(sent(o, "dispatched:")).as("the order's last truck is out").isEqualTo(1);
     }
 
+    @Test
+    void withoutTheWeighbridgeTheBayLoadsATruckTheGateLetInAndTheGateBillsItAsItLeaves() {
+        CustomerView c = distributor();
+        jdbc.sql("UPDATE customers.customers SET phone = '+233244000998', email = :e WHERE id = :id")
+                .param("e", "orders-" + c.id() + "@example.com").param("id", c.id()).update();
+        String reg = reg("GQ");
+        Sales.OrderView o = confirmedOrder(c, reg);
+        Sales.SlipView slip = loading.forOrder(o.id()).get(0);
+        as(FINANCE, () -> settings.update("sales.weighbridge.dispatch", "false"));
+        try {
+            // Not in through the gate yet: nothing to load.
+            assertRule(() -> as(PACKING, () -> bay.confirm(slip.id(), null)), "NOT_IN_YET");
+            assertThat(bayTruck(slip.id())).satisfies(t -> {
+                assertThat(t.get("loadable")).isEqualTo(false);
+                assertThat((String) t.get("blocked")).contains("gate");
+            });
+            as(OFFICER, () -> orders.sendForLoading(o.id(), null));
+            Gate.PassView pass = as(GATE, () -> gate.admitCement(slip.token()));
+            assertThat(bayTruck(slip.id())).satisfies(t -> {
+                assertThat(t.get("loadable")).isEqualTo(true);
+                assertThat(t.get("onBaySince")).isNotNull();
+                assertThat(((Map<?, ?>) t.get("pass")).get("pass_no")).isEqualTo(pass.passNo());
+            });
+            // In, but not loaded: the gate can't let it out yet.
+            assertThat(as(GATE, () -> gate.exitCheck(pass.id())).reason()).contains("loading bay");
+            assertRule(() -> as(GATE, () -> gate.exit(pass.id(), null)), "NOT_DISPATCHED");
+
+            // The bay marks it loaded, never the sales officer; ten bags short, then counted again.
+            assertRule(() -> as(OFFICER, () -> bay.confirm(slip.id(), null)), "FORBIDDEN");
+            assertRule(() -> as(OFFICER, () -> loading.markLoaded(o.id(), null, slip.id())), "FORBIDDEN");
+            assertRule(() -> as(PACKING, () -> bay.confirm(slip.id(), new BigDecimal("601"))), "BAD_BAGS");
+            LoadingApi.Slip loaded = as(PACKING, () -> bay.confirm(slip.id(), new BigDecimal("590")));
+            assertThat(loaded.status()).isEqualTo("LOADED");
+            assertThat(loaded.loadedBy()).isEqualTo(PACKING.label());
+            assertThat(as(PACKING, () -> bay.confirm(slip.id(), new BigDecimal("598"))).bagsLoaded()).isEqualByComparingTo("598");
+
+            // Marked by mistake: undone, it waits to be loaded again; then loaded once more.
+            LoadingApi.Slip undone = as(PACKING, () -> bay.undo(slip.id(), null));
+            assertThat(undone.status()).isEqualTo("ISSUED");
+            assertThat(undone.bagsLoaded()).isNull();
+            assertThat(undone.loadedBy()).isNull();
+            as(PACKING, () -> bay.confirm(slip.id(), new BigDecimal("598")));
+
+            // Nothing is billed while it is inside: the gate bills it for what the bay put on it as it lets it out.
+            Gate.ExitCheck check = as(GATE, () -> gate.exitCheck(pass.id()));
+            assertThat(check.mayExit()).isTrue();
+            assertThat(check.documentRequired()).isFalse();
+            assertThat(billed(o)).isZero();
+            assertThat(sent(o, "sms:truck-left:" + slip.slipNo())).isZero();
+            assertThat(as(GATE, () -> gate.exit(pass.id(), null)).status()).isEqualTo("LEFT");
+
+            Sales.SlipView gone = loading.get(slip.id());
+            assertThat(gone.status()).isEqualTo("DISPATCHED");
+            assertThat(gone.leftAt()).isNotNull();
+            assertThat(gone.bagsLoaded()).isEqualByComparingTo("598");
+            assertThat(gone.netKg()).isEqualByComparingTo("29900");
+            assertThat(billed(o)).isEqualTo(1);
+            assertThat(orders.get(o.id()).status()).isEqualTo("DISPATCHED");
+            assertThat(sent(o, "sms:truck-left:" + slip.slipNo())).isEqualTo(1);
+            assertRule(() -> as(PACKING, () -> bay.undo(slip.id(), null)), "TOO_LATE");
+            assertThat(jdbc.sql("SELECT kind FROM sales.order_events WHERE order_id = :o ORDER BY id").param("o", o.id()).query(String.class).list())
+                    .containsSubsequence("SENT_FOR_LOADING", "LOADED", "LOAD_RECOUNTED", "LOAD_UNDONE", "LOADED", "DISPATCHED", "TRUCK_LEFT");
+        } finally {
+            as(FINANCE, () -> settings.update("sales.weighbridge.dispatch", "true"));
+        }
+    }
+
+    /** A truck as the loading bay shows it. */
+    private Map<String, Object> bayTruck(UUID slipId) {
+        return as(PACKING, () -> rows(bay.board(null).get("lanes")).stream().flatMap(l -> rows(l.get("trucks")).stream())
+                .filter(t -> slipId.equals(((LoadingApi.Slip) t.get("slip")).id())).findFirst().orElseThrow());
+    }
+
+    private long billed(Sales.OrderView o) {
+        return jdbc.sql("SELECT count(*) FROM billing.billable_items WHERE order_ref = :o AND source_module = 'sales'")
+                .param("o", o.orderNo()).query(Long.class).single();
+    }
+
     private long sent(Sales.OrderView o, String step) {
         return jdbc.sql("SELECT count(*) FROM notifications.outbox WHERE dedupe_key LIKE :k")
                 .param("k", "order:" + o.id() + ":" + step + "%").query(Long.class).single();
@@ -905,6 +987,14 @@ class WeighbridgeIntegrationTest {
         assertThat(out.tareBridge()).isEqualTo("EXIT");
         assertThat(out.outcome()).isEqualTo("RECEIVED");
         assertThat(inventory.balance(m.itemId(), InventoryApi.RAW_MATERIALS)).isEqualByComparingTo(before.add(new BigDecimal("25")));
+        // The receipt waybill names each bridge in the order the truck met them, and weighs the net against the supplier's own waybill.
+        byte[] waybill = as(OPERATOR, () -> waybills.pdf(out.id()));
+        try (var pdf = org.apache.pdfbox.Loader.loadPDF(waybill)) {
+            String text = new org.apache.pdfbox.text.PDFTextStripper().getText(pdf);
+            assertThat(text).contains("Material receipt waybill", "WB-88", "25,000", "40,000", "15,000");
+            assertThat(text.indexOf("Entry weighbridge")).as("weighed loaded at the entry first").isLessThan(text.indexOf("Exit weighbridge")).isNotNegative();
+            assertThat(text.replaceAll("\\s+", "").toUpperCase()).contains("TWOFIVEZEROZEROZEROKILOGRAMS", "MATCHESTHESUPPLIER'SWAYBILL");
+        } catch (java.io.IOException ex) {throw new RuntimeException(ex);}
         assertThat(as(GATE, () -> gate.exit(pass.id(), null)).status()).isEqualTo("LEFT");
     }
 

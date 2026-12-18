@@ -36,14 +36,24 @@ class LoadingBayController {
         return bay.board(date);
     }
 
-    @Operation(summary = "Marks a weighed-in truck loaded (bags: up to the slip; left out, the slip's count); its loaded weight follows"
-            + " from its empty weight and the bags")
+    @Operation(summary = "Marks a truck loaded (bags: up to the slip; left out, the slip's count). With the weighbridge dispatching, after"
+            + " its empty weigh-in; without it, once the gate let it in. Again with another count, the count is corrected")
     @PostMapping("/slips/{id}/loaded")
     @PreAuthorize("hasAnyAuthority('PERM_FINISHED_GOODS_MANAGE', 'PERM_WEIGHBRIDGE_RECORD')")
     LoadingApi.Slip loaded(@PathVariable UUID id, @RequestBody(required = false) Loaded in) {
         return bay.confirm(id, in == null ? null : in.bags());
     }
 
+    @Operation(summary = "Undoes a truck marked loaded by mistake, until it is weighed out or let out: it waits to be loaded again")
+    @PostMapping("/slips/{id}/undo")
+    @PreAuthorize("hasAnyAuthority('PERM_FINISHED_GOODS_MANAGE', 'PERM_WEIGHBRIDGE_RECORD')")
+    LoadingApi.Slip undo(@PathVariable UUID id, @RequestBody(required = false) Undo in) {
+        return bay.undo(id, in == null ? null : in.reason());
+    }
+
     record Loaded(BigDecimal bags) {
+    }
+
+    record Undo(String reason) {
     }
 }

@@ -1461,6 +1461,52 @@
       ]
     },
     {
+      "id": "8b4d2f70-5c1e-4a93-b6d8-3f9a1c2e4d60",
+      "username": "platformadmin",
+      "email": "platformadmin@pms.local",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Platform",
+      "lastName": "Administrator",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Cement@2026!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "hr_admin",
+        "system_admin",
+        "operations_supervisor",
+        "employee",
+        "default-roles-pms"
+      ]
+    },
+    {
+      "id": "3c7e9a14-6b2d-4f58-a0e1-9d4b2c7f5a83",
+      "username": "admin",
+      "email": "admin@pms.local",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "System",
+      "lastName": "Administrator",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Cement@2026!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "hr_admin",
+        "system_admin",
+        "operations_supervisor",
+        "employee",
+        "default-roles-pms"
+      ]
+    },
+    {
       "id": "e2438af0-adea-414d-9150-d97b59cd35a3",
       "username": "multirole",
       "email": "multirole@pms.local",
@@ -1585,6 +1631,7 @@
       ],
       "realmRoles": [
         "hse_officer",
+        "employee",
         "default-roles-pms"
       ]
     },
@@ -1605,6 +1652,7 @@
       ],
       "realmRoles": [
         "hse_manager",
+        "employee",
         "default-roles-pms"
       ]
     },
@@ -1625,6 +1673,7 @@
       ],
       "realmRoles": [
         "lab_analyst",
+        "employee",
         "default-roles-pms"
       ]
     },
@@ -1645,6 +1694,7 @@
       ],
       "realmRoles": [
         "quality_manager",
+        "employee",
         "default-roles-pms"
       ]
     },
@@ -1665,6 +1715,7 @@
       ],
       "realmRoles": [
         "corporate_affairs_officer",
+        "employee",
         "default-roles-pms"
       ]
     },
@@ -1685,6 +1736,7 @@
       ],
       "realmRoles": [
         "corporate_affairs_head",
+        "employee",
         "default-roles-pms"
       ]
     }

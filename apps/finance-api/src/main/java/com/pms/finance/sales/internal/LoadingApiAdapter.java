@@ -27,7 +27,7 @@ class LoadingApiAdapter implements LoadingApi {
                              AND ol.kind = 'PRODUCT' LIMIT 1), l.sku) AS product,
                    l.quantity, l.uom, l.tonnes, l.status, l.vehicle_reg, l.driver_name, l.driver_phone, l.loading_point,
                    o.scheduled_date, l.tare_kg, l.gross_kg, l.net_kg, l.bags_loaded, l.weighbridge_ticket, l.hold_reason,
-                   l.weighed_in_at, l.loaded_at, l.dispatched_at, l.invoice_no
+                   l.weighed_in_at, l.loaded_at, l.dispatched_at, l.invoice_no, l.loaded_by_name AS loaded_by
             FROM sales.loading_slips l
             JOIN sales.orders o ON o.id = l.order_id
             JOIN customers.customers c ON c.id = o.customer_id
@@ -163,7 +163,19 @@ class LoadingApiAdapter implements LoadingApi {
 
     @Override
     public Slip loaded(String ref, BigDecimal bagsLoaded) {
-        Sales.SlipView s = loading.loaded(ref, new LoadingService.Loaded(bagsLoaded, null, null));
+        Sales.SlipView s = loading.loadedAtBay(ref, bagsLoaded);
+        return slip(s.id()).orElseThrow();
+    }
+
+    @Override
+    public Slip loadUndone(String ref, String reason) {
+        Sales.SlipView s = loading.loadUndone(ref, reason);
+        return slip(s.id()).orElseThrow();
+    }
+
+    @Override
+    public Slip dispatchedAtExit(String ref, OffsetDateTime at) {
+        Sales.SlipView s = plainly(() -> loading.dispatchedAtExit(ref, at));
         return slip(s.id()).orElseThrow();
     }
 

@@ -391,6 +391,16 @@
 .portal-truck-scene.is-moving svg { animation:portal-truck-idle 2.4s ease-in-out infinite; }
 .portal-truck-stage { display:flex; gap:5px; }
 .portal-truck-stage span { height:4px; flex:1; border-radius:4px; background:var(--surface-3); }
+/* Truck board: search, filters and the grid or table switch in one row; cards keep their width on a short last page. */
+.portal-board-tools { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-bottom:20px; }
+.portal-board-view { margin-left:auto; }
+.portal-board-tools [role=tablist] { max-width:100%; overflow-x:auto; scrollbar-width:none; }
+.portal-board-tools [role=tab] { white-space:nowrap; flex-shrink:0; }
+.portal-truck-grid.is-board { grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr)); }
+.portal-board-pages { margin-top:16px; border:1px solid var(--border); border-radius:14px; background:var(--surface); }
+.portal-truck-thumb { display:grid; place-items:center; width:50px; height:32px; flex-shrink:0; border-radius:9px; background:var(--surface-2); color:var(--ink); }
+.portal-truck-thumb svg { width:44px; height:20px; }
+@media (max-width: 640px) { .portal-board-view { margin-left:0; } }
 .portal-truck-stage span.is-done { background:var(--accent); }
 .portal-facts { display:grid; grid-template-columns:1fr 1fr; gap:12px; font-size:12px; }
 .portal-facts dt { color:var(--muted); font-size:11px; }
@@ -1459,5 +1469,192 @@ a.shop-chip:hover { border-color:var(--accent); color:var(--accent-ink); }
 .chat-typing i:nth-child(3) { animation-delay:.3s; }
 @keyframes chat-typing { 0%,60%,100% { opacity:.25; transform:translateY(0); } 30% { opacity:.9; transform:translateY(-2px); } }
 @media (prefers-reduced-motion:reduce) { .chat-typing i { animation:none; opacity:.6; } }
+/* ------------------------------------------------------------ Live Chat: the corner window, the conversation, the box */
+.chat-widget { --chat-brand-1:#a8761f; --chat-brand-2:#6e4a10; --chat-brand-3:#3f2a08;
+  box-shadow:0 2px 6px rgba(61,42,11,.08), 0 30px 70px -28px rgba(61,42,11,.55); transform-origin:bottom right; }
+.chat-widget, .chat-messenger, .chat-thread { --chat-mine-1:#a8761f; --chat-mine-2:#83580f; }
+.dark .chat-widget { --chat-brand-1:#5b4418; --chat-brand-2:#2f2311; --chat-brand-3:#17110a; box-shadow:0 2px 8px rgba(0,0,0,.45), 0 30px 70px -24px rgba(0,0,0,.8); }
+.dark .chat-widget, .dark .chat-messenger, .dark .chat-thread { --chat-mine-1:#e2b553; --chat-mine-2:#c99630; }
+@media (min-width:768px) { @media (prefers-reduced-motion:no-preference) { .chat-widget { animation:chat-open .26s cubic-bezier(.2,.9,.3,1.15); } } }
+@keyframes chat-open { from { opacity:0; transform:translateY(14px) scale(.96); } to { opacity:1; transform:none; } }
+
+.chat-brand { position:relative; isolation:isolate; overflow:hidden; color:#fff8ea; --chat-ring:var(--chat-brand-2,#6e4a10);
+  background:radial-gradient(120% 150% at 100% 0%, color-mix(in srgb,var(--chat-brand-1,#a8761f) 85%,#ffd98a) 0%, transparent 58%),
+    linear-gradient(140deg, var(--chat-brand-2,#6e4a10), var(--chat-brand-3,#3f2a08)); }
+.chat-brand::after { content:""; position:absolute; right:-70px; top:-120px; z-index:-1; width:250px; height:250px; border-radius:50%;
+  border:1px solid rgba(255,226,160,.22); box-shadow:0 0 0 28px rgba(255,226,160,.05), 0 0 0 60px rgba(255,226,160,.03); pointer-events:none; }
+.chat-head.chat-brand { box-shadow:0 1px 0 rgba(0,0,0,.08); }
+.chat-eyebrow { color:#f3d48f; font-size:10.5px; font-weight:650; letter-spacing:.2em; text-transform:uppercase; }
+.chat-icon-btn { display:inline-grid; place-items:center; width:32px; height:32px; flex-shrink:0; border-radius:10px; color:var(--muted); transition:background .15s, color .15s; }
+.chat-icon-btn:hover { background:var(--surface-3); color:var(--fg); }
+.chat-icon-btn:disabled { opacity:.5; pointer-events:none; }
+.chat-icon-btn svg { width:17px; height:17px; }
+.chat-brand .chat-icon-btn { color:rgba(255,246,226,.82); }
+.chat-brand .chat-icon-btn:hover { background:rgba(255,255,255,.14); color:#fff; }
+.chat-new { color:#3f2a08; background:linear-gradient(180deg,#fff7e4,#f2dca8); box-shadow:0 4px 14px -6px rgba(0,0,0,.45), inset 0 1px 0 #fff; transition:transform .15s; }
+.chat-new:hover { transform:translateY(-1px); }
+.chat-shortcut { color:#fff8ea; background:rgba(255,255,255,.12); box-shadow:inset 0 0 0 1px rgba(255,236,190,.22); backdrop-filter:blur(6px); transition:background .15s, transform .15s; }
+.chat-shortcut:hover { background:rgba(255,255,255,.2); transform:translateY(-1px); }
+.chat-search { background:var(--surface); border:1px solid var(--border); box-shadow:0 10px 26px -14px rgba(61,42,11,.5); transition:border-color .15s, box-shadow .15s; }
+.chat-search:focus-within { border-color:var(--accent); box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 14%,transparent), 0 10px 26px -14px rgba(61,42,11,.5); }
+.chat-filter { display:inline-flex; align-items:center; height:30px; padding:0 12px; border-radius:999px; font-size:12.5px; font-weight:600; color:var(--muted);
+  background:var(--surface-2); box-shadow:inset 0 0 0 1px var(--border); transition:background .15s, color .15s; }
+.chat-filter:hover { color:var(--fg); }
+.chat-filter[aria-pressed="true"] { color:var(--accent-fg); background:linear-gradient(135deg,var(--chat-mine-1,var(--accent)),var(--chat-mine-2,var(--accent))); box-shadow:0 4px 12px -6px color-mix(in srgb,var(--accent) 70%,transparent); }
+.chat-filter[aria-pressed="true"] .chat-count { background:rgba(255,255,255,.25); color:inherit; }
+.chat-count { display:inline-grid; place-items:center; min-width:18px; height:18px; padding:0 5px; border-radius:999px; font-size:10.5px; font-weight:700; line-height:1;
+  color:var(--accent-fg); background:var(--accent); font-variant-numeric:tabular-nums; }
+
+.chat-row { border-bottom:1px solid color-mix(in srgb,var(--border) 70%,transparent); }
+.chat-row.is-unread::before { content:""; position:absolute; left:0; top:12px; bottom:12px; width:3px; border-radius:0 3px 3px 0; background:var(--accent); }
+.chat-row:hover .chat-avatar { transform:scale(1.04); }
+.chat-avatar { transition:transform .2s; box-shadow:inset 0 0 0 1px rgba(0,0,0,.04); }
+.chat-avatar-desk { color:var(--accent-ink); background:linear-gradient(140deg,#fbefd2,#f0d9a5); }
+.chat-avatar-customer { color:#7a4a12; background:linear-gradient(140deg,#fde7c8,#f5c98d); }
+.chat-avatar-user { color:var(--violet,#5b46b0); background:linear-gradient(140deg,#ece7fb,#d9cff6); }
+.dark .chat-avatar-desk { color:#f6dc93; background:linear-gradient(140deg,#4a3a1c,#33270f); }
+.dark .chat-avatar-customer { color:#ffd8a0; background:linear-gradient(140deg,#4d3517,#35240d); }
+.dark .chat-avatar-user { color:#cfc3ff; background:linear-gradient(140deg,#3a3260,#27213f); }
+@media (prefers-reduced-motion:no-preference) { .chat-online { animation:chat-breathe 2.6s ease-in-out infinite; } }
+@keyframes chat-breathe { 0%,100% { box-shadow:0 0 0 0 color-mix(in srgb,var(--good) 45%,transparent); } 60% { box-shadow:0 0 0 4px transparent; } }
+
+.chat-pill { display:inline-flex; align-items:center; height:20px; padding:0 8px; border-radius:999px; font-size:11px; font-weight:600; color:var(--muted); background:var(--surface-3); }
+.chat-brand .chat-pill { color:#fff8ea; background:rgba(255,255,255,.16); }
+.chat-take { background:linear-gradient(90deg,color-mix(in srgb,var(--warn-soft,#fbecc8) 80%,var(--surface)),var(--surface)); }
+.chat-cta { color:var(--accent-fg); background:linear-gradient(135deg,var(--chat-mine-1,var(--accent)),var(--chat-mine-2,var(--accent)));
+  box-shadow:0 6px 16px -8px color-mix(in srgb,var(--accent) 80%,transparent), inset 0 1px 0 rgba(255,255,255,.22); transition:transform .15s, box-shadow .15s; }
+.chat-cta:hover { transform:translateY(-1px); box-shadow:0 10px 20px -10px color-mix(in srgb,var(--accent) 90%,transparent), inset 0 1px 0 rgba(255,255,255,.22); }
+
+.chat-wall { background-color:var(--bg); background-image:radial-gradient(color-mix(in srgb,var(--accent) 9%,transparent) 1px, transparent 1.2px); background-size:18px 18px; }
+.chat-day { padding:3px 11px; border-radius:999px; font-size:11px; font-weight:600; color:var(--muted); background:color-mix(in srgb,var(--surface) 88%,transparent);
+  box-shadow:0 0 0 1px var(--border), 0 2px 6px -3px rgba(61,42,11,.2); backdrop-filter:blur(6px); }
+.chat-system { max-width:90%; padding:4px 12px; border-radius:999px; text-align:center; font-size:11.5px; color:var(--muted); background:color-mix(in srgb,var(--surface-3) 85%,transparent); }
+.chat-bubble { position:relative; max-width:100%; padding:7px 11px 7px 12px; border-radius:18px; font-size:14px; line-height:1.45; }
+.chat-bubble-mine { color:#fffaf0; background:linear-gradient(135deg,var(--chat-mine-1),var(--chat-mine-2)); box-shadow:0 4px 12px -8px color-mix(in srgb,var(--accent) 85%,transparent); }
+.dark .chat-bubble-mine { color:#1d1406; }
+.chat-bubble-theirs { color:var(--fg); background:var(--surface); box-shadow:0 0 0 1px var(--border), 0 3px 10px -8px rgba(61,42,11,.35); }
+.chat-bubble-failed { opacity:.75; box-shadow:0 0 0 2px var(--bad); }
+.chat-meta { float:right; display:inline-flex; align-items:center; gap:3px; margin:7px 0 -3px 10px; font-size:10.5px; line-height:1; opacity:.68; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.chat-meta svg { width:13px; height:13px; }
+.chat-bubble-mine .chat-meta { opacity:.85; }
+.chat-tick-seen { color:#bff0d6; }
+.dark .chat-tick-seen { color:#0e5a39; }
+.chat-hover-action { display:grid; place-items:center; width:26px; height:26px; border-radius:8px; color:var(--faint); }
+.chat-hover-action:hover { background:var(--surface-3); color:var(--fg); }
+.chat-hover-action svg { width:14px; height:14px; }
+@media (hover:none) { .chat-hover-action { display:none; } }
+@media (prefers-reduced-motion:no-preference) { .chat-pop { animation:chat-pop .28s cubic-bezier(.2,.9,.3,1.2) both; } }
+@keyframes chat-pop { from { opacity:0; transform:translateY(8px) scale(.97); } to { opacity:1; transform:none; } }
+.chat-jump { color:var(--accent-fg); background:linear-gradient(135deg,var(--chat-mine-1,var(--accent)),var(--chat-mine-2,var(--accent))); box-shadow:0 10px 24px -10px rgba(61,42,11,.7); }
+.chat-pill-btn { display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 12px; border-radius:999px; font-size:12px; font-weight:600; color:var(--muted);
+  background:var(--surface); box-shadow:0 0 0 1px var(--border); }
+.chat-pill-btn:hover { color:var(--fg); }
+
+.chat-box:focus-within { border-color:var(--accent); background:var(--surface); box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 12%,transparent); }
+.chat-chip { height:30px; padding:0 12px; border-radius:999px; font-size:12.5px; font-weight:550; color:var(--accent-ink); background:var(--accent-soft);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 22%,transparent); transition:background .15s, transform .15s; white-space:nowrap; }
+.chat-chip:hover { transform:translateY(-1px); background:color-mix(in srgb,var(--accent-soft) 70%,var(--accent) 12%); }
+.chat-send { color:var(--faint); background:var(--surface-3); transition:transform .18s cubic-bezier(.2,.9,.3,1.3), background .18s, color .18s, box-shadow .18s; }
+.chat-send.is-ready { color:var(--accent-fg); background:linear-gradient(135deg,var(--chat-mine-1,var(--accent)),var(--chat-mine-2,var(--accent))); box-shadow:0 6px 14px -6px color-mix(in srgb,var(--accent) 85%,transparent); }
+.chat-send.is-ready:hover { transform:scale(1.06) rotate(-6deg); }
+.chat-send:disabled:not(.is-ready) { cursor:default; }
+.chat-empty-mark { color:var(--accent-ink); background:linear-gradient(140deg,var(--accent-soft),color-mix(in srgb,var(--accent-soft) 60%,var(--accent) 20%)); box-shadow:0 12px 26px -14px color-mix(in srgb,var(--accent) 80%,transparent); }
+.chat-fade { -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent); mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent); }
+.scrollbar-none { scrollbar-width:none; }
+.scrollbar-none::-webkit-scrollbar { display:none; }
+
+.chat-launcher { color:#fffaf0; background:linear-gradient(135deg,#b07f28,#7a5212 60%,#5e3e0b);
+  box-shadow:0 14px 30px -12px rgba(94,62,11,.85), 0 2px 6px rgba(61,42,11,.2), inset 0 1px 0 rgba(255,231,176,.4); transition:transform .2s, box-shadow .2s; }
+.chat-launcher:hover { transform:translateY(-2px); box-shadow:0 18px 34px -12px rgba(94,62,11,.9), 0 2px 6px rgba(61,42,11,.2), inset 0 1px 0 rgba(255,231,176,.4); }
+.dark .chat-launcher { color:#1d1406; background:linear-gradient(135deg,#f6dc93,#e2b553 55%,#c18f33); box-shadow:0 14px 30px -12px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,250,230,.6); }
+.chat-launcher-badge { color:#fff; background:var(--bad); box-shadow:0 0 0 2px var(--bg); }
+@media (prefers-reduced-motion:no-preference) {
+  .chat-launcher[data-unread="true"]::before { content:""; position:absolute; inset:-5px; border-radius:inherit; border:2px solid color-mix(in srgb,var(--accent) 60%,transparent); animation:chat-ping 2.2s cubic-bezier(0,0,.2,1) infinite; pointer-events:none; }
+  .chat-launcher[data-unread="true"] .chat-launcher-icon { animation:chat-wiggle 2.2s ease-in-out infinite; }
+  .chat-peek { animation:chat-open .3s cubic-bezier(.2,.9,.3,1.15); }
+}
+@keyframes chat-ping { 0% { opacity:.9; transform:scale(1); } 80%,100% { opacity:0; transform:scale(1.18); } }
+@keyframes chat-wiggle { 0%,70%,100% { transform:none; } 76% { transform:rotate(-12deg); } 84% { transform:rotate(10deg); } 92% { transform:rotate(-5deg); } }
+.chat-peek { border-radius:18px; background:var(--surface); border:1px solid var(--border); box-shadow:0 2px 6px rgba(61,42,11,.08), 0 24px 50px -22px rgba(61,42,11,.55); transform-origin:bottom right; }
+.chat-peek::after { content:""; position:absolute; right:26px; bottom:-7px; width:14px; height:14px; transform:rotate(45deg); background:var(--surface); border-right:1px solid var(--border); border-bottom:1px solid var(--border); }
+@media (max-width:767px) {
+  .chat-widget > .chat-thread > .chat-brand, .chat-widget .chat-brand:first-child { padding-top:calc(env(safe-area-inset-top) + 12px); }
+}
+
 /* On a phone the portal's quick navigation sits along the bottom: Messages stops above it. */
 @media (max-width:767px) { .portal-shell .chat-messenger { height:calc(100dvh - 76px - 4rem - 64px); } }
+
+/* Narrow panels use a vertical journey so stage names and full timestamps stay readable. */
+@media (max-width: 639px) {
+  .op-journey { margin: 14px 0 0; padding-top: 0; }
+  .op-journey > .gt-road-track, .op-journey > .gt-road-fill, .op-journey > .gt-road-truck { display: none; }
+  .op-journey ol { display: grid; gap: 14px; }
+  .op-journey li { display: grid; width: auto; grid-template-columns: 26px minmax(0,1fr); column-gap: 10px; align-items: start; }
+  .op-journey .gt-stop { grid-column: 1; grid-row: 1 / span 3; }
+  .op-journey .gt-stop-label, .op-journey .gt-stop-time { grid-column: 2; width: auto; text-align: left; margin-top: 2px; }
+}
+
+@media (max-width: 639px) {
+  .op-detail-sheet > div:first-child { position: relative; flex-wrap: wrap; gap: 10px; }
+  .op-detail-sheet > div:first-child > div:first-child { width: 100%; flex: none; padding-right: 32px; }
+  .op-detail-sheet > div:first-child > div:last-child { width: 100%; }
+  .op-detail-sheet > div:first-child > div:last-child > div { width: 100%; min-width: 0; flex-wrap: wrap; gap: 6px; }
+  .op-detail-sheet > div:first-child > div:last-child > button { position: absolute; top: 14px; right: 16px; }
+}
+
+/* ---------- The loading bay: counts, number plates, the bay's cards and sheet ---------- */
+.bay-page { padding-bottom:88px; } /* room for the Live Chat button */
+.ops-nav-menu { display:none; }
+@media (max-width:600px) { .ops-nav { display:none; } .ops-nav-menu { display:block; } }
+.bay-counts { display:flex; gap:8px; overflow-x:auto; scrollbar-width:none; margin:0 -4px; padding:0 4px 2px; }
+.bay-counts::-webkit-scrollbar { display:none; }
+.bay-count { display:inline-flex; align-items:center; gap:8px; flex-shrink:0; white-space:nowrap; height:36px; padding:0 13px; border:1px solid var(--border); border-radius:999px; background:var(--surface); font-size:12.5px; font-weight:500; color:var(--muted); transition:border-color .2s, background .2s, color .2s; }
+.bay-count strong { font-size:13px; font-weight:700; color:var(--ink); }
+.bay-count:hover { border-color:var(--accent); color:var(--ink); }
+.bay-count[aria-pressed="true"] { border-color:var(--accent); background:var(--accent-soft); color:var(--accent-ink); }
+.bay-count[aria-pressed="true"] strong { color:var(--accent-ink); }
+.bay-count-dot { width:8px; height:8px; flex:none; border-radius:999px; background:var(--border-strong); }
+.bay-count[data-stage="bay"] .bay-count-dot { background:var(--accent); }
+.bay-count[data-stage="loaded"] .bay-count-dot { background:var(--violet); }
+.bay-count[data-stage="held"] .bay-count-dot { background:var(--bad); }
+.bay-count[data-stage="coming"] .bay-count-dot { background:var(--faint); }
+
+/* A Ghana number plate: white, black letters, a thin dark rim. */
+.bay-plate { display:inline-flex; align-items:center; gap:6px; width:max-content; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:2px 9px 2px 4px; border:1.5px solid #20262e; border-radius:6px; background:#fff; color:#111418; font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:14.5px; font-weight:700; letter-spacing:.06em; line-height:1.35; box-shadow:inset 0 0 0 1px #fff, 0 1px 0 #0000000d; }
+.bay-plate::before { content:"GH"; padding:1px 3px; border-radius:3px; background:#0f6b3a; color:#fff; font-size:8.5px; letter-spacing:.04em; line-height:1.2; }
+
+.bay-where { display:flex; align-items:center; gap:7px; min-width:0; border-radius:8px; padding:5px 8px; font-size:11.5px; font-weight:500; }
+.bay-where.is-good { background:var(--good-soft); color:var(--good); }
+.bay-where.is-good .bay-live, .bay-where.is-good .bay-live::after { background:var(--good); }
+.bay-where.is-warn { background:var(--warn-soft); color:var(--warn); }
+.bay-where.is-warn .bay-live, .bay-where.is-warn .bay-live::after { background:var(--warn); }
+.bay-where.is-violet { background:var(--violet-soft); color:var(--violet); }
+.bay-where.is-muted { background:var(--surface-2); color:var(--muted); }
+.bay-where.is-faint { padding:0; color:var(--faint); }
+.bay-load { height:42px; font-size:14px; font-weight:600; }
+.bay-card-new { animation:bay-arrived 1.6s ease-out 3; }
+@keyframes bay-arrived { 0% { box-shadow:0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); } 100% { box-shadow:0 0 0 12px transparent; } }
+.bay-free { display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:12px; color:var(--faint); }
+.bay-free span { padding:2px 8px; border-radius:999px; background:var(--surface-2); color:var(--muted); font-weight:600; font-size:11px; }
+
+.bay-stepper { display:inline-flex; align-items:stretch; overflow:hidden; border:1px solid var(--border); border-radius:12px; background:var(--surface); }
+.bay-stepper > button { display:grid; place-items:center; width:46px; color:var(--ink); background:var(--surface-2); transition:background .15s; }
+.bay-stepper > button:hover:not(:disabled) { background:var(--accent-soft); color:var(--accent-ink); }
+.bay-stepper > button:disabled { color:var(--faint); cursor:not-allowed; }
+.bay-stepper > button svg { width:18px; height:18px; }
+.bay-stepper input { border-top:0; border-bottom:0; box-shadow:none; }
+
+.bay-scan { position:relative; overflow:hidden; aspect-ratio:4/3; border-radius:14px; background:#0b0d10; }
+.bay-scan video { width:100%; height:100%; object-fit:cover; }
+.bay-scan span { position:absolute; inset:18% 22%; border:2px solid #ffffffd9; border-radius:14px; box-shadow:0 0 0 999px #0000004d; }
+
+/* Large text, for a tablet mounted at the bay. */
+.bay-large .bay-lanes, .bay-large .bay-counts { zoom:1.18; }
+
+/* On a phone the truck's sheet rises from the bottom, its buttons in reach of the thumb. */
+@media (max-width:639px) {
+  .bay-sheet { top:auto !important; bottom:0; left:0 !important; width:100% !important; max-width:none !important; --tw-translate-x:0 !important; --tw-translate-y:0 !important; translate:0 0 !important; transform:none !important; border-radius:20px 20px 0 0 !important; padding-bottom:env(safe-area-inset-bottom); }
+  .bay-sheet > div:last-child { border-radius:0 !important; }
+  .bay-sheet > div:last-child button { flex:1; }
+}
+@media (prefers-reduced-motion:reduce) { .bay-card-new { animation:none; box-shadow:0 0 0 3px var(--accent-soft); } }

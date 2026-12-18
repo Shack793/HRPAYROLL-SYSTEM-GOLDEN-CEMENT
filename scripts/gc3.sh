@@ -6,6 +6,7 @@
 #   scripts/gc3.sh release <commit> <label> <service>...  e.g. scripts/gc3.sh release HEAD signout finance-web
 #   scripts/gc3.sh rollback <release-id>                   undo that release (it must be the live one)
 #   scripts/gc3.sh reset-finance --yes                     fresh Finance & Plant demo data; HR is kept
+#   scripts/gc3.sh seed-admin                              idempotently seed platformadmin and admin in live Keycloak, platformadmin in HR
 #
 # Services: finance-web, finance-api, hr, keycloak. A release builds while the old one keeps serving, keeps gc3's own
 # settings (infra/3in1 on the server: .env, Keycloak realm, compose), tags the images it replaces as
@@ -48,6 +49,52 @@ switch_to() {
 
 start() { # services..., always from current and with --no-deps, so PostgreSQL and Keycloak are never recreated
   remote "cd $ROOT/current/src/infra/3in1 && docker compose up -d --no-deps $*" 2>&1 | grep -E 'Started|Error|error' || true
+}
+
+read_live_env() {
+  remote "grep -m1 '^$1=' $ROOT/current/src/infra/3in1/.env | cut -d= -f2-"
+}
+
+seed_platform_admin_keycloak() {
+  local admin_user admin_pw test_pw id_port port tunnel attempt ok=1
+  admin_user=$(read_live_env KEYCLOAK_ADMIN) || true
+  admin_user="${admin_user:-admin}"
+  admin_pw=$(read_live_env KEYCLOAK_ADMIN_PASSWORD) || return 1
+  test_pw=$(read_live_env TEST_USER_PASSWORD) || return 1
+  id_port=$(read_live_env ID_PORT) || true
+  id_port="${id_port:-3321}"
+  [ -n "$admin_pw" ] && [ -n "$test_pw" ] || {
+    echo "gc3: live Keycloak env is missing KEYCLOAK_ADMIN_PASSWORD or TEST_USER_PASSWORD" >&2
+    return 1
+  }
+  # gc3's public sign-in address serves only the pms realm's pages, so the admin API is reached over SSH on the
+  # server's own Keycloak port.
+  port=$((20000 + RANDOM % 20000))
+  ssh -i "$KEY" -o BatchMode=yes -o ConnectTimeout=20 -o ExitOnForwardFailure=yes -N -L "$port:127.0.0.1:$id_port" "$HOST" &
+  tunnel=$!
+  for attempt in $(seq 1 40); do nc -z 127.0.0.1 "$port" 2>/dev/null && break; sleep 0.25; done
+  for attempt in 1 2 3 4 5; do
+    # platformadmin signs in with gc3's shared test password; admin with the demo password the owner chose for it.
+    if KEYCLOAK_URL="http://127.0.0.1:$port" KEYCLOAK_ADMIN="$admin_user" KEYCLOAK_ADMIN_PASSWORD="$admin_pw" \
+      PLATFORM_ADMIN_PASSWORD="$test_pw" node "$REPO/scripts/seed-platform-admin.mjs" \
+      && KEYCLOAK_URL="http://127.0.0.1:$port" KEYCLOAK_ADMIN="$admin_user" KEYCLOAK_ADMIN_PASSWORD="$admin_pw" \
+      PLATFORM_ADMIN_USERNAME=admin PLATFORM_ADMIN_EMAIL=admin@pms.local PLATFORM_ADMIN_FIRST_NAME=System \
+      PLATFORM_ADMIN_PASSWORD='Cement@2026!' node "$REPO/scripts/seed-platform-admin.mjs"; then
+      ok=0
+      break
+    fi
+    [ "$attempt" -eq 5 ] || sleep 4
+  done
+  kill "$tunnel" 2>/dev/null || true
+  wait "$tunnel" 2>/dev/null || true
+  return "$ok"
+}
+
+seed_admin() {
+  seed_platform_admin_keycloak || die "Keycloak admin seed failed; check connectivity and retry: scripts/gc3.sh seed-admin"
+  remote "cd $ROOT/current/src/infra/3in1 && docker compose exec -T hr php artisan db:seed --class='Database\\Seeders\\PlatformAdminSeeder' --force" \
+    || die "HR admin seed failed; deploy the HR release first, then retry: scripts/gc3.sh seed-admin"
+  echo "gc3: platformadmin is seeded in Keycloak and HR; admin in Keycloak (HR makes its account at first sign-in)"
 }
 
 status() {
@@ -120,6 +167,8 @@ release() {
   start "$@"
   [ -z "${GC3_NGINX_SITE:-}" ] || as_root "systemctl reload nginx"
   sleep 8
+  echo "== ensuring the seeded platform administrator in Keycloak"
+  seed_platform_admin_keycloak || die "Keycloak admin seed failed after switching to $id; fix connectivity, then run: scripts/gc3.sh seed-admin"
   status
   echo "Undo with: scripts/gc3.sh rollback $id"
 }
@@ -182,5 +231,6 @@ case "${1:-}" in
   release) shift; release "$@" ;;
   rollback) shift; rollback "$@" ;;
   reset-finance) shift; reset_finance "$@" ;;
+  seed-admin) seed_admin ;;
   *) sed -n '2,19p' "$0"; exit 1 ;;
 esac

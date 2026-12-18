@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import * as React from "react";
 import { useApi } from "@/lib/api";
 import {
-  type ChatMessage, type ChatUnread, chime, CHAT, desksOf, isLooking, messagesKey, noteTyping, stopTyping, UNREAD,
+  type ChatMessage, type ChatUnread, chime, CHAT, desksOf, isLooking, messagesKey, noteTyping, showPeek, stopTyping, UNREAD, unlockSound,
 } from "@/lib/chat";
 import { useLiveEvents } from "@/lib/live";
 import { isRetailer, useMe } from "@/lib/me";
@@ -29,6 +29,16 @@ export function ChatNotifier({ portal }: { portal: boolean }) {
   const team = portal && !isRetailer(me) ? me.customerId : null;
   const ownsParty = (p: { type: string; key: string }) =>
     (p.type === "DESK" && desks.includes(p.key)) || (p.type === "CUSTOMER" && p.key === team) || (p.type === "USER" && p.key === me.id);
+
+  // Browsers stay silent until the person clicks or types on the page: open the sound then, so the first message is heard.
+  React.useEffect(() => {
+    window.addEventListener("pointerdown", unlockSound, { passive: true });
+    window.addEventListener("keydown", unlockSound);
+    return () => {
+      window.removeEventListener("pointerdown", unlockSound);
+      window.removeEventListener("keydown", unlockSound);
+    };
+  }, []);
 
   useLiveEvents((event, data) => {
     if (event === "reconnected") {
@@ -57,6 +67,7 @@ export function ChatNotifier({ portal }: { portal: boolean }) {
       const mine = parties.length === 0 || parties.some((p) => ownsParty(p));
       if (mine && m.senderId !== me.id && m.kind === "TEXT" && !isLooking(conversationId)) {
         chime();
+        showPeek({ conversationId, senderName: m.senderName, body: m.body || (m.attachment ? (m.attachment.contentType === "application/pdf" ? "Sent a PDF" : "Sent a photo") : "") });
         if (typeof document !== "undefined" && document.visibilityState !== "visible" && "Notification" in window && Notification.permission === "granted") {
           try {
             const n = new Notification(m.senderName, {

@@ -5,8 +5,14 @@ import com.pms.finance.documents.DocumentsApi;
 import com.pms.finance.platform.Ids;
 import com.pms.finance.platform.error.BusinessRuleException;
 import com.pms.finance.platform.audit.AuditService;
+import com.pms.finance.platform.settings.SettingKey;
+import com.pms.finance.platform.settings.SettingsService;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Duration;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -20,8 +26,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The waybill a weighed truck leaves with: four labelled copies of one document (customer or supplier, driver, gate or
- * stores, office). The seals on a bulk load and the driver's licence are entered before it is first printed; after
- * that the waybill is stored and every print returns the same document.
+ * stores, office). It is built around the weighing, as a weighbridge ticket is: each weight with its bridge, time and
+ * operator, the net in figures and spelled out digit by digit, and the net against the slip or the supplier's own
+ * waybill. The seals on a bulk load and the driver's licence are entered before it is first printed; after that the
+ * waybill is stored and every print returns the same document.
  */
 @Service
 @Transactional
@@ -32,8 +40,9 @@ public class Waybills implements DocumentsApi.StatusSource, DocumentsApi.Reprint
     private final DocumentsApi documents;
     private final JdbcClient jdbc;
     private final AuditService audit;
-    public Waybills(Tickets tickets, DocumentsApi documents, JdbcClient jdbc, AuditService audit) {
-        this.tickets=tickets; this.documents=documents; this.jdbc=jdbc; this.audit=audit;
+    private final SettingsService settings;
+    public Waybills(Tickets tickets, DocumentsApi documents, JdbcClient jdbc, AuditService audit, SettingsService settings) {
+        this.tickets=tickets; this.documents=documents; this.jdbc=jdbc; this.audit=audit; this.settings=settings;
     }
 
     /** Whether the truck's waybill can be printed, whether it has been, and the seals and licence it carries. */
@@ -98,6 +107,20 @@ public class Waybills implements DocumentsApi.StatusSource, DocumentsApi.Reprint
         model.put("bulk", bulk(t));
         model.put("copies", dispatch ? List.of("Customer copy", "Driver copy", "Gate copy", "Office copy")
                 : List.of("Supplier copy", "Driver copy", "Stores copy", "Office copy"));
+        // In the order the truck met the bridges: a cement truck comes in empty and leaves loaded, a supplier's the other way.
+        var tare=weighing("Empty", "Tare", t.tareKg(), t.tareBridge(), t.tareAt(), t.tareBy(), t.tareSource(), t);
+        var gross=weighing("Loaded", "Gross", t.grossKg(), t.grossBridge(), t.grossAt(), t.grossBy(), t.grossSource(), t);
+        model.put("weighings", dispatch ? List.of(tare, gross) : List.of(gross, tare));
+        model.put("netKg", kg(t.netKg()));
+        model.put("netTonnes", Amounts.quantityText(t.netKg().divide(new BigDecimal("1000"), 3, RoundingMode.HALF_UP)) + " tonnes");
+        model.put("netWords", digitsInWords(t.netKg()));
+        model.put("netWhat", dispatch ? "Net cement" : "Net " + (t.material() == null ? "material" : t.material().toLowerCase(Locale.ROOT)));
+        OffsetDateTime firstAt=dispatch ? t.tareAt() : t.grossAt(), secondAt=dispatch ? t.grossAt() : t.tareAt();
+        model.put("between", firstAt != null && secondAt != null && !secondAt.isBefore(firstAt) ? duration(Duration.between(firstAt, secondAt)) : null);
+        model.put("check", dispatch ? slipCheck(t) : supplierCheck(t));
+        model.put("weighingNos", t.secondTicketNo() == null ? t.ticketNo() : t.ticketNo() + " · " + t.secondTicketNo());
+        String operator=dispatch ? t.grossBy() : t.tareBy();
+        model.put("operator", operator != null ? operator : t.operatorName());
         if(t.slipId()!=null) {
             jdbc.sql("SELECT s.quantity, s.bags_loaded, s.uom, s.sku, coalesce(d.address,'Customer collection') AS destination FROM sales.loading_slips s JOIN sales.orders o ON o.id=s.order_id LEFT JOIN sales.delivery_sites d ON d.id=o.site_id WHERE s.id=:id")
                     .param("id", t.slipId()).query().listOfRows().forEach(r -> {
@@ -109,6 +132,75 @@ public class Waybills implements DocumentsApi.StatusSource, DocumentsApi.Reprint
         return documents.render(new DocumentsApi.RenderRequest("WAYBILL",id,"WB-"+t.ticketNo(),"waybill",model,token,null,
                 new DocumentsApi.Verification("WAYBILL","WB-"+t.ticketNo(),t.weighedAt().toLocalDate(),
                         dispatch?t.customerName():t.supplierName(),null,null),previous.isPresent()));
+    }
+
+    private static final DateTimeFormatter DAY=DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.UK);
+    private static final DateTimeFormatter CLOCK=DateTimeFormatter.ofPattern("HH:mm", Locale.UK);
+
+    /** One weight as the certificate prints it: what the truck carried, the weight, and where, when and by whom. */
+    private static Map<String,Object> weighing(String state, String term, BigDecimal weight, String bridge, OffsetDateTime at, String by,
+                                               String source, Tickets.TicketView t) {
+        Map<String,Object> w=new HashMap<>();
+        w.put("state", state); w.put("term", term); w.put("kg", kg(weight));
+        w.put("bridge", "ENTRY".equals(bridge) ? "Entry weighbridge" : "EXIT".equals(bridge) ? "Exit weighbridge" : t.scaleName() != null ? t.scaleName() : "Weighbridge");
+        OffsetDateTime gmt=at == null ? null : at.withOffsetSameInstant(ZoneOffset.UTC);
+        w.put("day", gmt == null ? null : DAY.format(gmt));
+        w.put("time", gmt == null ? null : CLOCK.format(gmt) + " GMT");
+        w.put("by", by);
+        w.put("how", "MANUAL".equals(source) ? "Entered by hand" : "SCALE".equals(source) ? "From the scale" : null);
+        return w;
+    }
+
+    /** The net against the slip, judged by the same tolerance that decided whether the load was billed or held. */
+    private Map<String,Object> slipCheck(Tickets.TicketView t) {
+        if (t.expectedKg() == null || t.expectedKg().signum() <= 0) return null;
+        BigDecimal diff=t.netKg().subtract(t.expectedKg());
+        BigDecimal pct=diff.abs().multiply(new BigDecimal("100")).divide(t.expectedKg(), 2, RoundingMode.HALF_UP);
+        BigDecimal limit=settings.decimal(SettingKey.SALES_WEIGHT_TOLERANCE);
+        String verdict=diff.signum() == 0 ? "Matches the slip"
+                : pct.compareTo(limit) <= 0 ? "Within the " + plain(limit) + "% allowed"
+                : "Over the " + plain(limit) + "% allowed, released by the sales manager";
+        return Map.of("against", "On the loading slip", "expected", kg(t.expectedKg()), "difference", signedKg(diff) + (diff.signum() == 0 ? "" : " (" + plain(pct) + "%)"),
+                "verdict", verdict, "tone", pct.compareTo(limit) <= 0 ? "good" : "warn");
+    }
+
+    /** The net against the weight on the supplier's own waybill, when the driver brought one. */
+    private static Map<String,Object> supplierCheck(Tickets.TicketView t) {
+        if (t.waybillKg() == null || t.waybillKg().signum() <= 0) return null;
+        BigDecimal diff=t.netKg().subtract(t.waybillKg());
+        BigDecimal pct=diff.abs().multiply(new BigDecimal("100")).divide(t.waybillKg(), 2, RoundingMode.HALF_UP);
+        return Map.of("against", "On the supplier's waybill", "expected", kg(t.waybillKg()),
+                "difference", signedKg(diff) + (diff.signum() == 0 ? "" : " (" + plain(pct) + "%)"),
+                "verdict", diff.signum() == 0 ? "Matches the supplier's waybill" : diff.signum() < 0 ? "Less than the supplier declared" : "More than the supplier declared",
+                "tone", diff.signum() < 0 ? "warn" : "good");
+    }
+
+    /** 30000 becomes THREE ZERO ZERO ZERO ZERO, as weighbridge tickets spell the net so it can't be altered by hand. */
+    static String digitsInWords(BigDecimal kg) {
+        String[] names={"ZERO", "ONE", "TWO", "THREE", "FOUR", "FIVE", "SIX", "SEVEN", "EIGHT", "NINE"};
+        String digits=kg.setScale(0, RoundingMode.HALF_UP).abs().toPlainString();
+        return String.join(" ", digits.chars().mapToObj(c -> names[c - '0']).toList()) + " KILOGRAMS";
+    }
+
+    /** "1 h 46 min", "2 days 3 h", "under a minute". */
+    static String duration(Duration d) {
+        long minutes=d.toMinutes();
+        if (minutes < 1) return "under a minute";
+        long days=minutes / 1440, hours=minutes % 1440 / 60, rest=minutes % 60;
+        if (days > 0) return days + (days == 1 ? " day" : " days") + (hours > 0 ? " " + hours + " h" : "");
+        return hours > 0 ? hours + " h" + (rest > 0 ? " " + rest + " min" : "") : rest + " min";
+    }
+
+    static String kg(BigDecimal value) {
+        return value == null ? null : String.format(Locale.UK, "%,d", value.setScale(0, RoundingMode.HALF_UP).longValueExact());
+    }
+
+    private static String signedKg(BigDecimal value) {
+        return (value.signum() > 0 ? "+" : value.signum() < 0 ? "-" : "") + kg(value.abs()) + " kg";
+    }
+
+    private static String plain(BigDecimal value) {
+        return value.stripTrailingZeros().toPlainString();
     }
 
     @Override public boolean supports(String type) {return "WAYBILL".equals(type);}

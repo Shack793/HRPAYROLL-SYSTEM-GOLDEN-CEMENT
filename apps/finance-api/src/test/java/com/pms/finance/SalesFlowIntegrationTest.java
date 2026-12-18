@@ -167,13 +167,20 @@ class SalesFlowIntegrationTest {
         String ref="DN-NO-ORDER-"+Ids.newToken();
         as(OFFICER,()->billing.ingest(new com.pms.finance.billing.BillableEvent(new com.pms.finance.billing.BillableEvent.Source("inventory","DELIVERY_NOTE",ref),
                 java.time.OffsetDateTime.now(),c.id().toString(),null,List.of(new com.pms.finance.billing.BillableEvent.DeliveryLine("CEM-SALES-50",BigDecimal.valueOf(100),"BAG",null,null)),null,Map.of())));
+        // Wait for credit control and for the wallet, which pays a prepaid invoice the moment it is issued: checking before the
+        // wallet had run let this pass by luck while the wallet still spent the order's money.
         long until=System.currentTimeMillis()+15_000;
         while(jdbc.sql("SELECT count(*) FROM event_publication WHERE listener_id LIKE '%onDeliveries%' AND serialized_event LIKE :r AND completion_date IS NOT NULL")
-                .param("r","%"+ref+"%").query(Long.class).single()==0){
-            assertThat(System.currentTimeMillis()).as("the delivery reached credit control").isLessThan(until);
+                .param("r","%"+ref+"%").query(Long.class).single()==0
+                || jdbc.sql("SELECT count(*) FROM event_publication WHERE listener_id LIKE '%WalletService.onInvoiceIssued%' AND serialized_event LIKE :c AND completion_date IS NOT NULL")
+                .param("c","%"+c.id()+"%").query(Long.class).single()==0
+                || jdbc.sql("SELECT count(*) FROM event_publication WHERE serialized_event LIKE :c AND completion_date IS NULL")
+                .param("c","%"+c.id()+"%").query(Long.class).single()>0){
+            assertThat(System.currentTimeMillis()).as("the delivery reached credit control and the wallet").isLessThan(until);
             Thread.sleep(100);
         }
         assertThat(credit.reserved(c.id())).isEqualByComparingTo("54000");
+        assertThat(receivables.depositBalance(c.id())).as("the order's money is still in the wallet").isEqualByComparingTo("54000");
         assertThat(loading.gate(loading.forOrder(o.id()).getFirst().slipNo()).payment().cleared()).isTrue();
     }
 
@@ -564,7 +571,7 @@ class SalesFlowIntegrationTest {
                 new Sales.TruckAssignment(slips.get(1).id(), null, "GE 7002-24", "Yaw Boakye", null))));
         assertRule(() -> as(OTHER_OFFICER, () -> orders.sendForLoading(o.id(), null)), "NOT_YOUR_DISTRIBUTOR");
         assertRule(() -> as(portal, () -> orders.sendForLoading(o.id(), null)), "FORBIDDEN");
-        assertRule(() -> as(OFFICER, () -> loading.markLoaded(o.id(), null)), "NOT_LOADING");
+        assertRule(() -> as(MANAGER, () -> loading.markLoaded(o.id(), null)), "NOT_LOADING");
 
         Sales.OrderView sent = as(OFFICER, () -> orders.sendForLoading(o.id(), "Trucks are at the gate"));
         assertThat(sent.status()).isEqualTo("LOADING");
@@ -572,13 +579,16 @@ class SalesFlowIntegrationTest {
         assertRule(() -> as(portal, () -> orders.cancel(o.id(), null)), "NOT_CANCELLABLE");
         assertThat(loading.gate(slips.get(0).slipNo()).problems()).noneMatch(p -> p.contains("sent for loading"));
         // With the weighbridge dispatching (the default), loading is automatic at each weigh-out: nothing to mark.
-        assertThat(as(OFFICER, () -> reads.detail(o.id())).can().markLoaded()).isFalse();
-        assertRule(() -> as(OFFICER, () -> loading.markLoaded(o.id(), null)), "LOADED_AT_WEIGHBRIDGE");
+        assertThat(as(MANAGER, () -> reads.detail(o.id())).can().markLoaded()).isFalse();
+        assertRule(() -> as(MANAGER, () -> loading.markLoaded(o.id(), null)), "LOADED_AT_WEIGHBRIDGE");
 
-        // Before the weighbridge is in use, marking loaded dispatches the trucks at the slip's weight.
+        // Before the weighbridge is in use, the loading bay marks each truck loaded. The sales manager keeps the order's
+        // button as a fallback, which dispatches the trucks at the slip's weight; the sales officer only watches.
         as(FINANCE, () -> settings.update("sales.weighbridge.dispatch", "false"));
         try {
-            assertThat(as(OFFICER, () -> reads.detail(o.id())).can().markLoaded()).isTrue();
+            assertThat(as(MANAGER, () -> reads.detail(o.id())).can().markLoaded()).isTrue();
+            assertThat(as(OFFICER, () -> reads.detail(o.id())).can().markLoaded()).isFalse();
+            assertRule(() -> as(OFFICER, () -> loading.markLoaded(o.id(), null, loading.forOrder(o.id()).get(0).id())), "FORBIDDEN");
             assertThat(as(portal, () -> reads.detail(o.id())).can().markLoaded()).isFalse();
             markLoadedWithoutTheWeighbridge(o, portal);
         } finally {
@@ -594,13 +604,13 @@ class SalesFlowIntegrationTest {
         as(FINANCE,()->settings.update("sales.weighbridge.dispatch","false"));
         try {
             as(OFFICER,()->orders.sendForLoading(o.id(),null));
-            assertRule(()->as(OFFICER,()->loading.markLoadedBatch(o.id(),null,List.of(slips.get(0).id(),Ids.newId()))),"INVALID_TRUCK");
-            assertRule(()->as(OFFICER,()->loading.markLoadedBatch(o.id(),null,List.of(slips.get(0).id(),slips.get(0).id()))),"DUPLICATE_TRUCK");
+            assertRule(()->as(MANAGER,()->loading.markLoadedBatch(o.id(),null,List.of(slips.get(0).id(),Ids.newId()))),"INVALID_TRUCK");
+            assertRule(()->as(MANAGER,()->loading.markLoadedBatch(o.id(),null,List.of(slips.get(0).id(),slips.get(0).id()))),"DUPLICATE_TRUCK");
             jdbc.sql("UPDATE sales.loading_slips SET status='HELD' WHERE id=:id").param("id",slips.get(1).id()).update();
-            assertRule(()->as(OFFICER,()->loading.markLoadedBatch(o.id(),null,List.of(slips.get(0).id(),slips.get(1).id()))),"TRUCK_HELD");
+            assertRule(()->as(MANAGER,()->loading.markLoadedBatch(o.id(),null,List.of(slips.get(0).id(),slips.get(1).id()))),"TRUCK_HELD");
             assertThat(loading.get(slips.get(0).id()).status()).isEqualTo("ISSUED");
             jdbc.sql("UPDATE sales.loading_slips SET status='ISSUED' WHERE id=:id").param("id",slips.get(1).id()).update();
-            as(OFFICER,()->loading.markLoadedBatch(o.id(),null,List.of(slips.get(0).id(),slips.get(1).id())));
+            as(MANAGER,()->loading.markLoadedBatch(o.id(),null,List.of(slips.get(0).id(),slips.get(1).id())));
             assertThat(loading.get(slips.get(0).id()).status()).isEqualTo("DISPATCHED");
             assertThat(loading.get(slips.get(1).id()).status()).isEqualTo("DISPATCHED");
             assertThat(loading.get(slips.get(2).id()).status()).isEqualTo("ISSUED");
@@ -611,11 +621,11 @@ class SalesFlowIntegrationTest {
     private void markLoadedWithoutTheWeighbridge(Sales.OrderView o, CurrentUser portal) {
         // Marked loaded: both trucks leave, are billed, and the distributor is asked to confirm receipt.
         var slips = loading.forOrder(o.id());
-        assertRule(() -> as(OFFICER, () -> loading.markLoaded(o.id(), null)), "TRUCK_REQUIRED");
-        Sales.OrderView partial = as(OFFICER, () -> loading.markLoaded(o.id(), null, slips.get(0).id()));
+        assertRule(() -> as(MANAGER, () -> loading.markLoaded(o.id(), null)), "TRUCK_REQUIRED");
+        Sales.OrderView partial = as(MANAGER, () -> loading.markLoaded(o.id(), null, slips.get(0).id()));
         assertThat(partial.status()).isEqualTo("LOADING");
         assertThat(loading.get(slips.get(1).id()).status()).isEqualTo("ISSUED");
-        Sales.OrderView loaded = as(OFFICER, () -> loading.markLoaded(o.id(), null, slips.get(1).id()));
+        Sales.OrderView loaded = as(MANAGER, () -> loading.markLoaded(o.id(), null, slips.get(1).id()));
         assertThat(loaded.status()).isEqualTo("DISPATCHED");
         assertThat(loading.forOrder(o.id())).allMatch(x -> "DISPATCHED".equals(x.status()) && x.bagsLoaded().compareTo(new BigDecimal("600")) == 0);
         assertThat(jdbc.sql("SELECT count(*) FROM billing.billable_items WHERE order_ref = :o AND source_module = 'sales'")

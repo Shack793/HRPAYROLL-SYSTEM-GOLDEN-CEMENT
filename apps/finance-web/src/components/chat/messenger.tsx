@@ -6,7 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
 import { api, ApiError, useApi } from "@/lib/api";
 import {
-  type ChatTarget, type ChatUnread, type Conversation, CONVERSATIONS, desksOf, setSound, soundOn, UNREAD, waited, waiting,
+  type ChatTarget, type ChatUnread, chime, type Conversation, CONVERSATIONS, desksOf, setSound, soundOn, UNREAD, waited, waiting,
 } from "@/lib/chat";
 import { useMe } from "@/lib/me";
 import { NewChat } from "./new-chat";
@@ -129,26 +129,23 @@ export function Row({ c, active, now, me, onClick }: { c: Conversation; active: 
   return (
     <li>
       <button type="button" onClick={onClick} aria-current={active ? "true" : undefined}
-        className={cn("flex w-full items-start gap-3 border-b border-border/70 px-4 py-3 text-left transition-colors",
-          active ? "bg-accent-soft/60" : "hover:bg-surface-2")}>
-        <span className="relative">
-          <Avatar label={c.other.label} type={c.other.type} />
-          {(c.other.online ?? 0) > 0 ? <span className="absolute -bottom-0.5 -right-0.5 size-3 rounded-full bg-good ring-2 ring-surface" aria-hidden /> : null}
-        </span>
+        className={cn("chat-row group relative flex w-full items-start gap-3 px-4 py-3 text-left transition-colors",
+          active ? "bg-accent-soft/70" : "hover:bg-surface-2", c.unread > 0 && "is-unread")}>
+        <Avatar label={c.other.label} type={c.other.type} online={(c.other.online ?? 0) > 0 ? true : undefined} />
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2">
             <span className={cn("truncate text-[14px] text-ink", c.unread ? "font-semibold" : "font-medium")}>{c.other.label}</span>
-            <span className="ml-auto shrink-0 text-[11.5px] text-faint">{last ? shortTime(last.at, now) : ""}</span>
+            <span className={cn("ml-auto shrink-0 text-[11.5px] tabular", c.unread ? "font-semibold text-accent-ink" : "text-faint")}>{last ? shortTime(last.at, now) : ""}</span>
           </span>
           {c.topicRef ? (
-            <span className="mt-0.5 flex items-center gap-1 text-[11.5px] text-muted">
-              {c.topicType === "SLIP" ? <Truck className="size-3" /> : null}
-              <span className="font-mono">{c.topicRef}</span>
+            <span className="mt-1 inline-flex max-w-full items-center gap-1 rounded-md bg-surface-3/80 px-1.5 py-0.5 text-[11px] text-muted">
+              {c.topicType === "SLIP" ? <Truck className="size-3 shrink-0" /> : null}
+              <span className="font-mono font-medium text-fg">{c.topicRef}</span>
               {c.topicDetail ? <span className="truncate">· {c.topicDetail.split(" · ")[0]}</span> : null}
             </span>
           ) : null}
-          <span className="mt-0.5 flex items-center gap-2">
-            <span className={cn("min-w-0 flex-1 truncate text-[13px]", c.unread ? "text-fg" : "text-muted")}>
+          <span className="mt-1 flex items-center gap-2">
+            <span className={cn("min-w-0 flex-1 truncate text-[13px]", c.unread ? "font-medium text-fg" : "text-muted")}>
               {last?.attachment && !last.body ? <Paperclip className="mr-1 inline size-3" /> : null}{preview}
             </span>
             {wait ? (
@@ -157,7 +154,7 @@ export function Row({ c, active, now, me, onClick }: { c: Conversation; active: 
                   wait.tone === "bad" ? "bg-bad-soft text-bad" : wait.tone === "warn" ? "bg-warn-soft text-warn" : "bg-surface-3 text-muted")}>{waited(wait.minutes)}</span>
               </Tooltip>
             ) : null}
-            {c.unread ? <span className="shrink-0 rounded-full bg-accent px-1.5 text-[11px] font-semibold leading-[18px] text-accent-fg tabular">{c.unread > 99 ? "99+" : c.unread}</span> : null}
+            {c.unread ? <span className="chat-count shrink-0">{c.unread > 99 ? "99+" : c.unread}</span> : null}
           </span>
           {c.me.type === "DESK" ? (
             <span className="mt-1 flex items-center gap-2 text-[11.5px] text-faint">
@@ -197,7 +194,7 @@ function Alerts() {
       ) : null}
       <Tooltip content={sound ? "Sound on" : "Sound off"}>
         <Button size="icon-sm" variant="ghost" aria-label={sound ? "Turn sound off" : "Turn sound on"} aria-pressed={sound}
-          onClick={() => { setSound(!sound); setSoundState(!sound); }}>{sound ? <Volume2 /> : <VolumeX />}</Button>
+          onClick={() => { setSound(!sound); setSoundState(!sound); if (!sound) chime(true); }}>{sound ? <Volume2 /> : <VolumeX />}</Button>
       </Tooltip>
     </>
   );

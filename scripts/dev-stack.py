@@ -28,6 +28,10 @@ RUNTIME = ROOT / ".local"
 MODE_FILE = RUNTIME / "dev-mode"   # the public address the tunnel copy was started for; empty when there is none
 KEYCLOAK = "http://localhost:8180"
 GATEWAY_PORT = 8088
+LOCAL_BACKCHANNEL_URLS = {
+    "finance-web": "http://localhost:3000/api/auth/backchannel-logout",
+    "hr-web": "http://localhost:8000/hr/sso/keycloak/backchannel-logout",
+}
 
 
 def services(public):
@@ -155,8 +159,9 @@ def stop(name, port):
     print(f"{name}: stopped", flush=True)
 
 
-def allow_public_address(public):
-    """Lets the Finance and HR sign-in clients return people to the public address (the localhost ones stay)."""
+def configure_sign_in_clients(public):
+    """Keep the sign-in clients on the active address: localhost stays allowed, and the single
+    back-channel logout URL points at the tunnel copies while the tunnel is running."""
     login = urlencode({"client_id": "admin-cli", "grant_type": "password",
                        "username": os.environ.get("KC_BOOTSTRAP_ADMIN_USERNAME", "admin"),
                        "password": os.environ.get("KC_BOOTSTRAP_ADMIN_PASSWORD", "admin")}).encode()
@@ -170,17 +175,22 @@ def allow_public_address(public):
         with urlopen(request, timeout=10) as response:
             return json.load(response) if response.status == 200 else None
 
-    wanted = {"finance-web": ([f"{public}/api/auth/callback"], [f"{public}/"]),
-              "hr-web": ([f"{public}/hr/sso/keycloak/callback"], [f"{public}/", public])}
-    for client_id, (redirects, after_logout) in wanted.items():
+    clients = {
+        "finance-web": ("/api/auth/callback", "/api/auth/backchannel-logout", [f"{public}/"]),
+        "hr-web": ("/hr/sso/keycloak/callback", "/hr/sso/keycloak/backchannel-logout", [f"{public}/", public]),
+    }
+    for client_id, (callback, backchannel, after_logout) in clients.items():
         client = call(f"/clients?clientId={client_id}")[0]
-        client["redirectUris"] = client.get("redirectUris", []) + [u for u in redirects if u not in client.get("redirectUris", [])]
-        client["webOrigins"] = client.get("webOrigins", []) + ([public] if public not in client.get("webOrigins", []) else [])
         attributes = client.setdefault("attributes", {})
-        current = [u for u in attributes.get("post.logout.redirect.uris", "").split("##") if u]
-        attributes["post.logout.redirect.uris"] = "##".join(current + [u for u in after_logout if u not in current])
+        if public:
+            redirect = public + callback
+            client["redirectUris"] = client.get("redirectUris", []) + [u for u in [redirect] if u not in client.get("redirectUris", [])]
+            client["webOrigins"] = client.get("webOrigins", []) + ([public] if public not in client.get("webOrigins", []) else [])
+            current = [u for u in attributes.get("post.logout.redirect.uris", "").split("##") if u]
+            attributes["post.logout.redirect.uris"] = "##".join(current + [u for u in after_logout if u not in current])
+        attributes["backchannel.logout.url"] = public + backchannel if public else LOCAL_BACKCHANNEL_URLS[client_id]
         call(f"/clients/{client['id']}", client)
-    print(f"keycloak: sign-in clients accept {public}", flush=True)
+    print(f"keycloak: sign-in clients use {'the public address ' + public if public else 'localhost'}", flush=True)
 
 
 def public_address(args):
@@ -217,8 +227,8 @@ def main():
     subprocess.run(["bash", "scripts/dev-postgres.sh"], cwd=ROOT, check=True)
     for service in services(public):
         ensure(*service)
-        if service[0] == "keycloak" and public:
-            allow_public_address(public)
+        if service[0] == "keycloak" and (public or previous):
+            configure_sign_in_clients(public)
     if public:
         print(f"Golden Cement SmartProSys is ready on http://localhost:3000 and at {public} (VS Code Ports panel: "
               f"port {GATEWAY_PORT}). Stop the tunnel copy: python3 scripts/dev-stack.py", flush=True)
