@@ -4,6 +4,9 @@ map $http_upgrade $gc3_connection { default upgrade; '' close; }
 
 geo $gc_internal { default 0; 127.0.0.0/8 1; 10.0.0.0/8 1; 172.16.0.0/12 1; 192.168.0.0/16 1; }
 map $gc_internal $gc_client { 1 ""; default $binary_remote_addr; }
+# Only form posts count against the sign-in limit: a password, a code, a token request. The redirects around a
+# sign-in fall under the page limit instead.
+map $request_method $gc_signin_key { POST $gc_client; default ""; }
 
 map $uri $gc_unknown_key {
     default $binary_remote_addr;
@@ -28,9 +31,13 @@ map $uri $gc_scanner {
     ~*\.(?:bak|old|orig|sql|sqlite|zip|tar|gz|tgz|rar|7z|log|ini|env|swp)$ 1;
 }
 
-limit_req_zone $gc_client zone=gc_signin:10m rate=20r/m;
-limit_req_zone $binary_remote_addr zone=gc_api:20m rate=20r/s;
-limit_req_zone $binary_remote_addr zone=gc_pages:20m rate=30r/s;
+# Limits count per internet address, and an office or the plant shares one address among all its staff (on 18 Dec a
+# team testing together hit 20 sign-in steps a minute). They are sized for a whole shift signing in and working at
+# once, and still stop one machine flooding the server. Wrong passwords are stopped by Keycloak, which locks an account
+# for a while after 5 of them.
+limit_req_zone $gc_signin_key zone=gc_signin_posts:10m rate=120r/m;
+limit_req_zone $binary_remote_addr zone=gc_api:20m rate=100r/s;
+limit_req_zone $binary_remote_addr zone=gc_pages:20m rate=100r/s;
 limit_req_zone $gc_unknown_key zone=gc_unknown:10m rate=10r/m;
 
 server {
@@ -56,6 +63,16 @@ server {
     client_body_timeout 15s;
     keepalive_timeout 30s;
     limit_req_status 429;
+    # Over a limit: a short page that tries again by itself, not a bare "429 Too Many Requests".
+    error_page 429 @gc_busy;
+    location @gc_busy {
+        default_type text/html;
+        add_header Retry-After 6 always;
+        add_header Cache-Control "no-store" always;
+        add_header Strict-Transport-Security "max-age=63072000; includeSubDomains" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        return 429 '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="6"><title>One moment</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f6f2ea;color:#1f1b14;font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}main{max-width:26rem;padding:2rem;text-align:center}h1{margin:0 0 .4rem;font-size:1.3rem}p{margin:0;color:#6b6253}</style></head><body><main><h1>One moment</h1><p>Busy right now. This page tries again by itself in a few seconds.</p></main></body></html>';
+    }
 
     add_header Strict-Transport-Security "max-age=63072000; includeSubDomains" always;
     add_header X-Content-Type-Options "nosniff" always;
@@ -72,7 +89,7 @@ server {
 
     # Live updates are a long-lived event stream: no buffering, and an hour before the connection is recycled.
     location = /api/bff/api/v1/live/stream {
-        limit_req zone=gc_api burst=60 nodelay;
+        limit_req zone=gc_api burst=500 nodelay;
         proxy_hide_header Strict-Transport-Security;
         proxy_hide_header X-Content-Type-Options;
         proxy_hide_header Referrer-Policy;
@@ -90,7 +107,8 @@ server {
     # images and face models, uploads (/storage), translations, the cookie banner, email templates, custom pages,
     # its logo and health check. Its installer, updater and payment-gateway routes are deliberately not reachable.
     location ~ ^/hr/(?:login|sso/keycloak/(?:redirect|callback)|portal/login)(?:/|$) {
-        limit_req zone=gc_signin burst=10 nodelay;
+        limit_req zone=gc_signin_posts burst=60 nodelay;
+        limit_req zone=gc_pages burst=500 nodelay;
         add_header Strict-Transport-Security "max-age=63072000; includeSubDomains" always;
         add_header X-Content-Type-Options "nosniff" always;
         add_header Referrer-Policy "strict-origin-when-cross-origin" always;
@@ -114,7 +132,7 @@ server {
     }
 
     location ~ ^/(?:(?:hr|build|js|images|models|storage|translations|cookie-consent|email-templates|page)(?:/|$)|(?:initial-locale|logo\.svg|up)$) {
-        limit_req zone=gc_pages burst=60 nodelay;
+        limit_req zone=gc_pages burst=500 nodelay;
         add_header Strict-Transport-Security "max-age=63072000; includeSubDomains" always;
         add_header X-Content-Type-Options "nosniff" always;
         add_header Referrer-Policy "strict-origin-when-cross-origin" always;
@@ -140,7 +158,8 @@ server {
     }
 
     location ^~ /api/auth/ {
-        limit_req zone=gc_signin burst=10 nodelay;
+        limit_req zone=gc_signin_posts burst=60 nodelay;
+        limit_req zone=gc_pages burst=500 nodelay;
         proxy_pass http://127.0.0.1:__FINANCE_PORT__;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
@@ -154,7 +173,7 @@ server {
     }
 
     location ^~ /api/ {
-        limit_req zone=gc_api burst=60 nodelay;
+        limit_req zone=gc_api burst=500 nodelay;
         proxy_pass http://127.0.0.1:__FINANCE_PORT__;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
@@ -170,7 +189,7 @@ server {
     # Everything else is the main web app. It also moves the addresses used before December 2026 (/finance/welcome,
     # /finance/plant/..., /finance/portal/...) to their new places.
     location / {
-        limit_req zone=gc_pages burst=60 nodelay;
+        limit_req zone=gc_pages burst=500 nodelay;
         limit_req zone=gc_unknown burst=5 nodelay;
         proxy_pass http://127.0.0.1:__FINANCE_PORT__;
         proxy_http_version 1.1;
@@ -193,6 +212,16 @@ server {
     client_body_timeout 15s;
     keepalive_timeout 30s;
     limit_req_status 429;
+    # Over a limit: a short page that tries again by itself, not a bare "429 Too Many Requests".
+    error_page 429 @gc_busy;
+    location @gc_busy {
+        default_type text/html;
+        add_header Retry-After 6 always;
+        add_header Cache-Control "no-store" always;
+        add_header Strict-Transport-Security "max-age=63072000; includeSubDomains" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        return 429 '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="6"><title>One moment</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f6f2ea;color:#1f1b14;font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}main{max-width:26rem;padding:2rem;text-align:center}h1{margin:0 0 .4rem;font-size:1.3rem}p{margin:0;color:#6b6253}</style></head><body><main><h1>One moment</h1><p>Busy right now. This page tries again by itself in a few seconds.</p></main></body></html>';
+    }
 
     ssl_certificate /etc/letsencrypt/live/__PORTAL_HOST__/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/__PORTAL_HOST__/privkey.pem;
@@ -205,7 +234,8 @@ server {
     if ($gc_scanner) { return 444; }
 
     location ~ ^/realms/pms/(?:login-actions/|protocol/openid-connect/(?:auth|token)(?:$|[/?])) {
-        limit_req zone=gc_signin burst=10 nodelay;
+        limit_req zone=gc_signin_posts burst=60 nodelay;
+        limit_req zone=gc_pages burst=500 nodelay;
         proxy_pass http://127.0.0.1:__ID_PORT__;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
@@ -220,7 +250,7 @@ server {
         proxy_hide_header X-Content-Type-Options;
     }
     location /realms/pms/ {
-        limit_req zone=gc_pages burst=60 nodelay;
+        limit_req zone=gc_pages burst=500 nodelay;
         proxy_pass http://127.0.0.1:__ID_PORT__;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
@@ -235,7 +265,7 @@ server {
         proxy_hide_header X-Content-Type-Options;
     }
     location ^~ /resources/ {
-        limit_req zone=gc_pages burst=60 nodelay;
+        limit_req zone=gc_pages burst=500 nodelay;
         proxy_pass http://127.0.0.1:__ID_PORT__;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
@@ -247,7 +277,7 @@ server {
         proxy_hide_header X-Content-Type-Options;
     }
     location = /robots.txt {
-        limit_req zone=gc_pages burst=60 nodelay;
+        limit_req zone=gc_pages burst=500 nodelay;
         proxy_pass http://127.0.0.1:__ID_PORT__;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
@@ -269,6 +299,16 @@ server {
     client_body_timeout 15s;
     keepalive_timeout 30s;
     limit_req_status 429;
+    # Over a limit: a short page that tries again by itself, not a bare "429 Too Many Requests".
+    error_page 429 @gc_busy;
+    location @gc_busy {
+        default_type text/html;
+        add_header Retry-After 6 always;
+        add_header Cache-Control "no-store" always;
+        add_header Strict-Transport-Security "max-age=63072000; includeSubDomains" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        return 429 '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="6"><title>One moment</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f6f2ea;color:#1f1b14;font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}main{max-width:26rem;padding:2rem;text-align:center}h1{margin:0 0 .4rem;font-size:1.3rem}p{margin:0;color:#6b6253}</style></head><body><main><h1>One moment</h1><p>Busy right now. This page tries again by itself in a few seconds.</p></main></body></html>';
+    }
 
     ssl_certificate /etc/letsencrypt/live/__PORTAL_HOST__/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/__PORTAL_HOST__/privkey.pem;
@@ -279,7 +319,7 @@ server {
     add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()" always;
 
     location / {
-        limit_req zone=gc_pages burst=60 nodelay;
+        limit_req zone=gc_pages burst=500 nodelay;
         proxy_hide_header Strict-Transport-Security;
         proxy_hide_header X-Content-Type-Options;
         proxy_pass http://127.0.0.1:__MAIL_PORT__;

@@ -2,6 +2,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
+import { EVERYTHING, liveRefresher } from "./live-refresh";
 
 export type Activity = { type: string; ref: string | null; party: string | null; amount: string | null; id: string; at: string };
 
@@ -46,6 +47,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
 
     let opened = false;
     let failures = 0;
+    const { refresh, cancel } = liveRefresher(qc);
     const connect = () => {
       source = new EventSource("/api/bff/api/v1/live/stream");
       source.addEventListener("ready", () => {
@@ -63,7 +65,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
       source.addEventListener("activity", (e) => {
         const a = JSON.parse((e as MessageEvent).data) as Activity;
         setState((s) => ({ ...s, activity: [a, ...s.activity].slice(0, 30), lastEventAt: Date.now() }));
-        qc.invalidateQueries({ predicate: (q) => typeof q.queryKey[0] === "string" && !(q.queryKey[0] as string).includes("command-centre") });
+        refresh(EVERYTHING);
       });
       source.addEventListener("metrics", (e) => {
         const m = JSON.parse((e as MessageEvent).data) as Record<string, unknown>;
@@ -74,16 +76,12 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
       for (const name of ["order", "slip"]) {
         source.addEventListener(name, () => {
           setState((s) => ({ ...s, lastEventAt: Date.now() }));
-          qc.invalidateQueries({ predicate: (q) => typeof q.queryKey[0] === "string" && (q.queryKey[0] as string).startsWith("/api/v1/sales") });
+          refresh("/api/v1/sales");
         });
       }
       // A truck in at the gate or a slip moving: the loading bay refreshes at once.
-      source.addEventListener("bay", () => {
-        qc.invalidateQueries({ predicate: (q) => typeof q.queryKey[0] === "string" && (q.queryKey[0] as string).startsWith("/api/v1/operations") });
-      });
-      source.addEventListener("approval", () => {
-        qc.invalidateQueries({ predicate: (q) => typeof q.queryKey[0] === "string" && (q.queryKey[0] as string).startsWith("/api/v1/approvals") });
-      });
+      source.addEventListener("bay", () => refresh("/api/v1/operations"));
+      source.addEventListener("approval", () => refresh("/api/v1/approvals"));
       source.onerror = () => {
         setState((s) => ({ ...s, connected: false }));
         source?.close();
@@ -96,6 +94,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
     return () => {
       closed = true;
       clearTimeout(retry);
+      cancel();
       source?.close();
     };
   }, [qc]);
