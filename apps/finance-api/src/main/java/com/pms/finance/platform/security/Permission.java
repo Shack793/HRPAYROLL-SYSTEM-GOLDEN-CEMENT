@@ -96,7 +96,11 @@ public enum Permission {
     COMPLIANCE_VIEW,
     COMPLIANCE_MANAGE,
     COMPLIANCE_APPROVE,
-    SUPPLIERS_MANAGE;
+    SUPPLIERS_MANAGE,
+    PROCUREMENT_VIEW,
+    PROCUREMENT_MANAGE,
+    PROCUREMENT_APPROVE,
+    MANAGEMENT_VIEW;
 
     public String authority() {
         return "PERM_" + name();

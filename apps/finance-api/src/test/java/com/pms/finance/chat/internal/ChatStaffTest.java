@@ -19,7 +19,7 @@ class ChatStaffTest {
     @Test
     void everyStaffWorkspaceMayUseMessages() {
         for (String role : List.of(Roles.FINANCE_OFFICER, Roles.GATE_OFFICER, Roles.HSE_OFFICER, Roles.LAB_ANALYST,
-                Roles.CORPORATE_AFFAIRS_OFFICER, Roles.CORPORATE_AFFAIRS_HEAD)) {
+                Roles.CORPORATE_AFFAIRS_OFFICER, Roles.CORPORATE_AFFAIRS_HEAD, Roles.PROCUREMENT_OFFICER, Roles.GENERAL_MANAGER)) {
             assertThat(people.who(user(role))).as(role).isPresent();
         }
     }

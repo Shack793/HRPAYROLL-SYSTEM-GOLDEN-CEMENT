@@ -414,6 +414,14 @@
       {
         "name": "corporate_affairs_head",
         "description": "Head of corporate affairs: signs or returns requests (never their own) and follows progress by pillar"
+      },
+      {
+        "name": "procurement_officer",
+        "description": "Procurement officer: buys for the plant: quotes, purchase orders, suppliers and deliveries"
+      },
+      {
+        "name": "general_manager",
+        "description": "General manager: sees the whole plant and approves requisitions and purchase orders"
       }
     ],
     "client": {
@@ -1739,6 +1747,48 @@
         "employee",
         "default-roles-pms"
       ]
+    },
+    {
+      "id": "aa3eaf14-9a83-45bf-b375-09d17cd7920b",
+      "username": "procurement",
+      "email": "procurement@pms.local",
+      "emailVerified": true,
+      "firstName": "Yaw",
+      "lastName": "Ofori",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Cement@2026!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "procurement_officer",
+        "employee",
+        "default-roles-pms"
+      ]
+    },
+    {
+      "id": "05e0e773-0e9b-4acb-b561-f8b054b7db65",
+      "username": "gm",
+      "email": "gm@pms.local",
+      "emailVerified": true,
+      "firstName": "Nana",
+      "lastName": "Addo",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Cement@2026!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "general_manager",
+        "employee",
+        "default-roles-pms"
+      ]
     }
   ],
   "components": {
@@ -1791,7 +1841,9 @@
         "lab_analyst",
         "quality_manager",
         "corporate_affairs_officer",
-        "corporate_affairs_head"
+        "corporate_affairs_head",
+        "procurement_officer",
+        "general_manager"
       ]
     },
     {
@@ -1830,7 +1882,9 @@
         "lab_analyst",
         "quality_manager",
         "corporate_affairs_officer",
-        "corporate_affairs_head"
+        "corporate_affairs_head",
+        "procurement_officer",
+        "general_manager"
       ]
     },
     {
@@ -1869,7 +1923,9 @@
         "lab_analyst",
         "quality_manager",
         "corporate_affairs_officer",
-        "corporate_affairs_head"
+        "corporate_affairs_head",
+        "procurement_officer",
+        "general_manager"
       ]
     }
   ],

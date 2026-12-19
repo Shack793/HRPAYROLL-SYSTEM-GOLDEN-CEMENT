@@ -36,6 +36,7 @@ use App\Http\Controllers\DepartmentController;
 use App\Http\Controllers\EasebuzzPaymentController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\EmployeeGoalController;
+use App\Http\Controllers\EmployeeResourceController;
 use App\Http\Controllers\EmployeeReviewController;
 use App\Http\Controllers\EmployeeTrainingController;
 use App\Http\Controllers\EmployeeTransferController;
@@ -311,6 +312,14 @@ Route::middleware(['auth', 'verified', 'setting'])->group(function () {
         Route::get('my-attendance', [DashboardController::class, 'myAttendance'])
             ->middleware('permission:clock-in-out')
             ->name('hr.my-attendance');
+        Route::get('resources', [EmployeeResourceController::class, 'index'])->name('hr.resources.index');
+        Route::post('resources', [EmployeeResourceController::class, 'store'])
+            ->middleware('permission:create-hr-documents')
+            ->name('hr.resources.store');
+        Route::get('resources/{employeeResource}/preview', [EmployeeResourceController::class, 'preview'])
+            ->name('hr.resources.preview');
+        Route::get('resources/{employeeResource}/download', [EmployeeResourceController::class, 'download'])
+            ->name('hr.resources.download');
 
         Route::get('media-library', function () {
             return Inertia::render('media-library');
@@ -1155,6 +1164,8 @@ Route::middleware(['auth', 'verified', 'setting'])->group(function () {
             Route::delete('attendance/face', [AttendanceFaceController::class, 'destroy'])->name('hr.attendance.face.destroy');
             Route::post('attendance/clock-in', [AttendanceRecordController::class, 'clockIn'])->name('hr.attendance.clock-in');
             Route::post('attendance/clock-out', [AttendanceRecordController::class, 'clockOut'])->name('hr.attendance.clock-out');
+            Route::post('attendance/break/start', [AttendanceRecordController::class, 'startBreak'])->name('hr.attendance.break.start');
+            Route::post('attendance/break/resume', [AttendanceRecordController::class, 'resumeBreak'])->name('hr.attendance.break.resume');
         });
 
         // Attendance Regularizations routes

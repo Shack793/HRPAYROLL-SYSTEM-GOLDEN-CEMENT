@@ -5,6 +5,9 @@ import com.pms.finance.inventory.internal.StockControl.AdjustmentInput;
 import com.pms.finance.inventory.internal.StockControl.AdjustmentView;
 import com.pms.finance.inventory.internal.StockControl.CountInput;
 import com.pms.finance.inventory.internal.StockControl.CountView;
+import com.pms.finance.inventory.internal.StockControl.SpareIssueInput;
+import com.pms.finance.inventory.internal.StockControl.SpareIssued;
+import com.pms.finance.inventory.internal.StockControl.SpareView;
 import com.pms.finance.inventory.internal.StockLedger.ItemInput;
 import com.pms.finance.inventory.internal.StockLedger.StockItemView;
 import com.pms.finance.inventory.internal.StockLedger.MovementView;
@@ -84,6 +87,21 @@ class InventoryController {
     @PreAuthorize("hasAuthority('PERM_RAW_MATERIALS_MANAGE')")
     Map<String, Object> receivePackaging(@RequestBody PackagingReceipt in) {
         return ledger.receivePackaging(in);
+    }
+
+    @Operation(summary = "Spare parts in the stores with their reorder level, whether critical, and whether they are low")
+    @GetMapping("/stores")
+    @PreAuthorize("hasAnyAuthority('PERM_RAW_MATERIALS_MANAGE', 'PERM_WAREHOUSE_RECEIVE', 'PERM_OPERATIONS_OVERSIGHT')")
+    List<SpareView> stores() {
+        return control.stores();
+    }
+
+    @Operation(summary = "Issue a spare part from the stores to a department")
+    @PostMapping("/stores/issues")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAnyAuthority('PERM_RAW_MATERIALS_MANAGE', 'PERM_WAREHOUSE_RECEIVE')")
+    SpareIssued issue(@RequestBody SpareIssueInput in) {
+        return control.issue(in);
     }
 
     @GetMapping("/adjustments")

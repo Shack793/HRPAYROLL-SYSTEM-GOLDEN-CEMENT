@@ -94,6 +94,7 @@ Route::middleware(['auth', 'verified', 'plan.access'])->group(function () {
     // IP Restriction Settings routes
     Route::middleware('permission:manage-ip-restriction-settings')->group(function () {
         Route::post('ip-restrictions/mode', [IpRestrictionController::class, 'updateMode'])->name('ip-restrictions.mode');
+        Route::post('ip-restrictions/break-mode', [IpRestrictionController::class, 'updateBreakMode'])->name('ip-restrictions.break-mode');
         Route::post('ip-restrictions', [IpRestrictionController::class, 'store'])->name('ip-restrictions.store');
         Route::put('ip-restrictions/{ipRestriction}', [IpRestrictionController::class, 'update'])->name('ip-restrictions.update');
         Route::delete('ip-restrictions/{ipRestriction}', [IpRestrictionController::class, 'destroy'])->name('ip-restrictions.destroy');

@@ -21,7 +21,7 @@ import { useCan } from "@/lib/me";
 import { truckMatches } from "@/lib/warehouse";
 import {
   type Adjustment, type Count, decimalInput, type InventorySummary, type Item, ITEM_KIND, type ItemKind, kg, LOCATION, type Location, MOVEMENT_KIND,
-  type Movement, OPS, qty, REASON, signedQty, type Ticket, tonnesOf, UNIT, type WeighbridgeSummary,
+  type Movement, OPS, qty, REASON, signedQty, type Ticket, tonnesOf, tooShort, UNIT, type WeighbridgeSummary,
 } from "@/lib/operations";
 
 const STORE_TABS = [
@@ -50,6 +50,7 @@ export default function Warehouse() {
     // Loading: cement onto trucks against their slips (finished goods), raw material loaded for the store (raw materials).
     { value: "loading", label: "Loading" },
     ...STORE_TABS,
+    ...(raw ? [{ value: "stores", label: "Stores" }] : []),
     ...(all ? [{ value: "materials", label: "Materials" }] : []),
   ];
   // Each officer starts on their own daily work: the raw materials officer at receiving, the finished goods officer at loading.
@@ -85,7 +86,7 @@ export default function Warehouse() {
       <BulkInProgress raw={raw} fg={fg} />
       <div className="mb-4 max-w-full overflow-x-auto"><Segmented value={tab} onChange={(v) => setTab(v === first ? null : v)} options={tabs} /></div>
       {tab === "receiving" ? <Receiving /> : tab === "loading" ? <WarehouseLoading raw={raw} fg={fg} /> : tab === "stock" ? <Stock summary={s} raw={raw} fg={fg} /> : tab === "movements" ? <Movements items={s?.items ?? []} fallback={raw && !fg ? "RAW_MATERIALS" : fg && !raw ? "FINISHED_GOODS" : ""} />
-        : tab === "adjustments" ? <Adjustments /> : tab === "counts" ? <Counts /> : <Materials />}
+        : tab === "adjustments" ? <Adjustments /> : tab === "counts" ? <Counts /> : tab === "stores" ? <Stores /> : <Materials />}
       <PackagingDialog open={dialog === "packaging"} onClose={() => setDialog(null)} items={s?.items ?? []} />
       <AdjustmentDialog open={dialog === "adjustment"} onClose={() => setDialog(null)} items={s?.items ?? []} />
       <CountDialog open={dialog === "count"} onClose={() => setDialog(null)} items={s?.items ?? []} />
@@ -346,7 +347,7 @@ function Materials() {
   return (
     <>
       {can("OPERATIONS_APPROVE") ? <div className="mb-4 flex justify-end"><Button onClick={() => setEdit("new")}><Plus />Add a material</Button></div> : null}
-      <Card><DataTable columns={cols} data={items.data} loading={items.isLoading} getRowId={(i) => i.id} paginate={false} /></Card>
+      <Card><DataTable columns={cols} data={items.data?.filter((i) => i.kind !== "SPARE")} loading={items.isLoading} getRowId={(i) => i.id} paginate={false} /></Card>
       <ItemDialog value={edit} onClose={() => setEdit(null)} />
     </>
   );
@@ -376,7 +377,7 @@ function ItemDialog({ value, onClose }: { value: Item | "new" | null; onClose: (
         <Field label="Name"><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} maxLength={120} /></Field>
         <Field label="Kind">
           <NativeSelect value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as ItemKind })}>
-            {Object.entries(ITEM_KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            {Object.entries(ITEM_KIND).filter(([k]) => k !== "SPARE").map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </NativeSelect>
         </Field>
         <Field label="Reorder level" hint={fg ? "In bags or tonnes" : f.kind === "PACKAGING" ? "In pieces" : "In tonnes"}><Input inputMode="decimal" value={f.reorderLevel} onChange={(e) => setF({ ...f, reorderLevel: decimalInput(e.target.value) })} className="text-right tabular" /></Field>
@@ -390,6 +391,102 @@ function ItemDialog({ value, onClose }: { value: Item | "new" | null; onClose: (
         <Field label="In use">
           <NativeSelect value={f.active ? "yes" : "no"} onChange={(e) => setF({ ...f, active: e.target.value === "yes" })}><option value="yes">Yes</option><option value="no">No</option></NativeSelect>
         </Field>
+      </div>
+    </Dialog>
+  );
+}
+
+type Spare = { itemId: string; code: string; name: string; uom: string; critical: boolean; reorderLevel: number | null; quantity: number; belowReorder: boolean };
+const SPARE_UNITS: Record<string, string> = { PIECE: "pieces", SET: "sets", LITRE: "litres", KG: "kg", METRE: "metres" };
+
+function Stores() {
+  const can = useCan();
+  const list = useApi<Spare[]>(`${OPS}/inventory/stores`, undefined, { refetchInterval: 60_000 });
+  const [issue, setIssue] = React.useState<Spare | "pick" | null>(null);
+  const [edit, setEdit] = React.useState<Spare | "new" | null>(null);
+  const issuer = can("RAW_MATERIALS_MANAGE") || can("WAREHOUSE_RECEIVE");
+  const manage = can("OPERATIONS_APPROVE");
+  const rows = list.data ?? [];
+  const cols = React.useMemo<ColumnDef<Spare, unknown>[]>(() => [
+    { accessorKey: "name", header: "Spare part", cell: ({ row: { original: i } }) => <div><p className="font-medium text-ink">{i.name}</p><p className="font-mono text-[11.5px] text-faint">{i.code}</p></div> },
+    { id: "flags", header: "Status", cell: ({ row: { original: i } }) => <div className="flex flex-wrap gap-1.5">
+      {i.critical ? <Badge tone="warn">Critical</Badge> : null}{i.belowReorder ? <Badge tone="bad">Below reorder level</Badge> : null}</div> },
+    { accessorKey: "quantity", header: "In stores", meta: { align: "right" }, cell: ({ row: { original: i } }) => <span className="tabular">{i.quantity.toLocaleString("en-GH")} {SPARE_UNITS[i.uom] ?? i.uom}</span> },
+    { accessorKey: "reorderLevel", header: "Reorder level", meta: { align: "right" }, cell: ({ row: { original: i } }) => <span className="tabular">{i.reorderLevel === null ? "—" : i.reorderLevel.toLocaleString("en-GH")}</span> },
+    { id: "act", header: "", cell: ({ row: { original: i } }) => {
+      const short = i.reorderLevel === null ? 0 : i.reorderLevel - i.quantity;
+      return (
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {issuer ? <Button size="sm" disabled={i.quantity <= 0} onClick={() => setIssue(i)}>Issue</Button> : null}
+          <Button size="sm" variant="ghost" asChild><Link href={`/procurement/requisitions?new=1&item=${i.itemId}${short > 0 ? `&qty=${short}` : ""}&source=REORDER`}>Request more</Link></Button>
+          {manage ? <Button size="icon-sm" variant="ghost" aria-label={`Edit ${i.name}`} onClick={() => setEdit(i)}><Pencil /></Button> : null}
+        </div>
+      );
+    } },
+  ], [issuer, manage]);
+  return (
+    <>
+      <div className="mb-4 flex flex-wrap justify-end gap-2">
+        {issuer ? <Button variant="primary" onClick={() => setIssue("pick")}>Issue a spare part</Button> : null}
+        {manage ? <Button onClick={() => setEdit("new")}><Plus />Add a spare part</Button> : null}
+      </div>
+      <Card><DataTable columns={cols} data={list.data} loading={list.isLoading} getRowId={(i) => i.itemId} paginate={false}
+        empty={<p className="py-10 text-center text-muted">No spare parts in the stores yet</p>} /></Card>
+      <IssueDialog value={issue} spares={rows} onClose={() => setIssue(null)} />
+      <SpareDialog value={edit} onClose={() => setEdit(null)} />
+    </>
+  );
+}
+
+function IssueDialog({ value, spares, onClose }: { value: Spare | "pick" | null; spares: Spare[]; onClose: () => void }) {
+  const [f, setF] = React.useState({ itemId: "", quantity: "", department: "", note: "" });
+  React.useEffect(() => { if (value) setF({ itemId: value === "pick" ? "" : value.itemId, quantity: "", department: "", note: "" }); }, [value]);
+  const spare = spares.find((i) => i.itemId === f.itemId);
+  const save = useAction(() => api(`${OPS}/inventory/stores/issues`, { body: { itemId: f.itemId, quantity: f.quantity, department: f.department.trim(), note: f.note.trim() || null } }),
+    { success: "Spare part issued", invalidate });
+  const ok = !!spare && toNumber(f.quantity) > 0 && toNumber(f.quantity) <= spare.quantity && f.department.trim().length >= 2;
+  return (
+    <ConfirmDialog open={!!value} onClose={onClose} title="Issue a spare part" description="Record what leaves the stores and the department it goes to."
+      figures={[["Spare part", spare?.name], ["In the stores after", spare && f.quantity ? (spare.quantity - toNumber(f.quantity)).toLocaleString("en-GH") : "—"]]}
+      action="Issue" disabled={!ok} onConfirm={() => save.mutateAsync(undefined)}>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Spare part"><NativeSelect value={f.itemId} onChange={(e) => setF({ ...f, itemId: e.target.value })}>
+          <option value="">Choose</option>{spares.filter((i) => i.quantity > 0).map((i) => <option key={i.itemId} value={i.itemId}>{i.name}</option>)}</NativeSelect></Field>
+        <Field label={`Quantity${spare ? ` (${SPARE_UNITS[spare.uom] ?? spare.uom})` : ""}`} error={spare && toNumber(f.quantity) > spare.quantity ? `Only ${spare.quantity.toLocaleString("en-GH")} in the stores` : undefined}>
+          <Input inputMode="decimal" value={f.quantity} onChange={(e) => setF({ ...f, quantity: decimalInput(e.target.value) })} className="text-right tabular" /></Field>
+        <Field label="Issued to (department)" className="sm:col-span-2" error={tooShort(f.department, 2)}><Input value={f.department} onChange={(e) => setF({ ...f, department: e.target.value })} maxLength={60} /></Field>
+      </div>
+      <Field label="Note (optional)"><Textarea rows={2} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} maxLength={500} /></Field>
+    </ConfirmDialog>
+  );
+}
+
+function SpareDialog({ value, onClose }: { value: Spare | "new" | null; onClose: () => void }) {
+  return value ? <SpareForm key={value === "new" ? "new" : value.itemId} value={value} onClose={onClose} /> : null;
+}
+
+function SpareForm({ value, onClose }: { value: Spare | "new"; onClose: () => void }) {
+  const editing = value === "new" ? null : value;
+  const [f, setF] = React.useState(editing
+    ? { code: editing.code, name: editing.name, uom: editing.uom, reorderLevel: editing.reorderLevel === null ? "" : String(editing.reorderLevel), critical: editing.critical }
+    : { code: "", name: "", uom: "PIECE", reorderLevel: "", critical: false });
+  const codeBad = f.code !== "" && !/^[A-Z0-9][A-Z0-9.-]{1,39}$/.test(f.code);
+  const levelBad = f.reorderLevel !== "" && !/^\d+(\.\d{1,3})?$/.test(f.reorderLevel);
+  const save = useAction(() => api(editing ? `${OPS}/inventory/items/${editing.itemId}` : `${OPS}/inventory/items`, {
+    method: editing ? "PATCH" : "POST",
+    body: { code: f.code, name: f.name, kind: "SPARE", uom: f.uom, sku: null, kgPerUnit: null, reorderLevel: f.reorderLevel || null, active: true, critical: f.critical },
+  }), { success: editing ? "Spare part saved" : "Spare part added", invalidate, onSuccess: onClose });
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()} title={editing ? `Edit ${editing.name}` : "Add a spare part"}
+      description="Code and unit can't change once the part has stock movements."
+      footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" loading={save.isPending} disabled={!f.code.trim() || !f.name.trim() || codeBad || levelBad} onClick={() => save.mutate(undefined)}>Save</Button></>}>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Code" hint="Capital letters, digits, dots or dashes" error={codeBad ? "Use capital letters, digits, dots or dashes, 2 to 40 characters" : undefined}><Input value={f.code} onChange={(e) => setF({ ...f, code: e.target.value.toUpperCase() })} maxLength={40} className="font-mono" /></Field>
+        <Field label="Name"><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} maxLength={120} /></Field>
+        <Field label="Counted in"><NativeSelect value={f.uom} onChange={(e) => setF({ ...f, uom: e.target.value })}>
+          {Object.entries(SPARE_UNITS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</NativeSelect></Field>
+        <Field label="Reorder level" error={levelBad ? "Enter a number with up to 3 decimals" : undefined}><Input inputMode="decimal" value={f.reorderLevel} onChange={(e) => setF({ ...f, reorderLevel: decimalInput(e.target.value) })} className="text-right tabular" /></Field>
+        <Field label="Critical" hint="Plant stops or is at risk without it"><NativeSelect value={f.critical ? "yes" : "no"} onChange={(e) => setF({ ...f, critical: e.target.value === "yes" })}><option value="no">No</option><option value="yes">Yes</option></NativeSelect></Field>
       </div>
     </Dialog>
   );

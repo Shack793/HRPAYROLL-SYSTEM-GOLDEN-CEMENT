@@ -83,6 +83,8 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
   const corporate = useApi<{ attention: number }>(!portal && perms.has("COMPLIANCE_VIEW") ? "/api/v1/compliance/summary" : null, undefined, { refetchInterval: 120_000 });
   const planning = useApi<{ orderNow: number; runsOut: number }>(!portal && canAccessPage(me, "/operations/planning") ? "/api/v1/operations/inventory/forecast/summary" : null,
     undefined, { refetchInterval: 120_000 });
+  const purchasing = useApi<{ toApprove: number; toBuy: number; mineReturned: number }>(!portal && canAccessPage(me, "/procurement/requisitions") ? "/api/v1/procurement/summary" : null,
+    undefined, { refetchInterval: 120_000 });
   const badges: Record<string, number | undefined> = {
     approvals: counts.data?.awaitingMe,
     unbilled: unbilled.data?.unbilled,
@@ -101,6 +103,7 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
     hse: hse.data?.attention,
     lab: lab.data?.attention,
     corporate: corporate.data?.attention,
+    procurement: purchasing.data ? (perms.has("PROCUREMENT_APPROVE") ? purchasing.data.toApprove : 0) + (perms.has("PROCUREMENT_MANAGE") ? purchasing.data.toBuy : 0) + purchasing.data.mineReturned || undefined : undefined,
     planning: (planning.data?.orderNow ?? 0) + (planning.data?.runsOut ?? 0) || undefined,
   };
 
@@ -169,7 +172,7 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
   const currentHref = portal && tab && tab !== "invoices" ? `${pathname}?tab=${tab}` : pathname;
   const isActive = (href: string) => portal
     ? href === currentHref || (!href.includes("?") && href !== "/portal" && !(href === "/portal/team" && currentHref === "/portal/team/dashboard") && currentHref.startsWith(`${href}/`))
-    : ["/finance", "/sales", "/operations", "/operations/hse", "/operations/lab", "/corporate"].includes(href) ? pathname === href
+    : ["/finance", "/sales", "/operations", "/operations/hse", "/operations/lab", "/corporate", "/procurement", "/management"].includes(href) ? pathname === href
       : href === "/driver" ? pathname === href || pathname.startsWith("/driver/trips/") : pathname === href || pathname.startsWith(`${href}/`);
   const plant = pathname.startsWith("/operations") || (perms.has("OPERATIONS_VIEW") && !perms.has("FINANCE_VIEW"));
   // Messages and the profile belong to everyone: the header names the workspace the person starts their day in.

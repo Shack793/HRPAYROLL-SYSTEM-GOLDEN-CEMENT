@@ -19,6 +19,7 @@ const MOVED: [string, string][] = [
 ];
 
 const config: NextConfig = {
+    distDir: process.env.NEXT_DIST_DIR || '.next',
     // The container image runs the self-contained server; local `next start` keeps the default.
     output: process.env.NEXT_OUTPUT === 'standalone' ? 'standalone' : undefined,
     // Keep the development badge from covering the mobile portal navigation.

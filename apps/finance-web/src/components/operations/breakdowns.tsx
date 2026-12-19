@@ -1,7 +1,8 @@
 "use client";
 
 import { Button, cn, date, dateTime, Dialog, Field, Input, money, NativeSelect, Sheet, Textarea, toNumber } from "@pms/ui";
-import { AlertTriangle, History, Plus, Truck, Wrench } from "lucide-react";
+import { AlertTriangle, History, PackagePlus, Plus, Truck, Wrench } from "lucide-react";
+import Link from "next/link";
 import * as React from "react";
 import { OpsBadge } from "@/components/operations/bits";
 import { Facts, today } from "@/components/toolbar";
@@ -101,9 +102,10 @@ export function BreakdownSheet({ id, onClose }: { id: string | null; onClose: ()
               ]} />
             )}
 
-            {open && can("FLEET_MANAGE") ? (
+            {open ? (
               <div className="flex flex-wrap gap-2 border-t border-border pt-4">
-                <Button variant="primary" onClick={() => setResolve(true)}><Wrench />Truck repaired</Button>
+                {can("FLEET_MANAGE") ? <Button variant="primary" onClick={() => setResolve(true)}><Wrench />Truck repaired</Button> : null}
+                <Button asChild><Link href={`/procurement/requisitions?new=1&source=BREAKDOWN&ref=${encodeURIComponent(b.breakdownNo)}`}><PackagePlus />Request parts</Link></Button>
               </div>
             ) : null}
           </div>

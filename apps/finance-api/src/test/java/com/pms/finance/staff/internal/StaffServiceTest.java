@@ -2,6 +2,7 @@ package com.pms.finance.staff.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
@@ -71,6 +72,9 @@ class StaffServiceTest {
             assertThat(role.label()).as(role.name()).isNotBlank().isNotEqualTo(role.name());
             assertThat(role.description()).as(role.name()).isNotBlank();
         });
+        assertThat(roles).filteredOn(r -> List.of(Roles.PROCUREMENT_OFFICER, Roles.GENERAL_MANAGER).contains(r.name()))
+                .extracting(StaffService.RoleInfo::label, StaffService.RoleInfo::kind)
+                .containsExactly(tuple("Procurement officer", "STAFF"), tuple("General manager", "STAFF"));
     }
 
     @Test

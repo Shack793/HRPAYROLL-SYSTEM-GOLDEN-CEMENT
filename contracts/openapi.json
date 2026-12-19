@@ -100,6 +100,10 @@
     {
       "name": "Stock planning",
       "description": "Cement forecast, materials needed, reorder points and suggested orders"
+    },
+    {
+      "name": "Procurement",
+      "description": "Requisitions, quotes, purchase orders, receiving, supplier invoices and suppliers"
     }
   ],
   "paths": {
@@ -7364,7 +7368,7 @@
         "tags": [
           "Loading bay"
         ],
-        "summary": "Marks a weighed-in truck loaded (bags: up to the slip; left out, the slip's count); its loaded weight follows from its empty weight and the bags",
+        "summary": "Marks a truck loaded (bags: up to the slip; left out, the slip's count). With the weighbridge dispatching, after its empty weigh-in; without it, once the gate let it in. Again with another count, the count is corrected",
         "operationId": "loaded",
         "parameters": [
           {
@@ -8720,7 +8724,7 @@
         "tags": [
           "Fleet and appointments"
         ],
-        "summary": "Appointments by departure date (default: the last week and the next month)",
+        "summary": "Appointments by departure date (default: the last week and the next month); with all=true and no dates, every booking",
         "operationId": "appointments",
         "parameters": [
           {
@@ -8755,6 +8759,15 @@
             "required": false,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "all",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
             }
           }
         ],
@@ -11956,7 +11969,7 @@
         "tags": [
           "Billing"
         ],
-        "operationId": "issue_2",
+        "operationId": "issue_3",
         "parameters": [
           {
             "name": "id",
@@ -12670,7 +12683,7 @@
           "Cash allocation"
         ],
         "summary": "Undo: at once the same day, through Approvals for an earlier day",
-        "operationId": "undo",
+        "operationId": "undo_1",
         "parameters": [
           {
             "name": "id",
@@ -25146,6 +25159,1840 @@
           }
         }
       }
+    },
+    "/api/v1/procurement/suppliers/{id}/profile": {
+      "put": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "Save a supplier's contact person and notes",
+        "operationId": "procurementSupplierProfile",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupplierContactInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierRecordView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/settings": {
+      "get": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "Limits, budgets and ledger accounts",
+        "operationId": "procurementSettings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseSettingsView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "The general manager changes the limits",
+        "operationId": "procurementSettingsChange",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseSettingsInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseSettingsView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/settings/budgets": {
+      "put": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "The general manager sets a department's budget for a year",
+        "operationId": "procurementBudgetSet",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseBudgetInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseSettingsView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/settings/accounts/{category}": {
+      "put": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "Set the ledger account a category is billed to",
+        "operationId": "procurementAccountSet",
+        "parameters": [
+          {
+            "name": "category",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseAccountInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseSettingsView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/requisitions/{id}": {
+      "get": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "One requisition with its lines and budget",
+        "operationId": "procurementRequisition",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequisitionView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "Change a returned requisition and send it again",
+        "operationId": "procurementRequisitionResubmit",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequisitionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequisitionView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/quote-requests/{id}/quotes/{supplierId}": {
+      "put": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "Record or decline one supplier's quote",
+        "operationId": "procurementQuoteRecord",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "supplierId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuoteRecordInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuoteRequestView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/suppliers": {
+      "get": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "Suppliers",
+        "operationId": "procurementSuppliers",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SupplierRecordView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "Add a supplier",
+        "operationId": "procurementSupplierAdd",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupplierCreateInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierRecordView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/suppliers/{id}/status": {
+      "post": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "Block or unblock a supplier",
+        "operationId": "procurementSupplierStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupplierStatusInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierRecordView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/requisitions": {
+      "get": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "Requisitions: mine, to approve, to buy or all",
+        "operationId": "procurementRequisitions",
+        "parameters": [
+          {
+            "name": "view",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RequisitionView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "Raise a requisition",
+        "operationId": "procurementRequisitionRaise",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequisitionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequisitionView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/requisitions/{id}/return": {
+      "post": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "The general manager returns a requisition for changes",
+        "operationId": "procurementRequisitionReturn",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseNote"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequisitionView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/requisitions/{id}/reject": {
+      "post": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "The general manager rejects a requisition",
+        "operationId": "procurementRequisitionReject",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseNote"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequisitionView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/requisitions/{id}/quote-request": {
+      "post": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "Ask suppliers for quotes on an approved requisition",
+        "operationId": "procurementQuoteRequestOpen",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuoteRequestInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuoteRequestView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/requisitions/{id}/order": {
+      "post": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "Order directly from one supplier, without quotes",
+        "operationId": "procurementOrderDirect",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseDirectInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseOrderView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/requisitions/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "Cancel a requisition",
+        "operationId": "procurementRequisitionCancel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseNote"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequisitionView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/requisitions/{id}/approve": {
+      "post": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "The general manager approves a requisition",
+        "operationId": "procurementRequisitionApprove",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseNote"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequisitionView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/quote-requests/{id}/suppliers": {
+      "post": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "Ask more suppliers",
+        "operationId": "procurementQuoteSuppliers",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuoteSuppliersInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuoteRequestView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/quote-requests/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "Cancel a quote request",
+        "operationId": "procurementQuoteRequestCancel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseNote"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuoteRequestView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/quote-requests/{id}/award": {
+      "post": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "Award the order to a supplier's quote",
+        "operationId": "procurementQuoteAward",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuoteAwardInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseOrderView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/orders/{id}/tickets": {
+      "post": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "Link a weighbridge ticket that did not attach to the order by itself",
+        "operationId": "procurementTicketLink",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseTicketInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseOrderView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/orders/{id}/reject": {
+      "post": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "The general manager rejects an order",
+        "operationId": "procurementOrderReject",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseNote"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseOrderView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/orders/{id}/receipts": {
+      "post": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "Record a delivery to the store, or confirm a service",
+        "operationId": "procurementReceiptRecord",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseReceiptInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseOrderView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/orders/{id}/issue": {
+      "post": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "Issue an approved order to the supplier",
+        "operationId": "procurementOrderIssue",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseOrderView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/orders/{id}/invoices": {
+      "post": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "Record a supplier invoice against an order and match it",
+        "operationId": "procurementInvoiceRecord",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseInvoiceInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseInvoiceView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/orders/{id}/close": {
+      "post": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "Close a part-delivered order: the rest is no longer expected",
+        "operationId": "procurementOrderClose",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseNote"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseOrderView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/orders/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "Cancel an order that has no deliveries",
+        "operationId": "procurementOrderCancel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseNote"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseOrderView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/orders/{id}/approve": {
+      "post": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "The general manager approves an order over the estimate",
+        "operationId": "procurementOrderApprove",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseNote"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseOrderView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/files": {
+      "get": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "The files on a record",
+        "operationId": "procurementFiles",
+        "parameters": [
+          {
+            "name": "subjectId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PurchaseFileView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "Attach a scan or photo",
+        "operationId": "procurementFileAttach",
+        "parameters": [
+          {
+            "name": "subjectType",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subjectId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "expiresOn",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": [
+                  "file"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseFileView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/loading-bay/slips/{id}/undo": {
+      "post": {
+        "tags": [
+          "Loading bay"
+        ],
+        "summary": "Undoes a truck marked loaded by mistake, until it is weighed out or let out: it waits to be loaded again",
+        "operationId": "undo",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Undo"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Slip"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/inventory/stores/issues": {
+      "post": {
+        "tags": [
+          "Warehouse and stock"
+        ],
+        "summary": "Issue a spare part from the stores to a department",
+        "operationId": "issue_2",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpareIssueInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpareIssued"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/suppliers/{id}": {
+      "get": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "One supplier with documents, orders and score",
+        "operationId": "procurementSupplier",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierRecordView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "Change a supplier",
+        "operationId": "procurementSupplierChange",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupplierCreateInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierRecordView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/summary": {
+      "get": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "The sidebar counts for the signed-in role",
+        "operationId": "procurementSummary",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseSummaryView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/report.csv": {
+      "get": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "The orders register as CSV",
+        "operationId": "procurementReport",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/receiving": {
+      "get": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "What is waiting to be received: store items, services and weighbridge loads",
+        "operationId": "procurementReceiving",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseReceivingView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/quote-requests": {
+      "get": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "Quote requests",
+        "operationId": "procurementQuoteRequests",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/QuoteRequestView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/quote-requests/{id}": {
+      "get": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "One quote request with the quotes side by side",
+        "operationId": "procurementQuoteRequest",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuoteRequestView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/overview": {
+      "get": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "The procurement dashboard",
+        "operationId": "procurementOverview",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/orders": {
+      "get": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "Purchase orders",
+        "operationId": "procurementOrders",
+        "parameters": [
+          {
+            "name": "view",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PurchaseOrderView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/orders/{id}": {
+      "get": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "One purchase order with its deliveries and invoices",
+        "operationId": "procurementOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseOrderView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/orders/{id}/pdf": {
+      "get": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "The order as a PDF",
+        "operationId": "procurementOrderPdf",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/options": {
+      "get": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "The choices the forms offer",
+        "operationId": "procurementOptions",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/invoices": {
+      "get": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "Supplier invoices to record, or recorded with the state of their bill",
+        "operationId": "procurementInvoices",
+        "parameters": [
+          {
+            "name": "view",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseInvoiceList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/files/{id}": {
+      "get": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "Download a file",
+        "operationId": "procurementFile",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/inventory/stores": {
+      "get": {
+        "tags": [
+          "Warehouse and stock"
+        ],
+        "summary": "Spare parts in the stores with their reorder level, whether critical, and whether they are low",
+        "operationId": "stores",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SpareView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -26934,6 +28781,9 @@
           "leftAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "loadedBy": {
+            "type": "string"
           }
         }
       },
@@ -28531,6 +30381,9 @@
           },
           "invoiceNo": {
             "type": "string"
+          },
+          "loadedBy": {
+            "type": "string"
           }
         }
       },
@@ -28585,6 +30438,9 @@
           },
           "active": {
             "type": "boolean"
+          },
+          "critical": {
+            "type": "boolean"
           }
         }
       },
@@ -28631,6 +30487,12 @@
           "lastMovement": {
             "type": "string",
             "format": "date-time"
+          },
+          "inStores": {
+            "type": "number"
+          },
+          "critical": {
+            "type": "boolean"
           }
         }
       },
@@ -38197,6 +40059,1554 @@
           "dueOn": {
             "type": "string",
             "format": "date"
+          }
+        }
+      },
+      "SupplierContactInput": {
+        "type": "object",
+        "properties": {
+          "contactPerson": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          }
+        }
+      },
+      "PurchaseFileView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "subjectType": {
+            "type": "string"
+          },
+          "subjectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "contentType": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "expiresOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "expiring": {
+            "type": "boolean"
+          },
+          "uploadedName": {
+            "type": "string"
+          },
+          "uploadedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PurchaseOrderRef": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "poNo": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "statusWords": {
+            "type": "string"
+          }
+        }
+      },
+      "SupplierRecordView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "tin": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "vatRegistered": {
+            "type": "boolean"
+          },
+          "termsDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "contactPerson": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "openOrders": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "expiringDocuments": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "score": {
+            "$ref": "#/components/schemas/SupplierScoreView"
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseFileView"
+            }
+          },
+          "recentOrders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseOrderRef"
+            }
+          }
+        }
+      },
+      "SupplierScoreView": {
+        "type": "object",
+        "properties": {
+          "receipts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "enough": {
+            "type": "boolean"
+          },
+          "onTimePct": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "qualityPct": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pricePct": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "score": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "band": {
+            "type": "string"
+          }
+        }
+      },
+      "PurchaseSettingsInput": {
+        "type": "object",
+        "properties": {
+          "smallPurchaseLimit": {
+            "type": "number"
+          },
+          "quotesRequired": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "poTolerancePct": {
+            "type": "number"
+          },
+          "priceTolerancePct": {
+            "type": "number"
+          }
+        }
+      },
+      "PurchaseAccountView": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "categoryName": {
+            "type": "string"
+          },
+          "supplierCategory": {
+            "type": "string"
+          },
+          "accountCode": {
+            "type": "string"
+          },
+          "accountName": {
+            "type": "string"
+          }
+        }
+      },
+      "PurchaseBudgetView": {
+        "type": "object",
+        "properties": {
+          "department": {
+            "type": "string"
+          },
+          "departmentName": {
+            "type": "string"
+          },
+          "year": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "committed": {
+            "type": "number"
+          }
+        }
+      },
+      "PurchaseSettingsView": {
+        "type": "object",
+        "properties": {
+          "smallPurchaseLimit": {
+            "type": "number"
+          },
+          "quotesRequired": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "poTolerancePct": {
+            "type": "number"
+          },
+          "priceTolerancePct": {
+            "type": "number"
+          },
+          "vatRatePct": {
+            "type": "number"
+          },
+          "year": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "budgets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseBudgetView"
+            }
+          },
+          "accounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseAccountView"
+            }
+          }
+        }
+      },
+      "PurchaseBudgetInput": {
+        "type": "object",
+        "properties": {
+          "department": {
+            "type": "string"
+          },
+          "year": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "amount": {
+            "type": "number"
+          }
+        }
+      },
+      "PurchaseAccountInput": {
+        "type": "object",
+        "properties": {
+          "accountCode": {
+            "type": "string"
+          }
+        }
+      },
+      "RequisitionInput": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "department": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "neededBy": {
+            "type": "string",
+            "format": "date"
+          },
+          "urgency": {
+            "type": "string"
+          },
+          "sourceType": {
+            "type": "string"
+          },
+          "sourceRef": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RequisitionLineInput"
+            }
+          }
+        }
+      },
+      "RequisitionLineInput": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "estUnitPrice": {
+            "type": "number"
+          },
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "RequisitionBudgetView": {
+        "type": "object",
+        "properties": {
+          "department": {
+            "type": "string"
+          },
+          "departmentName": {
+            "type": "string"
+          },
+          "year": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "budget": {
+            "type": "number"
+          },
+          "committed": {
+            "type": "number"
+          },
+          "thisRequest": {
+            "type": "number"
+          },
+          "remaining": {
+            "type": "number"
+          },
+          "overBudget": {
+            "type": "boolean"
+          }
+        }
+      },
+      "RequisitionLineView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "lineNo": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "description": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "estUnitPrice": {
+            "type": "number"
+          },
+          "estimatedAmount": {
+            "type": "number"
+          },
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "itemCode": {
+            "type": "string"
+          }
+        }
+      },
+      "RequisitionView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reqNo": {
+            "type": "string"
+          },
+          "department": {
+            "type": "string"
+          },
+          "departmentName": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "categoryName": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "neededBy": {
+            "type": "string",
+            "format": "date"
+          },
+          "urgency": {
+            "type": "string"
+          },
+          "sourceType": {
+            "type": "string"
+          },
+          "sourceRef": {
+            "type": "string"
+          },
+          "estimatedTotal": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string"
+          },
+          "statusWords": {
+            "type": "string"
+          },
+          "requesterId": {
+            "type": "string"
+          },
+          "requesterName": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "decidedName": {
+            "type": "string"
+          },
+          "decidedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "decisionNote": {
+            "type": "string"
+          },
+          "cancelReason": {
+            "type": "string"
+          },
+          "mine": {
+            "type": "boolean"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RequisitionLineView"
+            }
+          },
+          "budget": {
+            "$ref": "#/components/schemas/RequisitionBudgetView"
+          },
+          "quoteRequestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseOrderRef"
+            }
+          }
+        }
+      },
+      "QuotePriceInput": {
+        "type": "object",
+        "properties": {
+          "requisitionLineId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "unitPrice": {
+            "type": "number"
+          }
+        }
+      },
+      "QuoteRecordInput": {
+        "type": "object",
+        "properties": {
+          "declined": {
+            "type": "boolean"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "deliveryDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "paymentTerms": {
+            "type": "string"
+          },
+          "validUntil": {
+            "type": "string",
+            "format": "date"
+          },
+          "note": {
+            "type": "string"
+          },
+          "prices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuotePriceInput"
+            }
+          }
+        }
+      },
+      "QuotePriceView": {
+        "type": "object",
+        "properties": {
+          "requisitionLineId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "unitPrice": {
+            "type": "number"
+          }
+        }
+      },
+      "QuoteRequestView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "rfqNo": {
+            "type": "string"
+          },
+          "requisitionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reqNo": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "statusWords": {
+            "type": "string"
+          },
+          "closesOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "note": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdName": {
+            "type": "string"
+          },
+          "awardedSupplierId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "awardReason": {
+            "type": "string"
+          },
+          "quotesIn": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reasonNeededToAward": {
+            "type": "boolean"
+          },
+          "quotes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuoteView"
+            }
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RequisitionLineView"
+            }
+          }
+        }
+      },
+      "QuoteView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "supplierId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "supplierName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "statusWords": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "total": {
+            "type": "number"
+          },
+          "totalGhs": {
+            "type": "number"
+          },
+          "lowest": {
+            "type": "boolean"
+          },
+          "deliveryDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "paymentTerms": {
+            "type": "string"
+          },
+          "validUntil": {
+            "type": "string",
+            "format": "date"
+          },
+          "note": {
+            "type": "string"
+          },
+          "prices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuotePriceView"
+            }
+          },
+          "score": {
+            "$ref": "#/components/schemas/SupplierScoreView"
+          }
+        }
+      },
+      "SupplierCreateInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "tin": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          }
+        }
+      },
+      "SupplierStatusInput": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "PurchaseNote": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string"
+          }
+        }
+      },
+      "QuoteRequestInput": {
+        "type": "object",
+        "properties": {
+          "supplierIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "closesOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      },
+      "PurchaseDirectInput": {
+        "type": "object",
+        "properties": {
+          "supplierId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "terms": {
+            "$ref": "#/components/schemas/PurchaseTermsInput"
+          }
+        }
+      },
+      "PurchaseLineInput": {
+        "type": "object",
+        "properties": {
+          "requisitionLineId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "unitPrice": {
+            "type": "number"
+          },
+          "receiveMethod": {
+            "type": "string"
+          }
+        }
+      },
+      "PurchaseTermsInput": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "fxRate": {
+            "type": "number"
+          },
+          "deliverySite": {
+            "type": "string"
+          },
+          "deliverBy": {
+            "type": "string",
+            "format": "date"
+          },
+          "incoterm": {
+            "type": "string"
+          },
+          "paymentTermsDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "advancePct": {
+            "type": "number"
+          },
+          "terms": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseLineInput"
+            }
+          }
+        }
+      },
+      "PurchaseInvoiceView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "poNo": {
+            "type": "string"
+          },
+          "supplierName": {
+            "type": "string"
+          },
+          "invoiceNo": {
+            "type": "string"
+          },
+          "invoiceDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "printedTotal": {
+            "type": "number"
+          },
+          "netTotal": {
+            "type": "number"
+          },
+          "vatTotal": {
+            "type": "number"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "billId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "billNo": {
+            "type": "string"
+          },
+          "billStatus": {
+            "type": "string"
+          },
+          "billStatusWords": {
+            "type": "string"
+          },
+          "billTotal": {
+            "type": "number"
+          },
+          "billPaid": {
+            "type": "number"
+          },
+          "billDueDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "matchNote": {
+            "type": "string"
+          },
+          "createdName": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PurchaseOrderLineView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "lineNo": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "requisitionLineId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "unitPrice": {
+            "type": "number"
+          },
+          "net": {
+            "type": "number"
+          },
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "itemCode": {
+            "type": "string"
+          },
+          "receiveMethod": {
+            "type": "string"
+          },
+          "received": {
+            "type": "number"
+          },
+          "rejected": {
+            "type": "number"
+          },
+          "accepted": {
+            "type": "number"
+          },
+          "remaining": {
+            "type": "number"
+          }
+        }
+      },
+      "PurchaseOrderView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "poNo": {
+            "type": "string"
+          },
+          "requisitionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reqNo": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "department": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "requesterId": {
+            "type": "string"
+          },
+          "supplierId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "supplierName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "statusWords": {
+            "type": "string"
+          },
+          "late": {
+            "type": "boolean"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "fxRate": {
+            "type": "number"
+          },
+          "subtotal": {
+            "type": "number"
+          },
+          "vatRate": {
+            "type": "number"
+          },
+          "vatAmount": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          },
+          "totalGhs": {
+            "type": "number"
+          },
+          "estimateGhs": {
+            "type": "number"
+          },
+          "deliverySite": {
+            "type": "string"
+          },
+          "deliverBy": {
+            "type": "string",
+            "format": "date"
+          },
+          "incoterm": {
+            "type": "string"
+          },
+          "paymentTermsDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "advancePct": {
+            "type": "number"
+          },
+          "terms": {
+            "type": "string"
+          },
+          "directReason": {
+            "type": "string"
+          },
+          "awardReason": {
+            "type": "string"
+          },
+          "createdName": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "decidedName": {
+            "type": "string"
+          },
+          "decidedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "decisionNote": {
+            "type": "string"
+          },
+          "issuedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cancelReason": {
+            "type": "string"
+          },
+          "closeReason": {
+            "type": "string"
+          },
+          "pdfReady": {
+            "type": "boolean"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseOrderLineView"
+            }
+          },
+          "receipts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseReceiptView"
+            }
+          },
+          "invoices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseInvoiceView"
+            }
+          }
+        }
+      },
+      "PurchaseReceiptLineView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderLineId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": {
+            "type": "string"
+          },
+          "received": {
+            "type": "number"
+          },
+          "rejected": {
+            "type": "number"
+          },
+          "accepted": {
+            "type": "number"
+          },
+          "rejectReason": {
+            "type": "string"
+          },
+          "labRejected": {
+            "type": "boolean"
+          },
+          "invoiceId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "PurchaseReceiptView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "grnNo": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "ticketNo": {
+            "type": "string"
+          },
+          "deliveryNote": {
+            "type": "string"
+          },
+          "receivedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "note": {
+            "type": "string"
+          },
+          "voided": {
+            "type": "boolean"
+          },
+          "voidReason": {
+            "type": "string"
+          },
+          "createdName": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseReceiptLineView"
+            }
+          }
+        }
+      },
+      "QuoteSuppliersInput": {
+        "type": "object",
+        "properties": {
+          "supplierIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
+      "QuoteAwardInput": {
+        "type": "object",
+        "properties": {
+          "supplierId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "terms": {
+            "$ref": "#/components/schemas/PurchaseTermsInput"
+          }
+        }
+      },
+      "PurchaseTicketInput": {
+        "type": "object",
+        "properties": {
+          "ticketId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "PurchaseReceiptInput": {
+        "type": "object",
+        "properties": {
+          "deliveryNote": {
+            "type": "string"
+          },
+          "receivedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "note": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseReceiptLineInput"
+            }
+          }
+        }
+      },
+      "PurchaseReceiptLineInput": {
+        "type": "object",
+        "properties": {
+          "orderLineId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "received": {
+            "type": "number"
+          },
+          "rejected": {
+            "type": "number"
+          },
+          "rejectReason": {
+            "type": "string"
+          }
+        }
+      },
+      "PurchaseInvoiceInput": {
+        "type": "object",
+        "properties": {
+          "invoiceNo": {
+            "type": "string"
+          },
+          "invoiceDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "printedTotal": {
+            "type": "number"
+          },
+          "receiptLineIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "prices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseInvoicePriceInput"
+            }
+          }
+        }
+      },
+      "PurchaseInvoicePriceInput": {
+        "type": "object",
+        "properties": {
+          "orderLineId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "unitPrice": {
+            "type": "number"
+          }
+        }
+      },
+      "Undo": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "SpareIssueInput": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "department": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      },
+      "SpareIssued": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "department": {
+            "type": "string"
+          },
+          "remaining": {
+            "type": "number"
+          }
+        }
+      },
+      "PurchaseSummaryView": {
+        "type": "object",
+        "properties": {
+          "toApprove": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "toBuy": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "quotesOpen": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "toIssue": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "late": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "toReceive": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "toConfirm": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "toInvoice": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "mineReturned": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PurchaseReceivingView": {
+        "type": "object",
+        "properties": {
+          "stores": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseOrderView"
+            }
+          },
+          "services": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseOrderView"
+            }
+          },
+          "weighbridge": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseOrderView"
+            }
+          },
+          "tickets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseTicketView"
+            }
+          }
+        }
+      },
+      "PurchaseTicketView": {
+        "type": "object",
+        "properties": {
+          "ticketId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ticketNo": {
+            "type": "string"
+          },
+          "supplierId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "supplierName": {
+            "type": "string"
+          },
+          "material": {
+            "type": "string"
+          },
+          "tonnes": {
+            "type": "number"
+          },
+          "receivedOn": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "PurchaseInvoiceList": {
+        "type": "object",
+        "properties": {
+          "toRecord": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseToInvoiceView"
+            }
+          },
+          "recorded": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseInvoiceView"
+            }
+          }
+        }
+      },
+      "PurchaseToInvoiceLine": {
+        "type": "object",
+        "properties": {
+          "receiptLineId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderLineId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "grnNo": {
+            "type": "string"
+          },
+          "receivedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "ticketNo": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "accepted": {
+            "type": "number"
+          },
+          "unitPrice": {
+            "type": "number"
+          }
+        }
+      },
+      "PurchaseToInvoiceView": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "poNo": {
+            "type": "string"
+          },
+          "supplierId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "supplierName": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "vatRate": {
+            "type": "number"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseToInvoiceLine"
+            }
+          }
+        }
+      },
+      "SpareView": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "uom": {
+            "type": "string"
+          },
+          "critical": {
+            "type": "boolean"
+          },
+          "reorderLevel": {
+            "type": "number"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "belowReorder": {
+            "type": "boolean"
           }
         }
       }

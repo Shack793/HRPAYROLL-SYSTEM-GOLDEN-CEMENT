@@ -18,7 +18,13 @@ interface IpRestriction {
   created_at: string;
 }
 
-export default function IpRestrictionSettings({ enabled = false }: { enabled?: boolean }) {
+export default function IpRestrictionSettings({
+  enabled = false,
+  breakAnyNetworkEnabled = false,
+}: {
+  enabled?: boolean;
+  breakAnyNetworkEnabled?: boolean;
+}) {
   const { t } = useTranslation();
   const { ipRestrictions = [], auth = {} } = usePage().props as any;
   const permissions = (auth?.permissions || []) as string[];
@@ -29,10 +35,15 @@ export default function IpRestrictionSettings({ enabled = false }: { enabled?: b
   const [currentItem, setCurrentItem] = useState<IpRestriction | null>(null);
   const [formMode, setFormMode] = useState<'create' | 'edit'>('create');
   const [restricted, setRestricted] = useState(enabled);
+  const [breakAnywhere, setBreakAnywhere] = useState(breakAnyNetworkEnabled);
 
   useEffect(() => {
     setRestricted(enabled);
   }, [enabled]);
+
+  useEffect(() => {
+    setBreakAnywhere(breakAnyNetworkEnabled);
+  }, [breakAnyNetworkEnabled]);
 
   const handleNetworkModeChange = (checked: boolean) => {
     setRestricted(checked);
@@ -46,7 +57,24 @@ export default function IpRestrictionSettings({ enabled = false }: { enabled?: b
       },
       onError: () => {
         setRestricted(!checked);
-        toast.error(t('Failed to update the face clock-in network.'));
+        toast.error(t('Failed to update the attendance network restriction.'));
+      }
+    });
+  };
+
+  const handleBreakNetworkModeChange = (checked: boolean) => {
+    setBreakAnywhere(checked);
+
+    router.post(route('ip-restrictions.break-mode'), { breakAnyNetworkEnabled: checked ? 1 : 0 }, {
+      preserveScroll: true,
+      onSuccess: (page) => {
+        const flash = page.props.flash as { success?: string; error?: string } | undefined;
+        if (flash?.success) toast.success(t(flash.success));
+        if (flash?.error) toast.error(t(flash.error));
+      },
+      onError: () => {
+        setBreakAnywhere(!checked);
+        toast.error(t('Failed to update the break network restriction.'));
       }
     });
   };
@@ -143,7 +171,7 @@ export default function IpRestrictionSettings({ enabled = false }: { enabled?: b
   return (
     <SettingsSection
       title={t("Work-area networks")}
-      description={t("Choose whether face or device-biometric attendance verification is limited to saved work-area networks. Individual employees can be exempted from the Employee form.")}
+      description={t("Choose whether attendance is limited to saved work-area networks. Individual employees can be exempted from the Employee form. Network exemptions do not bypass any required attendance verification.")}
       action={
         <Button 
           onClick={handleAddNew}
@@ -158,11 +186,11 @@ export default function IpRestrictionSettings({ enabled = false }: { enabled?: b
       <Card className="mb-4">
         <CardContent className="flex items-center justify-between gap-4 p-4">
           <div className="space-y-1">
-            <Label htmlFor="face-network-restricted">{t('Attendance verification network')}</Label>
+            <Label htmlFor="face-network-restricted">{t('Attendance network restriction')}</Label>
             <p className="text-sm text-muted-foreground">
               {restricted
-                ? t('Work-area only: face and device-biometric attendance must come from a saved network, unless the employee is individually allowed from any network.')
-                : t('Any network: employees can use face or device-biometric attendance from anywhere. Add networks below in case you switch to work-area only.')}
+                ? t('Work-area only: attendance must come from a saved network, unless the employee is individually allowed from any location.')
+                : t('Any network: employees can record attendance from anywhere. Add networks below in case you switch to work-area only.')}
             </p>
           </div>
           <Switch
@@ -170,6 +198,24 @@ export default function IpRestrictionSettings({ enabled = false }: { enabled?: b
             checked={restricted}
             disabled={!permissions.includes('manage-ip-restriction-settings')}
             onCheckedChange={handleNetworkModeChange}
+          />
+        </CardContent>
+      </Card>
+      <Card className="mb-4">
+        <CardContent className="flex items-center justify-between gap-4 p-4">
+          <div className="space-y-1">
+            <Label htmlFor="break-network-anywhere">{t('Allow breaks from any location')}</Label>
+            <p className="text-sm text-muted-foreground">
+              {breakAnywhere
+                ? t('All employees may start and resume breaks from any location. Clock-in IPs are still recorded for audit.')
+                : t('Breaks require the clock-in workstation and a saved work-area network, unless an employee is individually exempted.')}
+            </p>
+          </div>
+          <Switch
+            id="break-network-anywhere"
+            checked={breakAnywhere}
+            disabled={!permissions.includes('manage-ip-restriction-settings')}
+            onCheckedChange={handleBreakNetworkModeChange}
           />
         </CardContent>
       </Card>

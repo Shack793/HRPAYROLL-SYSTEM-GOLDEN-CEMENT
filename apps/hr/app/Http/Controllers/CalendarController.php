@@ -15,6 +15,7 @@ class CalendarController extends Controller
     public function index(Request $request)
     {
         $user = auth()->user();
+        $isEmployee = $user->type === 'employee' || $user->hasRole('employee');
 
         if ($user->type === 'employee') {
             if (! $user->hasPermissionTo('view-calendar')) {
@@ -152,6 +153,9 @@ class CalendarController extends Controller
                     'textColor' => '#a16207'
                 ]);
             }
+            if ($isEmployee) {
+                $leaves = collect();
+            }
         } else {
             // Get meetings
             $meetings = Meeting::query()
@@ -198,6 +202,7 @@ class CalendarController extends Controller
             // Get leave applications
             $leaves = LeaveApplication::whereIn('created_by', $companyUserIds)
                 ->where('status', 'approved')
+                ->when($isEmployee, fn ($query) => $query->where('employee_id', $user->id))
                 ->with(['employee', 'leaveType'])
                 ->get()
                 ->map(function ($leave) {
@@ -219,6 +224,7 @@ class CalendarController extends Controller
         // Get birthdays
         $year = now()->year;
         $birthdays = Employee::whereIn('created_by', $companyUserIds)
+            ->when($isEmployee, fn ($query) => $query->where('user_id', $user->id))
             ->whereNotNull('date_of_birth')
             ->with('user')
             ->get()

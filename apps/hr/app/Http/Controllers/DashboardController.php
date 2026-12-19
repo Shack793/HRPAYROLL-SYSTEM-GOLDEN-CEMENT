@@ -785,6 +785,7 @@ class DashboardController extends Controller
         $todayAttendance = AttendanceRecord::where('employee_id', $user->id)
             ->where('date', \Carbon\Carbon::today())
             ->first();
+        $activeBreak = $todayAttendance?->breaks()->whereNull('resumed_at')->latest('started_at')->first();
 
         // Get employee's assigned shift
         $employeeShift = null;
@@ -847,6 +848,7 @@ class DashboardController extends Controller
             'shifts' => $shifts,
             'attendancePolicies' => $attendancePolicies,
             'todayAttendance' => $todayAttendance,
+            'activeBreak' => $activeBreak ? ['started_at' => $activeBreak->started_at] : null,
             'currentTime' => \Carbon\Carbon::now()->format('H:i:s'),
             'employeeShift' => $employeeShift,
             'userType' => $user->type,

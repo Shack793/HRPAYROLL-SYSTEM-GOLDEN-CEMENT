@@ -297,7 +297,7 @@ class ComplaintController extends Controller
             'description' => $request->description,
             'status' => 'submitted',
             'documents' => $request->documents,
-            'is_anonymous' => false,
+            'is_anonymous' => $request->boolean('is_anonymous'),
             'assigned_to' => $hrUser?->id,
             'created_by' => creatorId(),
         ]);

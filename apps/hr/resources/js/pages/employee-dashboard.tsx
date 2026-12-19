@@ -26,6 +26,7 @@ interface EmployeeDashboardData {
   shifts: Array<any>;
   attendancePolicies: Array<any>;
   todayAttendance: any;
+  activeBreak: { started_at: string } | null;
   currentTime: string;
   employeeShift: any;
   userType: string;
@@ -40,6 +41,7 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
   const [isClockedIn, setIsClockedIn] = useState(false);
   const [clockInTime, setClockInTime] = useState<string | null>(null);
   const [clockOutTime, setClockOutTime] = useState<string | null>(null);
+  const [activeBreak, setActiveBreak] = useState(dashboardData?.activeBreak ?? null);
   const [hasBiometricPasskey, setHasBiometricPasskey] = useState(false);
   const [isRegisteringPasskey, setIsRegisteringPasskey] = useState(false);
   const [hasFaceProfile, setHasFaceProfile] = useState(false);
@@ -110,6 +112,23 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
     const interval = setInterval(checkAutoClockOut, 60000);
     return () => clearInterval(interval);
   }, [dashboardData, isClockedIn]);
+
+  useEffect(() => {
+    setActiveBreak(dashboardData?.activeBreak ?? null);
+  }, [dashboardData?.activeBreak]);
+
+  const submitBreakAction = (action: 'start' | 'resume') => {
+    router.post(route(`hr.attendance.break.${action}`), {}, {
+      preserveScroll: true,
+      onSuccess: (page) => {
+        const flash = page.props.flash as { success?: string; error?: string } | undefined;
+        if (flash?.success) toast.success(t(flash.success));
+        else if (flash?.error) toast.error(t(flash.error));
+        router.reload({ only: ['dashboardData'], preserveScroll: true });
+      },
+      onError: () => toast.error(t('Unable to update your break. Please try again.')),
+    });
+  };
 
   useEffect(() => {
     let active = true;
@@ -680,6 +699,15 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
                     >
                       <LogOut className="h-4 w-4 rotate-180" /> {t('Clock Out')}
                     </button>
+                    {isClockedIn && (
+                      <button
+                        onClick={() => submitBreakAction(activeBreak ? 'resume' : 'start')}
+                        className="flex items-center justify-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-xs font-semibold text-amber-800 transition-colors hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200"
+                      >
+                        <Clock className="h-4 w-4" />
+                        {activeBreak ? t('Resume Break') : t('Start Break')}
+                      </button>
+                    )}
                   </div>
                   {/* Clock Out */}
                   <div className="flex-1 w-full rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/50 p-4 text-center">

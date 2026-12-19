@@ -404,7 +404,7 @@ test('my tickets only lists the employee own tickets and stores configured compl
     expect($ticket->employee_id)->toBe($employee->id)
         ->and($ticket->complaint_type_id)->toBe($complaintType->id)
         ->and($ticket->complaint_type)->toBe('Workplace Harassment')
-        ->and($ticket->is_anonymous)->toBeFalse()
+        ->and($ticket->is_anonymous)->toBeTrue()
         ->and($ticket->status)->toBe('submitted')
         ->and($ticket->assigned_to)->toBe($hr->id);
 });
