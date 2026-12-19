@@ -18,7 +18,7 @@ import {
   AUTO_APPROVED, BRIDGE, bridgeFor, type Item, kg, OPERATION, OPS, OUTCOME, REVIEW, type SlipLookup, type Supplier, type Ticket, type TicketDetail, type TicketHistory, tonnesOf,
 } from "@/lib/operations";
 import { WaybillDialog } from "@/components/operations/waybill-dialog";
-import { TicketAttachment, TicketPrint, TicketViewer } from "@/components/operations/ticket-document";
+import { operatorTicket, TicketAttachment, TicketPrint, TicketViewer } from "@/components/operations/ticket-document";
 import { HistoryFold } from "@/components/history-fold";
 
 const invalidate = ["/api/v1/operations"];
@@ -225,7 +225,7 @@ export function TicketSheet({ id, onClose, siblings, onNavigate }: {
           <ScaleCard t={t} flash={flash} />
           {t.operation === "DISPATCH" && t.slipNo && !t.voidedAt && (t.outcome === "NOT_CLEARED" || t.outcome === "WEIGHED_IN") ? <SlipClearance slipNo={t.slipNo} /> : null}
           <Details t={t} />
-          <TicketAttachment t={t} doc={detail.data?.document} onView={() => setViewing(true)} onPrint={() => setPrinting(true)} printing={printing} />
+          <TicketAttachment file={operatorTicket(t, detail.data?.document)} onView={() => setViewing(true)} onPrint={() => setPrinting(true)} printing={printing} />
           {manual ? <ManualPanel t={t} detail={detail.data!} onPhoto={() => setPhoto(true)} onOpen={go} /> : null}
           <History items={detail.data!.history} />
 
@@ -247,7 +247,7 @@ export function TicketSheet({ id, onClose, siblings, onNavigate }: {
           action="Void weighing" danger note="required" noteLabel="Reason" onConfirm={(reason) => voidIt.mutateAsync(reason)} />
         <MatchDialog ticket={t} open={step === "match"} onClose={() => setStep(null)} />
         <WaybillDialog ticket={t} open={step === "waybill"} onClose={() => setStep(null)} />
-        <TicketViewer t={t} doc={detail.data?.document} open={viewing} onClose={() => setViewing(false)} onPrint={() => setPrinting(true)} printing={printing} />
+        <TicketViewer file={operatorTicket(t, detail.data?.document)} open={viewing} onClose={() => setViewing(false)} onPrint={() => setPrinting(true)} printing={printing} />
         {t.hasPhoto ? (
           <Dialog open={photo} onOpenChange={setPhoto} title={`Evidence for ${t.ticketNo}`} description={`${t.reason} · logged by ${t.operatorName}, ${dateTime(t.createdAt)}`} className="max-w-4xl">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -255,7 +255,7 @@ export function TicketSheet({ id, onClose, siblings, onNavigate }: {
           </Dialog>
         ) : null}
       </> : null}
-      {printing && t ? <TicketPrint t={t} doc={detail.data?.document} onDone={() => setPrinting(false)} /> : null}
+      {printing && t ? <TicketPrint file={operatorTicket(t, detail.data?.document)} onDone={() => setPrinting(false)} /> : null}
     </Sheet>
   );
 }

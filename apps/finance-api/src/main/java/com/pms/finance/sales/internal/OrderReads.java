@@ -163,12 +163,7 @@ public class OrderReads {
     public OrderDetail detail(UUID id) {
         OrderView o = orders.get(id);
         if (access.isPortal()) {
-            if (!o.customerId().equals(access.portalCustomer()) || ("DRAFT".equals(o.status())
-                    && !o.createdBy().equals(access.user().id()) && !"OWNER".equals(access.portalAccess()))) {
-                throw NotFoundException.of("Order", id);
-            }
-            access.requirePortal(Set.of("OWNER", "BUYER", "ACCOUNTS", "VIEWER"), "view orders");
-            access.requireOwnOrder(id, o.createdBy());
+            access.requirePortalOrder(id, o.customerId(), o.status(), o.createdBy());
         } else {
             access.requireSent(o);
             access.requireCustomer(o.customerId());

@@ -1,6 +1,10 @@
 package com.pms.finance;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.pms.finance.customers.CustomersApi.CustomerView;
@@ -55,6 +59,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * in the store and close company pickups. Weights never change: wrong manual entries are voided or corrected.
  */
 @SpringBootTest
+@org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 @ActiveProfiles("test")
 class WeighbridgeIntegrationTest {
 
@@ -76,6 +81,7 @@ class WeighbridgeIntegrationTest {
     static final String PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jh0kAAAAASUVORK5CYII=";
 
     @Autowired JdbcClient jdbc;
+    @Autowired org.springframework.test.web.servlet.MockMvc mvc;
     @Autowired CustomerService customers;
     @Autowired PricingService pricing;
     @Autowired OrderService orders;
@@ -229,6 +235,50 @@ class WeighbridgeIntegrationTest {
         Map<String, Object> summary = tickets.summary();
         assertThat(((Number) ((Map<?, ?>) summary.get("today")).get("dispatched_trucks")).longValue()).isPositive();
         assertThat((List<?>) summary.get("hours")).hasSize(24);
+    }
+
+    @Test
+    void theDistributorWhoseTruckItIsHasItsTicketOnThePortalAndNoOtherDistributorDoes() throws Exception {
+        CustomerView c = distributor();
+        CustomerView other = distributor();
+        String reg = reg("GP");
+        Sales.OrderView o = confirmedOrder(c, reg);
+        Sales.SlipView slip = loading.forOrder(o.id()).get(0);
+        String path = "/api/v1/portal/slips/" + slip.id() + "/weighing";
+
+        // Not weighed yet: no ticket.
+        mvc.perform(get(path).with(portalUser(c))).andExpect(status().isOk()).andExpect(jsonPath("$.ticket").value(org.hamcrest.Matchers.nullValue()));
+        mvc.perform(get(path + "/ticket.pdf").with(portalUser(c))).andExpect(status().isNotFound());
+
+        // Weighed in empty: the provisional copy, as the weighbridge has it.
+        as(MANAGER, () -> orders.sendForLoading(o.id(), null));
+        as(GATE, () -> gate.admitCement(slip.token()));
+        String no = scaleNo();
+        TicketView in = bridge("ENTRY", no, reg, "DISPATCH", null, "15000", "Entry WB");
+        mvc.perform(get(path).with(portalUser(c))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.ticket.id").value(in.id().toString())).andExpect(jsonPath("$.ticket.ticketNo").value(no))
+                .andExpect(jsonPath("$.ticket.document.standing").value("PROVISIONAL"))
+                .andExpect(jsonPath("$.ticket.document.note").value("Waiting for the second weight"));
+
+        // Weighed out: final, and the distributor's copy is the very file the weighbridge issued.
+        as(PACKING, () -> bay.confirm(slip.id(), new BigDecimal("600")));
+        bridge("EXIT", scaleNo(), reg, "DISPATCH", "45000", null, "Exit WB");
+        mvc.perform(get(path).with(portalUser(c))).andExpect(jsonPath("$.ticket.document.standing").value("FINAL"))
+                .andExpect(jsonPath("$.ticket.document.fileName").value("Weighbridge ticket " + no + ".pdf"));
+        byte[] pdf = mvc.perform(get(path + "/ticket.pdf").param("download", "true").with(portalUser(c))).andExpect(status().isOk())
+                .andExpect(header().string("Content-Disposition", "attachment; filename=\"Weighbridge ticket " + no + ".pdf\""))
+                .andExpect(header().string("Cache-Control", "no-store")).andReturn().getResponse().getContentAsByteArray();
+        assertThat(pdfText(pdf)).contains(no, reg, c.name(), slip.slipNo(), "30,000", "Check this ticket");
+        assertThat(pdf).isEqualTo(as(OPERATOR, () -> ticketDocuments.pdf(in.id())));
+        assertThat(issuedTickets(in.id())).isEqualTo(1);
+        byte[] page = mvc.perform(get(path + "/ticket.png").param("dpi", "60").with(portalUser(c))).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+        assertThat(java.util.Arrays.copyOf(page, 4)).isEqualTo(new byte[] {(byte) 0x89, 'P', 'N', 'G'});
+
+        // Another distributor: not found, as if the truck weren't there.
+        mvc.perform(get(path).with(portalUser(other))).andExpect(status().isNotFound());
+        mvc.perform(get(path + "/ticket.pdf").with(portalUser(other))).andExpect(status().isNotFound());
+        mvc.perform(get(path + "/ticket.png").with(portalUser(other))).andExpect(status().isNotFound());
     }
 
     @Test
@@ -1585,6 +1635,15 @@ class WeighbridgeIntegrationTest {
         String id = "t-owner-" + o.customerId();
         return new CurrentUser(id, id, "Owner of " + o.customerName(), null, roles, RoleGrants.permissionsFor(roles), Set.of(), o.customerId(),
                 "finance-web", "1", false);
+    }
+
+    /** A distributor's owner signed in to the portal, through the real web layer. */
+    private static org.springframework.test.web.servlet.request.RequestPostProcessor portalUser(CustomerView c) {
+        return org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt()
+                .jwt(j -> j.subject("portal-" + c.code()).claim("preferred_username", "portal-" + c.code())
+                        .claim("customer_id", c.id().toString()).claim("realm_access", Map.of("roles", List.of(Roles.DISTRIBUTOR))))
+                .authorities(new org.springframework.security.core.authority.SimpleGrantedAuthority("PERM_PORTAL_SELF"),
+                        new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_" + Roles.DISTRIBUTOR));
     }
 
     private static <T> T as(CurrentUser user, Supplier<T> work) {

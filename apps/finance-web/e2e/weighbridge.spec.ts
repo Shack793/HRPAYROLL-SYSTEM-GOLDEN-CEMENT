@@ -201,7 +201,7 @@ test("a weighing carries its ticket as an attachment: final and issued once comp
   await login(page, "weighbridge", "/operations/weighbridge");
   await page.getByText("TSP-E2E-7", { exact: true }).click();
   const sheet = page.getByRole("dialog");
-  const attachment = sheet.getByLabel("Weighbridge ticket", { exact: true });
+  const attachment = sheet.getByLabel(/^Weighbridge ticket TSP-E2E-\d+$/);
   await expect(attachment).toContainText("Weighbridge ticket TSP-E2E-7.pdf");
   await expect(attachment).toContainText("Final");
   await expect(attachment).toContainText("with its check code. Every copy is the same file.");

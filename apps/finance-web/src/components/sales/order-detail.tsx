@@ -32,6 +32,7 @@ import { PAYMENT_PROOF_RULES, PROOF_RULES } from "@/lib/files";
 const CLAIM_FILES = { ...PROOF_RULES, max: 6 };
 import { type PortalPreferences } from "@/lib/portal";
 import { PayFromWalletDialog, type WalletPayment } from "@/components/portal/wallet-pay";
+import { WeighbridgeTickets } from "@/components/portal/weighbridge-ticket";
 
 type Mode = "portal" | "staff";
 
@@ -166,6 +167,7 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
           </Section>
 
           <WeighbridgeSection slips={slips} />
+          {portal ? <WeighbridgeTickets slips={slips} /> : null}
 
           {invoices.length ? (
             <Section title="Invoices">

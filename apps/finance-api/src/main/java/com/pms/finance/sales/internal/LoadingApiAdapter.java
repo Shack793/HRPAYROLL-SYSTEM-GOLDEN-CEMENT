@@ -38,9 +38,12 @@ class LoadingApiAdapter implements LoadingApi {
     private final OrderService orders;
     private final SalesNotices notices;
     private final FinanceClock clock;
+    private final SalesAccess access;
 
-    LoadingApiAdapter(JdbcClient jdbc, LoadingService loading, OrderService orders, SalesNotices notices, FinanceClock clock) {
+    LoadingApiAdapter(JdbcClient jdbc, LoadingService loading, OrderService orders, SalesNotices notices, FinanceClock clock,
+                      SalesAccess access) {
         this.jdbc = jdbc;
+        this.access = access;
         this.clock = clock;
         this.loading = loading;
         this.orders = orders;
@@ -60,6 +63,18 @@ class LoadingApiAdapter implements LoadingApi {
     @Transactional(readOnly = true)
     public Optional<Slip> slip(UUID slipId) {
         return jdbc.sql(SELECT + " WHERE l.id = :id").param("id", slipId).query(Slip.class).optional();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Slip portalSlip(UUID slipId) {
+        if (!access.isPortal()) {
+            throw NotFoundException.of("Loading slip", slipId);
+        }
+        Slip s = slip(slipId).orElseThrow(() -> NotFoundException.of("Loading slip", slipId));
+        String createdBy = jdbc.sql("SELECT created_by FROM sales.orders WHERE id = :o").param("o", s.orderId()).query(String.class).single();
+        access.requirePortalOrder(s.orderId(), s.customerId(), s.orderStatus(), createdBy);
+        return s;
     }
 
     @Override

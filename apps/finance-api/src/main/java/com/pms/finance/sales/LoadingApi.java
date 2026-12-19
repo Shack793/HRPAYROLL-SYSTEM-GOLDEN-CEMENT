@@ -33,6 +33,12 @@ public interface LoadingApi {
 
     Optional<Slip> slip(UUID slipId);
 
+    /**
+     * The slip, for the distributor's portal: only a truck on one of the signed-in user's own orders (a retailer, only the
+     * orders they placed). Anyone else's is "not found", as if it weren't there.
+     */
+    Slip portalSlip(UUID slipId);
+
     /** The slip a truck is here for: the first of {@link #openSlipsForVehicle}. */
     default Optional<Slip> openSlipForVehicle(String vehicleReg) {
         return openSlipsForVehicle(vehicleReg).stream().findFirst();
