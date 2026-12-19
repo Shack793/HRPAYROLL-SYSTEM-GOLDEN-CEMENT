@@ -35,7 +35,7 @@ export default function Invoices() {
   const recorded = list.data?.recorded ?? [];
   return (
     <>
-      <PageHeader eyebrow="Procurement" title="Invoices" description="Record each supplier invoice against the order and what was accepted. A matching invoice becomes a bill for Finance to approve and pay." />
+      <PageHeader eyebrow="Procurement" title="Invoices" description="Record each supplier invoice against the order and what was accepted. A matching invoice becomes a posted bill, ready to pay." />
       <Segmented className="mb-4 flex-wrap" value={current} onChange={(v) => setTab(v === "record" ? null : v)}
         options={(Object.keys(TABS) as Tab[]).map((k) => ({ value: k, label: TABS[k][0], count: k === "record" ? summary.data?.toInvoice || undefined : undefined }))} />
       {current === "record" ? (
@@ -131,7 +131,7 @@ function RecordDialog({ order, onClose }: { order: ToInvoice; onClose: () => voi
     } });
     if (files.length) await uploadFiles("INVOICE", out.id, files);
     return out;
-  }, { success: "Invoice recorded and sent to Payables as a bill", invalidate: [PROC, "/api/v1/payables"], onSuccess: onClose });
+  }, { success: "Invoice recorded. The bill is posted and ready to pay.", invalidate: [PROC, "/api/v1/payables"], onSuccess: onClose });
   const toggle = (id: string) => setChosen(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
   const ok = !!no.trim() && on <= today() && Number(printed) > 0 && lines.length > 0;
   return (
