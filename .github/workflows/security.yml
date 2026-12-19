@@ -22,7 +22,7 @@ jobs:
     name: No secrets in the code
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
       - uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7
         env:
@@ -33,7 +33,7 @@ jobs:
     name: Production realm is fit for production
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v5
         with: { node-version: "24" }
       - name: Built from the development realm without demo data or development secrets
@@ -47,7 +47,7 @@ jobs:
     name: Known vulnerabilities in dependencies
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: "25", cache: maven }
       - uses: actions/setup-node@v5
@@ -83,7 +83,7 @@ jobs:
     name: Container images
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       # Four images and the scanner's databases outgrow the runner's free disk (the Keycloak scan ran out of room),
       # so the SDKs the runner comes with and no step here uses make way.
       - name: Disk space for the images
@@ -111,7 +111,7 @@ jobs:
     name: Software bill of materials
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: "25", cache: maven }
       - uses: actions/setup-node@v5

@@ -31,7 +31,7 @@ jobs:
       run:
         working-directory: apps/finance-api
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: "25", cache: maven }
       - name: Application database login (rows only; see db/migration/afterMigrate.sql)
@@ -48,7 +48,7 @@ jobs:
     name: finance-web (types, unit tests, build)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v5
         with: { node-version: "24", cache: npm }
       - run: npm ci
@@ -84,7 +84,7 @@ jobs:
       DB_PASSWORD: hr
       DB_SCHEMA: hr
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
         with: { php-version: "8.3", extensions: "pdo_pgsql, pdo_sqlite, gd, intl, zip, bcmath, exif", coverage: none }
       - uses: actions/setup-node@v5
