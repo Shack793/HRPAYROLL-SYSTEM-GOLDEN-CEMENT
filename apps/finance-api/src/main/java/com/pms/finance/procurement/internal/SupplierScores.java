@@ -55,7 +55,7 @@ class SupplierScores {
         double weighted = onTime * 40.0 + (quality == null ? 0 : quality * 40.0) + (price == null ? 0 : price * 20.0);
         double weights = 40.0 + (quality == null ? 0 : 40.0) + (price == null ? 0 : 20.0);
         int score = (int) Math.round(weighted / weights);
-        return new SupplierScoreView(receipts, true, onTime, quality, price, score, score >= 80 ? "Good" : score >= 60 ? "Fair" : "Poor");
+        return new SupplierScoreView(receipts, true, onTime, quality, price, score, score >= 80 ? "GOOD" : score >= 60 ? "FAIR" : "POOR");
     }
 
     private Integer price(UUID supplierId, LocalDate since) {

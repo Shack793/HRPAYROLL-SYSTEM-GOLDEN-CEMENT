@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict bquH5UvtfhkeyMgtRfau1YQs7semw1xCoc14WskFickdxtjGF2i5XWCjJk6qzlf
+\restrict jsVOYc8EXTncaQrfo3ayWgoGd9EGPoNcpt7dTDgvrBfbELRwmZTplcwVnbxcTd3
 
 -- Dumped from database version 16.15 (Homebrew)
 -- Dumped by pg_dump version 16.15 (Homebrew)
@@ -2663,6 +2663,43 @@ ALTER SEQUENCE hr.assets_id_seq OWNED BY hr.assets.id;
 
 
 --
+-- Name: attendance_breaks; Type: TABLE; Schema: hr; Owner: -
+--
+
+CREATE TABLE hr.attendance_breaks (
+    id bigint NOT NULL,
+    attendance_record_id bigint NOT NULL,
+    started_at timestamp(0) without time zone NOT NULL,
+    start_ip character varying(45) NOT NULL,
+    start_user_agent text,
+    resumed_at timestamp(0) without time zone,
+    resume_ip character varying(45),
+    resume_user_agent text,
+    created_at timestamp(0) without time zone,
+    updated_at timestamp(0) without time zone
+);
+
+
+--
+-- Name: attendance_breaks_id_seq; Type: SEQUENCE; Schema: hr; Owner: -
+--
+
+CREATE SEQUENCE hr.attendance_breaks_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: attendance_breaks_id_seq; Type: SEQUENCE OWNED BY; Schema: hr; Owner: -
+--
+
+ALTER SEQUENCE hr.attendance_breaks_id_seq OWNED BY hr.attendance_breaks.id;
+
+
+--
 -- Name: attendance_face_verifications; Type: TABLE; Schema: hr; Owner: -
 --
 
@@ -2766,6 +2803,8 @@ CREATE TABLE hr.attendance_records (
     created_at timestamp(0) without time zone,
     updated_at timestamp(0) without time zone,
     biometric_id character varying(255),
+    clock_in_ip character varying(45),
+    clock_in_user_agent text,
     CONSTRAINT attendance_records_status_check CHECK (((status)::text = ANY ((ARRAY['present'::character varying, 'absent'::character varying, 'half_day'::character varying, 'on_leave'::character varying, 'holiday'::character varying])::text[])))
 );
 
@@ -3960,6 +3999,46 @@ ALTER SEQUENCE hr.employee_goals_id_seq OWNED BY hr.employee_goals.id;
 
 
 --
+-- Name: employee_resources; Type: TABLE; Schema: hr; Owner: -
+--
+
+CREATE TABLE hr.employee_resources (
+    id bigint NOT NULL,
+    title character varying(255) NOT NULL,
+    description text,
+    file_name character varying(255) NOT NULL,
+    file_path character varying(255) NOT NULL,
+    mime_type character varying(150) NOT NULL,
+    file_size bigint NOT NULL,
+    role_names json NOT NULL,
+    status character varying(255) DEFAULT 'draft'::character varying NOT NULL,
+    created_by bigint NOT NULL,
+    created_at timestamp(0) without time zone,
+    updated_at timestamp(0) without time zone,
+    CONSTRAINT employee_resources_status_check CHECK (((status)::text = ANY ((ARRAY['draft'::character varying, 'published'::character varying])::text[])))
+);
+
+
+--
+-- Name: employee_resources_id_seq; Type: SEQUENCE; Schema: hr; Owner: -
+--
+
+CREATE SEQUENCE hr.employee_resources_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: employee_resources_id_seq; Type: SEQUENCE OWNED BY; Schema: hr; Owner: -
+--
+
+ALTER SEQUENCE hr.employee_resources_id_seq OWNED BY hr.employee_resources.id;
+
+
+--
 -- Name: employee_review_ratings; Type: TABLE; Schema: hr; Owner: -
 --
 
@@ -5095,6 +5174,7 @@ CREATE TABLE hr.leave_applications (
     created_by bigint NOT NULL,
     created_at timestamp(0) without time zone,
     updated_at timestamp(0) without time zone,
+    reliever_id bigint,
     CONSTRAINT leave_applications_status_check CHECK (((status)::text = ANY ((ARRAY['pending'::character varying, 'approved'::character varying, 'rejected'::character varying])::text[])))
 );
 
@@ -6938,7 +7018,8 @@ CREATE TABLE hr.users (
     updated_at timestamp(0) without time zone,
     slug character varying(255),
     keycloak_subject character varying(255),
-    face_any_network boolean DEFAULT false NOT NULL
+    face_any_network boolean DEFAULT false NOT NULL,
+    break_any_network boolean DEFAULT false NOT NULL
 );
 
 
@@ -10779,6 +10860,13 @@ ALTER TABLE ONLY hr.assets ALTER COLUMN id SET DEFAULT nextval('hr.assets_id_seq
 
 
 --
+-- Name: attendance_breaks id; Type: DEFAULT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.attendance_breaks ALTER COLUMN id SET DEFAULT nextval('hr.attendance_breaks_id_seq'::regclass);
+
+
+--
 -- Name: attendance_face_verifications id; Type: DEFAULT; Schema: hr; Owner: -
 --
 
@@ -11000,6 +11088,13 @@ ALTER TABLE ONLY hr.employee_face_descriptors ALTER COLUMN id SET DEFAULT nextva
 --
 
 ALTER TABLE ONLY hr.employee_goals ALTER COLUMN id SET DEFAULT nextval('hr.employee_goals_id_seq'::regclass);
+
+
+--
+-- Name: employee_resources id; Type: DEFAULT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.employee_resources ALTER COLUMN id SET DEFAULT nextval('hr.employee_resources_id_seq'::regclass);
 
 
 --
@@ -12325,6 +12420,14 @@ ALTER TABLE ONLY hr.assets
 
 
 --
+-- Name: attendance_breaks attendance_breaks_pkey; Type: CONSTRAINT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.attendance_breaks
+    ADD CONSTRAINT attendance_breaks_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: attendance_face_verifications attendance_face_verifications_pkey; Type: CONSTRAINT; Schema: hr; Owner: -
 --
 
@@ -12642,6 +12745,14 @@ ALTER TABLE ONLY hr.employee_face_descriptors
 
 ALTER TABLE ONLY hr.employee_goals
     ADD CONSTRAINT employee_goals_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: employee_resources employee_resources_pkey; Type: CONSTRAINT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.employee_resources
+    ADD CONSTRAINT employee_resources_pkey PRIMARY KEY (id);
 
 
 --
@@ -15704,6 +15815,13 @@ CREATE UNIQUE INDEX ux_trip_routes_live ON fleet.trip_routes USING btree (appoin
 
 
 --
+-- Name: attendance_breaks_attendance_record_id_resumed_at_index; Type: INDEX; Schema: hr; Owner: -
+--
+
+CREATE INDEX attendance_breaks_attendance_record_id_resumed_at_index ON hr.attendance_breaks USING btree (attendance_record_id, resumed_at);
+
+
+--
 -- Name: attendance_face_verifications_action_created_at_index; Type: INDEX; Schema: hr; Owner: -
 --
 
@@ -15722,6 +15840,13 @@ CREATE INDEX attendance_face_verifications_attendance_record_id_index ON hr.atte
 --
 
 CREATE INDEX attendance_face_verifications_user_id_index ON hr.attendance_face_verifications USING btree (user_id);
+
+
+--
+-- Name: employee_resources_status_created_by_index; Type: INDEX; Schema: hr; Owner: -
+--
+
+CREATE INDEX employee_resources_status_created_by_index ON hr.employee_resources USING btree (status, created_by);
 
 
 --
@@ -18114,6 +18239,14 @@ ALTER TABLE ONLY hr.assets
 
 
 --
+-- Name: attendance_breaks attendance_breaks_attendance_record_id_foreign; Type: FK CONSTRAINT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.attendance_breaks
+    ADD CONSTRAINT attendance_breaks_attendance_record_id_foreign FOREIGN KEY (attendance_record_id) REFERENCES hr.attendance_records(id) ON DELETE CASCADE;
+
+
+--
 -- Name: attendance_face_verifications attendance_face_verifications_user_id_foreign; Type: FK CONSTRAINT; Schema: hr; Owner: -
 --
 
@@ -18698,6 +18831,14 @@ ALTER TABLE ONLY hr.employee_goals
 
 
 --
+-- Name: employee_resources employee_resources_created_by_foreign; Type: FK CONSTRAINT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.employee_resources
+    ADD CONSTRAINT employee_resources_created_by_foreign FOREIGN KEY (created_by) REFERENCES hr.users(id) ON DELETE CASCADE;
+
+
+--
 -- Name: employee_review_ratings employee_review_ratings_employee_review_id_foreign; Type: FK CONSTRAINT; Schema: hr; Owner: -
 --
 
@@ -19231,6 +19372,14 @@ ALTER TABLE ONLY hr.leave_applications
 
 ALTER TABLE ONLY hr.leave_applications
     ADD CONSTRAINT leave_applications_leave_type_id_foreign FOREIGN KEY (leave_type_id) REFERENCES hr.leave_types(id) ON DELETE CASCADE;
+
+
+--
+-- Name: leave_applications leave_applications_reliever_id_foreign; Type: FK CONSTRAINT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.leave_applications
+    ADD CONSTRAINT leave_applications_reliever_id_foreign FOREIGN KEY (reliever_id) REFERENCES hr.users(id) ON DELETE SET NULL;
 
 
 --
@@ -21149,5 +21298,5 @@ ALTER TABLE ONLY weighbridge.tickets
 -- PostgreSQL database dump complete
 --
 
-\unrestrict bquH5UvtfhkeyMgtRfau1YQs7semw1xCoc14WskFickdxtjGF2i5XWCjJk6qzlf
+\unrestrict jsVOYc8EXTncaQrfo3ayWgoGd9EGPoNcpt7dTDgvrBfbELRwmZTplcwVnbxcTd3
 
