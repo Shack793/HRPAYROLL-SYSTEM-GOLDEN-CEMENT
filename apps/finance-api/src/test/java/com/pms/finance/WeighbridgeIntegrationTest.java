@@ -539,9 +539,11 @@ class WeighbridgeIntegrationTest {
         // Once the empty weight is known, the loaded weight follows: 15,000 kg plus 600 bags of 50 kg.
         assertThat((BigDecimal) as(OPERATOR, () -> tickets.truck(reg)).get("loadedGrossKg")).isEqualByComparingTo("45000");
 
-        // Packing or the weighbridge marks it loaded, never sales; two bags short, it weighs 100 kg less.
+        // Only the warehouse marks it loaded: not sales, not the weighbridge. Two bags short, it weighs 100 kg less.
         assertRule(() -> as(OFFICER, () -> bay.confirm(slip.id(), null)), "FORBIDDEN");
-        assertThat(as(OPERATOR, () -> bay.confirm(slip.id(), new BigDecimal("598"))).status()).isEqualTo("LOADED");
+        assertRule(() -> as(OPERATOR, () -> bay.confirm(slip.id(), null)), "FORBIDDEN");
+        assertThat(as(PACKING, () -> bay.confirm(slip.id(), new BigDecimal("598"))).status()).isEqualTo("LOADED");
+        assertRule(() -> as(OPERATOR, () -> bay.undo(slip.id(), null)), "FORBIDDEN");
         Map<String, Object> truck = as(OPERATOR, () -> tickets.truck(reg));
         assertThat((BigDecimal) truck.get("loadedGrossKg")).isEqualByComparingTo("44900");
         assertThat(((TicketView) truck.get("openTicket")).grossKg()).as("only a note until the exit bridge logs it").isNull();
@@ -555,7 +557,7 @@ class WeighbridgeIntegrationTest {
         assertThat(out.id()).isEqualTo(in.id());
         assertThat(out.netKg()).isEqualByComparingTo("29900");
         assertThat(loading.get(slip.id()).status()).isEqualTo("DISPATCHED");
-        assertRule(() -> as(OPERATOR, () -> bay.confirm(slip.id(), null)), "NOT_ON_BAY");
+        assertRule(() -> as(PACKING, () -> bay.confirm(slip.id(), null)), "NOT_ON_BAY");
     }
 
     @Test

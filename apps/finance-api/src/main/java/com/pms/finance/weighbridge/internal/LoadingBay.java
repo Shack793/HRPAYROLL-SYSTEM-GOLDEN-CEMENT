@@ -211,9 +211,10 @@ public class LoadingBay {
         return after;
     }
 
+    /** Loading is the warehouse's: the loading bay screen and the weighbridge only watch. */
     private void requireBay(String what) {
-        if (!access.user().has(Permission.FINISHED_GOODS_MANAGE) && !access.user().has(Permission.WEIGHBRIDGE_RECORD)) {
-            throw new BusinessRuleException("FORBIDDEN", "Your role does not allow you to " + what + ".");
+        if (!access.user().has(Permission.FINISHED_GOODS_MANAGE)) {
+            throw new BusinessRuleException("FORBIDDEN", "Only the warehouse can " + what + ".");
         }
     }
 

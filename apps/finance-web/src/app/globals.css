@@ -1619,6 +1619,8 @@ a.shop-chip:hover { border-color:var(--accent); color:var(--accent-ink); }
 .bay-where.is-warn .bay-live, .bay-where.is-warn .bay-live::after { background:var(--warn); }
 .bay-where.is-violet { background:var(--violet-soft); color:var(--violet); }
 .bay-where.is-muted { background:var(--surface-2); color:var(--muted); }
+/* The bay only watches: a truck ready for the warehouse to load says so, in the accent, beside its chat. */
+.bay-ready { display:inline-flex; align-items:center; gap:7px; min-width:0; font-size:12px; font-weight:600; color:var(--accent-ink); }
 .bay-where.is-faint { padding:0; color:var(--faint); }
 .bay-load { height:42px; font-size:14px; font-weight:600; }
 .bay-card-new { animation:bay-arrived 1.6s ease-out 3; }
