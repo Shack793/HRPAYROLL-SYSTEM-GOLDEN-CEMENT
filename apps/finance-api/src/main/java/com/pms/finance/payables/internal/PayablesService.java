@@ -682,8 +682,8 @@ public class PayablesService implements PayablesApi {
     @Override
     @Transactional
     public UUID addOperationsSupplier(SupplierProfile p) {
-        if (!OPERATIONS_CATEGORIES.contains(p.category())) {
-            throw new BusinessRuleException("BAD_CATEGORY", "Choose raw material, packaging or logistics.");
+        if (!SUPPLIER_CATEGORIES.contains(p.category())) {
+            throw new BusinessRuleException("BAD_CATEGORY", "Choose the supplier's category.");
         }
         Map<String, Object> created = saveSupplier(null, new SupplierInput(p.name(), p.tin(), p.category(), null, null, null, null, p.email(), p.phone(),
                 p.address(), null, null, null, null, null, null));
@@ -693,8 +693,8 @@ public class PayablesService implements PayablesApi {
     @Override
     @Transactional
     public void updateSupplierProfile(UUID supplierId, SupplierProfile p) {
-        if (!OPERATIONS_CATEGORIES.contains(String.valueOf(supplier(supplierId).get("category"))) || !OPERATIONS_CATEGORIES.contains(p.category())) {
-            throw new BusinessRuleException("BAD_CATEGORY", "Only raw material, packaging and logistics suppliers are kept here.");
+        if (!SUPPLIER_CATEGORIES.contains(String.valueOf(supplier(supplierId).get("category"))) || !SUPPLIER_CATEGORIES.contains(p.category())) {
+            throw new BusinessRuleException("BAD_CATEGORY", "Choose the supplier's category.");
         }
         saveSupplier(supplierId, new SupplierInput(p.name(), p.tin(), p.category(), null, null, null, null, p.email(), p.phone(), p.address(), null, null,
                 null, null, null, null));
@@ -705,6 +705,29 @@ public class PayablesService implements PayablesApi {
     public void setSupplierStatus(UUID supplierId, String status) {
         supplier(supplierId);
         saveSupplier(supplierId, new SupplierInput(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, status));
+    }
+
+    @Override
+    @Transactional
+    public PurchaseBill billPurchase(PurchaseInvoice in) {
+        UUID id = createBill(new BillInput(in.supplierId(), in.supplierInvoiceNo(), in.invoiceDate(), in.dueDate(), in.currency(), in.fxRate(),
+                in.poRef(), in.matchNote(), in.lines().stream().map(l -> new BillLine(l.description(), l.accountCode(), l.grnNo(), null,
+                        l.quantity(), l.unitPrice(), null)).toList()));
+        jdbc.sql("UPDATE payables.bills SET match_status = 'MATCHED', match_notes = :n WHERE id = :id AND match_status IN ('NO_GRN', 'NOT_REQUIRED')")
+                .param("n", in.matchNote()).param("id", id).update();
+        submitBill(id);
+        Map<String, Object> b = jdbc.sql("SELECT bill_no, status, match_status, total FROM payables.bills WHERE id = :id").param("id", id).query()
+                .singleRow();
+        return new PurchaseBill(id, (String) b.get("bill_no"), (String) b.get("status"), (String) b.get("match_status"), (BigDecimal) b.get("total"));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<BillState> billState(UUID billId) {
+        return jdbc.sql("SELECT id, bill_no, status, currency, total, paid_total, due_date FROM payables.bills WHERE id = :id").param("id", billId)
+                .query((rs, i) -> new BillState(rs.getObject("id", UUID.class), rs.getString("bill_no"), rs.getString("status"),
+                        rs.getString("currency"), rs.getBigDecimal("total"), rs.getBigDecimal("paid_total"), rs.getObject("due_date", LocalDate.class)))
+                .optional();
     }
 
     public record SupplierInput(String name, String tin, String category, String currency, Integer termsDays, String whtType,

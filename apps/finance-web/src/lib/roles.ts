@@ -6,6 +6,7 @@
 const TITLES: [role: string, label: string][] = [
   ["system_admin", "System administrator"],
   ["executive", "Executive"],
+  ["general_manager", "General manager"],
   ["finance_manager", "Finance manager"],
   ["finance_supervisor", "Finance supervisor"],
   ["sales_manager", "Sales manager"],
@@ -27,6 +28,7 @@ const TITLES: [role: string, label: string][] = [
   ["warehouse_officer", "Warehouse officer"],
   ["lab_analyst", "Lab analyst"],
   ["hse_officer", "HSE officer"],
+  ["procurement_officer", "Procurement officer"],
   ["corporate_affairs_officer", "Corporate affairs officer"],
   ["operations_viewer", "Operations viewer"],
   ["driver", "Driver"],

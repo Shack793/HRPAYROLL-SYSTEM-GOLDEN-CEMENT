@@ -174,6 +174,9 @@ public class PlantDemoSeeder {
             item("LIMESTONE", "Limestone", "RAW_MATERIAL", "500");
             item("GYPSUM", "Gypsum", "RAW_MATERIAL", "200");
             item("SACK-50KG", "Paper sack, 50 kg", "PACKAGING", "50000");
+            spare("SP-BEARING-6310", "Bearing 6310, mill drive", "PIECE", "4", true);
+            spare("SP-HYD-OIL", "Hydraulic oil", "LITRE", "200", false);
+            spare("SP-BELT-EP400", "Conveyor belt EP400", "METRE", "30", true);
             jdbc.sql("""
                     SELECT sku, name, base_uom, kg_per_unit FROM pricing.products
                     WHERE category IN ('CEMENT_BAGGED','CEMENT_BULK') AND active ORDER BY sku
@@ -188,6 +191,10 @@ public class PlantDemoSeeder {
         });
     }
 
+    private void spare(String code, String name, String uom, String reorderLevel, boolean critical) {
+        items.put(code, ledger.saveItem(null, new ItemInput(code, name, "SPARE", uom, null, null, new BigDecimal(reorderLevel), true, critical)).id());
+    }
+
     private void item(String code, String name, String kind, String reorderLevel) {
         items.put(code, ledger.saveItem(null, new ItemInput(code, name, kind, null, null, null, new BigDecimal(reorderLevel), true)).id());
     }
@@ -200,6 +207,9 @@ public class PlantDemoSeeder {
             opening("LIMESTONE", RAW_MATERIALS, "1800", goLive);
             opening("GYPSUM", RAW_MATERIALS, "420", goLive);
             opening("SACK-50KG", RAW_MATERIALS, "180000", goLive);
+            opening("SP-BEARING-6310", InventoryApi.STORES, "9", goLive);
+            opening("SP-HYD-OIL", InventoryApi.STORES, "640", goLive);
+            opening("SP-BELT-EP400", InventoryApi.STORES, "18", goLive);
         });
         as(FINISHED, () -> {
             opening(BAG_42, FINISHED_GOODS, "24000", goLive);

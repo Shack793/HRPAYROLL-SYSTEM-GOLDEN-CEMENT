@@ -2590,7 +2590,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Marks a weighed-in truck loaded (bags: up to the slip; left out, the slip's count); its loaded weight follows from its empty weight and the bags */
+        /** Marks a truck loaded (bags: up to the slip; left out, the slip's count). With the weighbridge dispatching, after its empty weigh-in; without it, once the gate let it in. Again with another count, the count is corrected */
         post: operations["loaded"];
         delete?: never;
         options?: never;
@@ -3067,7 +3067,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Appointments by departure date (default: the last week and the next month) */
+        /** Appointments by departure date (default: the last week and the next month); with all=true and no dates, every booking */
         get: operations["appointments"];
         put?: never;
         post: operations["book_1"];
@@ -4268,7 +4268,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["issue_2"];
+        post: operations["issue_3"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4532,7 +4532,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** Undo: at once the same day, through Approvals for an earlier day */
-        post: operations["undo"];
+        post: operations["undo_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9983,6 +9983,743 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/procurement/suppliers/{id}/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save a supplier's contact person and notes */
+        put: operations["procurementSupplierProfile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Limits, budgets and ledger accounts */
+        get: operations["procurementSettings"];
+        /** The general manager changes the limits */
+        put: operations["procurementSettingsChange"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/settings/budgets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** The general manager sets a department's budget for a year */
+        put: operations["procurementBudgetSet"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/settings/accounts/{category}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set the ledger account a category is billed to */
+        put: operations["procurementAccountSet"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/requisitions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One requisition with its lines and budget */
+        get: operations["procurementRequisition"];
+        /** Change a returned requisition and send it again */
+        put: operations["procurementRequisitionResubmit"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/quote-requests/{id}/quotes/{supplierId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Record or decline one supplier's quote */
+        put: operations["procurementQuoteRecord"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/suppliers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Suppliers */
+        get: operations["procurementSuppliers"];
+        put?: never;
+        /** Add a supplier */
+        post: operations["procurementSupplierAdd"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/suppliers/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Block or unblock a supplier */
+        post: operations["procurementSupplierStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/requisitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Requisitions: mine, to approve, to buy or all */
+        get: operations["procurementRequisitions"];
+        put?: never;
+        /** Raise a requisition */
+        post: operations["procurementRequisitionRaise"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/requisitions/{id}/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The general manager returns a requisition for changes */
+        post: operations["procurementRequisitionReturn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/requisitions/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The general manager rejects a requisition */
+        post: operations["procurementRequisitionReject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/requisitions/{id}/quote-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask suppliers for quotes on an approved requisition */
+        post: operations["procurementQuoteRequestOpen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/requisitions/{id}/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Order directly from one supplier, without quotes */
+        post: operations["procurementOrderDirect"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/requisitions/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a requisition */
+        post: operations["procurementRequisitionCancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/requisitions/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The general manager approves a requisition */
+        post: operations["procurementRequisitionApprove"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/quote-requests/{id}/suppliers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask more suppliers */
+        post: operations["procurementQuoteSuppliers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/quote-requests/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a quote request */
+        post: operations["procurementQuoteRequestCancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/quote-requests/{id}/award": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Award the order to a supplier's quote */
+        post: operations["procurementQuoteAward"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/orders/{id}/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Link a weighbridge ticket that did not attach to the order by itself */
+        post: operations["procurementTicketLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/orders/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The general manager rejects an order */
+        post: operations["procurementOrderReject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/orders/{id}/receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record a delivery to the store, or confirm a service */
+        post: operations["procurementReceiptRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/orders/{id}/issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Issue an approved order to the supplier */
+        post: operations["procurementOrderIssue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/orders/{id}/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record a supplier invoice against an order and match it */
+        post: operations["procurementInvoiceRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/orders/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close a part-delivered order: the rest is no longer expected */
+        post: operations["procurementOrderClose"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/orders/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel an order that has no deliveries */
+        post: operations["procurementOrderCancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/orders/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The general manager approves an order over the estimate */
+        post: operations["procurementOrderApprove"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The files on a record */
+        get: operations["procurementFiles"];
+        put?: never;
+        /** Attach a scan or photo */
+        post: operations["procurementFileAttach"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/loading-bay/slips/{id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undoes a truck marked loaded by mistake, until it is weighed out or let out: it waits to be loaded again */
+        post: operations["undo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/inventory/stores/issues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Issue a spare part from the stores to a department */
+        post: operations["issue_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/suppliers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One supplier with documents, orders and score */
+        get: operations["procurementSupplier"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change a supplier */
+        patch: operations["procurementSupplierChange"];
+        trace?: never;
+    };
+    "/api/v1/procurement/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The sidebar counts for the signed-in role */
+        get: operations["procurementSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/report.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The orders register as CSV */
+        get: operations["procurementReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/receiving": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What is waiting to be received: store items, services and weighbridge loads */
+        get: operations["procurementReceiving"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/quote-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Quote requests */
+        get: operations["procurementQuoteRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/quote-requests/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One quote request with the quotes side by side */
+        get: operations["procurementQuoteRequest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The procurement dashboard */
+        get: operations["procurementOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Purchase orders */
+        get: operations["procurementOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/orders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One purchase order with its deliveries and invoices */
+        get: operations["procurementOrder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/orders/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The order as a PDF */
+        get: operations["procurementOrderPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The choices the forms offer */
+        get: operations["procurementOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Supplier invoices to record, or recorded with the state of their bill */
+        get: operations["procurementInvoices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/files/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download a file */
+        get: operations["procurementFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/inventory/stores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Spare parts in the stores with their reorder level, whether critical, and whether they are low */
+        get: operations["stores"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -10693,6 +11430,7 @@ export interface components {
             pickupAt?: string;
             /** Format: date-time */
             leftAt?: string;
+            loadedBy?: string;
         };
         WeighOutResult: {
             slip?: components["schemas"]["SlipView"];
@@ -11285,6 +12023,7 @@ export interface components {
             /** Format: date-time */
             dispatchedAt?: string;
             invoiceNo?: string;
+            loadedBy?: string;
         };
         PackagingReceipt: {
             /** Format: uuid */
@@ -11305,6 +12044,7 @@ export interface components {
             kgPerUnit?: number;
             reorderLevel?: number;
             active?: boolean;
+            critical?: boolean;
         };
         StockItemView: {
             /** Format: uuid */
@@ -11322,6 +12062,8 @@ export interface components {
             inStore?: number;
             /** Format: date-time */
             lastMovement?: string;
+            inStores?: number;
+            critical?: boolean;
         };
         CountLineView: {
             /** Format: uuid */
@@ -14961,6 +15703,577 @@ export interface components {
             note?: string;
             /** Format: date */
             dueOn?: string;
+        };
+        SupplierContactInput: {
+            contactPerson?: string;
+            notes?: string;
+        };
+        PurchaseFileView: {
+            /** Format: uuid */
+            id?: string;
+            subjectType?: string;
+            /** Format: uuid */
+            subjectId?: string;
+            kind?: string;
+            fileName?: string;
+            contentType?: string;
+            /** Format: int32 */
+            sizeBytes?: number;
+            /** Format: date */
+            expiresOn?: string;
+            expiring?: boolean;
+            uploadedName?: string;
+            /** Format: date-time */
+            uploadedAt?: string;
+        };
+        PurchaseOrderRef: {
+            /** Format: uuid */
+            id?: string;
+            poNo?: string;
+            status?: string;
+            statusWords?: string;
+        };
+        SupplierRecordView: {
+            /** Format: uuid */
+            id?: string;
+            code?: string;
+            name?: string;
+            category?: string;
+            tin?: string;
+            phone?: string;
+            email?: string;
+            address?: string;
+            status?: string;
+            vatRegistered?: boolean;
+            /** Format: int32 */
+            termsDays?: number;
+            contactPerson?: string;
+            notes?: string;
+            /** Format: int32 */
+            openOrders?: number;
+            /** Format: int32 */
+            expiringDocuments?: number;
+            score?: components["schemas"]["SupplierScoreView"];
+            documents?: components["schemas"]["PurchaseFileView"][];
+            recentOrders?: components["schemas"]["PurchaseOrderRef"][];
+        };
+        SupplierScoreView: {
+            /** Format: int32 */
+            receipts?: number;
+            enough?: boolean;
+            /** Format: int32 */
+            onTimePct?: number;
+            /** Format: int32 */
+            qualityPct?: number;
+            /** Format: int32 */
+            pricePct?: number;
+            /** Format: int32 */
+            score?: number;
+            band?: string;
+        };
+        PurchaseSettingsInput: {
+            smallPurchaseLimit?: number;
+            /** Format: int32 */
+            quotesRequired?: number;
+            poTolerancePct?: number;
+            priceTolerancePct?: number;
+        };
+        PurchaseAccountView: {
+            category?: string;
+            categoryName?: string;
+            supplierCategory?: string;
+            accountCode?: string;
+            accountName?: string;
+        };
+        PurchaseBudgetView: {
+            department?: string;
+            departmentName?: string;
+            /** Format: int32 */
+            year?: number;
+            amount?: number;
+            committed?: number;
+        };
+        PurchaseSettingsView: {
+            smallPurchaseLimit?: number;
+            /** Format: int32 */
+            quotesRequired?: number;
+            poTolerancePct?: number;
+            priceTolerancePct?: number;
+            vatRatePct?: number;
+            /** Format: int32 */
+            year?: number;
+            budgets?: components["schemas"]["PurchaseBudgetView"][];
+            accounts?: components["schemas"]["PurchaseAccountView"][];
+        };
+        PurchaseBudgetInput: {
+            department?: string;
+            /** Format: int32 */
+            year?: number;
+            amount?: number;
+        };
+        PurchaseAccountInput: {
+            accountCode?: string;
+        };
+        RequisitionInput: {
+            title?: string;
+            department?: string;
+            category?: string;
+            reason?: string;
+            /** Format: date */
+            neededBy?: string;
+            urgency?: string;
+            sourceType?: string;
+            sourceRef?: string;
+            lines?: components["schemas"]["RequisitionLineInput"][];
+        };
+        RequisitionLineInput: {
+            description?: string;
+            quantity?: number;
+            unit?: string;
+            estUnitPrice?: number;
+            /** Format: uuid */
+            itemId?: string;
+        };
+        RequisitionBudgetView: {
+            department?: string;
+            departmentName?: string;
+            /** Format: int32 */
+            year?: number;
+            budget?: number;
+            committed?: number;
+            thisRequest?: number;
+            remaining?: number;
+            overBudget?: boolean;
+        };
+        RequisitionLineView: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: int32 */
+            lineNo?: number;
+            description?: string;
+            quantity?: number;
+            unit?: string;
+            estUnitPrice?: number;
+            estimatedAmount?: number;
+            /** Format: uuid */
+            itemId?: string;
+            itemCode?: string;
+        };
+        RequisitionView: {
+            /** Format: uuid */
+            id?: string;
+            reqNo?: string;
+            department?: string;
+            departmentName?: string;
+            category?: string;
+            categoryName?: string;
+            title?: string;
+            reason?: string;
+            /** Format: date */
+            neededBy?: string;
+            urgency?: string;
+            sourceType?: string;
+            sourceRef?: string;
+            estimatedTotal?: number;
+            status?: string;
+            statusWords?: string;
+            requesterId?: string;
+            requesterName?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            decidedName?: string;
+            /** Format: date-time */
+            decidedAt?: string;
+            decisionNote?: string;
+            cancelReason?: string;
+            mine?: boolean;
+            lines?: components["schemas"]["RequisitionLineView"][];
+            budget?: components["schemas"]["RequisitionBudgetView"];
+            /** Format: uuid */
+            quoteRequestId?: string;
+            orders?: components["schemas"]["PurchaseOrderRef"][];
+        };
+        QuotePriceInput: {
+            /** Format: uuid */
+            requisitionLineId?: string;
+            unitPrice?: number;
+        };
+        QuoteRecordInput: {
+            declined?: boolean;
+            currency?: string;
+            /** Format: int32 */
+            deliveryDays?: number;
+            paymentTerms?: string;
+            /** Format: date */
+            validUntil?: string;
+            note?: string;
+            prices?: components["schemas"]["QuotePriceInput"][];
+        };
+        QuotePriceView: {
+            /** Format: uuid */
+            requisitionLineId?: string;
+            unitPrice?: number;
+        };
+        QuoteRequestView: {
+            /** Format: uuid */
+            id?: string;
+            rfqNo?: string;
+            /** Format: uuid */
+            requisitionId?: string;
+            reqNo?: string;
+            title?: string;
+            status?: string;
+            statusWords?: string;
+            /** Format: date */
+            closesOn?: string;
+            note?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            createdName?: string;
+            /** Format: uuid */
+            awardedSupplierId?: string;
+            awardReason?: string;
+            /** Format: int32 */
+            quotesIn?: number;
+            reasonNeededToAward?: boolean;
+            quotes?: components["schemas"]["QuoteView"][];
+            lines?: components["schemas"]["RequisitionLineView"][];
+        };
+        QuoteView: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            supplierId?: string;
+            supplierName?: string;
+            status?: string;
+            statusWords?: string;
+            currency?: string;
+            total?: number;
+            totalGhs?: number;
+            lowest?: boolean;
+            /** Format: int32 */
+            deliveryDays?: number;
+            paymentTerms?: string;
+            /** Format: date */
+            validUntil?: string;
+            note?: string;
+            prices?: components["schemas"]["QuotePriceView"][];
+            score?: components["schemas"]["SupplierScoreView"];
+        };
+        SupplierCreateInput: {
+            name?: string;
+            category?: string;
+            tin?: string;
+            phone?: string;
+            email?: string;
+            address?: string;
+        };
+        SupplierStatusInput: {
+            status?: string;
+        };
+        PurchaseNote: {
+            note?: string;
+        };
+        QuoteRequestInput: {
+            supplierIds?: string[];
+            /** Format: date */
+            closesOn?: string;
+            note?: string;
+        };
+        PurchaseDirectInput: {
+            /** Format: uuid */
+            supplierId?: string;
+            reason?: string;
+            terms?: components["schemas"]["PurchaseTermsInput"];
+        };
+        PurchaseLineInput: {
+            /** Format: uuid */
+            requisitionLineId?: string;
+            quantity?: number;
+            unitPrice?: number;
+            receiveMethod?: string;
+        };
+        PurchaseTermsInput: {
+            currency?: string;
+            fxRate?: number;
+            deliverySite?: string;
+            /** Format: date */
+            deliverBy?: string;
+            incoterm?: string;
+            /** Format: int32 */
+            paymentTermsDays?: number;
+            advancePct?: number;
+            terms?: string;
+            lines?: components["schemas"]["PurchaseLineInput"][];
+        };
+        PurchaseInvoiceView: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            orderId?: string;
+            poNo?: string;
+            supplierName?: string;
+            invoiceNo?: string;
+            /** Format: date */
+            invoiceDate?: string;
+            printedTotal?: number;
+            netTotal?: number;
+            vatTotal?: number;
+            currency?: string;
+            /** Format: uuid */
+            billId?: string;
+            billNo?: string;
+            billStatus?: string;
+            billStatusWords?: string;
+            billTotal?: number;
+            billPaid?: number;
+            /** Format: date */
+            billDueDate?: string;
+            matchNote?: string;
+            createdName?: string;
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        PurchaseOrderLineView: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: int32 */
+            lineNo?: number;
+            /** Format: uuid */
+            requisitionLineId?: string;
+            description?: string;
+            quantity?: number;
+            unit?: string;
+            unitPrice?: number;
+            net?: number;
+            /** Format: uuid */
+            itemId?: string;
+            itemCode?: string;
+            receiveMethod?: string;
+            received?: number;
+            rejected?: number;
+            accepted?: number;
+            remaining?: number;
+        };
+        PurchaseOrderView: {
+            /** Format: uuid */
+            id?: string;
+            poNo?: string;
+            /** Format: uuid */
+            requisitionId?: string;
+            reqNo?: string;
+            title?: string;
+            department?: string;
+            category?: string;
+            requesterId?: string;
+            /** Format: uuid */
+            supplierId?: string;
+            supplierName?: string;
+            status?: string;
+            statusWords?: string;
+            late?: boolean;
+            currency?: string;
+            fxRate?: number;
+            subtotal?: number;
+            vatRate?: number;
+            vatAmount?: number;
+            total?: number;
+            totalGhs?: number;
+            estimateGhs?: number;
+            deliverySite?: string;
+            /** Format: date */
+            deliverBy?: string;
+            incoterm?: string;
+            /** Format: int32 */
+            paymentTermsDays?: number;
+            advancePct?: number;
+            terms?: string;
+            directReason?: string;
+            awardReason?: string;
+            createdName?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            decidedName?: string;
+            /** Format: date-time */
+            decidedAt?: string;
+            decisionNote?: string;
+            /** Format: date-time */
+            issuedAt?: string;
+            cancelReason?: string;
+            closeReason?: string;
+            pdfReady?: boolean;
+            lines?: components["schemas"]["PurchaseOrderLineView"][];
+            receipts?: components["schemas"]["PurchaseReceiptView"][];
+            invoices?: components["schemas"]["PurchaseInvoiceView"][];
+        };
+        PurchaseReceiptLineView: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            orderLineId?: string;
+            description?: string;
+            received?: number;
+            rejected?: number;
+            accepted?: number;
+            rejectReason?: string;
+            labRejected?: boolean;
+            /** Format: uuid */
+            invoiceId?: string;
+        };
+        PurchaseReceiptView: {
+            /** Format: uuid */
+            id?: string;
+            grnNo?: string;
+            kind?: string;
+            ticketNo?: string;
+            deliveryNote?: string;
+            /** Format: date */
+            receivedOn?: string;
+            note?: string;
+            voided?: boolean;
+            voidReason?: string;
+            createdName?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            lines?: components["schemas"]["PurchaseReceiptLineView"][];
+        };
+        QuoteSuppliersInput: {
+            supplierIds?: string[];
+        };
+        QuoteAwardInput: {
+            /** Format: uuid */
+            supplierId?: string;
+            reason?: string;
+            terms?: components["schemas"]["PurchaseTermsInput"];
+        };
+        PurchaseTicketInput: {
+            /** Format: uuid */
+            ticketId?: string;
+        };
+        PurchaseReceiptInput: {
+            deliveryNote?: string;
+            /** Format: date */
+            receivedOn?: string;
+            note?: string;
+            lines?: components["schemas"]["PurchaseReceiptLineInput"][];
+        };
+        PurchaseReceiptLineInput: {
+            /** Format: uuid */
+            orderLineId?: string;
+            received?: number;
+            rejected?: number;
+            rejectReason?: string;
+        };
+        PurchaseInvoiceInput: {
+            invoiceNo?: string;
+            /** Format: date */
+            invoiceDate?: string;
+            printedTotal?: number;
+            receiptLineIds?: string[];
+            prices?: components["schemas"]["PurchaseInvoicePriceInput"][];
+        };
+        PurchaseInvoicePriceInput: {
+            /** Format: uuid */
+            orderLineId?: string;
+            unitPrice?: number;
+        };
+        Undo: {
+            reason?: string;
+        };
+        SpareIssueInput: {
+            /** Format: uuid */
+            itemId?: string;
+            quantity?: number;
+            department?: string;
+            note?: string;
+        };
+        SpareIssued: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            itemId?: string;
+            code?: string;
+            name?: string;
+            quantity?: number;
+            department?: string;
+            remaining?: number;
+        };
+        PurchaseSummaryView: {
+            /** Format: int64 */
+            toApprove?: number;
+            /** Format: int64 */
+            toBuy?: number;
+            /** Format: int64 */
+            quotesOpen?: number;
+            /** Format: int64 */
+            toIssue?: number;
+            /** Format: int64 */
+            late?: number;
+            /** Format: int64 */
+            toReceive?: number;
+            /** Format: int64 */
+            toConfirm?: number;
+            /** Format: int64 */
+            toInvoice?: number;
+            /** Format: int64 */
+            mineReturned?: number;
+        };
+        PurchaseReceivingView: {
+            stores?: components["schemas"]["PurchaseOrderView"][];
+            services?: components["schemas"]["PurchaseOrderView"][];
+            weighbridge?: components["schemas"]["PurchaseOrderView"][];
+            tickets?: components["schemas"]["PurchaseTicketView"][];
+        };
+        PurchaseTicketView: {
+            /** Format: uuid */
+            ticketId?: string;
+            ticketNo?: string;
+            /** Format: uuid */
+            supplierId?: string;
+            supplierName?: string;
+            material?: string;
+            tonnes?: number;
+            /** Format: date */
+            receivedOn?: string;
+        };
+        PurchaseInvoiceList: {
+            toRecord?: components["schemas"]["PurchaseToInvoiceView"][];
+            recorded?: components["schemas"]["PurchaseInvoiceView"][];
+        };
+        PurchaseToInvoiceLine: {
+            /** Format: uuid */
+            receiptLineId?: string;
+            /** Format: uuid */
+            orderLineId?: string;
+            grnNo?: string;
+            /** Format: date */
+            receivedOn?: string;
+            ticketNo?: string;
+            description?: string;
+            accepted?: number;
+            unitPrice?: number;
+        };
+        PurchaseToInvoiceView: {
+            /** Format: uuid */
+            orderId?: string;
+            poNo?: string;
+            /** Format: uuid */
+            supplierId?: string;
+            supplierName?: string;
+            currency?: string;
+            vatRate?: number;
+            lines?: components["schemas"]["PurchaseToInvoiceLine"][];
+        };
+        SpareView: {
+            /** Format: uuid */
+            itemId?: string;
+            code?: string;
+            name?: string;
+            uom?: string;
+            critical?: boolean;
+            reorderLevel?: number;
+            quantity?: number;
+            belowReorder?: boolean;
         };
     };
     responses: never;
@@ -20863,6 +22176,7 @@ export interface operations {
                 to?: string;
                 status?: string;
                 purpose?: string;
+                all?: boolean;
             };
             header?: never;
             path?: never;
@@ -23075,7 +24389,7 @@ export interface operations {
             };
         };
     };
-    issue_2: {
+    issue_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -23591,7 +24905,7 @@ export interface operations {
             };
         };
     };
-    undo: {
+    undo_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -32091,6 +33405,1195 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TrainingView"];
+                };
+            };
+        };
+    };
+    procurementSupplierProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplierContactInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierRecordView"];
+                };
+            };
+        };
+    };
+    procurementSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseSettingsView"];
+                };
+            };
+        };
+    };
+    procurementSettingsChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseSettingsView"];
+                };
+            };
+        };
+    };
+    procurementBudgetSet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseBudgetInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseSettingsView"];
+                };
+            };
+        };
+    };
+    procurementAccountSet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseAccountInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseSettingsView"];
+                };
+            };
+        };
+    };
+    procurementRequisition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequisitionView"];
+                };
+            };
+        };
+    };
+    procurementRequisitionResubmit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequisitionInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequisitionView"];
+                };
+            };
+        };
+    };
+    procurementQuoteRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                supplierId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuoteRecordInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteRequestView"];
+                };
+            };
+        };
+    };
+    procurementSuppliers: {
+        parameters: {
+            query?: {
+                q?: string;
+                status?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierRecordView"][];
+                };
+            };
+        };
+    };
+    procurementSupplierAdd: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplierCreateInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierRecordView"];
+                };
+            };
+        };
+    };
+    procurementSupplierStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplierStatusInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierRecordView"];
+                };
+            };
+        };
+    };
+    procurementRequisitions: {
+        parameters: {
+            query?: {
+                view?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequisitionView"][];
+                };
+            };
+        };
+    };
+    procurementRequisitionRaise: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequisitionInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequisitionView"];
+                };
+            };
+        };
+    };
+    procurementRequisitionReturn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseNote"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequisitionView"];
+                };
+            };
+        };
+    };
+    procurementRequisitionReject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseNote"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequisitionView"];
+                };
+            };
+        };
+    };
+    procurementQuoteRequestOpen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuoteRequestInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteRequestView"];
+                };
+            };
+        };
+    };
+    procurementOrderDirect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseDirectInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrderView"];
+                };
+            };
+        };
+    };
+    procurementRequisitionCancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseNote"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequisitionView"];
+                };
+            };
+        };
+    };
+    procurementRequisitionApprove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PurchaseNote"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequisitionView"];
+                };
+            };
+        };
+    };
+    procurementQuoteSuppliers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuoteSuppliersInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteRequestView"];
+                };
+            };
+        };
+    };
+    procurementQuoteRequestCancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseNote"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteRequestView"];
+                };
+            };
+        };
+    };
+    procurementQuoteAward: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuoteAwardInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrderView"];
+                };
+            };
+        };
+    };
+    procurementTicketLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseTicketInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrderView"];
+                };
+            };
+        };
+    };
+    procurementOrderReject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseNote"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrderView"];
+                };
+            };
+        };
+    };
+    procurementReceiptRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseReceiptInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrderView"];
+                };
+            };
+        };
+    };
+    procurementOrderIssue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrderView"];
+                };
+            };
+        };
+    };
+    procurementInvoiceRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseInvoiceInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseInvoiceView"];
+                };
+            };
+        };
+    };
+    procurementOrderClose: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseNote"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrderView"];
+                };
+            };
+        };
+    };
+    procurementOrderCancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseNote"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrderView"];
+                };
+            };
+        };
+    };
+    procurementOrderApprove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PurchaseNote"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrderView"];
+                };
+            };
+        };
+    };
+    procurementFiles: {
+        parameters: {
+            query: {
+                subjectId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseFileView"][];
+                };
+            };
+        };
+    };
+    procurementFileAttach: {
+        parameters: {
+            query: {
+                subjectType: string;
+                subjectId: string;
+                kind?: string;
+                expiresOn?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseFileView"];
+                };
+            };
+        };
+    };
+    undo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["Undo"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Slip"];
+                };
+            };
+        };
+    };
+    issue_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpareIssueInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpareIssued"];
+                };
+            };
+        };
+    };
+    procurementSupplier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierRecordView"];
+                };
+            };
+        };
+    };
+    procurementSupplierChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplierCreateInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierRecordView"];
+                };
+            };
+        };
+    };
+    procurementSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseSummaryView"];
+                };
+            };
+        };
+    };
+    procurementReport: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+        };
+    };
+    procurementReceiving: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseReceivingView"];
+                };
+            };
+        };
+    };
+    procurementQuoteRequests: {
+        parameters: {
+            query?: {
+                status?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteRequestView"][];
+                };
+            };
+        };
+    };
+    procurementQuoteRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteRequestView"];
+                };
+            };
+        };
+    };
+    procurementOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    procurementOrders: {
+        parameters: {
+            query?: {
+                view?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrderView"][];
+                };
+            };
+        };
+    };
+    procurementOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrderView"];
+                };
+            };
+        };
+    };
+    procurementOrderPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+        };
+    };
+    procurementOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    procurementInvoices: {
+        parameters: {
+            query?: {
+                view?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseInvoiceList"];
+                };
+            };
+        };
+    };
+    procurementFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+        };
+    };
+    stores: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpareView"][];
                 };
             };
         };

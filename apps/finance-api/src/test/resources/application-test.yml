@@ -9,7 +9,7 @@ spring:
   flyway:
     clean-disabled: false
     default-schema: public
-    schemas: public,platform,approvals,ledger,customers,pricing,documents,notifications,billing,receivables,creditcontrol,wallets,banking,collections,payables,costing,budgets,portal,integration,staff,sales,fleet,inventory,weighbridge,production,supply,chat,hse,quality,compliance
+    schemas: public,platform,approvals,ledger,customers,pricing,documents,notifications,billing,receivables,creditcontrol,wallets,banking,collections,payables,costing,budgets,portal,integration,staff,sales,fleet,inventory,weighbridge,production,supply,chat,hse,quality,compliance,procurement
 finance:
   security:
     # Business workflow fixtures use password-only users; the dedicated 2FA suite enables the guard.

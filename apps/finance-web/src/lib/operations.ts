@@ -6,7 +6,7 @@ export const OPS = "/api/v1/operations";
 
 export type Uom = "TONNE" | "BAG" | "PIECE";
 export type Location = "RAW_MATERIALS" | "PRODUCTION" | "FINISHED_GOODS";
-export type ItemKind = "RAW_MATERIAL" | "PACKAGING" | "FINISHED_GOOD";
+export type ItemKind = "RAW_MATERIAL" | "PACKAGING" | "FINISHED_GOOD" | "SPARE";
 
 export type Item = {
   id: string; code: string; name: string; kind: ItemKind; uom: Uom; sku: string | null; kgPerUnit: string | null;
@@ -364,7 +364,7 @@ export const LOCATION: Record<Location, string> = {
   RAW_MATERIALS: "Raw-material store", PRODUCTION: "Production", FINISHED_GOODS: "Finished-goods store",
 };
 
-export const ITEM_KIND: Record<ItemKind, string> = { RAW_MATERIAL: "Raw material", PACKAGING: "Packaging", FINISHED_GOOD: "Finished good" };
+export const ITEM_KIND: Record<ItemKind, string> = { RAW_MATERIAL: "Raw material", PACKAGING: "Packaging", FINISHED_GOOD: "Finished good", SPARE: "Spare part" };
 
 export const PURPOSE: Record<Purpose, string> = {
   RAW_MATERIAL_PICKUP: "Raw-material pickup", FINISHED_PRODUCT_DELIVERY: "Delivery to a customer", OTHER: "Other trip",

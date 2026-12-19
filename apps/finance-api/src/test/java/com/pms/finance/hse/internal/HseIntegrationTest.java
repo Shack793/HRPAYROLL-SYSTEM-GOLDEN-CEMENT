@@ -102,6 +102,7 @@ class HseIntegrationTest {
         when(staff.withRole(Roles.QUALITY_MANAGER)).thenReturn(List.of(member("t-quality", "Yaw Boateng", "lab.manager@example.test")));
         when(staff.withRole(Roles.OPERATIONS_SUPERVISOR)).thenReturn(List.of(member("t-supervisor", "Akosua Darko", "supervisor@example.test")));
         when(staff.withRole(Roles.EXECUTIVE)).thenReturn(List.of(member("t-exec", "Nana Mensah", "md@example.test")));
+        when(staff.withRole(Roles.GENERAL_MANAGER)).thenReturn(List.of(member("t-gm", "Kwame Asante", "gm@example.test")));
         OffsetDateTime now = OffsetDateTime.now();
 
         var report = as(LAB, () -> incidents.report(new Incidents.IncidentInput("UNSAFE_EQUIPMENT", now.minusMinutes(5), "Lab crusher room",
@@ -113,7 +114,7 @@ class HseIntegrationTest {
         assertThat(report.escalatedAt()).isNotNull();
         List<String> told = told(report.id());
         assertThat(told).contains("hse.manager@example.test", "hse.officer@example.test", "lab.manager@example.test")
-                .doesNotContain("supervisor@example.test", "md@example.test");
+                .doesNotContain("supervisor@example.test", "md@example.test", "gm@example.test");
         as(OFFICER, () -> {
             escalation.incident(incidents.get(report.id()));
             return null;
@@ -151,7 +152,7 @@ class HseIntegrationTest {
         jdbc.sql("UPDATE hse.actions SET due_on = :due WHERE id = :id").param("due", LocalDate.now().minusDays(8)).param("id", late.id()).update();
         as(OFFICER, escalation::overdueActions);
         assertThat(as(OFFICER, () -> incidents.action(late.id())).escalation()).isEqualTo(2);
-        assertThat(told(late.id())).contains("md@example.test", "supervisor@example.test", "hse.manager@example.test");
+        assertThat(told(late.id())).contains("md@example.test", "gm@example.test", "supervisor@example.test", "hse.manager@example.test");
         int sent = told(late.id()).size();
         as(OFFICER, escalation::overdueActions);
         assertThat(told(late.id())).hasSize(sent);

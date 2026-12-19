@@ -59,6 +59,8 @@ public final class Roles {
     public static final String HSE_MANAGER = "hse_manager";
     public static final String LAB_ANALYST = "lab_analyst";
     public static final String QUALITY_MANAGER = "quality_manager";
+    public static final String PROCUREMENT_OFFICER = "procurement_officer";
+    public static final String GENERAL_MANAGER = "general_manager";
     public static final String CORPORATE_AFFAIRS_OFFICER = "corporate_affairs_officer";
     public static final String CORPORATE_AFFAIRS_HEAD = "corporate_affairs_head";
     public static final String SYSTEM_ADMIN = "system_admin";
@@ -66,9 +68,9 @@ public final class Roles {
     public static final List<String> ALL = List.of(FINANCE_OFFICER, CASHIER, CREDIT_CONTROLLER, FINANCE_SUPERVISOR,
             FINANCE_MANAGER, AUDITOR, EXECUTIVE, SALES_MANAGER, SALES_OFFICER, APPOINTMENT_OFFICER, WEIGHBRIDGE_OPERATOR,
             RAW_MATERIAL_OFFICER, FINISHED_GOODS_OFFICER, OPERATIONS_SUPERVISOR, OPERATIONS_VIEWER, WEIGHBRIDGE_SUPERVISOR,
-            WAREHOUSE_OFFICER, GATE_OFFICER, DRIVER, HSE_OFFICER, HSE_MANAGER, LAB_ANALYST, QUALITY_MANAGER, CORPORATE_AFFAIRS_OFFICER,
-            CORPORATE_AFFAIRS_HEAD, HR_ADMIN, HR_OFFICER, HR_MANAGER, RECEPTIONIST, EMPLOYEE, DISTRIBUTOR,
-            RETAILER, SYSTEM_ADMIN);
+            WAREHOUSE_OFFICER, GATE_OFFICER, DRIVER, HSE_OFFICER, HSE_MANAGER, LAB_ANALYST, QUALITY_MANAGER, PROCUREMENT_OFFICER,
+            GENERAL_MANAGER, CORPORATE_AFFAIRS_OFFICER, CORPORATE_AFFAIRS_HEAD, HR_ADMIN, HR_OFFICER, HR_MANAGER, RECEPTIONIST, EMPLOYEE,
+            DISTRIBUTOR, RETAILER, SYSTEM_ADMIN);
 
     /** A distributor sign-in, under the current or the former role name. */
     public static boolean isDistributor(String role) {

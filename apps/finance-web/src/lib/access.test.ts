@@ -115,6 +115,24 @@ describe("role-scoped workspace access", () => {
     expect(canAccessPage(admin, "/finance/suppliers")).toBe(true);
     expect(isStaff([])).toBe(false);
   });
+  it("sends procurement and the general manager to their own pages and shows other staff only their requisitions", () => {
+    const buyer = viewer(["OPERATIONS_VIEW", "PROCUREMENT_VIEW", "PROCUREMENT_MANAGE"], ["procurement_officer"]);
+    expect(homeFor(buyer)).toBe("/procurement");
+    for (const path of ["/procurement", "/procurement/quotes", "/procurement/suppliers", "/procurement/requisitions"]) expect([path, canAccessPage(buyer, path)]).toEqual([path, true]);
+    expect(canAccessPage(buyer, "/management")).toBe(false);
+    const manager = viewer(["OPERATIONS_VIEW", "OPERATIONS_OVERSIGHT", "PROCUREMENT_VIEW", "PROCUREMENT_APPROVE", "MANAGEMENT_VIEW"], ["general_manager"]);
+    expect(homeFor(manager)).toBe("/management");
+    expect(canAccessPage(manager, "/procurement/orders")).toBe(true);
+    const staff = viewer(["OPERATIONS_VIEW"], ["hse_officer"]);
+    expect(canAccessPage(staff, "/procurement/requisitions")).toBe(true);
+    for (const path of ["/procurement", "/procurement/quotes", "/procurement/orders", "/procurement/receiving", "/procurement/invoices", "/management"]) expect([path, canAccessPage(staff, path)]).toEqual([path, false]);
+    const store = viewer(["OPERATIONS_VIEW", "RAW_MATERIALS_MANAGE"], ["raw_material_officer"]);
+    expect(canAccessPage(store, "/procurement/receiving")).toBe(true);
+    expect(canAccessPage(store, "/procurement/orders")).toBe(false);
+    const officer = viewer(["FINANCE_VIEW", "PAYABLES_EDIT", "PAYMENT_RUN"], ["finance_officer"]);
+    for (const path of ["/procurement/requisitions", "/procurement/invoices"]) expect([path, canAccessPage(officer, path)]).toEqual([path, true]);
+    for (const path of ["/procurement", "/procurement/quotes", "/procurement/orders", "/procurement/receiving", "/procurement/suppliers"]) expect([path, canAccessPage(officer, path)]).toEqual([path, false]);
+  });
   it("adds up the pages of a sign-in that holds roles from several modules", () => {
     const multiRole = viewer([
       "FINANCE_VIEW", "RECEIPTS_RECORD", "ALLOCATE",

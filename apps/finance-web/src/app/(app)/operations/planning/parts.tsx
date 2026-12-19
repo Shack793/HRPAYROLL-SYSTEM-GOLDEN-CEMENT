@@ -2,7 +2,8 @@
 "use client";
 
 import { Badge, Button, dateTime, Dialog, EmptyState, Field, Input, number, Sheet, toNumber } from "@pms/ui";
-import { ChartSpline, TriangleAlert } from "lucide-react";
+import { ChartSpline, FilePen, TriangleAlert } from "lucide-react";
+import Link from "next/link";
 import * as React from "react";
 import { Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ConfirmDialog } from "@/components/operations/bits";
@@ -169,6 +170,7 @@ function MaterialBody({ m, plan, approve }: { m: MaterialPlan; plan: Plan; appro
           </p>
         ) : null}
       </div>
+      <div><Button asChild><Link href={`/procurement/requisitions?new=1&item=${m.itemId}${toNumber(m.suggestedOrder) > 0 ? `&qty=${toNumber(m.suggestedOrder)}` : ""}&source=STOCK_PLAN`}><FilePen />Raise a requisition</Link></Button></div>
       <Facts items={[
         ["In stock", `${amount(m.onHand, m.uom)}: ${amount(m.inWarehouse, m.uom)} in the warehouse, ${amount(m.inProduction, m.uom)} in production`],
         ["On the way", m.arrivals.length ? `${amount(m.expected, m.uom)} (${arrivalsLine(m.arrivals)})` : "Nothing booked"],

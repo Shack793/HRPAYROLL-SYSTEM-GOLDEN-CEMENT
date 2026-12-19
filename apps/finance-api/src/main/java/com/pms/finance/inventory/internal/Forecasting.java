@@ -237,7 +237,8 @@ class Forecasting {
                 SELECT i.id AS item_id, i.code, i.name, i.kind, i.uom, p.lead_time_days, p.order_multiple, p.cover_days,
                        p.item_id IS NOT NULL AS configured, p.updated_name, p.updated_at
                 FROM inventory.items i LEFT JOIN inventory.planning_items p ON p.item_id = i.id
-                WHERE i.active ORDER BY CASE i.kind WHEN 'FINISHED_GOOD' THEN 0 WHEN 'RAW_MATERIAL' THEN 1 ELSE 2 END, i.name
+                WHERE i.active AND i.kind IN ('RAW_MATERIAL','PACKAGING','FINISHED_GOOD')
+                ORDER BY CASE i.kind WHEN 'FINISHED_GOOD' THEN 0 WHEN 'RAW_MATERIAL' THEN 1 ELSE 2 END, i.name
                 """).query(PlanningItemView.class).list();
     }
 
@@ -298,7 +299,7 @@ class Forecasting {
         access.require(Permission.OPERATIONS_APPROVE, "set reorder levels");
         Map<String, Object> item = jdbc.sql("SELECT code, name, kind, reorder_level FROM inventory.items WHERE id = :id AND active")
                 .param("id", id).query().listOfRows().stream().findFirst().orElseThrow(() -> new NotFoundException("Item"));
-        if ("FINISHED_GOOD".equals(item.get("kind"))) {
+        if ("FINISHED_GOOD".equals(item.get("kind")) || "SPARE".equals(item.get("kind"))) {
             throw new BusinessRuleException("NOT_A_MATERIAL", "Reorder levels are for raw materials and packaging.");
         }
         BigDecimal level = Values.decimal(in == null ? null : in.level(), BigDecimal.ZERO, new BigDecimal("100000000"), 3,
@@ -341,7 +342,7 @@ class Forecasting {
                 FROM inventory.items i
                 LEFT JOIN inventory.balances b ON b.item_id = i.id
                 LEFT JOIN inventory.planning_items p ON p.item_id = i.id
-                WHERE i.active
+                WHERE i.active AND i.kind IN ('RAW_MATERIAL','PACKAGING','FINISHED_GOOD')
                 GROUP BY i.id, p.item_id
                 ORDER BY CASE i.kind WHEN 'FINISHED_GOOD' THEN 0 WHEN 'RAW_MATERIAL' THEN 1 ELSE 2 END, i.name
                 """).query(Item.class).list();
