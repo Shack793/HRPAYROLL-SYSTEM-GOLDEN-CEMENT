@@ -419,7 +419,10 @@ export default function Settings() {
           {/* IP Restriction Settings Section */}
           {auth.user?.type !== 'superadmin' && auth.permissions?.includes('manage-ip-restriction-settings') && (
             <section id="ip-restriction-settings" ref={ipRestrictionSettingsRef} className="mb-8">
-              <IpRestrictionSettings enabled={faceNetworkRestricted} />
+              <IpRestrictionSettings
+                enabled={faceNetworkRestricted}
+                breakAnyNetworkEnabled={['1', 'true', 1, true].includes(systemSettings?.breakAnyNetworkEnabled)}
+              />
             </section>
           )}
 

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\AttendanceFaceVerification;
+use App\Models\AttendanceBreak;
 use App\Models\AttendancePolicy;
 use App\Models\AttendanceRecord;
 use App\Models\Employee;
@@ -657,6 +658,8 @@ class AttendanceRecordController extends Controller
                 if ($existingRecord) {
                     $existingRecord->update([
                         'clock_in' => $now->format('H:i:s'),
+                        'clock_in_ip' => $request->ip(),
+                        'clock_in_user_agent' => $request->userAgent(),
                         'shift_id' => $shift->id,
                         'attendance_policy_id' => $policy->id,
                         'status' => 'present',
@@ -667,6 +670,8 @@ class AttendanceRecordController extends Controller
                         'employee_id' => $validated['employee_id'],
                         'date' => $today,
                         'clock_in' => $now->format('H:i:s'),
+                        'clock_in_ip' => $request->ip(),
+                        'clock_in_user_agent' => $request->userAgent(),
                         'shift_id' => $shift->id,
                         'attendance_policy_id' => $policy->id,
                         'is_weekend' => $today->isWeekend(),
@@ -757,6 +762,12 @@ class AttendanceRecordController extends Controller
                     return redirect()->back()->with('error', __('Already clocked out today.'));
                 }
 
+                $record->breaks()->whereNull('resumed_at')->update([
+                    'resumed_at' => $now,
+                    'resume_ip' => $request->ip(),
+                    'resume_user_agent' => $request->userAgent(),
+                ]);
+
                 $record->update([
                     'clock_out' => $now->format('H:i:s'),
                 ]);
@@ -796,6 +807,87 @@ class AttendanceRecordController extends Controller
         return Inertia::render('employee-dashboard', [
             'attendance' => $attendance,
         ]);
+    }
+
+    public function startBreak(Request $request)
+    {
+        $user = Auth::user();
+        $record = AttendanceRecord::where('employee_id', $user->id)
+            ->whereDate('date', Carbon::today())
+            ->whereNotNull('clock_in')
+            ->whereNull('clock_out')
+            ->first();
+
+        if (! $record) {
+            return redirect()->back()->with('error', __('Clock in before starting a break.'));
+        }
+
+        if ($record->breaks()->whereNull('resumed_at')->exists()) {
+            return redirect()->back()->with('error', __('A break is already active.'));
+        }
+
+        if (! WorkAreaNetwork::breaksAllowedAnywhere($user)) {
+            if (! $record->clock_in_ip || $request->ip() !== $record->clock_in_ip) {
+                return redirect()->back()->with('error', __('Start the break from the same workstation network used to clock in.'));
+            }
+
+            if (! WorkAreaNetwork::matchesConfiguredNetwork($request->ip())) {
+                return redirect()->back()->with('error', __('Break controls require a configured work-area network.'));
+            }
+        }
+
+        AttendanceBreak::create([
+            'attendance_record_id' => $record->id,
+            'started_at' => now(),
+            'start_ip' => $request->ip(),
+            'start_user_agent' => $request->userAgent(),
+        ]);
+
+        return redirect()->back()->with('success', __('Break started.'));
+    }
+
+    public function resumeBreak(Request $request)
+    {
+        $user = Auth::user();
+        $record = AttendanceRecord::where('employee_id', $user->id)
+            ->whereDate('date', Carbon::today())
+            ->whereNotNull('clock_in')
+            ->whereNull('clock_out')
+            ->first();
+
+        if (! $record) {
+            return redirect()->back()->with('error', __('No active attendance record was found.'));
+        }
+
+        $activeBreak = $record->breaks()->whereNull('resumed_at')->latest('started_at')->first();
+        if (! $activeBreak) {
+            return redirect()->back()->with('error', __('There is no active break to resume.'));
+        }
+
+        if (! WorkAreaNetwork::breaksAllowedAnywhere($user)) {
+            if (! $record->clock_in_ip || $request->ip() !== $record->clock_in_ip || $request->ip() !== $activeBreak->start_ip) {
+                return redirect()->back()->with('error', __('Resume from the same configured workstation network used to clock in and start the break.'));
+            }
+
+            if (! WorkAreaNetwork::matchesConfiguredNetwork($request->ip())) {
+                return redirect()->back()->with('error', __('Connect to a configured work-area network to resume your break.'));
+            }
+        }
+
+        $activeBreak->update([
+            'resumed_at' => now(),
+            'resume_ip' => $request->ip(),
+            'resume_user_agent' => $request->userAgent(),
+        ]);
+
+        $breakMinutes = (int) round(
+            $record->breaks()->whereNotNull('resumed_at')
+                ->get()
+                ->sum(fn (AttendanceBreak $break) => $break->started_at->diffInSeconds($break->resumed_at)) / 60
+        );
+        $record->update(['break_hours' => round($breakMinutes / 60, 2)]);
+
+        return redirect()->back()->with('success', __('Break resumed.'));
     }
 
     public function export(Request $request)

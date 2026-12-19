@@ -15,6 +15,8 @@ class AttendanceRecord extends BaseModel
         'attendance_policy_id',
         'date',
         'clock_in',
+        'clock_in_ip',
+        'clock_in_user_agent',
         'clock_out',
         'total_hours',
         'break_hours',
@@ -74,6 +76,11 @@ class AttendanceRecord extends BaseModel
         return $this->belongsTo(User::class, 'created_by');
     }
 
+    public function breaks()
+    {
+        return $this->hasMany(AttendanceBreak::class);
+    }
+
     /**
      * Calculate total working hours.
      */
@@ -90,9 +97,13 @@ class AttendanceRecord extends BaseModel
 
             $totalMinutes = abs($clockOut->diffInMinutes($clockIn));
 
-            // Use shift's break times for accurate calculation
-            $breakMinutes = 0;
-            if ($this->shift && $this->shift->break_start_time && $this->shift->break_end_time) {
+            $recordedBreaks = $this->breaks()->whereNotNull('resumed_at')->get();
+            $breakMinutes = $recordedBreaks->isNotEmpty()
+                ? (int) round($recordedBreaks->sum(fn (AttendanceBreak $break) => $break->started_at->diffInSeconds($break->resumed_at)) / 60)
+                : 0;
+
+            // Fall back to the scheduled break for historical attendance rows without break events.
+            if ($recordedBreaks->isEmpty() && $this->shift && $this->shift->break_start_time && $this->shift->break_end_time) {
                 $breakStart = Carbon::parse($this->shift->break_start_time);
                 $breakEnd = Carbon::parse($this->shift->break_end_time);
 

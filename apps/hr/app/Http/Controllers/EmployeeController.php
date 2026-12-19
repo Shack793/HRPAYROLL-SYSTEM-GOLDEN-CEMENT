@@ -229,6 +229,7 @@ class EmployeeController extends Controller
                     'shift_id' => 'nullable|exists:shifts,id',
                     'attendance_policy_id' => 'nullable|exists:attendance_policies,id',
                     'face_any_network' => 'nullable|boolean',
+                    'break_any_network' => 'nullable|boolean',
 
                     // Employment details
                     'branch_id' => 'required|exists:branches,id',
@@ -300,6 +301,7 @@ class EmployeeController extends Controller
                 $user->lang = 'en';
                 $user->created_by = creatorId();
                 $user->face_any_network = $request->boolean('face_any_network');
+                $user->break_any_network = $request->boolean('break_any_network');
 
                 // Handle profile image upload for user
                 if ($request->hasFile('profile_image')) {
@@ -716,6 +718,7 @@ class EmployeeController extends Controller
                     'shift_id' => 'nullable|exists:shifts,id',
                     'attendance_policy_id' => 'nullable|exists:attendance_policies,id',
                     'face_any_network' => 'nullable|boolean',
+                    'break_any_network' => 'nullable|boolean',
 
                     // Employment details
                     'branch_id' => 'required|exists:branches,id',
@@ -763,6 +766,7 @@ class EmployeeController extends Controller
                 $user->name = $request->name;
                 $user->email = $request->email;
                 $user->face_any_network = $request->boolean('face_any_network');
+                $user->break_any_network = $request->boolean('break_any_network');
 
                 // Hash password if provided
                 if ($request->has('password') && !empty($request->password)) {

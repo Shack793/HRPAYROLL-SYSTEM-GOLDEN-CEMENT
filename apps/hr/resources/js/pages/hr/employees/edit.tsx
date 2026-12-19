@@ -27,6 +27,7 @@ export default function EmployeeEdit() {
     employee_id: employee.employee?.employee_id || '',
     biometric_emp_id: employee.employee?.biometric_emp_id || '',
     face_any_network: Boolean(employee.face_any_network),
+    break_any_network: Boolean(employee.break_any_network),
     email: employee.email || '',
     password: '',
     phone: employee.employee?.phone || '',
@@ -254,6 +255,7 @@ export default function EmployeeEdit() {
     });
 
     submitData.set('face_any_network', formData.face_any_network ? '1' : '0');
+    submitData.set('break_any_network', formData.break_any_network ? '1' : '0');
 
     // Add profile image if selected
     if (profileImage) {
@@ -460,9 +462,24 @@ export default function EmployeeEdit() {
                   onChange={(e) => handleChange('face_any_network', e.target.checked)}
                 />
                 <div className="space-y-1">
-                  <Label htmlFor="face_any_network">{t('Allow face or device-biometric attendance from any network')}</Label>
+                  <Label htmlFor="face_any_network">{t('Allow clock-in and clock-out from any location')}</Label>
                   <p className="text-sm text-muted-foreground">
-                    {t('Exempts this employee from the work-area network requirement for face and device-biometric clock-in and clock-out.')}
+                    {t('Exempts this employee from the work-area IP restriction. Face or device biometric verification is still required.')}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-start gap-3 rounded-md border p-3 md:col-span-2">
+                <input
+                  id="break_any_network"
+                  type="checkbox"
+                  className="mt-1 h-4 w-4 rounded border-gray-300"
+                  checked={Boolean(formData.break_any_network)}
+                  onChange={(e) => handleChange('break_any_network', e.target.checked)}
+                />
+                <div className="space-y-1">
+                  <Label htmlFor="break_any_network">{t('Allow break start and resume from any location')}</Label>
+                  <p className="text-sm text-muted-foreground">
+                    {t('Exempts this employee from matching the clock-in IP and saved work-area network when starting or resuming a break.')}
                   </p>
                 </div>
               </div>
