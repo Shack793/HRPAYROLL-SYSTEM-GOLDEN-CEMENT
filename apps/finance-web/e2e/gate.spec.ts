@@ -2,7 +2,7 @@ import {expect,test,type Page} from "@playwright/test";
 const ROOT="/api/bff/api/v1/operations/gate";
 const pass={id:"77777777-7777-4777-8777-777777777777",passNo:"GP-GATE-AUDIT",purpose:"CEMENT_DISPATCH",vehicleReg:"GR 7788-26",slipId:"88888888-8888-4888-8888-888888888888",slipNo:"LS-2026-000101",orderNo:"SO-2026-000101",party:"Tema Distributor",driverName:"Kofi Driver",note:null,status:"ON_SITE",enteredAt:new Date().toISOString(),enteredName:"Gate team",exitedAt:null,exitedName:null,exitRef:null,ticketNo:"TSP-AUDIT-1",ticketStatus:"DISPATCHED",slipStatus:"DISPATCHED",minutesOnSite:90,mayExit:true,exitReason:"Dispatched: check the invoice or issued waybill",documentRequired:true};
 const slip={id:pass.slipId,slipNo:pass.slipNo,token:"AbCdEfGh12345678_aBcD-Ef",orderId:"99999999-9999-4999-8999-999999999999",orderNo:pass.orderNo,orderStatus:"LOADING",customerName:pass.party,customerCode:"CUS-1",quantity:"600",uom:"BAG",product:"Golden Cement 50 kg",tonnes:"30",status:"ISSUED",vehicleReg:pass.vehicleReg,driverName:pass.driverName,invoiceNo:"INV-GATE-AUDIT"};
-async function login(page:Page,user="gate"){
+async function login(page:Page,user="weighbridge"){
   await page.goto("/api/auth/login?retry=1&returnTo=/operations/gate");await page.locator("#username").fill(user);await page.locator("#password").fill(process.env.E2E_PASSWORD??"Cement@2026!");await page.locator("#kc-login").click();await page.waitForURL("**/operations/gate**");await expect(page.getByRole("heading",{name:"Gate",exact:true})).toBeVisible();
 }
 async function board(page:Page,rows:unknown[]){await page.route(`**${ROOT}/on-site`,r=>r.fulfill({json:rows}));await page.route(`**${ROOT}/passes?*`,r=>r.fulfill({json:rows}));await page.route(`**${ROOT}/slips*`,r=>r.fulfill({json:[]}));}

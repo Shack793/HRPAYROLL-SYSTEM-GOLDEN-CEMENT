@@ -90,7 +90,7 @@ export default function ReceiptsPage() {
           sub={sm ? `${number(sm.reversed_count)} receipt${sm.reversed_count === 1 ? "" : "s"}` : undefined} />
       </StatGrid>
       <Toolbar>
-        <SearchBox value={q} onChange={(v) => { setQ(v || null); setPage(0); }} placeholder="Receipt no., reference or distributor" />
+        <SearchBox value={q} onChange={(v) => { setQ(v || null); setPage(0); }} placeholder="Receipt no., payment reference number or distributor" />
         <NativeSelect value={method} onChange={(e) => { setMethod(e.target.value || null); setPage(0); }} className="h-9 w-48" aria-label="Method">
           <option value="">Every method</option>
           {PAYMENT_METHODS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
@@ -144,7 +144,7 @@ function ReceiptSheet({ id, onClose }: { id: string | null; onClose: () => void 
           </div>
           {r.status === "REVERSED" ? <p className="rounded-lg bg-bad-soft px-3 py-2 text-[13px] text-bad">Reversed: {r.reversalReason}</p> : null}
           <Facts items={[
-            ["Method", paymentMethod(r.method)], ["Reference", <span key="r" className="font-mono text-[13px]">{r.reference ?? "—"}</span>],
+            ["Method", paymentMethod(r.method)], ["Payment reference number", <span key="r" className="font-mono text-[13px]">{r.reference ?? "—"}</span>],
             ["Received", dateTime(r.receivedAt)], ["Paid by", r.payerName ?? "—"], ["Recorded by", r.cashierName], ["Payment ID", <span key="p" className="font-mono text-[12px]">{r.paymentId ?? "—"}</span>],
           ]} />
           <Section title="Invoice allocations">

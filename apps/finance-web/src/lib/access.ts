@@ -22,6 +22,8 @@ export const PAGE_ACCESS: Record<string, readonly string[]> = {
   "/sales/plan": ["SALES_VIEW"],
   "/sales/distributors": ["SALES_VIEW"],
   "/sales/claims": ["SALES_VIEW"],
+  // Anonymous complaints from distributors and retailers: the sales manager and the executive.
+  "/sales/complaints": ["SALES_APPROVE", "EXECUTIVE_VIEW"],
   "/sales/applications": ["SALES_ORDERS", "SALES_APPROVE"],
   "/sales/team": ["SALES_VIEW"],
   "/finance/receivables/notices": ["RECEIPTS_RECORD"],
@@ -105,7 +107,7 @@ const PLANT_HOME: [string, string][] = [
   ["driver", "/driver"],
   ["operations_supervisor", "/operations/approvals"], ["weighbridge_operator", "/operations/dashboard"],
   ["raw_material_officer", "/operations/warehouse"], ["finished_goods_officer", "/operations/production"],
-  ["appointment_officer", "/operations/appointments"], ["gate_officer", "/operations/gate"],
+  ["appointment_officer", "/operations/appointments"],
   ["hse_manager", "/operations/hse"], ["hse_officer", "/operations/hse"], ["quality_manager", "/operations/lab"], ["lab_analyst", "/operations/lab"],
   ["procurement_officer", "/procurement"], ["general_manager", "/management"],
   ["corporate_affairs_head", "/corporate"], ["corporate_affairs_officer", "/corporate"], ["operations_viewer", "/operations"],

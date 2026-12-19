@@ -457,10 +457,16 @@ class EmployeeSalaryController extends Controller
             'overtime_hours'      => $payrollEntry->overtime_hours,
         ];
 
+        // Keep the payroll-generated break deduction separate from salary components in this view.
+        $deductionsBreakdown = is_array($payrollEntry->deductions_breakdown)
+            ? $payrollEntry->deductions_breakdown
+            : (json_decode($payrollEntry->deductions_breakdown ?? '{}', true) ?? []);
+        unset($deductionsBreakdown['Excess Break Time']);
+
         // Get salary breakdown from payroll entry
         $salaryBreakdown = [
             'earnings' => is_array($payrollEntry->earnings_breakdown) ? $payrollEntry->earnings_breakdown : json_decode($payrollEntry->earnings_breakdown ?? '{}', true),
-            'deductions' => is_array($payrollEntry->deductions_breakdown) ? $payrollEntry->deductions_breakdown : json_decode($payrollEntry->deductions_breakdown ?? '{}', true)
+            'deductions' => $deductionsBreakdown,
         ];
 
         $payrollCalculation = [
@@ -468,6 +474,10 @@ class EmployeeSalaryController extends Controller
             'gross_pay'               => $payrollEntry->gross_pay,
             'total_earnings'          => $payrollEntry->total_earnings,
             'total_deductions'        => $payrollEntry->total_deductions,
+            'component_deductions'    => max(0, (float) $payrollEntry->total_deductions - (float) $payrollEntry->break_deduction_amount),
+            'break_allowance_hours'   => $payrollEntry->break_allowance_hours ?? 0,
+            'break_overage_hours'     => $payrollEntry->break_overage_hours ?? 0,
+            'break_deduction_amount'  => $payrollEntry->break_deduction_amount ?? 0,
             'per_day_salary'          => $payrollEntry->per_day_salary ?? 0,
             'overtime_amount'         => $payrollEntry->overtime_amount ?? 0,
             'lop_days'                => $payrollEntry->lop_days ?? 0,

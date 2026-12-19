@@ -1,5 +1,6 @@
 "use client";
 
+import { isTin, TIN_HINT, tinError } from "@/lib/tin";
 import { Badge, Button, Card, Dialog, EmptyState, Field, humanize, Input, NativeSelect, PageHeader, relative, Segmented, Sheet, Skeleton, Textarea, toast } from "@pms/ui";
 import { CheckCheck, FileUp, KeyRound, Paperclip, Send, UserPlus, X } from "lucide-react";
 import Link from "next/link";
@@ -166,10 +167,10 @@ function AppForm({ open, onClose, value, onSaved }: { open: boolean; onClose: ()
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()} title={value ? `Edit ${value.business_name}` : "New distributor application"} className="max-w-2xl"
-      footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" disabled={!f.businessName.trim() || !f.contactFirst.trim() || !f.contactLast.trim() || !f.email.includes("@") || !f.phone.trim()} loading={save.isPending} onClick={() => save.mutate(undefined)}>Save</Button></>}>
+      footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" disabled={!f.businessName.trim() || !isTin(f.tin) || !f.contactFirst.trim() || !f.contactLast.trim() || !f.email.includes("@") || !f.phone.trim()} loading={save.isPending} onClick={() => save.mutate(undefined)}>Save</Button></>}>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Business name" className="sm:col-span-2"><Input autoFocus value={f.businessName} onChange={set("businessName")} /></Field>
-        <Field label="TIN"><Input value={f.tin} onChange={set("tin")} placeholder="C0012345678" /></Field>
+        <Field label="TIN" hint={f.tin ? undefined : TIN_HINT} error={tinError(f.tin)}><Input value={f.tin} onChange={(e) => setF({ ...f, tin: e.target.value.toUpperCase() })} placeholder="C0012345678" className="font-mono" /></Field>
         <Field label="Pays"><NativeSelect value={f.accountType} onChange={set("accountType")}><option value="PREPAID">Prepaid (pays before loading)</option><option value="CASH">Cash</option><option value="ACCOUNT">Credit account (finance sets the limit)</option></NativeSelect></Field>
         <Field label="Contact first name"><Input value={f.contactFirst} onChange={set("contactFirst")} /></Field>
         <Field label="Contact last name"><Input value={f.contactLast} onChange={set("contactLast")} /></Field>

@@ -28,24 +28,27 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 class GateWebTest {
     @Autowired MockMvc mvc;
     @Autowired JdbcClient jdbc;
-    @Test void onlyGateOfficersCanRecordGateMovements() throws Exception {
+    @Test void onlyWeighbridgeOperatorsRecordGateMovements() throws Exception {
         String input="{\"purpose\":\"OTHER\",\"vehicleReg\":\"GW 9922-26\",\"note\":\"Site visitor\"}";
         for(String role:List.of(Roles.OPERATIONS_SUPERVISOR,Roles.OPERATIONS_VIEWER)) {
             mvc.perform(get("/api/v1/operations/gate/on-site").with(token(role))).andExpect(status().isOk());
             mvc.perform(post("/api/v1/operations/gate/other").with(token(role)).contentType("application/json").content(input)).andExpect(status().isForbidden());
             mvc.perform(post("/api/v1/operations/gate/passes/"+UUID.randomUUID()+"/exit").with(token(role)).contentType("application/json").content("{}")).andExpect(status().isForbidden());
         }
-        for(String role:List.of(Roles.WEIGHBRIDGE_OPERATOR,Roles.FINANCE_OFFICER,Roles.DISTRIBUTOR)) {
+        for(String role:List.of(Roles.FINANCE_OFFICER,Roles.DISTRIBUTOR)) {
             mvc.perform(get("/api/v1/operations/gate/on-site").with(token(role))).andExpect(status().isForbidden());
             mvc.perform(post("/api/v1/operations/gate/other").with(token(role)).contentType("application/json").content(input)).andExpect(status().isForbidden());
         }
-        mvc.perform(get("/api/v1/operations/gate/on-site").with(token(Roles.GATE_OFFICER))).andExpect(status().isOk());
+        // The weighbridge operator runs the gate: there is no separate gate sign-in any more.
+        mvc.perform(get("/api/v1/operations/gate/on-site").with(token(Roles.WEIGHBRIDGE_OPERATOR))).andExpect(status().isOk());
+        mvc.perform(post("/api/v1/operations/gate/passes/"+UUID.randomUUID()+"/exit").with(token(Roles.WEIGHBRIDGE_OPERATOR)).contentType("application/json").content("{}"))
+            .andExpect(status().isNotFound());
     }
     @Test void entryValidationAndLiveClearanceAreEnforcedThroughTheRealWebLayer() throws Exception {
-        mvc.perform(post("/api/v1/operations/gate/other").with(token(Roles.GATE_OFFICER)).contentType("application/json").content("{\"purpose\":\"SUPPLIER_DELIVERY\",\"vehicleReg\":\"GW 9922-26\"}"))
+        mvc.perform(post("/api/v1/operations/gate/other").with(token(Roles.WEIGHBRIDGE_OPERATOR)).contentType("application/json").content("{\"purpose\":\"SUPPLIER_DELIVERY\",\"vehicleReg\":\"GW 9922-26\"}"))
             .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("PARTY_REQUIRED"));
-        mvc.perform(get("/api/v1/operations/gate/passes/"+UUID.randomUUID()+"/exit-check").with(token(Roles.GATE_OFFICER))).andExpect(status().isNotFound());
-        mvc.perform(post("/api/v1/operations/gate/cement").with(token(Roles.GATE_OFFICER)).contentType("application/json").content("{\"ref\":null}"))
+        mvc.perform(get("/api/v1/operations/gate/passes/"+UUID.randomUUID()+"/exit-check").with(token(Roles.WEIGHBRIDGE_OPERATOR))).andExpect(status().isNotFound());
+        mvc.perform(post("/api/v1/operations/gate/cement").with(token(Roles.WEIGHBRIDGE_OPERATOR)).contentType("application/json").content("{\"ref\":null}"))
             .andExpect(status().isNotFound());
     }
     @Test void originalLoadingSlipQrTokensStillVerifyPublicly() throws Exception {

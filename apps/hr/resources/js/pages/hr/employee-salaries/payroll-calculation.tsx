@@ -69,6 +69,7 @@ export default function PayrollCalculation() {
     { label: t('Unpaid Leave'), value: attendanceSummary.unpaid_leave_days || 0, bg: 'bg-orange-100 dark:bg-orange-900/30', text: 'text-orange-700 dark:text-orange-400' },
     { label: t('Absent'), value: attendanceSummary.absent_days || 0, bg: 'bg-red-100 dark:bg-red-900/30', text: 'text-red-700 dark:text-red-400' },
     { label: t('Overtime'), value: `${(Number(attendanceSummary.overtime_hours) || 0).toFixed(1)}h`, bg: 'bg-indigo-100 dark:bg-indigo-900/30', text: 'text-indigo-700 dark:text-indigo-400' },
+    { label: t('Excess Break Hours'), value: `${(Number(payrollCalculation.break_overage_hours) || 0).toFixed(2)}h`, bg: 'bg-red-100 dark:bg-red-900/30', text: 'text-red-700 dark:text-red-400' },
   ];
 
   const statusBadge = (record: any) => {
@@ -285,7 +286,7 @@ export default function PayrollCalculation() {
                     )}
                     <div className="flex justify-between items-center pt-2 border-t-2 border-red-200 dark:border-red-800">
                       <span className="text-sm font-semibold text-foreground dark:text-foreground">{t('Total Deductions')}</span>
-                      <span className="text-sm font-mono font-bold text-red-700 dark:text-red-400">{window.appSettings?.formatCurrency(payrollCalculation.total_deductions || 0)}</span>
+                      <span className="text-sm font-mono font-bold text-red-700 dark:text-red-400">{window.appSettings?.formatCurrency(payrollCalculation.component_deductions || 0)}</span>
                     </div>
                   </div>
                 </CardContent>
@@ -304,7 +305,7 @@ export default function PayrollCalculation() {
                 {/* Formula */}
                 <div className="mb-4 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg text-xs text-blue-700 dark:text-blue-300 space-y-1.5">
                   <p><span className="font-semibold">{t('Gross Pay Formula')}:</span> Total Earnings (Basic Salary + Component Earnings) - LOP Deduction - Unpaid Leave Deduction + Overtime Earnings</p>
-                  <p><span className="font-semibold">{t('Net Salary Formula')}:</span> Gross Pay - Total Component Deductions</p>
+                  <p><span className="font-semibold">{t('Net Salary Formula')}:</span> Gross Pay - Component Deductions - Excess Break Deduction</p>
                   <p><span className="font-semibold">{t('LOP Deduction Formula')}:</span> (Basic Salary / Total Working Days) × LOP Days</p>
                 </div>
 
@@ -340,6 +341,15 @@ export default function PayrollCalculation() {
                     </div>
                     <span className="text-sm font-mono font-medium text-red-600 dark:text-red-400">− {window.appSettings?.formatCurrency(payrollCalculation.unpaid_leave_deduction || 0)}</span>
                   </div>
+                  <div className="flex justify-between items-center px-3 py-2 bg-red-50 dark:bg-red-950/20 rounded-lg">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm text-red-700 dark:text-red-300">{t('Excess Break Deduction')}</span>
+                      <span className="text-xs text-muted-foreground dark:text-muted-foreground">
+                        ({Number(payrollCalculation.break_overage_hours || 0).toFixed(2)}h over {Number(payrollCalculation.break_allowance_hours || 0).toFixed(2)}h/day)
+                      </span>
+                    </div>
+                    <span className="text-sm font-mono font-medium text-red-600 dark:text-red-400">− {window.appSettings?.formatCurrency(payrollCalculation.break_deduction_amount || 0)}</span>
+                  </div>
                   <div className="flex justify-between items-center px-3 py-2 bg-surface-2 dark:bg-muted rounded-lg">
                     <span className="text-sm text-muted-foreground dark:text-muted-foreground">{t('Overtime Amount')}</span>
                     <span className="text-sm font-mono font-medium text-green-600 dark:text-green-400">+ {window.appSettings?.formatCurrency(payrollCalculation.overtime_amount || 0)}</span>
@@ -356,6 +366,10 @@ export default function PayrollCalculation() {
                       <span className="text-sm text-muted-foreground dark:text-muted-foreground">{t('Component Deductions')}</span>
                       <span className="text-xs text-muted-foreground dark:text-muted-foreground">(Tax, PF etc.)</span>
                     </div>
+                    <span className="text-sm font-mono font-medium text-red-600 dark:text-red-400">− {window.appSettings?.formatCurrency(payrollCalculation.component_deductions || 0)}</span>
+                  </div>
+                  <div className="flex justify-between items-center px-3 py-2 bg-surface-2 dark:bg-muted rounded-lg">
+                    <span className="text-sm text-muted-foreground dark:text-muted-foreground">{t('Total Deductions')}</span>
                     <span className="text-sm font-mono font-medium text-red-600 dark:text-red-400">− {window.appSettings?.formatCurrency(payrollCalculation.total_deductions || 0)}</span>
                   </div>
 
@@ -381,7 +395,7 @@ export default function PayrollCalculation() {
                   <table className="w-full text-sm">
                     <thead className="bg-surface-2 dark:bg-muted border-b border-border dark:border-border">
                       <tr>
-                        {[t('Date'), t('Clock In'), t('Clock Out'), t('Total Hours'), t('Overtime'), t('Status')].map((h) => (
+                        {[t('Date'), t('Clock In'), t('Clock Out'), t('Total Hours'), t('Break Time'), t('Overtime'), t('Status')].map((h) => (
                           <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground dark:text-muted-foreground tracking-wider">{h}</th>
                         ))}
                       </tr>
@@ -397,6 +411,9 @@ export default function PayrollCalculation() {
                           <td className="px-4 py-3 font-mono text-sm text-foreground dark:text-foreground whitespace-nowrap">
                             {record.total_hours ? `${Number(record.total_hours).toFixed(2)}h` : '—'}
                           </td>
+                          <td className="px-4 py-3 font-mono text-sm text-amber-700 dark:text-amber-300 whitespace-nowrap">
+                            {record.break_hours ? `${Number(record.break_hours).toFixed(2)}h` : '—'}
+                          </td>
                           <td className="px-4 py-3 font-mono text-sm text-orange-600 dark:text-orange-400 whitespace-nowrap">
                             {record.overtime_hours > 0 ? `${Number(record.overtime_hours).toFixed(1)}h` : '—'}
                           </td>
@@ -404,7 +421,7 @@ export default function PayrollCalculation() {
                         </tr>
                       )) : (
                         <tr>
-                          <td colSpan={6} className="px-4 py-10 text-center text-sm text-muted-foreground dark:text-muted-foreground">
+                          <td colSpan={7} className="px-4 py-10 text-center text-sm text-muted-foreground dark:text-muted-foreground">
                             <AlertCircle className="h-5 w-5 mx-auto mb-2 opacity-50" />
                             {t('No attendance records found for this period')}
                           </td>

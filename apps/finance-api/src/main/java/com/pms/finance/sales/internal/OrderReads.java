@@ -83,6 +83,15 @@ public class OrderReads {
      */
     public PageResult<OrderView> list(String status, UUID customerId, String q, LocalDate from, LocalDate to, String scope,
                                       int page, int size) {
+        return list(status, customerId, q, from, to, scope, null, null, page, size);
+    }
+
+    /**
+     * Orders, newest first. The search finds an order by its number, the distributor's name or code, the sales officer,
+     * the delivery site or a truck's registration; the day, payment method and pickup or delivery narrow it further.
+     */
+    public PageResult<OrderView> list(String status, UUID customerId, String q, LocalDate from, LocalDate to, String scope,
+                                      String payment, String collection, int page, int size) {
         StringBuilder where = new StringBuilder(" WHERE 1 = 1");
         Map<String, Object> p = new LinkedHashMap<>();
         if (access.isPortal()) {
@@ -113,8 +122,19 @@ public class OrderReads {
             p.put("c", customerId);
         }
         if (q != null && !q.isBlank()) {
-            where.append(" AND (o.order_no ILIKE :q OR c.name ILIKE :q OR c.code ILIKE :q)");
+            where.append(" AND (o.order_no ILIKE :q OR c.name ILIKE :q OR c.code ILIKE :q OR a.officer_name ILIKE :q OR s.name ILIKE :q"
+                    + " OR EXISTS (SELECT 1 FROM sales.loading_slips qs WHERE qs.order_id = o.id AND replace(qs.vehicle_reg, ' ', '') ILIKE replace(:q, ' ', '')))");
             p.put("q", "%" + q.trim() + "%");
+        }
+        if (payment != null && !payment.isBlank() && !"ALL".equalsIgnoreCase(payment)) {
+            // Bank covers a transfer and a deposit; the rest match as they are.
+            where.append(" AND o.payment_method IN (:payments)");
+            String m = payment.toUpperCase(Locale.ROOT);
+            p.put("payments", "BANK".equals(m) ? List.of("BANK_TRANSFER", "BANK_DEPOSIT") : List.of(m));
+        }
+        if (collection != null && !collection.isBlank() && !"ALL".equalsIgnoreCase(collection)) {
+            where.append(" AND o.collection = :collection");
+            p.put("collection", collection.toUpperCase(Locale.ROOT));
         }
         if (from != null) {
             where.append(" AND coalesce(o.scheduled_date, o.requested_date) >= :from");

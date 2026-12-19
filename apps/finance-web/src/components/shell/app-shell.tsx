@@ -2,7 +2,7 @@
 
 import type { Me } from "@pms/api-client";
 import { cn, CommandPalette, type CommandItem, Kbd, LiveDot, Menu, Tooltip, compactMoney } from "@pms/ui";
-import { Store, X, ClipboardList, FileText, LayoutDashboard, LogOut, Moon, PackagePlus, PanelLeft, Plus, Receipt, Search, Sun, Truck, UserRound, Users, UsersRound, Wallet } from "lucide-react";
+import { ClipboardList, EyeOff, FileText, LayoutDashboard, LogOut, Moon, PackagePlus, PanelLeft, Plus, Receipt, Search, Store, Sun, Truck, UserRound, Users, UsersRound, Wallet, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
@@ -75,6 +75,7 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
     !portal && (perms.has("SALES_VIEW") || perms.has("RECEIPTS_RECORD")) ? "/api/v1/sales/counts" : null, undefined, { refetchInterval: 60_000 });
   const portalHome = useApi<{ needsYou?: unknown[]; access?: string; retailer?: boolean; approvals?: number; stockLow?: number; counts?: Record<string, number> }>(portal ? "/api/v1/portal/home" : null, undefined, { refetchInterval: 120_000 });
   const retailer = portal && isRetailer(me);
+  const complaints = useApi<{ unread: number }>(!portal && canAccessPage(me, "/sales/complaints") ? "/api/v1/sales/complaints/unread" : null, undefined, { refetchInterval: 120_000 });
   const fleet = useApi<{ total: number }>(!portal && perms.has("FLEET_APPROVE") ? "/api/v1/operations/fleet/approvals/counts" : null, undefined, { refetchInterval: 60_000 });
   const supply = useApi<{ awaitingSignOff: number; unmatched: number }>(!portal && (perms.has("SUPPLY_MANAGE") || perms.has("OPERATIONS_APPROVE"))
     ? "/api/v1/supply/summary" : null, undefined, { refetchInterval: 120_000 });
@@ -92,6 +93,7 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
     orders: sales.data?.waiting,
     held: sales.data?.held,
     claims: perms.has("SALES_VIEW") ? sales.data?.claims : undefined,
+    complaints: complaints.data?.unread,
     applications: sales.data?.applications,
     notices: sales.data?.notices,
     needs: retailer ? (portalHome.data?.counts ? (portalHome.data.counts.declined ?? 0) + (portalHome.data.counts.returned ?? 0) + (portalHome.data.counts.on_the_way ?? 0) : undefined)
@@ -120,6 +122,7 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
       { href: "/portal/order", label: "Order cement", icon: <PackagePlus /> },
       { href: "/portal/retailer-orders", label: "My orders", icon: <ClipboardList /> },
       { href: "/portal/retailer-billing", label: "My account", icon: <Receipt /> },
+      { href: "/portal/complaint", label: "Send a complaint", icon: <EyeOff /> },
     ] },
   ] : [
     { label: "Ordering", items: [
@@ -135,6 +138,7 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
       { href: "/portal/account", label: "Invoices", icon: <FileText /> },
       { href: "/portal/account?tab=payments", label: "Payments", icon: <Receipt /> },
       { href: "/portal/account?tab=statement", label: "Statement", icon: <FileText /> },
+      { href: "/portal/complaint", label: "Send a complaint", icon: <EyeOff /> },
     ] },
     { label: "Your business", items: [{ href: "/portal/team", label: "Retailers", icon: <Users /> }, { href: "/portal/retailer-orders", label: "Retailer orders", icon: <ClipboardList />, badge: "retailerOrders" }, { href: "/portal/stock", label: "Stock", icon: <Store />, badge: "stockLow" }, { href: "/portal/retailer-billing", label: "Retailer accounts", icon: <Receipt /> }] },
   ];

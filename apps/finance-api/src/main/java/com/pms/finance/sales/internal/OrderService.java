@@ -350,7 +350,8 @@ public class OrderService {
         if (date.isBefore(clock.today())) {
             throw new BusinessRuleException("DATE_PASSED", "Choose a pickup date from today on.");
         }
-        Integer point = in != null && in.loadingPoint() != null ? in.loadingPoint() : (bagged(id) ? quietestPoint(date) : null);
+        // Sales don't choose the loading point: approval books the least busy one, and accounts may change it when they confirm payment.
+        Integer point = bagged(id) ? quietestPoint(date) : null;
         int points = settings.integer(SettingKey.SALES_LOADING_POINTS);
         if (point != null && (point < 1 || point > points)) {
             throw new BusinessRuleException("NO_SUCH_POINT", "Loading points are numbered 1 to " + points + ".");
@@ -744,7 +745,7 @@ public class OrderService {
         if (in.scheduledDate().isBefore(clock.today())) {
             throw new BusinessRuleException("DATE_PASSED", "Choose a date from today on.");
         }
-        Integer point = in.loadingPoint() != null ? in.loadingPoint() : o.loadingPoint();
+        Integer point = o.loadingPoint(); // the loading point is for accounts to change (see loadingPoint)
         jdbc.sql("UPDATE sales.orders SET scheduled_date = :d, loading_point = :p, updated_at = now() WHERE id = :id")
                 .param("d", in.scheduledDate()).param("p", point).param("id", id).update();
         jdbc.sql("UPDATE sales.loading_slips SET loading_point = :p WHERE order_id = :id AND status = 'ISSUED'")
@@ -1083,6 +1084,39 @@ public class OrderService {
         byte[] b = new byte[18];
         RANDOM.nextBytes(b);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(b);
+    }
+
+    private static final Set<String> POINT_OPEN = Set.of("APPROVED", "CREDIT_HOLD", "CONFIRMED", "LOADING");
+
+    /**
+     * Accounts choose the loading point, usually as they confirm the payment: a point, or none for the least busy point
+     * that day. Trucks not yet loaded move with it; bulk cement loads at the silo and has none.
+     */
+    public OrderView loadingPoint(UUID id, Integer point) {
+        if (!access.user().has(com.pms.finance.platform.security.Permission.RECEIPTS_RECORD)) {
+            throw new BusinessRuleException("FORBIDDEN", "Accounts choose the loading point.");
+        }
+        OrderView o = lock(id);
+        if (!bagged(id)) {
+            throw new BusinessRuleException("BULK_NO_POINT", "Bulk cement loads at the silo, so it has no loading point.");
+        }
+        if (!POINT_OPEN.contains(o.status())) {
+            throw new BusinessRuleException("NOT_OPEN", "The loading point can change only before the trucks have loaded.");
+        }
+        LocalDate day = o.scheduledDate() != null ? o.scheduledDate() : o.requestedDate();
+        int p = point != null ? point : quietestPoint(day);
+        int points = settings.integer(SettingKey.SALES_LOADING_POINTS);
+        if (p < 1 || p > points) {
+            throw new BusinessRuleException("NO_SUCH_POINT", "Loading points are numbered 1 to " + points + ".");
+        }
+        if (Integer.valueOf(p).equals(o.loadingPoint())) {
+            return o;
+        }
+        jdbc.sql("UPDATE sales.orders SET loading_point = :p, updated_at = now() WHERE id = :id").param("p", p).param("id", id).update();
+        jdbc.sql("UPDATE sales.loading_slips SET loading_point = :p WHERE order_id = :id AND status = 'ISSUED'").param("p", p).param("id", id).update();
+        event(id, "LOADING_POINT", o.status(), o.status(), "Loading point " + p + (point == null ? " (the least busy that day)" : ""),
+                Map.of("from", String.valueOf(o.loadingPoint()), "to", p));
+        return get(id);
     }
 
     /* ================================================================ rules */

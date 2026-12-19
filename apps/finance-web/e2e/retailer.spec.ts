@@ -174,7 +174,7 @@ test("owner approves and hands over an order, deducting stock with a permanent r
   const report = page.getByRole("dialog", { name: "Report your payment" });
   await report.getByLabel("Amount (GHS)", { exact: true }).fill("1000");
   const reference = `RETAIL-BANK-${Date.now()}`;
-  await report.getByLabel("Transaction reference", { exact: true }).fill(reference);
+  await report.getByLabel("Payment reference number", { exact: true }).fill(reference);
   await report.getByLabel("Payment evidence (optional)", { exact: true }).setInputFiles({ name: "bank-transfer.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9ZQmcAAAAASUVORK5CYII=", "base64") });
   await report.getByRole("button", { name: "Report payment", exact: true }).click();
   await expect(report).not.toBeVisible();

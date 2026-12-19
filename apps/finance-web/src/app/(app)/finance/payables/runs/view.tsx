@@ -134,7 +134,7 @@ function PayDialog({ item, onClose }: { item: Item | null; onClose: () => void }
     <Dialog open={!!item} onOpenChange={(o) => !o && onClose()} title={`Paid ${item?.currency ?? ""} ${money(item?.net_amount, { symbol: false })} to ${item?.supplier_name ?? ""}?`}
       description={item?.currency !== "GHS" ? "Uses today’s exchange rate; differences post as exchange gains or losses." : "Bank or mobile money reference required."}
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={!ref.trim()} loading={m.isPending} onClick={() => m.mutate(undefined)}>Confirm payment</Button></>}>
-      <Field label="Payment reference"><Input autoFocus value={ref} onChange={(e) => setRef(e.target.value)} className="font-mono" /></Field>
+      <Field label="Payment reference number"><Input autoFocus value={ref} onChange={(e) => setRef(e.target.value)} className="font-mono" /></Field>
     </Dialog>
   );
 }

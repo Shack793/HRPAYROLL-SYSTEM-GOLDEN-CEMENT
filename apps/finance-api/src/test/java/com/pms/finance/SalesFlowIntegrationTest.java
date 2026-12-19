@@ -62,6 +62,7 @@ class SalesFlowIntegrationTest {
     @Autowired com.pms.finance.sales.internal.SalesIntelligence intelligence;
     @Autowired com.pms.finance.sales.internal.PortalExperience experience;
     @Autowired com.pms.finance.sales.internal.DistributorService distributors;
+    @Autowired com.pms.finance.sales.internal.Complaints complaints;
     @Autowired LoadingService loading;
     @Autowired CreditControlApi credit;
     @Autowired com.pms.finance.billing.BillingApi billing;
@@ -265,6 +266,60 @@ class SalesFlowIntegrationTest {
         assertThat(receivables.depositBalance(c.id())).isEqualByComparingTo("25000");
         assertThat((List<Map<String,Object>>)as(portal,()->wallet.wallet()).get("topUps"))
                 .anySatisfy(t->{assertThat(t.get("id")).isEqualTo(missing);assertThat(t.get("status")).isEqualTo("NOT_FOUND");assertThat(t.get("checkNote")).isEqualTo("No such transfer on the statement");});
+    }
+
+    @Test
+    void aComplaintArrivesWithNothingThatSaysWhoSentIt() {
+        CustomerView c=distributor("PREPAID"); CurrentUser portal=portalUser(c);
+        String secret="The loader at point 3 asked my driver for money "+Ids.newToken();
+        assertRule(()->as(MANAGER,()->complaints.send(new com.pms.finance.sales.internal.Complaints.ComplaintInput("STAFF",secret))),"PORTAL_ONLY");
+        assertRule(()->as(portal,()->complaints.send(new com.pms.finance.sales.internal.Complaints.ComplaintInput("STAFF","short"))),"MESSAGE_REQUIRED");
+        var sent=as(portal,()->complaints.send(new com.pms.finance.sales.internal.Complaints.ComplaintInput("staff",secret)));
+        assertThat(sent.reference()).matches("C-[A-Z0-9]{4}-[A-Z0-9]{4}");
+
+        // The row holds the words and the day, and nothing about the account or the person.
+        Map<String,Object> row=jdbc.sql("SELECT * FROM sales.complaints WHERE reference=:r").param("r",sent.reference()).query().singleRow();
+        assertThat(row.keySet()).doesNotContain("customer_id","raised_by","raised_name","created_by","created_at");
+        assertThat(row.values().stream().map(String::valueOf)).noneMatch(v->v.contains(c.id().toString())||v.contains(c.name())||v.contains(portal.id()));
+
+        // Management reads it and replies; the sender reads the reply with the reference only.
+        var seen=as(MANAGER,()->complaints.list("NEW"));
+        assertThat(seen).anySatisfy(v->{assertThat(v.reference()).isEqualTo(sent.reference());assertThat(v.message()).isEqualTo(secret);});
+        UUID id=seen.stream().filter(v->v.reference().equals(sent.reference())).findFirst().orElseThrow().id();
+        as(MANAGER,()->complaints.handle(id,new com.pms.finance.sales.internal.Complaints.ReplyInput("CLOSED","The loader has been spoken to.")));
+        var reply=as(portalUser(distributor("PREPAID")),()->complaints.followup(sent.reference().toLowerCase()));
+        assertThat(reply.status()).isEqualTo("CLOSED");
+        assertThat(reply.reply()).isEqualTo("The loader has been spoken to.");
+    }
+
+    @Test
+    void aRepeatedPaymentReferenceKeepsBothOrdersInThePool() {
+        CustomerView c=distributor("PREPAID"); CurrentUser portal=portalUser(c);
+        var first=as(portal,()->orders.create(order(c,600,true)));
+        var second=as(portal,()->orders.create(order(c,600,true)));
+        as(MANAGER,()->orders.approve(first.id(),null));
+        as(MANAGER,()->orders.approve(second.id(),null));
+        byte[] pdf="%PDF-1.4 test proof".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+        var proof=List.of(new com.pms.finance.sales.internal.DistributorService.NamedFile("proof.pdf","application/pdf",pdf));
+        var in=new com.pms.finance.sales.internal.DistributorService.NoticeInput(new BigDecimal("54000"),"BANK_TRANSFER","SAME-"+Ids.newToken(),LocalDate.now());
+        UUID id=(UUID)as(portal,()->distributors.paymentNotice(first.id(),in,proof)).get("id");
+
+        // The same reference on the second order is refused and names the order that has it.
+        assertThatThrownBy(()->as(portal,()->distributors.paymentNotice(second.id(),in,proof)))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining(first.orderNo());
+        // Neither order leaves the pool: the first waits for the cashier, the second can still be paid.
+        assertThat(as(CASHIER,()->distributors.paymentNotices("NEW"))).anySatisfy(n->assertThat(n.get("id")).isEqualTo(id));
+        assertThat(as(portal,()->reads.detail(second.id())).can().payNotice()).isTrue();
+        assertThat(as(portal,()->reads.detail(first.id())).can().payNotice()).as("its payment is with the cashier").isFalse();
+        // Sending the first one again is harmless.
+        assertThat(as(portal,()->distributors.paymentNotice(first.id(),in,proof)).get("id")).isEqualTo(id);
+        // Another distributor using it is told only that it's taken.
+        CustomerView other=distributor("PREPAID"); CurrentUser otherPortal=portalUser(other);
+        var theirs=as(otherPortal,()->orders.create(order(other,600,true)));
+        as(MANAGER,()->orders.approve(theirs.id(),null));
+        assertThatThrownBy(()->as(otherPortal,()->distributors.paymentNotice(theirs.id(),in,proof)))
+                .hasMessageContaining("another payment").hasMessageNotContaining(first.orderNo());
     }
 
     @Test
@@ -485,7 +540,10 @@ class SalesFlowIntegrationTest {
         OrderService.Decision d = as(MANAGER, () -> orders.approve(o.id(), new Sales.DecisionInput("Fine", null, 2)));
         assertThat(d.order().status()).isEqualTo("CONFIRMED");
         assertThat(d.order().reservationId()).isNotNull();
-        assertThat(d.order().loadingPoint()).isEqualTo(2);
+        // The manager doesn't pick the loading point: it goes to the less busy point, and only accounts may change it.
+        assertThat(d.order().loadingPoint()).isBetween(1, 4);
+        assertRule(() -> as(MANAGER, () -> orders.loadingPoint(o.id(), 2)), "FORBIDDEN");
+        assertThat(as(CASHIER, () -> orders.loadingPoint(o.id(), 2)).loadingPoint()).isEqualTo(2);
         assertThat(credit.reserved(c.id())).isEqualByComparingTo("108000.00");
 
         List<Sales.SlipView> slips = loading.forOrder(o.id());

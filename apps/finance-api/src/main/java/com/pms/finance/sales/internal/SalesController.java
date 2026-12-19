@@ -157,9 +157,10 @@ public class SalesController {
                                       @RequestParam(required = false) String q,
                                       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
-                                      @RequestParam(required = false) String scope, @RequestParam(required = false) Integer page,
+                                      @RequestParam(required = false) String scope, @RequestParam(required = false) String payment,
+                                      @RequestParam(required = false) String collection, @RequestParam(required = false) Integer page,
                                       @RequestParam(required = false) Integer size) {
-        return reads.list(status, customerId, q, from, to, scope, page == null ? 0 : Math.max(0, page), PageResult.limit(size));
+        return reads.list(status, customerId, q, from, to, scope, payment, collection, page == null ? 0 : Math.max(0, page), PageResult.limit(size));
     }
 
     @Operation(summary = "Take an order for a distributor (set submit to send it for approval at once)")
@@ -454,6 +455,16 @@ public class SalesController {
     @PreAuthorize("hasAuthority('PERM_SALES_VIEW') or hasAuthority('PERM_RECEIPTS_RECORD')")
     public List<Map<String, Object>> paymentNotices(@RequestParam(required = false) String status) {
         return distributors.paymentNotices(status);
+    }
+
+    public record PointInput(Integer point) {
+    }
+
+    /** Accounts choose an order's loading point: a number, or none for the least busy point that day. */
+    @PostMapping("/orders/{id}/loading-point")
+    @PreAuthorize("hasAuthority('PERM_RECEIPTS_RECORD')")
+    public Sales.OrderView loadingPoint(@PathVariable UUID id, @RequestBody PointInput in) {
+        return orders.loadingPoint(id, in.point());
     }
 
     @PostMapping("/payment-notices/{id}")

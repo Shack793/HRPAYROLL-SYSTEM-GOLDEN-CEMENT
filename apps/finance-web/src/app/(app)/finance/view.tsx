@@ -95,7 +95,7 @@ function Figures({ data, onNavigate }: { data: Snapshot; onNavigate: (href: stri
         sub={data.collected.count ? `${number(data.collected.count)} receipts · ${methods}` : "No receipts yet today"}
         trend={nums(data.series.collected)} trendLabels={data.series.labels} trendFormat={(v) => money(v)}
         href="/finance/receivables/receipts" onNavigate={onNavigate} />
-      <StatCard label="Owed by distributors" money value={toNumber(r.total)}
+      <StatCard label="Trade receivables" money value={toNumber(r.total)}
         delta={pctChange(r.total, r.lastWeek)} deltaLabel="vs a week ago" upIsGood={false}
         sub={<span><span className="font-medium text-bad">{compactMoney(r.overdue)}</span> overdue · {number(r.overdue_customers)} customers</span>}
         href="/finance/reports/aged-receivables" onNavigate={onNavigate}

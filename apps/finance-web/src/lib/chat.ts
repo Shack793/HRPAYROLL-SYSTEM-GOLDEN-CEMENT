@@ -51,7 +51,7 @@ export type ChatTarget = {
 /** The desks a member of staff answers for, from their roles (the same map as the server's). */
 export const DESK_ROLES: Record<string, string[]> = {
   SALES: ["sales_officer", "sales_manager"], ACCOUNTS: ["cashier", "credit_controller"],
-  WEIGHBRIDGE: ["weighbridge_operator", "weighbridge_supervisor"], GATE: ["gate_officer"],
+  WEIGHBRIDGE: ["weighbridge_operator", "weighbridge_supervisor"], GATE: ["weighbridge_operator"],
   LOADING_BAY: ["finished_goods_officer"], APPOINTMENTS: ["appointment_officer"],
 };
 

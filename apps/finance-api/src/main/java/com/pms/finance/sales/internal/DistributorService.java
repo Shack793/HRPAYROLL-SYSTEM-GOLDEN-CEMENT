@@ -5,6 +5,7 @@ import com.pms.finance.customers.CustomersApi;
 import com.pms.finance.customers.CustomersApi.CustomerView;
 import com.pms.finance.platform.FinanceClock;
 import com.pms.finance.platform.Ids;
+import com.pms.finance.platform.Tin;
 import com.pms.finance.platform.NumberSeries;
 import com.pms.finance.platform.audit.AuditService;
 import com.pms.finance.platform.error.BusinessRuleException;
@@ -23,6 +24,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -42,6 +44,8 @@ public class DistributorService {
     static final long MAX_FILE = 5L * 1024 * 1024;
     /** Photos or PDFs that can prove one payment. */
     static final int MAX_PROOFS = 5;
+    /** Each file proving a payment: up to 3 MB. */
+    static final int MAX_PROOF_FILE = 3 * 1024 * 1024;
     private static final Set<String> IMAGE_OR_PDF = Set.of("image/jpeg", "image/png", "image/webp", "image/heic", "application/pdf");
     static final Pattern EMAIL = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
     private static final Pattern GHANA_POST = Pattern.compile("^[A-Z]{2}-\\d{3,4}-\\d{3,4}$");
@@ -607,13 +611,8 @@ public class DistributorService {
         List<NamedFile> files = checkProof(proof);
         String key=OrderPaymentVerification.referenceKey(method,in.reference());
         OrderPaymentVerification.lockReference(jdbc,key);
-        var duplicate=jdbc.sql("SELECT id,order_id,amount,paid_on,status FROM sales.payment_notices WHERE reference_key=:key AND status<>'NOT_FOUND' ORDER BY created_at DESC LIMIT 1").param("key",key).query(new org.springframework.jdbc.core.ColumnMapRowMapper()).optional();
-        if(duplicate.isPresent()){
-            var existing=duplicate.get();
-            if(!orderId.equals(existing.get("order_id"))||in.amount().compareTo((BigDecimal)existing.get("amount"))!=0||!paid.equals(((java.sql.Date)existing.get("paid_on")).toLocalDate()))
-                throw new BusinessRuleException("PAYMENT_REFERENCE_IN_USE","This payment reference is already reported. Check the existing notice instead of submitting it again.");
-            return Map.of("id",existing.get("id"),"status",existing.get("status"));
-        }
+        var again = repeatedReference(key, method, orderId, o.customerId(), in.amount(), paid, in.reference());
+        if (again.isPresent()) return again.get();
         BigDecimal expected = orders.paymentAmount(orderId);
         if (expected.signum() <= 0 || in.amount().compareTo(expected) != 0)
             throw new BusinessRuleException("PAYMENT_AMOUNT_CHANGED", "The payment amount is fixed to the outstanding order amount. Refresh the order before reporting payment.");
@@ -659,16 +658,8 @@ public class DistributorService {
         List<NamedFile> files = checkProof(proof);
         String key = OrderPaymentVerification.referenceKey(method, in.reference());
         OrderPaymentVerification.lockReference(jdbc, key);
-        var duplicate = jdbc.sql("SELECT id, order_id, customer_id, amount, paid_on, status FROM sales.payment_notices WHERE reference_key = :key AND status <> 'NOT_FOUND' ORDER BY created_at DESC LIMIT 1")
-                .param("key", key).query(new org.springframework.jdbc.core.ColumnMapRowMapper()).optional();
-        if (duplicate.isPresent()) {
-            var existing = duplicate.get();
-            if (existing.get("order_id") != null || !customer.equals(existing.get("customer_id")) || in.amount().compareTo((BigDecimal) existing.get("amount")) != 0
-                    || !paid.equals(((java.sql.Date) existing.get("paid_on")).toLocalDate())) {
-                throw new BusinessRuleException("PAYMENT_REFERENCE_IN_USE", "This payment reference is already reported. Check your wallet instead of sending it again.");
-            }
-            return Map.of("id", existing.get("id"), "status", existing.get("status"));
-        }
+        var again = repeatedReference(key, method, null, customer, in.amount(), paid, in.reference());
+        if (again.isPresent()) return again.get();
         UUID id = Ids.newId();
         CurrentUser u = access.user();
         jdbc.sql("""
@@ -683,6 +674,43 @@ public class DistributorService {
         return Map.of("id", id, "status", "NEW");
     }
 
+    /**
+     * A payment reference number already reported. Sending the same payment again is harmless and gives back its notice,
+     * still in the cashier's queue. A reference is one payment, so it can't pay a second order or top-up, and a payment
+     * that was received and then reversed can't come back under the same reference: the cashier could never verify it,
+     * and the order would sit unpaid with nothing to check.
+     */
+    private Optional<Map<String, Object>> repeatedReference(String key, String method, UUID orderId, UUID customer, BigDecimal amount, LocalDate paid, String reference) {
+        var found = jdbc.sql("""
+                SELECT n.id, n.order_id, n.customer_id, n.amount, n.paid_on, n.status, o.order_no, r.status AS receipt_status
+                FROM sales.payment_notices n LEFT JOIN sales.orders o ON o.id = n.order_id LEFT JOIN receivables.receipts r ON r.id = n.receipt_id
+                WHERE n.reference_key = :key AND n.status <> 'NOT_FOUND' ORDER BY n.created_at DESC LIMIT 1
+                """).param("key", key).query(new org.springframework.jdbc.core.ColumnMapRowMapper()).optional();
+        if (found.isPresent()) {
+            var e = found.get();
+            if ("REVERSED".equals(e.get("receipt_status"))) {
+                throw new BusinessRuleException("PAYMENT_REVERSED", "This payment reference number was received and then reversed, so it can't pay again. Pay again and send the new payment's reference.");
+            }
+            boolean same = Objects.equals(orderId, e.get("order_id")) && customer.equals(e.get("customer_id"))
+                    && amount.compareTo((BigDecimal) e.get("amount")) == 0 && paid.equals(((java.sql.Date) e.get("paid_on")).toLocalDate());
+            if (!same) {
+                // Name the order only to the account that sent it.
+                String where = !customer.equals(e.get("customer_id")) ? "another payment"
+                        : e.get("order_no") != null ? "order " + e.get("order_no") : "a wallet top-up";
+                throw new BusinessRuleException("PAYMENT_REFERENCE_IN_USE", "This payment reference number is already used for " + where + ". One payment pays once: check the reference.");
+            }
+            return Optional.of(Map.of("id", e.get("id"), "status", e.get("status")));
+        }
+        // The cashier may have receipted it for another distributor already: say so now, not when the cashier checks it.
+        Set<String> methods = "MOMO".equals(method) ? Set.of("MTN_MOMO", "TELECEL_CASH", "AT_MONEY") : Set.of("BANK_TRANSFER");
+        long elsewhere = jdbc.sql("SELECT count(*) FROM receivables.receipts WHERE upper(trim(reference)) = :r AND method IN (:m) AND status = 'POSTED' AND customer_id <> :c")
+                .param("r", reference.trim().toUpperCase(Locale.ROOT)).param("m", methods).param("c", customer).query(Long.class).single();
+        if (elsewhere > 0) {
+            throw new BusinessRuleException("PAYMENT_REFERENCE_IN_USE", "This payment reference number is already used for another payment. One payment pays once: check the reference.");
+        }
+        return Optional.empty();
+    }
+
     /** Cashiers' list of payments distributors say they made. */
     @Transactional(readOnly = true)
     public List<Map<String, Object>> paymentNotices(String status) {
@@ -692,7 +720,8 @@ public class DistributorService {
         return jdbc.sql("""
                 SELECT n.id, n.order_id, o.order_no, n.order_id IS NULL AS top_up, c.id AS customer_id, c.name AS customer_name, c.code AS customer_code, n.amount,
                        n.method, n.reference, n.paid_on, CASE WHEN r.status='REVERSED' THEN 'REVERSED' ELSE n.status END AS status, n.raised_name, pf.files > 0 AS has_slip, pf.files AS file_count, n.created_at,
-                       n.receipt_id,n.verified_amount,n.checked_name,n.checked_at,n.check_note,r.receipt_no
+                       n.receipt_id,n.verified_amount,n.checked_name,n.checked_at,n.check_note,r.receipt_no,
+                       o.loading_point, o.scheduled_date, EXISTS (SELECT 1 FROM sales.order_lines ol WHERE ol.order_id = o.id AND ol.kind = 'PRODUCT' AND ol.uom = 'BAG') AS bagged
                 FROM sales.payment_notices n LEFT JOIN sales.orders o ON o.id = n.order_id JOIN customers.customers c ON c.id = n.customer_id
                 LEFT JOIN receivables.receipts r ON r.id=n.receipt_id
                 CROSS JOIN LATERAL (SELECT count(*) AS files FROM sales.payment_notice_files f WHERE f.notice_id = n.id) pf
@@ -742,7 +771,7 @@ public class DistributorService {
         }
     }
 
-    /** The photos or PDFs proving a payment: at least one, at most {@link #MAX_PROOFS}, each a real image or PDF up to 5 MB. */
+    /** The photos or PDFs proving a payment: at least one, at most {@link #MAX_PROOFS}, each a real image or PDF up to 3 MB. */
     static List<NamedFile> checkProof(List<NamedFile> proof) {
         List<NamedFile> files = proof == null ? List.of() : proof.stream().filter(f -> f != null && f.bytes() != null && f.bytes().length > 0).toList();
         if (files.isEmpty()) {
@@ -752,6 +781,9 @@ public class DistributorService {
             throw new BusinessRuleException("TOO_MANY_FILES", "Attach up to " + MAX_PROOFS + " photos or PDFs.");
         }
         for (NamedFile f : files) {
+            if (f.bytes().length > MAX_PROOF_FILE) {
+                throw new BusinessRuleException("FILE_TOO_LARGE", "Payment evidence files can be up to 3 MB each.");
+            }
             checkFile(f.filename(), f.contentType(), f.bytes());
         }
         return files;
@@ -830,7 +862,7 @@ public class DistributorService {
                         email, phone, region, address, digital_address, officer_id, officer_name)
                     VALUES (:id, :no, :b, :tin, :seg, :t, :f, :l, :e, :p, :r, :a, :g, :o, :on)
                     """).param("id", id).param("no", numbers.next("DA", clock.today().getYear())).param("b", in.businessName().trim())
-                    .param("tin", blank(in.tin())).param("seg", Objects.toString(blank(in.segment()), "DISTRIBUTOR").toUpperCase(Locale.ROOT))
+                    .param("tin", Tin.required(in.tin())).param("seg", Objects.toString(blank(in.segment()), "DISTRIBUTOR").toUpperCase(Locale.ROOT))
                     .param("t", type).param("f", in.contactFirst().trim()).param("l", in.contactLast().trim()).param("e", email)
                     .param("p", in.phone().trim()).param("r", blank(in.region())).param("a", blank(in.address()))
                     .param("g", blank(in.digitalAddress())).param("o", u.id()).param("on", u.label()).update();
@@ -843,7 +875,7 @@ public class DistributorService {
                     UPDATE sales.applications SET business_name = :b, tin = :tin, segment = :seg, account_type = :t, contact_first = :f,
                         contact_last = :l, email = :e, phone = :p, region = :r, address = :a, digital_address = :g, status = 'DRAFT', updated_at = now()
                     WHERE id = :id
-                    """).param("b", in.businessName().trim()).param("tin", blank(in.tin()))
+                    """).param("b", in.businessName().trim()).param("tin", Tin.required(in.tin()))
                     .param("seg", Objects.toString(blank(in.segment()), "DISTRIBUTOR").toUpperCase(Locale.ROOT)).param("t", type)
                     .param("f", in.contactFirst().trim()).param("l", in.contactLast().trim()).param("e", email).param("p", in.phone().trim())
                     .param("r", blank(in.region())).param("a", blank(in.address())).param("g", blank(in.digitalAddress())).param("id", id).update();
@@ -930,7 +962,10 @@ public class DistributorService {
                     .param("o", officer.id()).param("n", officer.name()).param("id", id).update();
             a = appRow(id);
         }
-        CustomerView c = customers.create(new CustomersApi.NewDistributor((String) a.get("business_name"), (String) a.get("tin"),
+        if (a.get("tin") == null || ((String) a.get("tin")).isBlank()) {
+            throw new BusinessRuleException("TIN_REQUIRED", "Add the distributor's TIN to the application before approving it: it prints on every invoice.");
+        }
+        CustomerView c = customers.create(new CustomersApi.NewDistributor((String) a.get("business_name"), Tin.required((String) a.get("tin")),
                 (String) a.get("segment"), (String) a.get("account_type"), (String) a.get("email"), (String) a.get("phone"),
                 (String) a.get("address"), (String) a.get("region")));
         jdbc.sql("""

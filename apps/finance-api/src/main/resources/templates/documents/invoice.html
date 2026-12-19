@@ -39,7 +39,7 @@
           <tr th:if="${validUntil != null}"><td class="k">Valid until</td>
               <td class="v strong" th:text="${#temporals.format(validUntil, 'd MMMM yyyy')}">valid</td></tr>
           <tr th:if="${orderRef != null}"><td class="k">Order</td><td class="v mono" th:text="${orderRef}">SO</td></tr>
-          <tr th:if="${tonnes != null and tonnes.signum() > 0}"><td class="k">Cement</td>
+          <tr th:if="${tonnes != null and tonnes.signum() > 0}"><td class="k">Quantity</td>
               <td class="v" th:text="${#numbers.formatDecimal(tonnes, 1, 'COMMA', 3, 'POINT')} + ' t'">t</td></tr>
           <tr><td class="k">Terms</td><td class="v" th:text="${customer.termsDays == 0 ? 'Payment before loading' : customer.termsDays + ' days'}">30 days</td></tr>
         </table>

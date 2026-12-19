@@ -61,12 +61,40 @@ function truckNote(s: SlipView) {
   return s.leftAt ? `Left the plant ${dateTime(s.leftAt)}${ticket}` : s.dispatchedAt ? `${s.grossKg ? 'Weighed out' : 'Billed'} ${dateTime(s.dispatchedAt)}${ticket}`
     : s.status === 'LOADED' && s.loadedAt ? `Loaded at the bay ${dateTime(s.loadedAt)}` : s.weighedInAt ? `Loading since ${dateTime(s.weighedInAt)}` : 'Waiting to load';
 }
-/** The same, short enough for a table cell. */
-function truckNoteShort(s: SlipView) {
-  const ticket = s.weighbridgeTicket ? ` · ${s.weighbridgeTicket}` : '';
-  return s.leftAt ? `Left ${dateTime(s.leftAt)}${ticket}` : s.dispatchedAt ? `${s.grossKg ? 'Weighed out' : 'Billed'} ${dateTime(s.dispatchedAt)}${ticket}`
-    : s.status === 'LOADED' && s.loadedAt ? `Loaded ${dateTime(s.loadedAt)}` : s.weighedInAt ? `In since ${dateTime(s.weighedInAt)}` : 'Waiting to load';
+/** A time on the truck board: the clock alone for today, else the day and the clock. */
+function at(iso: string | null | undefined) {
+  if (!iso) return null;
+  const d = new Date(iso), now = new Date();
+  const time = d.toLocaleTimeString('en-GH', { hour: '2-digit', minute: '2-digit', hour12: false });
+  return d.toDateString() === now.toDateString() ? time : `${d.toLocaleDateString('en-GH', { day: 'numeric', month: 'short' })} ${time}`;
 }
+
+/** Every weight and time a truck has so far, in the order they happen; steps still to come show a dash. */
+function truckLog(s: SlipView): { key: string; label: string; at: string | null; value: React.ReactNode }[] {
+  const full = s.grossKg != null;
+  return [
+    { key: 'in', label: 'In at the gate', at: at(s.enteredAt), value: null },
+    { key: 'empty', label: 'Weighed empty', at: at(s.weighedInAt), value: s.tareKg != null ? kg(s.tareKg) : null },
+    { key: 'loaded', label: 'Loaded', at: at(s.loadedAt), value: s.bagsLoaded != null && s.uom !== 'TONNE' ? `${toNumber(s.bagsLoaded).toLocaleString('en-GH')} bags` : null },
+    { key: 'full', label: 'Weighed full', at: full ? at(s.dispatchedAt) : null, value: full ? kg(s.grossKg) : null },
+    { key: 'net', label: 'Cement (net)', at: null, value: weighedFull(s) ? <><strong className="text-ink">{kg(s.netKg)}</strong> <span className="text-faint">({tonnesOfKg(s.netKg)})</span></> : null },
+    { key: 'out', label: 'Out of the gate', at: at(s.leftAt), value: null },
+  ];
+}
+
+function TruckLog({ s }: { s: SlipView }) {
+  return <ol className="portal-truck-log" aria-label="Weights and times">
+    {truckLog(s).map(r => {
+      const done = r.at != null || r.value != null;
+      return <li key={r.key} data-done={done || undefined}>
+        <span className="portal-truck-log-dot" aria-hidden="true" />
+        <span className="portal-truck-log-label">{r.label}</span>
+        <span className="portal-truck-log-value tabular">{r.value}{r.value && r.at ? <span className="text-faint"> · </span> : null}{r.at}{!done ? <span className="text-faint">—</span> : null}</span>
+      </li>;
+    })}
+  </ol>;
+}
+
 function StageBar({ s, className }: { s: SlipView; className?: string }) {
   const stage = truckStage(s);
   return <div className={cn('portal-truck-stage', className)} aria-hidden="true">{[0, 1, 2, 3].map(i => <span key={i} className={i <= stage ? 'is-done' : ''} />)}</div>;
@@ -101,10 +129,9 @@ export function TruckBoard({ compact = false }: { compact?: boolean }) {
     { id: 'status', header: 'Status', accessorFn: truckStage, cell: ({ row: { original: s } }) => <div className="grid w-max gap-1.5 whitespace-nowrap"><span className="justify-self-start"><SlipBadge status={s.status} left={s.leftAt} /></span><StageBar s={s} /></div> },
     { id: 'driver', header: 'Driver', accessorFn: s => s.driverName ?? '', cell: ({ row: { original: s } }) => s.driverName ? <div className="whitespace-nowrap"><p className="font-medium text-fg">{s.driverName}</p>{s.driverPhone ? <a href={`tel:${s.driverPhone}`} onClick={e => e.stopPropagation()} className="text-[11.5px] text-faint hover:text-accent-ink">{s.driverPhone}</a> : null}</div> : <span className="whitespace-nowrap text-muted">Awaiting assignment</span> },
     { id: 'load', header: 'Load', accessorFn: s => toNumber(s.tonnes), cell: ({ row: { original: s } }) => <div className="whitespace-nowrap"><p className="font-medium text-fg">{truckLoad(s)}</p>{s.uom !== 'TONNE' ? <p className="text-[11.5px] text-faint tabular">{toNumber(s.tonnes).toLocaleString('en-GH')} t</p> : null}</div> },
-    { id: 'weighbridge', header: 'Weighbridge', enableSorting: false, cell: ({ row: { original: s } }) => <div className="whitespace-nowrap">
-      {s.status === 'DISPATCHED' ? <p className="whitespace-nowrap tabular">{weighedFull(s) ? <><strong className="text-ink">{kg(s.netKg)}</strong> <span className="text-faint">({tonnesOfKg(s.netKg)})</span></> : <span className="text-warn">Not weighed</span>}</p>
-        : s.tareKg != null ? <p className="whitespace-nowrap tabular text-fg">{kg(s.tareKg)} empty · {s.grossKg != null ? `${kg(s.grossKg)} full` : 'loading now'}</p> : null}
-      {s.holdReason ? <p className="max-w-64 truncate text-[11.5px] text-warn" title={s.holdReason}>{s.holdReason}</p> : <p className="text-[11.5px] text-faint">{truckNoteShort(s)}</p>}</div> },
+    { id: 'weighbridge', header: 'Weights and times', enableSorting: false, cell: ({ row: { original: s } }) => <div className="min-w-60">
+      <TruckLog s={s} />
+      {s.holdReason ? <p className="mt-1 max-w-64 truncate text-[11.5px] text-warn" title={s.holdReason}>{s.holdReason}</p> : null}</div> },
     { id: 'scheduled', header: 'Scheduled', accessorFn: s => s.scheduledDate ?? '', cell: ({ row: { original: s } }) => <div className="whitespace-nowrap"><p className="font-medium text-fg">{shortDay(s.scheduledDate)}</p><p className="text-[11.5px] text-faint">{s.loadingPoint ? `Loading point ${s.loadingPoint}` : 'No loading point yet'}</p></div> },
     { id: 'order', header: 'Order', accessorFn: s => s.orderNo, cell: ({ row: { original: s } }) => <div className="whitespace-nowrap"><Link href={slipHref(s)} onClick={e => e.stopPropagation()} className="font-mono text-[12.5px] font-medium text-accent-ink hover:underline">{s.orderNo}</Link>{s.invoiceNo ? <p className="font-mono text-[11.5px] text-faint">{s.invoiceNo}</p> : null}</div> },
     { id: 'actions', header: () => <span className="sr-only">Actions</span>, enableSorting: false, meta: { align: 'right' }, cell: ({ row: { original: s } }) => <span className="inline-flex items-center justify-end gap-1.5" onClick={e => e.stopPropagation()}>
@@ -144,8 +171,8 @@ function TruckCard({ s, retailer }: { s: SlipView; retailer: boolean }) {
     <div className="flex flex-wrap justify-between items-center gap-2"><strong className="text-sm text-ink">{s.vehicleReg || 'Truck not assigned'}</strong><SlipBadge status={s.status} left={s.leftAt} /></div>
     <div className={`portal-truck-scene ${['WEIGHED_IN','LOADED','DISPATCHED'].includes(s.status) ? 'is-moving' : ''}`}><TruckArt bulk={s.uom === 'TONNE'} /></div>
     <StageBar s={s} />
-    <dl className="portal-facts"><div><dt>Driver</dt><dd>{s.driverName || 'Awaiting assignment'}</dd></div><div><dt>Load</dt><dd>{truckLoad(s)}</dd></div>{gone ? <><div><dt>Cement weighed</dt><dd className="tabular">{weighedFull(s) ? <><strong className="text-ink">{kg(s.netKg)}</strong> <span className="text-faint">({tonnesOfKg(s.netKg)})</span></> : <span className="text-warn">Not weighed</span>}</dd></div><div><dt>Invoice</dt><dd className="font-mono">{s.invoiceNo ?? 'Being issued'}</dd></div></>
-      : s.tareKg != null ? <><div><dt>Empty weight</dt><dd className="tabular">{kg(s.tareKg)}</dd></div><div><dt>Full weight</dt><dd className="tabular">{s.grossKg != null ? kg(s.grossKg) : 'Loading now'}</dd></div></> : <><div><dt>Loading point</dt><dd>{s.loadingPoint || 'Not assigned'}</dd></div><div><dt>Scheduled</dt><dd>{shortDay(s.scheduledDate)}</dd></div></>}</dl>
+    <dl className="portal-facts"><div><dt>Driver</dt><dd>{s.driverName || 'Awaiting assignment'}</dd></div><div><dt>Load</dt><dd>{truckLoad(s)}</dd></div>{gone ? <div><dt>Invoice</dt><dd className="font-mono">{s.invoiceNo ?? 'Being issued'}</dd></div> : <div><dt>Scheduled</dt><dd>{shortDay(s.scheduledDate)}</dd></div>}<div><dt>Weighing</dt><dd className="font-mono">{s.weighbridgeTicket ?? '—'}</dd></div></dl>
+    <TruckLog s={s} />
     {s.holdReason ? <p className="rounded-lg bg-warn-soft p-3 text-xs text-warn">{s.holdReason}</p> : null}
     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3"><Link className="portal-truck-above text-xs font-medium text-accent-ink" href={slipHref(s)}>{s.orderNo} →</Link><span className="flex items-center gap-3"><a className="portal-truck-above text-xs text-muted hover:text-ink" href={`/api/bff/api/v1/portal/slips/${s.id}/pdf`} target="_blank" rel="noopener"><FileText className="inline size-3 mr-1" />Loading slip</a>{!retailer && s.vehicleReg && s.status !== 'CANCELLED' ? <MessageMenu portal options={truckChats(s.id)} className="portal-truck-above h-7 px-2 text-xs" /> : null}</span></div>
     <p className="text-[10px] text-faint">{truckNote(s)}</p>

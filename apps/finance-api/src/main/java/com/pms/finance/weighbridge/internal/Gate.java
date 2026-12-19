@@ -299,6 +299,7 @@ public class Gate {
                     "Recorded late: weighed in on " + late.get().ticketNo() + " before the gate recorded it.");
             tickets.gateRecorded(id, latest.vehicleReg());
             PassView p = get(id);
+            loading.entered(latest.id(), p.enteredAt());
             audit.record("gate.cement_in_late", "gate_pass", id, null, Map.of("slip", slip.slipNo(), "truck", slip.vehicleReg(), "ticket", late.get().ticketNo()));
             return p;
         }
@@ -310,6 +311,7 @@ public class Gate {
         onSiteCheck(slip.vehicleReg());
         UUID id = insert("CEMENT_DISPATCH", latest.vehicleReg(), latest, latest.customerName(), latest.driverName(), null);
         PassView p = get(id);
+        loading.entered(latest.id(), p.enteredAt());
         audit.record("gate.cement_in", "gate_pass", id, null, Map.of("slip", slip.slipNo(), "truck", slip.vehicleReg()));
         events.publishEvent(new BayLive.Arrived(latest.id(), latest.slipNo(), latest.vehicleReg()));
         return p;

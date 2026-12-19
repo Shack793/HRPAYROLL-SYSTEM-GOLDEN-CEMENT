@@ -16,6 +16,9 @@ class PayrollEntry extends BaseModel
         'component_earnings',
         'total_earnings',
         'total_deductions',
+        'break_allowance_hours',
+        'break_overage_hours',
+        'break_deduction_amount',
         'gross_pay',
         'net_pay',
         'working_days',
@@ -44,6 +47,9 @@ class PayrollEntry extends BaseModel
         'component_earnings' => 'decimal:2',
         'total_earnings' => 'decimal:2',
         'total_deductions' => 'decimal:2',
+        'break_allowance_hours' => 'decimal:2',
+        'break_overage_hours' => 'decimal:4',
+        'break_deduction_amount' => 'decimal:2',
         'gross_pay' => 'decimal:2',
         'net_pay' => 'decimal:2',
         'present_days' => 'decimal:2',
@@ -110,6 +116,8 @@ class PayrollEntry extends BaseModel
                 'present_days' => $this->present_days,
                 'attendance_percentage' => $this->attendance_percentage . '%',
                 'overtime_hours' => $this->overtime_hours,
+                'break_allowance_hours' => $this->break_allowance_hours,
+                'break_overage_hours' => $this->break_overage_hours,
             ],
             
             // Leave Data (from Leave Management)
@@ -126,6 +134,7 @@ class PayrollEntry extends BaseModel
             'calculation' => [
                 'gross_pay' => $this->gross_pay,
                 'total_deductions' => $this->total_deductions,
+                'break_deduction_amount' => $this->break_deduction_amount,
                 'net_pay' => $this->net_pay,
                 'formula' => 'Net Pay = Gross Pay - Total Deductions'
             ]

@@ -27,6 +27,8 @@ interface EmployeeDashboardData {
   attendancePolicies: Array<any>;
   todayAttendance: any;
   activeBreak: { started_at: string } | null;
+  completedBreakSeconds?: number;
+  breakAllowanceHours?: number;
   currentTime: string;
   employeeShift: any;
   userType: string;
@@ -42,6 +44,7 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
   const [clockInTime, setClockInTime] = useState<string | null>(null);
   const [clockOutTime, setClockOutTime] = useState<string | null>(null);
   const [activeBreak, setActiveBreak] = useState(dashboardData?.activeBreak ?? null);
+  const [timerNow, setTimerNow] = useState(Date.now());
   const [hasBiometricPasskey, setHasBiometricPasskey] = useState(false);
   const [isRegisteringPasskey, setIsRegisteringPasskey] = useState(false);
   const [hasFaceProfile, setHasFaceProfile] = useState(false);
@@ -116,6 +119,30 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
   useEffect(() => {
     setActiveBreak(dashboardData?.activeBreak ?? null);
   }, [dashboardData?.activeBreak]);
+
+  useEffect(() => {
+    if (!activeBreak) return;
+
+    setTimerNow(Date.now());
+    const interval = setInterval(() => setTimerNow(Date.now()), 1000);
+    return () => clearInterval(interval);
+  }, [activeBreak?.started_at]);
+
+  const formatBreakDuration = (seconds: number) => {
+    const safeSeconds = Math.max(0, Math.floor(seconds));
+    const hours = Math.floor(safeSeconds / 3600);
+    const minutes = Math.floor((safeSeconds % 3600) / 60);
+    const remainingSeconds = safeSeconds % 60;
+    return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(remainingSeconds).padStart(2, '0')}`;
+  };
+
+  const activeBreakStart = activeBreak ? Date.parse(activeBreak.started_at) : NaN;
+  const activeBreakSeconds = Number.isFinite(activeBreakStart)
+    ? Math.max(0, Math.floor((timerNow - activeBreakStart) / 1000))
+    : 0;
+  const totalBreakSeconds = Math.max(0, Number(dashboardData.completedBreakSeconds) || 0) + activeBreakSeconds;
+  const breakAllowanceSeconds = Math.max(0, Number(dashboardData.breakAllowanceHours ?? 1) * 3600);
+  const isBreakOverAllowance = totalBreakSeconds > breakAllowanceSeconds;
 
   const submitBreakAction = (action: 'start' | 'resume') => {
     router.post(route(`hr.attendance.break.${action}`), {}, {
@@ -707,6 +734,25 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
                         <Clock className="h-4 w-4" />
                         {activeBreak ? t('Resume Break') : t('Start Break')}
                       </button>
+                    )}
+                    {(activeBreak || Number(dashboardData.completedBreakSeconds) > 0) && (
+                      <div
+                        role="status"
+                        className={`rounded-lg border p-3 text-center ${isBreakOverAllowance
+                          ? 'border-red-300 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300'
+                          : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200'}`}
+                      >
+                        <p className="text-xs font-medium">{t('Break time today')}</p>
+                        <p className="font-mono text-lg font-bold" aria-live="off">{formatBreakDuration(totalBreakSeconds)}</p>
+                        <p className="text-[11px]">
+                          {t('Paid allowance')}: {formatBreakDuration(breakAllowanceSeconds)}
+                        </p>
+                        {isBreakOverAllowance && (
+                          <p className="mt-1 text-[11px] font-semibold">
+                            {t('Excess break time will be deducted during payroll.')}
+                          </p>
+                        )}
+                      </div>
                     )}
                   </div>
                   {/* Clock Out */}

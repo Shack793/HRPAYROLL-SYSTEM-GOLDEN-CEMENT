@@ -29,7 +29,6 @@ class PortalRouter
         'appointment_officer',
         'weighbridge_operator',
         'weighbridge_supervisor',
-        'gate_officer',
         'raw_material_officer',
         'warehouse_officer',
         'finished_goods_officer',

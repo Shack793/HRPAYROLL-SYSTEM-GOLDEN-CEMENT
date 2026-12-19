@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Services\BreakAllowance;
 
 class PayrollRun extends BaseModel
 {
@@ -94,7 +95,7 @@ class PayrollRun extends BaseModel
 
         try {
             // Get all active employees
-            $employees = User::with('employee')->where('type', 'employee')
+            $employees = User::with('employee.shift')->where('type', 'employee')
                 ->whereIn('created_by', getCompanyAndUsersId())
                 ->whereHas('employee', function ($q) {
                     $q->whereIn('employee_status', ['active', 'probation']);
@@ -158,7 +159,7 @@ class PayrollRun extends BaseModel
 
         $basicSalary     = (float) $salaryBreakdown['basic_salary'];
         $totalEarnings   = (float) $salaryBreakdown['total_earnings'];   // basic + all earning components
-        $totalDeductions = (float) $salaryBreakdown['total_deductions']; // sum of deduction components
+        $componentDeductions = (float) $salaryBreakdown['total_deductions'];
 
         // ---------------------------------------------------------------
         // STEP 1: Calculate total working days in pay period
@@ -177,9 +178,20 @@ class PayrollRun extends BaseModel
         // ---------------------------------------------------------------
         // STEP 2: Attendance summary from attendance records
         // ---------------------------------------------------------------
-        $attendanceRecords = AttendanceRecord::where('employee_id', $employee->id)
+        $attendanceRecords = AttendanceRecord::with('breaks')->where('employee_id', $employee->id)
             ->whereBetween('date', [$this->pay_period_start, $this->pay_period_end])
             ->get();
+
+        $breakAllowanceHours = BreakAllowance::hours();
+        $breakAllowanceSeconds = BreakAllowance::seconds($breakAllowanceHours);
+        $breakOverageSeconds = 0;
+
+        foreach ($attendanceRecords as $attendanceRecord) {
+            $actualBreakSeconds = BreakAllowance::actualSeconds($attendanceRecord);
+            $breakOverageSeconds += BreakAllowance::excessSeconds($actualBreakSeconds, $breakAllowanceSeconds);
+        }
+
+        $breakOverageHours = round($breakOverageSeconds / 3600, 4);
 
         $fullPresentDays = (int)   $attendanceRecords->where('status', 'present')->count();
         $halfDays        = (int)   $attendanceRecords->where('status', 'half_day')->count();
@@ -225,6 +237,17 @@ class PayrollRun extends BaseModel
         // Used for LOP deduction and unpaid leave deduction
         // ---------------------------------------------------------------
         $perDaySalary = $totalWorkingDays > 0 ? round($basicSalary / $totalWorkingDays, 4) : 0.0;
+        $dailyWorkingHours = (float) ($employee->employee?->shift?->working_hours ?? 8);
+        if ($dailyWorkingHours <= 0) {
+            $dailyWorkingHours = 8;
+        }
+        $breakDeductionAmount = BreakAllowance::deductionAmount(
+            $basicSalary,
+            $totalWorkingDays,
+            $dailyWorkingHours,
+            $breakOverageHours
+        );
+        $totalDeductions = $componentDeductions + $breakDeductionAmount;
 
         // ---------------------------------------------------------------
         // STEP 7: Deductions from salary
@@ -248,6 +271,10 @@ class PayrollRun extends BaseModel
 
         // component_earnings = all earning components excluding basic salary
         $componentEarnings = round($totalEarnings - $basicSalary, 2);
+        $deductionsBreakdown = $salaryBreakdown['deductions'];
+        if ($breakDeductionAmount > 0) {
+            $deductionsBreakdown['Excess Break Time'] = $breakDeductionAmount;
+        }
 
         // ---------------------------------------------------------------
         // STEP 9: Persist payroll entry
@@ -259,6 +286,9 @@ class PayrollRun extends BaseModel
             'component_earnings'   => $componentEarnings,
             'total_earnings'       => $totalEarnings,
             'total_deductions'     => $totalDeductions,
+            'break_allowance_hours' => $breakAllowanceHours,
+            'break_overage_hours'  => $breakOverageHours,
+            'break_deduction_amount' => $breakDeductionAmount,
             'gross_pay'            => $grossSalary,
             'net_pay'              => $netSalary,
             'working_days'         => $totalWorkingDays,
@@ -277,7 +307,7 @@ class PayrollRun extends BaseModel
             'per_day_salary'         => $perDaySalary,
             'unpaid_leave_deduction' => $unpaidLeaveDeduction,
             'earnings_breakdown'   => $salaryBreakdown['earnings'],
-            'deductions_breakdown' => $salaryBreakdown['deductions'],
+            'deductions_breakdown' => $deductionsBreakdown,
             'created_by'           => $this->created_by,
         ]);
     }

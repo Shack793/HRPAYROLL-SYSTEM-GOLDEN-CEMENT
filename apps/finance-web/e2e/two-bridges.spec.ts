@@ -188,7 +188,7 @@ test("the gate records a truck the weighbridge weighed in before the gate saw it
   } }));
   await page.route(`${ROOT}/cement`, (r) => { posted = r.request().postDataJSON().ref; return r.fulfill({ status: 201, json: { ...inside, id: "x", passNo: "GP-2026-000303",
     vehicleReg: "GW 5521-24", slipNo: "LS-2026-000107", note: "Recorded late: weighed in before the gate recorded it." } }); });
-  await login(page, "gate", "/operations/gate");
+  await login(page, "weighbridge", "/operations/gate");
 
   // The board shows each visit's weight so far, and a tare far from the truck's usual one.
   const row = page.getByRole("row").filter({ hasText: "GR 4521-22" });

@@ -191,6 +191,11 @@ class LoadingApiAdapter implements LoadingApi {
     }
 
     @Override
+    public void entered(UUID slipId, OffsetDateTime at) {
+        jdbc.sql("UPDATE sales.loading_slips SET entered_at = coalesce(entered_at, :at) WHERE id = :id").param("at", at).param("id", slipId).update();
+    }
+
+    @Override
     public Slip assignCompanyTruck(UUID orderId, String vehicleReg, String driverName, String driverPhone) {
         Sales.OrderView o = orders.lock(orderId);
         if (!"DELIVERY".equals(o.collection())) {

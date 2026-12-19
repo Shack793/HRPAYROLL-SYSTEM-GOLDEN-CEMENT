@@ -1,7 +1,7 @@
 "use client";
 
 import { Badge, Button, Card, type ColumnDef, DataTable, date, dateTime, EmptyState, Field, Input, Sheet, Skeleton, time, toNumber } from "@pms/ui";
-import { FileText, Info, PackageCheck, Truck } from "lucide-react";
+import { FileText, Info, PackageCheck, Pencil, Truck, Undo2 } from "lucide-react";
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
 import { AccessLink } from "@/components/access-link";
@@ -9,7 +9,7 @@ import { ConfirmDialog, OpsBadge, Tile } from "@/components/operations/bits";
 import { Facts, SearchBox, today } from "@/components/toolbar";
 import { api, useAction, useApi } from "@/lib/api";
 import { useCan } from "@/lib/me";
-import { kg, type LoadingSlip, OPS, qty, tonnesOf } from "@/lib/operations";
+import { type BayTruck, kg, type LoadingBoard, type LoadingSlip, OPS, qty, tonnesOf } from "@/lib/operations";
 import {
   type CementLoad, COLLECTION, type RawLoad, rawLoadKey, RAW_LOAD_STATUS, siteLine, truckMatches, type WarehouseLoadingBoard,
 } from "@/lib/warehouse";
@@ -53,7 +53,7 @@ export function WarehouseLoading({ raw, fg }: { raw: boolean; fg: boolean }) {
         </div>
       </div>
       {!b ? <Skeleton className="h-72" /> : <>
-        {fg && b.cement ? <CementSection board={b} truck={truck} /> : null}
+        {fg && b.cement ? <CementSection board={b} day={day} truck={truck} /> : null}
         {raw && b.raw ? <RawSection loads={b.raw} truck={truck} /> : null}
       </>}
     </div>
@@ -64,18 +64,50 @@ export function WarehouseLoading({ raw, fg }: { raw: boolean; fg: boolean }) {
 
 const POINT = (s: LoadingSlip) => (s.uom === "BAG" && s.loadingPoint ? `Point ${s.loadingPoint}` : s.uom === "BAG" ? "Point not set" : "Bulk spout");
 
-function CementSection({ board, truck }: { board: WarehouseLoadingBoard; truck: string }) {
+/**
+ * Where a truck stands at the bay, from the loading bay's own board, so the warehouse and the bay follow one rule. With the
+ * weighbridge, a truck loads once weighed in empty; without it, once the gate has let it in and nothing holds it.
+ */
+function useBayTrucks(day: string) {
+  const bay = useApi<LoadingBoard>(`${OPS}/loading-bay`, { date: day }, { refetchInterval: 15_000, keepPrevious: true });
+  return React.useMemo(() => new Map((bay.data?.lanes ?? []).flatMap((l) => l.trucks).map((t) => [t.slip.id, t] as const)), [bay.data]);
+}
+const OPEN = ["ISSUED", "WEIGHED_IN"];
+const inAtGate = (t: BayTruck | undefined) => t?.pass?.status === "ON_SITE";
+
+/** The slip's status as the warehouse sees it: without the weighbridge, in at the gate is on the bay, and loaded goes to the gate. */
+function SlipStatus({ slip, bay, weighbridge }: { slip: LoadingSlip; bay?: BayTruck; weighbridge: boolean }) {
+  if (!weighbridge && OPEN.includes(slip.status) && inAtGate(bay)) return <Badge tone="accent">On the bay</Badge>;
+  if (!weighbridge && slip.status === "LOADED") return <Badge tone="violet">Loaded, to the gate</Badge>;
+  return <OpsBadge status={slip.status} context="slip" />;
+}
+
+function CementSection({ board, day, truck }: { board: WarehouseLoadingBoard; day: string; truck: string }) {
   const can = useCan();
-  const loads = React.useMemo(() => board.cement ?? [], [board.cement]);
+  const weighbridge = board.weighbridgeDispatch;
+  const bay = useBayTrucks(day);
+  // The server lists trucks on the bay first by their weighing; without the weighbridge, those the gate let in come first.
+  const loads = React.useMemo(() => {
+    const all = board.cement ?? [];
+    if (weighbridge) return all;
+    const rank = (l: CementLoad) => (OPEN.includes(l.slip.status) && inAtGate(bay.get(l.slip.id)) ? 0 : 1);
+    return [...all].sort((a, b) => rank(a) - rank(b));
+  }, [board.cement, weighbridge, bay]);
   const shown = React.useMemo(() => loads.filter((l) => truckMatches(l.slip.vehicleReg, truck)), [loads, truck]);
   const [open, setOpen] = useQueryState("slip", parseAsString);
   const [confirming, setConfirming] = React.useState<LoadingSlip | null>(null);
+  const [undoing, setUndoing] = React.useState<LoadingSlip | null>(null);
   const current = loads.find((l) => l.slip.id === open) ?? null;
   const count = (...statuses: string[]) => loads.filter((l) => statuses.includes(l.slip.status)).length;
-  const confirm = can("FINISHED_GOODS_MANAGE") && board.weighbridgeDispatch;
+  // Packing confirms the bags on a truck at the bay, with or without the weighbridge.
+  const confirm = can("FINISHED_GOODS_MANAGE");
+  const loadable = React.useCallback((s: LoadingSlip) => bay.get(s.id)?.loadable ?? (weighbridge && s.status === "WEIGHED_IN"), [bay, weighbridge]);
+  // Without the weighbridge a truck is on the bay once the gate lets it in; until then it is still to come.
+  const onBay = weighbridge ? count("WEIGHED_IN") : loads.filter((l) => OPEN.includes(l.slip.status) && inAtGate(bay.get(l.slip.id))).length;
+  const toCome = weighbridge ? count("ISSUED") : loads.filter((l) => OPEN.includes(l.slip.status) && !inAtGate(bay.get(l.slip.id))).length;
   const cols = React.useMemo<ColumnDef<CementLoad, unknown>[]>(() => [
     { id: "truck", accessorFn: (l) => (l.slip.vehicleReg ?? "").toLowerCase(), header: "Truck", cell: ({ row: { original: l } }) => <div>
-      <p className="font-mono font-semibold text-ink">{l.slip.vehicleReg ?? "Truck not named"}</p>
+      <p className="whitespace-nowrap font-mono font-semibold text-ink">{l.slip.vehicleReg ?? "Truck not named"}</p>
       <p className="text-[11.5px] text-faint">{l.slip.driverName ?? "—"}{l.slip.driverPhone ? ` · ${l.slip.driverPhone}` : ""}</p></div> },
     { id: "distributor", accessorFn: (l) => l.slip.customerName.toLowerCase(), header: "Distributor", cell: ({ row: { original: l } }) => <div>
       <p className="text-fg">{l.slip.customerName}</p>
@@ -86,21 +118,25 @@ function CementSection({ board, truck }: { board: WarehouseLoadingBoard; truck: 
     { id: "load", accessorFn: (l) => l.slip.product.toLowerCase(), header: "Load", cell: ({ row: { original: l } }) => <div>
       <p><span className="font-medium tabular text-ink">{qty(l.slip.bagsLoaded ?? l.slip.quantity, l.slip.uom)}</span> {l.slip.product}</p>
       <p className="text-[11.5px] text-faint">{POINT(l.slip)} · truck {l.slip.truckSeq}</p></div> },
-    { id: "slip", accessorFn: (l) => l.slip.slipNo, header: "Slip", cell: ({ row: { original: l } }) => <div className="grid justify-items-start gap-1">
-      <span className="font-mono text-[12px] text-muted">{l.slip.slipNo}</span><OpsBadge status={l.slip.status} context="slip" /></div> },
+    { id: "slip", accessorFn: (l) => l.slip.slipNo, header: "Slip", cell: ({ row: { original: l } }) => {
+      const why = OPEN.includes(l.slip.status) && !loadable(l.slip) ? bay.get(l.slip.id)?.blocked : null;
+      return <div className="grid justify-items-start gap-1">
+        <span className="font-mono text-[12px] text-muted">{l.slip.slipNo}</span><SlipStatus slip={l.slip} bay={bay.get(l.slip.id)} weighbridge={weighbridge} />
+        {why ? <span className="max-w-56 text-[11.5px] text-warn">{why}</span> : null}</div>;
+    } },
     { id: "weighbridge", accessorFn: (l) => toNumber(l.weighing?.netKg ?? l.weighing?.tareKg), header: "Weighbridge", meta: { align: "right" },
       cell: ({ row: { original: l } }) => l.weighing ? <div>{l.weighing.netKg ? <>{kg(l.weighing.netKg)}<p className="text-[11.5px] text-faint">net</p></>
         : <>{kg(l.weighing.tareKg)}<p className="text-[11.5px] text-faint">empty</p></>}</div> : <span className="text-faint">—</span> },
     // The bay's own action: confirming the bags is not opening the slip, so the click stops at the button.
-    { id: "loaded", header: "", enableSorting: false, cell: ({ row: { original: l } }) => confirm && l.slip.status === "WEIGHED_IN"
+    { id: "loaded", header: "", enableSorting: false, cell: ({ row: { original: l } }) => confirm && loadable(l.slip)
       ? <Button size="sm" onClick={(e) => { e.stopPropagation(); setConfirming(l.slip); }}><PackageCheck />Loaded</Button> : null },
-  ], [confirm]);
+  ], [confirm, loadable, bay, weighbridge]);
   return (
     <section className="grid gap-4" aria-label="Cement loading">
       <h2 className="text-[15px] font-semibold text-ink">Cement loading<Found shown={shown.length} of={loads.length} typed={truck} /></h2>
-      {!board.weighbridgeDispatch ? (
-        <p className="flex items-start gap-2 rounded-xl border border-warn/30 bg-warn-soft px-4 py-3 text-[13px] text-warn">
-          <Info className="mt-0.5 size-4 shrink-0" />Weighbridge dispatch is off: sales marks orders loaded.</p>
+      {!weighbridge ? (
+        <p className="flex items-start gap-2 rounded-xl border border-accent/25 bg-accent-soft/60 px-4 py-3 text-[13px] text-accent-ink" data-testid="warehouse-mode">
+          <Info className="mt-0.5 size-4 shrink-0" />No weighbridge: confirm the bags on trucks the gate let in. The gate bills them as they leave.</p>
       ) : null}
       {board.products?.length ? (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -118,9 +154,9 @@ function CementSection({ board, truck }: { board: WarehouseLoadingBoard; truck: 
         </div>
       ) : null}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-        <Tile label="On the bay" value={count("WEIGHED_IN")} sub="Weighed empty, loading" />
-        <Tile label="Loaded" value={count("LOADED")} sub="Waiting for the weigh-out" />
-        <Tile label="Still to come" value={count("ISSUED")} />
+        <Tile label="On the bay" value={onBay} sub={weighbridge ? "Weighed empty, loading" : "In at the gate, loading"} />
+        <Tile label="Loaded" value={count("LOADED")} sub={weighbridge ? "Waiting for the weigh-out" : "Waiting for the gate"} />
+        <Tile label="Still to come" value={toCome} />
         <Tile label="Held" value={count("HELD")} tone={count("HELD") ? "warn" : undefined} />
         <Tile label="Gone" value={count("DISPATCHED")} />
       </div>
@@ -128,25 +164,34 @@ function CementSection({ board, truck }: { board: WarehouseLoadingBoard; truck: 
         <DataTable columns={cols} data={shown} getRowId={(l) => l.slip.id} onRowClick={(l) => setOpen(l.slip.id)} pageSize={15}
           empty={<EmptyState icon={<Truck />} title={truck ? `No cement truck matching “${truck}” this day` : "No cement truck on a loading slip this day"} />} />
       </Card>
-      <CementSheet load={current} onClose={() => setOpen(null)} onConfirm={confirm ? setConfirming : undefined} />
-      <ConfirmLoading slip={confirming} onClose={() => setConfirming(null)} />
+      <CementSheet load={current} bay={current ? bay.get(current.slip.id) : undefined} weighbridge={weighbridge} loadable={current ? loadable(current.slip) : false}
+        onClose={() => setOpen(null)} onConfirm={confirm ? setConfirming : undefined} onUndo={confirm ? setUndoing : undefined} />
+      <ConfirmLoading slip={confirming} weighbridge={weighbridge} onClose={() => setConfirming(null)} />
+      <UndoLoading slip={undoing} onClose={() => setUndoing(null)} />
     </section>
   );
 }
 
-function CementSheet({ load: l, onClose, onConfirm }: { load: CementLoad | null; onClose: () => void; onConfirm?: (s: LoadingSlip) => void }) {
+function CementSheet({ load: l, bay, weighbridge, loadable, onClose, onConfirm, onUndo }: {
+  load: CementLoad | null; bay?: BayTruck; weighbridge: boolean; loadable: boolean; onClose: () => void;
+  onConfirm?: (s: LoadingSlip) => void; onUndo?: (s: LoadingSlip) => void;
+}) {
   const s = l?.slip;
   const d = l?.distribution;
   const w = l?.weighing;
+  const pass = bay?.pass;
   return (
     <Sheet open={!!l} onOpenChange={(o) => !o && onClose()} title={s ? <span className="font-mono">{s.slipNo}</span> : "Loading slip"}
-      subtitle={s ? `${s.vehicleReg ?? "Truck not named"} · ${s.customerName}` : undefined} actions={s ? <OpsBadge status={s.status} context="slip" /> : null}>
+      subtitle={s ? `${s.vehicleReg ?? "Truck not named"} · ${s.customerName}` : undefined} actions={s ? <SlipStatus slip={s} bay={bay} weighbridge={weighbridge} /> : null}>
       {s ? (
         <div className="grid gap-5">
           <div className="flex flex-wrap gap-2">
             {l!.slipPrinted ? <Button asChild><a href={`/api/bff${LOADING}/slips/${s.id}/pdf`} target="_blank" rel="noopener"><FileText />Printed loading slip</a></Button>
               : <span className="text-[12.5px] text-muted">The slip has not been printed yet: sales prints it for the driver.</span>}
-            {onConfirm && s.status === "WEIGHED_IN" ? <Button variant="primary" onClick={() => onConfirm(s)}><PackageCheck />Confirm loading</Button> : null}
+            {onConfirm && loadable ? <Button variant="primary" onClick={() => onConfirm(s)}><PackageCheck />Confirm loading</Button> : null}
+            {/* Until the truck leaves, packing can correct the count or take the load back. */}
+            {onConfirm && s.status === "LOADED" && s.uom === "BAG" ? <Button onClick={() => onConfirm(s)}><Pencil />Change count</Button> : null}
+            {onUndo && s.status === "LOADED" ? <Button variant="ghost" onClick={() => onUndo(s)}><Undo2 />Undo loading</Button> : null}
           </div>
           <section className="grid gap-2">
             <h3 className="text-[12px] font-semibold uppercase tracking-[0.08em] text-muted">Loading slip</h3>
@@ -154,12 +199,14 @@ function CementSheet({ load: l, onClose, onConfirm }: { load: CementLoad | null;
               ["Slip", <span key="s" className="font-mono">{s.slipNo}</span>], ["Order", <span key="o" className="font-mono">{s.orderNo}</span>],
               ["Truck on the order", `${s.truckSeq} of ${d?.orderTrucks ?? "?"}`],
               ["Product", s.product], ["On the slip", `${qty(s.quantity, s.uom)} (${tonnesOf(s.tonnes)})`],
-              ["Loaded", s.bagsLoaded ? qty(s.bagsLoaded, s.uom) : s.loadedAt ? qty(s.quantity, s.uom) : "Not yet"],
+              ["Loaded", s.loadedAt ? [qty(s.bagsLoaded ?? s.quantity, s.uom), s.loadedBy, time(s.loadedAt)].filter(Boolean).join(" · ") : "Not yet"],
               ["Loading point", POINT(s)], ["Day", s.scheduledDate ? date(s.scheduledDate) : "—"], ["Truck", s.vehicleReg ?? "—"],
               ["Driver", s.driverName ?? "—"], ["Driver's phone", s.driverPhone ? <a key="p" href={`tel:${s.driverPhone}`} className="text-accent hover:underline">{s.driverPhone}</a> : "—"],
               ["Company truck", l!.apptNo ? <AccessLink textOnly key="a" href={`/operations/appointments?open=${l!.appointmentId}`} className="font-mono text-accent hover:underline">{l!.apptNo}</AccessLink> : "No: the distributor's"],
+              ["Gate", pass ? `${pass.pass_no} · in ${time(pass.entered_at)}${pass.exited_at ? `, out ${time(pass.exited_at)}` : ""}` : "Not in yet"],
             ]} />
             {s.status === "HELD" && s.holdReason ? <p className="rounded-lg bg-bad-soft px-3 py-2 text-[13px] text-bad">Held: {s.holdReason}</p> : null}
+            {OPEN.includes(s.status) && !loadable && bay?.blocked ? <p className="rounded-lg bg-warn-soft px-3 py-2 text-[13px] text-warn">{bay.blocked}</p> : null}
           </section>
           <section className="grid gap-2">
             <h3 className="text-[12px] font-semibold uppercase tracking-[0.08em] text-muted">Distribution</h3>
@@ -181,7 +228,8 @@ function CementSheet({ load: l, onClose, onConfirm }: { load: CementLoad | null;
               ["Weighing", <span key="t" className="font-mono">{w.ticketNo}</span>], ["Empty", w.tareKg ? `${kg(w.tareKg)}${w.tareAt ? `, ${time(w.tareAt)}` : ""}` : "—"],
               ["Loaded", w.grossKg ? `${kg(w.grossKg)}${w.grossAt ? `, ${time(w.grossAt)}` : ""}` : "Not yet"],
               ["Net", w.netKg ? kg(w.netKg) : "—"], ["Expected", kg(toNumber(s.tonnes) * 1000)], ["Invoice", s.invoiceNo ?? "—"],
-            ]} /> : <p className="text-[13px] text-muted">Not weighed yet: the truck is weighed empty before it loads.</p>}
+            ]} /> : weighbridge ? <p className="text-[13px] text-muted">Not weighed yet: the truck is weighed empty before it loads.</p>
+              : <p className="text-[13px] text-muted">No weighbridge: the gate bills the slip&apos;s weight as the truck leaves{s.invoiceNo ? `, on ${s.invoiceNo}` : ""}.</p>}
             {w?.outcomeNote ? <p className="text-[13px] text-muted">{w.outcomeNote}</p> : null}
           </section>
         </div>
@@ -190,27 +238,44 @@ function CementSheet({ load: l, onClose, onConfirm }: { load: CementLoad | null;
   );
 }
 
-/** Packing confirms the bags put on a truck on the bay: the slip's count, or fewer for a short load (the customer pays for those). */
-function ConfirmLoading({ slip, onClose }: { slip: LoadingSlip | null; onClose: () => void }) {
+/**
+ * Packing confirms the bags put on a truck on the bay: the slip's count, or fewer for a short load (the customer pays for
+ * those). On a truck already loaded it corrects the count, until the truck leaves.
+ */
+function ConfirmLoading({ slip, weighbridge, onClose }: { slip: LoadingSlip | null; weighbridge: boolean; onClose: () => void }) {
   const [bags, setBags] = React.useState("");
-  React.useEffect(() => { if (slip) setBags(String(toNumber(slip.quantity))); }, [slip]);
+  const again = slip?.status === "LOADED";
+  React.useEffect(() => { if (slip) setBags(String(toNumber(slip.bagsLoaded ?? slip.quantity))); }, [slip]);
   const save = useAction(() => api<LoadingSlip>(`${OPS}/loading-bay/slips/${slip!.id}/loaded`, { body: { bags: slip!.uom === "BAG" ? bags : null } }),
-    { success: (s) => `${s.vehicleReg}: ${qty(s.bagsLoaded ?? s.quantity, s.uom)} loaded`, invalidate: ["/api/v1/operations"] });
+    { success: (s) => `${s.vehicleReg}: ${again ? "count now " : ""}${qty(s.bagsLoaded ?? s.quantity, s.uom)}${again ? "" : " loaded"}`, invalidate: ["/api/v1/operations"] });
   if (!slip) return null;
   const bagged = slip.uom === "BAG";
   const n = toNumber(bags);
   const max = toNumber(slip.quantity);
-  const ok = !bagged || (Number.isInteger(n) && n > 0 && n <= max);
+  const ok = (!bagged || (Number.isInteger(n) && n > 0 && n <= max)) && !(again && n === toNumber(slip.bagsLoaded ?? slip.quantity));
   return (
-    <ConfirmDialog open={!!slip} onClose={onClose} title={`Loaded: ${slip.vehicleReg ?? slip.slipNo}`} action="Confirm loading" disabled={!ok}
+    <ConfirmDialog open={!!slip} onClose={onClose} title={`${again ? "Change count" : "Loaded"}: ${slip.vehicleReg ?? slip.slipNo}`} action={again ? "Save count" : "Confirm loading"} disabled={!ok}
       figures={[["Distributor", slip.customerName], ["On the slip", `${qty(slip.quantity, slip.uom)} ${slip.product}`], ["Slip", slip.slipNo], ["Loading point", POINT(slip)]]}
       onConfirm={() => save.mutateAsync(undefined)}>
       {bagged ? (
         <Field label="Bags put on the truck" hint={n < max && n > 0 ? `${max - n} short of the slip: the customer is billed for ${n}.` : "Whole bags, up to the slip."}>
           <Input inputMode="numeric" autoFocus value={bags} onChange={(e) => setBags(e.target.value.replace(/[^0-9]/g, ""))} className="text-right tabular" />
         </Field>
-      ) : <p className="text-[13px] text-muted">Bulk: the weighbridge measures what went on at the weigh-out.</p>}
+      ) : <p className="text-[13px] text-muted">{weighbridge ? "Bulk: the weighbridge measures what went on at the weigh-out." : "Bulk: billed at the slip's tonnes as it leaves."}</p>}
     </ConfirmDialog>
+  );
+}
+
+/** Takes a load back before the truck leaves: the truck waits to be loaded again. */
+function UndoLoading({ slip, onClose }: { slip: LoadingSlip | null; onClose: () => void }) {
+  const undo = useAction((reason: string) => api<LoadingSlip>(`${OPS}/loading-bay/slips/${slip!.id}/undo`, { body: { reason: reason || null } }),
+    { success: (s) => `${s.vehicleReg ?? s.slipNo}: loading undone`, invalidate: ["/api/v1/operations"] });
+  if (!slip) return null;
+  return (
+    <ConfirmDialog open={!!slip} onClose={onClose} title={`Undo loading: ${slip.vehicleReg ?? slip.slipNo}`} action="Undo loading" danger
+      description="The truck waits to be loaded again." note="optional" noteLabel="Why"
+      figures={[["Slip", slip.slipNo], ["Loaded", qty(slip.bagsLoaded ?? slip.quantity, slip.uom)], ["By", slip.loadedBy ?? "—"]]}
+      onConfirm={(reason) => undo.mutateAsync(reason)} />
   );
 }
 

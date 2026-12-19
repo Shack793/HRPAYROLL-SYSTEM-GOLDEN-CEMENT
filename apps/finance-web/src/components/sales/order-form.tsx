@@ -218,7 +218,7 @@ export function OrderForm({ mode, customerId, edit, from, start = null, accountT
           ) : (
             <div className="grid gap-3 sm:grid-cols-2">
               {catalog.data.map((c) => (
-                <div key={c.sku} className="grid gap-2"><ProductCard item={c} trucks={trucks[c.sku] ?? 0} priced={c.unitPrice != null} onChange={(n) => setTrucks((t) => ({ ...t, [c.sku]: Math.max(0, Math.min(20, n)) }))} />{c.uom === "BAG" ? <Field label="Or enter bags" hint="Whole bags; a full truck is not required"><Input type="number" min={0} max={20 * toNumber(c.perTruck)} step={1} value={Math.round((trucks[c.sku] ?? 0) * toNumber(c.perTruck))} onChange={e => { const bags = Number(e.target.value); if (Number.isInteger(bags) && bags >= 0) setTrucks(t => ({ ...t, [c.sku]: Math.min(20, bags / toNumber(c.perTruck)) })); }} /></Field> : null}</div>
+                <div key={c.sku} className="grid gap-2"><ProductCard item={c} trucks={trucks[c.sku] ?? 0} priced={c.unitPrice != null} onChange={(n) => setTrucks((t) => ({ ...t, [c.sku]: Math.max(0, Math.min(20, n)) }))} />{c.uom === "BAG" ? <Field label="Or enter bags" hint="Whole bags; a full truck is not required"><Input type="number" inputMode="numeric" min={0} max={20 * toNumber(c.perTruck)} step={1} placeholder="Bags" value={Math.round((trucks[c.sku] ?? 0) * toNumber(c.perTruck)) || ""} onChange={e => { const bags = e.target.value === "" ? 0 : Number(e.target.value); if (Number.isInteger(bags) && bags >= 0) setTrucks(t => ({ ...t, [c.sku]: Math.min(20, bags / toNumber(c.perTruck)) })); }} /></Field> : null}</div>
               ))}
             </div>
           )}
