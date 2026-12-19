@@ -194,7 +194,6 @@ class FleetBreakdownIntegrationTest {
         OffsetDateTime leave = OffsetDateTime.now().plusMinutes(30);
         AppointmentView trip = as(APPOINTMENTS, () -> appointments.book(new Appointments.BookingInput("FINISHED_PRODUCT_DELIVERY",
                 broken, driver, leave, leave.plusHours(6), null, null, null, null, o.id(), null, null, null)));
-        as(MANAGER, () -> orders.sendForLoading(o.id(), null));
         Gate.PassView pass = as(GATE, () -> gate.admitCement(slip.slipNo()));
         String no = scaleNo();
         scale(no, reg, null, "14000");

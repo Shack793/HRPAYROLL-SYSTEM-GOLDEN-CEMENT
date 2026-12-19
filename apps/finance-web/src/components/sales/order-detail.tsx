@@ -46,7 +46,7 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
   const chatDesks = desksOf(useMe().roles);
   const portalMayOrder = ["OWNER","BUYER"].includes(portalHome.data?.access ?? "");
   const [receivedReview, setReceivedReview] = React.useState(false);
-  const [dialog, setDialog] = React.useState<null | "approve" | "return" | "reject" | "cancel" | "reschedule" | "trucks" | "claim" | "pay" | "override" | "send" | "loaded">(null);
+  const [dialog, setDialog] = React.useState<null | "approve" | "return" | "reject" | "cancel" | "reschedule" | "trucks" | "claim" | "pay" | "override">(null);
   const invalidate = [base, "/api/v1/sales", "/api/v1/portal"];
   const act = useAction((a: { path: string; body?: unknown; ok: string }) => api(`${base}/orders/${id}/${a.path}`, { method: "POST", body: a.body ?? {} }), {
     success: (_o, a) => a.ok, invalidate,
@@ -108,8 +108,6 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
           {can.edit ? <Button asChild><Link href={editHref}><Pencil />Change</Link></Button> : null}
           {can.cancel ? <Button variant="ghost" onClick={() => setDialog("cancel")}><Ban />Cancel</Button> : null}
           {can.submit ? <Button variant="primary" loading={act.isPending} onClick={() => act.mutate({ path: "submit", ok: toDistributor ? `Sent to ${o.customerName} for approval` : "Sent for approval" })}><Send />{toDistributor ? `Send to ${o.customerName}` : "Send for approval"}</Button> : null}
-          {can.sendForLoading ? <Button variant="primary" onClick={() => setDialog("send")}><Factory />Send for loading</Button> : null}
-          {can.markLoaded ? <Button variant="primary" onClick={() => setDialog("loaded")}><PackageCheck />Mark as loaded</Button> : null}
           {can.approve ? (
             <>
               <Button onClick={() => setDialog("return")}><Undo2 />Return</Button>
@@ -134,7 +132,7 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
       {portal && can.payFromWallet && walletSummary.data ? <WalletOffer detail={q.data} available={toNumber(walletSummary.data.available)} onPay={setWalletPay} /> : null}
       <Banners detail={q.data} portal={portal} retailer={retailer} onPay={() => setDialog("pay")} onRecheck={() => act.mutate({ path: "recheck", ok: "Checked again" })}
         onReceived={() => setReceivedReview(true)} onOverride={() => setDialog("override")}
-        onTrucks={() => setDialog("trucks")} onClaim={() => setDialog("claim")} onSend={() => setDialog("send")} onLoaded={() => setDialog("loaded")} busy={act.isPending} />
+        onTrucks={() => setDialog("trucks")} onClaim={() => setDialog("claim")} busy={act.isPending} />
 
       {portal ? <OrderJourney status={o.status} events={events} review={o.reviewStatus} /> : null}
       <PickupWindow order={o} slips={slips} portal={portal} retailer={retailer} />
@@ -267,12 +265,6 @@ export function OrderDetailView({ id, mode, backHref }: { id: string; mode: Mode
         label="Why should this order load over the credit limit?" placeholder="For example: their cheque clears on Friday; a key project"
         description={o.creditMessage ?? undefined}
         onSubmit={(note) => act.mutateAsync({ path: "credit-override", body: { note }, ok: "Sent to finance: the order confirms itself when they approve" })} />
-      <NoteDialog open={dialog === "send"} onClose={() => setDialog(null)} title={`Send ${o.orderNo} for loading`} optional
-        description={`${o.customerName} · ${truckCount(openSlips.length)}. The gate lets these trucks in from now on, and the distributor is told.`}
-        label="Note for the plant (optional)" action="Send for loading" placeholder="For example: both trucks are at the gate"
-        onSubmit={(note) => act.mutateAsync({ path: "send-for-loading", body: { note: note || null }, ok: `${o.orderNo} sent for loading` })} />
-      <LoadedDialog open={dialog === "loaded"} onClose={() => setDialog(null)} detail={q.data}
-        onSubmit={(slipIds) => act.mutateAsync({ path: "mark-loaded", body: { slipIds }, ok: `${slipIds.length} truck(s) marked as loaded and dispatched` })} />
       <RescheduleDialog open={dialog === "reschedule"} onClose={() => setDialog(null)} base={base} detail={q.data} />
       <TrucksDialog open={dialog === "trucks"} onClose={() => setDialog(null)} base={base} detail={q.data} portal={portal} />
       <ClaimDialog open={dialog === "claim"} onClose={() => setDialog(null)} detail={q.data} />
@@ -287,9 +279,9 @@ function Fact({ k, children }: { k: string; children: React.ReactNode }) {
 }
 
 /** The one thing that needs doing now, in plain words. */
-function Banners({ detail, portal, retailer = false, onPay, onRecheck, onReceived, onOverride, onTrucks, onClaim, onSend, onLoaded, busy }: {
+function Banners({ detail, portal, retailer = false, onPay, onRecheck, onReceived, onOverride, onTrucks, onClaim, busy }: {
   detail: Detail; portal: boolean; retailer?: boolean; onPay: () => void; onRecheck: () => void; onReceived: () => void; onOverride: () => void; onTrucks: () => void;
-  onClaim: () => void; onSend: () => void; onLoaded: () => void; busy: boolean;
+  onClaim: () => void; busy: boolean;
 }) {
   const { order: o, can, slips } = detail;
   const unassigned = slips.filter((s) => s.status === "ISSUED" && !s.vehicleReg).length;
@@ -327,40 +319,29 @@ function Banners({ detail, portal, retailer = false, onPay, onRecheck, onReceive
     out.push(box("accent", <Truck />, `Add ${unassigned === 1 ? "the truck" : `${unassigned} trucks`} and driver${unassigned === 1 ? "" : "s"}`,
       "Each driver gets their loading slip by text.", <Button size="sm" variant="primary" onClick={onTrucks}><Truck />Add trucks</Button>));
   }
-  if (o.status === "CONFIRMED" && !unassigned && can.sendForLoading) {
-    out.push(box("accent", <Factory />, "Ready to send for loading",
-      "Every truck is named.",
-      <Button size="sm" variant="primary" onClick={onSend}><Factory />Send for loading</Button>));
-  }
   if (unassigned && !portal && ["CONFIRMED", "LOADING"].includes(o.status)) {
     // Distributors run their own trucks: staff only see whether they have named them.
     out.push(box("accent", <Truck />, `Waiting for ${whose(o.customerName)} ${unassigned === 1 ? "truck" : `${unassigned} trucks`}`,
       `They add ${unassigned === 1 ? "a truck and driver" : "trucks and drivers"} on the portal.`));
   }
-  if (o.status === "CONFIRMED" && !portal && !unassigned && detail.weighbridgeDispatch) {
+  if (o.status === "CONFIRMED" && !portal && !unassigned) {
     out.push(box("accent", <Factory />, "Ready to load",
       "Paid and approved. Trucks come with their loading slips."));
   }
   if (o.status === "CONFIRMED" && portal && !(unassigned && can.assignTrucks)) {
-    out.push(box("good", <CheckCheck />, "Confirmed: ready to load", detail.weighbridgeDispatch
-      ? "Send your trucks to the Tsopoli gate with their loading slips. We text you as each leaves."
-      : "We'll tell you when it's on its way."));
+    out.push(box("good", <CheckCheck />, "Confirmed: ready to load", "Send your trucks to the Tsopoli gate with their loading slips. We text you as each leaves."));
   }
-  if (o.status === "LOADING" && (detail.weighbridgeDispatch || portal)) {
-    // Loading is automatic: each truck is marked loaded, dispatched and billed at its weigh-out.
+  if (o.status === "LOADING") {
+    // Nobody marks the order loaded: the warehouse loads each truck, and it is billed as it leaves.
     const trucks = slips.filter((s) => s.status !== "CANCELLED");
     const gone = trucks.filter((s) => s.status === "DISPATCHED").length;
     const now = trucks.filter((s) => s.status === "WEIGHED_IN" || s.status === "LOADED").length;
+    const leaves = detail.weighbridgeDispatch ? "at its weigh-out" : "as it leaves the gate";
     out.push(box("accent", <Factory />, gone ? `${gone} of ${trucks.length} ${trucks.length === 1 ? "truck" : "trucks"} gone` : "Loading at the plant",
       <div className="grid gap-2">
-        <span>{now ? `${now} loading now · ` : ""}{portal ? "Each truck leaves as soon as it is weighed out." : "Loaded, dispatched and billed at each weigh-out."}</span>
+        <span>{now ? `${now} loading now · ` : ""}{portal ? (detail.weighbridgeDispatch ? "Each truck leaves as soon as it is weighed out." : "Each truck leaves once it's loaded.") : `The warehouse loads each truck. It's billed ${leaves}.`}</span>
         <TruckTrack slips={trucks} />
       </div>));
-  } else if (o.status === "LOADING" && !portal) {
-    out.push(box("accent", <PackageCheck />, "Sent for loading",
-      can.markLoaded ? "Mark it loaded once the trucks are full."
-        : "The trucks are being loaded at the plant.",
-      can.markLoaded ? <Button size="sm" variant="primary" onClick={onLoaded}><PackageCheck />Mark as loaded</Button> : undefined));
   }
   if (o.status === "DISPATCHED" && !portal) {
     out.push(box("good", <Truck />, "On the way", "Every truck has left the plant."));
@@ -477,38 +458,6 @@ function ApproveDialog({ open, onClose, base, detail }: { open: boolean; onClose
         {detail.checks.length ? <Checks checks={detail.checks} compact /> : null}
         <Field label="Note to the distributor (optional)"><Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
       </div>
-    </Dialog>
-  );
-}
-
-/** Before the weighbridge dispatches: confirms the trucks that are loaded, which leave for delivery and are billed. */
-function LoadedDialog({ open, onClose, detail, onSubmit }: { open: boolean; onClose: () => void; detail: Detail; onSubmit: (slipIds: string[]) => Promise<unknown> }) {
-  const [selected, setSelected] = React.useState<string[]>([]);
-  React.useEffect(() => { if (open) setSelected([]); }, [open]);
-  const [busy, setBusy] = React.useState(false);
-  const trucks = detail.slips.filter((s) => ["ISSUED", "WEIGHED_IN", "LOADED"].includes(s.status));
-  const eligible = trucks.filter(s => !!s.vehicleReg).map(s => s.id);
-  const chosen = selected.filter(id => eligible.includes(id));
-  return (
-    <Dialog open={open} onOpenChange={(v) => !busy && !v && onClose()} title={`Mark ${detail.order.orderNo} as loaded`}
-      description="Unselected trucks stay for later pickup."
-      footer={<><Button variant="ghost" disabled={busy} onClick={onClose}>Back</Button>
-        <Button variant="primary" disabled={!chosen.length} loading={busy} onClick={async () => {
-          setBusy(true);
-          try { await onSubmit(chosen); onClose(); } catch { /* the toast says why */ } finally { setBusy(false); }
-        }}><PackageCheck />Mark as loaded</Button></>}>
-      <label className="mb-3 flex items-center gap-3 text-sm font-medium"><input type="checkbox" aria-label="Select all available trucks" checked={eligible.length > 0 && chosen.length === eligible.length} disabled={busy || !eligible.length} onChange={e => setSelected(e.target.checked ? eligible : [])} />Select all available trucks<span className="ml-auto text-muted">{chosen.length} selected</span></label>
-      <ul className="grid gap-2">
-        {trucks.map((s) => (
-          <li key={s.id}>
-            <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-border bg-surface-2 px-3.5 py-2.5">
-              <input type="checkbox" aria-label={s.vehicleReg ?? s.slipNo} checked={chosen.includes(s.id)} onChange={e => setSelected(ids => e.target.checked ? [...ids, s.id] : ids.filter(id => id !== s.id))} disabled={busy || !s.vehicleReg} />
-              <span><span className="block font-mono text-[14px] font-semibold text-ink">{s.vehicleReg ?? "No truck"}</span><span className="text-[12px] text-muted">{s.driverName ?? "Driver not named"} · <span className="font-mono">{s.slipNo}</span></span></span>
-              <span className="text-[13px] font-medium tabular text-fg">{qty(s.quantity, s.uom)}</span>
-            </label>
-          </li>
-        ))}
-      </ul>
     </Dialog>
   );
 }

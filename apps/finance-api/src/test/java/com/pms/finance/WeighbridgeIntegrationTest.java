@@ -135,7 +135,6 @@ class WeighbridgeIntegrationTest {
         String reg = reg("GT");
         Sales.OrderView o = confirmedOrder(c, reg);
         Sales.SlipView slip = loading.forOrder(o.id()).get(0);
-        as(MANAGER, () -> orders.sendForLoading(o.id(), null));
         Gate.PassView pass = as(GATE, () -> gate.admitCement(slip.token()));
         String no = scaleNo();
 
@@ -251,7 +250,6 @@ class WeighbridgeIntegrationTest {
         mvc.perform(get(path + "/ticket.pdf").with(portalUser(c))).andExpect(status().isNotFound());
 
         // Weighed in empty: the provisional copy, as the weighbridge has it.
-        as(MANAGER, () -> orders.sendForLoading(o.id(), null));
         as(GATE, () -> gate.admitCement(slip.token()));
         String no = scaleNo();
         TicketView in = bridge("ENTRY", no, reg, "DISPATCH", null, "15000", "Entry WB");
@@ -287,7 +285,6 @@ class WeighbridgeIntegrationTest {
         String reg = reg("GW");
         Sales.OrderView o = confirmedOrder(c, reg);
         Sales.SlipView slip = loading.forOrder(o.id()).get(0);
-        as(MANAGER, () -> orders.sendForLoading(o.id(), null));
         as(GATE, () -> gate.admitCement(slip.token()));
         String no = scaleNo();
         String exitNo = scaleNo();
@@ -379,25 +376,22 @@ class WeighbridgeIntegrationTest {
     }
 
     @Test
-    void aScaleTicketForATruckSalesHasNotReleasedIsRecordedAndDispatchesOnceCleared() {
+    void aScaleTicketForATruckNotYetClearedIsRecordedAndDispatchesOnceCleared() {
         CustomerView c = distributor();
         String reg = reg("GN");
         Sales.OrderView o = confirmedOrder(c, reg);
         Sales.SlipView slip = loading.forOrder(o.id()).get(0);
 
-        // Before the weighbridge dispatches, the sales officer releases the order: until then its truck is recorded, not loaded.
-        as(FINANCE, () -> settings.update("sales.weighbridge.dispatch", "false"));
-        TicketView t;
-        try {
-            t = scale(scaleNo(), reg, "DISPATCH", null, "15000", slip.slipNo());
-            assertThat(t.outcome()).isEqualTo("NOT_CLEARED");
-            assertThat(t.outcomeNote()).contains("sent for loading");
-            assertThat(loading.get(slip.id()).status()).isEqualTo("ISSUED");
-        } finally {
-            as(FINANCE, () -> settings.update("sales.weighbridge.dispatch", "true"));
-        }
+        // Paid and approved, but the distributor hasn't named the truck on this slip: it is recorded, not loaded.
+        jdbc.sql("UPDATE sales.loading_slips SET vehicle_reg = NULL, driver_name = NULL WHERE id = :id").param("id", slip.id()).update();
+        TicketView t = scale(scaleNo(), reg, "DISPATCH", null, "15000", slip.slipNo());
+        assertThat(t.outcome()).isEqualTo("NOT_CLEARED");
+        assertThat(t.outcomeNote()).contains("No truck is named");
+        assertThat(loading.get(slip.id()).status()).isEqualTo("ISSUED");
+        assertThat(orders.get(o.id()).status()).isEqualTo("CONFIRMED");
 
-        // With the weighbridge dispatching (the default), a confirmed order needs nobody: the weigh-in starts loading.
+        // Once the distributor names it, nobody else has to do anything: the weigh-in starts the order's loading.
+        as(owner(o), () -> orders.assignTrucks(o.id(), List.of(new Sales.TruckAssignment(slip.id(), null, reg, "Kwesi Appiah", null))));
         assertThat(as(OPERATOR, () -> tickets.match(t.id(), null)).outcome()).isEqualTo("WEIGHED_IN");
         assertThat(loading.get(slip.id()).status()).isEqualTo("WEIGHED_IN");
         assertThat(orders.get(o.id()).status()).isEqualTo("LOADING");
@@ -421,7 +415,6 @@ class WeighbridgeIntegrationTest {
         as(owner(o), () -> orders.assignTrucks(o.id(), List.of(
                 new Sales.TruckAssignment(slips.get(0).id(), null, first, "Kojo Annan", null),
                 new Sales.TruckAssignment(slips.get(1).id(), null, second, "Fiifi Quaye", null))));
-        as(MANAGER, () -> orders.sendForLoading(o.id(), null));
 
         String a = scaleNo();
         scale(a, first, "DISPATCH", null, "15000", slips.get(0).slipNo());
@@ -453,7 +446,6 @@ class WeighbridgeIntegrationTest {
         String reg = reg("GH");
         Sales.OrderView o = confirmedOrder(c, reg);
         Sales.SlipView slip = loading.forOrder(o.id()).get(0);
-        as(MANAGER, () -> orders.sendForLoading(o.id(), null));
         String no = scaleNo();
         UUID id = new TransactionTemplate(txm).execute(s -> {
             TicketView t = scale(no, reg, "DISPATCH", null, "15000", slip.slipNo());
@@ -475,13 +467,10 @@ class WeighbridgeIntegrationTest {
         Sales.OrderView o = confirmedOrder(c, reg);
         Sales.SlipView slip = loading.forOrder(o.id()).get(0);
 
-        // Like the scale, Manual Entry won't weigh in a truck sales hasn't released, while sales still releases orders.
-        as(FINANCE, () -> settings.update("sales.weighbridge.dispatch", "false"));
-        try {
-            assertRule(() -> as(OPERATOR, () -> tickets.manual(dispatch(reg, slip.slipNo(), "Weighbridge software offline", null, null))), "NOT_CLEARED");
-        } finally {
-            as(FINANCE, () -> settings.update("sales.weighbridge.dispatch", "true"));
-        }
+        // Like the scale, Manual Entry won't weigh in a truck that isn't cleared: here, one the distributor hasn't named yet.
+        jdbc.sql("UPDATE sales.loading_slips SET vehicle_reg = NULL WHERE id = :id").param("id", slip.id()).update();
+        assertRule(() -> as(OPERATOR, () -> tickets.manual(dispatch(reg, slip.slipNo(), "Weighbridge software offline", null, null))), "NOT_CLEARED");
+        jdbc.sql("UPDATE sales.loading_slips SET vehicle_reg = :r WHERE id = :id").param("r", reg).param("id", slip.id()).update();
         // No reason, supervisor or photo is asked for; a reason an older form still sends must be a real one.
         assertRule(() -> as(OPERATOR, () -> tickets.manual(dispatch(reg, slip.slipNo(), "Other", null, null))), "REASON_DETAIL");
         assertRule(() -> as(SUPERVISOR, () -> tickets.manual(dispatch(reg, slip.slipNo(), null, null, null))), "FORBIDDEN");
@@ -613,8 +602,6 @@ class WeighbridgeIntegrationTest {
         Sales.OrderView todays = confirmedOrder(c, reg);
         Sales.SlipView came = loading.forOrder(earlier.id()).get(0);
         Sales.SlipView other = loading.forOrder(todays.id()).get(0);
-        as(MANAGER, () -> orders.sendForLoading(earlier.id(), null));
-        as(MANAGER, () -> orders.sendForLoading(todays.id(), null));
         assertThat(cementSlip(reg)).as("before the gate: today's booking first").isEqualTo(other.slipNo());
 
         Gate.PassView pass = as(GATE, () -> gate.admitCement(came.token()));
@@ -639,8 +626,6 @@ class WeighbridgeIntegrationTest {
         Sales.OrderView todays = confirmedOrder(c, reg);
         Sales.SlipView came = loading.forOrder(earlier.id()).get(0);
         Sales.SlipView other = loading.forOrder(todays.id()).get(0);
-        as(MANAGER, () -> orders.sendForLoading(earlier.id(), null));
-        as(MANAGER, () -> orders.sendForLoading(todays.id(), null));
         Gate.PassView pass = as(GATE, () -> gate.admitCement(came.token()));
 
         // The scale names today's slip: the load goes on it, and the gate pass follows the load.
@@ -668,7 +653,6 @@ class WeighbridgeIntegrationTest {
         String reg = reg("GV");
         Sales.OrderView first = confirmedOrder(c, reg);
         Sales.SlipView one = loading.forOrder(first.id()).get(0);
-        as(MANAGER, () -> orders.sendForLoading(first.id(), null));
 
         // Typed as the guard reads the plate: spaces, dashes and case don't matter.
         String typed = reg.replaceAll("[\\s-]", "").toLowerCase(java.util.Locale.ROOT);
@@ -694,7 +678,6 @@ class WeighbridgeIntegrationTest {
         // Back soon after on a new slip: the new slip comes up, never the used one, and it comes in on a pass of its own.
         Sales.OrderView second = confirmedOrder(c, reg);
         Sales.SlipView two = loading.forOrder(second.id()).get(0);
-        as(MANAGER, () -> orders.sendForLoading(second.id(), null));
         Map<String, Object> back = as(GATE, () -> gate.vehicle(reg, null));
         assertThat(slipOf(back)).isEqualTo(two.slipNo());
         assertThat(((com.pms.finance.sales.LoadingApi.GateCheck) back.get("gate")).mayEnter()).isTrue();
@@ -717,8 +700,6 @@ class WeighbridgeIntegrationTest {
         Sales.OrderView b = confirmedOrder(c, reg);
         Sales.SlipView first = loading.forOrder(a.id()).get(0);
         Sales.SlipView second = loading.forOrder(b.id()).get(0);
-        as(MANAGER, () -> orders.sendForLoading(a.id(), null));
-        as(MANAGER, () -> orders.sendForLoading(b.id(), null));
 
         Map<String, Object> check = as(GATE, () -> gate.vehicle(reg, null));
         assertThat(slipOf(check)).isEqualTo(first.slipNo());
@@ -756,7 +737,6 @@ class WeighbridgeIntegrationTest {
         String reg = reg("GK");
         Sales.OrderView first = confirmedOrder(c, reg);
         Sales.SlipView gone = loading.forOrder(first.id()).get(0);
-        as(MANAGER, () -> orders.sendForLoading(first.id(), null));
         // Weighed in and out this morning with no gate record: the gate may still record it, while the truck could be inside.
         TicketView old = as(SOFTWARE, () -> tickets.ingest(new ScaleTicket(scaleNo(), java.time.OffsetDateTime.now().minusHours(3), reg, "DISPATCH",
                 new BigDecimal("45000"), new BigDecimal("15000"), "EXITED", gone.slipNo(), null, null, null, null, null, null, null, null, null,
@@ -767,7 +747,6 @@ class WeighbridgeIntegrationTest {
         // The truck comes back on its next order, through the gate, and leaves: the first trip is over.
         Sales.OrderView next = confirmedOrder(c, reg);
         Sales.SlipView slip = loading.forOrder(next.id()).get(0);
-        as(MANAGER, () -> orders.sendForLoading(next.id(), null));
         Gate.PassView pass = as(GATE, () -> gate.admitCement(slip.token()));
         TicketView t = scale(scaleNo(), reg, "DISPATCH", "45000", "15000", slip.slipNo());
         as(OPERATOR, () -> waybills.pdf(t.id()));
@@ -787,7 +766,6 @@ class WeighbridgeIntegrationTest {
         String reg = reg("GD");
         Sales.OrderView o = confirmedOrder(c, reg);
         Sales.SlipView slip = loading.forOrder(o.id()).get(0);
-        as(MANAGER, () -> orders.sendForLoading(o.id(), null));
         Gate.PassView pass = as(GATE, () -> gate.admitCement(slip.token()));
         bridge("ENTRY", scaleNo(), reg, "DISPATCH", null, "15000", "Entry");
         as(PACKING, () -> bay.confirm(slip.id(), null));
@@ -825,8 +803,10 @@ class WeighbridgeIntegrationTest {
                 assertThat(t.get("loadable")).isEqualTo(false);
                 assertThat((String) t.get("blocked")).contains("gate");
             });
-            as(OFFICER, () -> orders.sendForLoading(o.id(), null));
+            // Paid and approved is enough: nobody sends it for loading. The truck in at the gate starts the order's loading.
+            assertThat(orders.get(o.id()).status()).isEqualTo("CONFIRMED");
             Gate.PassView pass = as(GATE, () -> gate.admitCement(slip.token()));
+            assertThat(orders.get(o.id()).status()).isEqualTo("LOADING");
             assertThat(bayTruck(slip.id())).satisfies(t -> {
                 assertThat(t.get("loadable")).isEqualTo(true);
                 assertThat(t.get("onBaySince")).isNotNull();
@@ -838,7 +818,6 @@ class WeighbridgeIntegrationTest {
 
             // The bay marks it loaded, never the sales officer; ten bags short, then counted again.
             assertRule(() -> as(OFFICER, () -> bay.confirm(slip.id(), null)), "FORBIDDEN");
-            assertRule(() -> as(OFFICER, () -> loading.markLoaded(o.id(), null, slip.id())), "FORBIDDEN");
             assertRule(() -> as(PACKING, () -> bay.confirm(slip.id(), new BigDecimal("601"))), "BAD_BAGS");
             LoadingApi.Slip loaded = as(PACKING, () -> bay.confirm(slip.id(), new BigDecimal("590")));
             assertThat(loaded.status()).isEqualTo("LOADED");
@@ -870,7 +849,7 @@ class WeighbridgeIntegrationTest {
             assertThat(sent(o, "sms:truck-left:" + slip.slipNo())).isEqualTo(1);
             assertRule(() -> as(PACKING, () -> bay.undo(slip.id(), null)), "TOO_LATE");
             assertThat(jdbc.sql("SELECT kind FROM sales.order_events WHERE order_id = :o ORDER BY id").param("o", o.id()).query(String.class).list())
-                    .containsSubsequence("SENT_FOR_LOADING", "LOADED", "LOAD_RECOUNTED", "LOAD_UNDONE", "LOADED", "DISPATCHED", "TRUCK_LEFT");
+                    .containsSubsequence("LOADING_STARTED", "LOADED", "LOAD_RECOUNTED", "LOAD_UNDONE", "LOADED", "DISPATCHED", "TRUCK_LEFT");
         } finally {
             as(FINANCE, () -> settings.update("sales.weighbridge.dispatch", "true"));
         }
@@ -1044,7 +1023,6 @@ class WeighbridgeIntegrationTest {
         assertThat(appt.tripRef()).isEqualTo(slip.slipNo());
         assertThat(loading.get(slip.id()).vehicleReg()).isEqualTo(reg);
 
-        as(MANAGER, () -> orders.sendForLoading(o.id(), null));
         Gate.PassView pass = as(GATE, () -> gate.admitCement(slip.slipNo()));
         String no = scaleNo();
         assertThat(scale(no, reg, "DISPATCH", null, "14000", null).vehicleId()).isEqualTo(truck);
@@ -1065,7 +1043,6 @@ class WeighbridgeIntegrationTest {
         String reg = reg("GE");
         Sales.OrderView o = confirmedOrder(c, reg);
         Sales.SlipView slip = loading.forOrder(o.id()).get(0);
-        as(MANAGER, () -> orders.sendForLoading(o.id(), null));
         Gate.PassView pass = as(GATE, () -> gate.admitCement(slip.token()));
         String entryNo = scaleNo(), exitNo = scaleNo();
 
@@ -1156,7 +1133,6 @@ class WeighbridgeIntegrationTest {
         String reg = reg("GM");
         Sales.OrderView o = confirmedOrder(c, reg);
         Sales.SlipView slip = loading.forOrder(o.id()).get(0);
-        as(MANAGER, () -> orders.sendForLoading(o.id(), null));
         as(GATE, () -> gate.admitCement(slip.token()));
         assertRule(() -> as(OPERATOR, () -> tickets.manual(byHand("EXIT", reg, "DISPATCH", "45000", null, slip.slipNo()))), "NO_EMPTY_WEIGHT");
         ManualEntry empty = byHand("ENTRY", reg, "DISPATCH", null, "15000", slip.slipNo());
@@ -1180,7 +1156,6 @@ class WeighbridgeIntegrationTest {
         String reg2 = reg("GN");
         Sales.OrderView o2 = confirmedOrder(c, reg2);
         Sales.SlipView slip2 = loading.forOrder(o2.id()).get(0);
-        as(MANAGER, () -> orders.sendForLoading(o2.id(), null));
         as(GATE, () -> gate.admitCement(slip2.token()));
         TicketView scaleIn = bridge("ENTRY", scaleNo(), reg2, "DISPATCH", null, "15000", "Entry");
         assertThat(scaleIn.reviewStatus()).isNull();
@@ -1213,7 +1188,6 @@ class WeighbridgeIntegrationTest {
         scaleReceipt(scaleNo(), reg, "40000", "14100");
         Sales.OrderView o = confirmedOrder(c, reg);
         Sales.SlipView slip = loading.forOrder(o.id()).get(0);
-        as(MANAGER, () -> orders.sendForLoading(o.id(), null));
         Gate.PassView pass = as(GATE, () -> gate.admitCement(slip.token()));
         TicketView in = bridge("ENTRY", scaleNo(), reg, "DISPATCH", null, "15600", "Entry");
         assertThat(in.usualTareKg()).isEqualByComparingTo("14050");
@@ -1229,7 +1203,6 @@ class WeighbridgeIntegrationTest {
         String reg = reg("GL");
         Sales.OrderView o = confirmedOrder(c, reg);
         Sales.SlipView slip = loading.forOrder(o.id()).get(0);
-        as(MANAGER, () -> orders.sendForLoading(o.id(), null));
         String no = scaleNo();
         TicketView in = bridge("ENTRY", no, reg, "DISPATCH", null, "15000", "Entry");
         assertThat(in.gatePassId()).isNull();
@@ -1267,7 +1240,6 @@ class WeighbridgeIntegrationTest {
         String reg = reg("GX");
         Sales.OrderView o = confirmedOrder(c, reg);
         Sales.SlipView slip = loading.forOrder(o.id()).get(0);
-        as(MANAGER, () -> orders.sendForLoading(o.id(), null));
         Gate.PassView pass = as(GATE, () -> gate.admitCement(slip.token()));
         TicketView in = bridge("ENTRY", scaleNo(), reg, "DISPATCH", null, "15000", "Entry");
         TicketView odd = bridge("EXIT", scaleNo(), reg, "DISPATCH", "14000", null, "Exit");
@@ -1285,7 +1257,6 @@ class WeighbridgeIntegrationTest {
     void gateAcceptsThePrintedQrAndSerializesDuplicateVehicleEntries() {
         CustomerView c=distributor(); String reg=reg("QA");
         Sales.OrderView order=confirmedOrder(c,reg);
-        as(MANAGER,()->orders.sendForLoading(order.id(),null));
         Sales.SlipView slip=loading.forOrder(order.id()).getFirst();
         String qr="https://plant.example/verify/"+slip.token()+"?source=driver";
         assertThat(((com.pms.finance.sales.LoadingApi.GateCheck)as(GATE,()->gate.check(qr)).get("gate")).mayEnter()).isTrue();
@@ -1346,7 +1317,7 @@ class WeighbridgeIntegrationTest {
     @Test
     void aCancelledUnloadedTruckCanLeaveEmptyAndItsPassCannotBeReused() {
         CustomerView c=distributor();String reg=reg("QF");
-        Sales.OrderView order=confirmedOrder(c,reg); as(MANAGER,()->orders.sendForLoading(order.id(),null));
+        Sales.OrderView order=confirmedOrder(c,reg);
         Sales.SlipView slip=loading.forOrder(order.id()).getFirst();
         Gate.PassView pass=as(GATE,()->gate.admitCement(slip.slipNo()));
         as(MANAGER,()->orders.cancel(order.id(),"Customer cancelled before weighing"));
@@ -1359,7 +1330,7 @@ class WeighbridgeIntegrationTest {
     @Test
     void aTruckAlreadyBeingWeighedCannotAcquireANewEntryOnThatSlip() {
         CustomerView c=distributor();String reg=reg("QG");Sales.OrderView order=confirmedOrder(c,reg);
-        as(MANAGER,()->orders.sendForLoading(order.id(),null));Sales.SlipView slip=loading.forOrder(order.id()).getFirst();
+        Sales.SlipView slip=loading.forOrder(order.id()).getFirst();
         // Weighed while inside on another gate pass, so not flagged as missing a gate entry: the slip is in use and admits nobody.
         historicPass(reg,"OTHER",OffsetDateTime.now().minusMinutes(5),null);
         String no=scaleNo();scale(no,reg,"DISPATCH",null,"15000",null);
@@ -1373,7 +1344,7 @@ class WeighbridgeIntegrationTest {
 
         // Weighed coming in with no gate entry: the gate may record that same truck once, late, and never again.
         CustomerView c2=distributor();String reg2=reg("QH");Sales.OrderView order2=confirmedOrder(c2,reg2);
-        as(MANAGER,()->orders.sendForLoading(order2.id(),null));Sales.SlipView slip2=loading.forOrder(order2.id()).getFirst();
+        Sales.SlipView slip2=loading.forOrder(order2.id()).getFirst();
         scale(scaleNo(),reg2,"DISPATCH",null,"15000",null);
         assertThat(gate.check(slip2.slipNo())).containsKey("late");
         Gate.PassView late=as(GATE,()->gate.admitCement(slip2.slipNo()));
@@ -1439,7 +1410,6 @@ class WeighbridgeIntegrationTest {
         String reg = reg("GT");
         Sales.OrderView o = confirmedOrder(c, reg);
         Sales.SlipView slip = loading.forOrder(o.id()).get(0);
-        as(MANAGER, () -> orders.sendForLoading(o.id(), null));
         as(GATE, () -> gate.admitCement(slip.token()));
         String no = scaleNo();
 
