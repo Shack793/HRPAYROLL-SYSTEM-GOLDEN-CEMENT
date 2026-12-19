@@ -854,6 +854,7 @@ class DashboardController extends Controller
             'activeBreak' => $activeBreak ? ['started_at' => $activeBreak->started_at] : null,
             'completedBreakSeconds' => $completedBreakSeconds,
             'breakAllowanceHours' => \App\Services\BreakAllowance::hours(),
+            'breakVarianceMinutes' => \App\Services\BreakAllowance::varianceMinutes(),
             'currentTime' => \Carbon\Carbon::now()->format('H:i:s'),
             'employeeShift' => $employeeShift,
             'userType' => $user->type,

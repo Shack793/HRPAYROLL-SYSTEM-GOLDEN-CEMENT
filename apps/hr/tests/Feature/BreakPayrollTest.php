@@ -96,6 +96,10 @@ test('payroll deducts break time above the configured daily allowance', function
             ['user_id' => $company->id, 'key' => 'paidBreakAllowanceHours'],
             ['value' => '1']
         );
+        Setting::updateOrCreate(
+            ['user_id' => $company->id, 'key' => 'paidBreakVarianceMinutes'],
+            ['value' => '15']
+        );
 
         $this->actingAs($company);
         expect($run->processPayroll())->toBeTrue();
@@ -105,7 +109,9 @@ test('payroll deducts break time above the configured daily allowance', function
             ->firstOrFail();
 
         expect((float) $entry->break_allowance_hours)->toBe(1.0)
+            ->and((int) $entry->break_variance_minutes)->toBe(15)
             ->and((float) $entry->break_overage_hours)->toBe(1.0)
+            ->and((float) $entry->break_deductible_hours)->toBe(1.0)
             ->and((float) $entry->break_deduction_amount)->toBe(30.0)
             ->and((float) $entry->total_deductions)->toBe(30.0)
             ->and((float) $entry->deductions_breakdown['Excess Break Time'])->toBe(30.0)
@@ -117,7 +123,7 @@ test('payroll deducts break time above the configured daily allowance', function
     }
 });
 
-test('company administrators can configure the paid break allowance', function () {
+test('company administrators can configure break allowance and deduction variance', function () {
     app(PermissionSeeder::class)->run();
     app(RoleSeeder::class)->run();
 
@@ -132,4 +138,12 @@ test('company administrators can configure the paid break allowance', function (
     expect(Setting::where('user_id', $company->id)
         ->where('key', 'paidBreakAllowanceHours')
         ->value('value'))->toBe('1.5');
+
+    $this->post(route('ip-restrictions.break-variance'), ['paidBreakVarianceMinutes' => 20])
+        ->assertRedirect()
+        ->assertSessionHas('success');
+
+    expect(Setting::where('user_id', $company->id)
+        ->where('key', 'paidBreakVarianceMinutes')
+        ->value('value'))->toBe('20');
 });
