@@ -128,9 +128,7 @@ class LoadingApiAdapter implements LoadingApi {
         if (!g.payment().cleared() && !problems.contains(notCleared(g.payment().status()))) {
             problems.add(notCleared(g.payment().status()));
         }
-        if (slip.vehicleReg() == null && "ISSUED".equals(slip.status())) {
-            problems.add("No truck is named on this slip yet.");
-        }
+        // A slip without a truck is already refused by sales' own check ("No truck is named on this slip yet. …").
         return new GateCheck(slip, problems.isEmpty(), problems, g.payment().cleared());
     }
 
