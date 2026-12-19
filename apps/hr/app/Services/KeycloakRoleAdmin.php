@@ -66,17 +66,12 @@ class KeycloakRoleAdmin
         'weighbridge_operator' => [
             'module' => 'Plant Operations',
             'label' => 'Weighbridge operator',
-            'description' => 'Weighs trucks in and out; typed weights wait for a supervisor.',
+            'description' => 'Runs the gate and weighs trucks in and out; typed weights wait for a supervisor.',
         ],
         'weighbridge_supervisor' => [
             'module' => 'Plant Operations',
             'label' => 'Weighbridge supervisor',
             'description' => 'Reviews weighing exceptions and approves receipt adjustments.',
-        ],
-        'gate_officer' => [
-            'module' => 'Plant Operations',
-            'label' => 'Gate officer',
-            'description' => 'Lets trucks in and out after checking their documents.',
         ],
         'raw_material_officer' => [
             'module' => 'Plant Operations',

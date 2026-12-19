@@ -46,7 +46,7 @@ function EarlierOrders() {
        
         actions={canOrder ? <Button variant="primary" asChild><Link href="/portal/order"><PackagePlus />{retailer ? "Order cement" : "Place an order"}</Link></Button> : null} />
       <div className="mb-4 flex flex-wrap items-center gap-2.5">
-        <SearchBox value={q} onChange={(v) => { setQ(v || null); setPage(null); }} placeholder="Order number" />
+        <SearchBox value={q} onChange={(v) => { setQ(v || null); setPage(null); }} placeholder="Order, site or truck" />
         <Segmented value={status} onChange={(v) => { setStatus(v); setPage(null); }} options={[
           { value: "ACTIVE", label: "In progress" }, { value: "DRAFT", label: "Drafts" }, { value: "DELIVERED", label: "Delivered" }, { value: "ALL", label: "All" },
         ]} />

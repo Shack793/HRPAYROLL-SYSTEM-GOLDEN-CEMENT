@@ -17,8 +17,7 @@ const GROUPS: [string, Account[]][] = [
   ]],
   ["Plant operations", [
     ["appointments", "Appointment officer", "Book a date and time for each truck, print gate passes", "/operations/appointments"],
-    ["gate", "Gate officer", "Check trucks and use the incoming and outgoing passes", "/operations/gate"],
-    ["weighbridge", "Weighbridge operator", "Weigh trucks and print waybills", "/operations/dashboard"],
+    ["weighbridge", "Weighbridge operator", "Run the gate, weigh trucks and print waybills", "/operations/dashboard"],
     ["finishedgoods", "Finished goods officer", "Confirm the bags loaded", "/operations/loading"],
     ["rawmaterials", "Raw-material officer", "Receive materials into the store", "/"],
     ["opsupervisor", "Operations supervisor", "Approve typed weights and exceptions", "/operations/manual-records"],

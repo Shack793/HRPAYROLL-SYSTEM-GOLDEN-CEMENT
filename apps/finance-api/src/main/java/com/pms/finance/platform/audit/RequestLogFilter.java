@@ -22,6 +22,7 @@ public class RequestLogFilter extends OncePerRequestFilter {
 
     private static final Logger log = LoggerFactory.getLogger(RequestLogFilter.class);
     private static final Set<String> READ_ONLY = Set.of("GET", "HEAD", "OPTIONS");
+    private static final String ANONYMOUS_COMPLAINTS = "/api/v1/portal/complaints";
 
     private final JdbcClient jdbc;
 
@@ -33,7 +34,9 @@ public class RequestLogFilter extends OncePerRequestFilter {
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = request.getRequestURI();
         return !path.startsWith("/api/v1/") || path.equals("/api/v1/live/stream")
-                || (path.startsWith("/api/v1/driver/trips/") && path.endsWith("/positions"));
+                || (path.startsWith("/api/v1/driver/trips/") && path.endsWith("/positions"))
+                // An anonymous complaint: logging the call would say who sent it.
+                || ("POST".equals(request.getMethod()) && path.equals(ANONYMOUS_COMPLAINTS));
     }
 
     @Override

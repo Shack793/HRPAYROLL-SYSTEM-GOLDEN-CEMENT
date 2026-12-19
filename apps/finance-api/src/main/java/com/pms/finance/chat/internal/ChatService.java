@@ -252,10 +252,21 @@ class ChatService {
                 if (topic != null && !customerId.equals(topic.customerId())) {
                     throw rule("That slip or order is another distributor's.");
                 }
+                Party them = customer("B", customerId);
+                if ((r.asDesk() == null || r.asDesk().isBlank()) && topic != null) {
+                    // Someone at two desks (the weighbridge operator runs the gate too) carries on the talk one of them already has.
+                    for (Desk d : me.speaksFor()) {
+                        if (me.desks().contains(d) && jdbc.sql("SELECT count(*) FROM chat.conversations WHERE pair_key = :k")
+                                .param("k", pairKey(desk("A", d), them, topic)).query(Long.class).single() > 0) {
+                            as = d;
+                            break;
+                        }
+                    }
+                }
                 if (as.plant && (topic == null || !"SLIP".equals(topic.type()))) {
                     throw rule("The " + as.label + " writes to a distributor about one of its trucks: open it from the loading slip.");
                 }
-                return new Target(desk("A", as), customer("B", customerId), "DESK");
+                return new Target(desk("A", as), them, "DESK");
             }
             default -> throw rule("Write to a desk, a distributor or a member of staff.");
         }

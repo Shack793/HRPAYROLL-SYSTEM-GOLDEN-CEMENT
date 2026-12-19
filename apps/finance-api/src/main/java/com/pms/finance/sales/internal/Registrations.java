@@ -4,6 +4,7 @@ package com.pms.finance.sales.internal;
 import com.pms.finance.platform.FinanceClock;
 import com.pms.finance.platform.FinanceProperties;
 import com.pms.finance.platform.Ids;
+import com.pms.finance.platform.Tin;
 import com.pms.finance.platform.Json;
 import com.pms.finance.platform.NumberSeries;
 import com.pms.finance.platform.audit.AuditService;
@@ -38,7 +39,6 @@ public class Registrations {
     static final int PER_EMAIL_PER_DAY = 3;
     private static final Pattern TOKEN = Pattern.compile("^[0-9a-f]{64}$");
     private static final Pattern PHONE = Pattern.compile("^\\+?[0-9 ]{9,16}$");
-    private static final Pattern TIN = Pattern.compile("^([A-Z][0-9]{10}|GHA-[0-9]{9}-[0-9])$");
     private static final Pattern GPS = Pattern.compile("^[A-Z]{2}-[0-9]{3,4}-[0-9]{3,5}$");
     private static final Pattern PERSON = Pattern.compile("^\\p{L}[\\p{L} .'-]{0,79}$");
     private static final Pattern BUSINESS = Pattern.compile("^[\\p{L}\\p{N}][\\p{L}\\p{N} .,&'()/-]{1,159}$");
@@ -198,11 +198,7 @@ public class Registrations {
             throw new BusinessRuleException("BAD_PHONE", "Enter the phone number in digits, for example 024 412 3456.");
         }
         d.put("phone", phone);
-        String tin = optional(in.tin(), 20);
-        if (tin != null && !TIN.matcher(tin.toUpperCase(Locale.ROOT)).matches()) {
-            throw new BusinessRuleException("BAD_TIN", "Enter the TIN as issued, for example C0012345678 or your Ghana Card number GHA-123456789-0.");
-        }
-        d.put("tin", tin == null ? null : tin.toUpperCase(Locale.ROOT));
+        d.put("tin", Tin.required(in.tin()));
         String region = REGIONS.stream().filter(r -> r.equalsIgnoreCase(Objects.toString(in.region(), "").strip())).findFirst()
                 .orElseThrow(() -> new BusinessRuleException("BAD_REGION", "Choose your region."));
         d.put("region", region);

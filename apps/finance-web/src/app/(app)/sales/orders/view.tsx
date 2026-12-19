@@ -1,13 +1,13 @@
 "use client";
 
-import { Button, type ColumnDef, compactMoney, DataTable, money, PageHeader, Segmented, StatCard, StatGrid, toNumber, number } from "@pms/ui";
-import { PackagePlus } from "lucide-react";
+import { Button, type ColumnDef, compactMoney, DataTable, money, NativeSelect, PageHeader, Segmented, StatCard, StatGrid, toNumber, number } from "@pms/ui";
+import { PackagePlus, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { parseAsInteger, parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
 import { OrderBadge } from "@/components/sales/bits";
-import { SearchBox } from "@/components/toolbar";
+import { DateRange, SearchBox } from "@/components/toolbar";
 import { type Paged, useApi } from "@/lib/api";
 import { useCan } from "@/lib/me";
 import { type OrderView, shortDay, truckCount } from "@/lib/sales";
@@ -24,9 +24,15 @@ export default function SalesOrders() {
   const [q, setQ] = useQueryState("q", parseAsString.withDefault(""));
   const [scope, setScope] = useQueryState("scope", parseAsString.withDefault("ALL"));
   const [page, setPage] = useQueryState("page", parseAsInteger.withDefault(0));
+  const [from, setFrom] = useQueryState("from", parseAsString.withDefault(""));
+  const [to, setTo] = useQueryState("to", parseAsString.withDefault(""));
+  const [payBy, setPayBy] = useQueryState("payment", parseAsString.withDefault("ALL"));
+  const [collection, setCollection] = useQueryState("collection", parseAsString.withDefault("ALL"));
+  const filtered = !!q || !!from || !!to || payBy !== "ALL" || collection !== "ALL";
+  const clear = () => { setQ(null); setFrom(null); setTo(null); setPayBy(null); setCollection(null); setPage(null); };
   const [size, setSize] = React.useState(25);
   const manager = can("SALES_APPROVE");
-  const list = useApi<Paged<OrderView>>("/api/v1/sales/orders", { status, q: q || undefined, scope: manager ? scope : undefined, page, size }, { keepPrevious: true, refetchInterval: 60_000 });
+  const list = useApi<Paged<OrderView>>("/api/v1/sales/orders", { status, q: q || undefined, from: from || undefined, to: to || undefined, payment: payBy === "ALL" ? undefined : payBy, collection: collection === "ALL" ? undefined : collection, scope: manager ? scope : undefined, page, size }, { keepPrevious: true, refetchInterval: 60_000 });
   const summary = useApi<Summary>("/api/v1/sales/orders/summary", { scope: manager ? scope : undefined }, { keepPrevious: true, refetchInterval: 60_000 });
   const of = (...statuses: string[]) => {
     const rows = (summary.data?.byStatus ?? []).filter((r) => statuses.includes(r.status));
@@ -61,12 +67,25 @@ export default function SalesOrders() {
           sub={delivered ? `${number(delivered.orders)} order${Number(delivered.orders) === 1 ? "" : "s"} · ${compactMoney(delivered.value)}` : undefined} />
       </StatGrid>
       <div className="mb-4 flex flex-wrap items-center gap-2.5">
-        <SearchBox value={q} onChange={(v) => { setQ(v || null); setPage(null); }} placeholder="Order, distributor or code" />
+        <SearchBox value={q} onChange={(v) => { setQ(v || null); setPage(null); }} placeholder="Order, distributor, officer, site or truck" />
         <Segmented value={status} onChange={(v) => { setStatus(v); setPage(null); }} options={[
           { value: "ACTIVE", label: "In progress" }, { value: "SUBMITTED", label: "Waiting" }, { value: "CREDIT_HOLD", label: "Payment" },
           { value: "CONFIRMED", label: "Confirmed" }, { value: "LOADING", label: "Loading" }, { value: "DELIVERED", label: "Delivered" }, { value: "ALL", label: "All" },
         ]} />
         {manager ? <Segmented value={scope} onChange={(v) => { setScope(v); setPage(null); }} options={[{ value: "ALL", label: "Everyone's" }, { value: "MINE", label: "Mine" }]} /> : null}
+      </div>
+      <div className="mb-4 flex flex-wrap items-center gap-2.5">
+        <span className="text-[13px] text-muted">Day</span>
+        <DateRange from={from} to={to} onChange={(f, t) => { setFrom(f || null); setTo(t || null); setPage(null); }} />
+        <NativeSelect aria-label="Payment" value={payBy} onChange={(e) => { setPayBy(e.target.value === "ALL" ? null : e.target.value); setPage(null); }} className="h-9 w-auto">
+          <option value="ALL">All payments</option><option value="BANK">Bank</option><option value="MOMO">Mobile money</option>
+          <option value="WALLET">Wallet</option><option value="CREDIT">Credit</option><option value="CASH">Cash</option>
+        </NativeSelect>
+        <NativeSelect aria-label="Pickup or delivery" value={collection} onChange={(e) => { setCollection(e.target.value === "ALL" ? null : e.target.value); setPage(null); }} className="h-9 w-auto">
+          <option value="ALL">Pickup and delivery</option><option value="PICKUP">Pickup</option><option value="DELIVERY">Delivery</option>
+        </NativeSelect>
+        {filtered ? <Button variant="ghost" size="sm" onClick={clear}><X />Clear</Button> : null}
+        {filtered && list.data ? <span className="text-[13px] text-muted">{number(list.data.total)} order{list.data.total === 1 ? "" : "s"}</span> : null}
       </div>
       <DataTable columns={cols} data={list.data?.items} loading={list.isLoading} getRowId={(o) => o.id} onRowClick={(o) => router.push(`/sales/orders/${o.id}`)}
         rowClassName={(o) => (o.status === "CREDIT_HOLD" ? "bg-bad-soft/20" : o.status === "SUBMITTED" ? "bg-warn-soft/20" : undefined)}

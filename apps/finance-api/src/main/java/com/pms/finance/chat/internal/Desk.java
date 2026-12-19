@@ -11,7 +11,7 @@ enum Desk {
     SALES("Sales", false, Set.of(Roles.SALES_OFFICER, Roles.SALES_MANAGER)),
     ACCOUNTS("Accounts", false, Set.of(Roles.CASHIER, Roles.CREDIT_CONTROLLER)),
     WEIGHBRIDGE("Weighbridge", true, Set.of(Roles.WEIGHBRIDGE_OPERATOR, Roles.WEIGHBRIDGE_SUPERVISOR)),
-    GATE("Gate", true, Set.of(Roles.GATE_OFFICER)),
+    GATE("Gate", true, Set.of(Roles.WEIGHBRIDGE_OPERATOR)),
     LOADING_BAY("Loading bay", true, Set.of(Roles.FINISHED_GOODS_OFFICER)),
     APPOINTMENTS("Appointments", true, Set.of(Roles.APPOINTMENT_OFFICER));
 

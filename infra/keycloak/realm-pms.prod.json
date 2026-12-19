@@ -366,10 +366,6 @@
         "description": "Confirm material offloads through the site API"
       },
       {
-        "name": "gate_officer",
-        "description": "Record checked cement gate exits through the site API"
-      },
-      {
         "name": "driver",
         "description": "Driver: drives a company truck; sees their own trips on their phone, chooses the route, shares the truck's location on the road, confirms deliveries and asks for fuel"
       },
@@ -416,6 +412,14 @@
       {
         "name": "corporate_affairs_head",
         "description": "Head of corporate affairs: signs or returns requests (never their own) and follows progress by pillar"
+      },
+      {
+        "name": "procurement_officer",
+        "description": "Procurement officer: buys for the plant: quotes, purchase orders, suppliers and deliveries"
+      },
+      {
+        "name": "general_manager",
+        "description": "General manager: sees the whole plant and approves requisitions and purchase orders"
       }
     ],
     "client": {
@@ -1022,7 +1026,6 @@
         "hr_manager",
         "receptionist",
         "employee",
-        "gate_officer",
         "warehouse_officer",
         "weighbridge_supervisor",
         "driver",
@@ -1031,7 +1034,9 @@
         "lab_analyst",
         "quality_manager",
         "corporate_affairs_officer",
-        "corporate_affairs_head"
+        "corporate_affairs_head",
+        "procurement_officer",
+        "general_manager"
       ]
     },
     {
@@ -1053,7 +1058,6 @@
         "appointment_officer",
         "weighbridge_operator",
         "weighbridge_supervisor",
-        "gate_officer",
         "raw_material_officer",
         "warehouse_officer",
         "finished_goods_officer",
@@ -1070,7 +1074,9 @@
         "lab_analyst",
         "quality_manager",
         "corporate_affairs_officer",
-        "corporate_affairs_head"
+        "corporate_affairs_head",
+        "procurement_officer",
+        "general_manager"
       ]
     }
   ],

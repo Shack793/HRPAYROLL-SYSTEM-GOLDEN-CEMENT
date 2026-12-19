@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict T8W5QmRKSjMmK9xyhSR5wBRr7OtWyIfKMMUdvpohcuDjWyBsJtBMqeSzV3Q3EZ4
+\restrict 0BbsA06eveBTle1XlFt6tJN76imADeJvad91eqccgTMRlBcqa8lKStht9pgtTj2
 
 -- Dumped from database version 16.15 (Homebrew)
 -- Dumped by pg_dump version 16.15 (Homebrew)
@@ -170,6 +170,13 @@ CREATE SCHEMA portal;
 --
 
 CREATE SCHEMA pricing;
+
+
+--
+-- Name: procurement; Type: SCHEMA; Schema: -; Owner: -
+--
+
+CREATE SCHEMA procurement;
 
 
 --
@@ -392,7 +399,7 @@ CREATE FUNCTION inventory.apply_movement() RETURNS trigger
 DECLARE it inventory.items; bal numeric(19,3); place text := lower(replace(NEW.location, '_', ' '));
 BEGIN
   SELECT * INTO it FROM inventory.items WHERE id = NEW.item_id;
-  IF (it.kind = 'FINISHED_GOOD') <> (NEW.location = 'FINISHED_GOODS') THEN
+  IF (it.kind = 'FINISHED_GOOD') <> (NEW.location = 'FINISHED_GOODS') OR (it.kind = 'SPARE') <> (NEW.location = 'STORES') THEN
     RAISE EXCEPTION '% is not kept in %', it.name, place USING ERRCODE = 'P0001';
   END IF;
   INSERT INTO inventory.balances AS b (item_id, location, quantity) VALUES (NEW.item_id, NEW.location, NEW.quantity)
@@ -646,6 +653,33 @@ BEGIN
     prev := r.hash;
   END LOOP;
   RETURN NULL;
+END $$;
+
+
+--
+-- Name: refuse_delete(); Type: FUNCTION; Schema: procurement; Owner: -
+--
+
+CREATE FUNCTION procurement.refuse_delete() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  RAISE EXCEPTION '% records are never deleted', replace(TG_TABLE_NAME, '_', ' ') USING ERRCODE = 'P0001';
+END $$;
+
+
+--
+-- Name: refuse_line_delete(); Type: FUNCTION; Schema: procurement; Owner: -
+--
+
+CREATE FUNCTION procurement.refuse_line_delete() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM procurement.requisitions WHERE id = OLD.requisition_id AND status = 'RETURNED') THEN
+    RAISE EXCEPTION 'requisition lines are never deleted' USING ERRCODE = 'P0001';
+  END IF;
+  RETURN OLD;
 END $$;
 
 
@@ -2629,6 +2663,43 @@ ALTER SEQUENCE hr.assets_id_seq OWNED BY hr.assets.id;
 
 
 --
+-- Name: attendance_breaks; Type: TABLE; Schema: hr; Owner: -
+--
+
+CREATE TABLE hr.attendance_breaks (
+    id bigint NOT NULL,
+    attendance_record_id bigint NOT NULL,
+    started_at timestamp(0) without time zone NOT NULL,
+    start_ip character varying(45) NOT NULL,
+    start_user_agent text,
+    resumed_at timestamp(0) without time zone,
+    resume_ip character varying(45),
+    resume_user_agent text,
+    created_at timestamp(0) without time zone,
+    updated_at timestamp(0) without time zone
+);
+
+
+--
+-- Name: attendance_breaks_id_seq; Type: SEQUENCE; Schema: hr; Owner: -
+--
+
+CREATE SEQUENCE hr.attendance_breaks_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: attendance_breaks_id_seq; Type: SEQUENCE OWNED BY; Schema: hr; Owner: -
+--
+
+ALTER SEQUENCE hr.attendance_breaks_id_seq OWNED BY hr.attendance_breaks.id;
+
+
+--
 -- Name: attendance_face_verifications; Type: TABLE; Schema: hr; Owner: -
 --
 
@@ -2732,6 +2803,8 @@ CREATE TABLE hr.attendance_records (
     created_at timestamp(0) without time zone,
     updated_at timestamp(0) without time zone,
     biometric_id character varying(255),
+    clock_in_ip character varying(45),
+    clock_in_user_agent text,
     CONSTRAINT attendance_records_status_check CHECK (((status)::text = ANY ((ARRAY['present'::character varying, 'absent'::character varying, 'half_day'::character varying, 'on_leave'::character varying, 'holiday'::character varying])::text[])))
 );
 
@@ -2952,6 +3025,7 @@ CREATE TABLE hr.candidate_assessments (
     created_by bigint NOT NULL,
     created_at timestamp(0) without time zone,
     updated_at timestamp(0) without time zone,
+    assessment_type_id bigint,
     CONSTRAINT candidate_assessments_pass_fail_status_check CHECK (((pass_fail_status)::text = ANY ((ARRAY['Pass'::character varying, 'Fail'::character varying, 'Pending'::character varying])::text[])))
 );
 
@@ -3183,7 +3257,8 @@ CREATE TABLE hr.complaints (
     feedback text,
     created_by bigint NOT NULL,
     created_at timestamp(0) without time zone,
-    updated_at timestamp(0) without time zone
+    updated_at timestamp(0) without time zone,
+    complaint_type_id bigint
 );
 
 
@@ -3924,6 +3999,46 @@ ALTER SEQUENCE hr.employee_goals_id_seq OWNED BY hr.employee_goals.id;
 
 
 --
+-- Name: employee_resources; Type: TABLE; Schema: hr; Owner: -
+--
+
+CREATE TABLE hr.employee_resources (
+    id bigint NOT NULL,
+    title character varying(255) NOT NULL,
+    description text,
+    file_name character varying(255) NOT NULL,
+    file_path character varying(255) NOT NULL,
+    mime_type character varying(150) NOT NULL,
+    file_size bigint NOT NULL,
+    role_names json NOT NULL,
+    status character varying(255) DEFAULT 'draft'::character varying NOT NULL,
+    created_by bigint NOT NULL,
+    created_at timestamp(0) without time zone,
+    updated_at timestamp(0) without time zone,
+    CONSTRAINT employee_resources_status_check CHECK (((status)::text = ANY ((ARRAY['draft'::character varying, 'published'::character varying])::text[])))
+);
+
+
+--
+-- Name: employee_resources_id_seq; Type: SEQUENCE; Schema: hr; Owner: -
+--
+
+CREATE SEQUENCE hr.employee_resources_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: employee_resources_id_seq; Type: SEQUENCE OWNED BY; Schema: hr; Owner: -
+--
+
+ALTER SEQUENCE hr.employee_resources_id_seq OWNED BY hr.employee_resources.id;
+
+
+--
 -- Name: employee_review_ratings; Type: TABLE; Schema: hr; Owner: -
 --
 
@@ -4404,6 +4519,41 @@ CREATE SEQUENCE hr.hr_documents_id_seq
 --
 
 ALTER SEQUENCE hr.hr_documents_id_seq OWNED BY hr.hr_documents.id;
+
+
+--
+-- Name: hr_types; Type: TABLE; Schema: hr; Owner: -
+--
+
+CREATE TABLE hr.hr_types (
+    id bigint NOT NULL,
+    category character varying(50) NOT NULL,
+    name character varying(255) NOT NULL,
+    description text,
+    status character varying(255) DEFAULT 'active'::character varying NOT NULL,
+    created_by bigint NOT NULL,
+    created_at timestamp(0) without time zone,
+    updated_at timestamp(0) without time zone
+);
+
+
+--
+-- Name: hr_types_id_seq; Type: SEQUENCE; Schema: hr; Owner: -
+--
+
+CREATE SEQUENCE hr.hr_types_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: hr_types_id_seq; Type: SEQUENCE OWNED BY; Schema: hr; Owner: -
+--
+
+ALTER SEQUENCE hr.hr_types_id_seq OWNED BY hr.hr_types.id;
 
 
 --
@@ -5024,6 +5174,7 @@ CREATE TABLE hr.leave_applications (
     created_by bigint NOT NULL,
     created_at timestamp(0) without time zone,
     updated_at timestamp(0) without time zone,
+    reliever_id bigint,
     CONSTRAINT leave_applications_status_check CHECK (((status)::text = ANY ((ARRAY['pending'::character varying, 'approved'::character varying, 'rejected'::character varying])::text[])))
 );
 
@@ -5910,6 +6061,9 @@ CREATE TABLE hr.payroll_runs (
     created_by bigint NOT NULL,
     created_at timestamp(0) without time zone,
     updated_at timestamp(0) without time zone,
+    reversed_at timestamp(0) without time zone,
+    reversed_by bigint,
+    reversal_reason text,
     CONSTRAINT payroll_runs_payroll_frequency_check CHECK (((payroll_frequency)::text = ANY ((ARRAY['weekly'::character varying, 'biweekly'::character varying, 'monthly'::character varying])::text[]))),
     CONSTRAINT payroll_runs_status_check CHECK (((status)::text = ANY ((ARRAY['draft'::character varying, 'processing'::character varying, 'completed'::character varying, 'cancelled'::character varying])::text[])))
 );
@@ -6401,7 +6555,8 @@ CREATE TABLE hr.terminations (
     exit_feedback text,
     created_by bigint NOT NULL,
     created_at timestamp(0) without time zone,
-    updated_at timestamp(0) without time zone
+    updated_at timestamp(0) without time zone,
+    termination_type_id bigint
 );
 
 
@@ -6862,7 +7017,9 @@ CREATE TABLE hr.users (
     created_at timestamp(0) without time zone,
     updated_at timestamp(0) without time zone,
     slug character varying(255),
-    keycloak_subject character varying(255)
+    keycloak_subject character varying(255),
+    face_any_network boolean DEFAULT false NOT NULL,
+    break_any_network boolean DEFAULT false NOT NULL
 );
 
 
@@ -6961,7 +7118,8 @@ CREATE TABLE hr.warnings (
     improvement_plan_progress text,
     created_by bigint NOT NULL,
     created_at timestamp(0) without time zone,
-    updated_at timestamp(0) without time zone
+    updated_at timestamp(0) without time zone,
+    warning_type_id bigint
 );
 
 
@@ -7504,7 +7662,7 @@ CREATE TABLE inventory.balances (
     location text NOT NULL,
     quantity numeric(19,3) DEFAULT 0 NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT balances_location_check CHECK ((location = ANY (ARRAY['RAW_MATERIALS'::text, 'PRODUCTION'::text, 'FINISHED_GOODS'::text])))
+    CONSTRAINT balances_location_check CHECK ((location = ANY (ARRAY['RAW_MATERIALS'::text, 'PRODUCTION'::text, 'FINISHED_GOODS'::text, 'STORES'::text])))
 );
 
 
@@ -7578,17 +7736,21 @@ CREATE TABLE inventory.items (
     active boolean DEFAULT true NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    critical boolean DEFAULT false NOT NULL,
     CONSTRAINT items_check CHECK (((kind = 'FINISHED_GOOD'::text) = (sku IS NOT NULL))),
     CONSTRAINT items_check1 CHECK (((kind <> 'RAW_MATERIAL'::text) OR (uom = 'TONNE'::text))),
     CONSTRAINT items_check2 CHECK (((kind <> 'PACKAGING'::text) OR (uom = 'PIECE'::text))),
     CONSTRAINT items_check3 CHECK (((kind <> 'FINISHED_GOOD'::text) OR (uom = ANY (ARRAY['BAG'::text, 'TONNE'::text])))),
     CONSTRAINT items_check4 CHECK (((uom <> 'BAG'::text) OR (kg_per_unit IS NOT NULL))),
     CONSTRAINT items_code_check CHECK ((code ~ '^[A-Z0-9][A-Z0-9.-]{1,39}$'::text)),
+    CONSTRAINT items_critical_spare_check CHECK (((NOT critical) OR (kind = 'SPARE'::text))),
     CONSTRAINT items_kg_per_unit_check CHECK ((kg_per_unit > (0)::numeric)),
-    CONSTRAINT items_kind_check CHECK ((kind = ANY (ARRAY['RAW_MATERIAL'::text, 'PACKAGING'::text, 'FINISHED_GOOD'::text]))),
+    CONSTRAINT items_kind_check CHECK ((kind = ANY (ARRAY['RAW_MATERIAL'::text, 'PACKAGING'::text, 'FINISHED_GOOD'::text, 'SPARE'::text]))),
     CONSTRAINT items_name_check CHECK (((length(name) >= 2) AND (length(name) <= 120))),
+    CONSTRAINT items_other_uom_check CHECK (((kind = 'SPARE'::text) OR (uom = ANY (ARRAY['TONNE'::text, 'BAG'::text, 'PIECE'::text])))),
     CONSTRAINT items_reorder_level_check CHECK ((reorder_level >= (0)::numeric)),
-    CONSTRAINT items_uom_check CHECK ((uom = ANY (ARRAY['TONNE'::text, 'BAG'::text, 'PIECE'::text])))
+    CONSTRAINT items_spare_uom_check CHECK (((kind <> 'SPARE'::text) OR (uom = ANY (ARRAY['PIECE'::text, 'SET'::text, 'LITRE'::text, 'KG'::text, 'METRE'::text])))),
+    CONSTRAINT items_uom_check CHECK ((uom = ANY (ARRAY['TONNE'::text, 'BAG'::text, 'PIECE'::text, 'SET'::text, 'LITRE'::text, 'KG'::text, 'METRE'::text])))
 );
 
 
@@ -7613,9 +7775,9 @@ CREATE TABLE inventory.movements (
     actor_name text NOT NULL,
     CONSTRAINT movements_check CHECK (
 CASE kind
-    WHEN 'RECEIPT'::text THEN ((quantity > (0)::numeric) AND (location = 'RAW_MATERIALS'::text))
+    WHEN 'RECEIPT'::text THEN ((quantity > (0)::numeric) AND (location = ANY (ARRAY['RAW_MATERIALS'::text, 'STORES'::text])))
     WHEN 'CORRECTION'::text THEN (location = 'RAW_MATERIALS'::text)
-    WHEN 'ISSUE'::text THEN (((quantity < (0)::numeric) AND (location = 'RAW_MATERIALS'::text)) OR ((quantity > (0)::numeric) AND (location = 'PRODUCTION'::text)))
+    WHEN 'ISSUE'::text THEN (((quantity < (0)::numeric) AND (location = ANY (ARRAY['RAW_MATERIALS'::text, 'STORES'::text]))) OR ((quantity > (0)::numeric) AND (location = 'PRODUCTION'::text)))
     WHEN 'RETURN'::text THEN (((quantity < (0)::numeric) AND (location = 'PRODUCTION'::text)) OR ((quantity > (0)::numeric) AND (location = 'RAW_MATERIALS'::text)))
     WHEN 'CONSUMPTION'::text THEN ((quantity < (0)::numeric) AND (location = 'PRODUCTION'::text))
     WHEN 'LOSS'::text THEN ((quantity < (0)::numeric) AND (location = 'PRODUCTION'::text))
@@ -7624,7 +7786,7 @@ CASE kind
     ELSE true
 END),
     CONSTRAINT movements_kind_check CHECK ((kind = ANY (ARRAY['OPENING'::text, 'RECEIPT'::text, 'CORRECTION'::text, 'ISSUE'::text, 'RETURN'::text, 'CONSUMPTION'::text, 'LOSS'::text, 'OUTPUT'::text, 'DISPATCH'::text, 'ADJUSTMENT'::text, 'COUNT'::text]))),
-    CONSTRAINT movements_location_check CHECK ((location = ANY (ARRAY['RAW_MATERIALS'::text, 'PRODUCTION'::text, 'FINISHED_GOODS'::text]))),
+    CONSTRAINT movements_location_check CHECK ((location = ANY (ARRAY['RAW_MATERIALS'::text, 'PRODUCTION'::text, 'FINISHED_GOODS'::text, 'STORES'::text]))),
     CONSTRAINT movements_quantity_check CHECK ((quantity <> (0)::numeric))
 );
 
@@ -8285,6 +8447,435 @@ CREATE TABLE pricing.tax_components (
     output_purpose text NOT NULL,
     input_purpose text,
     CONSTRAINT tax_components_rate_check CHECK ((rate >= (0)::numeric))
+);
+
+
+--
+-- Name: budgets; Type: TABLE; Schema: procurement; Owner: -
+--
+
+CREATE TABLE procurement.budgets (
+    department text NOT NULL,
+    year integer NOT NULL,
+    amount numeric(19,2) NOT NULL,
+    updated_by text NOT NULL,
+    updated_name text NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT budgets_amount_check CHECK (((amount >= (0)::numeric) AND (amount <= ('100000000000'::bigint)::numeric))),
+    CONSTRAINT budgets_department_check CHECK ((department = ANY (ARRAY['PRODUCTION'::text, 'MAINTENANCE'::text, 'QUALITY'::text, 'WAREHOUSE'::text, 'WEIGHBRIDGE'::text, 'FLEET'::text, 'HSE'::text, 'SALES'::text, 'FINANCE'::text, 'ADMIN'::text, 'CORPORATE'::text, 'MANAGEMENT'::text]))),
+    CONSTRAINT budgets_year_check CHECK (((year >= 2020) AND (year <= 2100)))
+);
+
+
+--
+-- Name: category_accounts; Type: TABLE; Schema: procurement; Owner: -
+--
+
+CREATE TABLE procurement.category_accounts (
+    category text NOT NULL,
+    supplier_cat text NOT NULL,
+    account_code text,
+    updated_by text,
+    updated_name text,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT category_accounts_account_code_check CHECK ((account_code ~ '^[0-9]{3,8}$'::text)),
+    CONSTRAINT category_accounts_category_check CHECK ((category = ANY (ARRAY['RAW_MATERIALS'::text, 'PACKAGING'::text, 'FUEL'::text, 'SPARES'::text, 'CONSUMABLES'::text, 'SERVICES'::text, 'LOGISTICS'::text, 'CAPEX'::text]))),
+    CONSTRAINT category_accounts_supplier_cat_check CHECK ((supplier_cat = ANY (ARRAY['RAW_MATERIAL'::text, 'ENERGY'::text, 'PACKAGING'::text, 'SERVICES'::text, 'LOGISTICS'::text, 'SPARES'::text, 'OTHER'::text])))
+);
+
+
+--
+-- Name: files; Type: TABLE; Schema: procurement; Owner: -
+--
+
+CREATE TABLE procurement.files (
+    id uuid NOT NULL,
+    subject_type text NOT NULL,
+    subject_id uuid NOT NULL,
+    kind text DEFAULT 'OTHER'::text NOT NULL,
+    file_name text NOT NULL,
+    content_type text NOT NULL,
+    size_bytes integer NOT NULL,
+    sha256 text NOT NULL,
+    data bytea NOT NULL,
+    expires_on date,
+    uploaded_by text NOT NULL,
+    uploaded_name text NOT NULL,
+    uploaded_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT files_check CHECK (((expires_on IS NULL) OR (subject_type = 'SUPPLIER'::text))),
+    CONSTRAINT files_check1 CHECK (((kind = 'OTHER'::text) OR (subject_type = 'SUPPLIER'::text))),
+    CONSTRAINT files_content_type_check CHECK ((content_type = ANY (ARRAY['application/pdf'::text, 'image/jpeg'::text, 'image/png'::text, 'image/webp'::text]))),
+    CONSTRAINT files_file_name_check CHECK (((length(file_name) >= 1) AND (length(file_name) <= 120))),
+    CONSTRAINT files_kind_check CHECK ((kind = ANY (ARRAY['REGISTRATION'::text, 'TIN'::text, 'VAT'::text, 'CONTRACT'::text, 'INSURANCE'::text, 'OTHER'::text]))),
+    CONSTRAINT files_size_bytes_check CHECK (((size_bytes >= 1) AND (size_bytes <= 5242880))),
+    CONSTRAINT files_subject_type_check CHECK ((subject_type = ANY (ARRAY['REQUISITION'::text, 'QUOTE'::text, 'ORDER'::text, 'RECEIPT'::text, 'INVOICE'::text, 'SUPPLIER'::text])))
+);
+
+
+--
+-- Name: invoice_lines; Type: TABLE; Schema: procurement; Owner: -
+--
+
+CREATE TABLE procurement.invoice_lines (
+    invoice_id uuid NOT NULL,
+    order_line_id uuid NOT NULL,
+    quantity numeric(19,3) NOT NULL,
+    unit_price numeric(19,4) NOT NULL,
+    CONSTRAINT invoice_lines_quantity_check CHECK ((quantity > (0)::numeric)),
+    CONSTRAINT invoice_lines_unit_price_check CHECK ((unit_price > (0)::numeric))
+);
+
+
+--
+-- Name: invoices; Type: TABLE; Schema: procurement; Owner: -
+--
+
+CREATE TABLE procurement.invoices (
+    id uuid NOT NULL,
+    order_id uuid NOT NULL,
+    supplier_id uuid NOT NULL,
+    invoice_no text NOT NULL,
+    invoice_date date NOT NULL,
+    printed_total numeric(19,2) NOT NULL,
+    net_total numeric(19,2) NOT NULL,
+    vat_total numeric(19,2) NOT NULL,
+    computed_total numeric(19,2) NOT NULL,
+    bill_id uuid NOT NULL,
+    bill_no text NOT NULL,
+    match_note text NOT NULL,
+    created_by text NOT NULL,
+    created_name text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT invoices_computed_total_check CHECK ((computed_total >= (0)::numeric)),
+    CONSTRAINT invoices_invoice_no_check CHECK (((length(invoice_no) >= 1) AND (length(invoice_no) <= 60))),
+    CONSTRAINT invoices_net_total_check CHECK ((net_total >= (0)::numeric)),
+    CONSTRAINT invoices_printed_total_check CHECK ((printed_total > (0)::numeric)),
+    CONSTRAINT invoices_vat_total_check CHECK ((vat_total >= (0)::numeric))
+);
+
+
+--
+-- Name: order_lines; Type: TABLE; Schema: procurement; Owner: -
+--
+
+CREATE TABLE procurement.order_lines (
+    id uuid NOT NULL,
+    order_id uuid NOT NULL,
+    line_no integer NOT NULL,
+    requisition_line_id uuid NOT NULL,
+    description text NOT NULL,
+    quantity numeric(19,3) NOT NULL,
+    unit text NOT NULL,
+    unit_price numeric(19,4) NOT NULL,
+    net numeric(19,2) NOT NULL,
+    item_id uuid,
+    receive_method text NOT NULL,
+    CONSTRAINT order_lines_description_check CHECK (((length(description) >= 2) AND (length(description) <= 200))),
+    CONSTRAINT order_lines_line_no_check CHECK (((line_no >= 1) AND (line_no <= 30))),
+    CONSTRAINT order_lines_net_check CHECK ((net >= (0)::numeric)),
+    CONSTRAINT order_lines_quantity_check CHECK ((quantity > (0)::numeric)),
+    CONSTRAINT order_lines_receive_method_check CHECK ((receive_method = ANY (ARRAY['WEIGHBRIDGE'::text, 'STORE'::text, 'SERVICE'::text]))),
+    CONSTRAINT order_lines_unit_check CHECK ((unit = ANY (ARRAY['TONNE'::text, 'BAG'::text, 'PIECE'::text, 'SET'::text, 'LITRE'::text, 'KG'::text, 'METRE'::text, 'BOX'::text, 'DRUM'::text, 'LOT'::text, 'JOB'::text]))),
+    CONSTRAINT order_lines_unit_price_check CHECK ((unit_price > (0)::numeric))
+);
+
+
+--
+-- Name: orders; Type: TABLE; Schema: procurement; Owner: -
+--
+
+CREATE TABLE procurement.orders (
+    id uuid NOT NULL,
+    po_no text NOT NULL,
+    requisition_id uuid NOT NULL,
+    quote_id uuid,
+    supplier_id uuid NOT NULL,
+    status text NOT NULL,
+    currency text NOT NULL,
+    fx_rate numeric(18,8) NOT NULL,
+    subtotal numeric(19,2) NOT NULL,
+    vat_rate numeric(5,2) NOT NULL,
+    vat_amount numeric(19,2) NOT NULL,
+    total numeric(19,2) NOT NULL,
+    subtotal_ghs numeric(19,2) NOT NULL,
+    total_ghs numeric(19,2) NOT NULL,
+    estimate_ghs numeric(19,2) NOT NULL,
+    delivery_site text NOT NULL,
+    deliver_by date NOT NULL,
+    incoterm text,
+    payment_terms_days integer NOT NULL,
+    advance_pct numeric(5,2) DEFAULT 0 NOT NULL,
+    terms text,
+    direct_reason text,
+    award_reason text,
+    created_by text NOT NULL,
+    created_name text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    decided_by text,
+    decided_name text,
+    decided_at timestamp with time zone,
+    decision_note text,
+    issued_by text,
+    issued_name text,
+    issued_at timestamp with time zone,
+    cancel_reason text,
+    cancelled_by text,
+    cancelled_name text,
+    cancelled_at timestamp with time zone,
+    close_reason text,
+    closed_by text,
+    closed_name text,
+    closed_at timestamp with time zone,
+    version integer DEFAULT 0 NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT orders_advance_pct_check CHECK (((advance_pct >= (0)::numeric) AND (advance_pct <= (100)::numeric))),
+    CONSTRAINT orders_award_reason_check CHECK ((length(award_reason) <= 500)),
+    CONSTRAINT orders_cancel_reason_check CHECK ((length(cancel_reason) <= 500)),
+    CONSTRAINT orders_check CHECK (((status <> 'REJECTED'::text) OR (decision_note IS NOT NULL))),
+    CONSTRAINT orders_check1 CHECK (((status <> 'CANCELLED'::text) OR (cancel_reason IS NOT NULL))),
+    CONSTRAINT orders_check2 CHECK (((status <> 'CLOSED'::text) OR (close_reason IS NOT NULL))),
+    CONSTRAINT orders_check3 CHECK (((status <> ALL (ARRAY['ISSUED'::text, 'PART_RECEIVED'::text, 'RECEIVED'::text])) OR (issued_at IS NOT NULL))),
+    CONSTRAINT orders_close_reason_check CHECK ((length(close_reason) <= 500)),
+    CONSTRAINT orders_currency_check CHECK ((currency = ANY (ARRAY['GHS'::text, 'USD'::text, 'EUR'::text]))),
+    CONSTRAINT orders_decision_note_check CHECK ((length(decision_note) <= 500)),
+    CONSTRAINT orders_delivery_site_check CHECK (((length(delivery_site) >= 2) AND (length(delivery_site) <= 160))),
+    CONSTRAINT orders_direct_reason_check CHECK ((length(direct_reason) <= 500)),
+    CONSTRAINT orders_estimate_ghs_check CHECK ((estimate_ghs >= (0)::numeric)),
+    CONSTRAINT orders_fx_rate_check CHECK ((fx_rate > (0)::numeric)),
+    CONSTRAINT orders_incoterm_check CHECK ((incoterm = ANY (ARRAY['EXW'::text, 'FCA'::text, 'FOB'::text, 'CFR'::text, 'CIF'::text, 'DAP'::text, 'DDP'::text]))),
+    CONSTRAINT orders_payment_terms_days_check CHECK (((payment_terms_days >= 0) AND (payment_terms_days <= 365))),
+    CONSTRAINT orders_status_check CHECK ((status = ANY (ARRAY['AWAITING_APPROVAL'::text, 'APPROVED'::text, 'ISSUED'::text, 'PART_RECEIVED'::text, 'RECEIVED'::text, 'CLOSED'::text, 'REJECTED'::text, 'CANCELLED'::text]))),
+    CONSTRAINT orders_subtotal_check CHECK ((subtotal >= (0)::numeric)),
+    CONSTRAINT orders_subtotal_ghs_check CHECK ((subtotal_ghs >= (0)::numeric)),
+    CONSTRAINT orders_terms_check CHECK ((length(terms) <= 2000)),
+    CONSTRAINT orders_total_check CHECK ((total >= (0)::numeric)),
+    CONSTRAINT orders_total_ghs_check CHECK ((total_ghs >= (0)::numeric)),
+    CONSTRAINT orders_vat_amount_check CHECK ((vat_amount >= (0)::numeric)),
+    CONSTRAINT orders_vat_rate_check CHECK ((vat_rate = ANY (ARRAY[(0)::numeric, (20)::numeric])))
+);
+
+
+--
+-- Name: quote_lines; Type: TABLE; Schema: procurement; Owner: -
+--
+
+CREATE TABLE procurement.quote_lines (
+    quote_id uuid NOT NULL,
+    requisition_line_id uuid NOT NULL,
+    unit_price numeric(19,4) NOT NULL,
+    CONSTRAINT quote_lines_unit_price_check CHECK ((unit_price > (0)::numeric))
+);
+
+
+--
+-- Name: quote_requests; Type: TABLE; Schema: procurement; Owner: -
+--
+
+CREATE TABLE procurement.quote_requests (
+    id uuid NOT NULL,
+    rfq_no text NOT NULL,
+    requisition_id uuid NOT NULL,
+    closes_on date NOT NULL,
+    note text,
+    status text DEFAULT 'OPEN'::text NOT NULL,
+    awarded_supplier uuid,
+    award_reason text,
+    decided_by text,
+    decided_name text,
+    decided_at timestamp with time zone,
+    cancel_reason text,
+    created_by text NOT NULL,
+    created_name text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    version integer DEFAULT 0 NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT quote_requests_award_reason_check CHECK ((length(award_reason) <= 500)),
+    CONSTRAINT quote_requests_cancel_reason_check CHECK ((length(cancel_reason) <= 500)),
+    CONSTRAINT quote_requests_check CHECK (((status <> 'AWARDED'::text) OR (awarded_supplier IS NOT NULL))),
+    CONSTRAINT quote_requests_check1 CHECK (((status <> 'CANCELLED'::text) OR (cancel_reason IS NOT NULL))),
+    CONSTRAINT quote_requests_note_check CHECK ((length(note) <= 500)),
+    CONSTRAINT quote_requests_status_check CHECK ((status = ANY (ARRAY['OPEN'::text, 'AWARDED'::text, 'CANCELLED'::text])))
+);
+
+
+--
+-- Name: quotes; Type: TABLE; Schema: procurement; Owner: -
+--
+
+CREATE TABLE procurement.quotes (
+    id uuid NOT NULL,
+    quote_request_id uuid NOT NULL,
+    supplier_id uuid NOT NULL,
+    status text DEFAULT 'REQUESTED'::text NOT NULL,
+    currency text,
+    total numeric(19,2),
+    delivery_days integer,
+    payment_terms text,
+    valid_until date,
+    note text,
+    recorded_by text,
+    recorded_name text,
+    recorded_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT quotes_check CHECK (((status <> 'RECEIVED'::text) OR ((currency IS NOT NULL) AND (total IS NOT NULL) AND (delivery_days IS NOT NULL)))),
+    CONSTRAINT quotes_currency_check CHECK ((currency = ANY (ARRAY['GHS'::text, 'USD'::text, 'EUR'::text]))),
+    CONSTRAINT quotes_delivery_days_check CHECK (((delivery_days >= 0) AND (delivery_days <= 365))),
+    CONSTRAINT quotes_note_check CHECK ((length(note) <= 500)),
+    CONSTRAINT quotes_payment_terms_check CHECK ((length(payment_terms) <= 120)),
+    CONSTRAINT quotes_status_check CHECK ((status = ANY (ARRAY['REQUESTED'::text, 'RECEIVED'::text, 'DECLINED'::text]))),
+    CONSTRAINT quotes_total_check CHECK ((total >= (0)::numeric))
+);
+
+
+--
+-- Name: receipt_lines; Type: TABLE; Schema: procurement; Owner: -
+--
+
+CREATE TABLE procurement.receipt_lines (
+    id uuid NOT NULL,
+    receipt_id uuid NOT NULL,
+    order_line_id uuid NOT NULL,
+    received numeric(19,3) NOT NULL,
+    rejected numeric(19,3) DEFAULT 0 NOT NULL,
+    reject_reason text,
+    invoice_id uuid,
+    CONSTRAINT receipt_lines_check CHECK ((rejected <= received)),
+    CONSTRAINT receipt_lines_check1 CHECK (((rejected = (0)::numeric) OR (reject_reason IS NOT NULL))),
+    CONSTRAINT receipt_lines_received_check CHECK ((received >= (0)::numeric)),
+    CONSTRAINT receipt_lines_reject_reason_check CHECK ((length(reject_reason) <= 300)),
+    CONSTRAINT receipt_lines_rejected_check CHECK ((rejected >= (0)::numeric))
+);
+
+
+--
+-- Name: receipts; Type: TABLE; Schema: procurement; Owner: -
+--
+
+CREATE TABLE procurement.receipts (
+    id uuid NOT NULL,
+    grn_no text NOT NULL,
+    order_id uuid NOT NULL,
+    kind text NOT NULL,
+    ticket_id uuid,
+    ticket_no text,
+    delivery_note text,
+    received_on date NOT NULL,
+    note text,
+    voided_at timestamp with time zone,
+    void_reason text,
+    created_by text NOT NULL,
+    created_name text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT receipts_check CHECK (((kind = 'WEIGHBRIDGE'::text) = (ticket_id IS NOT NULL))),
+    CONSTRAINT receipts_delivery_note_check CHECK ((length(delivery_note) <= 60)),
+    CONSTRAINT receipts_kind_check CHECK ((kind = ANY (ARRAY['STORE'::text, 'SERVICE'::text, 'WEIGHBRIDGE'::text]))),
+    CONSTRAINT receipts_note_check CHECK ((length(note) <= 500)),
+    CONSTRAINT receipts_void_reason_check CHECK ((length(void_reason) <= 300))
+);
+
+
+--
+-- Name: requisition_lines; Type: TABLE; Schema: procurement; Owner: -
+--
+
+CREATE TABLE procurement.requisition_lines (
+    id uuid NOT NULL,
+    requisition_id uuid NOT NULL,
+    line_no integer NOT NULL,
+    description text NOT NULL,
+    quantity numeric(19,3) NOT NULL,
+    unit text NOT NULL,
+    est_unit_price numeric(19,2) NOT NULL,
+    item_id uuid,
+    CONSTRAINT requisition_lines_description_check CHECK (((length(description) >= 2) AND (length(description) <= 200))),
+    CONSTRAINT requisition_lines_est_unit_price_check CHECK ((est_unit_price > (0)::numeric)),
+    CONSTRAINT requisition_lines_line_no_check CHECK (((line_no >= 1) AND (line_no <= 30))),
+    CONSTRAINT requisition_lines_quantity_check CHECK ((quantity > (0)::numeric)),
+    CONSTRAINT requisition_lines_unit_check CHECK ((unit = ANY (ARRAY['TONNE'::text, 'BAG'::text, 'PIECE'::text, 'SET'::text, 'LITRE'::text, 'KG'::text, 'METRE'::text, 'BOX'::text, 'DRUM'::text, 'LOT'::text, 'JOB'::text])))
+);
+
+
+--
+-- Name: requisitions; Type: TABLE; Schema: procurement; Owner: -
+--
+
+CREATE TABLE procurement.requisitions (
+    id uuid NOT NULL,
+    req_no text NOT NULL,
+    department text NOT NULL,
+    category text NOT NULL,
+    title text NOT NULL,
+    reason text NOT NULL,
+    needed_by date NOT NULL,
+    urgency text NOT NULL,
+    source_type text DEFAULT 'OTHER'::text NOT NULL,
+    source_ref text,
+    estimated_total numeric(19,2) NOT NULL,
+    status text DEFAULT 'SUBMITTED'::text NOT NULL,
+    requester_id text NOT NULL,
+    requester_name text NOT NULL,
+    requester_email text,
+    decided_by text,
+    decided_name text,
+    decided_at timestamp with time zone,
+    decision_note text,
+    cancel_reason text,
+    cancelled_by text,
+    cancelled_name text,
+    cancelled_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    version integer DEFAULT 0 NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT requisitions_cancel_reason_check CHECK ((length(cancel_reason) <= 500)),
+    CONSTRAINT requisitions_category_check CHECK ((category = ANY (ARRAY['RAW_MATERIALS'::text, 'PACKAGING'::text, 'FUEL'::text, 'SPARES'::text, 'CONSUMABLES'::text, 'SERVICES'::text, 'LOGISTICS'::text, 'CAPEX'::text]))),
+    CONSTRAINT requisitions_check CHECK (((status <> 'CANCELLED'::text) OR (cancelled_at IS NOT NULL))),
+    CONSTRAINT requisitions_check1 CHECK (((status <> ALL (ARRAY['REJECTED'::text, 'RETURNED'::text])) OR (decision_note IS NOT NULL))),
+    CONSTRAINT requisitions_decision_note_check CHECK ((length(decision_note) <= 1000)),
+    CONSTRAINT requisitions_department_check CHECK ((department = ANY (ARRAY['PRODUCTION'::text, 'MAINTENANCE'::text, 'QUALITY'::text, 'WAREHOUSE'::text, 'WEIGHBRIDGE'::text, 'FLEET'::text, 'HSE'::text, 'SALES'::text, 'FINANCE'::text, 'ADMIN'::text, 'CORPORATE'::text, 'MANAGEMENT'::text]))),
+    CONSTRAINT requisitions_estimated_total_check CHECK ((estimated_total >= (0)::numeric)),
+    CONSTRAINT requisitions_reason_check CHECK (((length(reason) >= 5) AND (length(reason) <= 1000))),
+    CONSTRAINT requisitions_source_ref_check CHECK ((length(source_ref) <= 60)),
+    CONSTRAINT requisitions_source_type_check CHECK ((source_type = ANY (ARRAY['STOCK_PLAN'::text, 'REORDER'::text, 'BREAKDOWN'::text, 'OTHER'::text]))),
+    CONSTRAINT requisitions_status_check CHECK ((status = ANY (ARRAY['SUBMITTED'::text, 'RETURNED'::text, 'APPROVED'::text, 'ORDERED'::text, 'DONE'::text, 'REJECTED'::text, 'CANCELLED'::text]))),
+    CONSTRAINT requisitions_title_check CHECK (((length(title) >= 3) AND (length(title) <= 200))),
+    CONSTRAINT requisitions_urgency_check CHECK ((urgency = ANY (ARRAY['NORMAL'::text, 'URGENT'::text])))
+);
+
+
+--
+-- Name: settings; Type: TABLE; Schema: procurement; Owner: -
+--
+
+CREATE TABLE procurement.settings (
+    id integer NOT NULL,
+    small_purchase_limit numeric(19,2) DEFAULT 5000 NOT NULL,
+    quotes_required integer DEFAULT 3 NOT NULL,
+    po_tolerance_pct numeric(5,2) DEFAULT 10 NOT NULL,
+    price_tolerance_pct numeric(5,2) DEFAULT 2 NOT NULL,
+    updated_by text,
+    updated_name text,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT settings_id_check CHECK ((id = 1)),
+    CONSTRAINT settings_po_tolerance_pct_check CHECK (((po_tolerance_pct >= (0)::numeric) AND (po_tolerance_pct <= (100)::numeric))),
+    CONSTRAINT settings_price_tolerance_pct_check CHECK (((price_tolerance_pct >= (0)::numeric) AND (price_tolerance_pct <= (20)::numeric))),
+    CONSTRAINT settings_quotes_required_check CHECK (((quotes_required >= 1) AND (quotes_required <= 10))),
+    CONSTRAINT settings_small_purchase_limit_check CHECK (((small_purchase_limit >= (0)::numeric) AND (small_purchase_limit <= (10000000)::numeric)))
+);
+
+
+--
+-- Name: supplier_profiles; Type: TABLE; Schema: procurement; Owner: -
+--
+
+CREATE TABLE procurement.supplier_profiles (
+    supplier_id uuid NOT NULL,
+    contact_person text,
+    notes text,
+    updated_by text NOT NULL,
+    updated_name text NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT supplier_profiles_contact_person_check CHECK ((length(contact_person) <= 120)),
+    CONSTRAINT supplier_profiles_notes_check CHECK ((length(notes) <= 1000))
 );
 
 
@@ -9169,6 +9760,7 @@ CREATE TABLE sales.loading_slips (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     pickup_at timestamp with time zone,
     left_at timestamp with time zone,
+    loaded_by_name text,
     CONSTRAINT loading_slips_status_check CHECK ((status = ANY (ARRAY['ISSUED'::text, 'WEIGHED_IN'::text, 'LOADED'::text, 'HELD'::text, 'DISPATCHED'::text, 'CANCELLED'::text])))
 );
 
@@ -10267,6 +10859,13 @@ ALTER TABLE ONLY hr.assets ALTER COLUMN id SET DEFAULT nextval('hr.assets_id_seq
 
 
 --
+-- Name: attendance_breaks id; Type: DEFAULT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.attendance_breaks ALTER COLUMN id SET DEFAULT nextval('hr.attendance_breaks_id_seq'::regclass);
+
+
+--
 -- Name: attendance_face_verifications id; Type: DEFAULT; Schema: hr; Owner: -
 --
 
@@ -10491,6 +11090,13 @@ ALTER TABLE ONLY hr.employee_goals ALTER COLUMN id SET DEFAULT nextval('hr.emplo
 
 
 --
+-- Name: employee_resources id; Type: DEFAULT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.employee_resources ALTER COLUMN id SET DEFAULT nextval('hr.employee_resources_id_seq'::regclass);
+
+
+--
 -- Name: employee_review_ratings id; Type: DEFAULT; Schema: hr; Owner: -
 --
 
@@ -10572,6 +11178,13 @@ ALTER TABLE ONLY hr.holidays ALTER COLUMN id SET DEFAULT nextval('hr.holidays_id
 --
 
 ALTER TABLE ONLY hr.hr_documents ALTER COLUMN id SET DEFAULT nextval('hr.hr_documents_id_seq'::regclass);
+
+
+--
+-- Name: hr_types id; Type: DEFAULT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.hr_types ALTER COLUMN id SET DEFAULT nextval('hr.hr_types_id_seq'::regclass);
 
 
 --
@@ -11806,6 +12419,14 @@ ALTER TABLE ONLY hr.assets
 
 
 --
+-- Name: attendance_breaks attendance_breaks_pkey; Type: CONSTRAINT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.attendance_breaks
+    ADD CONSTRAINT attendance_breaks_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: attendance_face_verifications attendance_face_verifications_pkey; Type: CONSTRAINT; Schema: hr; Owner: -
 --
 
@@ -12126,6 +12747,14 @@ ALTER TABLE ONLY hr.employee_goals
 
 
 --
+-- Name: employee_resources employee_resources_pkey; Type: CONSTRAINT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.employee_resources
+    ADD CONSTRAINT employee_resources_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: employee_review_ratings employee_review_ratings_pkey; Type: CONSTRAINT; Schema: hr; Owner: -
 --
 
@@ -12243,6 +12872,14 @@ ALTER TABLE ONLY hr.holidays
 
 ALTER TABLE ONLY hr.hr_documents
     ADD CONSTRAINT hr_documents_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: hr_types hr_types_pkey; Type: CONSTRAINT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.hr_types
+    ADD CONSTRAINT hr_types_pkey PRIMARY KEY (id);
 
 
 --
@@ -13547,6 +14184,206 @@ ALTER TABLE ONLY pricing.tax_codes
 
 ALTER TABLE ONLY pricing.tax_components
     ADD CONSTRAINT tax_components_pkey PRIMARY KEY (tax_code, seq);
+
+
+--
+-- Name: budgets budgets_pkey; Type: CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.budgets
+    ADD CONSTRAINT budgets_pkey PRIMARY KEY (department, year);
+
+
+--
+-- Name: category_accounts category_accounts_pkey; Type: CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.category_accounts
+    ADD CONSTRAINT category_accounts_pkey PRIMARY KEY (category);
+
+
+--
+-- Name: files files_pkey; Type: CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.files
+    ADD CONSTRAINT files_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: invoice_lines invoice_lines_pkey; Type: CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.invoice_lines
+    ADD CONSTRAINT invoice_lines_pkey PRIMARY KEY (invoice_id, order_line_id);
+
+
+--
+-- Name: invoices invoices_pkey; Type: CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.invoices
+    ADD CONSTRAINT invoices_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: order_lines order_lines_order_id_line_no_key; Type: CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.order_lines
+    ADD CONSTRAINT order_lines_order_id_line_no_key UNIQUE (order_id, line_no);
+
+
+--
+-- Name: order_lines order_lines_pkey; Type: CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.order_lines
+    ADD CONSTRAINT order_lines_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: orders orders_pkey; Type: CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.orders
+    ADD CONSTRAINT orders_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: orders orders_po_no_key; Type: CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.orders
+    ADD CONSTRAINT orders_po_no_key UNIQUE (po_no);
+
+
+--
+-- Name: quote_lines quote_lines_pkey; Type: CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.quote_lines
+    ADD CONSTRAINT quote_lines_pkey PRIMARY KEY (quote_id, requisition_line_id);
+
+
+--
+-- Name: quote_requests quote_requests_pkey; Type: CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.quote_requests
+    ADD CONSTRAINT quote_requests_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: quote_requests quote_requests_rfq_no_key; Type: CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.quote_requests
+    ADD CONSTRAINT quote_requests_rfq_no_key UNIQUE (rfq_no);
+
+
+--
+-- Name: quotes quotes_pkey; Type: CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.quotes
+    ADD CONSTRAINT quotes_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: quotes quotes_quote_request_id_supplier_id_key; Type: CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.quotes
+    ADD CONSTRAINT quotes_quote_request_id_supplier_id_key UNIQUE (quote_request_id, supplier_id);
+
+
+--
+-- Name: receipt_lines receipt_lines_pkey; Type: CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.receipt_lines
+    ADD CONSTRAINT receipt_lines_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: receipt_lines receipt_lines_receipt_id_order_line_id_key; Type: CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.receipt_lines
+    ADD CONSTRAINT receipt_lines_receipt_id_order_line_id_key UNIQUE (receipt_id, order_line_id);
+
+
+--
+-- Name: receipts receipts_grn_no_key; Type: CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.receipts
+    ADD CONSTRAINT receipts_grn_no_key UNIQUE (grn_no);
+
+
+--
+-- Name: receipts receipts_pkey; Type: CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.receipts
+    ADD CONSTRAINT receipts_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: receipts receipts_ticket_id_key; Type: CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.receipts
+    ADD CONSTRAINT receipts_ticket_id_key UNIQUE (ticket_id);
+
+
+--
+-- Name: requisition_lines requisition_lines_pkey; Type: CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.requisition_lines
+    ADD CONSTRAINT requisition_lines_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: requisition_lines requisition_lines_requisition_id_line_no_key; Type: CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.requisition_lines
+    ADD CONSTRAINT requisition_lines_requisition_id_line_no_key UNIQUE (requisition_id, line_no);
+
+
+--
+-- Name: requisitions requisitions_pkey; Type: CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.requisitions
+    ADD CONSTRAINT requisitions_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: requisitions requisitions_req_no_key; Type: CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.requisitions
+    ADD CONSTRAINT requisitions_req_no_key UNIQUE (req_no);
+
+
+--
+-- Name: settings settings_pkey; Type: CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.settings
+    ADD CONSTRAINT settings_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: supplier_profiles supplier_profiles_pkey; Type: CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.supplier_profiles
+    ADD CONSTRAINT supplier_profiles_pkey PRIMARY KEY (supplier_id);
 
 
 --
@@ -14977,6 +15814,13 @@ CREATE UNIQUE INDEX ux_trip_routes_live ON fleet.trip_routes USING btree (appoin
 
 
 --
+-- Name: attendance_breaks_attendance_record_id_resumed_at_index; Type: INDEX; Schema: hr; Owner: -
+--
+
+CREATE INDEX attendance_breaks_attendance_record_id_resumed_at_index ON hr.attendance_breaks USING btree (attendance_record_id, resumed_at);
+
+
+--
 -- Name: attendance_face_verifications_action_created_at_index; Type: INDEX; Schema: hr; Owner: -
 --
 
@@ -14995,6 +15839,27 @@ CREATE INDEX attendance_face_verifications_attendance_record_id_index ON hr.atte
 --
 
 CREATE INDEX attendance_face_verifications_user_id_index ON hr.attendance_face_verifications USING btree (user_id);
+
+
+--
+-- Name: employee_resources_status_created_by_index; Type: INDEX; Schema: hr; Owner: -
+--
+
+CREATE INDEX employee_resources_status_created_by_index ON hr.employee_resources USING btree (status, created_by);
+
+
+--
+-- Name: hr_types_category_index; Type: INDEX; Schema: hr; Owner: -
+--
+
+CREATE INDEX hr_types_category_index ON hr.hr_types USING btree (category);
+
+
+--
+-- Name: hr_types_category_status_index; Type: INDEX; Schema: hr; Owner: -
+--
+
+CREATE INDEX hr_types_category_status_index ON hr.hr_types USING btree (category, status);
 
 
 --
@@ -15338,6 +16203,76 @@ CREATE INDEX ix_request_log_at ON platform.request_log USING btree (at DESC);
 --
 
 CREATE INDEX ix_price_items_lookup ON pricing.price_list_items USING btree (sku, uom, valid_from);
+
+
+--
+-- Name: ix_procurement_files_subject; Type: INDEX; Schema: procurement; Owner: -
+--
+
+CREATE INDEX ix_procurement_files_subject ON procurement.files USING btree (subject_id, uploaded_at);
+
+
+--
+-- Name: ix_procurement_orders_requisition; Type: INDEX; Schema: procurement; Owner: -
+--
+
+CREATE INDEX ix_procurement_orders_requisition ON procurement.orders USING btree (requisition_id);
+
+
+--
+-- Name: ix_procurement_orders_status; Type: INDEX; Schema: procurement; Owner: -
+--
+
+CREATE INDEX ix_procurement_orders_status ON procurement.orders USING btree (status, deliver_by);
+
+
+--
+-- Name: ix_procurement_orders_supplier; Type: INDEX; Schema: procurement; Owner: -
+--
+
+CREATE INDEX ix_procurement_orders_supplier ON procurement.orders USING btree (supplier_id, status);
+
+
+--
+-- Name: ix_procurement_receipt_lines_order_line; Type: INDEX; Schema: procurement; Owner: -
+--
+
+CREATE INDEX ix_procurement_receipt_lines_order_line ON procurement.receipt_lines USING btree (order_line_id);
+
+
+--
+-- Name: ix_procurement_receipts_order; Type: INDEX; Schema: procurement; Owner: -
+--
+
+CREATE INDEX ix_procurement_receipts_order ON procurement.receipts USING btree (order_id, received_on);
+
+
+--
+-- Name: ix_procurement_requisitions_requester; Type: INDEX; Schema: procurement; Owner: -
+--
+
+CREATE INDEX ix_procurement_requisitions_requester ON procurement.requisitions USING btree (requester_id, created_at DESC);
+
+
+--
+-- Name: ix_procurement_requisitions_status; Type: INDEX; Schema: procurement; Owner: -
+--
+
+CREATE INDEX ix_procurement_requisitions_status ON procurement.requisitions USING btree (status, created_at DESC);
+
+
+--
+-- Name: ux_procurement_invoices_supplier_no; Type: INDEX; Schema: procurement; Owner: -
+--
+
+CREATE UNIQUE INDEX ux_procurement_invoices_supplier_no ON procurement.invoices USING btree (supplier_id, lower(invoice_no));
+
+
+--
+-- Name: ux_procurement_quote_requests_open; Type: INDEX; Schema: procurement; Owner: -
+--
+
+CREATE UNIQUE INDEX ux_procurement_quote_requests_open ON procurement.quote_requests USING btree (requisition_id) WHERE (status = 'OPEN'::text);
 
 
 --
@@ -16328,6 +17263,118 @@ CREATE TRIGGER trg_request_log_keep BEFORE DELETE OR UPDATE ON platform.request_
 
 
 --
+-- Name: budgets budgets_keep; Type: TRIGGER; Schema: procurement; Owner: -
+--
+
+CREATE TRIGGER budgets_keep BEFORE DELETE ON procurement.budgets FOR EACH ROW EXECUTE FUNCTION procurement.refuse_delete();
+
+
+--
+-- Name: category_accounts category_accounts_keep; Type: TRIGGER; Schema: procurement; Owner: -
+--
+
+CREATE TRIGGER category_accounts_keep BEFORE DELETE ON procurement.category_accounts FOR EACH ROW EXECUTE FUNCTION procurement.refuse_delete();
+
+
+--
+-- Name: files files_keep; Type: TRIGGER; Schema: procurement; Owner: -
+--
+
+CREATE TRIGGER files_keep BEFORE DELETE ON procurement.files FOR EACH ROW EXECUTE FUNCTION procurement.refuse_delete();
+
+
+--
+-- Name: invoice_lines invoice_lines_keep; Type: TRIGGER; Schema: procurement; Owner: -
+--
+
+CREATE TRIGGER invoice_lines_keep BEFORE DELETE ON procurement.invoice_lines FOR EACH ROW EXECUTE FUNCTION procurement.refuse_delete();
+
+
+--
+-- Name: invoices invoices_keep; Type: TRIGGER; Schema: procurement; Owner: -
+--
+
+CREATE TRIGGER invoices_keep BEFORE DELETE ON procurement.invoices FOR EACH ROW EXECUTE FUNCTION procurement.refuse_delete();
+
+
+--
+-- Name: order_lines order_lines_keep; Type: TRIGGER; Schema: procurement; Owner: -
+--
+
+CREATE TRIGGER order_lines_keep BEFORE DELETE ON procurement.order_lines FOR EACH ROW EXECUTE FUNCTION procurement.refuse_delete();
+
+
+--
+-- Name: orders orders_keep; Type: TRIGGER; Schema: procurement; Owner: -
+--
+
+CREATE TRIGGER orders_keep BEFORE DELETE ON procurement.orders FOR EACH ROW EXECUTE FUNCTION procurement.refuse_delete();
+
+
+--
+-- Name: quote_lines quote_lines_keep; Type: TRIGGER; Schema: procurement; Owner: -
+--
+
+CREATE TRIGGER quote_lines_keep BEFORE DELETE ON procurement.quote_lines FOR EACH ROW EXECUTE FUNCTION procurement.refuse_delete();
+
+
+--
+-- Name: quote_requests quote_requests_keep; Type: TRIGGER; Schema: procurement; Owner: -
+--
+
+CREATE TRIGGER quote_requests_keep BEFORE DELETE ON procurement.quote_requests FOR EACH ROW EXECUTE FUNCTION procurement.refuse_delete();
+
+
+--
+-- Name: quotes quotes_keep; Type: TRIGGER; Schema: procurement; Owner: -
+--
+
+CREATE TRIGGER quotes_keep BEFORE DELETE ON procurement.quotes FOR EACH ROW EXECUTE FUNCTION procurement.refuse_delete();
+
+
+--
+-- Name: receipt_lines receipt_lines_keep; Type: TRIGGER; Schema: procurement; Owner: -
+--
+
+CREATE TRIGGER receipt_lines_keep BEFORE DELETE ON procurement.receipt_lines FOR EACH ROW EXECUTE FUNCTION procurement.refuse_delete();
+
+
+--
+-- Name: receipts receipts_keep; Type: TRIGGER; Schema: procurement; Owner: -
+--
+
+CREATE TRIGGER receipts_keep BEFORE DELETE ON procurement.receipts FOR EACH ROW EXECUTE FUNCTION procurement.refuse_delete();
+
+
+--
+-- Name: requisition_lines requisition_lines_keep; Type: TRIGGER; Schema: procurement; Owner: -
+--
+
+CREATE TRIGGER requisition_lines_keep BEFORE DELETE ON procurement.requisition_lines FOR EACH ROW EXECUTE FUNCTION procurement.refuse_line_delete();
+
+
+--
+-- Name: requisitions requisitions_keep; Type: TRIGGER; Schema: procurement; Owner: -
+--
+
+CREATE TRIGGER requisitions_keep BEFORE DELETE ON procurement.requisitions FOR EACH ROW EXECUTE FUNCTION procurement.refuse_delete();
+
+
+--
+-- Name: settings settings_keep; Type: TRIGGER; Schema: procurement; Owner: -
+--
+
+CREATE TRIGGER settings_keep BEFORE DELETE ON procurement.settings FOR EACH ROW EXECUTE FUNCTION procurement.refuse_delete();
+
+
+--
+-- Name: supplier_profiles supplier_profiles_keep; Type: TRIGGER; Schema: procurement; Owner: -
+--
+
+CREATE TRIGGER supplier_profiles_keep BEFORE DELETE ON procurement.supplier_profiles FOR EACH ROW EXECUTE FUNCTION procurement.refuse_delete();
+
+
+--
 -- Name: boq_lines boq_lines_lock; Type: TRIGGER; Schema: production; Owner: -
 --
 
@@ -17191,6 +18238,14 @@ ALTER TABLE ONLY hr.assets
 
 
 --
+-- Name: attendance_breaks attendance_breaks_attendance_record_id_foreign; Type: FK CONSTRAINT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.attendance_breaks
+    ADD CONSTRAINT attendance_breaks_attendance_record_id_foreign FOREIGN KEY (attendance_record_id) REFERENCES hr.attendance_records(id) ON DELETE CASCADE;
+
+
+--
 -- Name: attendance_face_verifications attendance_face_verifications_user_id_foreign; Type: FK CONSTRAINT; Schema: hr; Owner: -
 --
 
@@ -17308,6 +18363,14 @@ ALTER TABLE ONLY hr.awards
 
 ALTER TABLE ONLY hr.branches
     ADD CONSTRAINT branches_created_by_foreign FOREIGN KEY (created_by) REFERENCES hr.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: candidate_assessments candidate_assessments_assessment_type_id_foreign; Type: FK CONSTRAINT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.candidate_assessments
+    ADD CONSTRAINT candidate_assessments_assessment_type_id_foreign FOREIGN KEY (assessment_type_id) REFERENCES hr.hr_types(id) ON DELETE SET NULL;
 
 
 --
@@ -17452,6 +18515,14 @@ ALTER TABLE ONLY hr.complaints
 
 ALTER TABLE ONLY hr.complaints
     ADD CONSTRAINT complaints_assigned_to_foreign FOREIGN KEY (assigned_to) REFERENCES hr.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: complaints complaints_complaint_type_id_foreign; Type: FK CONSTRAINT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.complaints
+    ADD CONSTRAINT complaints_complaint_type_id_foreign FOREIGN KEY (complaint_type_id) REFERENCES hr.hr_types(id) ON DELETE SET NULL;
 
 
 --
@@ -17759,6 +18830,14 @@ ALTER TABLE ONLY hr.employee_goals
 
 
 --
+-- Name: employee_resources employee_resources_created_by_foreign; Type: FK CONSTRAINT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.employee_resources
+    ADD CONSTRAINT employee_resources_created_by_foreign FOREIGN KEY (created_by) REFERENCES hr.users(id) ON DELETE CASCADE;
+
+
+--
 -- Name: employee_review_ratings employee_review_ratings_employee_review_id_foreign; Type: FK CONSTRAINT; Schema: hr; Owner: -
 --
 
@@ -18055,6 +19134,14 @@ ALTER TABLE ONLY hr.hr_documents
 
 
 --
+-- Name: hr_types hr_types_created_by_foreign; Type: FK CONSTRAINT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.hr_types
+    ADD CONSTRAINT hr_types_created_by_foreign FOREIGN KEY (created_by) REFERENCES hr.users(id) ON DELETE CASCADE;
+
+
+--
 -- Name: interview_feedback interview_feedback_created_by_foreign; Type: FK CONSTRAINT; Schema: hr; Owner: -
 --
 
@@ -18284,6 +19371,14 @@ ALTER TABLE ONLY hr.leave_applications
 
 ALTER TABLE ONLY hr.leave_applications
     ADD CONSTRAINT leave_applications_leave_type_id_foreign FOREIGN KEY (leave_type_id) REFERENCES hr.leave_types(id) ON DELETE CASCADE;
+
+
+--
+-- Name: leave_applications leave_applications_reliever_id_foreign; Type: FK CONSTRAINT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.leave_applications
+    ADD CONSTRAINT leave_applications_reliever_id_foreign FOREIGN KEY (reliever_id) REFERENCES hr.users(id) ON DELETE SET NULL;
 
 
 --
@@ -18623,6 +19718,14 @@ ALTER TABLE ONLY hr.payroll_runs
 
 
 --
+-- Name: payroll_runs payroll_runs_reversed_by_foreign; Type: FK CONSTRAINT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.payroll_runs
+    ADD CONSTRAINT payroll_runs_reversed_by_foreign FOREIGN KEY (reversed_by) REFERENCES hr.users(id) ON DELETE SET NULL;
+
+
+--
 -- Name: payslips payslips_created_by_foreign; Type: FK CONSTRAINT; Schema: hr; Owner: -
 --
 
@@ -18796,6 +19899,14 @@ ALTER TABLE ONLY hr.terminations
 
 ALTER TABLE ONLY hr.terminations
     ADD CONSTRAINT terminations_employee_id_foreign FOREIGN KEY (employee_id) REFERENCES hr.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: terminations terminations_termination_type_id_foreign; Type: FK CONSTRAINT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.terminations
+    ADD CONSTRAINT terminations_termination_type_id_foreign FOREIGN KEY (termination_type_id) REFERENCES hr.hr_types(id) ON DELETE SET NULL;
 
 
 --
@@ -19039,6 +20150,14 @@ ALTER TABLE ONLY hr.warnings
 
 
 --
+-- Name: warnings warnings_warning_type_id_foreign; Type: FK CONSTRAINT; Schema: hr; Owner: -
+--
+
+ALTER TABLE ONLY hr.warnings
+    ADD CONSTRAINT warnings_warning_type_id_foreign FOREIGN KEY (warning_type_id) REFERENCES hr.hr_types(id) ON DELETE SET NULL;
+
+
+--
 -- Name: web_authn_credentials web_authn_credentials_user_id_foreign; Type: FK CONSTRAINT; Schema: hr; Owner: -
 --
 
@@ -19276,6 +20395,190 @@ ALTER TABLE ONLY pricing.price_lists
 
 ALTER TABLE ONLY pricing.tax_components
     ADD CONSTRAINT tax_components_tax_code_fkey FOREIGN KEY (tax_code) REFERENCES pricing.tax_codes(code);
+
+
+--
+-- Name: invoice_lines invoice_lines_invoice_id_fkey; Type: FK CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.invoice_lines
+    ADD CONSTRAINT invoice_lines_invoice_id_fkey FOREIGN KEY (invoice_id) REFERENCES procurement.invoices(id);
+
+
+--
+-- Name: invoice_lines invoice_lines_order_line_id_fkey; Type: FK CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.invoice_lines
+    ADD CONSTRAINT invoice_lines_order_line_id_fkey FOREIGN KEY (order_line_id) REFERENCES procurement.order_lines(id);
+
+
+--
+-- Name: invoices invoices_order_id_fkey; Type: FK CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.invoices
+    ADD CONSTRAINT invoices_order_id_fkey FOREIGN KEY (order_id) REFERENCES procurement.orders(id);
+
+
+--
+-- Name: invoices invoices_supplier_id_fkey; Type: FK CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.invoices
+    ADD CONSTRAINT invoices_supplier_id_fkey FOREIGN KEY (supplier_id) REFERENCES payables.suppliers(id);
+
+
+--
+-- Name: order_lines order_lines_item_id_fkey; Type: FK CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.order_lines
+    ADD CONSTRAINT order_lines_item_id_fkey FOREIGN KEY (item_id) REFERENCES inventory.items(id);
+
+
+--
+-- Name: order_lines order_lines_order_id_fkey; Type: FK CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.order_lines
+    ADD CONSTRAINT order_lines_order_id_fkey FOREIGN KEY (order_id) REFERENCES procurement.orders(id);
+
+
+--
+-- Name: order_lines order_lines_requisition_line_id_fkey; Type: FK CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.order_lines
+    ADD CONSTRAINT order_lines_requisition_line_id_fkey FOREIGN KEY (requisition_line_id) REFERENCES procurement.requisition_lines(id);
+
+
+--
+-- Name: orders orders_quote_id_fkey; Type: FK CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.orders
+    ADD CONSTRAINT orders_quote_id_fkey FOREIGN KEY (quote_id) REFERENCES procurement.quotes(id);
+
+
+--
+-- Name: orders orders_requisition_id_fkey; Type: FK CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.orders
+    ADD CONSTRAINT orders_requisition_id_fkey FOREIGN KEY (requisition_id) REFERENCES procurement.requisitions(id);
+
+
+--
+-- Name: orders orders_supplier_id_fkey; Type: FK CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.orders
+    ADD CONSTRAINT orders_supplier_id_fkey FOREIGN KEY (supplier_id) REFERENCES payables.suppliers(id);
+
+
+--
+-- Name: quote_lines quote_lines_quote_id_fkey; Type: FK CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.quote_lines
+    ADD CONSTRAINT quote_lines_quote_id_fkey FOREIGN KEY (quote_id) REFERENCES procurement.quotes(id);
+
+
+--
+-- Name: quote_lines quote_lines_requisition_line_id_fkey; Type: FK CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.quote_lines
+    ADD CONSTRAINT quote_lines_requisition_line_id_fkey FOREIGN KEY (requisition_line_id) REFERENCES procurement.requisition_lines(id);
+
+
+--
+-- Name: quote_requests quote_requests_awarded_supplier_fkey; Type: FK CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.quote_requests
+    ADD CONSTRAINT quote_requests_awarded_supplier_fkey FOREIGN KEY (awarded_supplier) REFERENCES payables.suppliers(id);
+
+
+--
+-- Name: quote_requests quote_requests_requisition_id_fkey; Type: FK CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.quote_requests
+    ADD CONSTRAINT quote_requests_requisition_id_fkey FOREIGN KEY (requisition_id) REFERENCES procurement.requisitions(id);
+
+
+--
+-- Name: quotes quotes_quote_request_id_fkey; Type: FK CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.quotes
+    ADD CONSTRAINT quotes_quote_request_id_fkey FOREIGN KEY (quote_request_id) REFERENCES procurement.quote_requests(id);
+
+
+--
+-- Name: quotes quotes_supplier_id_fkey; Type: FK CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.quotes
+    ADD CONSTRAINT quotes_supplier_id_fkey FOREIGN KEY (supplier_id) REFERENCES payables.suppliers(id);
+
+
+--
+-- Name: receipt_lines receipt_lines_invoice_id_fkey; Type: FK CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.receipt_lines
+    ADD CONSTRAINT receipt_lines_invoice_id_fkey FOREIGN KEY (invoice_id) REFERENCES procurement.invoices(id);
+
+
+--
+-- Name: receipt_lines receipt_lines_order_line_id_fkey; Type: FK CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.receipt_lines
+    ADD CONSTRAINT receipt_lines_order_line_id_fkey FOREIGN KEY (order_line_id) REFERENCES procurement.order_lines(id);
+
+
+--
+-- Name: receipt_lines receipt_lines_receipt_id_fkey; Type: FK CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.receipt_lines
+    ADD CONSTRAINT receipt_lines_receipt_id_fkey FOREIGN KEY (receipt_id) REFERENCES procurement.receipts(id);
+
+
+--
+-- Name: receipts receipts_order_id_fkey; Type: FK CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.receipts
+    ADD CONSTRAINT receipts_order_id_fkey FOREIGN KEY (order_id) REFERENCES procurement.orders(id);
+
+
+--
+-- Name: requisition_lines requisition_lines_item_id_fkey; Type: FK CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.requisition_lines
+    ADD CONSTRAINT requisition_lines_item_id_fkey FOREIGN KEY (item_id) REFERENCES inventory.items(id);
+
+
+--
+-- Name: requisition_lines requisition_lines_requisition_id_fkey; Type: FK CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.requisition_lines
+    ADD CONSTRAINT requisition_lines_requisition_id_fkey FOREIGN KEY (requisition_id) REFERENCES procurement.requisitions(id);
+
+
+--
+-- Name: supplier_profiles supplier_profiles_supplier_id_fkey; Type: FK CONSTRAINT; Schema: procurement; Owner: -
+--
+
+ALTER TABLE ONLY procurement.supplier_profiles
+    ADD CONSTRAINT supplier_profiles_supplier_id_fkey FOREIGN KEY (supplier_id) REFERENCES payables.suppliers(id);
 
 
 --
@@ -19994,5 +21297,5 @@ ALTER TABLE ONLY weighbridge.tickets
 -- PostgreSQL database dump complete
 --
 
-\unrestrict T8W5QmRKSjMmK9xyhSR5wBRr7OtWyIfKMMUdvpohcuDjWyBsJtBMqeSzV3Q3EZ4
+\unrestrict 0BbsA06eveBTle1XlFt6tJN76imADeJvad91eqccgTMRlBcqa8lKStht9pgtTj2
 

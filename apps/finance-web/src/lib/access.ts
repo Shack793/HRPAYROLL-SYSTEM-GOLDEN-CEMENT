@@ -22,6 +22,8 @@ export const PAGE_ACCESS: Record<string, readonly string[]> = {
   "/sales/plan": ["SALES_VIEW"],
   "/sales/distributors": ["SALES_VIEW"],
   "/sales/claims": ["SALES_VIEW"],
+  // Anonymous complaints from distributors and retailers: the sales manager and the executive.
+  "/sales/complaints": ["SALES_APPROVE", "EXECUTIVE_VIEW"],
   "/sales/applications": ["SALES_ORDERS", "SALES_APPROVE"],
   "/sales/team": ["SALES_VIEW"],
   "/finance/receivables/notices": ["RECEIPTS_RECORD"],
@@ -82,6 +84,15 @@ export const PAGE_ACCESS: Record<string, readonly string[]> = {
   "/operations/hse": ["HSE_VIEW"],
   "/operations/hse/report": ["OPERATIONS_VIEW"],
   "/operations/lab": ["QUALITY_VIEW"],
+  "/procurement": ["PROCUREMENT_VIEW"],
+  "/procurement/requisitions": ["OPERATIONS_VIEW", "FINANCE_VIEW", "COMPLIANCE_VIEW", "PROCUREMENT_VIEW"],
+  "/procurement/quotes": ["PROCUREMENT_VIEW"],
+  "/procurement/orders": ["PROCUREMENT_VIEW"],
+  "/procurement/receiving": ["PROCUREMENT_VIEW"],
+  "/procurement/invoices": ["PAYABLES_EDIT", "PROCUREMENT_VIEW"],
+  "/procurement/suppliers": ["PROCUREMENT_VIEW"],
+  "/procurement/stock": ["PROCUREMENT_VIEW"],
+  "/management": ["MANAGEMENT_VIEW"],
   "/corporate": ["COMPLIANCE_VIEW"],
   "/finance/suppliers": ["SUPPLIERS_MANAGE"],
   // A company driver's own trips, from their phone.
@@ -96,8 +107,9 @@ const PLANT_HOME: [string, string][] = [
   ["driver", "/driver"],
   ["operations_supervisor", "/operations/approvals"], ["weighbridge_operator", "/operations/dashboard"],
   ["raw_material_officer", "/operations/warehouse"], ["finished_goods_officer", "/operations/production"],
-  ["appointment_officer", "/operations/appointments"], ["gate_officer", "/operations/gate"],
+  ["appointment_officer", "/operations/appointments"],
   ["hse_manager", "/operations/hse"], ["hse_officer", "/operations/hse"], ["quality_manager", "/operations/lab"], ["lab_analyst", "/operations/lab"],
+  ["procurement_officer", "/procurement"], ["general_manager", "/management"],
   ["corporate_affairs_head", "/corporate"], ["corporate_affairs_officer", "/corporate"], ["operations_viewer", "/operations"],
 ];
 const STAFF_PERMISSIONS = ["FINANCE_VIEW", "OPERATIONS_VIEW", "COMPLIANCE_VIEW", "STAFF_MANAGE"];
@@ -105,7 +117,7 @@ export function isStaff(permissions: readonly string[] | null | undefined): bool
   return (permissions ?? []).some((p) => STAFF_PERMISSIONS.includes(p));
 }
 /** Pages that belong to the person rather than to a job: reachable, but never anyone's landing page. */
-const PERSONAL_PAGES = ["/profile", "/messages"];
+const PERSONAL_PAGES = ["/profile", "/messages", "/procurement/requisitions"];
 
 const pagePaths = Object.keys(PAGE_ACCESS).sort((a, b) => b.length - a.length);
 

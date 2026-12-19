@@ -65,7 +65,7 @@ class WeighbridgeIntegrationTest {
     static final CurrentUser OTHER_OPERATOR = person("t-wb-operator2", "Kwesi Appiah", Roles.WEIGHBRIDGE_OPERATOR);
     static final CurrentUser SUPERVISOR = person("t-ops-supervisor", "Akosua Darko", Roles.OPERATIONS_SUPERVISOR);
     static final CurrentUser PACKING = person("t-packing", "Esi Mensah", Roles.FINISHED_GOODS_OFFICER);
-    static final CurrentUser GATE = person("t-gate", "Kofi Boakye", Roles.GATE_OFFICER);
+    static final CurrentUser GATE = person("t-gate", "Kofi Boakye", Roles.WEIGHBRIDGE_OPERATOR);
     static final CurrentUser APPOINTMENTS = person("t-appointments", "Nana Adjei", Roles.APPOINTMENT_OFFICER);
     static final CurrentUser SOFTWARE = new CurrentUser("svc-weighbridge-software", "service-account-weighbridge-service", "Weighbridge software", null,
             Set.of(), Set.of(), Set.of("finance.inventory.write"), null, "weighbridge-service", "1", true);
@@ -1152,7 +1152,7 @@ class WeighbridgeIntegrationTest {
         });
         assertRule(()->as(GATE,()->gate.admitCement(slip.slipNo().toLowerCase())),"ALREADY_IN");
         assertRule(()->as(GATE,()->gate.admitOther(new Gate.OtherEntry("OTHER",reg,"Visitor","Driver","Repairs"))),"CEMENT_TRUCK");
-        assertRule(()->as(OPERATOR,()->gate.admitOther(new Gate.OtherEntry("OTHER",reg("QB"),null,null,"Visitor"))),"FORBIDDEN");
+        assertRule(()->as(SUPERVISOR,()->gate.admitOther(new Gate.OtherEntry("OTHER",reg("QB"),null,null,"Visitor"))),"FORBIDDEN");
     }
 
     @Test

@@ -93,7 +93,7 @@ export default function ApprovalsView() {
 
       {items.length ? (
         <div className="mb-4 flex flex-wrap items-center gap-2.5">
-          <SearchBox value={q} onChange={setQ} placeholder="Search orders" className="sm:w-52" />
+          <SearchBox value={q} onChange={setQ} placeholder="Order or distributor" className="sm:w-52" />
           <Segmented value={show} onChange={setShow} options={[
             { value: "all", label: "All", count: items.length }, { value: "late", label: "Over 2 h", count: late },
             { value: "clear", label: "Clear", count: clear.length }, { value: "review", label: "Needs a look", count: items.length - clear.length },
@@ -212,12 +212,10 @@ function QueueCard({ item: i, focused, selected, onSelect, onApprove, onReturn, 
 function QuickApprove({ item, onClose }: { item: QueueItem | null; onClose: () => void }) {
   const o = item?.order;
   const [day, setDay] = React.useState("");
-  const [point, setPoint] = React.useState("");
   const [note, setNote] = React.useState("");
   const [repriced, setRepriced] = React.useState<string | null>(null);
-  React.useEffect(() => { if (o) { setDay(o.requestedDate < today() ? today() : o.requestedDate); setPoint(""); setNote(""); setRepriced(null); } }, [o]);
-  const bagged = item?.lines.some((l) => l.kind === "PRODUCT" && l.uom === "BAG");
-  const approve = useAction(() => api<Decision>(`/api/v1/sales/orders/${o!.id}/approve`, { body: { note: note || null, scheduledDate: day, loadingPoint: point ? Number(point) : null } }), {
+  React.useEffect(() => { if (o) { setDay(o.requestedDate < today() ? today() : o.requestedDate); setNote(""); setRepriced(null); } }, [o]);
+  const approve = useAction(() => api<Decision>(`/api/v1/sales/orders/${o!.id}/approve`, { body: { note: note || null, scheduledDate: day } }), {
     success: (d) => d.repriced ? "Prices changed: check the new total" : d.order.status === "CONFIRMED" ? `${d.order.orderNo} confirmed: loading slips issued` : `${d.order.orderNo} approved: waiting for payment or credit`,
     invalidate: ["/api/v1/sales"],
     onSuccess: (d) => { if (d.repriced) setRepriced(d.message); else onClose(); },
@@ -234,11 +232,6 @@ function QuickApprove({ item, onClose }: { item: QueueItem | null; onClose: () =
             <Field label={o.collection === "DELIVERY" ? "Delivery day" : "Pickup day"} hint={day !== o.requestedDate ? `They asked for ${shortDay(o.requestedDate)}` : "As asked"}>
               <Input type="date" value={day} min={today()} onChange={(e) => setDay(e.target.value)} />
             </Field>
-            {bagged ? (
-              <Field label="Loading point">
-                <NativeSelect value={point} onChange={(e) => setPoint(e.target.value)}><option value="">Quietest point</option>{[1, 2, 3, 4].map((p) => <option key={p} value={p}>Point {p}</option>)}</NativeSelect>
-              </Field>
-            ) : null}
           </div>
           <Checks checks={item.checks} compact />
           <Field label="Note to the distributor (optional)"><Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} /></Field>

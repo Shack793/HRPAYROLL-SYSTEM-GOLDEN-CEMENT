@@ -23,7 +23,7 @@ const REQUIRED: Record<string, string> = {
 };
 /** Which field an answer from the server is about. */
 const FIELD_OF: Record<string, string> = {
-  EMAIL_INVALID: "email", BAD_PHONE: "phone", BAD_TIN: "tin", BAD_REGION: "region", BAD_GPS: "digitalAddress",
+  EMAIL_INVALID: "email", BAD_PHONE: "phone", BAD_TIN: "tin", TIN_REQUIRED: "tin", BAD_REGION: "region", BAD_GPS: "digitalAddress",
   DOCUMENTS_REQUIRED: "documents", BAD_DOCUMENT: "documents", FILE_TYPE: "documents", FILE_TOO_LARGE: "documents", FILE_EMPTY: "documents",
 };
 
@@ -93,7 +93,7 @@ export function RegisterForm() {
       <form onSubmit={submit} className="mt-6 grid gap-6" noValidate>
         <Section icon={<Building2 />} title="Business" hint="As registered with the Registrar-General's Department">
           <Field className="content-start sm:col-span-2" label="Business name" error={errors.businessName}><Input name="businessName" maxLength={160} autoComplete="organization" /></Field>
-          <Field className="content-start" label="TIN (optional)" error={errors.tin}><Input name="tin" maxLength={20} placeholder="C0012345678" /></Field>
+          <Field className="content-start" label="TIN" hint={errors.tin ? undefined : "Or your Ghana Card number"} error={errors.tin}><Input name="tin" required maxLength={20} placeholder="C0012345678" autoCapitalize="characters" /></Field>
         </Section>
         <Section icon={<UserRound />} title="Contact person" hint="The account owner">
           <Field className="content-start" label="First name" error={errors.contactFirst}><Input name="contactFirst" maxLength={80} autoComplete="given-name" /></Field>

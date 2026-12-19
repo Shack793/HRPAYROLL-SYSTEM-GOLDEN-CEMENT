@@ -364,10 +364,6 @@
         "description": "Confirm material offloads through the site API"
       },
       {
-        "name": "gate_officer",
-        "description": "Record checked cement gate exits through the site API"
-      },
-      {
         "name": "driver",
         "description": "Driver: drives a company truck; sees their own trips on their phone, chooses the route, shares the truck's location on the road, confirms deliveries and asks for fuel"
       },
@@ -414,6 +410,14 @@
       {
         "name": "corporate_affairs_head",
         "description": "Head of corporate affairs: signs or returns requests (never their own) and follows progress by pillar"
+      },
+      {
+        "name": "procurement_officer",
+        "description": "Procurement officer: buys for the plant: quotes, purchase orders, suppliers and deliveries"
+      },
+      {
+        "name": "general_manager",
+        "description": "General manager: sees the whole plant and approves requisitions and purchase orders"
       }
     ],
     "client": {
@@ -1573,27 +1577,6 @@
       ]
     },
     {
-      "id": "5b8e2f40-9c1d-4a7e-b3f6-2d9a7c4e8f15",
-      "username": "gate",
-      "email": "gate@pms.local",
-      "emailVerified": true,
-      "firstName": "Kofi",
-      "lastName": "Boakye",
-      "enabled": true,
-      "credentials": [
-        {
-          "type": "password",
-          "value": "Cement@2026!",
-          "temporary": false
-        }
-      ],
-      "realmRoles": [
-        "gate_officer",
-        "employee",
-        "default-roles-pms"
-      ]
-    },
-    {
       "id": "7d2c4e81-3a5f-4b9e-8c10-4f6a2b9d1e10",
       "username": "driver",
       "email": "driver@pms.local",
@@ -1739,6 +1722,48 @@
         "employee",
         "default-roles-pms"
       ]
+    },
+    {
+      "id": "aa3eaf14-9a83-45bf-b375-09d17cd7920b",
+      "username": "procurement",
+      "email": "procurement@pms.local",
+      "emailVerified": true,
+      "firstName": "Yaw",
+      "lastName": "Ofori",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Cement@2026!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "procurement_officer",
+        "employee",
+        "default-roles-pms"
+      ]
+    },
+    {
+      "id": "05e0e773-0e9b-4acb-b561-f8b054b7db65",
+      "username": "gm",
+      "email": "gm@pms.local",
+      "emailVerified": true,
+      "firstName": "Nana",
+      "lastName": "Addo",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Cement@2026!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "general_manager",
+        "employee",
+        "default-roles-pms"
+      ]
     }
   ],
   "components": {
@@ -1782,7 +1807,6 @@
         "hr_manager",
         "receptionist",
         "employee",
-        "gate_officer",
         "warehouse_officer",
         "weighbridge_supervisor",
         "driver",
@@ -1791,7 +1815,9 @@
         "lab_analyst",
         "quality_manager",
         "corporate_affairs_officer",
-        "corporate_affairs_head"
+        "corporate_affairs_head",
+        "procurement_officer",
+        "general_manager"
       ]
     },
     {
@@ -1813,7 +1839,6 @@
         "appointment_officer",
         "weighbridge_operator",
         "weighbridge_supervisor",
-        "gate_officer",
         "raw_material_officer",
         "warehouse_officer",
         "finished_goods_officer",
@@ -1830,7 +1855,9 @@
         "lab_analyst",
         "quality_manager",
         "corporate_affairs_officer",
-        "corporate_affairs_head"
+        "corporate_affairs_head",
+        "procurement_officer",
+        "general_manager"
       ]
     },
     {
@@ -1852,7 +1879,6 @@
         "appointment_officer",
         "weighbridge_operator",
         "weighbridge_supervisor",
-        "gate_officer",
         "raw_material_officer",
         "warehouse_officer",
         "finished_goods_officer",
@@ -1869,7 +1895,9 @@
         "lab_analyst",
         "quality_manager",
         "corporate_affairs_officer",
-        "corporate_affairs_head"
+        "corporate_affairs_head",
+        "procurement_officer",
+        "general_manager"
       ]
     }
   ],

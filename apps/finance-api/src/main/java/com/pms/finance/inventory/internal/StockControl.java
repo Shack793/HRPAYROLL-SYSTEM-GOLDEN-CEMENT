@@ -65,6 +65,9 @@ public class StockControl {
         String location = location(in.location());
         Item item = ledger.item(in.itemId()).filter(Item::active).orElseThrow(() -> new BusinessRuleException("UNKNOWN_ITEM", "Choose the material."));
         mayHandle(location);
+        if ("SPARE".equals(item.kind())) {
+            throw new BusinessRuleException("WRONG_PLACE", item.name() + " is a spare part kept in the stores: use a stores count or issue.");
+        }
         String reason = in.reason() == null ? "" : in.reason().strip().toUpperCase(Locale.ROOT);
         if (!REASONS.contains(reason)) {
             throw new BusinessRuleException("BAD_REASON", "Choose why: opening stock, spillage, moisture, damage, found or other.");
@@ -168,7 +171,7 @@ public class StockControl {
             if (!seen.add(item.id())) {
                 throw new BusinessRuleException("DUPLICATE_LINE", item.name() + " is on the count twice.");
             }
-            if (("FINISHED_GOOD".equals(item.kind())) != InventoryApi.FINISHED_GOODS.equals(location)) {
+            if ("SPARE".equals(item.kind()) || ("FINISHED_GOOD".equals(item.kind())) != InventoryApi.FINISHED_GOODS.equals(location)) {
                 throw new BusinessRuleException("WRONG_PLACE", item.name() + " is not kept there.");
             }
             BigDecimal counted = line.countedQty();
@@ -227,6 +230,44 @@ public class StockControl {
             FROM inventory.counts c
             """;
 
+    @Transactional(readOnly = true)
+    public List<SpareView> stores() {
+        return jdbc.sql("""
+                SELECT i.id AS item_id, i.code, i.name, i.uom, i.critical, i.reorder_level, coalesce(b.quantity, 0) AS quantity,
+                       i.reorder_level IS NOT NULL AND coalesce(b.quantity, 0) < i.reorder_level AS below_reorder
+                FROM inventory.items i LEFT JOIN inventory.balances b ON b.item_id = i.id AND b.location = 'STORES'
+                WHERE i.kind = 'SPARE' AND i.active ORDER BY i.critical DESC, i.name
+                """).query(SpareView.class).list();
+    }
+
+    public SpareIssued issue(SpareIssueInput in) {
+        CurrentUser u = access.user();
+        if (!u.has(Permission.RAW_MATERIALS_MANAGE) && !u.has(Permission.WAREHOUSE_RECEIVE)) {
+            throw new BusinessRuleException("FORBIDDEN", "Your role does not allow you to issue spare parts.");
+        }
+        Item item = ledger.item(in.itemId()).filter(Item::active).orElseThrow(() -> new BusinessRuleException("UNKNOWN_ITEM", "Choose the spare part."));
+        if (!"SPARE".equals(item.kind())) {
+            throw new BusinessRuleException("NOT_A_SPARE", item.name() + " is not a spare part.");
+        }
+        BigDecimal qty = OperationsAccess.positive(in.quantity(), MAX_QTY, "Enter how many " + StockLedger.unit(item) + " to issue.");
+        if (qty.stripTrailingZeros().scale() > (StockLedger.whole(item) ? 0 : 3)) {
+            throw new BusinessRuleException("BAD_QUANTITY", item.name() + " is counted in whole " + StockLedger.unit(item) + ".");
+        }
+        String department = OperationsAccess.requiredText(in.department(), 60, "Enter the department it is issued to.");
+        String note = OperationsAccess.text(in.note(), 500, "The note");
+        BigDecimal held = ledger.balance(item.id(), InventoryApi.STORES);
+        if (held.compareTo(qty) < 0) {
+            throw new BusinessRuleException("NOT_ENOUGH", "There is only " + Amounts.quantityText(held) + " " + StockLedger.unit(item)
+                    + " of " + item.name() + " in the stores.");
+        }
+        UUID id = Ids.newId();
+        ledger.post(new Posting("ISSUE", "STORES_ISSUE", id, department, clock.now(), "Issued to " + department + (note == null ? "" : ". " + note),
+                List.of(new Posting.Line(item.id(), InventoryApi.STORES, qty.negate()))));
+        SpareIssued out = new SpareIssued(id, item.id(), item.code(), item.name(), qty, department, ledger.balance(item.id(), InventoryApi.STORES));
+        audit.record("inventory.spare_issued", "item", item.id(), null, out);
+        return out;
+    }
+
     /* ================================================================ rules */
 
     /** The warehouse and production belong to the raw-material officer, finished goods to the finished-goods officer. */
@@ -240,7 +281,7 @@ public class StockControl {
 
     private static String location(String location) {
         String l = location == null ? "" : location.strip().toUpperCase(Locale.ROOT);
-        if (!StockLedger.LOCATIONS.contains(l)) {
+        if (!StockLedger.LOCATIONS.contains(l) || InventoryApi.STORES.equals(l)) {
             throw new BusinessRuleException("BAD_LOCATION", "Choose the warehouse, production or finished goods.");
         }
         return l;
@@ -251,6 +292,16 @@ public class StockControl {
     }
 
     /* ================================================================ shapes */
+
+    public record SpareIssueInput(UUID itemId, BigDecimal quantity, String department, String note) {
+    }
+
+    public record SpareView(UUID itemId, String code, String name, String uom, boolean critical, BigDecimal reorderLevel, BigDecimal quantity,
+                            boolean belowReorder) {
+    }
+
+    public record SpareIssued(UUID id, UUID itemId, String code, String name, BigDecimal quantity, String department, BigDecimal remaining) {
+    }
 
     public record AdjustmentInput(UUID itemId, String location, BigDecimal quantity, String reason, String note) {
     }

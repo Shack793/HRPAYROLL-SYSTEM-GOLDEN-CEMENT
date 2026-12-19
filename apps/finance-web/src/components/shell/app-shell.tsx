@@ -2,7 +2,7 @@
 
 import type { Me } from "@pms/api-client";
 import { cn, CommandPalette, type CommandItem, Kbd, LiveDot, Menu, Tooltip, compactMoney } from "@pms/ui";
-import { Store, X, ClipboardList, FileText, LayoutDashboard, LogOut, Moon, PackagePlus, PanelLeft, Plus, Receipt, Search, Sun, Truck, UserRound, Users, UsersRound, Wallet } from "lucide-react";
+import { ClipboardList, EyeOff, FileText, LayoutDashboard, LogOut, Moon, PackagePlus, PanelLeft, Plus, Receipt, Search, Store, Sun, Truck, UserRound, Users, UsersRound, Wallet, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
@@ -75,6 +75,7 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
     !portal && (perms.has("SALES_VIEW") || perms.has("RECEIPTS_RECORD")) ? "/api/v1/sales/counts" : null, undefined, { refetchInterval: 60_000 });
   const portalHome = useApi<{ needsYou?: unknown[]; access?: string; retailer?: boolean; approvals?: number; stockLow?: number; counts?: Record<string, number> }>(portal ? "/api/v1/portal/home" : null, undefined, { refetchInterval: 120_000 });
   const retailer = portal && isRetailer(me);
+  const complaints = useApi<{ unread: number }>(!portal && canAccessPage(me, "/sales/complaints") ? "/api/v1/sales/complaints/unread" : null, undefined, { refetchInterval: 120_000 });
   const fleet = useApi<{ total: number }>(!portal && perms.has("FLEET_APPROVE") ? "/api/v1/operations/fleet/approvals/counts" : null, undefined, { refetchInterval: 60_000 });
   const supply = useApi<{ awaitingSignOff: number; unmatched: number }>(!portal && (perms.has("SUPPLY_MANAGE") || perms.has("OPERATIONS_APPROVE"))
     ? "/api/v1/supply/summary" : null, undefined, { refetchInterval: 120_000 });
@@ -83,6 +84,8 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
   const corporate = useApi<{ attention: number }>(!portal && perms.has("COMPLIANCE_VIEW") ? "/api/v1/compliance/summary" : null, undefined, { refetchInterval: 120_000 });
   const planning = useApi<{ orderNow: number; runsOut: number }>(!portal && canAccessPage(me, "/operations/planning") ? "/api/v1/operations/inventory/forecast/summary" : null,
     undefined, { refetchInterval: 120_000 });
+  const purchasing = useApi<{ toApprove: number; toBuy: number; mineReturned: number }>(!portal && canAccessPage(me, "/procurement/requisitions") ? "/api/v1/procurement/summary" : null,
+    undefined, { refetchInterval: 120_000 });
   const badges: Record<string, number | undefined> = {
     approvals: counts.data?.awaitingMe,
     unbilled: unbilled.data?.unbilled,
@@ -90,6 +93,7 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
     orders: sales.data?.waiting,
     held: sales.data?.held,
     claims: perms.has("SALES_VIEW") ? sales.data?.claims : undefined,
+    complaints: complaints.data?.unread,
     applications: sales.data?.applications,
     notices: sales.data?.notices,
     needs: retailer ? (portalHome.data?.counts ? (portalHome.data.counts.declined ?? 0) + (portalHome.data.counts.returned ?? 0) + (portalHome.data.counts.on_the_way ?? 0) : undefined)
@@ -101,6 +105,7 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
     hse: hse.data?.attention,
     lab: lab.data?.attention,
     corporate: corporate.data?.attention,
+    procurement: purchasing.data ? (perms.has("PROCUREMENT_APPROVE") ? purchasing.data.toApprove : 0) + (perms.has("PROCUREMENT_MANAGE") ? purchasing.data.toBuy : 0) + purchasing.data.mineReturned || undefined : undefined,
     planning: (planning.data?.orderNow ?? 0) + (planning.data?.runsOut ?? 0) || undefined,
   };
 
@@ -117,6 +122,7 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
       { href: "/portal/order", label: "Order cement", icon: <PackagePlus /> },
       { href: "/portal/retailer-orders", label: "My orders", icon: <ClipboardList /> },
       { href: "/portal/retailer-billing", label: "My account", icon: <Receipt /> },
+      { href: "/portal/complaint", label: "Send a complaint", icon: <EyeOff /> },
     ] },
   ] : [
     { label: "Ordering", items: [
@@ -132,6 +138,7 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
       { href: "/portal/account", label: "Invoices", icon: <FileText /> },
       { href: "/portal/account?tab=payments", label: "Payments", icon: <Receipt /> },
       { href: "/portal/account?tab=statement", label: "Statement", icon: <FileText /> },
+      { href: "/portal/complaint", label: "Send a complaint", icon: <EyeOff /> },
     ] },
     { label: "Your business", items: [{ href: "/portal/team", label: "Retailers", icon: <Users /> }, { href: "/portal/retailer-orders", label: "Retailer orders", icon: <ClipboardList />, badge: "retailerOrders" }, { href: "/portal/stock", label: "Stock", icon: <Store />, badge: "stockLow" }, { href: "/portal/retailer-billing", label: "Retailer accounts", icon: <Receipt /> }] },
   ];
@@ -169,7 +176,7 @@ function Shell({ me, children, portal = false, hrUrl }: { me: Me; children: Reac
   const currentHref = portal && tab && tab !== "invoices" ? `${pathname}?tab=${tab}` : pathname;
   const isActive = (href: string) => portal
     ? href === currentHref || (!href.includes("?") && href !== "/portal" && !(href === "/portal/team" && currentHref === "/portal/team/dashboard") && currentHref.startsWith(`${href}/`))
-    : ["/finance", "/sales", "/operations", "/operations/hse", "/operations/lab", "/corporate"].includes(href) ? pathname === href
+    : ["/finance", "/sales", "/operations", "/operations/hse", "/operations/lab", "/corporate", "/procurement", "/management"].includes(href) ? pathname === href
       : href === "/driver" ? pathname === href || pathname.startsWith("/driver/trips/") : pathname === href || pathname.startsWith(`${href}/`);
   const plant = pathname.startsWith("/operations") || (perms.has("OPERATIONS_VIEW") && !perms.has("FINANCE_VIEW"));
   // Messages and the profile belong to everyone: the header names the workspace the person starts their day in.

@@ -48,9 +48,8 @@ describe("role-scoped workspace access", () => {
       "/operations/manual-records", "/operations/loading", "/operations/register", "/operations/warehouse", "/operations/production", "/operations/planning", "/operations/fleet"];
     const roles: [string, string[], string, string[]][] = [
       ["appointment_officer", ["FLEET_MANAGE", "APPOINTMENTS_MANAGE"], "/operations/appointments", ["/operations/appointments", "/operations/fleet"]],
-      ["gate_officer", ["GATE_RECORD"], "/operations/gate", ["/operations/gate", "/operations/appointments"]],
-      ["weighbridge_operator", ["WEIGHBRIDGE_RECORD"], "/operations/dashboard",
-        ["/operations/appointments", "/operations/dashboard", "/operations/weighbridge", "/operations/manual-entry", "/operations/manual-records", "/operations/loading", "/operations/register"]],
+      ["weighbridge_operator", ["WEIGHBRIDGE_RECORD", "WEIGHBRIDGE_VIEW", "GATE_RECORD", "WEIGHBRIDGE_GATE"], "/operations/dashboard",
+        ["/operations/appointments", "/operations/dashboard", "/operations/gate", "/operations/weighbridge", "/operations/manual-entry", "/operations/manual-records", "/operations/loading", "/operations/register"]],
       ["raw_material_officer", ["RAW_MATERIALS_MANAGE"], "/operations/warehouse", ["/operations/warehouse", "/operations/production", "/operations/planning"]],
       ["finished_goods_officer", ["FINISHED_GOODS_MANAGE", "BOQ_EDIT"], "/operations/production",
         ["/operations/loading", "/operations/warehouse", "/operations/production", "/operations/planning"]],
@@ -115,6 +114,27 @@ describe("role-scoped workspace access", () => {
     expect(canAccessPage(admin, "/finance")).toBe(true);
     expect(canAccessPage(admin, "/finance/suppliers")).toBe(true);
     expect(isStaff([])).toBe(false);
+  });
+  it("sends procurement and the general manager to their own pages and shows other staff only their requisitions", () => {
+    const buyer = viewer(["OPERATIONS_VIEW", "PROCUREMENT_VIEW", "PROCUREMENT_MANAGE"], ["procurement_officer"]);
+    expect(homeFor(buyer)).toBe("/procurement");
+    for (const path of ["/procurement", "/procurement/quotes", "/procurement/suppliers", "/procurement/requisitions"]) expect([path, canAccessPage(buyer, path)]).toEqual([path, true]);
+    expect(canAccessPage(buyer, "/management")).toBe(false);
+    const manager = viewer(["OPERATIONS_VIEW", "OPERATIONS_OVERSIGHT", "PROCUREMENT_VIEW", "PROCUREMENT_APPROVE", "MANAGEMENT_VIEW"], ["general_manager"]);
+    expect(homeFor(manager)).toBe("/management");
+    expect(canAccessPage(manager, "/procurement/orders")).toBe(true);
+    const staff = viewer(["OPERATIONS_VIEW"], ["hse_officer"]);
+    expect(canAccessPage(staff, "/procurement/requisitions")).toBe(true);
+    for (const path of ["/procurement", "/procurement/quotes", "/procurement/orders", "/procurement/receiving", "/procurement/invoices", "/management"]) expect([path, canAccessPage(staff, path)]).toEqual([path, false]);
+    const store = viewer(["OPERATIONS_VIEW", "RAW_MATERIALS_MANAGE"], ["raw_material_officer"]);
+    expect(canAccessPage(store, "/procurement/receiving")).toBe(false);
+    expect(canAccessPage(store, "/procurement/orders")).toBe(false);
+    expect(canAccessPage(viewer(["OPERATIONS_VIEW", "PROCUREMENT_VIEW", "PROCUREMENT_MANAGE"], ["procurement_officer"]), "/procurement/stock")).toBe(true);
+    expect(canAccessPage(viewer(["FINANCE_VIEW", "PAYABLES_EDIT"], ["finance_officer"]), "/procurement/stock")).toBe(false);
+    expect(canAccessPage(viewer(["OPERATIONS_VIEW"], ["hse_officer"]), "/procurement/stock")).toBe(false);
+    const officer = viewer(["FINANCE_VIEW", "PAYABLES_EDIT", "PAYMENT_RUN"], ["finance_officer"]);
+    for (const path of ["/procurement/requisitions", "/procurement/invoices"]) expect([path, canAccessPage(officer, path)]).toEqual([path, true]);
+    for (const path of ["/procurement", "/procurement/quotes", "/procurement/orders", "/procurement/receiving", "/procurement/suppliers"]) expect([path, canAccessPage(officer, path)]).toEqual([path, false]);
   });
   it("adds up the pages of a sign-in that holds roles from several modules", () => {
     const multiRole = viewer([

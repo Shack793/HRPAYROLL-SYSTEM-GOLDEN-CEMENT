@@ -159,7 +159,7 @@ export function ReceiptDialog({ open, onClose, customerId, invoiceId, invoicePay
 
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Amount received"><MoneyInput id="rc-amount" value={amount} onChange={setAmount} /></Field>
-          <Field label="Reference"><Input placeholder={REF_HINT[method]} value={reference} onChange={(e) => setReference(e.target.value)} className="font-mono" /></Field>
+          <Field label="Payment reference number"><Input placeholder={REF_HINT[method]} value={reference} onChange={(e) => setReference(e.target.value)} className="font-mono" /></Field>
           <Field label="Received"><Input type="datetime-local" value={receivedAt} onChange={(e) => setReceivedAt(e.target.value)} /></Field>
           <Field label="Paid by"><Input value={payer} onChange={(e) => setPayer(e.target.value)} placeholder={customer?.name ?? ""} /></Field>
         </div>

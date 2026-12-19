@@ -35,6 +35,8 @@ export type SlipView = {
   loadingPoint: number | null; tareKg: string | null; grossKg: string | null; netKg: string | null; bagsLoaded: string | null;
   weighbridgeTicket: string | null; holdReason: string | null; weighedInAt: string | null; loadedAt: string | null; dispatchedAt: string | null; leftAt?: string | null;
   receivedAt: string | null; invoiceId: string | null; invoiceNo: string | null; scheduledDate: string | null; customerName: string;
+  /** When the gate let the truck in on this slip. */
+  enteredAt?: string | null;
 };
 
 export type EventView = { id: number; at: string; actorName: string | null; kind: string; fromStatus: string | null; toStatus: string | null; note: string | null };

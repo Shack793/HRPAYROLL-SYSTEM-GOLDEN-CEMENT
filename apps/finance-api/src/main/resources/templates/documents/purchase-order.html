@@ -1,0 +1,80 @@
+<!-- The purchase order sent to a supplier: what is bought, the price and the delivery terms. -->
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="UTF-8" />
+<title th:text="${poNo}">Purchase order</title>
+<style th:replace="~{documents/_parts :: styles}"></style>
+</head>
+<body>
+<div th:replace="~{documents/_parts :: page}"></div>
+<div th:replace="~{documents/_parts :: header(${title}, ${poNo})}"></div>
+
+<table class="boxes">
+  <tr>
+    <td style="padding-right: 7pt;">
+      <div class="box">
+        <div class="label">Supplier</div>
+        <div class="party" th:text="${supplier.name}">Supplier</div>
+        <div class="muted" th:if="${supplier.tin != null}" th:text="'TIN ' + ${supplier.tin}">TIN</div>
+        <div class="muted" th:if="${supplier.address != null}" th:text="${supplier.address}">Address</div>
+        <div class="muted" th:if="${supplier.email != null}" th:text="${supplier.email}">Email</div>
+      </div>
+    </td>
+    <td style="padding-left: 7pt;">
+      <div class="box">
+        <div class="label">Order</div>
+        <table class="kv">
+          <tr><td class="k">Date</td><td class="v" th:text="${orderDate}">date</td></tr>
+          <tr><td class="k">Deliver by</td><td class="v" th:text="${deliverBy}">date</td></tr>
+          <tr><td class="k">Deliver to</td><td class="v" th:text="${deliverySite}">site</td></tr>
+          <tr th:if="${incoterm != null}"><td class="k">Incoterm</td><td class="v" th:text="${incoterm}">DAP</td></tr>
+          <tr><td class="k">Payment</td><td class="v" th:text="${paymentTerms}">30 days</td></tr>
+          <tr th:if="${requisitionNo != null}"><td class="k">Requisition</td><td class="v mono" th:text="${requisitionNo}">REQ</td></tr>
+        </table>
+      </div>
+    </td>
+  </tr>
+</table>
+
+<div class="section">Items</div>
+<table class="lines">
+  <thead><tr><th>#</th><th>Description</th><th class="num">Quantity</th><th>Unit</th><th class="num">Unit price</th><th class="num">Amount</th></tr></thead>
+  <tbody>
+    <tr th:each="l : ${lines}">
+      <td class="mono" th:text="${l.lineNo}">1</td>
+      <td th:text="${l.description}">Item</td>
+      <td class="num mono" th:text="${l.quantity}">1</td>
+      <td th:text="${l.unit}">PIECE</td>
+      <td class="num mono" th:text="${l.unitPrice}">0.00</td>
+      <td class="num mono" th:text="${l.net}">0.00</td>
+    </tr>
+  </tbody>
+</table>
+
+<table class="settle">
+  <tr>
+    <td class="side">
+      <div class="words" th:if="${terms != null}">
+        <div class="label">Terms</div>
+        <div class="text" th:text="${terms}">Terms</div>
+      </div>
+      <div class="words" th:if="${advance != null}">
+        <div class="label">Advance</div>
+        <div class="text" th:text="${advance}">Advance</div>
+      </div>
+    </td>
+    <td>
+      <table class="sums">
+        <tr><td class="k">Subtotal</td><td class="v" th:text="${subtotal}">0.00</td></tr>
+        <tr th:if="${vatRate != null}"><td class="k" th:text="${vatRate}">VAT</td><td class="v" th:text="${vat}">0.00</td></tr>
+        <tr class="gap"><td colspan="2"></td></tr>
+        <tr class="grand"><td class="k" th:text="'Total · ' + ${currency}">Total</td><td class="v" th:text="${total}">0.00</td></tr>
+      </table>
+    </td>
+  </tr>
+</table>
+
+<div th:replace="~{documents/_parts :: verify('Scan the code to confirm this purchase order is genuine.')}"></div>
+</body>
+</html>

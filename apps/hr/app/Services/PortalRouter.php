@@ -29,7 +29,6 @@ class PortalRouter
         'appointment_officer',
         'weighbridge_operator',
         'weighbridge_supervisor',
-        'gate_officer',
         'raw_material_officer',
         'warehouse_officer',
         'finished_goods_officer',
@@ -40,6 +39,8 @@ class PortalRouter
         'hse_manager',
         'lab_analyst',
         'quality_manager',
+        'procurement_officer',
+        'general_manager',
     ];
 
     public const CORPORATE_ROLES = ['corporate_affairs_officer', 'corporate_affairs_head'];

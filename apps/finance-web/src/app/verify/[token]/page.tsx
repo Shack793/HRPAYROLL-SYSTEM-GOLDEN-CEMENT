@@ -10,7 +10,8 @@ export const dynamic = "force-dynamic";
 
 type Verified = { valid: boolean; docType: string; docNo: string; docDate: string; partyName: string; amount: string | null; currency: string; status: string; issuedBy: string; sha256: string };
 
-const TYPE: Record<string, string> = { LOADING_SLIP: "Loading slip", WAYBILL: "Weighbridge waybill", SALES_ORDER: "Sales order", RETAILER_INVOICE: "Retailer sales invoice", RETAILER_RECEIPT: "Distributor payment receipt", RETAILER_CARD: "Official retailer trade card", RETAILER_CREDIT_NOTE: "Retailer credit note", RETAILER_REFUND: "Refund payment record", RETAILER_REVERSAL: "Payment reversal", INVOICE: "Tax invoice", RECEIPT: "Official receipt", CREDIT_NOTE: "Credit note", STATEMENT: "Statement of account", DEBIT_NOTE: "Debit note", PROFORMA: "Pro-forma invoice", REMITTANCE: "Payment advice" };
+const TYPE: Record<string, string> = { LOADING_SLIP: "Loading slip", WAYBILL: "Weighbridge waybill", SALES_ORDER: "Sales order", RETAILER_INVOICE: "Retailer sales invoice", RETAILER_RECEIPT: "Distributor payment receipt", RETAILER_CARD: "Official retailer trade card", RETAILER_CREDIT_NOTE: "Retailer credit note", RETAILER_REFUND: "Refund payment record", RETAILER_REVERSAL: "Payment reversal", INVOICE: "Tax invoice", RECEIPT: "Official receipt", CREDIT_NOTE: "Credit note", STATEMENT: "Statement of account", DEBIT_NOTE: "Debit note", PROFORMA: "Pro-forma invoice", REMITTANCE: "Payment advice", PURCHASE_ORDER: "Purchase order" };
+const ORDER_STATUS: Record<string, string> = { AWAITING_APPROVAL: "Waiting for approval: not yet issued", APPROVED: "Approved, not yet issued", ISSUED: "Issued: valid", PART_RECEIVED: "Issued: part delivered", RECEIVED: "Issued: fully delivered", CLOSED: "Closed: no further deliveries expected", REJECTED: "Rejected: do not rely on this document", CANCELLED: "Cancelled: do not deliver against it" };
 const STATUS: Record<string, string> = { CANCELLED: "Cancelled: not valid for loading", HELD: "Held: sales must resolve this before release", LOADED: "Loaded: awaiting weigh-out", WEIGHED_IN: "Weighed in: at the loading bay", DISPATCHED: "Dispatched at weigh-out", REJECTED: "Rejected: do not rely on this document", ACTIVE: "Active retailer", SUSPENDED: "Retailer relationship is inactive", CONFIRMED: "Payment confirmed", SETTLED: "Refund paid", ISSUED: "Issued, not yet paid", PART_PAID: "Part paid", PAID: "Paid in full", VOID: "Cancelled (void)", CREDITED: "Credited", POSTED: "Valid", REVERSED: "Reversed: no longer valid", APPROVED: "Valid", APPLIED: "Valid", UNDONE: "Withdrawn: no longer valid", ON_RECORD: "On record" };
 
 /** What anyone gets on scanning the QR code on an invoice, receipt or credit note: proof it is genuine and its current state. */
@@ -47,7 +48,7 @@ export default async function VerifyPage({ params }: { params: Promise<{ token: 
                 <Row k="Issued to" v={doc.partyName} />
                 <Row k="Date" v={new Date(`${doc.docDate}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })} />
                 {amount ? <Row k="Amount" v={`${doc.currency === "GHS" ? "GH₵" : doc.currency} ${amount}`} strong /> : null}
-                <Row k="Status now" v={STATUS[doc.status] ?? doc.status} />
+                <Row k="Status now" v={(doc.docType === "PURCHASE_ORDER" ? ORDER_STATUS : STATUS)[doc.status] ?? doc.status} />
                 {doc.docType === "LOADING_SLIP" ? <p className="text-xs text-muted">The gate checks current clearance before admitting a truck. A genuine printed slip alone does not grant entry.</p> : null}
               </dl>
               <div className="border-t border-border bg-surface-2 px-6 py-4">

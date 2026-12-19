@@ -1,0 +1,178 @@
+// Invoices: supplier invoices waiting to be recorded against what was delivered, the three-way match in words, and the bill each one became.
+"use client";
+
+import { Badge, Button, date, dateTime, Dialog, Field, Input, money, PageHeader, Segmented, Sheet, toNumber } from "@pms/ui";
+import { Download } from "lucide-react";
+import Link from "next/link";
+import { parseAsString, useQueryState } from "nuqs";
+import * as React from "react";
+import { FileDrop } from "@/components/file-drop";
+import { Facts, MiniTable, today } from "@/components/toolbar";
+import { api, download, useAction, useApi } from "@/lib/api";
+import { EVIDENCE_RULES } from "@/lib/files";
+import { useCan } from "@/lib/me";
+import { decimalInput } from "@/lib/operations";
+import { amountIn, BILL_STATUS, type Invoice, type InvoiceList, label, matchInvoice, PROC, quantityText, type Settings, type Summary, type ToInvoice } from "@/lib/procurement";
+import { Block, FilesBlock, Muted, Text, uploadFiles } from "../parts";
+
+const TABS = { record: ["To record", "TO_RECORD"], recorded: ["Recorded", "RECORDED"] } as const;
+type Tab = keyof typeof TABS;
+
+const fmt = (n: number, o: { symbol: boolean }) => money(n, { symbol: o.symbol });
+const worth = (o: ToInvoice) => o.lines.reduce((s, l) => s + toNumber(l.accepted) * toNumber(l.unitPrice), 0);
+
+function BillBadge({ i }: { i: Invoice }) {
+  return i.billStatus ? <Badge tone={label(BILL_STATUS, i.billStatus)[1]}>{i.billStatusWords ?? label(BILL_STATUS, i.billStatus)[0]}</Badge> : <span className="text-faint">—</span>;
+}
+
+export default function Invoices() {
+  const [tab, setTab] = useQueryState("tab", parseAsString.withDefault("record"));
+  const [openId, setOpenId] = useQueryState("open", parseAsString);
+  const current = (tab in TABS ? tab : "record") as Tab;
+  const list = useApi<InvoiceList>(`${PROC}/invoices`, { view: TABS[current][1] }, { keepPrevious: true });
+  const summary = useApi<Summary>(`${PROC}/summary`);
+  const toRecord = list.data?.toRecord ?? [];
+  const recorded = list.data?.recorded ?? [];
+  return (
+    <>
+      <PageHeader eyebrow="Procurement" title="Invoices" description="Record each supplier invoice against the order and what was accepted. A matching invoice becomes a bill for Finance to approve and pay." />
+      <Segmented className="mb-4 flex-wrap" value={current} onChange={(v) => setTab(v === "record" ? null : v)}
+        options={(Object.keys(TABS) as Tab[]).map((k) => ({ value: k, label: TABS[k][0], count: k === "record" ? summary.data?.toInvoice || undefined : undefined }))} />
+      {current === "record" ? (
+        <MiniTable rows={list.data ? toRecord : undefined} empty={list.isLoading ? "Loading…" : "No deliveries are waiting for an invoice."} pageSize={25} cols={[
+          { h: "Order", sort: (o) => o.poNo, c: (o) => <button type="button" className="font-mono text-accent hover:underline" onClick={() => setOpenId(o.orderId)}>{o.poNo}</button> },
+          { h: "Supplier", sort: (o) => o.supplierName, c: (o) => o.supplierName },
+          { h: "Deliveries", right: true, sort: (o) => o.lines.length, c: (o) => o.lines.length },
+          { h: "Accepted, at the order price", right: true, sort: (o) => worth(o), c: (o) => amountIn(worth(o), o.currency, fmt) },
+        ]} />
+      ) : (
+        <MiniTable rows={list.data ? recorded : undefined} empty={list.isLoading ? "Loading…" : "No invoices recorded yet."} pageSize={25} cols={[
+          { h: "Invoice", sort: (i) => i.createdAt, c: (i) => (
+            <button type="button" className="text-left" onClick={() => setOpenId(i.id)}>
+              <span className="block font-mono text-accent hover:underline">{i.invoiceNo}</span><span className="text-[11.5px] text-faint">{date(i.invoiceDate)}</span>
+            </button>) },
+          { h: "Order", sort: (i) => i.poNo, c: (i) => <span>{i.poNo}<span className="block text-[11.5px] text-faint">{i.supplierName}</span></span> },
+          { h: "Total", right: true, sort: (i) => toNumber(i.printedTotal), c: (i) => amountIn(i.printedTotal, i.currency, fmt) },
+          { h: "Bill", sort: (i) => i.billNo, c: (i) => <span>{i.billNo ?? "—"}<span className="block"><BillBadge i={i} /></span></span> },
+        ]} />
+      )}
+      {current === "record" ? <PendingSheet id={openId} rows={toRecord} onClose={() => setOpenId(null)} /> : <RecordedSheet id={openId} rows={recorded} onClose={() => setOpenId(null)} />}
+    </>
+  );
+}
+
+function PendingSheet({ id, rows, onClose }: { id: string | null; rows: ToInvoice[]; onClose: () => void }) {
+  const can = useCan();
+  const o = rows.find((r) => r.orderId === id);
+  const [recording, setRecording] = React.useState(false);
+  return (
+    <Sheet open={!!id} onOpenChange={(x) => !x && onClose()} title={o ? `${o.poNo}: ${o.supplierName}` : "Order"} actions={o ? <Badge tone="warn">Invoice to record</Badge> : undefined}>
+      {!o ? <p className="text-[13px] text-muted">Not found. It may have been recorded.</p> : (
+        <div>
+          <div className="mb-5 flex flex-wrap items-center gap-2">
+            {can("PAYABLES_EDIT") ? <Button variant="primary" onClick={() => setRecording(true)}>Record invoice</Button> : <span className="text-[12px] text-muted">The finance officer records invoices.</span>}
+            {can("PROCUREMENT_VIEW") ? <Link className="font-mono text-[13px] text-accent hover:underline" href={`/procurement/orders?open=${o.orderId}`}>Open the order</Link>
+              : <Button variant="ghost" onClick={() => download(`${PROC}/orders/${o.orderId}/pdf`)}><Download />Order PDF</Button>}
+          </div>
+          <Block title="Deliveries not yet invoiced" className="mt-0">
+            <MiniTable rows={o.lines} pageSize={30} cols={[
+              { h: "Delivery", c: (l) => <span>{l.grnNo}<span className="block text-[11.5px] text-faint">{l.ticketNo ? `Ticket ${l.ticketNo}, ` : ""}{date(l.receivedOn)}</span></span> },
+              { h: "Item", c: (l) => <span className="block min-w-36">{l.description}</span> },
+              { h: "Accepted", right: true, c: (l) => quantityText(l.accepted) },
+              { h: "Order price", right: true, c: (l) => money(l.unitPrice, { symbol: false }) },
+            ]} />
+          </Block>
+          {recording ? <RecordDialog order={o} onClose={() => setRecording(false)} /> : null}
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
+function RecordedSheet({ id, rows, onClose }: { id: string | null; rows: Invoice[]; onClose: () => void }) {
+  const can = useCan();
+  const i = rows.find((r) => r.id === id);
+  return (
+    <Sheet open={!!id} onOpenChange={(x) => !x && onClose()} title={i ? `${i.invoiceNo}: ${i.supplierName}` : "Invoice"} actions={i ? <BillBadge i={i} /> : undefined}>
+      {!i ? <p className="text-[13px] text-muted">Not found.</p> : (
+        <div>
+          <Facts cols={2} items={[
+            ["Order", can("PROCUREMENT_VIEW") ? <Link key="o" className="font-mono text-accent hover:underline" href={`/procurement/orders?open=${i.orderId}`}>{i.poNo}</Link> : i.poNo],
+            ["Invoice date", date(i.invoiceDate)], ["Printed total", amountIn(i.printedTotal, i.currency, fmt)],
+            ["Net and VAT", `${money(i.netTotal, { symbol: false })} and ${money(i.vatTotal, { symbol: false })}`],
+            ["Bill", i.billNo ?? "—"], ["Bill state", <BillBadge key="b" i={i} />],
+            ["Bill paid", i.billTotal === null ? "—" : `${money(i.billPaid ?? 0)} of ${money(i.billTotal)}`], ["Payment due", i.billDueDate ? date(i.billDueDate) : "—"],
+            ["Recorded by", `${i.createdName ?? "—"}, ${dateTime(i.createdAt)}`],
+          ]} />
+          <div className="mt-5"><Text label="How it was matched" value={i.matchNote} /></div>
+          <FilesBlock subjectType="INVOICE" subjectId={i.id} files={undefined} manage={can("PAYABLES_EDIT")} />
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
+function RecordDialog({ order, onClose }: { order: ToInvoice; onClose: () => void }) {
+  const settings = useApi<Settings>(`${PROC}/settings`);
+  const tolerance = toNumber(settings.data?.priceTolerancePct ?? 2);
+  const [chosen, setChosen] = React.useState<string[]>(() => order.lines.map((l) => l.receiptLineId));
+  const [prices, setPrices] = React.useState<Record<string, string>>({});
+  const [no, setNo] = React.useState("");
+  const [on, setOn] = React.useState(today());
+  const [printed, setPrinted] = React.useState("");
+  const [files, setFiles] = React.useState<File[]>([]);
+  const lines = order.lines.filter((l) => chosen.includes(l.receiptLineId));
+  const items = [...new Map(lines.map((l) => [l.orderLineId, l])).values()];
+  const match = matchInvoice(lines.map((l) => ({ orderLineId: l.orderLineId, description: l.description, accepted: toNumber(l.accepted), poPrice: toNumber(l.unitPrice) })), prices, toNumber(order.vatRate), Number(printed) || 0, tolerance);
+  const send = useAction(async () => {
+    const out = await api<Invoice>(`${PROC}/orders/${order.orderId}/invoices`, { method: "POST", body: {
+      invoiceNo: no.trim(), invoiceDate: on, printedTotal: Number(printed), receiptLineIds: chosen,
+      prices: items.filter((l) => prices[l.orderLineId]).map((l) => ({ orderLineId: l.orderLineId, unitPrice: Number(prices[l.orderLineId]) })),
+    } });
+    if (files.length) await uploadFiles("INVOICE", out.id, files);
+    return out;
+  }, { success: "Invoice recorded and sent to Payables as a bill", invalidate: [PROC, "/api/v1/payables"], onSuccess: onClose });
+  const toggle = (id: string) => setChosen(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
+  const ok = !!no.trim() && on <= today() && Number(printed) > 0 && lines.length > 0;
+  return (
+    <Dialog open onOpenChange={(x) => !x && onClose()} title="Record invoice" description={`${order.poNo}: ${order.supplierName}`} className="max-w-2xl"
+      footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" disabled={!ok} loading={send.isPending} onClick={() => send.mutate(undefined)}>Record</Button></>}>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-1.5 sm:col-span-2">
+          <p className="text-[13px] font-medium text-fg">Deliveries this invoice covers</p>
+          <ul className="grid gap-1 rounded-lg border border-border bg-surface p-1.5">
+            {order.lines.map((l) => (
+              <li key={l.receiptLineId}>
+                <label className="flex cursor-pointer items-start gap-2.5 rounded-md px-2 py-1.5 text-[13px] text-ink hover:bg-surface-2">
+                  <input type="checkbox" className="mt-0.5" checked={chosen.includes(l.receiptLineId)} onChange={() => toggle(l.receiptLineId)} />
+                  <span className="min-w-0 break-words">{l.grnNo}: {l.description}, {quantityText(l.accepted)} accepted<span className="block text-[11.5px] text-faint">{date(l.receivedOn)}</span></span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <Field label="Supplier's invoice number"><Input value={no} maxLength={60} onChange={(e) => setNo(e.target.value)} /></Field>
+        <Field label="Invoice date" error={on > today() ? "Not after today." : undefined}><Input type="date" value={on} max={today()} onChange={(e) => setOn(e.target.value)} /></Field>
+        <div className="grid gap-2 sm:col-span-2">
+          <p className="text-[13px] font-medium text-fg">Price on the invoice</p>
+          {items.map((l) => (
+            <div key={l.orderLineId} className="grid items-end gap-2 rounded-lg border border-border bg-surface p-3 sm:grid-cols-[1fr_150px]">
+              <p className="break-words text-[13px] text-ink">{l.description}<span className="block text-[11.5px] text-faint">Order price {money(l.unitPrice, { symbol: false })}</span></p>
+              <Field label={`Price each (${order.currency})`}><Input inputMode="decimal" value={prices[l.orderLineId] ?? ""} placeholder={String(toNumber(l.unitPrice))} className="text-right tabular"
+                onChange={(e) => setPrices({ ...prices, [l.orderLineId]: decimalInput(e.target.value).slice(0, 14) })} /></Field>
+            </div>
+          ))}
+        </div>
+        <Field label={`Total printed on the invoice, with VAT (${order.currency})`} className="sm:col-span-2"><Input inputMode="decimal" value={printed} className="text-right tabular" onChange={(e) => setPrinted(decimalInput(e.target.value).slice(0, 14))} /></Field>
+        <div className="grid gap-1 rounded-xl border border-border bg-surface-2 p-3 text-[13px] sm:col-span-2" aria-live="polite">
+          <p className="font-medium text-ink">Does it match?</p>
+          <p className="text-muted">Accepted at your prices {amountIn(match.net, order.currency, fmt)}, plus VAT and levies {amountIn(match.vat, order.currency, fmt)}, makes {amountIn(match.total, order.currency, fmt)}.</p>
+          {!Number(printed) ? <Muted>Enter the printed total to check it.</Muted> : match.problems.length ? (
+            <ul className="list-disc pl-5 text-bad">{match.problems.map((p) => <li key={p}>Does not match: {p}</li>)}</ul>
+          ) : <p className="font-medium text-good">Matches: the price, the quantities accepted and the total agree with the order.</p>}
+        </div>
+        <div className="sm:col-span-2"><FileDrop label="A scan of the invoice (optional)" files={files} onChange={setFiles} rules={EVIDENCE_RULES} compact busy={send.isPending} /></div>
+      </div>
+    </Dialog>
+  );
+}

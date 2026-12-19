@@ -129,6 +129,7 @@ class HseEscalation {
             roles.addAll(managers(department));
             if (level == 2) {
                 roles.add(Roles.EXECUTIVE);
+                roles.add(Roles.GENERAL_MANAGER);
             }
             Set<String> to;
             try {

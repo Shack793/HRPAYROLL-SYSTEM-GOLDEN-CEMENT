@@ -1,5 +1,6 @@
 package com.pms.finance.customers.internal;
 
+import com.pms.finance.platform.Tin;
 import com.pms.finance.customers.CustomersApi.CustomerView;
 import com.pms.finance.customers.internal.CustomerService.Contact;
 import com.pms.finance.customers.internal.CustomerService.CustomerInput;
@@ -50,7 +51,10 @@ public class CustomerController {
     @PostMapping
     @PreAuthorize("hasAuthority('PERM_CUSTOMERS_EDIT')")
     public CustomerView create(@RequestBody CustomerInput in) {
-        return service.create(in);
+        // Every customer registers with a TIN: it prints on their tax invoices and receipts.
+        return service.create(new CustomerInput(in.id(), in.name(), Tin.required(in.tin()), in.segment(), in.accountType(), in.termsDays(),
+                in.creditLimit(), in.billingPolicy(), in.priceListId(), in.vatRegistered(), in.whtAgent(), in.vatWithholdingAgent(),
+                in.email(), in.phone(), in.address(), in.region(), in.externalRef(), in.walletLowThreshold(), in.status()));
     }
 
     @PatchMapping("/{id}")

@@ -1,15 +1,10 @@
-import {
-  BellRing, BookCheck, BookOpen, Boxes, Building, CalendarCheck, ChartColumn, ClipboardCheck, Coins, DoorOpen, Factory, FileText, Fuel, Gauge, HandCoins, Inbox,
-  Landmark, LayoutDashboard, ListChecks, MapPinned, MessageSquareWarning, Navigation, PackageCheck, PackageSearch, PencilLine, PiggyBank, Receipt, Route,
-  Scale, ScrollText, Settings, ShieldCheck, Ship, Store, Sun, Tags, Target, Truck, Undo2, UserCog, UserPlus, Users, Wallet, Warehouse,
-  BadgeCheck, ChartSpline, ClipboardList, FileCheck2, FlaskConical, Handshake, HardHat, Leaf, Siren, TestTubes, TriangleAlert, Weight,
-} from "lucide-react";
+import { BadgeCheck, BellRing, BookCheck, BookOpen, Boxes, Briefcase, Building, CalendarCheck, ChartColumn, ChartSpline, ClipboardCheck, ClipboardList, Coins, DoorOpen, EyeOff, Factory, FileCheck2, FileInput, FilePen, FileText, FlaskConical, Fuel, Gauge, HandCoins, Handshake, HardHat, Inbox, Landmark, LayoutDashboard, Leaf, ListChecks, MapPinned, MessageSquareWarning, Navigation, PackageCheck, PackageOpen, PackageSearch, PencilLine, PiggyBank, Receipt, ReceiptText, Route, Scale, ScrollText, Settings, ShieldCheck, Ship, Siren, Store, Sun, Tags, Target, TestTubes, TriangleAlert, Truck, Undo2, UserCog, UserPlus, Users, Wallet, Warehouse, Weight } from "lucide-react";
 import type * as React from "react";
 
 export type NavItem = {
   href: string; label: string; icon: React.ReactNode;
-  badge?: "approvals" | "unbilled" | "bank" | "orders" | "held" | "claims" | "applications" | "notices" | "needs" | "retailerOrders" | "stockLow"
-    | "fleet" | "supply" | "hse" | "lab" | "corporate" | "planning";
+  badge?: "approvals" | "unbilled" | "bank" | "orders" | "held" | "claims" | "complaints" | "applications" | "notices" | "needs" | "retailerOrders" | "stockLow"
+    | "fleet" | "supply" | "hse" | "lab" | "corporate" | "planning" | "procurement";
   /** Shown in the menu only to people with one of these permissions (the page itself may admit more). */
   menuFor?: string[];
   /** Hidden from the menu for people with one of these permissions. */
@@ -39,6 +34,7 @@ export const NAV: NavGroup[] = [
       { href: "/sales/plan", label: "Loading plan", icon: <Warehouse />, badge: "held" },
       { href: "/sales/distributors", label: "Distributors", icon: <Store /> },
       { href: "/sales/claims", label: "Claims", icon: <MessageSquareWarning />, badge: "claims" },
+      { href: "/sales/complaints", label: "Complaints", icon: <EyeOff />, badge: "complaints" },
       { href: "/sales/applications", label: "New distributors", icon: <UserPlus />, badge: "applications" },
       { href: "/sales/team", label: "Team and targets", icon: <Target /> },
     ],
@@ -107,6 +103,25 @@ export const NAV: NavGroup[] = [
       { href: "/corporate", label: "CA&C dashboard", icon: <BadgeCheck />, badge: "corporate" },
       { href: "/corporate/requests", label: "Requests and approvals", icon: <ClipboardList /> },
       { href: "/corporate/licences", label: "Licences and permits", icon: <ScrollText /> },
+    ],
+  },
+  {
+    label: "Procurement",
+    items: [
+      { href: "/procurement", label: "Procurement dashboard", icon: <Briefcase /> },
+      { href: "/procurement/requisitions", label: "Requisitions", icon: <FilePen />, badge: "procurement" },
+      { href: "/procurement/quotes", label: "Quotes", icon: <FileInput /> },
+      { href: "/procurement/orders", label: "Purchase orders", icon: <ClipboardList /> },
+      { href: "/procurement/receiving", label: "Receiving", icon: <PackageOpen /> },
+      { href: "/procurement/invoices", label: "Invoices", icon: <ReceiptText /> },
+      { href: "/procurement/stock", label: "Stock and production", icon: <Boxes /> },
+      { href: "/procurement/suppliers", label: "Suppliers", icon: <Building /> },
+    ],
+  },
+  {
+    label: "General manager",
+    items: [
+      { href: "/management", label: "Plant overview", icon: <Gauge /> },
     ],
   },
   {

@@ -10,7 +10,7 @@ map $request_method $gc_signin_key { POST $gc_client; default ""; }
 
 map $uri $gc_unknown_key {
     default $binary_remote_addr;
-    ~^/(?:(?:finance|sales|operations|corporate|driver|executive|messages|profile|account|api|confirmed|portal|privacy|register|staff-test|unavailable|verify|welcome|brand|plant-scene|share|_next|hr|build|js|images|models|storage|translations|cookie-consent|email-templates|page)(?:/|$)|[^/]+/career(?:/|$)|(?:icon\.svg|apple-icon\.png|favicon\.ico|robots\.txt|sitemap\.xml|initial-locale|logo\.svg|up)$|$) "";
+    ~^/(?:(?:finance|sales|operations|corporate|procurement|management|driver|executive|messages|profile|account|api|confirmed|portal|privacy|register|staff-test|unavailable|verify|welcome|brand|plant-scene|share|_next|hr|build|js|images|models|storage|translations|cookie-consent|email-templates|page)(?:/|$)|[^/]+/career(?:/|$)|(?:icon\.svg|apple-icon\.png|favicon\.ico|robots\.txt|sitemap\.xml|initial-locale|logo\.svg|up)$|$) "";
 }
 
 map $uri $gc_scanner {

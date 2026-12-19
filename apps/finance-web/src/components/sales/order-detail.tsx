@@ -26,7 +26,7 @@ import { OrderJourney, SaveOrder } from "@/components/portal/widgets";
 import { PickupWindow, whose } from "./pickup-window";
 import { ClaimMedia, uploadEvidence } from "@/components/portal/claim-media";
 import { FileDrop } from "@/components/file-drop";
-import { PROOF_RULES } from "@/lib/files";
+import { PAYMENT_PROOF_RULES, PROOF_RULES } from "@/lib/files";
 
 /** A claim's photos: up to six. */
 const CLAIM_FILES = { ...PROOF_RULES, max: 6 };
@@ -453,12 +453,10 @@ export function NoteDialog({ open, onClose, title, label, action, onSubmit, dang
 function ApproveDialog({ open, onClose, base, detail }: { open: boolean; onClose: () => void; base: string; detail: Detail }) {
   const o = detail.order;
   const [day, setDay] = React.useState(o.requestedDate);
-  const [point, setPoint] = React.useState("");
   const [note, setNote] = React.useState("");
   const [repriced, setRepriced] = React.useState<string | null>(null);
-  React.useEffect(() => { if (open) { setDay(o.requestedDate < today() ? today() : o.requestedDate); setPoint(""); setNote(""); setRepriced(null); } }, [open, o.requestedDate]);
-  const bagged = detail.lines.some((l) => l.kind === "PRODUCT" && l.uom === "BAG");
-  const approve = useAction(() => api<Decision>(`${base}/orders/${o.id}/approve`, { body: { note: note || null, scheduledDate: day, loadingPoint: point ? Number(point) : null } }), {
+  React.useEffect(() => { if (open) { setDay(o.requestedDate < today() ? today() : o.requestedDate); setNote(""); setRepriced(null); } }, [open, o.requestedDate]);
+  const approve = useAction(() => api<Decision>(`${base}/orders/${o.id}/approve`, { body: { note: note || null, scheduledDate: day } }), {
     success: (d) => d.repriced ? "Prices changed: check the new total" : d.order.status === "CONFIRMED" ? `${d.order.orderNo} confirmed: loading slips issued` : `${d.order.orderNo} approved: waiting for payment or credit`,
     invalidate: ["/api/v1/sales"],
     onSuccess: (d) => { if (d.repriced) setRepriced(d.message); else onClose(); },
@@ -473,14 +471,6 @@ function ApproveDialog({ open, onClose, base, detail }: { open: boolean; onClose
           <Field label={o.collection === "DELIVERY" ? "Delivery day" : "Pickup day"} hint={day !== o.requestedDate ? `They asked for ${shortDay(o.requestedDate)}` : "As asked"}>
             <Input type="date" value={day} min={today()} onChange={(e) => setDay(e.target.value)} />
           </Field>
-          {bagged ? (
-            <Field label="Loading point" hint="Left empty: the quietest point that day">
-              <NativeSelect value={point} onChange={(e) => setPoint(e.target.value)}>
-                <option value="">Quietest</option>
-                {[1, 2, 3, 4].map((p) => <option key={p} value={p}>Point {p}</option>)}
-              </NativeSelect>
-            </Field>
-          ) : null}
         </div>
         {detail.checks.length ? <Checks checks={detail.checks} compact /> : null}
         <Field label="Note to the distributor (optional)"><Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
@@ -524,9 +514,8 @@ function LoadedDialog({ open, onClose, detail, onSubmit }: { open: boolean; onCl
 function RescheduleDialog({ open, onClose, base, detail }: { open: boolean; onClose: () => void; base: string; detail: Detail }) {
   const o = detail.order;
   const [day, setDay] = React.useState(o.scheduledDate ?? o.requestedDate);
-  const [point, setPoint] = React.useState(o.loadingPoint ? String(o.loadingPoint) : "");
   const [note, setNote] = React.useState("");
-  const go = useAction(() => api(`${base}/orders/${o.id}/reschedule`, { body: { scheduledDate: day, loadingPoint: point ? Number(point) : null, note: note || null } }), {
+  const go = useAction(() => api(`${base}/orders/${o.id}/reschedule`, { body: { scheduledDate: day, note: note || null } }), {
     success: "Moved: the distributor has been told", invalidate: ["/api/v1/sales"], onSuccess: onClose,
   });
   return (
@@ -534,7 +523,6 @@ function RescheduleDialog({ open, onClose, base, detail }: { open: boolean; onCl
       footer={<><Button variant="ghost" onClick={onClose}>Back</Button><Button variant="primary" loading={go.isPending} onClick={() => go.mutate(undefined)}>Move</Button></>}>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="New day"><Input type="date" value={day} min={today()} onChange={(e) => setDay(e.target.value)} /></Field>
-        <Field label="Loading point"><NativeSelect value={point} onChange={(e) => setPoint(e.target.value)}><option value="">Keep</option>{[1, 2, 3, 4].map((p) => <option key={p} value={p}>Point {p}</option>)}</NativeSelect></Field>
         <Field label="Why (optional)" className="sm:col-span-2"><Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
       </div>
     </Dialog>
@@ -661,10 +649,10 @@ function PayDialog({ open, onClose, detail }: { open: boolean; onClose: () => vo
         {chooses
           ? <Field label="How" hint="The rest of a wallet order"><NativeSelect value={picked} onChange={(e) => setPicked(e.target.value)}><option value="BANK_TRANSFER">{PAYMENT_LABEL.BANK_TRANSFER}</option><option value="MOMO">{PAYMENT_LABEL.MOMO}</option></NativeSelect></Field>
           : <Field label="How" hint="Payment method selected on your order"><Input value={PAYMENT_LABEL[method] ?? method} readOnly aria-readonly="true" /></Field>}
-        <Field label="Reference" hint="From the bank slip or the MoMo message"><Input value={ref} onChange={(e) => setRef(e.target.value)} /></Field>
+        <Field label="Payment reference number" hint="From the bank slip or the MoMo message"><Input value={ref} onChange={(e) => setRef(e.target.value)} /></Field>
         <Field label="Paid on"><Input type="date" value={paidOn} max={today()} onChange={(e) => setPaidOn(e.target.value)} /></Field>
         <div className="sm:col-span-2">
-          <FileDrop label="Payment proof (required)" files={files} onChange={setFiles} busy={save.isPending} progress={paymentProgress}
+          <FileDrop label="Payment proof (required)" files={files} onChange={setFiles} rules={PAYMENT_PROOF_RULES} busy={save.isPending} progress={paymentProgress}
             title={`Add photos or PDFs of ${method === "MOMO" ? "the MoMo message" : "the bank slip or transfer"}`} />
         </div>
       </div>

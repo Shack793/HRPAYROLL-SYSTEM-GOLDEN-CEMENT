@@ -59,7 +59,6 @@ public class StaffService {
     private static final Pattern EMAIL = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
 
     private static final Map<String, String[]> ROLE_TEXT = Map.ofEntries(
-            Map.entry(Roles.GATE_OFFICER, new String[] {"Gate officer", "Lets trucks in at the gate (cement trucks on their loading slip) and out once they are dispatched and their documents checked; cannot release held loads or change weights."}),
             Map.entry(Roles.FINANCE_OFFICER, new String[] {"Finance officer", "Bills deliveries, records receipts and supplier bills, prepares journals."}),
             Map.entry(Roles.CASHIER, new String[] {"Cashier", "Records distributor payments and allocates them to invoices."}),
             Map.entry(Roles.CREDIT_CONTROLLER, new String[] {"Credit controller", "Runs the credit desk and collections; decides smaller credit requests."}),
@@ -72,7 +71,7 @@ public class StaffService {
             Map.entry(Roles.SALES_OFFICER, new String[] {"Sales officer", "Looks after assigned distributors, takes orders for them, prepares new distributors."}),
             Map.entry(Roles.APPOINTMENT_OFFICER, new String[] {"Appointment officer", "Runs the company fleet: keeps the trucks, drivers and routes, books trucks out, approves drivers' routes and fuel (never their own request), records fuel issued and follows trucks live."}),
             Map.entry(Roles.DRIVER, new String[] {"Driver", "Drives a company truck: sees their own trips on their phone, chooses the route, shares the truck's location on the road, confirms deliveries and asks for fuel."}),
-            Map.entry(Roles.WEIGHBRIDGE_OPERATOR, new String[] {"Weighbridge operator", "Weighs trucks in and out; typed weights wait for the operations supervisor."}),
+            Map.entry(Roles.WEIGHBRIDGE_OPERATOR, new String[] {"Weighbridge operator", "Runs the gate and weighs trucks in and out; typed weights wait for the operations supervisor."}),
             Map.entry(Roles.RAW_MATERIAL_OFFICER, new String[] {"Raw material officer", "Confirms offloads into the raw-material warehouse, issues material to production and takes back what is unused."}),
             Map.entry(Roles.FINISHED_GOODS_OFFICER, new String[] {"Finished goods officer", "Plans production from confirmed orders, records the bags and tonnes made and keeps the finished goods."}),
             Map.entry(Roles.OPERATIONS_SUPERVISOR, new String[] {"Operations supervisor", "Approves typed weights, stored tares, stock adjustments, counts and bills of quantities; never their own."}),
@@ -83,6 +82,8 @@ public class StaffService {
             Map.entry(Roles.HSE_MANAGER, new String[] {"HSE manager", "Runs health, safety and environment: approves permits to work (never their own), closes incidents and sets the limits."}),
             Map.entry(Roles.LAB_ANALYST, new String[] {"Lab analyst", "Registers samples from raw materials to dispatch, records test results and bag weight checks."}),
             Map.entry(Roles.QUALITY_MANAGER, new String[] {"Quality manager", "Sets the specifications, accepts or rejects raw materials and releases or holds cement for dispatch."}),
+            Map.entry(Roles.PROCUREMENT_OFFICER, new String[] {"Procurement officer", "Buys for the plant: quotes, purchase orders, suppliers and deliveries."}),
+            Map.entry(Roles.GENERAL_MANAGER, new String[] {"General manager", "Sees the whole plant and approves requisitions and purchase orders."}),
             Map.entry(Roles.CORPORATE_AFFAIRS_OFFICER, new String[] {"Corporate affairs officer", "Logs corporate affairs requests, carries out the actions, files the evidence and keeps the licences."}),
             Map.entry(Roles.CORPORATE_AFFAIRS_HEAD, new String[] {"Head of corporate affairs", "Approves or returns corporate affairs requests (never their own) and follows progress by pillar."}),
             Map.entry(Roles.HR_ADMIN, new String[] {"HR administrator", "Runs HR & Payroll: employees, payroll, leave and HR settings."}),

@@ -12,6 +12,7 @@ public interface InventoryApi {
     String RAW_MATERIALS = "RAW_MATERIALS";
     String PRODUCTION = "PRODUCTION";
     String FINISHED_GOODS = "FINISHED_GOODS";
+    String STORES = "STORES";
 
     Optional<Item> item(UUID id);
 
@@ -28,6 +29,12 @@ public interface InventoryApi {
     /** The active raw materials, by name: what a company truck can be booked to collect. */
     List<Item> rawMaterials();
 
+    List<Item> purchasable();
+
+    List<Shortage> belowReorder(int limit);
+
+    List<StockLine> purchasableStock();
+
     BigDecimal balance(UUID itemId, String location);
 
     /** Raw material received through a completed weighbridge ticket, into the warehouse. */
@@ -43,6 +50,13 @@ public interface InventoryApi {
     void post(Posting posting);
 
     record Item(UUID id, String code, String name, String kind, String uom, String sku, BigDecimal kgPerUnit, boolean active) {
+    }
+
+    record StockLine(UUID id, String code, String name, String kind, String uom, boolean critical, BigDecimal onHand, BigDecimal inProduction,
+                     BigDecimal reorderLevel, boolean belowReorder) {
+    }
+
+    record Shortage(UUID id, String code, String name, String kind, String uom, BigDecimal onHand, BigDecimal reorderLevel) {
     }
 
     record Posting(String kind, String sourceType, UUID sourceId, String sourceRef, OffsetDateTime at, String note, List<Line> lines) {

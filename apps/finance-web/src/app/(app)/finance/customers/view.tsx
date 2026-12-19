@@ -81,7 +81,7 @@ export default function CustomersPage() {
       <PageHeader title="Distributor accounts"
         actions={can("CUSTOMERS_EDIT") ? <Button variant="primary" onClick={() => setCreating(true)}><Plus />New distributor</Button> : null} />
       <StatGrid className="mb-5">
-        <StatCard label="Owed by distributors" value={desk.data ? sum((r) => r.open_balance) : null} money onClick={() => show("owing")} active={flag === "owing"}
+        <StatCard label="Trade receivables" value={desk.data ? sum((r) => r.open_balance) : null} money onClick={() => show("owing")} active={flag === "owing"}
           sub={`${owing.length} distributor${owing.length === 1 ? "" : "s"} with open invoices`} />
         <StatCard label="Overdue" value={desk.data ? sum((r) => r.overdue) : null} money tone={late.length ? "bad" : undefined} onClick={() => show("overdue")} active={flag === "overdue"}
           sub={late.length ? <span className="text-bad">{late.length} distributor{late.length === 1 ? "" : "s"} · oldest {oldest} day{oldest === 1 ? "" : "s"}</span> : "Nobody is overdue"} />

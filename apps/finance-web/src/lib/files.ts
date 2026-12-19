@@ -18,10 +18,14 @@ export type FileRules = {
   accept: string[];
 };
 
-/** A payment's proof: up to five photos or PDFs of 5 MB each. */
+/** Documents such as registration papers: up to five photos or PDFs of 5 MB each. */
 export const PROOF_RULES: FileRules = { max: 5, maxBytes: 5 * MB, totalBytes: 20 * MB, accept: IMAGE_OR_PDF };
-/** A retailer payment's evidence: up to five JPEG, PNG or PDF files, sent one by one. */
+/** A payment's evidence: up to five photos or PDFs of 3 MB each. */
+export const PAYMENT_PROOF_RULES: FileRules = { max: 5, maxBytes: 3 * MB, totalBytes: 15 * MB, accept: IMAGE_OR_PDF };
+/** Evidence for a report or record: up to five JPEG, PNG or PDF files, sent one by one. */
 export const EVIDENCE_RULES: FileRules = { max: 5, maxBytes: 5 * MB, totalBytes: 25 * MB, accept: ["image/jpeg", "image/png", "application/pdf"] };
+/** A retailer payment's evidence: like any evidence, but 3 MB a file. */
+export const PAYMENT_EVIDENCE_RULES: FileRules = { ...EVIDENCE_RULES, maxBytes: 3 * MB, totalBytes: 15 * MB };
 
 export const fileSize = (bytes: number) => bytes < MB ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / MB).toFixed(1).replace(/\.0$/, "")} MB`;
 

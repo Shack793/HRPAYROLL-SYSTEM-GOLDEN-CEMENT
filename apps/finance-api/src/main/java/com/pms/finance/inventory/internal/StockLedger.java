@@ -17,6 +17,7 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -38,8 +39,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class StockLedger implements InventoryApi {
 
-    static final Set<String> LOCATIONS = Set.of(RAW_MATERIALS, PRODUCTION, FINISHED_GOODS);
-    private static final Set<String> KINDS = Set.of("RAW_MATERIAL", "PACKAGING", "FINISHED_GOOD");
+    static final Set<String> LOCATIONS = Set.of(RAW_MATERIALS, PRODUCTION, FINISHED_GOODS, STORES);
+    private static final Set<String> KINDS = Set.of("RAW_MATERIAL", "PACKAGING", "FINISHED_GOOD", "SPARE");
+    private static final Set<String> SPARE_UNITS = Set.of("PIECE", "SET", "LITRE", "KG", "METRE");
     private static final Pattern CODE = Pattern.compile("^[A-Z0-9][A-Z0-9.-]{1,39}$");
     private static final BigDecimal MAX_QTY = new BigDecimal("1000000");
 
@@ -103,6 +105,37 @@ public class StockLedger implements InventoryApi {
     @Transactional(readOnly = true)
     public List<Item> rawMaterials() {
         return jdbc.sql(ITEM + " WHERE kind = 'RAW_MATERIAL' AND active ORDER BY name").query(Item.class).list();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Item> purchasable() {
+        return jdbc.sql(ITEM + " WHERE kind IN ('RAW_MATERIAL','PACKAGING','SPARE') AND active ORDER BY name").query(Item.class).list();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Shortage> belowReorder(int limit) {
+        return items().stream().filter(StockLedger::isBelowReorder)
+                .map(i -> new Shortage(i.id(), i.code(), i.name(), i.kind(), i.uom(), onHand(i), i.reorderLevel()))
+                .sorted(Comparator.comparing((Shortage s) -> s.onHand().subtract(s.reorderLevel()))).limit(limit).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<StockLine> purchasableStock() {
+        return items().stream().filter(i -> i.active() && List.of("RAW_MATERIAL", "PACKAGING", "SPARE").contains(i.kind()))
+                .map(i -> new StockLine(i.id(), i.code(), i.name(), i.kind(), i.uom(), i.critical(), onHand(i), "RAW_MATERIAL".equals(i.kind()) ? i.inProduction() : null,
+                        i.reorderLevel(), isBelowReorder(i)))
+                .sorted(Comparator.comparing(StockLine::name)).toList();
+    }
+
+    private static BigDecimal onHand(StockItemView i) {
+        return "SPARE".equals(i.kind()) ? i.inStores() : i.inWarehouse();
+    }
+
+    private static boolean isBelowReorder(StockItemView i) {
+        return i.active() && i.reorderLevel() != null && !"FINISHED_GOOD".equals(i.kind()) && onHand(i).compareTo(i.reorderLevel()) < 0;
     }
 
     @Override
@@ -174,13 +207,17 @@ public class StockLedger implements InventoryApi {
     }
 
     static boolean whole(Item item) {
-        return !"TONNE".equals(item.uom());
+        return !Set.of("TONNE", "LITRE", "KG", "METRE").contains(item.uom());
     }
 
     static String unit(Item item) {
         return switch (item.uom()) {
             case "TONNE" -> "tonnes";
             case "BAG" -> "bags";
+            case "SET" -> "sets";
+            case "LITRE" -> "litres";
+            case "KG" -> "kg";
+            case "METRE" -> "metres";
             default -> "pieces";
         };
     }
@@ -219,12 +256,14 @@ public class StockLedger implements InventoryApi {
         return jdbc.sql("""
                 SELECT i.id, i.code, i.name, i.kind, i.uom, i.sku, i.kg_per_unit, i.reorder_level, i.active,
                        coalesce(rm.quantity, 0) AS in_warehouse, coalesce(pr.quantity, 0) AS in_production, coalesce(fg.quantity, 0) AS in_store,
+                       coalesce(st.quantity, 0) AS in_stores, i.critical,
                        (SELECT max(m.occurred_at) FROM inventory.movements m WHERE m.item_id = i.id) AS last_movement
                 FROM inventory.items i
                 LEFT JOIN inventory.balances rm ON rm.item_id = i.id AND rm.location = 'RAW_MATERIALS'
                 LEFT JOIN inventory.balances pr ON pr.item_id = i.id AND pr.location = 'PRODUCTION'
                 LEFT JOIN inventory.balances fg ON fg.item_id = i.id AND fg.location = 'FINISHED_GOODS'
-                ORDER BY NOT i.active, CASE i.kind WHEN 'RAW_MATERIAL' THEN 0 WHEN 'PACKAGING' THEN 1 ELSE 2 END, i.name
+                LEFT JOIN inventory.balances st ON st.item_id = i.id AND st.location = 'STORES'
+                ORDER BY NOT i.active, CASE i.kind WHEN 'RAW_MATERIAL' THEN 0 WHEN 'PACKAGING' THEN 1 WHEN 'SPARE' THEN 3 ELSE 2 END, i.name
                 """).query(StockItemView.class).list();
     }
 
@@ -236,11 +275,12 @@ public class StockLedger implements InventoryApi {
         String name = OperationsAccess.requiredText(in.name(), 120, "Enter the name.");
         String kind = Optional.ofNullable(in.kind()).orElse("").toUpperCase(Locale.ROOT);
         if (!KINDS.contains(kind)) {
-            throw new BusinessRuleException("BAD_KIND", "Choose raw material, packaging or finished good.");
+            throw new BusinessRuleException("BAD_KIND", "Choose raw material, packaging, finished good or spare part.");
         }
         String uom = switch (kind) {
             case "RAW_MATERIAL" -> "TONNE";
             case "PACKAGING" -> "PIECE";
+            case "SPARE" -> spareUnit(in.uom());
             default -> "TONNE".equalsIgnoreCase(in.uom()) ? "TONNE" : "BAG";
         };
         String sku = "FINISHED_GOOD".equals(kind) ? OperationsAccess.requiredText(in.sku(), 40, "Enter the product code it is sold as.") : null;
@@ -256,13 +296,14 @@ public class StockLedger implements InventoryApi {
             throw new BusinessRuleException("BAD_REORDER", "The reorder level can't be negative.");
         }
         boolean active = in.active() == null || in.active();
+        boolean critical = "SPARE".equals(kind) && Boolean.TRUE.equals(in.critical());
         if (id == null) {
             id = Ids.newId();
             jdbc.sql("""
-                    INSERT INTO inventory.items (id, code, name, kind, uom, sku, kg_per_unit, reorder_level, active)
-                    VALUES (:id, :code, :name, :kind, :uom, :sku, :kg, :reorder, :active)
+                    INSERT INTO inventory.items (id, code, name, kind, uom, sku, kg_per_unit, reorder_level, active, critical)
+                    VALUES (:id, :code, :name, :kind, :uom, :sku, :kg, :reorder, :active, :critical)
                     """).param("id", id).param("code", code).param("name", name).param("kind", kind).param("uom", uom).param("sku", sku)
-                    .param("kg", kg).param("reorder", reorder).param("active", active).update();
+                    .param("kg", kg).param("reorder", reorder).param("active", active).param("critical", critical).update();
             StockItemView created = itemView(id);
             audit.record("inventory.item_added", "item", id, null, created);
             return created;
@@ -275,12 +316,20 @@ public class StockLedger implements InventoryApi {
         }
         jdbc.sql("""
                 UPDATE inventory.items SET code = :code, name = :name, kind = :kind, uom = :uom, sku = :sku, kg_per_unit = :kg,
-                    reorder_level = :reorder, active = :active, updated_at = now() WHERE id = :id
+                    reorder_level = :reorder, active = :active, critical = :critical, updated_at = now() WHERE id = :id
                 """).param("code", code).param("name", name).param("kind", kind).param("uom", uom).param("sku", sku).param("kg", kg)
-                .param("reorder", reorder).param("active", active).param("id", id).update();
+                .param("reorder", reorder).param("active", active).param("critical", critical).param("id", id).update();
         StockItemView after = itemView(id);
         audit.record("inventory.item_updated", "item", id, before, after);
         return after;
+    }
+
+    private static String spareUnit(String uom) {
+        String u = uom == null || uom.isBlank() ? "PIECE" : uom.strip().toUpperCase(Locale.ROOT);
+        if (!SPARE_UNITS.contains(u)) {
+            throw new BusinessRuleException("BAD_UOM", "Count a spare part in pieces, sets, litres, kg or metres.");
+        }
+        return u;
     }
 
     @Transactional(readOnly = true)
@@ -332,8 +381,7 @@ public class StockLedger implements InventoryApi {
         List<StockItemView> items = items().stream().filter(StockItemView::active).toList();
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("items", items);
-        out.put("belowReorder", items.stream().filter(i -> i.reorderLevel() != null && !"FINISHED_GOOD".equals(i.kind())
-                && i.inWarehouse().compareTo(i.reorderLevel()) < 0).map(StockItemView::code).toList());
+        out.put("belowReorder", items.stream().filter(StockLedger::isBelowReorder).map(StockItemView::code).toList());
         out.put("unrecordedOutput", items.stream().filter(i -> i.inStore().signum() < 0).map(StockItemView::code).toList());
         out.put("pendingAdjustments", jdbc.sql("SELECT count(*) FROM inventory.adjustments WHERE status = 'PENDING'").query(Long.class).single());
         out.put("pendingCounts", jdbc.sql("SELECT count(*) FROM inventory.counts WHERE status = 'SUBMITTED'").query(Long.class).single());
@@ -357,11 +405,16 @@ public class StockLedger implements InventoryApi {
 
     public record StockItemView(UUID id, String code, String name, String kind, String uom, String sku, BigDecimal kgPerUnit,
                            BigDecimal reorderLevel, boolean active, BigDecimal inWarehouse, BigDecimal inProduction, BigDecimal inStore,
-                           OffsetDateTime lastMovement) {
+                           OffsetDateTime lastMovement, BigDecimal inStores, boolean critical) {
     }
 
     public record ItemInput(String code, String name, String kind, String uom, String sku, BigDecimal kgPerUnit, BigDecimal reorderLevel,
-                            Boolean active) {
+                            Boolean active, Boolean critical) {
+
+        public ItemInput(String code, String name, String kind, String uom, String sku, BigDecimal kgPerUnit, BigDecimal reorderLevel,
+                         Boolean active) {
+            this(code, name, kind, uom, sku, kgPerUnit, reorderLevel, active, null);
+        }
     }
 
     public record MovementView(long id, OffsetDateTime occurredAt, OffsetDateTime recordedAt, UUID itemId, String itemCode, String itemName,

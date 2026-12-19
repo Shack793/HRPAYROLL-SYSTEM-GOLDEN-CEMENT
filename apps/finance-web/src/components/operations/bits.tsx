@@ -14,9 +14,9 @@ export function Tile({ label, value, sub, tone, className }: {
   label: string; value: React.ReactNode; sub?: React.ReactNode; tone?: "good" | "warn" | "bad"; className?: string;
 }) {
   return (
-    <div className={cn("rounded-xl border border-border bg-surface p-4 shadow-card", className)}>
+    <div className={cn("min-w-0 rounded-xl border border-border bg-surface p-4 shadow-card", className)}>
       <p className="text-[12px] font-medium text-muted">{label}</p>
-      <p className={cn("mt-1 text-[22px] font-semibold leading-tight tabular text-ink",
+      <p className={cn("mt-1 break-words text-[22px] font-semibold leading-tight tabular text-ink",
         tone === "good" && "text-good", tone === "warn" && "text-warn", tone === "bad" && "text-bad")}>{value}</p>
       {sub ? <p className="mt-1 text-[12px] text-faint">{sub}</p> : null}
     </div>
