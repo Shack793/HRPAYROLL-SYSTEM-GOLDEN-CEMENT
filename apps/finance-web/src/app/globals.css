@@ -570,34 +570,15 @@ td .portal-truck-log { padding:0; border:0; background:none; gap:2px; font-size:
 .ops-workspace :is(button,a,input,select):focus-visible { outline:2px solid var(--gold-3); outline-offset:3px; }
 .ops-nav a[aria-current="page"] { border-color:var(--accent); color:var(--accent-ink); background:var(--accent-soft); }
 
-/* The printed weighbridge ticket: only it prints, on an A5-ish slip the driver carries. */
-.print-ticket { display: none; }
+/* The weighbridge ticket printed from the weighing sheet: only its page prints, a picture of the company's A4 document,
+   edge to edge where the browser allows it (otherwise scaled inside the printer's margins). */
+.print-document { display: none; }
+@page ticket-document { size: A4 portrait; margin: 0; }
 @media print {
-  body:has(.print-ticket) > *:not(.print-ticket) { display: none !important; }
-  body:has(.print-ticket) { background: #fff; }
-  .print-ticket { display: block; position: relative; isolation: isolate; width: 148mm; margin: 0 auto; padding: 10mm; color: #1f1810; font: 11pt/1.45 var(--font-sans, system-ui); }
-  /* The Golden Cement eagle, faintly behind the ticket as on every company document; an image, so it prints without background graphics. */
-  .print-ticket .print-ticket-watermark { position: absolute; z-index: -1; left: 50%; top: 52%; width: 92mm; height: auto; transform: translate(-50%, -50%); pointer-events: none; }
-  .print-ticket header { display: flex; align-items: center; gap: 4mm; padding-bottom: 4mm; border-bottom: 2px solid #8f611a; }
-  .print-ticket header img { width: 18mm; height: 18mm; object-fit: contain; }
-  .print-ticket table, .print-ticket th, .print-ticket td { background: transparent; }
-  .print-ticket header div { display: grid; }
-  .print-ticket header strong { font-size: 13pt; }
-  .print-ticket header span { font-size: 9pt; color: #6e5f4b; }
-  .print-ticket .print-ticket-no { margin-left: auto; text-align: right; }
-  .print-ticket .print-ticket-no strong { font-family: ui-monospace, monospace; font-size: 14pt; }
-  .print-ticket dl { display: grid; grid-template-columns: 1fr 1fr; gap: 2mm 6mm; margin: 5mm 0; }
-  .print-ticket dt { font-size: 8.5pt; color: #6e5f4b; text-transform: uppercase; letter-spacing: .06em; }
-  .print-ticket dd { margin: 0; font-weight: 600; }
-  .print-ticket table { width: 100%; border-collapse: collapse; margin: 2mm 0 4mm; }
-  .print-ticket th, .print-ticket td { padding: 2mm 3mm; border-bottom: 1px solid #eadfca; text-align: left; }
-  .print-ticket td { text-align: right; font-family: ui-monospace, monospace; font-size: 12pt; }
-  .print-ticket tr.net th, .print-ticket tr.net td { font-size: 15pt; font-weight: 700; border-bottom: 2px solid #8f611a; }
-  .print-ticket .note { font-size: 9.5pt; color: #7a5a12; }
-  .print-ticket footer { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6mm; margin-top: 14mm; font-size: 9pt; color: #6e5f4b; }
-  .print-ticket footer span:not(:last-child) { border-top: 1px solid #1f1810; padding-top: 1.5mm; }
-  .print-ticket footer span:last-child { text-align: right; }
-  .print-ticket .mark { display: flex; align-items: center; gap: 1.5mm; margin-top: 6mm; font-size: 8pt; color: #9a8b75; }
+  body:has(.print-document) > *:not(.print-document) { display: none !important; }
+  body:has(.print-document) { background: #fff; margin: 0; }
+  .print-document { display: block; page: ticket-document; }
+  .print-document img { display: block; width: 100%; height: auto; max-height: 100vh; object-fit: contain; margin: 0 auto; }
 }
 
 /* ---------------------------------------------------------------- the ticket sheet */

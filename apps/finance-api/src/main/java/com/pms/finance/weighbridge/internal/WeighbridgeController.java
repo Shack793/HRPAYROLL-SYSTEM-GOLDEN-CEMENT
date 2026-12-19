@@ -42,8 +42,11 @@ class WeighbridgeController {
     private final GatewayMonitor monitor;
     private final Bridges bridges;
     private final Scales scales;
+    private final TicketDocuments ticketDocuments;
 
-    WeighbridgeController(Tickets tickets, Register register, GatewayMonitor monitor, Waybills waybills, Bridges bridges, Scales scales) {
+    WeighbridgeController(Tickets tickets, Register register, GatewayMonitor monitor, Waybills waybills, Bridges bridges, Scales scales,
+                          TicketDocuments ticketDocuments) {
+        this.ticketDocuments = ticketDocuments;
         this.bridges = bridges;
         this.scales = scales;
         this.waybills = waybills;
@@ -97,10 +100,29 @@ class WeighbridgeController {
         return tickets.list(new Tickets.Filter(q, operation, source, outcome, review, from, to, voided));
     }
 
-    @Operation(summary = "A ticket with its history and any ticket it corrects or was corrected by")
+    @Operation(summary = "A ticket with its history, any ticket it corrects or was corrected by, and where its ticket document stands")
     @GetMapping("/tickets/{id}")
     Map<String, Object> detail(@PathVariable UUID id) {
-        return tickets.detail(id);
+        Map<String, Object> out = new java.util.LinkedHashMap<>(tickets.detail(id));
+        out.put("document", ticketDocuments.state((TicketView) out.get("ticket")));
+        return out;
+    }
+
+    @Operation(summary = "The weighbridge ticket as a PDF: issued once the weighing is complete, drawn as it stands before then")
+    @GetMapping("/tickets/{id}/ticket.pdf")
+    ResponseEntity<byte[]> ticketDocument(@PathVariable UUID id, @RequestParam(defaultValue = "false") boolean download) {
+        byte[] pdf = ticketDocuments.pdf(id);
+        String name = TicketDocuments.fileName(tickets.get(id));
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION, (download ? "attachment" : "inline") + "; filename=\"" + name + "\"")
+                .header(HttpHeaders.CACHE_CONTROL, "no-store").body(pdf);
+    }
+
+    @Operation(summary = "The weighbridge ticket's page as a PNG, for showing it in the app")
+    @GetMapping("/tickets/{id}/ticket.png")
+    ResponseEntity<byte[]> ticketImage(@PathVariable UUID id, @RequestParam(defaultValue = "144") int dpi) {
+        return ResponseEntity.ok().contentType(MediaType.IMAGE_PNG)
+                .header(HttpHeaders.CACHE_CONTROL, "no-store").body(ticketDocuments.image(id, dpi));
     }
 
     @Operation(summary = "Whether the truck's waybill can be printed, and the seals and licence it carries")

@@ -82,6 +82,8 @@ class WeighbridgeIntegrationTest {
     @Autowired LoadingService loading;
     @Autowired Tickets tickets;
     @Autowired com.pms.finance.weighbridge.internal.Waybills waybills;
+    @Autowired com.pms.finance.weighbridge.internal.TicketDocuments ticketDocuments;
+    @Autowired com.pms.finance.documents.internal.DocumentService documentService;
     @Autowired com.pms.finance.fleet.internal.AppointmentPasses appointmentPasses;
     @Autowired Gate gate;
     @Autowired com.pms.finance.weighbridge.internal.Bridges bridges;
@@ -227,6 +229,103 @@ class WeighbridgeIntegrationTest {
         Map<String, Object> summary = tickets.summary();
         assertThat(((Number) ((Map<?, ?>) summary.get("today")).get("dispatched_trucks")).longValue()).isPositive();
         assertThat((List<?>) summary.get("hours")).hasSize(24);
+    }
+
+    @Test
+    void theWeighbridgeTicketIsIssuedOnceTheWeighingIsCompleteAndSaysWhatItIsUntilThen() throws Exception {
+        CustomerView c = distributor();
+        String reg = reg("GW");
+        Sales.OrderView o = confirmedOrder(c, reg);
+        Sales.SlipView slip = loading.forOrder(o.id()).get(0);
+        as(MANAGER, () -> orders.sendForLoading(o.id(), null));
+        as(GATE, () -> gate.admitCement(slip.token()));
+        String no = scaleNo();
+        String exitNo = scaleNo();
+
+        // Weighed in empty: a provisional copy, drawn as the weighing stands and never stored.
+        TicketView in = bridge("ENTRY", no, reg, "DISPATCH", null, "15000", "Entry WB");
+        assertThat(ticketDocuments.state(in)).satisfies(s -> {
+            assertThat(s.standing()).isEqualTo("PROVISIONAL");
+            assertThat(s.note()).isEqualTo("Waiting for the second weight");
+            assertThat(s.issuedAt()).isNull();
+            assertThat(s.fileName()).isEqualTo("Weighbridge ticket " + no + ".pdf");
+        });
+        byte[] provisional = kept("provisional", as(OPERATOR, () -> ticketDocuments.pdf(in.id())));
+        assertThat(pdfText(provisional)).contains("Weighbridge ticket", no, reg, "15,000", "To come", "Waiting for the second weight", "To come at the exit weighbridge");
+        assertThat(squeezed(pdfText(provisional))).contains("PROVISIONALCOPY");
+        assertThat(issuedTickets(in.id())).isZero();
+
+        // Weighed out loaded and dispatched: issued once, with its check code, and every copy after is the same file.
+        as(PACKING, () -> bay.confirm(slip.id(), new BigDecimal("600")));
+        TicketView out = bridge("EXIT", exitNo, reg, "DISPATCH", "45000", null, "Exit WB");
+        assertThat(out.id()).isEqualTo(in.id());
+        assertThat(out.outcome()).isEqualTo("DISPATCHED");
+        assertThat(ticketDocuments.state(out).standing()).isEqualTo("FINAL");
+        byte[] ticket = kept("dispatched", as(OPERATOR, () -> ticketDocuments.pdf(out.id())));
+        String text = pdfText(ticket);
+        assertThat(text).contains(no, reg, c.name(), slip.slipNo(), "15,000", "45,000", "30,000", "600 bags", "Entry weighbridge", "Exit weighbridge",
+                "Its number " + exitNo, "Yaw", "Kofi Asante", " GMT", "Check this ticket").doesNotContain("Provisional");
+        assertThat(squeezed(text)).contains("WEIGHBRIDGEPASSES", "THREEZEROZEROZEROZEROKILOGRAMS", "MATCHESTHESLIP", "DISPATCHED");
+        assertThat(as(OPERATOR, () -> ticketDocuments.pdf(out.id()))).isEqualTo(ticket);
+        assertThat(issuedTickets(out.id())).isEqualTo(1);
+        assertThat(ticketDocuments.state(tickets.get(out.id())).issuedAt()).isNotNull();
+        String token = jdbc.sql("SELECT verify_token FROM documents.documents WHERE doc_type = 'WEIGHBRIDGE_TICKET' AND subject_id = :id")
+                .param("id", out.id()).query(String.class).single();
+        assertThat(documentService.verify(token)).containsEntry("docType", "WEIGHBRIDGE_TICKET").containsEntry("docNo", no)
+                .containsEntry("partyName", c.name()).containsEntry("status", "DISPATCHED");
+        byte[] page = as(OPERATOR, () -> ticketDocuments.image(out.id(), 72));
+        assertThat(java.util.Arrays.copyOf(page, 4)).isEqualTo(new byte[] {(byte) 0x89, 'P', 'N', 'G'});
+        assertThat(as(SUPERVISOR, () -> tickets.detail(out.id()))).containsKey("ticket");
+
+        // Logged by hand and received: issued, saying so. Voided after: the issued file stays as it was, the ticket is drawn void.
+        Material m = material();
+        TicketView received = receivedByHand(reg("GV"), m, "40000", "15000");
+        byte[] issuedReceipt = kept("received", as(OPERATOR, () -> ticketDocuments.pdf(received.id())));
+        assertThat(pdfText(issuedReceipt)).contains(m.supplierName(), "25,000", "By hand", "entered by hand by Ama Owusu", "WB-1 · 25,000 kg");
+        as(OPERATOR, () -> tickets.voidTicket(received.id(), "Logged the wrong truck"));
+        assertThat(ticketDocuments.state(tickets.get(received.id()))).satisfies(s -> {
+            assertThat(s.standing()).isEqualTo("VOID");
+            assertThat(s.note()).isEqualTo("Voided: Logged the wrong truck");
+        });
+        byte[] voided = kept("void", as(OPERATOR, () -> ticketDocuments.pdf(received.id())));
+        assertThat(pdfText(voided)).contains("Voided: Logged the wrong truck").doesNotContain("Into the store");
+        assertThat(squeezed(pdfText(voided))).contains("THISWEIGHINGNOLONGERSTANDS");
+        assertThat(issuedTickets(received.id())).isEqualTo(1);
+        String receiptToken = jdbc.sql("SELECT verify_token FROM documents.documents WHERE doc_type = 'WEIGHBRIDGE_TICKET' AND subject_id = :id")
+                .param("id", received.id()).query(String.class).single();
+        assertThat(documentService.verify(receiptToken)).containsEntry("status", "VOID");
+    }
+
+    /** Each ticket also lands in target/document-gallery for a look. */
+    private static byte[] kept(String name, byte[] pdf) {
+        try {
+            java.nio.file.Path gallery = java.nio.file.Path.of("target/document-gallery");
+            java.nio.file.Files.createDirectories(gallery);
+            java.nio.file.Files.write(gallery.resolve("weighbridge-ticket-" + name + ".pdf"), pdf);
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        return pdf;
+    }
+
+    private long issuedTickets(UUID ticket) {
+        return jdbc.sql("SELECT count(*) FROM documents.documents WHERE doc_type = 'WEIGHBRIDGE_TICKET' AND subject_id = :id")
+                .param("id", ticket).query(Long.class).single();
+    }
+
+    /** The ticket's text; a weighbridge ticket is always one page. */
+    private static String pdfText(byte[] pdf) {
+        try (var d = org.apache.pdfbox.Loader.loadPDF(pdf)) {
+            assertThat(d.getNumberOfPages()).as("one page").isEqualTo(1);
+            return new org.apache.pdfbox.text.PDFTextStripper().getText(d);
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
+    /** Labels print in spaced capitals, so they are matched without spacing. */
+    private static String squeezed(String text) {
+        return text.replaceAll("\\s+", "").toUpperCase();
     }
 
     @Test

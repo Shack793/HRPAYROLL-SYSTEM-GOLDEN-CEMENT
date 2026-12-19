@@ -6,6 +6,7 @@ import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
 import { Breakdown, FilterNote, MonthlyChart, SPLIT } from "@/components/account/parts";
 import { OperationsNav, OperationsError, RefreshStatus } from "@/components/operations/workspace";
+import { TicketSheet } from "@/components/operations/ticket-sheet";
 import { MiniTable, today } from "@/components/toolbar";
 import { download, useApi } from "@/lib/api";
 import { GATE_PURPOSE, kg, OPS, qty, RECONCILIATION, type RegisterDay, type RegisterTicket, OPERATION, OUTCOME, tonnesOf } from "@/lib/operations";
@@ -17,6 +18,7 @@ const PRODUCT_COLORS = ["var(--chart-1)", "var(--chart-3)", "var(--chart-4)", "v
 /** The weighbridge register for a day: every weighing, what left and came in, time on site, and each dispatch checked against billing. */
 export default function Register() {
   const [date, setDate] = useQueryState("date", parseAsString.withDefault(today()));
+  const [open, setOpen] = useQueryState("ticket", parseAsString);
   const day = useApi<RegisterDay>(`${OPS}/weighbridge/register`, { date }, { refetchInterval: 15_000, keepPrevious: true });
   const d = day.data;
   const outKg = d?.dispatched.reduce((s, r) => s + toNumber(r.kg), 0) ?? 0;
@@ -158,9 +160,11 @@ export default function Register() {
           </FilterNote>
         ) : null}
         <DataTable key={`${op}-${hour}-${product}`} columns={cols} data={d ? tickets : undefined} loading={day.isLoading} getRowId={(t) => t.id}
+          onRowClick={(t) => setOpen(t.id)}
           empty={<EmptyState icon={<Scale />} title={filtered ? "No weighings match" : "No weighings on this day"}
             action={!filtered && d?.lastDay ? <Button size="sm" onClick={() => setDate(d.lastDay)}>Go to {dayLabel(d.lastDay)}</Button> : undefined} />} />
       </Card></div>
+      <TicketSheet id={open} onClose={() => setOpen(null)} siblings={tickets.map((t) => t.id)} onNavigate={(id) => setOpen(id)} />
     </div>
   );
 }
