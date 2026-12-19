@@ -29,6 +29,7 @@ interface EmployeeDashboardData {
   activeBreak: { started_at: string } | null;
   completedBreakSeconds?: number;
   breakAllowanceHours?: number;
+  breakVarianceMinutes?: number;
   currentTime: string;
   employeeShift: any;
   userType: string;
@@ -142,7 +143,9 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
     : 0;
   const totalBreakSeconds = Math.max(0, Number(dashboardData.completedBreakSeconds) || 0) + activeBreakSeconds;
   const breakAllowanceSeconds = Math.max(0, Number(dashboardData.breakAllowanceHours ?? 1) * 3600);
-  const isBreakOverAllowance = totalBreakSeconds > breakAllowanceSeconds;
+  const breakVarianceSeconds = Math.max(0, Number(dashboardData.breakVarianceMinutes ?? 15) * 60);
+  const isBreakOverAllowance = Math.floor(totalBreakSeconds / 60)
+    > Math.floor(breakAllowanceSeconds / 60) + Math.floor(breakVarianceSeconds / 60);
 
   const submitBreakAction = (action: 'start' | 'resume') => {
     router.post(route(`hr.attendance.break.${action}`), {}, {
@@ -362,6 +365,7 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
         const flash = page.props.flash as { success?: string; error?: string } | undefined;
         if (flash?.success) {
           setIsClockedIn(false);
+          setActiveBreak(null);
           const att = (page.props as any).dashboardData?.todayAttendance;
           if (att && att.clock_out) {
             setClockOutTime(window.appSettings?.formatTime(att.clock_out) || att.clock_out);
@@ -735,7 +739,7 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
                         {activeBreak ? t('Resume Break') : t('Start Break')}
                       </button>
                     )}
-                    {(activeBreak || Number(dashboardData.completedBreakSeconds) > 0) && (
+                    {isClockedIn && (activeBreak || Number(dashboardData.completedBreakSeconds) > 0) && (
                       <div
                         role="status"
                         className={`rounded-lg border p-3 text-center ${isBreakOverAllowance
@@ -746,6 +750,9 @@ export default function EmployeeDashboard({ dashboardData }: { dashboardData: Em
                         <p className="font-mono text-lg font-bold" aria-live="off">{formatBreakDuration(totalBreakSeconds)}</p>
                         <p className="text-[11px]">
                           {t('Paid allowance')}: {formatBreakDuration(breakAllowanceSeconds)}
+                        </p>
+                        <p className="text-[11px]">
+                          {t('Grace variance')}: {dashboardData.breakVarianceMinutes ?? 15} {t('minutes')}
                         </p>
                         {isBreakOverAllowance && (
                           <p className="mt-1 text-[11px] font-semibold">

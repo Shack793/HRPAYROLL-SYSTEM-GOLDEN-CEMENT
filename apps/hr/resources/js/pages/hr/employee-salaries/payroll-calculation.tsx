@@ -345,7 +345,7 @@ export default function PayrollCalculation() {
                     <div className="flex items-center gap-2">
                       <span className="text-sm text-red-700 dark:text-red-300">{t('Excess Break Deduction')}</span>
                       <span className="text-xs text-muted-foreground dark:text-muted-foreground">
-                        ({Number(payrollCalculation.break_overage_hours || 0).toFixed(2)}h over {Number(payrollCalculation.break_allowance_hours || 0).toFixed(2)}h/day)
+                        ({Number(payrollCalculation.break_overage_hours || 0).toFixed(2)}h over {Number(payrollCalculation.break_allowance_hours || 0).toFixed(2)}h/day; {Number(payrollCalculation.break_variance_minutes || 0)}m grace; {Number(payrollCalculation.break_deductible_hours || 0).toFixed(0)}h deducted)
                       </span>
                     </div>
                     <span className="text-sm font-mono font-medium text-red-600 dark:text-red-400">− {window.appSettings?.formatCurrency(payrollCalculation.break_deduction_amount || 0)}</span>

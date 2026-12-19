@@ -397,6 +397,10 @@ public class PayablesService implements PayablesApi {
         if (!"PENDING_APPROVAL".equals(b.get("status"))) {
             throw new BusinessRuleException("NOT_PENDING", "This bill is not waiting for approval.");
         }
+        postToLedger(id, b, d.decidedBy().label());
+    }
+
+    private void postToLedger(UUID id, Map<String, Object> b, String approvedName) {
         BigDecimal rate = (BigDecimal) b.get("fx_rate");
         String currency = (String) b.get("currency");
         UUID supplierId = (UUID) b.get("supplier_id");
@@ -424,8 +428,8 @@ public class PayablesService implements PayablesApi {
         j.credit(AccountPurpose.PAYABLES, debits).supplier(supplierId).foreign(currency, (BigDecimal) b.get("total"), rate);
         LedgerApi.PostedEntry e = ledger.post(j.build());
         jdbc.sql("UPDATE payables.bills SET status = 'POSTED', posted_entry_id = :e, approved_name = :n, approved_at = now() WHERE id = :id")
-                .param("e", e.id()).param("n", d.decidedBy().label()).param("id", id).update();
-        audit.record("bill.posted", "bill", id, Map.of("status", "PENDING_APPROVAL"), Map.of("status", "POSTED", "entryNo", e.entryNo()));
+                .param("e", e.id()).param("n", approvedName).param("id", id).update();
+        audit.record("bill.posted", "bill", id, Map.of("status", b.get("status")), Map.of("status", "POSTED", "entryNo", e.entryNo()));
     }
 
     void rejectBill(ApprovalHandler.Decision d) {
@@ -715,7 +719,11 @@ public class PayablesService implements PayablesApi {
                         l.quantity(), l.unitPrice(), null)).toList()));
         jdbc.sql("UPDATE payables.bills SET match_status = 'MATCHED', match_notes = :n WHERE id = :id AND match_status IN ('NO_GRN', 'NOT_REQUIRED')")
                 .param("n", in.matchNote()).param("id", id).update();
-        submitBill(id);
+        Map<String, Object> draft = lockBill(id);
+        if (!"DRAFT".equals(draft.get("status"))) {
+            throw new BusinessRuleException("NOT_DRAFT", "Only a draft bill can be posted.");
+        }
+        postToLedger(id, draft, CurrentUserProvider.current().label());
         Map<String, Object> b = jdbc.sql("SELECT bill_no, status, match_status, total FROM payables.bills WHERE id = :id").param("id", id).query()
                 .singleRow();
         return new PurchaseBill(id, (String) b.get("bill_no"), (String) b.get("status"), (String) b.get("match_status"), (BigDecimal) b.get("total"));

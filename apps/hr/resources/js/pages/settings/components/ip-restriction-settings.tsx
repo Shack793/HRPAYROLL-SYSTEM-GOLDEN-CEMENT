@@ -23,10 +23,12 @@ export default function IpRestrictionSettings({
   enabled = false,
   breakAnyNetworkEnabled = false,
   paidBreakAllowanceHours = 1,
+  paidBreakVarianceMinutes = 15,
 }: {
   enabled?: boolean;
   breakAnyNetworkEnabled?: boolean;
   paidBreakAllowanceHours?: number;
+  paidBreakVarianceMinutes?: number;
 }) {
   const { t } = useTranslation();
   const { ipRestrictions = [], auth = {} } = usePage().props as any;
@@ -40,6 +42,7 @@ export default function IpRestrictionSettings({
   const [restricted, setRestricted] = useState(enabled);
   const [breakAnywhere, setBreakAnywhere] = useState(breakAnyNetworkEnabled);
   const [breakAllowanceHours, setBreakAllowanceHours] = useState(String(paidBreakAllowanceHours));
+  const [breakVarianceMinutes, setBreakVarianceMinutes] = useState(String(paidBreakVarianceMinutes));
 
   useEffect(() => {
     setRestricted(enabled);
@@ -52,6 +55,10 @@ export default function IpRestrictionSettings({
   useEffect(() => {
     setBreakAllowanceHours(String(paidBreakAllowanceHours));
   }, [paidBreakAllowanceHours]);
+
+  useEffect(() => {
+    setBreakVarianceMinutes(String(paidBreakVarianceMinutes));
+  }, [paidBreakVarianceMinutes]);
 
   const handleNetworkModeChange = (checked: boolean) => {
     setRestricted(checked);
@@ -102,6 +109,24 @@ export default function IpRestrictionSettings({
         if (flash?.error) toast.error(t(flash.error));
       },
       onError: () => toast.error(t('Failed to update the paid break allowance.')),
+    });
+  };
+
+  const handleSaveBreakVariance = () => {
+    const minutes = Number(breakVarianceMinutes);
+    if (breakVarianceMinutes.trim() === '' || !Number.isInteger(minutes) || minutes < 0 || minutes > 1440) {
+      toast.error(t('Enter a break deduction variance between 0 and 1440 minutes.'));
+      return;
+    }
+
+    router.post(route('ip-restrictions.break-variance'), { paidBreakVarianceMinutes: minutes }, {
+      preserveScroll: true,
+      onSuccess: (page) => {
+        const flash = page.props.flash as { success?: string; error?: string } | undefined;
+        if (flash?.success) toast.success(t(flash.success));
+        if (flash?.error) toast.error(t(flash.error));
+      },
+      onError: () => toast.error(t('Failed to update the break deduction variance.')),
     });
   };
 
@@ -250,7 +275,7 @@ export default function IpRestrictionSettings({
           <div className="space-y-1">
             <Label htmlFor="paid-break-allowance">{t('Paid break allowance per workday (hours)')}</Label>
             <p className="text-sm text-muted-foreground">
-              {t('Daily break time above this allowance is flagged red and deducted from payroll at the employee hourly base-pay rate.')}
+              {t('Breaks beyond this allowance and the configured grace variance may trigger payroll deductions rounded up to full hours.')}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -270,6 +295,39 @@ export default function IpRestrictionSettings({
               type="button"
               size="sm"
               onClick={handleSaveBreakAllowance}
+              disabled={!permissions.includes('manage-ip-restriction-settings')}
+            >
+              <Save className="mr-2 h-4 w-4" />
+              {t('Save')}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+      <Card className="mb-4">
+        <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="space-y-1">
+            <Label htmlFor="paid-break-variance">{t('Break deduction grace variance (minutes)')}</Label>
+            <p className="text-sm text-muted-foreground">
+              {t('No deduction applies within this grace period. After it, break overage is deducted in full one-hour blocks.')}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Input
+              id="paid-break-variance"
+              type="number"
+              min="0"
+              max="1440"
+              step="1"
+              value={breakVarianceMinutes}
+              onChange={(event) => setBreakVarianceMinutes(event.target.value)}
+              className="w-24"
+              disabled={!permissions.includes('manage-ip-restriction-settings')}
+            />
+            <span className="text-sm text-muted-foreground">{t('minutes')}</span>
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleSaveBreakVariance}
               disabled={!permissions.includes('manage-ip-restriction-settings')}
             >
               <Save className="mr-2 h-4 w-4" />

@@ -184,11 +184,18 @@ class PayrollRun extends BaseModel
 
         $breakAllowanceHours = BreakAllowance::hours();
         $breakAllowanceSeconds = BreakAllowance::seconds($breakAllowanceHours);
+        $breakVarianceMinutes = BreakAllowance::varianceMinutes();
         $breakOverageSeconds = 0;
+        $breakDeductibleHours = 0;
 
         foreach ($attendanceRecords as $attendanceRecord) {
             $actualBreakSeconds = BreakAllowance::actualSeconds($attendanceRecord);
             $breakOverageSeconds += BreakAllowance::excessSeconds($actualBreakSeconds, $breakAllowanceSeconds);
+            $breakDeductibleHours += BreakAllowance::deductibleHoursForDay(
+                $actualBreakSeconds,
+                $breakAllowanceSeconds,
+                $breakVarianceMinutes
+            );
         }
 
         $breakOverageHours = round($breakOverageSeconds / 3600, 4);
@@ -245,7 +252,7 @@ class PayrollRun extends BaseModel
             $basicSalary,
             $totalWorkingDays,
             $dailyWorkingHours,
-            $breakOverageHours
+            $breakDeductibleHours
         );
         $totalDeductions = $componentDeductions + $breakDeductionAmount;
 
@@ -287,7 +294,9 @@ class PayrollRun extends BaseModel
             'total_earnings'       => $totalEarnings,
             'total_deductions'     => $totalDeductions,
             'break_allowance_hours' => $breakAllowanceHours,
+            'break_variance_minutes' => $breakVarianceMinutes,
             'break_overage_hours'  => $breakOverageHours,
+            'break_deductible_hours' => $breakDeductibleHours,
             'break_deduction_amount' => $breakDeductionAmount,
             'gross_pay'            => $grossSalary,
             'net_pay'              => $netSalary,

@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict 0BbsA06eveBTle1XlFt6tJN76imADeJvad91eqccgTMRlBcqa8lKStht9pgtTj2
+\restrict HDZA2a6rarn4f5IyFQcULTL279h1biSp1pPgI5YWsGkds6u4y3SA9rPYk4Z4g5T
 
 -- Dumped from database version 16.15 (Homebrew)
 -- Dumped by pg_dump version 16.15 (Homebrew)
@@ -6018,7 +6018,10 @@ CREATE TABLE hr.payroll_entries (
     updated_at timestamp(0) without time zone,
     lop_days numeric(5,2) DEFAULT '0'::numeric NOT NULL,
     lop_deduction numeric(10,2) DEFAULT '0'::numeric NOT NULL,
-    effective_paid_days numeric(5,2) DEFAULT '0'::numeric NOT NULL
+    effective_paid_days numeric(5,2) DEFAULT '0'::numeric NOT NULL,
+    break_allowance_hours numeric(5,2) DEFAULT '1'::numeric NOT NULL,
+    break_overage_hours numeric(8,4) DEFAULT '0'::numeric NOT NULL,
+    break_deduction_amount numeric(10,2) DEFAULT '0'::numeric NOT NULL
 );
 
 
@@ -9607,6 +9610,27 @@ CREATE TABLE sales.coaching (
 
 
 --
+-- Name: complaints; Type: TABLE; Schema: sales; Owner: -
+--
+
+CREATE TABLE sales.complaints (
+    id uuid NOT NULL,
+    reference text NOT NULL,
+    topic text NOT NULL,
+    message text NOT NULL,
+    received_on date NOT NULL,
+    status text DEFAULT 'NEW'::text NOT NULL,
+    reply text,
+    handled_name text,
+    handled_at timestamp with time zone,
+    CONSTRAINT complaints_message_check CHECK (((length(message) >= 10) AND (length(message) <= 2000))),
+    CONSTRAINT complaints_reply_check CHECK (((reply IS NULL) OR (length(reply) <= 2000))),
+    CONSTRAINT complaints_status_check CHECK ((status = ANY (ARRAY['NEW'::text, 'READ'::text, 'CLOSED'::text]))),
+    CONSTRAINT complaints_topic_check CHECK ((topic = ANY (ARRAY['SERVICE'::text, 'DELIVERY'::text, 'STAFF'::text, 'QUALITY'::text, 'BILLING'::text, 'OTHER'::text])))
+);
+
+
+--
 -- Name: delivery_sites; Type: TABLE; Schema: sales; Owner: -
 --
 
@@ -9761,6 +9785,7 @@ CREATE TABLE sales.loading_slips (
     pickup_at timestamp with time zone,
     left_at timestamp with time zone,
     loaded_by_name text,
+    entered_at timestamp with time zone,
     CONSTRAINT loading_slips_status_check CHECK ((status = ANY (ARRAY['ISSUED'::text, 'WEIGHED_IN'::text, 'LOADED'::text, 'HELD'::text, 'DISPATCHED'::text, 'CANCELLED'::text])))
 );
 
@@ -14755,6 +14780,22 @@ ALTER TABLE ONLY sales.coaching
 
 
 --
+-- Name: complaints complaints_pkey; Type: CONSTRAINT; Schema: sales; Owner: -
+--
+
+ALTER TABLE ONLY sales.complaints
+    ADD CONSTRAINT complaints_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: complaints complaints_reference_key; Type: CONSTRAINT; Schema: sales; Owner: -
+--
+
+ALTER TABLE ONLY sales.complaints
+    ADD CONSTRAINT complaints_reference_key UNIQUE (reference);
+
+
+--
 -- Name: delivery_sites delivery_sites_pkey; Type: CONSTRAINT; Schema: sales; Owner: -
 --
 
@@ -16490,6 +16531,13 @@ CREATE INDEX ix_activity_attachments_activity ON sales.activity_attachments USIN
 --
 
 CREATE INDEX ix_assignments_officer ON sales.assignments USING btree (officer_id);
+
+
+--
+-- Name: ix_complaints_status; Type: INDEX; Schema: sales; Owner: -
+--
+
+CREATE INDEX ix_complaints_status ON sales.complaints USING btree (status, received_on DESC);
 
 
 --
@@ -21297,5 +21345,5 @@ ALTER TABLE ONLY weighbridge.tickets
 -- PostgreSQL database dump complete
 --
 
-\unrestrict 0BbsA06eveBTle1XlFt6tJN76imADeJvad91eqccgTMRlBcqa8lKStht9pgtTj2
+\unrestrict HDZA2a6rarn4f5IyFQcULTL279h1biSp1pPgI5YWsGkds6u4y3SA9rPYk4Z4g5T
 

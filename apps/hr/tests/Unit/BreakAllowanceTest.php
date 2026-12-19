@@ -36,4 +36,15 @@ class BreakAllowanceTest extends TestCase
         self::assertSame(8.0, BreakAllowance::attendanceHoursForStatus(7, 7200, 3600));
         self::assertSame(30.0, BreakAllowance::deductionAmount(2400, 20, 8, 2));
     }
+
+    public function test_it_applies_grace_and_rounds_break_deductions_up_to_full_hours_per_day(): void
+    {
+        $allowanceSeconds = 3600;
+        $varianceMinutes = 15;
+
+        self::assertSame(0, BreakAllowance::deductibleHoursForDay(75 * 60, $allowanceSeconds, $varianceMinutes));
+        self::assertSame(1, BreakAllowance::deductibleHoursForDay(76 * 60, $allowanceSeconds, $varianceMinutes));
+        self::assertSame(1, BreakAllowance::deductibleHoursForDay(120 * 60, $allowanceSeconds, $varianceMinutes));
+        self::assertSame(2, BreakAllowance::deductibleHoursForDay(121 * 60, $allowanceSeconds, $varianceMinutes));
+    }
 }

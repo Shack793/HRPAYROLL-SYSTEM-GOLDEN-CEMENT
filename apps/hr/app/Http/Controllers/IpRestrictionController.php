@@ -55,6 +55,21 @@ class IpRestrictionController extends Controller
         return redirect()->back()->with('success', __('Paid break allowance updated successfully.'));
     }
 
+    public function updateBreakVariance(Request $request)
+    {
+        if (! Auth::user()->can('manage-ip-restriction-settings')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $validated = $request->validate([
+            'paidBreakVarianceMinutes' => ['required', 'integer', 'min:0', 'max:1440'],
+        ]);
+
+        updateSetting('paidBreakVarianceMinutes', $validated['paidBreakVarianceMinutes']);
+
+        return redirect()->back()->with('success', __('Break deduction variance updated successfully.'));
+    }
+
     public function store(Request $request)
     {
         if (Auth::user()->can('create-ip-restriction')) {
