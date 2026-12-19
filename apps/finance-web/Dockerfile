@@ -14,6 +14,7 @@ RUN npm run build -w @pms/finance-web
 FROM node:24-alpine
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
+RUN apk upgrade --no-cache
 # The server only needs node. npm, npx, corepack and yarn come with the base image but never run here,
 # and the libraries bundled inside them carry their own vulnerabilities, so they are removed.
 RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
