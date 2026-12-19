@@ -1,4 +1,4 @@
-// Receiving: the store counts deliveries in, the requester confirms services, and weighbridge tickets attach to the supplier's open order.
+// Receiving: procurement marks what suppliers delivered, and weighbridge tickets attach to the supplier's open order by themselves.
 package com.pms.finance.procurement.internal;
 
 import com.pms.finance.inventory.InventoryApi;
@@ -63,69 +63,66 @@ class Receiving {
     }
 
     PurchaseOrderView receive(UUID orderId, PurchaseReceiptInput in) {
+        access.require(Permission.PROCUREMENT_MANAGE, "mark deliveries");
         CurrentUser me = access.user();
         Orders.Row o = orders.lock(orderId);
         if (!List.of("ISSUED", "PART_RECEIVED").contains(o.status())) {
             throw new BusinessRuleException("WRONG_STATUS", o.poNo() + " is \"" + PurchaseRules.words(PurchaseRules.ORDER_WORDS, o.status()).toLowerCase()
-                    + "\", so nothing can be received on it now.");
+                    + "\", so nothing can be marked as delivered on it now.");
         }
         if (in == null || in.lines() == null || in.lines().isEmpty()) {
-            throw new BusinessRuleException("REQUIRED", "Enter what was received.");
+            throw new BusinessRuleException("REQUIRED", "Enter what was delivered.");
         }
         Map<UUID, PurchaseOrderLineView> lines = new LinkedHashMap<>();
         orders.lines(orderId).forEach(l -> lines.put(l.id(), l));
         Set<UUID> seen = new HashSet<>();
-        Set<String> methods = new HashSet<>();
         for (PurchaseReceiptLineInput l : in.lines()) {
             if (l == null || l.orderLineId() == null || !lines.containsKey(l.orderLineId()) || !seen.add(l.orderLineId())) {
                 throw new BusinessRuleException("BAD_LINES", "Each line must be one of the order's items, once.");
             }
-            methods.add(lines.get(l.orderLineId()).receiveMethod());
-        }
-        if (methods.size() != 1 || methods.contains("WEIGHBRIDGE")) {
-            throw new BusinessRuleException("BAD_LINES", methods.contains("WEIGHBRIDGE")
-                    ? "Raw materials arrive over the weighbridge and attach to the order by themselves. Use the weighbridge ticket link if one did not."
-                    : "Receive store items and services separately.");
-        }
-        String kind = methods.iterator().next();
-        if ("STORE".equals(kind) && !PurchaseRules.canReceiveInStore(me)) {
-            throw new BusinessRuleException("FORBIDDEN", "Your role does not allow you to count deliveries into the store.");
-        }
-        if ("SERVICE".equals(kind) && !o.requesterId().equals(me.id()) && !me.has(Permission.PROCUREMENT_APPROVE)) {
-            throw new BusinessRuleException("FORBIDDEN", "Only the person who asked for the work, or the general manager, confirms it was done.");
+            if ("WEIGHBRIDGE".equals(lines.get(l.orderLineId()).receiveMethod())) {
+                throw new BusinessRuleException("BAD_LINES", "Loads over the weighbridge are added to the order by themselves. Use the ticket link if one did not attach.");
+            }
         }
         LocalDate today = clock.today();
-        String note = "STORE".equals(kind) ? OperationsAccess.requiredText(in.deliveryNote(), 60, "Enter the supplier's delivery note number.")
-                : OperationsAccess.text(in.deliveryNote(), 60, "The delivery note");
-        LocalDate on = Values.day(in.receivedOn(), today.minusDays(30), today, "The date received is within the last 30 days, not in the future.");
+        String note = OperationsAccess.text(in.deliveryNote(), 60, "The delivery note");
+        LocalDate on = in.receivedOn() == null ? today : Values.day(in.receivedOn(), today.minusDays(30), today, "The date delivered is within the last 30 days, not in the future.");
         String remarks = OperationsAccess.text(in.note(), 500, "The note");
-        boolean any = false;
         List<Object[]> rows = new ArrayList<>();
         for (PurchaseReceiptLineInput l : in.lines()) {
             PurchaseOrderLineView ol = lines.get(l.orderLineId());
             BigDecimal received = Values.decimal(l.received() == null ? BigDecimal.ZERO : l.received(), BigDecimal.ZERO, PurchaseRules.MAX_QUANTITY, 3,
-                    "Enter how much of \"" + ol.description() + "\" was received (up to 3 decimals).");
+                    "Enter how much of \"" + ol.description() + "\" was delivered (up to 3 decimals).");
             BigDecimal rejected = Values.decimal(l.rejected() == null ? BigDecimal.ZERO : l.rejected(), BigDecimal.ZERO, PurchaseRules.MAX_QUANTITY, 3,
-                    "Enter how much of \"" + ol.description() + "\" was rejected (up to 3 decimals).");
+                    "Enter how much of \"" + ol.description() + "\" was not accepted (up to 3 decimals).");
             if (rejected.compareTo(received) > 0) {
-                throw new BusinessRuleException("BAD_REJECTED", "You cannot reject more of \"" + ol.description() + "\" than was received.");
+                throw new BusinessRuleException("BAD_REJECTED", "More of \"" + ol.description() + "\" was not accepted than was delivered.");
             }
             String reason = OperationsAccess.text(l.rejectReason(), 300, "The reason");
-            if (rejected.signum() > 0 && (reason == null || "SERVICE".equals(kind))) {
-                throw new BusinessRuleException("REASON_REQUIRED", "SERVICE".equals(kind) ? "Work is confirmed or not: leave nothing rejected."
-                        : "Say why \"" + ol.description() + "\" was rejected.");
+            if (rejected.signum() > 0 && reason == null) {
+                throw new BusinessRuleException("REASON_REQUIRED", "Say why \"" + ol.description() + "\" was not accepted.");
             }
             BigDecimal accepted = received.subtract(rejected);
             if (ol.accepted().add(accepted).compareTo(ol.quantity()) > 0) {
-                throw new BusinessRuleException("OVER_ORDERED", "\"" + ol.description() + "\": " + Amounts.quantityText(ol.accepted()) + " of "
-                        + Amounts.quantityText(ol.quantity()) + " already accepted, so " + Amounts.quantityText(accepted) + " more is over the order.");
+                throw new BusinessRuleException("OVER_ORDERED", "\"" + ol.description() + "\": only " + Amounts.quantityText(ol.quantity().subtract(ol.accepted()))
+                        + " still to come.");
             }
-            any |= received.signum() > 0;
             rows.add(new Object[]{ol, received, rejected, rejected.signum() > 0 ? reason : null});
         }
-        if (!any) {
-            throw new BusinessRuleException("NOTHING_RECEIVED", "Enter a quantity received on at least one line.");
+        if (rows.stream().noneMatch(r -> ((BigDecimal) r[1]).signum() > 0)) {
+            throw new BusinessRuleException("NOTHING_RECEIVED", "Enter a quantity delivered on at least one line.");
         }
+        for (String kind : List.of("STORE", "SERVICE")) {
+            List<Object[]> mine = rows.stream().filter(r -> kind.equals(((PurchaseOrderLineView) r[0]).receiveMethod()) && ((BigDecimal) r[1]).signum() > 0).toList();
+            if (!mine.isEmpty()) {
+                record(orderId, o, kind, note, on, remarks, mine, me, today);
+            }
+        }
+        orders.refresh(orderId);
+        return orders.get(orderId);
+    }
+
+    private void record(UUID orderId, Orders.Row o, String kind, String note, LocalDate on, String remarks, List<Object[]> rows, CurrentUser me, LocalDate today) {
         UUID id = Ids.newId();
         String grn = numbers.next("GRN", today.getYear());
         jdbc.sql("""
@@ -134,18 +131,12 @@ class Receiving {
                 """).param("id", id).param("grn", grn).param("order", orderId).param("kind", kind).param("dn", note).param("on", on).param("note", remarks)
                 .param("by", me.id()).param("name", me.label()).update();
         for (Object[] r : rows) {
-            PurchaseOrderLineView ol = (PurchaseOrderLineView) r[0];
-            if (((BigDecimal) r[1]).signum() == 0) {
-                continue;
-            }
-            insertLine(id, ol.id(), (BigDecimal) r[1], (BigDecimal) r[2], (String) r[3]);
+            insertLine(id, ((PurchaseOrderLineView) r[0]).id(), (BigDecimal) r[1], (BigDecimal) r[2], (String) r[3]);
         }
         if ("STORE".equals(kind)) {
             stockIn(id, grn, o, on, rows);
         }
         audit.record("procurement.goods_received", "procurement_receipt", id, null, Map.of("grn", grn, "order", o.poNo(), "kind", kind));
-        orders.refresh(orderId);
-        return orders.get(orderId);
     }
 
     private void insertLine(UUID receiptId, UUID orderLineId, BigDecimal received, BigDecimal rejected, String reason) {
@@ -228,9 +219,7 @@ class Receiving {
 
     PurchaseOrderView linkTicket(UUID orderId, PurchaseTicketInput in) {
         CurrentUser me = access.user();
-        if (!me.has(Permission.PROCUREMENT_MANAGE) && !me.has(Permission.RAW_MATERIALS_MANAGE)) {
-            throw new BusinessRuleException("FORBIDDEN", "Your role does not allow you to link weighbridge tickets to orders.");
-        }
+        access.require(Permission.PROCUREMENT_MANAGE, "link weighbridge tickets to orders");
         Orders.Row o = orders.lock(orderId);
         if (!List.of("ISSUED", "PART_RECEIVED").contains(o.status())) {
             throw new BusinessRuleException("WRONG_STATUS", o.poNo() + " is not waiting for deliveries.");
@@ -279,18 +268,8 @@ class Receiving {
 
     @Transactional(readOnly = true)
     PurchaseReceivingView view() {
-        CurrentUser me = access.user();
-        boolean store = PurchaseRules.canReceiveInStore(me);
-        boolean buyer = me.has(Permission.PROCUREMENT_VIEW);
-        if (!store && !buyer && !PurchaseRules.isStaff(me)) {
-            throw new BusinessRuleException("FORBIDDEN", "Your role does not allow you to see deliveries.");
-        }
-        boolean bridgeRole = buyer || me.has(Permission.RAW_MATERIALS_MANAGE);
-        List<PurchaseOrderView> stores = store || buyer ? orders.openFor("STORE", false) : List.of();
-        List<PurchaseOrderView> services = orders.openFor("SERVICE", !(buyer || me.has(Permission.PROCUREMENT_APPROVE)));
-        List<PurchaseOrderView> bridge = bridgeRole ? orders.openFor("WEIGHBRIDGE", false) : List.of();
-        List<PurchaseTicketView> tickets = bridgeRole ? looseTickets() : List.of();
-        return new PurchaseReceivingView(stores, services, bridge, tickets);
+        access.require(Permission.PROCUREMENT_VIEW, "see deliveries");
+        return new PurchaseReceivingView(orders.openFor(false), orders.delivered(), orders.openFor(true), looseTickets());
     }
 
     @Transactional(readOnly = true)

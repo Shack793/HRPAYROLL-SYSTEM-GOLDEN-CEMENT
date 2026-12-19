@@ -127,8 +127,11 @@ describe("role-scoped workspace access", () => {
     expect(canAccessPage(staff, "/procurement/requisitions")).toBe(true);
     for (const path of ["/procurement", "/procurement/quotes", "/procurement/orders", "/procurement/receiving", "/procurement/invoices", "/management"]) expect([path, canAccessPage(staff, path)]).toEqual([path, false]);
     const store = viewer(["OPERATIONS_VIEW", "RAW_MATERIALS_MANAGE"], ["raw_material_officer"]);
-    expect(canAccessPage(store, "/procurement/receiving")).toBe(true);
+    expect(canAccessPage(store, "/procurement/receiving")).toBe(false);
     expect(canAccessPage(store, "/procurement/orders")).toBe(false);
+    expect(canAccessPage(viewer(["OPERATIONS_VIEW", "PROCUREMENT_VIEW", "PROCUREMENT_MANAGE"], ["procurement_officer"]), "/procurement/stock")).toBe(true);
+    expect(canAccessPage(viewer(["FINANCE_VIEW", "PAYABLES_EDIT"], ["finance_officer"]), "/procurement/stock")).toBe(false);
+    expect(canAccessPage(viewer(["OPERATIONS_VIEW"], ["hse_officer"]), "/procurement/stock")).toBe(false);
     const officer = viewer(["FINANCE_VIEW", "PAYABLES_EDIT", "PAYMENT_RUN"], ["finance_officer"]);
     for (const path of ["/procurement/requisitions", "/procurement/invoices"]) expect([path, canAccessPage(officer, path)]).toEqual([path, true]);
     for (const path of ["/procurement", "/procurement/quotes", "/procurement/orders", "/procurement/receiving", "/procurement/suppliers"]) expect([path, canAccessPage(officer, path)]).toEqual([path, false]);

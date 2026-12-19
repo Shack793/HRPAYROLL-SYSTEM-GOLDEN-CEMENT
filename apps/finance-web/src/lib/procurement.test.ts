@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import {
   amountIn, awardNeedsReason, awardReasonWhy, BILL_STATUS, decimalBad, expiryWords, label, matchInvoice, ORDER_STATUS, QUOTE_REQUEST_STATUS, QUOTE_STATUS,
-  receiptProblem, REQUISITION_STATUS, requisitionTotal,
+  quantityText, quantityWithUnit, receiptProblem, REQUISITION_STATUS, requisitionTotal,
 } from "./procurement";
 
 describe("status words", () => {
@@ -27,6 +27,14 @@ describe("amounts", () => {
     expect(amountIn(10, "GHS", fmt)).toBe("GH₵ 10.00");
     expect(amountIn(10, "USD", fmt)).toBe("USD 10.00");
     expect(amountIn(null, "USD", fmt)).toBe("—");
+    expect(amountIn("328040.50", "GHS", fmt)).toBe("GH₵ 328040.50");
+    expect(amountIn("12.5", "EUR", fmt)).toBe("EUR 12.50");
+  });
+  it("writes a quantity with its unit, singular for one", () => {
+    expect([quantityWithUnit("1.000", "JOB"), quantityWithUnit("2", "JOB"), quantityWithUnit("120", "METRE"), quantityWithUnit("0.5", "TONNE")]).toEqual(["1 job", "2 jobs", "120 metres", "0.5 tonnes"]);
+  });
+  it("shows quantities the API sends as strings without trailing zeros", () => {
+    expect([quantityText("328040.000"), quantityText("4.500"), quantityText(12), quantityText(null), quantityText("0.001")]).toEqual(["328,040", "4.5", "12", "0", "0.001"]);
   });
   it("adds up a requisition and rounds to the pesewa", () => {
     expect(requisitionTotal([{ quantity: "2", price: "10.005" }, { quantity: "x", price: "5" }])).toBe(20.01);
@@ -60,12 +68,12 @@ describe("documents", () => {
 describe("receiving", () => {
   const line = { orderLineId: "a", received: "", rejected: "", reason: "", remaining: 10, description: "Bags" };
   it("asks for a quantity, a reason for rejects and nothing over what is expected", () => {
-    expect(receiptProblem([line], false)).toContain("at least one line");
-    expect(receiptProblem([{ ...line, received: "5", rejected: "6" }], false)).toContain("rejected is more than received");
-    expect(receiptProblem([{ ...line, received: "5", rejected: "1" }], false)).toContain("why");
-    expect(receiptProblem([{ ...line, received: "11" }], false)).toContain("still expected");
-    expect(receiptProblem([{ ...line, received: "5", rejected: "1", reason: "Torn" }], false)).toBeUndefined();
-    expect(receiptProblem([{ ...line, received: "4" }], true)).toBeUndefined();
+    expect(receiptProblem([line])).toContain("at least one line");
+    expect(receiptProblem([{ ...line, received: "5", rejected: "6" }])).toContain("not accepted than was delivered");
+    expect(receiptProblem([{ ...line, received: "5", rejected: "1" }])).toContain("why");
+    expect(receiptProblem([{ ...line, received: "11" }])).toContain("only 10 still to come");
+    expect(receiptProblem([{ ...line, received: "5", rejected: "1", reason: "Torn" }])).toBeUndefined();
+    expect(receiptProblem([{ ...line, received: "4" }])).toBeUndefined();
   });
 });
 

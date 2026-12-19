@@ -1,7 +1,7 @@
 // Invoices: supplier invoices waiting to be recorded against what was delivered, the three-way match in words, and the bill each one became.
 "use client";
 
-import { Badge, Button, date, dateTime, Dialog, Field, Input, money, PageHeader, Segmented, Sheet } from "@pms/ui";
+import { Badge, Button, date, dateTime, Dialog, Field, Input, money, PageHeader, Segmented, Sheet, toNumber } from "@pms/ui";
 import { Download } from "lucide-react";
 import Link from "next/link";
 import { parseAsString, useQueryState } from "nuqs";
@@ -12,14 +12,14 @@ import { api, download, useAction, useApi } from "@/lib/api";
 import { EVIDENCE_RULES } from "@/lib/files";
 import { useCan } from "@/lib/me";
 import { decimalInput } from "@/lib/operations";
-import { amountIn, BILL_STATUS, type Invoice, type InvoiceList, label, matchInvoice, PROC, type Settings, type Summary, type ToInvoice } from "@/lib/procurement";
+import { amountIn, BILL_STATUS, type Invoice, type InvoiceList, label, matchInvoice, PROC, quantityText, type Settings, type Summary, type ToInvoice } from "@/lib/procurement";
 import { Block, FilesBlock, Muted, Text, uploadFiles } from "../parts";
 
 const TABS = { record: ["To record", "TO_RECORD"], recorded: ["Recorded", "RECORDED"] } as const;
 type Tab = keyof typeof TABS;
 
 const fmt = (n: number, o: { symbol: boolean }) => money(n, { symbol: o.symbol });
-const worth = (o: ToInvoice) => o.lines.reduce((s, l) => s + l.accepted * l.unitPrice, 0);
+const worth = (o: ToInvoice) => o.lines.reduce((s, l) => s + toNumber(l.accepted) * toNumber(l.unitPrice), 0);
 
 function BillBadge({ i }: { i: Invoice }) {
   return i.billStatus ? <Badge tone={label(BILL_STATUS, i.billStatus)[1]}>{i.billStatusWords ?? label(BILL_STATUS, i.billStatus)[0]}</Badge> : <span className="text-faint">—</span>;
@@ -52,7 +52,7 @@ export default function Invoices() {
               <span className="block font-mono text-accent hover:underline">{i.invoiceNo}</span><span className="text-[11.5px] text-faint">{date(i.invoiceDate)}</span>
             </button>) },
           { h: "Order", sort: (i) => i.poNo, c: (i) => <span>{i.poNo}<span className="block text-[11.5px] text-faint">{i.supplierName}</span></span> },
-          { h: "Total", right: true, sort: (i) => i.printedTotal, c: (i) => amountIn(i.printedTotal, i.currency, fmt) },
+          { h: "Total", right: true, sort: (i) => toNumber(i.printedTotal), c: (i) => amountIn(i.printedTotal, i.currency, fmt) },
           { h: "Bill", sort: (i) => i.billNo, c: (i) => <span>{i.billNo ?? "—"}<span className="block"><BillBadge i={i} /></span></span> },
         ]} />
       )}
@@ -78,7 +78,7 @@ function PendingSheet({ id, rows, onClose }: { id: string | null; rows: ToInvoic
             <MiniTable rows={o.lines} pageSize={30} cols={[
               { h: "Delivery", c: (l) => <span>{l.grnNo}<span className="block text-[11.5px] text-faint">{l.ticketNo ? `Ticket ${l.ticketNo}, ` : ""}{date(l.receivedOn)}</span></span> },
               { h: "Item", c: (l) => <span className="block min-w-36">{l.description}</span> },
-              { h: "Accepted", right: true, c: (l) => l.accepted },
+              { h: "Accepted", right: true, c: (l) => quantityText(l.accepted) },
               { h: "Order price", right: true, c: (l) => money(l.unitPrice, { symbol: false }) },
             ]} />
           </Block>
@@ -114,7 +114,7 @@ function RecordedSheet({ id, rows, onClose }: { id: string | null; rows: Invoice
 
 function RecordDialog({ order, onClose }: { order: ToInvoice; onClose: () => void }) {
   const settings = useApi<Settings>(`${PROC}/settings`);
-  const tolerance = settings.data?.priceTolerancePct ?? 2;
+  const tolerance = toNumber(settings.data?.priceTolerancePct ?? 2);
   const [chosen, setChosen] = React.useState<string[]>(() => order.lines.map((l) => l.receiptLineId));
   const [prices, setPrices] = React.useState<Record<string, string>>({});
   const [no, setNo] = React.useState("");
@@ -123,7 +123,7 @@ function RecordDialog({ order, onClose }: { order: ToInvoice; onClose: () => voi
   const [files, setFiles] = React.useState<File[]>([]);
   const lines = order.lines.filter((l) => chosen.includes(l.receiptLineId));
   const items = [...new Map(lines.map((l) => [l.orderLineId, l])).values()];
-  const match = matchInvoice(lines.map((l) => ({ orderLineId: l.orderLineId, description: l.description, accepted: l.accepted, poPrice: l.unitPrice })), prices, order.vatRate, Number(printed) || 0, tolerance);
+  const match = matchInvoice(lines.map((l) => ({ orderLineId: l.orderLineId, description: l.description, accepted: toNumber(l.accepted), poPrice: toNumber(l.unitPrice) })), prices, toNumber(order.vatRate), Number(printed) || 0, tolerance);
   const send = useAction(async () => {
     const out = await api<Invoice>(`${PROC}/orders/${order.orderId}/invoices`, { method: "POST", body: {
       invoiceNo: no.trim(), invoiceDate: on, printedTotal: Number(printed), receiptLineIds: chosen,
@@ -145,7 +145,7 @@ function RecordDialog({ order, onClose }: { order: ToInvoice; onClose: () => voi
               <li key={l.receiptLineId}>
                 <label className="flex cursor-pointer items-start gap-2.5 rounded-md px-2 py-1.5 text-[13px] text-ink hover:bg-surface-2">
                   <input type="checkbox" className="mt-0.5" checked={chosen.includes(l.receiptLineId)} onChange={() => toggle(l.receiptLineId)} />
-                  <span className="min-w-0 break-words">{l.grnNo}: {l.description}, {l.accepted} accepted<span className="block text-[11.5px] text-faint">{date(l.receivedOn)}</span></span>
+                  <span className="min-w-0 break-words">{l.grnNo}: {l.description}, {quantityText(l.accepted)} accepted<span className="block text-[11.5px] text-faint">{date(l.receivedOn)}</span></span>
                 </label>
               </li>
             ))}
@@ -158,7 +158,7 @@ function RecordDialog({ order, onClose }: { order: ToInvoice; onClose: () => voi
           {items.map((l) => (
             <div key={l.orderLineId} className="grid items-end gap-2 rounded-lg border border-border bg-surface p-3 sm:grid-cols-[1fr_150px]">
               <p className="break-words text-[13px] text-ink">{l.description}<span className="block text-[11.5px] text-faint">Order price {money(l.unitPrice, { symbol: false })}</span></p>
-              <Field label={`Price each (${order.currency})`}><Input inputMode="decimal" value={prices[l.orderLineId] ?? ""} placeholder={String(l.unitPrice)} className="text-right tabular"
+              <Field label={`Price each (${order.currency})`}><Input inputMode="decimal" value={prices[l.orderLineId] ?? ""} placeholder={String(toNumber(l.unitPrice))} className="text-right tabular"
                 onChange={(e) => setPrices({ ...prices, [l.orderLineId]: decimalInput(e.target.value).slice(0, 14) })} /></Field>
             </div>
           ))}

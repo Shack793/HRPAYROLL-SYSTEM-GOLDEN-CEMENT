@@ -1,7 +1,7 @@
 // Pieces the purchasing screens share: status badges, files, the supplier chooser and the order terms form.
 "use client";
 
-import { Badge, Button, cn, date, Field, Input, NativeSelect, Textarea } from "@pms/ui";
+import { Badge, Button, cn, date, Field, Input, NativeSelect, Textarea, toNumber } from "@pms/ui";
 import { Download } from "lucide-react";
 import * as React from "react";
 import { FileDrop } from "@/components/file-drop";
@@ -10,7 +10,7 @@ import { api, download, useAction, useApi } from "@/lib/api";
 import { EVIDENCE_RULES, fileSize } from "@/lib/files";
 import { addYears, decimalInput, tooShort } from "@/lib/operations";
 import {
-  DOCUMENT_KIND, expiryWords, type FileView, label, MOST_FILES, type Options, ORDER_STATUS, type OrderStatus, PROC, type Receipt, RECEIVE_METHOD, type Requisition, REQUISITION_STATUS,
+  DOCUMENT_KIND, expiryWords, type FileView, label, MOST_FILES, type Options, ORDER_STATUS, type OrderStatus, PROC, quantityText, quantityWithUnit, type OrderLine, type Receipt, type Requisition, REQUISITION_STATUS,
   type RequisitionStatus, type RequisitionLine, SUPPLIER_CATEGORY, type Supplier, UNIT,
 } from "@/lib/procurement";
 
@@ -30,7 +30,7 @@ export function Muted({ children }: { children: React.ReactNode }) {
 
 export function Block({ title, children, actions, className }: { title: string; children: React.ReactNode; actions?: React.ReactNode; className?: string }) {
   return (
-    <section className={cn("mt-6 grid gap-2.5", className)}>
+    <section className={cn("mt-6 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2.5", className)}>
       <div className="flex items-center justify-between gap-3">
         <h4 className="text-[13px] font-semibold uppercase tracking-[0.08em] text-muted">{title}</h4>
         {actions}
@@ -162,7 +162,7 @@ export type Terms = {
 export function initialTerms(lines: RequisitionLine[], site: string, prices?: Record<string, number>, currency = "GHS"): Terms {
   return {
     supplierId: "", currency, fxRate: "", site, deliverBy: "", incoterm: "", days: "", advance: "", terms: "", reason: "",
-    lines: lines.map((l) => ({ id: l.id, description: l.description, unit: l.unit, quantity: String(l.quantity), price: prices?.[l.id] !== undefined ? String(prices[l.id]) : String(l.estUnitPrice), method: "" })),
+    lines: lines.map((l) => ({ id: l.id, description: l.description, unit: l.unit, quantity: String(toNumber(l.quantity)), price: prices?.[l.id] !== undefined ? String(prices[l.id]) : String(toNumber(l.estUnitPrice)), method: "" })),
   };
 }
 
@@ -242,19 +242,20 @@ export function SendBack({ requisition }: { requisition: Pick<Requisition, "deci
   ) : null;
 }
 
-export function ReceiptList({ receipts }: { receipts: Receipt[] }) {
-  if (!receipts.length) return <Muted>Nothing has arrived yet.</Muted>;
+export function ReceiptList({ receipts, lines }: { receipts: Receipt[]; lines: OrderLine[] | null }) {
+  if (!receipts.length) return <Muted>Nothing has been delivered yet.</Muted>;
+  const unit = (id: string) => lines?.find((l) => l.id === id)?.unit ?? "PIECE";
   return (
     <ul className="grid gap-2">
       {receipts.map((r) => (
         <li key={r.id} className="rounded-xl border border-border bg-surface p-3 text-[13px]">
-          <p className="flex flex-wrap items-center gap-x-3 gap-y-1"><span className="font-mono text-ink">{r.grnNo}</span><span className="text-muted">{date(r.receivedOn)}</span>
-            <span className="text-faint">{r.kind === "WEIGHBRIDGE" ? `Weighbridge ticket ${r.ticketNo ?? ""}` : r.deliveryNote ? `Delivery note ${r.deliveryNote}` : RECEIVE_METHOD[r.kind]}</span></p>
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1"><span className="font-medium text-ink">{date(r.receivedOn)}</span>
+            {r.kind === "WEIGHBRIDGE" ? <span className="text-faint">Weighbridge ticket {r.ticketNo ?? ""}</span> : r.deliveryNote ? <span className="text-faint">Delivery note {r.deliveryNote}</span> : null}</p>
           <ul className="mt-1.5 grid gap-1">
             {r.lines.map((l) => (
               <li key={l.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-ink">
-                <span className="break-words">{l.description}: {l.accepted} accepted of {l.received}</span>
-                {l.labRejected ? <Badge tone="bad">Rejected by the lab</Badge> : l.rejected > 0 ? <Badge tone="warn">{l.rejected} rejected</Badge> : null}
+                <span className="break-words">{l.description}: {quantityWithUnit(l.accepted, unit(l.orderLineId))} {r.kind === "SERVICE" ? "done" : "delivered"}</span>
+                {l.labRejected ? <Badge tone="bad">Not accepted by the lab</Badge> : toNumber(l.rejected) > 0 ? <Badge tone="warn">{quantityText(l.rejected)} not accepted</Badge> : null}
                 {l.invoiceId ? <Badge tone="neutral">Invoiced</Badge> : null}
                 {l.rejectReason ? <span className="text-[12px] text-muted">{l.rejectReason}</span> : null}
               </li>

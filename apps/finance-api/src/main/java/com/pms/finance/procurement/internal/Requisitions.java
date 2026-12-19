@@ -171,7 +171,7 @@ class Requisitions {
         if (b.overBudget() && note == null) {
             throw new BusinessRuleException("NOTE_REQUIRED", "This takes " + b.departmentName() + " over its " + b.year() + " budget (budget "
                     + Amounts.moneyText(b.budget()) + ", committed " + Amounts.moneyText(b.committed()) + ", this request "
-                    + Amounts.moneyText(b.thisRequest()) + "). Add a note saying why it is still needed.");
+                    + Amounts.moneyText(b.thisRequest()) + ", all before VAT). Add a note saying why it is still needed.");
         }
         decide(r, "APPROVED", gm, note);
         audit.record("procurement.requisition_approved", "procurement_requisition", id, Map.of("status", r.status()),

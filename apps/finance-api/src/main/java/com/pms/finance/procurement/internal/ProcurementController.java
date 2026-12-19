@@ -22,7 +22,9 @@ import com.pms.finance.procurement.ProcurementViews.PurchaseInvoiceList;
 import com.pms.finance.procurement.ProcurementViews.PurchaseInvoiceView;
 import com.pms.finance.procurement.ProcurementViews.PurchaseOrderView;
 import com.pms.finance.procurement.ProcurementViews.PurchaseReceivingView;
+import com.pms.finance.procurement.ProcurementViews.PurchasePlanView;
 import com.pms.finance.procurement.ProcurementViews.PurchaseSettingsView;
+import com.pms.finance.procurement.ProcurementViews.PurchaseStockView;
 import com.pms.finance.procurement.ProcurementViews.PurchaseSummaryView;
 import com.pms.finance.procurement.ProcurementViews.QuoteRequestView;
 import com.pms.finance.procurement.ProcurementViews.RequisitionView;
@@ -68,9 +70,10 @@ class ProcurementController {
     private final PurchaseSuppliers suppliers;
     private final PurchaseFiles files;
     private final PurchaseSettings settings;
+    private final PurchaseStock stock;
 
     ProcurementController(PurchaseDashboard dashboard, Requisitions requisitions, Quotes quotes, Orders orders, Receiving receiving, Invoices invoices,
-                          PurchaseSuppliers suppliers, PurchaseFiles files, PurchaseSettings settings) {
+                          PurchaseSuppliers suppliers, PurchaseFiles files, PurchaseSettings settings, PurchaseStock stock) {
         this.dashboard = dashboard;
         this.requisitions = requisitions;
         this.quotes = quotes;
@@ -80,6 +83,7 @@ class ProcurementController {
         this.suppliers = suppliers;
         this.files = files;
         this.settings = settings;
+        this.stock = stock;
     }
 
     @Operation(summary = "The choices the forms offer")
@@ -100,6 +104,18 @@ class ProcurementController {
         return dashboard.overview();
     }
 
+
+    @Operation(summary = "Raw materials and packaging in stock against their reorder levels")
+    @GetMapping("/stock")
+    List<PurchaseStockView> procurementStock() {
+        return stock.stock();
+    }
+
+    @Operation(summary = "The planned production and the materials it still needs")
+    @GetMapping("/production-plan")
+    PurchasePlanView procurementProductionPlan() {
+        return stock.plan();
+    }
 
     @Operation(summary = "Requisitions: mine, to approve, to buy or all")
     @GetMapping("/requisitions")

@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict jsVOYc8EXTncaQrfo3ayWgoGd9EGPoNcpt7dTDgvrBfbELRwmZTplcwVnbxcTd3
+\restrict 0BbsA06eveBTle1XlFt6tJN76imADeJvad91eqccgTMRlBcqa8lKStht9pgtTj2
 
 -- Dumped from database version 16.15 (Homebrew)
 -- Dumped by pg_dump version 16.15 (Homebrew)
@@ -8767,7 +8767,6 @@ CREATE TABLE procurement.receipts (
     created_name text NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT receipts_check CHECK (((kind = 'WEIGHBRIDGE'::text) = (ticket_id IS NOT NULL))),
-    CONSTRAINT receipts_check1 CHECK (((kind <> 'STORE'::text) OR (delivery_note IS NOT NULL))),
     CONSTRAINT receipts_delivery_note_check CHECK ((length(delivery_note) <= 60)),
     CONSTRAINT receipts_kind_check CHECK ((kind = ANY (ARRAY['STORE'::text, 'SERVICE'::text, 'WEIGHBRIDGE'::text]))),
     CONSTRAINT receipts_note_check CHECK ((length(note) <= 500)),
@@ -21298,5 +21297,5 @@ ALTER TABLE ONLY weighbridge.tickets
 -- PostgreSQL database dump complete
 --
 
-\unrestrict jsVOYc8EXTncaQrfo3ayWgoGd9EGPoNcpt7dTDgvrBfbELRwmZTplcwVnbxcTd3
+\unrestrict 0BbsA06eveBTle1XlFt6tJN76imADeJvad91eqccgTMRlBcqa8lKStht9pgtTj2
 

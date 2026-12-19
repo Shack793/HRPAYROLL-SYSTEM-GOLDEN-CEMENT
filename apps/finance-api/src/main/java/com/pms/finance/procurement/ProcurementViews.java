@@ -93,8 +93,7 @@ public final class ProcurementViews {
                                      LocalDate receivedOn) {
     }
 
-    public record PurchaseReceivingView(List<PurchaseOrderView> stores, List<PurchaseOrderView> services, List<PurchaseOrderView> weighbridge,
-                                        List<PurchaseTicketView> tickets) {
+    public record PurchaseReceivingView(List<PurchaseOrderView> toDeliver, List<PurchaseOrderView> delivered, List<PurchaseOrderView> weighbridge, List<PurchaseTicketView> tickets) {
     }
 
     public record SupplierRecordView(UUID id, String code, String name, String category, String tin, String phone, String email, String address,
@@ -110,13 +109,26 @@ public final class ProcurementViews {
                                        BigDecimal vatRatePct, int year, List<PurchaseBudgetView> budgets, List<PurchaseAccountView> accounts) {
     }
 
+    public record PurchaseStockView(UUID id, String code, String name, String kind, String uom, boolean critical, BigDecimal inStock, BigDecimal inProduction,
+                                    BigDecimal reorderLevel, boolean belowReorder) {
+    }
+
+    public record PurchasePlanView(List<PurchasePlanOrderView> plans, List<PurchasePlanMaterialView> materials) {
+    }
+
+    public record PurchasePlanOrderView(UUID id, String prodNo, String cement, LocalDate plannedFor, BigDecimal plannedTonnes, String status, String statusWords) {
+    }
+
+    public record PurchasePlanMaterialView(UUID itemId, String code, String name, String kind, String uom, BigDecimal needed, BigDecimal inStock, BigDecimal shortBy) {
+    }
+
     public record PurchaseBudgetView(String department, String departmentName, int year, BigDecimal amount, BigDecimal committed) {
     }
 
     public record PurchaseAccountView(String category, String categoryName, String supplierCategory, String accountCode, String accountName) {
     }
 
-    public record PurchaseSummaryView(long toApprove, long toBuy, long quotesOpen, long toIssue, long late, long toReceive, long toConfirm,
+    public record PurchaseSummaryView(long toApprove, long toBuy, long quotesOpen, long toIssue, long late, long toReceive,
                                       long toInvoice, long mineReturned) {
     }
 }

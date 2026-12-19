@@ -313,7 +313,7 @@ class Orders {
     @Transactional(readOnly = true)
     PdfFile pdf(UUID id) {
         CurrentUser me = access.user();
-        if (!(me.has(Permission.PROCUREMENT_VIEW) || me.has(Permission.PAYABLES_EDIT) || PurchaseRules.canReceiveInStore(me))) {
+        if (!(me.has(Permission.PROCUREMENT_VIEW) || me.has(Permission.PAYABLES_EDIT))) {
             throw new BusinessRuleException("FORBIDDEN", "Your role does not allow you to open purchase orders.");
         }
         Row o = row(id);
@@ -351,14 +351,17 @@ class Orders {
     }
 
     @Transactional(readOnly = true)
-    List<PurchaseOrderView> openFor(String method, boolean mineOnly) {
-        String where = "o.status IN ('ISSUED','PART_RECEIVED') AND EXISTS (SELECT 1 FROM procurement.order_lines l WHERE l.order_id = o.id AND l.receive_method = :method)"
-                + (mineOnly ? " AND r.requester_id = :me" : "");
-        var q = jdbc.sql(SELECT + " WHERE " + where + " ORDER BY o.deliver_by LIMIT 200").param("method", method);
-        if (mineOnly) {
-            q = q.param("me", access.user().id());
-        }
-        return q.query(Row.class).list().stream().map(o -> render(o, true)).toList();
+    List<PurchaseOrderView> openFor(boolean weighbridge) {
+        String where = "o.status IN ('ISSUED','PART_RECEIVED') AND EXISTS (SELECT 1 FROM procurement.order_lines l WHERE l.order_id = o.id AND l.receive_method "
+                + (weighbridge ? "= 'WEIGHBRIDGE'" : "IN ('STORE','SERVICE')") + ")";
+        return jdbc.sql(SELECT + " WHERE " + where + " ORDER BY o.deliver_by LIMIT 200").query(Row.class).list().stream().map(o -> render(o, true)).toList();
+    }
+
+    List<PurchaseOrderView> delivered() {
+        return jdbc.sql(SELECT + """
+                 WHERE o.status IN ('RECEIVED','CLOSED')
+                 ORDER BY (SELECT max(r.received_on) FROM procurement.receipts r WHERE r.order_id = o.id AND r.voided_at IS NULL) DESC NULLS LAST, o.created_at DESC LIMIT 50
+                """).query(Row.class).list().stream().map(o -> render(o, true)).toList();
     }
 
     Row lock(UUID id) {
@@ -373,7 +376,7 @@ class Orders {
 
     void requireSee(Row o) {
         CurrentUser me = access.user();
-        if (!(me.has(Permission.PROCUREMENT_VIEW) || me.has(Permission.PAYABLES_EDIT) || PurchaseRules.canReceiveInStore(me) || o.requesterId().equals(me.id()))) {
+        if (!(me.has(Permission.PROCUREMENT_VIEW) || me.has(Permission.PAYABLES_EDIT) || o.requesterId().equals(me.id()))) {
             throw new BusinessRuleException("FORBIDDEN", "Your role does not allow you to open purchase orders.");
         }
     }

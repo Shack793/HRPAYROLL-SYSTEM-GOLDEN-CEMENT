@@ -80,15 +80,10 @@ class PurchaseDashboard {
         long toIssue = me.has(Permission.PROCUREMENT_MANAGE) ? count("SELECT count(*) FROM procurement.orders WHERE status = 'APPROVED'") : 0;
         long late = view ? jdbc.sql("SELECT count(*) FROM procurement.orders WHERE status IN ('ISSUED','PART_RECEIVED') AND deliver_by < :today")
                 .param("today", clock.today()).query(Long.class).single() : 0;
-        long toReceive = PurchaseRules.canReceiveInStore(me) ? count("""
+        long toReceive = me.has(Permission.PROCUREMENT_MANAGE) ? count("""
                 SELECT count(*) FROM procurement.orders o WHERE o.status IN ('ISSUED','PART_RECEIVED')
-                  AND EXISTS (SELECT 1 FROM procurement.order_lines l WHERE l.order_id = o.id AND l.receive_method = 'STORE')
+                  AND EXISTS (SELECT 1 FROM procurement.order_lines l WHERE l.order_id = o.id AND l.receive_method IN ('STORE','SERVICE'))
                 """) : 0;
-        long toConfirm = jdbc.sql("""
-                SELECT count(*) FROM procurement.orders o JOIN procurement.requisitions r ON r.id = o.requisition_id
-                WHERE o.status IN ('ISSUED','PART_RECEIVED') AND r.requester_id = :me
-                  AND EXISTS (SELECT 1 FROM procurement.order_lines l WHERE l.order_id = o.id AND l.receive_method = 'SERVICE')
-                """).param("me", me.id()).query(Long.class).single();
         long toInvoice = me.has(Permission.PAYABLES_EDIT) ? count("""
                 SELECT count(DISTINCT r.order_id) FROM procurement.receipt_lines rl JOIN procurement.receipts r ON r.id = rl.receipt_id
                 JOIN procurement.orders o ON o.id = r.order_id
@@ -97,7 +92,7 @@ class PurchaseDashboard {
                 """.formatted(PurchaseRules.ACCEPTED_QTY)) : 0;
         long mine = jdbc.sql("SELECT count(*) FROM procurement.requisitions WHERE requester_id = :me AND status = 'RETURNED'").param("me", me.id())
                 .query(Long.class).single();
-        return new PurchaseSummaryView(toApprove, toBuy, quotesOpen, toIssue, late, toReceive, toConfirm, toInvoice, mine);
+        return new PurchaseSummaryView(toApprove, toBuy, quotesOpen, toIssue, late, toReceive, toInvoice, mine);
     }
 
     Map<String, Object> overview() {

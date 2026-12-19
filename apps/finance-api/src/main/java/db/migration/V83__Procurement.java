@@ -293,8 +293,7 @@ public class V83__Procurement extends BaseJavaMigration {
               created_by    text        NOT NULL,
               created_name  text        NOT NULL,
               created_at    timestamptz NOT NULL DEFAULT now(),
-              CHECK ((kind = 'WEIGHBRIDGE') = (ticket_id IS NOT NULL)),
-              CHECK (kind <> 'STORE' OR delivery_note IS NOT NULL)
+              CHECK ((kind = 'WEIGHBRIDGE') = (ticket_id IS NOT NULL))
             )
             """,
             "CREATE INDEX ix_procurement_receipts_order ON procurement.receipts (order_id, received_on)",

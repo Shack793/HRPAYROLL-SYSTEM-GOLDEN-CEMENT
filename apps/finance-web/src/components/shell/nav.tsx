@@ -114,6 +114,7 @@ export const NAV: NavGroup[] = [
       { href: "/procurement/orders", label: "Purchase orders", icon: <ClipboardList /> },
       { href: "/procurement/receiving", label: "Receiving", icon: <PackageOpen /> },
       { href: "/procurement/invoices", label: "Invoices", icon: <ReceiptText /> },
+      { href: "/procurement/stock", label: "Stock and production", icon: <Boxes /> },
       { href: "/procurement/suppliers", label: "Suppliers", icon: <Building /> },
     ],
   },

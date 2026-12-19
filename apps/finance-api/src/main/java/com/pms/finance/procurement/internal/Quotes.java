@@ -140,6 +140,10 @@ class Quotes {
             audit.record("procurement.quote_declined", "procurement_quote", quoteId, null, Map.of("supplier", supplierId));
             return get(id);
         }
+        boolean first = !"RECEIVED".equals(jdbc.sql("SELECT status FROM procurement.quotes WHERE id = :id").param("id", quoteId).query(String.class).single());
+        if (first && jdbc.sql("SELECT count(*) FROM procurement.files WHERE subject_type = 'QUOTE' AND subject_id = :id").param("id", quoteId).query(Long.class).single() == 0) {
+            throw new BusinessRuleException("DOCUMENT_REQUIRED", "Attach the supplier's quote document (a scan, photo or the email saved as PDF).");
+        }
         String currency = Values.oneOf(in.currency(), PurchaseRules.CURRENCIES, "Choose cedis, dollars or euros.");
         int days = Values.whole(in.deliveryDays(), 0, 365, "Delivery takes 0 to 365 days.");
         String terms = OperationsAccess.text(in.paymentTerms(), 120, "The payment terms");

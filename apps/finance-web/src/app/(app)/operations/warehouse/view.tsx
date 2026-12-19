@@ -396,7 +396,8 @@ function ItemDialog({ value, onClose }: { value: Item | "new" | null; onClose: (
   );
 }
 
-type Spare = { itemId: string; code: string; name: string; uom: string; critical: boolean; reorderLevel: number | null; quantity: number; belowReorder: boolean };
+type Spare = { itemId: string; code: string; name: string; uom: string; critical: boolean; reorderLevel: string | null; quantity: string; belowReorder: boolean };
+const spareQty = (v: string | number) => toNumber(v).toLocaleString("en-GH", { maximumFractionDigits: 3 });
 const SPARE_UNITS: Record<string, string> = { PIECE: "pieces", SET: "sets", LITRE: "litres", KG: "kg", METRE: "metres" };
 
 function Stores() {
@@ -411,13 +412,13 @@ function Stores() {
     { accessorKey: "name", header: "Spare part", cell: ({ row: { original: i } }) => <div><p className="font-medium text-ink">{i.name}</p><p className="font-mono text-[11.5px] text-faint">{i.code}</p></div> },
     { id: "flags", header: "Status", cell: ({ row: { original: i } }) => <div className="flex flex-wrap gap-1.5">
       {i.critical ? <Badge tone="warn">Critical</Badge> : null}{i.belowReorder ? <Badge tone="bad">Below reorder level</Badge> : null}</div> },
-    { accessorKey: "quantity", header: "In stores", meta: { align: "right" }, cell: ({ row: { original: i } }) => <span className="tabular">{i.quantity.toLocaleString("en-GH")} {SPARE_UNITS[i.uom] ?? i.uom}</span> },
-    { accessorKey: "reorderLevel", header: "Reorder level", meta: { align: "right" }, cell: ({ row: { original: i } }) => <span className="tabular">{i.reorderLevel === null ? "—" : i.reorderLevel.toLocaleString("en-GH")}</span> },
+    { accessorKey: "quantity", header: "In stores", meta: { align: "right" }, cell: ({ row: { original: i } }) => <span className="tabular">{spareQty(i.quantity)} {SPARE_UNITS[i.uom] ?? i.uom}</span> },
+    { accessorKey: "reorderLevel", header: "Reorder level", meta: { align: "right" }, cell: ({ row: { original: i } }) => <span className="tabular">{i.reorderLevel === null ? "—" : spareQty(i.reorderLevel)}</span> },
     { id: "act", header: "", cell: ({ row: { original: i } }) => {
-      const short = i.reorderLevel === null ? 0 : i.reorderLevel - i.quantity;
+      const short = i.reorderLevel === null ? 0 : Math.round((toNumber(i.reorderLevel) - toNumber(i.quantity)) * 1000) / 1000;
       return (
         <div className="flex flex-wrap items-center justify-end gap-2">
-          {issuer ? <Button size="sm" disabled={i.quantity <= 0} onClick={() => setIssue(i)}>Issue</Button> : null}
+          {issuer ? <Button size="sm" disabled={toNumber(i.quantity) <= 0} onClick={() => setIssue(i)}>Issue</Button> : null}
           <Button size="sm" variant="ghost" asChild><Link href={`/procurement/requisitions?new=1&item=${i.itemId}${short > 0 ? `&qty=${short}` : ""}&source=REORDER`}>Request more</Link></Button>
           {manage ? <Button size="icon-sm" variant="ghost" aria-label={`Edit ${i.name}`} onClick={() => setEdit(i)}><Pencil /></Button> : null}
         </div>
@@ -444,15 +445,15 @@ function IssueDialog({ value, spares, onClose }: { value: Spare | "pick" | null;
   const spare = spares.find((i) => i.itemId === f.itemId);
   const save = useAction(() => api(`${OPS}/inventory/stores/issues`, { body: { itemId: f.itemId, quantity: f.quantity, department: f.department.trim(), note: f.note.trim() || null } }),
     { success: "Spare part issued", invalidate });
-  const ok = !!spare && toNumber(f.quantity) > 0 && toNumber(f.quantity) <= spare.quantity && f.department.trim().length >= 2;
+  const ok = !!spare && toNumber(f.quantity) > 0 && toNumber(f.quantity) <= toNumber(spare.quantity) && f.department.trim().length >= 2;
   return (
     <ConfirmDialog open={!!value} onClose={onClose} title="Issue a spare part" description="Record what leaves the stores and the department it goes to."
-      figures={[["Spare part", spare?.name], ["In the stores after", spare && f.quantity ? (spare.quantity - toNumber(f.quantity)).toLocaleString("en-GH") : "—"]]}
+      figures={[["Spare part", spare?.name], ["In the stores after", spare && f.quantity ? spareQty(toNumber(spare.quantity) - toNumber(f.quantity)) : "—"]]}
       action="Issue" disabled={!ok} onConfirm={() => save.mutateAsync(undefined)}>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Spare part"><NativeSelect value={f.itemId} onChange={(e) => setF({ ...f, itemId: e.target.value })}>
-          <option value="">Choose</option>{spares.filter((i) => i.quantity > 0).map((i) => <option key={i.itemId} value={i.itemId}>{i.name}</option>)}</NativeSelect></Field>
-        <Field label={`Quantity${spare ? ` (${SPARE_UNITS[spare.uom] ?? spare.uom})` : ""}`} error={spare && toNumber(f.quantity) > spare.quantity ? `Only ${spare.quantity.toLocaleString("en-GH")} in the stores` : undefined}>
+          <option value="">Choose</option>{spares.filter((i) => toNumber(i.quantity) > 0).map((i) => <option key={i.itemId} value={i.itemId}>{i.name}</option>)}</NativeSelect></Field>
+        <Field label={`Quantity${spare ? ` (${SPARE_UNITS[spare.uom] ?? spare.uom})` : ""}`} error={spare && toNumber(f.quantity) > toNumber(spare.quantity) ? `Only ${spareQty(spare.quantity)} in the stores` : undefined}>
           <Input inputMode="decimal" value={f.quantity} onChange={(e) => setF({ ...f, quantity: decimalInput(e.target.value) })} className="text-right tabular" /></Field>
         <Field label="Issued to (department)" className="sm:col-span-2" error={tooShort(f.department, 2)}><Input value={f.department} onChange={(e) => setF({ ...f, department: e.target.value })} maxLength={60} /></Field>
       </div>
