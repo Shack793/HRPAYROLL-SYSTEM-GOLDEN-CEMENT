@@ -89,6 +89,12 @@ class LeaveApplicationController extends Controller
             $employees = User::where('type', 'employee')
                 ->whereIn('created_by', getCompanyAndUsersId())
                 ->get(['id', 'name']);
+            $relievers = User::where('type', 'employee')
+                ->where('status', 'active')
+                ->whereIn('created_by', getCompanyAndUsersId())
+                ->whereHas('employee', fn ($query) => $query->where('employee_status', 'active'))
+                ->orderBy('name')
+                ->get(['id', 'name']);
 
             // Get leave types for filter dropdown
             $leaveTypes = LeaveType::whereIn('created_by', getCompanyAndUsersId())
@@ -177,6 +183,7 @@ class LeaveApplicationController extends Controller
             return Inertia::render('hr/leave-applications/index', [
                 'leaveApplications' => $leaveApplications,
                 'employees'         => $this->getFilteredEmployees(),
+                'relievers'          => $relievers,
                 'leaveTypes'        => $leaveTypes,
                 'filters'           => array_merge($request->all(['search', 'list_employee_id', 'leave_type_id', 'sort_field', 'sort_direction', 'per_page', 'week_start', 'calendar_employee_id']), ['status' => $statusFilter]),
                 'employeeRows'      => $employeeRows,
@@ -230,7 +237,15 @@ class LeaveApplicationController extends Controller
             'end_date' => 'required|date|after_or_equal:start_date',
             'reason' => 'required|string',
             'attachment' => 'nullable|string',
+            'reliever_id' => 'required|exists:users,id',
         ]);
+
+        if ((int) $validated['employee_id'] === (int) $validated['reliever_id']
+            || ! $this->relieverIsAvailable($validated['reliever_id'], $validated['start_date'], $validated['end_date'])) {
+            return redirect()->back()->withErrors([
+                'reliever_id' => __('Select an active employee who is not on leave during the requested dates.'),
+            ])->withInput();
+        }
 
         $validated['created_by'] = creatorId();
 
@@ -341,7 +356,15 @@ class LeaveApplicationController extends Controller
                     'end_date' => 'required|date|after_or_equal:start_date',
                     'reason' => 'required|string',
                     'attachment' => 'nullable|string',
+                    'reliever_id' => 'required|exists:users,id',
                 ]);
+
+                if ((int) $validated['employee_id'] === (int) $validated['reliever_id']
+                    || ! $this->relieverIsAvailable($validated['reliever_id'], $validated['start_date'], $validated['end_date'], $leaveApplication->id)) {
+                    return redirect()->back()->withErrors([
+                        'reliever_id' => __('Select an active employee who is not on leave during the requested dates.'),
+                    ])->withInput();
+                }
 
                 // Get working days from company settings
                 $globalSettings     = settings();
@@ -418,15 +441,17 @@ class LeaveApplicationController extends Controller
 
         if ($leaveApplication) {
             try {
-                $leaveApplication->update([
-                    'status' => $validated['status'],
-                    'manager_comments' => $validated['manager_comments'],
-                    'approved_by' => Auth::id(),
-                    'approved_at' => now(),
-                ]);
-
                 // Create attendance records if approved
                 if ($validated['status'] === 'approved') {
+                    if (! $this->relieverIsAvailable(
+                        $leaveApplication->reliever_id,
+                        $leaveApplication->start_date,
+                        $leaveApplication->end_date,
+                        $leaveApplication->id
+                    )) {
+                        return redirect()->back()->with('error', __('Cannot approve: the selected reliever has another pending or approved leave during these dates.'));
+                    }
+
                     // Double-check balance before final approval
                     $currentYear = now()->year;
                     $leaveBalance = LeaveBalance::where('employee_id', $leaveApplication->employee_id)
@@ -443,7 +468,16 @@ class LeaveApplicationController extends Controller
                             ])
                         );
                     }
+                }
 
+                $leaveApplication->update([
+                    'status' => $validated['status'],
+                    'manager_comments' => $validated['manager_comments'],
+                    'approved_by' => Auth::id(),
+                    'approved_at' => now(),
+                ]);
+
+                if ($validated['status'] === 'approved') {
                     $leaveApplication->createAttendanceRecords();
                 }
 
@@ -451,9 +485,31 @@ class LeaveApplicationController extends Controller
             } catch (\Exception $e) {
                 return redirect()->back()->with('error', $e->getMessage() ?: __('Failed to update leave application status'));
             }
+
         } else {
             return redirect()->back()->with('error', __('Leave application Not Found.'));
         }
+    }
+
+    private function relieverIsAvailable($relieverId, $startDate, $endDate, $excludeApplicationId = null): bool
+    {
+        $reliever = User::where('id', $relieverId)
+            ->where('type', 'employee')
+            ->where('status', 'active')
+            ->whereIn('created_by', getCompanyAndUsersId())
+            ->whereHas('employee', fn ($query) => $query->where('employee_status', 'active'))
+            ->first();
+
+        if (! $reliever) {
+            return false;
+        }
+
+        return ! LeaveApplication::where('employee_id', $reliever->id)
+            ->whereIn('status', ['pending', 'approved'])
+            ->whereDate('start_date', '<=', $endDate)
+            ->whereDate('end_date', '>=', $startDate)
+            ->when($excludeApplicationId, fn ($query) => $query->where('id', '!=', $excludeApplicationId))
+            ->exists();
     }
 
     public function calendar(Request $request)

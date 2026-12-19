@@ -12,6 +12,12 @@ class WorkAreaNetwork
         return in_array((string) (settings()['ipRestrictionEnabled'] ?? '0'), ['1', 'true'], true);
     }
 
+    public static function breaksAllowedAnywhere(?User $user = null): bool
+    {
+        return (bool) $user?->break_any_network
+            || in_array((string) (settings()['breakAnyNetworkEnabled'] ?? '0'), ['1', 'true'], true);
+    }
+
     /** "any" when every network is accepted, "allowlist" when only the saved IPs/CIDRs are. */
     public static function mode(): string
     {
@@ -25,6 +31,14 @@ class WorkAreaNetwork
         }
 
         return IpRestriction::whereIn('created_by', getCompanyAndUsersId())
+            ->pluck('ip_address')
+            ->contains(fn ($network) => IpNetworkMatcher::contains($network, $address));
+    }
+
+    /** Whether the address is inside any configured work-area network. */
+    public static function matchesConfiguredNetwork(?string $address): bool
+    {
+        return $address !== null && IpRestriction::whereIn('created_by', getCompanyAndUsersId())
             ->pluck('ip_address')
             ->contains(fn ($network) => IpNetworkMatcher::contains($network, $address));
     }

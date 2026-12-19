@@ -308,6 +308,13 @@ export default function MyTickets() {
               placeholder: t('Describe what happened in detail...'),
             },
             {
+              name: 'is_anonymous',
+              label: t('Submit anonymously'),
+              type: 'checkbox',
+              defaultValue: false,
+              helpText: t('Your identity may still be available to authorized administrators and in system records.'),
+            },
+            {
               name: 'documents',
               label: t('Attachment'),
               type: 'custom',

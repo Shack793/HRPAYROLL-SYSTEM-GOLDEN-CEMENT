@@ -111,7 +111,8 @@ describe("role-scoped workspace access", () => {
     expect(homeFor(corporate)).toBe("/corporate");
     for (const path of ["/corporate", "/corporate/requests/abc", "/corporate/licences", "/messages", "/profile"]) expect([path, canAccessPage(corporate, path)]).toEqual([path, true]);
     for (const path of ["/operations/hse/report", "/operations", "/finance"]) expect([path, canAccessPage(corporate, path)]).toEqual([path, false]);
-    const admin = viewer(["FINANCE_VIEW", "SETTINGS_EDIT", "STAFF_MANAGE", "SUPPLIERS_MANAGE"], ["system_admin"]);
+    const admin = viewer(["FINANCE_VIEW", "COMMAND_CENTRE", "SETTINGS_EDIT", "STAFF_MANAGE", "SUPPLIERS_MANAGE"], ["system_admin", "operations_supervisor"]);
+    expect(canAccessPage(admin, "/finance")).toBe(true);
     expect(canAccessPage(admin, "/finance/suppliers")).toBe(true);
     expect(isStaff([])).toBe(false);
   });

@@ -28,6 +28,7 @@ class User extends BaseAuthenticatable implements MustVerifyEmail
         'delete_status',
         'is_enable_login',
         'face_any_network',
+        'break_any_network',
         'mode',
         'created_by',
         'google2fa_enable',
@@ -77,6 +78,7 @@ class User extends BaseAuthenticatable implements MustVerifyEmail
             'is_active' => 'integer',
             'is_enable_login' => 'integer',
             'face_any_network' => 'boolean',
+            'break_any_network' => 'boolean',
             'google2fa_enable' => 'integer',
             'storage_limit' => 'float',
         ];

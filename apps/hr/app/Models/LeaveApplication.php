@@ -11,6 +11,7 @@ class LeaveApplication extends BaseModel
 
     protected $fillable = [
         'employee_id',
+        'reliever_id',
         'leave_type_id',
         'leave_policy_id',
         'start_date',
@@ -37,6 +38,11 @@ class LeaveApplication extends BaseModel
     public function employee()
     {
         return $this->belongsTo(User::class, 'employee_id');
+    }
+
+    public function reliever()
+    {
+        return $this->belongsTo(User::class, 'reliever_id');
     }
 
     /**

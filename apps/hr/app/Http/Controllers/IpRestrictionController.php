@@ -22,7 +22,22 @@ class IpRestrictionController extends Controller
 
         updateSetting('ipRestrictionEnabled', $validated['ipRestrictionEnabled'] ? 1 : 0);
 
-        return redirect()->back()->with('success', __('Face clock-in network updated successfully.'));
+        return redirect()->back()->with('success', __('Attendance network restriction updated successfully.'));
+    }
+
+    public function updateBreakMode(Request $request)
+    {
+        if (! Auth::user()->can('manage-ip-restriction-settings')) {
+            return redirect()->back()->with('error', __('Permission Denied.'));
+        }
+
+        $validated = $request->validate([
+            'breakAnyNetworkEnabled' => ['required', 'boolean'],
+        ]);
+
+        updateSetting('breakAnyNetworkEnabled', $validated['breakAnyNetworkEnabled'] ? 1 : 0);
+
+        return redirect()->back()->with('success', __('Break network restriction updated successfully.'));
     }
 
     public function store(Request $request)

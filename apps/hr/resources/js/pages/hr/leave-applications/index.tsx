@@ -24,6 +24,7 @@ export default function LeaveApplications() {
   const {
     auth,
     employees,
+    relievers = [],
     leaveTypes,
     filters: pageFilters = {},
     globalSettings,
@@ -733,10 +734,23 @@ export default function LeaveApplications() {
               required: true,
               placeholder: t('Select Employee'),
               searchable: true,
+              options: relievers.map((emp: any) => ({
+                value: emp.id.toString(),
+                label: emp.name,
+              })),
+            },
+            {
+              name: 'reliever_id',
+              label: t('Reliever'),
+              type: 'select',
+              required: true,
+              placeholder: t('Select a reliever'),
+              searchable: true,
               options: employees ? employees.map((emp: any) => ({
                 value: emp.id.toString(),
                 label: emp.name,
               })) : [],
+              helpText: t('The reliever must be available for the full leave period.'),
             },
             {
               name: 'leave_type_id',
