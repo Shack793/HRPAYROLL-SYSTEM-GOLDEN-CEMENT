@@ -204,7 +204,9 @@ class ProcurementIntegrationTest {
         assertThat(recorded.billNo()).startsWith("SB-");
         assertThat(recorded.netTotal()).isEqualByComparingTo("9300.00");
         assertThat(recorded.vatTotal()).isEqualByComparingTo("1860.00");
-        assertThat(recorded.billStatus()).isIn("PENDING_APPROVAL", "POSTED", "DRAFT");
+        assertThat(recorded.billStatus()).isEqualTo("POSTED");
+        assertThat(jdbc.sql("SELECT posted_entry_id IS NOT NULL AND approval_request_id IS NULL FROM payables.bills WHERE bill_no = :n").param("n", recorded.billNo())
+                .query(Boolean.class).single()).isTrue();
         assertThat(recorded.billStatusWords()).isNotBlank();
         assertThat(recorded.matchNote()).contains(order.poNo());
         assertRule(() -> as(FINANCE, () -> invoices.record(order.id(), invoice("INV-" + tag, "3720.00", null, secondLine))), "DUPLICATE_INVOICE");
