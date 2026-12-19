@@ -1,7 +1,7 @@
 // Requisitions: raise one, follow it to the general manager's decision, and see it through to quotes or an order.
 "use client";
 
-import { Badge, Button, date, dateTime, Dialog, Field, Input, money, NativeSelect, PageHeader, Segmented, Sheet, Textarea } from "@pms/ui";
+import { Badge, Button, date, dateTime, Dialog, Field, Input, money, NativeSelect, PageHeader, Segmented, Sheet, Textarea, toNumber } from "@pms/ui";
 import Link from "next/link";
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
@@ -11,7 +11,7 @@ import { api, useAction, useApi } from "@/lib/api";
 import { useCan } from "@/lib/me";
 import { addYears, decimalInput, tooShort } from "@/lib/operations";
 import {
-  CATEGORY, decimalBad, DEPARTMENT, ITEM_CATEGORY, liveOrders, lineTotal, PROC, type QuoteRequest, type Requisition, type RequisitionInput, requisitionTotal, SOURCE_TYPE,
+  CATEGORY, decimalBad, DEPARTMENT, ITEM_CATEGORY, liveOrders, lineTotal, PROC, type QuoteRequest, quantityText, type Requisition, type RequisitionInput, requisitionTotal, SOURCE_TYPE,
   type SourceType, type Summary, UNIT, URGENCY, label,
 } from "@/lib/procurement";
 import { Block, FilesBlock, invalidate, Muted, RequisitionBadge, SendBack, Text, useOptions } from "../parts";
@@ -61,7 +61,7 @@ export default function Requisitions() {
         { h: "What", sort: (r) => r.title, c: (r) => <span className="block min-w-40">{r.title}<span className="block text-[11.5px] text-faint">{r.categoryName}</span></span> },
         { h: "Department", sort: (r) => r.departmentName, c: (r) => <span>{r.departmentName}<span className="block text-[11.5px] text-faint">{r.requesterName}</span></span> },
         { h: "Needed by", sort: (r) => r.neededBy, c: (r) => <span className="whitespace-nowrap">{date(r.neededBy)}{r.urgency === "URGENT" ? <span className="block"><Badge tone="bad">Urgent</Badge></span> : null}</span> },
-        { h: "Estimate", right: true, sort: (r) => r.estimatedTotal, c: (r) => money(r.estimatedTotal) },
+        { h: "Estimate", right: true, sort: (r) => toNumber(r.estimatedTotal), c: (r) => money(r.estimatedTotal) },
         { h: "Status", sort: (r) => r.status, c: (r) => <RequisitionBadge status={r.status} /> },
       ]} />
       <Detail id={openId} onClose={() => setOpenId(null)} />
@@ -123,14 +123,14 @@ function Detail({ id, onClose }: { id: string | null; onClose: () => void }) {
           <Block title="Items">
             <MiniTable rows={r.lines ?? []} pageSize={30} foot={["Total", "", "", money(r.estimatedTotal)]} cols={[
               { h: "Item", c: (l) => <span className="block min-w-40">{l.description}{l.itemCode ? <span className="block font-mono text-[11.5px] text-faint">{l.itemCode}</span> : null}</span> },
-              { h: "Quantity", right: true, c: (l) => `${l.quantity} ${UNIT[l.unit] ?? l.unit}` },
+              { h: "Quantity", right: true, c: (l) => `${quantityText(l.quantity)} ${UNIT[l.unit] ?? l.unit}` },
               { h: "Estimate each", right: true, c: (l) => money(l.estUnitPrice) },
               { h: "Estimate", right: true, c: (l) => money(l.estimatedAmount) },
             ]} />
           </Block>
           {b ? (
-            <Block title={`Budget ${b.year}`}>
-              {b.budget > 0 ? (
+            <Block title={`Budget ${b.year}, before VAT`}>
+              {toNumber(b.budget) > 0 ? (
                 <Facts cols={4} items={[["Budget", money(b.budget)], ["Already committed", money(b.committed)], ["This request", money(b.thisRequest)],
                   ["Left after it", <span key="l" className={b.overBudget ? "text-bad" : undefined}>{money(b.remaining)}{b.overBudget ? " (over budget)" : ""}</span>]]} />
               ) : <Muted>No budget is set for {b.departmentName} this year.</Muted>}
@@ -146,7 +146,7 @@ function Detail({ id, onClose }: { id: string | null; onClose: () => void }) {
           ) : null}
           <FilesBlock subjectType="REQUISITION" subjectId={r.id} files={undefined} manage={r.mine || can("PROCUREMENT_MANAGE")} />
           <ConfirmDialog open={mode === "approve"} onClose={() => setMode(null)} title="Approve requisition" description={`${r.reqNo}: ${r.title}`}
-            figures={b && b.budget > 0 ? [["Budget", money(b.budget)], ["Already committed", money(b.committed)], ["This request", money(b.thisRequest)], ["Left after it", money(b.remaining)]] : undefined}
+            figures={b && toNumber(b.budget) > 0 ? [["Budget before VAT", money(b.budget)], ["Already committed", money(b.committed)], ["This request", money(b.thisRequest)], ["Left after it", money(b.remaining)]] : undefined}
             action="Approve" note={overBudget ? "required" : "optional"} noteLabel={overBudget ? "Why it goes over budget" : "Note"} noteMin={1} noteMax={1000}
             onConfirm={(note) => decide.mutateAsync({ m: "approve", note })} />
           <ConfirmDialog open={mode === "return" || mode === "reject"} onClose={() => setMode(null)} title={mode === "reject" ? "Reject requisition" : "Return for changes"}
@@ -188,7 +188,7 @@ function RequisitionDialog({ open, onClose, initial }: { open: boolean; onClose:
       setF({
         title: initial.title, department: initial.department, category: initial.category, reason: initial.reason, neededBy: initial.neededBy, urgency: initial.urgency,
         sourceType: initial.sourceType ?? "OTHER", sourceRef: initial.sourceRef ?? "",
-        lines: (initial.lines ?? []).map((l) => ({ description: l.description, quantity: String(l.quantity), unit: l.unit, price: String(l.estUnitPrice), itemId: l.itemId ?? "" })),
+        lines: (initial.lines ?? []).map((l) => ({ description: l.description, quantity: String(toNumber(l.quantity)), unit: l.unit, price: String(toNumber(l.estUnitPrice)), itemId: l.itemId ?? "" })),
       });
     } else {
       setF({

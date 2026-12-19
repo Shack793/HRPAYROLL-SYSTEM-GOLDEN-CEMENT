@@ -1,7 +1,7 @@
 // The two ways procurement buys an approved requisition: ask suppliers for quotes, or order from one supplier.
 "use client";
 
-import { Button, Dialog, Field, Input, money, NativeSelect, Textarea } from "@pms/ui";
+import { Button, Dialog, Field, Input, money, NativeSelect, Textarea, toNumber } from "@pms/ui";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { today } from "@/components/toolbar";
@@ -21,7 +21,7 @@ export function QuoteRequestDialog({ r, options, onClose }: { r: Requisition; op
   const send = useAction(() => api<QuoteRequest>(`${PROC}/requisitions/${r.id}/quote-request`, {
     method: "POST", body: { supplierIds: ids, closesOn, note: note.trim() || undefined },
   }), { success: "Quote request opened", invalidate, onSuccess: (q) => { onClose(); router.push(`/procurement/quotes?open=${q.id}`); } });
-  const needed = options && r.estimatedTotal >= options.smallPurchaseLimit ? options.quotesRequired : 1;
+  const needed = options && toNumber(r.estimatedTotal) >= toNumber(options.smallPurchaseLimit) ? options.quotesRequired : 1;
   const dayOk = closesOn >= first && closesOn <= last;
   const ok = ids.length >= needed && dayOk;
   return (
@@ -45,7 +45,7 @@ export function DirectOrderDialog({ r, options, onClose }: { r: Requisition; opt
   const suppliers = useSuppliers(true);
   const methods = options?.categories.find((c) => c.code === r.category)?.receive ?? [];
   const [t, setT] = React.useState<Terms>(() => ({ ...initialTerms(r.lines ?? [], options?.defaultSite ?? "Golden Cement factory, Tsopoli"), deliverBy: r.neededBy < today() ? today() : r.neededBy }));
-  const reasonNeeded = !!options && r.estimatedTotal >= options.smallPurchaseLimit && r.urgency !== "URGENT";
+  const reasonNeeded = !!options && toNumber(r.estimatedTotal) >= toNumber(options.smallPurchaseLimit) && r.urgency !== "URGENT";
   const send = useAction(() => api<Order>(`${PROC}/requisitions/${r.id}/order`, {
     method: "POST", body: { supplierId: t.supplierId, reason: t.reason.trim() || undefined, terms: termsBody(t, true) },
   }), { success: "Order placed", invalidate, onSuccess: (o) => { onClose(); router.push(`/procurement/orders?open=${o.id}`); } });

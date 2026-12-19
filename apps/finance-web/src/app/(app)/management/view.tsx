@@ -81,7 +81,7 @@ function Approvals() {
       <ConfirmDialog open={!!pick} onClose={() => setPick(null)} title={pick ? `${pick.mode === "approve" ? "Approve" : pick.mode === "return" ? "Return" : "Reject"} ${pick.no}` : ""}
         description={pick?.mode === "return" ? "It goes back to the person who raised it to change and send again." : pick?.mode === "reject" ? "The person who asked sees your reason." : undefined}
         action={pick?.mode === "approve" ? "Approve" : pick?.mode === "return" ? "Return" : "Reject"} danger={pick?.mode === "reject"}
-        figures={approving && pick?.budget && pick.budget.budget > 0 ? [["Budget", money(pick.budget.budget)], ["Already committed", money(pick.budget.committed)], ["This request", money(pick.budget.thisRequest)], ["Left after it", money(pick.budget.remaining)]] : undefined}
+        figures={approving && pick?.budget && toNumber(pick.budget.budget) > 0 ? [["Budget before VAT", money(pick.budget.budget)], ["Already committed", money(pick.budget.committed)], ["This request", money(pick.budget.thisRequest)], ["Left after it", money(pick.budget.remaining)]] : undefined}
         note={approving && !over ? "optional" : "required"} noteLabel={approving ? (over ? "Why it goes over budget" : "Note") : "Reason"}
         noteMin={approving ? 1 : 3} noteMax={approving ? (pick?.kind === "order" ? 500 : 1000) : 500}
         onConfirm={(note) => decide.mutateAsync({ d: pick!, note })} />
@@ -110,7 +110,7 @@ export default function Overview() {
     }
     return [...latest.values()].filter((s) => s.decision === "HELD").length;
   }, [quality.data]);
-  const worst = [...(buying.data?.budgets ?? [])].sort((a, b) => b.usedPct - a.usedPct)[0];
+  const worst = [...(buying.data?.budgets ?? [])].sort((a, b) => toNumber(b.usedPct) - toNumber(a.usedPct))[0];
   const s = safety.data;
   return (
     <>
@@ -176,7 +176,7 @@ export default function Overview() {
             <div className={GRID}>
               <Tile label="Spend this month" value={buying.data ? money(buying.data.spentThisMonth.totalGhs) : "—"} />
               <Tile label="Late deliveries" value={buying.data?.tiles.late ?? "—"} tone={buying.data?.tiles.late ? "bad" : undefined} />
-              <Tile label="Most used budget" value={worst ? `${worst.usedPct}%` : "No budgets set"} sub={worst?.departmentName} tone={worst && worst.usedPct >= 90 ? "warn" : undefined} />
+              <Tile label="Most used budget" value={worst ? `${worst.usedPct}%` : "No budgets set"} sub={worst ? `${worst.departmentName}, before VAT` : undefined} tone={worst && toNumber(worst.usedPct) >= 90 ? "warn" : undefined} />
             </div>
           </Area>
         ) : null}

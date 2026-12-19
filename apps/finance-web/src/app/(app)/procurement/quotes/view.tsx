@@ -1,7 +1,7 @@
 // Quotes: the suppliers asked for each requisition, the quotes that came in side by side, and awarding one to make the order.
 "use client";
 
-import { Badge, Button, date, dateTime, Dialog, Field, Input, money, NativeSelect, PageHeader, Segmented, Sheet, Textarea } from "@pms/ui";
+import { Badge, Button, date, dateTime, Dialog, Field, Input, money, NativeSelect, PageHeader, Segmented, Sheet, Textarea, toNumber } from "@pms/ui";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { parseAsString, useQueryState } from "nuqs";
@@ -15,7 +15,7 @@ import { useCan } from "@/lib/me";
 import { decimalInput, tooShort } from "@/lib/operations";
 import {
   amountIn, awardNeedsReason, awardReasonWhy, decimalBad, label, type Options, type Order, PROC, type Quote, QUOTE_REQUEST_STATUS, type QuoteRequest, QUOTE_STATUS,
-  SCORE_BAND, type Supplier,
+  quantityWithUnit, SCORE_BAND, type Supplier,
 } from "@/lib/procurement";
 import { Block, FilesBlock, initialTerms, invalidate, Muted, SupplierPicker, type Terms, TermsFields, termsBody, termsProblem, uploadFiles, useOptions, useSuppliers } from "../parts";
 
@@ -23,8 +23,11 @@ const TABS = { open: ["Waiting for quotes", "OPEN"], awarded: ["Awarded", "AWARD
 type Tab = keyof typeof TABS;
 
 const fmt = (n: number, o: { symbol: boolean }) => money(n, { symbol: o.symbol });
-const priceIn = (x: Quote, lineId: string) => x.prices?.find((y) => y.requisitionLineId === lineId)?.unitPrice;
-const rate = (x: Quote) => (x.total ? (x.totalGhs ?? 0) / x.total : 1);
+const priceIn = (x: Quote, lineId: string) => {
+  const found = x.prices?.find((y) => y.requisitionLineId === lineId)?.unitPrice;
+  return found === undefined ? undefined : toNumber(found);
+};
+const rate = (x: Quote) => (toNumber(x.total) ? toNumber(x.totalGhs) / toNumber(x.total) : 1);
 
 function StatusBadge({ status }: { status: QuoteRequest["status"] }) {
   const [text, tone] = label(QUOTE_REQUEST_STATUS, status);
@@ -90,7 +93,7 @@ function Detail({ id, onClose }: { id: string | null; onClose: () => void }) {
             <MiniTable rows={quotes} pageSize={20} empty="No suppliers asked." cols={[
               { h: "Supplier", sort: (x) => x.supplierName, c: (x) => <span className="block min-w-36">{x.supplierName}</span> },
               { h: "Status", sort: (x) => x.status, c: (x) => <Badge tone={label(QUOTE_STATUS, x.status)[1]}>{label(QUOTE_STATUS, x.status)[0]}</Badge> },
-              { h: "Total", right: true, sort: (x) => x.totalGhs, c: (x) => x.status !== "RECEIVED" ? "—" : (
+              { h: "Total", right: true, sort: (x) => (x.totalGhs === null ? null : toNumber(x.totalGhs)), c: (x) => x.status !== "RECEIVED" ? "—" : (
                 <span>{amountIn(x.total, x.currency, fmt)}{x.currency && x.currency !== "GHS" ? <span className="block text-[11.5px] text-faint">{money(x.totalGhs)}</span> : null}
                   {x.lowest && received.length > 1 ? <span className="block"><Badge tone="good">Lowest</Badge></span> : null}</span>) },
               { h: "Delivery", right: true, sort: (x) => x.deliveryDays, c: (x) => x.deliveryDays === null ? "—" : `${x.deliveryDays} day${x.deliveryDays === 1 ? "" : "s"}` },
@@ -107,8 +110,8 @@ function Detail({ id, onClose }: { id: string | null; onClose: () => void }) {
           {received.length ? (
             <Block title="Price of each item">
               <MiniTable rows={r.lines ?? []} pageSize={30} foot={["Total", ...received.map((x) => amountIn(x.total, x.currency, fmt))]} cols={[
-                { h: "Item", c: (l) => <span className="block min-w-36">{l.description}<span className="block text-[11.5px] text-faint">{l.quantity} {l.unit.toLowerCase()}</span></span> },
-                ...received.map((x) => ({ h: x.supplierName, right: true, c: (l: { id: string }) => {
+                { h: "Item", c: (l) => <span className="block min-w-36">{l.description}<span className="block text-[11.5px] text-faint">{quantityWithUnit(l.quantity, l.unit)}</span></span> },
+                ...received.map((x) => ({ h: <span className="inline-block max-w-36 whitespace-normal">{x.supplierName}</span>, right: true, c: (l: { id: string }) => {
                   const p = priceIn(x, l.id);
                   if (p === undefined) return "—";
                   const cheapest = received.length > 1 && received.every((y) => (priceIn(y, l.id) ?? Infinity) * rate(y) >= p * rate(x));
@@ -155,16 +158,15 @@ function RecordDialog({ r, quote, onClose }: { r: QuoteRequest; quote: Quote; on
   const [declined, setDeclined] = React.useState(quote.status === "DECLINED");
   const [f, setF] = React.useState(() => ({
     currency: quote.currency ?? "GHS", deliveryDays: quote.deliveryDays === null ? "" : String(quote.deliveryDays), terms: quote.paymentTerms ?? "", validUntil: quote.validUntil ?? "", note: quote.note ?? "",
-    prices: Object.fromEntries(lines.map((l) => [l.id, String(quote.prices?.find((p) => p.requisitionLineId === l.id)?.unitPrice ?? "")])) as Record<string, string>,
+    prices: Object.fromEntries(lines.map((l) => [l.id, String(toNumber(quote.prices?.find((p) => p.requisitionLineId === l.id)?.unitPrice) || "")])) as Record<string, string>,
   }));
   const [files, setFiles] = React.useState<File[]>([]);
   const send = useAction(async () => {
-    const out = await api(`${PROC}/quote-requests/${r.id}/quotes/${quote.supplierId}`, { method: "PUT", body: declined ? { declined: true, note: f.note.trim() || undefined } : {
+    if (!declined && files.length) await uploadFiles("QUOTE", quote.id, files);
+    return api(`${PROC}/quote-requests/${r.id}/quotes/${quote.supplierId}`, { method: "PUT", body: declined ? { declined: true, note: f.note.trim() || undefined } : {
       declined: false, currency: f.currency, deliveryDays: Number(f.deliveryDays), paymentTerms: f.terms.trim() || undefined, validUntil: f.validUntil || undefined, note: f.note.trim() || undefined,
       prices: lines.map((l) => ({ requisitionLineId: l.id, unitPrice: Number(f.prices[l.id]) })),
     } });
-    if (!declined && files.length) await uploadFiles("QUOTE", quote.id, files);
-    return out;
   }, { success: declined ? "Marked as declined" : "Quote recorded", invalidate, onSuccess: onClose });
   const first = today();
   const validOk = !f.validUntil || (f.validUntil >= first && f.validUntil <= today(730));
@@ -179,7 +181,7 @@ function RecordDialog({ r, quote, onClose }: { r: QuoteRequest; quote: Quote; on
             <p className="text-[13px] font-medium text-fg">Price of each item</p>
             {lines.map((l) => (
               <div key={l.id} className="grid items-end gap-2 rounded-lg border border-border bg-surface p-3 sm:grid-cols-[1fr_150px]">
-                <p className="break-words text-[13px] text-ink">{l.description}<span className="block text-[11.5px] text-faint">{l.quantity} {l.unit.toLowerCase()}</span></p>
+                <p className="break-words text-[13px] text-ink">{l.description}<span className="block text-[11.5px] text-faint">{quantityWithUnit(l.quantity, l.unit)}</span></p>
                 <Field label={`Price each (${f.currency})`}><Input inputMode="decimal" value={f.prices[l.id] ?? ""} className="text-right tabular"
                   onChange={(e) => setF({ ...f, prices: { ...f.prices, [l.id]: decimalInput(e.target.value).slice(0, 14) } })} /></Field>
               </div>
@@ -200,7 +202,7 @@ function RecordDialog({ r, quote, onClose }: { r: QuoteRequest; quote: Quote; on
 function AwardDialog({ r, quote, options, onClose }: { r: QuoteRequest; quote: Quote; options: Options | undefined; onClose: () => void }) {
   const router = useRouter();
   const lines = r.lines ?? [];
-  const prices = Object.fromEntries((quote.prices ?? []).map((p) => [p.requisitionLineId, p.unitPrice]));
+  const prices = Object.fromEntries((quote.prices ?? []).map((p) => [p.requisitionLineId, toNumber(p.unitPrice)]));
   const [t, setT] = React.useState<Terms>(() => ({ ...initialTerms(lines, options?.defaultSite ?? "Golden Cement factory, Tsopoli", prices, quote.currency ?? "GHS"), supplierId: quote.supplierId,
     deliverBy: quote.deliveryDays === null ? "" : new Date(Date.now() + quote.deliveryDays * 86_400_000).toLocaleDateString("en-CA", { timeZone: "Africa/Accra" }) }));
   const why = awardReasonWhy(r, quote);

@@ -364,15 +364,15 @@ class ProcurementDemoSeeder {
     }
 
     private void deliveries() {
-        receive("bearings", STORE, "TBB-DN-30871", "4", "0", null);
+        receive("bearings", PROCUREMENT, "TBB-DN-30871", "4", "0", null);
         as(PROCUREMENT, () -> orders.close(done.get("bearings").order, new PurchaseNote("Supplier could not supply the last 2 from stock; to be reordered next month.")));
-        receive("liners", STORE, "TBB-DN-31140", "24", "0", null);
-        receive("diesel", STORE, "KPS-DN-77012", "8000", "0", null);
-        receive("sacks", STORE, "AKP-DN-5521", "60000", "0", null);
+        receive("liners", PROCUREMENT, "TBB-DN-31140", "24", "0", null);
+        receive("diesel", PROCUREMENT, "KPS-DN-77012", "8000", "0", null);
+        receive("sacks", PROCUREMENT, "AKP-DN-5521", "60000", "0", null);
         PurchaseOrderView belts = orders.get(done.get("belts").order);
         UUID beltLine = belts.lines().get(0).id();
         UUID fastenerLine = belts.lines().get(1).id();
-        as(STORE, () -> receiving.receive(belts.id(), new PurchaseReceiptInput("TBB-DN-31702", clock.today(), "First lorry; balance to follow.", List.of(
+        as(PROCUREMENT, () -> receiving.receive(belts.id(), new PurchaseReceiptInput("TBB-DN-31702", clock.today(), "First lorry; balance to follow.", List.of(
                 new PurchaseReceiptLineInput(beltLine, new BigDecimal("100"), new BigDecimal("10"), "Last 10 m of the roll has a torn edge and delaminated plies"),
                 new PurchaseReceiptLineInput(fastenerLine, new BigDecimal("10"), BigDecimal.ZERO, null)))));
     }

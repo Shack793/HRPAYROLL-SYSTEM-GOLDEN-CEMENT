@@ -142,7 +142,7 @@ class PurchaseFiles {
         boolean ok = switch (type) {
             case "REQUISITION" -> me.has(Permission.PROCUREMENT_MANAGE) || mine && jdbc.sql("SELECT status IN ('SUBMITTED','RETURNED') FROM procurement.requisitions WHERE id = :id")
                     .param("id", id).query(Boolean.class).single();
-            case "RECEIPT" -> me.has(Permission.PROCUREMENT_MANAGE) || PurchaseRules.canReceiveInStore(me) || mine;
+            case "RECEIPT" -> me.has(Permission.PROCUREMENT_MANAGE) || mine;
             case "INVOICE" -> me.has(Permission.PAYABLES_EDIT);
             default -> me.has(Permission.PROCUREMENT_MANAGE);
         };
@@ -155,9 +155,8 @@ class PurchaseFiles {
         CurrentUser me = access.user();
         String requester = requesterOf(type, id);
         boolean mine = requester != null && requester.equals(me.id());
-        boolean store = ("ORDER".equals(type) || "RECEIPT".equals(type)) && PurchaseRules.canReceiveInStore(me);
         boolean billing = me.has(Permission.PAYABLES_EDIT) && ("ORDER".equals(type) || "INVOICE".equals(type));
-        if (!(me.has(Permission.PROCUREMENT_VIEW) || mine || store || billing)) {
+        if (!(me.has(Permission.PROCUREMENT_VIEW) || mine || billing)) {
             throw new BusinessRuleException("FORBIDDEN", "Your role does not allow you to open these files.");
         }
     }

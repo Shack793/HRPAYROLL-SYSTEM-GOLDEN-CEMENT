@@ -82,10 +82,6 @@ final class PurchaseRules {
         return u.has(Permission.OPERATIONS_VIEW) || u.has(Permission.FINANCE_VIEW) || u.has(Permission.COMPLIANCE_VIEW) || u.has(Permission.PROCUREMENT_VIEW);
     }
 
-    static boolean canReceiveInStore(CurrentUser u) {
-        return u.has(Permission.RAW_MATERIALS_MANAGE) || u.has(Permission.WAREHOUSE_RECEIVE);
-    }
-
     static String words(Map<String, String> words, String status) {
         return words.getOrDefault(status, status);
     }

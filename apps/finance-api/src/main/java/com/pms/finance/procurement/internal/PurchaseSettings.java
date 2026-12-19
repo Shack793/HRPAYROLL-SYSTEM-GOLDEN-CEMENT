@@ -145,7 +145,7 @@ class PurchaseSettings {
     @Transactional(readOnly = true)
     BigDecimal committed(String department, int year, java.util.UUID except) {
         return jdbc.sql("""
-                SELECT coalesce(sum(coalesce((SELECT sum(o.total_ghs) FROM procurement.orders o
+                SELECT coalesce(sum(coalesce((SELECT sum(o.subtotal_ghs) FROM procurement.orders o
                                               WHERE o.requisition_id = r.id AND o.status NOT IN ('REJECTED','CANCELLED')), r.estimated_total)), 0)
                 FROM procurement.requisitions r
                 WHERE r.department = :d AND r.status IN ('APPROVED','ORDERED','DONE')

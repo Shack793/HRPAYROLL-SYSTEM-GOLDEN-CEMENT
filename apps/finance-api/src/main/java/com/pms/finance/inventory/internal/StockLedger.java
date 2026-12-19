@@ -121,6 +121,15 @@ public class StockLedger implements InventoryApi {
                 .sorted(Comparator.comparing((Shortage s) -> s.onHand().subtract(s.reorderLevel()))).limit(limit).toList();
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public List<StockLine> purchasableStock() {
+        return items().stream().filter(i -> i.active() && List.of("RAW_MATERIAL", "PACKAGING", "SPARE").contains(i.kind()))
+                .map(i -> new StockLine(i.id(), i.code(), i.name(), i.kind(), i.uom(), i.critical(), onHand(i), "RAW_MATERIAL".equals(i.kind()) ? i.inProduction() : null,
+                        i.reorderLevel(), isBelowReorder(i)))
+                .sorted(Comparator.comparing(StockLine::name)).toList();
+    }
+
     private static BigDecimal onHand(StockItemView i) {
         return "SPARE".equals(i.kind()) ? i.inStores() : i.inWarehouse();
     }

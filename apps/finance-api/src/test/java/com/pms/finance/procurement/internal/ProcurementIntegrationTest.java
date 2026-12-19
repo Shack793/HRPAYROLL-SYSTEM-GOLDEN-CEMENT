@@ -65,6 +65,8 @@ class ProcurementIntegrationTest {
     @Autowired PurchaseFiles files;
     @Autowired PurchaseSettings settings;
     @Autowired PurchaseDashboard dashboard;
+    @Autowired PurchaseStock stockView;
+    @Autowired PurchaseDocuments purchaseDocuments;
     @Autowired PurchaseJobs jobs;
     @Autowired ApplicationEventPublisher publisher;
     @Autowired PlatformTransactionManager transactions;
@@ -130,6 +132,12 @@ class ProcurementIntegrationTest {
         assertThat(request.quotes()).hasSize(3);
         assertRule(() -> as(BUYER, () -> quotes.create(one.id(), new QuoteRequestInput(List.of(s1), clock.today().plusDays(7), null))), "OPEN_WORK");
         UUID line = request.lines().get(0).id();
+        assertRule(() -> as(BUYER, () -> quotes.record(request.id(), s1, quote("3100", line, 14))), "DOCUMENT_REQUIRED");
+        var quotePdf = new MockMultipartFile("file", "quotation.pdf", "application/pdf", "%PDF-1.4\n%test\n".getBytes());
+        for (UUID supplier : List.of(s1, s2)) {
+            UUID quoteId = request.quotes().stream().filter(q -> q.supplierId().equals(supplier)).findFirst().orElseThrow().id();
+            as(BUYER, () -> files.upload("QUOTE", quoteId, null, null, quotePdf));
+        }
         assertRule(() -> as(BUYER, () -> quotes.record(request.id(), s1, quote("3100", line, 0))), "BAD_NUMBER");
         as(BUYER, () -> quotes.record(request.id(), s1, quote("3100", line, 14)));
         var compared = as(BUYER, () -> quotes.record(request.id(), s2, quote("2900", line, 30)));
@@ -154,28 +162,33 @@ class ProcurementIntegrationTest {
         assertThat(as(STAFF, () -> requisitions.get(one.id())).status()).isEqualTo("ORDERED");
 
         assertRule(() -> as(STAFF, () -> orders.issue(order.id())), "FORBIDDEN");
-        assertRule(() -> as(FINANCE, () -> receiving.receive(order.id(), receipt("DN-1", order, "4", "0", null))), "WRONG_STATUS");
+        assertRule(() -> as(BUYER, () -> receiving.receive(order.id(), receipt("DN-1", order, "4", "0", null))), "WRONG_STATUS");
         var issued = as(BUYER, () -> orders.issue(order.id()));
         assertThat(issued.status()).isEqualTo("ISSUED");
         assertThat(issued.pdfReady()).isTrue();
-        assertThat(new String(as(STORE, () -> orders.pdf(order.id())).bytes(), 0, 4)).isEqualTo("%PDF");
+        assertThat(new String(as(BUYER, () -> orders.pdf(order.id())).bytes(), 0, 4)).isEqualTo("%PDF");
+        assertRule(() -> as(STORE, () -> orders.pdf(order.id())), "FORBIDDEN");
         assertRule(() -> as(STAFF, () -> orders.pdf(order.id())), "FORBIDDEN");
+        assertThat(purchaseDocuments.status("PURCHASE_ORDER", order.id())).contains("ISSUED");
         assertThat(new String(as(FINANCE, () -> orders.pdf(order.id())).bytes(), 0, 4)).isEqualTo("%PDF");
         assertRule(() -> as(FINANCE, () -> orders.list(null, null)), "FORBIDDEN");
         assertRule(() -> as(FINANCE, () -> quotes.list(null, null)), "FORBIDDEN");
         assertRule(() -> as(BUYER, () -> orders.cancel(order.id(), new PurchaseNote("x"))), "TOO_SHORT");
 
         assertRule(() -> as(FINANCE, () -> receiving.receive(order.id(), receipt("DN-1", order, "4", "0", null))), "FORBIDDEN");
-        assertRule(() -> as(STORE, () -> receiving.receive(order.id(), receipt(null, order, "4", "0", null))), "REQUIRED");
-        assertRule(() -> as(STORE, () -> receiving.receive(order.id(), receipt("DN-1", order, "4", "1", null))), "REASON_REQUIRED");
-        assertRule(() -> as(STORE, () -> receiving.receive(order.id(), receipt("DN-1", order, "5", "0", null))), "OVER_ORDERED");
-        var first = as(STORE, () -> receiving.receive(order.id(), receipt("DN-1", order, "4", "1", "One cracked housing")));
+        assertRule(() -> as(STORE, () -> receiving.receive(order.id(), receipt("DN-1", order, "4", "0", null))), "FORBIDDEN");
+        assertRule(() -> as(RAW, () -> receiving.receive(order.id(), receipt("DN-1", order, "4", "0", null))), "FORBIDDEN");
+        assertRule(() -> as(BUYER, () -> receiving.receive(order.id(), receipt("DN-1", order, "4", "1", null))), "REASON_REQUIRED");
+        assertRule(() -> as(BUYER, () -> receiving.receive(order.id(), receipt("DN-1", order, "5", "0", null))), "OVER_ORDERED");
+        var first = as(BUYER, () -> receiving.receive(order.id(), receipt("DN-1", order, "4", "1", "One cracked housing")));
         assertThat(first.status()).isEqualTo("PART_RECEIVED");
         assertThat(first.lines().get(0).accepted()).isEqualByComparingTo("3");
         assertThat(ledger.balance(bearing.id(), InventoryApi.STORES)).isEqualByComparingTo("3");
-        assertRule(() -> as(STORE, () -> receiving.receive(order.id(), receipt("DN-2", order, "2", "0", null))), "OVER_ORDERED");
-        var second = as(STORE, () -> receiving.receive(order.id(), receipt("DN-2", order, "1", "0", null)));
+        assertRule(() -> as(BUYER, () -> receiving.receive(order.id(), receipt("DN-2", order, "2", "0", null))), "OVER_ORDERED");
+        var second = as(BUYER, () -> receiving.receive(order.id(), receipt(null, order, "1", "0", null)));
         assertThat(second.status()).isEqualTo("RECEIVED");
+        assertThat(as(BUYER, () -> receiving.view()).delivered()).extracting(PurchaseOrderView::id).contains(order.id());
+        assertThat(as(BUYER, () -> receiving.view()).toDeliver()).extracting(PurchaseOrderView::id).doesNotContain(order.id());
         assertThat(ledger.balance(bearing.id(), InventoryApi.STORES)).isEqualByComparingTo("4");
         assertThat(as(STAFF, () -> requisitions.get(one.id())).status()).isEqualTo("DONE");
 
@@ -234,6 +247,8 @@ class ProcurementIntegrationTest {
         assertThat(within.status()).isEqualTo("APPROVED");
         assertThat(within.vatRate()).isEqualByComparingTo("0");
         as(BUYER, () -> orders.cancel(within.id(), new PurchaseNote("Supplier cannot deliver")));
+        assertThat(purchaseDocuments.status("PURCHASE_ORDER", within.id())).contains("CANCELLED");
+        assertThat(purchaseDocuments.status("PURCHASE_ORDER", over.id())).contains("REJECTED");
         assertThat(as(STAFF, () -> requisitions.get(req.id())).status()).isEqualTo("APPROVED");
 
         var own = as(BOTH, () -> orders.direct(req.id(), new PurchaseDirectInput(s2, null, terms(price(req, "150.00")))));
@@ -278,7 +293,7 @@ class ProcurementIntegrationTest {
         assertThat(order.status()).isEqualTo("APPROVED");
         assertThat(order.lines().get(0).receiveMethod()).isEqualTo("WEIGHBRIDGE");
         as(BUYER, () -> orders.issue(order.id()));
-        assertRule(() -> as(STORE, () -> receiving.receive(order.id(), receipt("DN-9", order, "5", "0", null))), "BAD_LINES");
+        assertRule(() -> as(BUYER, () -> receiving.receive(order.id(), receipt("DN-9", order, "5", "0", null))), "BAD_LINES");
 
         UUID t1 = Ids.newId();
         UUID t2 = Ids.newId();
@@ -319,10 +334,11 @@ class ProcurementIntegrationTest {
         UUID t4 = ticketRow(s1, gypsum.id(), "TK4-" + tag);
         UUID t5 = ticketRow(s2, gypsum.id(), "TK5-" + tag);
         assertRule(() -> as(STAFF, () -> receiving.linkTicket(order.id(), new PurchaseTicketInput(t4))), "FORBIDDEN");
-        assertRule(() -> as(RAW, () -> receiving.linkTicket(order.id(), new PurchaseTicketInput(t5))), "WRONG_SUPPLIER");
-        assertThat(as(RAW, () -> receiving.view()).tickets()).extracting(PurchaseTicketView::ticketNo).contains("TK4-" + tag).doesNotContain("TK5-" + tag);
-        assertThat(as(RAW, () -> receiving.linkTicket(order.id(), new PurchaseTicketInput(t4))).lines().get(0).accepted()).isEqualByComparingTo("25");
-        assertRule(() -> as(RAW, () -> receiving.linkTicket(order.id(), new PurchaseTicketInput(t4))), "ALREADY_LINKED");
+        assertRule(() -> as(RAW, () -> receiving.linkTicket(order.id(), new PurchaseTicketInput(t5))), "FORBIDDEN");
+        assertRule(() -> as(BUYER, () -> receiving.linkTicket(order.id(), new PurchaseTicketInput(t5))), "WRONG_SUPPLIER");
+        assertThat(as(BUYER, () -> receiving.view()).tickets()).extracting(PurchaseTicketView::ticketNo).contains("TK4-" + tag).doesNotContain("TK5-" + tag);
+        assertThat(as(BUYER, () -> receiving.linkTicket(order.id(), new PurchaseTicketInput(t4))).lines().get(0).accepted()).isEqualByComparingTo("25");
+        assertRule(() -> as(BUYER, () -> receiving.linkTicket(order.id(), new PurchaseTicketInput(t4))), "ALREADY_LINKED");
 
         assertRule(() -> as(STAFF, () -> orders.close(order.id(), new PurchaseNote("The quarry is empty"))), "FORBIDDEN");
         var closed = as(BUYER, () -> orders.close(order.id(), new PurchaseNote("The quarry is empty")));
@@ -345,7 +361,7 @@ class ProcurementIntegrationTest {
         var order = as(BUYER, () -> orders.direct(req.id(), new PurchaseDirectInput(s2, null, terms(price(req, "2.00")))));
         assertThat(order.vatRate()).isEqualByComparingTo("0");
         as(BUYER, () -> orders.issue(order.id()));
-        var received = as(STORE, () -> receiving.receive(order.id(), receipt("DN-P-" + tag, order, "1000", "0", null)));
+        var received = as(BUYER, () -> receiving.receive(order.id(), receipt("DN-P-" + tag, order, "1000", "0", null)));
         assertThat(received.status()).isEqualTo("RECEIVED");
         assertThat(ledger.balance(sacks.id(), InventoryApi.RAW_MATERIALS)).isEqualByComparingTo("1000");
         String grn = received.receipts().get(0).grnNo();
@@ -509,6 +525,38 @@ class ProcurementIntegrationTest {
         assertThat((BigDecimal) month.get("totalGhs")).isGreaterThanOrEqualTo(BigDecimal.ZERO);
         assertThat(as(GM, () -> dashboard.overview())).containsKeys("tiles", "spentThisYear", "budgets");
         assertRule(() -> as(STAFF, () -> dashboard.overview()), "FORBIDDEN");
+
+        new TransactionTemplate(transactions).executeWithoutResult(tx -> {
+            UUID cement = Ids.newId();
+            String sku = "CEM-ALLOC-50";
+            jdbc.sql("INSERT INTO inventory.items (id, code, name, kind, uom, sku, kg_per_unit) VALUES (:id, :code, :name, 'FINISHED_GOOD', 'BAG', :sku, 50)")
+                    .param("id", cement).param("code", "TPC" + tag).param("name", "Test cement " + tag).param("sku", sku).update();
+            var stock = as(BUYER, () -> stockView.stock());
+            assertThat(stock).extracting(PurchaseStockView::id).contains(full.id()).doesNotContain(cement, wanted.id());
+            assertThat(stock).extracting(PurchaseStockView::kind).doesNotContain("FINISHED_GOOD", "SPARE");
+            UUID boq = Ids.newId();
+            UUID prod = Ids.newId();
+            jdbc.sql("INSERT INTO production.boqs (id, product_sku, version, status, created_by, created_name) VALUES (:id, :sku, 1, 'DRAFT', 'x', 'x')")
+                    .param("id", boq).param("sku", sku).update();
+            jdbc.sql("""
+                    INSERT INTO production.orders (id, prod_no, product_sku, item_id, boq_id, planned_tonnes, planned_for, created_by, created_name)
+                    VALUES (:id, :no, :sku, :item, :boq, 100, :day, 'x', 'x')
+                    """).param("id", prod).param("no", "PR-T" + tag).param("sku", sku).param("item", cement).param("boq", boq).param("day", clock.today().plusDays(2)).update();
+            jdbc.sql("INSERT INTO production.order_materials (order_id, item_id, qty_per_tonne, allowance_pct, issued) VALUES (:o, :i, 0.5, 10, 5)")
+                    .param("o", prod).param("i", full.id()).update();
+            var plan = as(BUYER, () -> stockView.plan());
+            assertThat(plan.plans()).anySatisfy(p -> {
+                assertThat(p.prodNo()).isEqualTo("PR-T" + tag);
+                assertThat(p.statusWords()).isEqualTo("Planned");
+            });
+            assertThat(plan.materials()).filteredOn(m -> m.itemId().equals(full.id())).singleElement().satisfies(m -> {
+                assertThat(m.needed()).isEqualByComparingTo("50.000");
+                assertThat(m.shortBy()).isEqualByComparingTo("50.000");
+            });
+            tx.setRollbackOnly();
+        });
+        assertRule(() -> as(FINANCE, () -> stockView.stock()), "FORBIDDEN");
+        assertRule(() -> as(FINANCE, () -> stockView.plan()), "FORBIDDEN");
 
         String csv = as(BUYER, () -> dashboard.report(null, null));
         assertThat(csv).startsWith("Order,Ordered on,");

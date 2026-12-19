@@ -57,8 +57,7 @@ class PurchaseDocuments implements DocumentsApi.StatusSource, DocumentsApi.Repri
     @Override
     @Transactional(readOnly = true)
     public Optional<String> status(String docType, UUID subjectId) {
-        return jdbc.sql("SELECT status FROM procurement.orders WHERE id = :id").param("id", subjectId).query(String.class).optional()
-                .map(s -> PurchaseRules.words(PurchaseRules.ORDER_WORDS, s));
+        return jdbc.sql("SELECT status FROM procurement.orders WHERE id = :id").param("id", subjectId).query(String.class).optional();
     }
 
     @Override

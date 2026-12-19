@@ -26993,6 +26993,51 @@
           }
         }
       }
+    },
+    "/api/v1/procurement/stock": {
+      "get": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "Raw materials and packaging in stock against their reorder levels",
+        "operationId": "procurementStock",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PurchaseStockView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/production-plan": {
+      "get": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "The planned production and the materials it still needs",
+        "operationId": "procurementProductionPlan",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchasePlanView"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -41428,10 +41473,6 @@
             "type": "integer",
             "format": "int64"
           },
-          "toConfirm": {
-            "type": "integer",
-            "format": "int64"
-          },
           "toInvoice": {
             "type": "integer",
             "format": "int64"
@@ -41445,13 +41486,13 @@
       "PurchaseReceivingView": {
         "type": "object",
         "properties": {
-          "stores": {
+          "toDeliver": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/PurchaseOrderView"
             }
           },
-          "services": {
+          "delivered": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/PurchaseOrderView"
@@ -41607,6 +41648,117 @@
           },
           "belowReorder": {
             "type": "boolean"
+          }
+        }
+      },
+      "PurchaseStockView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "uom": {
+            "type": "string"
+          },
+          "critical": {
+            "type": "boolean"
+          },
+          "inStock": {
+            "type": "number"
+          },
+          "inProduction": {
+            "type": "number"
+          },
+          "reorderLevel": {
+            "type": "number"
+          },
+          "belowReorder": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PurchasePlanMaterialView": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "uom": {
+            "type": "string"
+          },
+          "needed": {
+            "type": "number"
+          },
+          "inStock": {
+            "type": "number"
+          },
+          "shortBy": {
+            "type": "number"
+          }
+        }
+      },
+      "PurchasePlanOrderView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "prodNo": {
+            "type": "string"
+          },
+          "cement": {
+            "type": "string"
+          },
+          "plannedFor": {
+            "type": "string",
+            "format": "date"
+          },
+          "plannedTonnes": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string"
+          },
+          "statusWords": {
+            "type": "string"
+          }
+        }
+      },
+      "PurchasePlanView": {
+        "type": "object",
+        "properties": {
+          "plans": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchasePlanOrderView"
+            }
+          },
+          "materials": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchasePlanMaterialView"
+            }
           }
         }
       }

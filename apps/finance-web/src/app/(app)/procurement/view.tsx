@@ -1,7 +1,7 @@
 // Procurement dashboard: what is to buy, what is late, the quotes open and how the budgets are used.
 "use client";
 
-import { Badge, Button, Card, date, Dialog, Field, Input, money, NativeSelect, PageHeader, Skeleton } from "@pms/ui";
+import { Badge, Button, Card, date, Dialog, Field, Input, money, NativeSelect, PageHeader, Skeleton, toNumber } from "@pms/ui";
 import { Download } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
@@ -10,7 +10,7 @@ import { MiniTable, Section, today } from "@/components/toolbar";
 import { api, download, useAction, useApi } from "@/lib/api";
 import { useCan } from "@/lib/me";
 import { decimalInput } from "@/lib/operations";
-import { DEPARTMENT, label, type Overview, PROC, type QuoteRequest, type Settings, URGENCY } from "@/lib/procurement";
+import { DEPARTMENT, label, type Overview, PROC, quantityText, type QuoteRequest, type Settings, URGENCY } from "@/lib/procurement";
 import { Block, invalidate } from "./parts";
 
 export default function Dashboard() {
@@ -73,22 +73,22 @@ export default function Dashboard() {
             <Section title="Stock to order">
               <MiniTable rows={below} cols={[
                 { h: "Item", c: (i) => <span>{i.name}<span className="block font-mono text-[11.5px] text-faint">{i.code}</span></span> },
-                { h: "In stock", right: true, c: (i) => i.onHand },
-                { h: "Reorder level", right: true, c: (i) => i.reorderLevel },
+                { h: "In stock", right: true, c: (i) => quantityText(i.onHand) },
+                { h: "Reorder level", right: true, c: (i) => quantityText(i.reorderLevel) },
                 { h: "", c: (i) => <Link className="text-accent hover:underline" aria-label={`Raise a requisition for ${i.name}`} href={`/procurement/requisitions?new=1&item=${i.id}&source=REORDER`}>Raise a requisition</Link> },
               ]} />
             </Section>
           ) : null}
-          <Section title={`Budgets used, ${o.year}`}>
+          <Section title={`Budgets used, ${o.year}, before VAT`}>
             <Card className="grid gap-3 p-4">
               {o.budgets.length ? o.budgets.map((b) => (
                 <div key={b.department}>
                   <div className="flex items-baseline justify-between gap-3 text-[13px]">
                     <span className="min-w-0 break-words text-ink">{b.departmentName}</span>
-                    <span className="tabular text-muted">{b.usedPct}% of {money(b.budget, { decimals: false })}{b.usedPct > 100 ? " (over)" : ""}</span>
+                    <span className="tabular text-muted">{b.usedPct}% of {money(b.budget, { decimals: false })}{toNumber(b.usedPct) > 100 ? " (over)" : ""}</span>
                   </div>
                   <div className="mt-1 h-2 overflow-hidden rounded-full bg-surface-3" role="img" aria-label={`${b.departmentName}: ${b.usedPct}% of the budget used`}>
-                    <div className={b.usedPct > 100 ? "h-full rounded-full bg-bad" : b.usedPct >= 80 ? "h-full rounded-full bg-warn" : "h-full rounded-full bg-accent"} style={{ width: `${Math.min(100, b.usedPct)}%` }} />
+                    <div className={toNumber(b.usedPct) > 100 ? "h-full rounded-full bg-bad" : toNumber(b.usedPct) >= 80 ? "h-full rounded-full bg-warn" : "h-full rounded-full bg-accent"} style={{ width: `${Math.min(100, toNumber(b.usedPct))}%` }} />
                   </div>
                 </div>
               )) : <p className="text-[13px] text-muted">No department budgets are set for {o.year}.</p>}
@@ -126,7 +126,7 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
   const [b, setB] = React.useState({ department: "", amount: "" });
   const [a, setA] = React.useState({ category: "", code: "" });
   React.useEffect(() => {
-    if (s) setF({ small: String(s.smallPurchaseLimit), quotes: String(s.quotesRequired), po: String(s.poTolerancePct), price: String(s.priceTolerancePct) });
+    if (s) setF({ small: String(toNumber(s.smallPurchaseLimit)), quotes: String(s.quotesRequired), po: String(toNumber(s.poTolerancePct)), price: String(toNumber(s.priceTolerancePct)) });
   }, [s]);
   const limits = useAction(() => api(`${PROC}/settings`, { method: "PUT", body: { smallPurchaseLimit: Number(f.small), quotesRequired: Number(f.quotes), poTolerancePct: Number(f.po), priceTolerancePct: Number(f.price) } }),
     { success: "Limits saved", invalidate });
@@ -152,10 +152,10 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
             </Block>
           ) : null}
           {gm ? (
-            <Block title={`Budgets for ${s.year}`} className="mt-0">
+            <Block title={`Budgets for ${s.year}, before VAT`} className="mt-0">
               <MiniTable rows={s.budgets} pageSize={12} cols={[
                 { h: "Department", c: (r) => r.departmentName },
-                { h: "Budget", right: true, c: (r) => r.amount > 0 ? money(r.amount, { decimals: false }) : "None set" },
+                { h: "Budget", right: true, c: (r) => toNumber(r.amount) > 0 ? money(r.amount, { decimals: false }) : "None set" },
                 { h: "Committed", right: true, c: (r) => money(r.committed, { decimals: false }) },
               ]} />
               <div className="grid items-end gap-3 sm:grid-cols-[1fr_160px_auto]">
