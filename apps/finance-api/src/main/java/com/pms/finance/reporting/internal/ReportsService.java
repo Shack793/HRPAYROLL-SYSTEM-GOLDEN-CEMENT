@@ -77,16 +77,24 @@ public class ReportsService {
         String period = fmt(f) + " to " + fmt(t);
         return switch (key) {
             case "aged-receivables" -> table("Aged receivables", "As at " + fmt(at), List.of(
-                    col("code", "Code"), col("name", "Customer"), col("segment", "Segment"), money("current", "Current"),
+                    col("code", "Code"), col("name", "Customer"), col("contact", "Contact"), col("segment", "Segment"), money("current", "Current"),
                     money("d1_30", "1–30 days"), money("d31_60", "31–60 days"), money("d61_90", "61–90 days"),
                     money("d90_plus", "Over 90 days"), money("total", "Total")), """
-                    SELECT c.code, c.name, c.segment,
-                           sum(b) FILTER (WHERE d <= 0) AS current, sum(b) FILTER (WHERE d BETWEEN 1 AND 30) AS d1_30,
-                           sum(b) FILTER (WHERE d BETWEEN 31 AND 60) AS d31_60, sum(b) FILTER (WHERE d BETWEEN 61 AND 90) AS d61_90,
-                           sum(b) FILTER (WHERE d > 90) AS d90_plus, sum(b) AS total
-                    FROM (SELECT customer_id, total - paid_total - credited_total - written_off_total AS b, CAST(:at AS date) - due_date AS d
-                          FROM billing.invoices WHERE status IN ('ISSUED','PART_PAID') AND invoice_date <= :at) x
-                    JOIN customers.customers c ON c.id = x.customer_id GROUP BY c.code, c.name, c.segment ORDER BY total DESC
+                    SELECT c.code, c.name,
+                           nullif(concat_ws(' · ', ct.name, coalesce(nullif(ct.phone, ''), nullif(c.phone, ''), nullif(ct.email, ''), nullif(c.email, ''))), '') AS contact,
+                           c.segment, a.current, a.d1_30, a.d31_60, a.d61_90, a.d90_plus, a.total
+                    FROM (SELECT customer_id,
+                                 sum(b) FILTER (WHERE d <= 0) AS current, sum(b) FILTER (WHERE d BETWEEN 1 AND 30) AS d1_30,
+                                 sum(b) FILTER (WHERE d BETWEEN 31 AND 60) AS d31_60, sum(b) FILTER (WHERE d BETWEEN 61 AND 90) AS d61_90,
+                                 sum(b) FILTER (WHERE d > 90) AS d90_plus, sum(b) AS total
+                          FROM (SELECT customer_id, total - paid_total - credited_total - written_off_total AS b, CAST(:at AS date) - due_date AS d
+                                FROM billing.invoices WHERE status IN ('ISSUED','PART_PAID') AND invoice_date <= :at) x
+                          GROUP BY customer_id) a
+                    JOIN customers.customers c ON c.id = a.customer_id
+                    -- The person who takes statements first, else the first contact; their phone, else the account's.
+                    LEFT JOIN LATERAL (SELECT k.name, k.phone, k.email FROM customers.contacts k WHERE k.customer_id = c.id
+                                       ORDER BY k.receives_statements DESC, k.created_at LIMIT 1) ct ON true
+                    ORDER BY a.total DESC
                     """, Map.of("at", at), List.of("current", "d1_30", "d31_60", "d61_90", "d90_plus", "total"));
             case "customer-balances" -> table("Customer balances", "As at " + fmt(at), List.of(
                     col("code", "Code"), col("name", "Customer"), col("account_type", "Type"), money("credit_limit", "Credit limit"),

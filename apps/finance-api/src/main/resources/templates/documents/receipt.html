@@ -37,7 +37,7 @@
 
 <div class="section">Applied to</div>
 <table class="lines">
-  <thead><tr><th>Invoice</th><th>Invoice date</th><th>Order</th><th class="num">Cement</th><th class="num">Amount applied</th></tr></thead>
+  <thead><tr><th>Invoice</th><th>Invoice date</th><th>Order</th><th class="num">Quantity</th><th class="num">Amount applied</th></tr></thead>
   <tbody>
     <tr th:each="a : ${allocations}">
       <td class="mono" th:text="${a.invoice_no}">INV</td>

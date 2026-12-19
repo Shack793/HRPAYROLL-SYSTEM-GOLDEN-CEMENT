@@ -75,7 +75,7 @@ test('the truck board pages its cards, switches to a table and keeps the choice'
   const rows = page.locator('table tbody tr');
   await expect(rows).toHaveCount(15);
   await expect(page.locator('table thead')).toContainText('Truck');
-  await expect(page.locator('table thead')).toContainText('Weighbridge');
+  await expect(page.locator('table thead')).toContainText('Weights and times');
   const held = rows.filter({ hasText: 'GR 1003-26' });
   await expect(held).toContainText('Held');
   await expect(held).toContainText('Seal number does not match');

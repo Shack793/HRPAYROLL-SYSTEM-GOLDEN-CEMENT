@@ -1,5 +1,6 @@
 "use client";
 
+import { isTin, TIN_HINT, tinError } from "@/lib/tin";
 import type { CustomerView, PriceList } from "@pms/api-client";
 import { Button, Dialog, Field, humanize, Input, NativeSelect, toNumber } from "@pms/ui";
 import { useRouter } from "next/navigation";
@@ -63,7 +64,7 @@ export function CustomerForm({ open, onClose, customer }: { open: boolean; onClo
     onSuccess: (c) => { onClose(); if (!editing) router.push(`/finance/customers/${c.id}`); },
   });
 
-  const valid = f.name.trim().length >= 2 && (f.accountType !== "ACCOUNT" || editing || toNumber(f.creditLimit) >= 0) && (!f.tin || /^[A-Z][0-9]{10}$/i.test(f.tin.trim()));
+  const valid = f.name.trim().length >= 2 && (f.accountType !== "ACCOUNT" || editing || toNumber(f.creditLimit) >= 0) && (editing && !f.tin ? true : isTin(f.tin));
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()} className="max-w-2xl"
@@ -71,7 +72,7 @@ export function CustomerForm({ open, onClose, customer }: { open: boolean; onClo
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={!valid} loading={save.isPending} onClick={() => save.mutate(undefined)}>{editing ? "Save" : "Open account"}</Button></>}>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Name" className="sm:col-span-2"><Input autoFocus value={f.name} onChange={(e) => set("name")(e.target.value)} placeholder="Registered business name" /></Field>
-        <Field label="TIN" error={f.tin && !/^[A-Z][0-9]{10}$/i.test(f.tin.trim()) ? "A letter followed by ten digits" : undefined}>
+        <Field label="TIN" hint={f.tin ? undefined : TIN_HINT} error={tinError(f.tin)}>
           <Input placeholder="C0012345678" value={f.tin} onChange={(e) => set("tin")(e.target.value.toUpperCase())} className="font-mono" />
         </Field>
         <Field label="Segment"><NativeSelect value={f.segment} onChange={(e) => set("segment")(e.target.value)}>{SEGMENTS.map((s) => <option key={s} value={s}>{humanize(s)}</option>)}</NativeSelect></Field>

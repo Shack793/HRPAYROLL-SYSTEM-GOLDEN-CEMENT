@@ -9,6 +9,7 @@ import { uploadEvidence } from "@/components/portal/claim-media";
 import { today } from "@/components/toolbar";
 import { useAction } from "@/lib/api";
 import type { WalletPayTo } from "@/lib/sales";
+import { PAYMENT_PROOF_RULES } from "@/lib/files";
 
 type Method = "BANK_TRANSFER" | "MOMO";
 
@@ -71,11 +72,11 @@ export function TopUpDialog({ open, onClose, payTo }: { open: boolean; onClose: 
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Amount paid (GH₵)"><Input {...amountField} placeholder="0.00" /></Field>
             <Field label="Paid on"><Input type="date" value={paidOn} min={today(-30)} max={today()} onChange={(e) => setPaidOn(e.target.value)} /></Field>
-            <Field label="Reference" hint={method === "MOMO" ? "The transaction ID in the MoMo message" : "From the bank slip or transfer"} className="sm:col-span-2">
+            <Field label="Payment reference number" hint={method === "MOMO" ? "The transaction ID in the MoMo message" : "From the bank slip or transfer"} className="sm:col-span-2">
               <Input value={ref} maxLength={200} onChange={(e) => setRef(e.target.value)} />
             </Field>
             <div className="sm:col-span-2">
-              <FileDrop label="Proof of payment" files={files} onChange={setFiles} busy={save.isPending} progress={progress}
+              <FileDrop label="Proof of payment" files={files} onChange={setFiles} rules={PAYMENT_PROOF_RULES} busy={save.isPending} progress={progress}
                 title={`Add photos or PDFs of ${method === "MOMO" ? "the MoMo message" : "the bank slip or transfer"}`} />
             </div>
           </div>

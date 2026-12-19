@@ -44,8 +44,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 @ActiveProfiles("test")
 class ProcurementIntegrationTest {
 
-    static final CurrentUser STAFF = person("t-pc-staff", "Kofi Boakye", Roles.GATE_OFFICER);
-    static final CurrentUser OTHER_STAFF = person("t-pc-other", "Yaw Darko", Roles.GATE_OFFICER);
+    static final CurrentUser STAFF = person("t-pc-staff", "Kofi Boakye", Roles.WEIGHBRIDGE_OPERATOR);
+    static final CurrentUser OTHER_STAFF = person("t-pc-other", "Yaw Darko", Roles.WEIGHBRIDGE_OPERATOR);
     static final CurrentUser BUYER = person("t-pc-buyer", "Akosua Mensah", Roles.PROCUREMENT_OFFICER);
     static final CurrentUser GM = person("t-pc-gm", "Nana Owusu", Roles.GENERAL_MANAGER);
     static final CurrentUser FINANCE = person("t-pc-fin", "Efua Sarpong", Roles.FINANCE_OFFICER);

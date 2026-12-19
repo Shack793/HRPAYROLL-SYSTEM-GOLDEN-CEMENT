@@ -48,9 +48,8 @@ describe("role-scoped workspace access", () => {
       "/operations/manual-records", "/operations/loading", "/operations/register", "/operations/warehouse", "/operations/production", "/operations/planning", "/operations/fleet"];
     const roles: [string, string[], string, string[]][] = [
       ["appointment_officer", ["FLEET_MANAGE", "APPOINTMENTS_MANAGE"], "/operations/appointments", ["/operations/appointments", "/operations/fleet"]],
-      ["gate_officer", ["GATE_RECORD"], "/operations/gate", ["/operations/gate", "/operations/appointments"]],
-      ["weighbridge_operator", ["WEIGHBRIDGE_RECORD"], "/operations/dashboard",
-        ["/operations/appointments", "/operations/dashboard", "/operations/weighbridge", "/operations/manual-entry", "/operations/manual-records", "/operations/loading", "/operations/register"]],
+      ["weighbridge_operator", ["WEIGHBRIDGE_RECORD", "WEIGHBRIDGE_VIEW", "GATE_RECORD", "WEIGHBRIDGE_GATE"], "/operations/dashboard",
+        ["/operations/appointments", "/operations/dashboard", "/operations/gate", "/operations/weighbridge", "/operations/manual-entry", "/operations/manual-records", "/operations/loading", "/operations/register"]],
       ["raw_material_officer", ["RAW_MATERIALS_MANAGE"], "/operations/warehouse", ["/operations/warehouse", "/operations/production", "/operations/planning"]],
       ["finished_goods_officer", ["FINISHED_GOODS_MANAGE", "BOQ_EDIT"], "/operations/production",
         ["/operations/loading", "/operations/warehouse", "/operations/production", "/operations/planning"]],

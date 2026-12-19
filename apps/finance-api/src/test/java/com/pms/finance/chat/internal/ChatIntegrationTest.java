@@ -53,7 +53,7 @@ class ChatIntegrationTest {
     static final CurrentUser MANAGER = person("t-salesmanager", "Kwaku Mensah", Roles.SALES_MANAGER);
     static final CurrentUser OFFICER = person("t-salesofficer", "Efua Owusu", Roles.SALES_OFFICER);
     static final CurrentUser OFFICER2 = person("t-salesofficer2", "Yaw Boateng", Roles.SALES_OFFICER);
-    static final CurrentUser GATE = person("t-gate", "Kofi Boakye", Roles.GATE_OFFICER);
+    static final CurrentUser GATE = person("t-gate", "Kofi Boakye", Roles.WEIGHBRIDGE_OPERATOR);
     static final CurrentUser OPERATOR = person("t-wb-operator", "Ama Owusu", Roles.WEIGHBRIDGE_OPERATOR);
     static final CurrentUser PACKING = person("t-packing", "Esi Mensah", Roles.FINISHED_GOODS_OFFICER);
     static final CurrentUser SUPERVISOR = person("t-ops-supervisor", "Akosua Darko", Roles.OPERATIONS_SUPERVISOR);
@@ -74,8 +74,7 @@ class ChatIntegrationTest {
     @BeforeEach
     void setUp() {
         when(staff.withRole(anyString())).thenReturn(List.of());
-        when(staff.withRole(Roles.GATE_OFFICER)).thenReturn(List.of(member(GATE)));
-        when(staff.withRole(Roles.WEIGHBRIDGE_OPERATOR)).thenReturn(List.of(member(OPERATOR)));
+        when(staff.withRole(Roles.WEIGHBRIDGE_OPERATOR)).thenReturn(List.of(member(OPERATOR), member(GATE)));
         when(staff.withRole(Roles.SALES_OFFICER)).thenReturn(List.of(member(OFFICER), member(OFFICER2)));
         as(FINANCE, () -> {
             pricing.upsertProduct(new PricingService.ProductInput("CEM-SALES-50", "Test cement 42.5R, 50 kg", "CEMENT_BAGGED", "BAG",
@@ -111,7 +110,7 @@ class ChatIntegrationTest {
         assertThat(as(owner, () -> chat.messages(id, null, null))).hasSize(1);
         assertThat(as(owner, () -> chat.open(to("DESK", "SALES", null, null, null, null))).id()).isEqualTo(id);
 
-        // Everyone at the Sales desk sees it waiting, unread; the gate never does.
+        // Everyone at the Sales desk sees it waiting, unread; the weighbridge and gate never do.
         for (CurrentUser u : List.of(OFFICER, OFFICER2, MANAGER)) {
             ConversationView seen = one(as(u, () -> chat.list("unassigned", null, null)), id);
             assertThat(seen.unread()).isEqualTo(1);
@@ -169,7 +168,8 @@ class ChatIntegrationTest {
         ConversationView atGate = as(owner, () -> chat.open(to("DESK", "GATE", "SLIP", slip.id(), "My driver is at the gate", null)));
         assertThat(atGate.topicRef()).isEqualTo(slip.slipNo());
         assertThat(as(GATE, () -> chat.list("trucks", slip.slipNo(), null))).anyMatch(v -> v.id().equals(atGate.id()));
-        assertThat(as(OPERATOR, () -> chat.list("all", null, null))).noneMatch(v -> v.id().equals(atGate.id()));
+        // Weighbridge operators run the gate, so every one of them sees it.
+        assertThat(as(OPERATOR, () -> chat.list("all", null, null))).anyMatch(v -> v.id().equals(atGate.id()));
 
         // The gate writes back to the distributor about that truck; a plant desk can't open a chat about nothing in particular.
         assertRule(() -> as(GATE, () -> chat.open(to("CUSTOMER", c.id().toString(), null, null, "Hello", null))));

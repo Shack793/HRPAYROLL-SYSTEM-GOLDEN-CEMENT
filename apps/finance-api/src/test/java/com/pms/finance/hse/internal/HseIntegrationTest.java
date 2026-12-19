@@ -35,7 +35,7 @@ class HseIntegrationTest {
     static final CurrentUser OFFICER = person("t-hse", "Esi Quaye", Roles.HSE_OFFICER);
     static final CurrentUser MANAGER = person("t-hsemanager", "Kweku Annan", Roles.HSE_MANAGER);
     static final CurrentUser OTHER_MANAGER = person("t-hsemanager2", "Abena Owusu", Roles.HSE_MANAGER);
-    static final CurrentUser GATE = person("t-gate", "Kofi Boakye", Roles.GATE_OFFICER);
+    static final CurrentUser GATE = person("t-gate", "Kofi Boakye", Roles.WEIGHBRIDGE_OPERATOR);
     static final CurrentUser LAB = person("t-lab", "Efua Sarpong", Roles.LAB_ANALYST);
     static final CurrentUser SUPERVISOR = person("t-supervisor", "Akosua Darko", Roles.OPERATIONS_SUPERVISOR);
     static final String LESSON = "Guards go back on before a line restarts; the packing supervisor checks it";
@@ -238,7 +238,7 @@ class HseIntegrationTest {
         var pdf = new MockMultipartFile("file", "../../etc/handrail.pdf", "application/pdf", "%PDF-1.4\n%test\n".getBytes());
         var stored = as(GATE, () -> files.uploadToOwnReport(report.id(), pdf));
         assertThat(stored.fileName()).isEqualTo("handrail.pdf");
-        assertRule(() -> as(person("t-other", "Ama Serwaa", Roles.GATE_OFFICER), () -> files.uploadToOwnReport(report.id(), pdf)), "NOT_YOURS");
+        assertRule(() -> as(person("t-other", "Ama Serwaa", Roles.WEIGHBRIDGE_OPERATOR), () -> files.uploadToOwnReport(report.id(), pdf)), "NOT_YOURS");
         var download = as(OFFICER, () -> files.download(stored.id()));
         assertThat(download.getHeaders().getFirst("Content-Disposition")).startsWith("attachment");
         assertThat(download.getHeaders().getFirst("X-Content-Type-Options")).isEqualTo("nosniff");

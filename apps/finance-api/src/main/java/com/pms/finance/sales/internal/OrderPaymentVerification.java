@@ -27,7 +27,16 @@ public class OrderPaymentVerification {
         this.db=db;this.orders=orders;this.receipts=receipts;this.audit=audit;this.clock=clock;this.notices=notices;
     }
     @io.swagger.v3.oas.annotations.media.Schema(name="OrderPaymentVerificationDecision")
-    public record Decision(String status, BigDecimal verifiedAmount, String receiptMethod, UUID receiptId, String note) {}
+    /** The cashier's finding; on a confirmed order payment they may also choose the loading point (none: the least busy). */
+    public record Decision(String status, BigDecimal verifiedAmount, String receiptMethod, UUID receiptId, String note, Integer loadingPoint) {
+        @com.fasterxml.jackson.annotation.JsonCreator
+        public Decision {
+        }
+
+        public Decision(String status, BigDecimal verifiedAmount, String receiptMethod, UUID receiptId, String note) {
+            this(status, verifiedAmount, receiptMethod, receiptId, note, null);
+        }
+    }
     private Map<String,Object> row(UUID id,boolean lock){
         return db.sql("SELECT * FROM sales.payment_notices WHERE id=:id"+(lock?" FOR UPDATE":"")).param("id",id)
             .query(new org.springframework.jdbc.core.ColumnMapRowMapper()).optional().orElseThrow(()->NotFoundException.of("Payment notice",id));
@@ -110,6 +119,9 @@ public class OrderPaymentVerification {
         orders.event(order.id(),"PAYMENT_CONFIRMED",order.status(),order.status(),"Cashier verified payment and linked the posted receipt",Map.of("noticeId",id,"receiptId",receiptId,"amount",amount));
         // The intended order goes first. Never bypass manager approval, credit holds or a partial payment.
         orders.paymentRecorded(order.id());
+        if (in.loadingPoint() != null) {
+            orders.loadingPoint(order.id(), in.loadingPoint());
+        }
         notices.paymentChecked(orders.get(order.id()),id,true,amount,no,note);
         return result(id);
     }

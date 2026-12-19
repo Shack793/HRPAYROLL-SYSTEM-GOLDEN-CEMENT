@@ -57,7 +57,7 @@ class PlantDeskAccessWebTest {
     @Test
     void theWeighbridgeAndTheGateSeeTheBookingsButCannotChangeThem() throws Exception {
         UUID unknown = UUID.randomUUID();
-        for (String role : List.of(Roles.WEIGHBRIDGE_OPERATOR, Roles.GATE_OFFICER)) {
+        for (String role : List.of(Roles.WEIGHBRIDGE_OPERATOR)) {
             mvc.perform(get("/api/v1/operations/appointments").with(as(role))).andExpect(status().isOk());
             // Past the access check: the booking simply isn't there.
             mvc.perform(get("/api/v1/operations/appointments/" + unknown).with(as(role))).andExpect(status().isNotFound());

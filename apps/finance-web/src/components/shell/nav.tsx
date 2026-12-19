@@ -1,14 +1,9 @@
-import {
-  BellRing, BookCheck, BookOpen, Boxes, Building, CalendarCheck, ChartColumn, ClipboardCheck, Coins, DoorOpen, Factory, FileText, Fuel, Gauge, HandCoins, Inbox,
-  Landmark, LayoutDashboard, ListChecks, MapPinned, MessageSquareWarning, Navigation, PackageCheck, PackageSearch, PencilLine, PiggyBank, Receipt, Route,
-  Scale, ScrollText, Settings, ShieldCheck, Ship, Store, Sun, Tags, Target, Truck, Undo2, UserCog, UserPlus, Users, Wallet, Warehouse,
-  BadgeCheck, ChartSpline, ClipboardList, FileCheck2, FlaskConical, Handshake, HardHat, Leaf, Siren, TestTubes, TriangleAlert, Weight, Briefcase, FilePen, FileInput, PackageOpen, ReceiptText,
-} from "lucide-react";
+import { BadgeCheck, BellRing, BookCheck, BookOpen, Boxes, Briefcase, Building, CalendarCheck, ChartColumn, ChartSpline, ClipboardCheck, ClipboardList, Coins, DoorOpen, EyeOff, Factory, FileCheck2, FileInput, FilePen, FileText, FlaskConical, Fuel, Gauge, HandCoins, Handshake, HardHat, Inbox, Landmark, LayoutDashboard, Leaf, ListChecks, MapPinned, MessageSquareWarning, Navigation, PackageCheck, PackageOpen, PackageSearch, PencilLine, PiggyBank, Receipt, ReceiptText, Route, Scale, ScrollText, Settings, ShieldCheck, Ship, Siren, Store, Sun, Tags, Target, TestTubes, TriangleAlert, Truck, Undo2, UserCog, UserPlus, Users, Wallet, Warehouse, Weight } from "lucide-react";
 import type * as React from "react";
 
 export type NavItem = {
   href: string; label: string; icon: React.ReactNode;
-  badge?: "approvals" | "unbilled" | "bank" | "orders" | "held" | "claims" | "applications" | "notices" | "needs" | "retailerOrders" | "stockLow"
+  badge?: "approvals" | "unbilled" | "bank" | "orders" | "held" | "claims" | "complaints" | "applications" | "notices" | "needs" | "retailerOrders" | "stockLow"
     | "fleet" | "supply" | "hse" | "lab" | "corporate" | "planning" | "procurement";
   /** Shown in the menu only to people with one of these permissions (the page itself may admit more). */
   menuFor?: string[];
@@ -39,6 +34,7 @@ export const NAV: NavGroup[] = [
       { href: "/sales/plan", label: "Loading plan", icon: <Warehouse />, badge: "held" },
       { href: "/sales/distributors", label: "Distributors", icon: <Store /> },
       { href: "/sales/claims", label: "Claims", icon: <MessageSquareWarning />, badge: "claims" },
+      { href: "/sales/complaints", label: "Complaints", icon: <EyeOff />, badge: "complaints" },
       { href: "/sales/applications", label: "New distributors", icon: <UserPlus />, badge: "applications" },
       { href: "/sales/team", label: "Team and targets", icon: <Target /> },
     ],

@@ -476,12 +476,12 @@ public class RetailerBilling {
     public Map<String,Object> addFile(UUID paymentId,String filename,String type,byte[] bytes) {
         UUID c=customer(); lock(c); Map<String,Object> p=payment(paymentId);
         if(!"REPORTED".equals(p.get("status"))) throw rule("PAYMENT_CHECKED","Evidence can only be added before this payment is checked.");
-        if(bytes==null || bytes.length==0 || bytes.length>5242880) throw rule("EVIDENCE_SIZE","Choose a JPEG, PNG or PDF up to 5 MB.");
+        if(bytes==null || bytes.length==0 || bytes.length>3145728) throw rule("EVIDENCE_SIZE","Choose a JPEG, PNG or PDF up to 3 MB.");
         boolean pdf=bytes.length>4 && bytes[0]=='%' && bytes[1]=='P' && bytes[2]=='D' && bytes[3]=='F';
         boolean png=bytes.length>8 && bytes[0]==(byte)137 && bytes[1]=='P' && bytes[2]=='N' && bytes[3]=='G';
         boolean jpg=bytes.length>3 && bytes[0]==(byte)255 && bytes[1]==(byte)216 && bytes[2]==(byte)255;
         if(!(pdf||png||jpg)) throw rule("EVIDENCE_TYPE","Upload a JPEG, PNG or PDF file.");
-        com.pms.finance.platform.files.FileGuard.check(filename,bytes,java.util.Set.of("image/jpeg","image/png","application/pdf"),5242880L);
+        com.pms.finance.platform.files.FileGuard.check(filename,bytes,java.util.Set.of("image/jpeg","image/png","application/pdf"),3145728L);
         long n=jdbc.sql("SELECT count(*) FROM sales.retailer_payment_files WHERE payment_id=:p").param("p",paymentId).query(Long.class).single();
         if(n>=5) throw rule("EVIDENCE_COUNT","Up to five files are allowed for a payment.");
         UUID id=Ids.newId();

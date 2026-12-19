@@ -78,7 +78,7 @@ public class PlantDemoSeeder {
             Roles.FINISHED_GOODS_OFFICER);
     static final CurrentUser SUPERVISOR = SalesDemoSeeder.staff("7d2c4e81-3a5f-4b9e-8c10-4f6a2b9d1e05", "opsupervisor", "Adwoa Frimpong",
             Roles.OPERATIONS_SUPERVISOR);
-    static final CurrentUser GATE = SalesDemoSeeder.staff("5b8e2f40-9c1d-4a7e-b3f6-2d9a7c4e8f15", "gate", "Kofi Boakye", Roles.GATE_OFFICER);
+    static final CurrentUser GATE = SalesDemoSeeder.staff("5b8e2f40-9c1d-4a7e-b3f6-2d9a7c4e8f15", "gate", "Kofi Boakye", Roles.WEIGHBRIDGE_OPERATOR);
 
     private static final String BAG_42 = "CEM-II-42.5R-50KG";
     private static final String BAG_32 = "CEM-II-32.5R-50KG";

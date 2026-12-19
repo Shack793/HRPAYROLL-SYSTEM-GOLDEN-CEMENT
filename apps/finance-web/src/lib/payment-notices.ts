@@ -4,6 +4,8 @@ export type Notice = {
   amount: string; method: string; reference: string; paid_on: string; status: "NEW" | "CONFIRMED" | "NOT_FOUND" | "REVERSED";
   raised_name: string; has_slip: boolean; file_count?: number; created_at: string; receipt_id: string | null; receipt_no: string | null;
   verified_amount: string | null; checked_name: string | null; checked_at?: string | null; check_note: string | null;
+  /** The order's loading point and whether it has bagged cement (bulk loads at the silo, with no point). */
+  loading_point?: number | null; bagged?: boolean | null;
 };
 /** What the payment was for: the order, or the distributor's wallet. */
 export const noticeFor = (n: Pick<Notice, "order_no">) => n.order_no ?? "Wallet top-up";

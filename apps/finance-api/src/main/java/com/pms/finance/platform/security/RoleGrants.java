@@ -44,7 +44,8 @@ public final class RoleGrants {
             Map.entry(Roles.SALES_OFFICER, EnumSet.of(FINANCE_VIEW, SALES_VIEW, SALES_ORDERS)),
             Map.entry(Roles.APPOINTMENT_OFFICER, EnumSet.of(OPERATIONS_VIEW, FLEET_MANAGE, APPOINTMENTS_MANAGE, FLEET_APPROVE, FLEET_TRACK,
                     FUEL_REQUEST, FUEL_ISSUE)),
-            Map.entry(Roles.WEIGHBRIDGE_OPERATOR, EnumSet.of(OPERATIONS_VIEW, WEIGHBRIDGE_RECORD)),
+            // The weighbridge operator also runs the gate: trucks in on their slip, out once dispatched and their documents checked.
+            Map.entry(Roles.WEIGHBRIDGE_OPERATOR, EnumSet.of(OPERATIONS_VIEW, WEIGHBRIDGE_RECORD, WEIGHBRIDGE_VIEW, GATE_RECORD, WEIGHBRIDGE_GATE)),
             Map.entry(Roles.RAW_MATERIAL_OFFICER, EnumSet.of(OPERATIONS_VIEW, RAW_MATERIALS_MANAGE, SUPPLY_MANAGE)),
             Map.entry(Roles.FINISHED_GOODS_OFFICER, EnumSet.of(OPERATIONS_VIEW, FINISHED_GOODS_MANAGE, BOQ_EDIT)),
             Map.entry(Roles.OPERATIONS_SUPERVISOR, EnumSet.of(OPERATIONS_VIEW, OPERATIONS_OVERSIGHT, OPERATIONS_APPROVE, FLEET_APPROVE, FLEET_TRACK,
@@ -52,7 +53,6 @@ public final class RoleGrants {
             Map.entry(Roles.OPERATIONS_VIEWER, EnumSet.of(OPERATIONS_VIEW, OPERATIONS_OVERSIGHT, FLEET_TRACK, HSE_VIEW, QUALITY_VIEW)),
             Map.entry(Roles.WEIGHBRIDGE_SUPERVISOR, EnumSet.of(OPERATIONS_VIEW, OPERATIONS_OVERSIGHT, OPERATIONS_APPROVE, WEIGHBRIDGE_VIEW, WEIGHBRIDGE_APPROVE)),
             Map.entry(Roles.WAREHOUSE_OFFICER, EnumSet.of(OPERATIONS_VIEW, RAW_MATERIALS_MANAGE, WEIGHBRIDGE_VIEW, WAREHOUSE_RECEIVE)),
-            Map.entry(Roles.GATE_OFFICER, EnumSet.of(OPERATIONS_VIEW, GATE_RECORD, WEIGHBRIDGE_VIEW, WEIGHBRIDGE_GATE)),
             // A driver sees only their own trips; the plant sign-in opens nothing else.
             Map.entry(Roles.DRIVER, EnumSet.of(OPERATIONS_VIEW, DRIVER_APP)),
             Map.entry(Roles.HSE_OFFICER, EnumSet.of(OPERATIONS_VIEW, HSE_VIEW, HSE_MANAGE)),

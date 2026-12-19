@@ -21,7 +21,6 @@ const TITLES: [role: string, label: string][] = [
   ["finance_officer", "Finance officer"],
   ["sales_officer", "Sales officer"],
   ["appointment_officer", "Appointment officer"],
-  ["gate_officer", "Gate officer"],
   ["weighbridge_operator", "Weighbridge operator"],
   ["raw_material_officer", "Raw-material officer"],
   ["finished_goods_officer", "Finished-goods officer"],
