@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Services\BreakAllowance;
 
 class AttendanceRecord extends BaseModel
 {
@@ -216,11 +217,18 @@ class AttendanceRecord extends BaseModel
             $fullDayThreshold = $standardHours;        // e.g. 8 hours
             $halfDayThreshold = $standardHours / 2;    // e.g. 4 hours
 
-            if ($this->total_hours >= $fullDayThreshold) {
+            // The payroll calculation applies excess break time as an hourly deduction.
+            $attendanceHours = BreakAllowance::attendanceHoursForStatus(
+                (float) $this->total_hours,
+                BreakAllowance::actualSeconds($this),
+                BreakAllowance::seconds()
+            );
+
+            if ($attendanceHours >= $fullDayThreshold) {
                 $this->status = 'present';
-            } elseif ($this->total_hours >= $halfDayThreshold) {
+            } elseif ($attendanceHours >= $halfDayThreshold) {
                 $this->status = 'half_day';
-            } elseif ($this->total_hours > 0) {
+            } elseif ($attendanceHours > 0) {
                 $this->status = 'absent'; // or mark as short_leave if needed
             } else {
                 $this->status = 'absent';
