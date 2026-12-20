@@ -31,7 +31,9 @@ public final class RoleGrants {
             Map.entry(Roles.FINANCE_SUPERVISOR, SUPERVISOR),
             Map.entry(Roles.FINANCE_MANAGER, union(SUPERVISOR, EnumSet.of(APPROVAL_POLICIES_EDIT, LEDGER_ADMIN, PROCUREMENT_VIEW))),
             Map.entry(Roles.AUDITOR, EnumSet.of(FINANCE_VIEW, REPORTS_VIEW, EXPORTS, AUDIT_VIEW, PROCUREMENT_VIEW)),
-            Map.entry(Roles.EXECUTIVE, EnumSet.of(FINANCE_VIEW, REPORTS_VIEW, COMMAND_CENTRE, EXECUTIVE_VIEW, SETTINGS_EDIT, SALES_VIEW,
+            // The executive cockpit is the executive's alone. EXECUTIVE_VIEW, which finance supervisors share, opens the sales overview
+            // and the anonymous complaints, not the cockpit.
+            Map.entry(Roles.EXECUTIVE, EnumSet.of(FINANCE_VIEW, REPORTS_VIEW, COMMAND_CENTRE, EXECUTIVE_VIEW, EXECUTIVE_COCKPIT, SETTINGS_EDIT, SALES_VIEW,
                     HSE_VIEW, QUALITY_VIEW, COMPLIANCE_VIEW, COMPLIANCE_APPROVE, PROCUREMENT_VIEW)),
             Map.entry(Roles.DISTRIBUTOR, EnumSet.of(PORTAL_SELF, PORTAL_ACCOUNT)),
             Map.entry(Roles.CUSTOMER, EnumSet.of(PORTAL_SELF, PORTAL_ACCOUNT)),

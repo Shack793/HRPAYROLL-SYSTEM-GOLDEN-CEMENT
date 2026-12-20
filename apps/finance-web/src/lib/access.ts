@@ -8,7 +8,7 @@ export const REQUEST_PERMISSIONS = ["CREDIT_NOTE_REQUEST", "WRITE_OFF_REQUEST", 
 export const PAGE_ACCESS: Record<string, readonly string[]> = {
   // The Command centre, Finance & Billing's front page. Matched exactly: the finance pages below are not inside it.
   "/finance": ["COMMAND_CENTRE"],
-  "/executive": ["EXECUTIVE_VIEW"],
+  "/executive": ["EXECUTIVE_COCKPIT"],
   "/finance/approvals": ["APPROVAL_POLICIES_EDIT", ...REQUEST_PERMISSIONS],
   "/finance/reports": ["REPORTS_VIEW"],
   "/sales/intelligence": ["SALES_ORDERS"],

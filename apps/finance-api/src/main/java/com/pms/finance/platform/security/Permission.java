@@ -34,6 +34,8 @@ public enum Permission {
     AUDIT_VIEW,
     COMMAND_CENTRE,
     EXECUTIVE_VIEW,
+    /** The executive cockpit: the executive's alone. */
+    EXECUTIVE_COCKPIT,
     EXECUTIVE_MANAGE,
     PAYABLES_EDIT,
     PAYMENT_RUN,

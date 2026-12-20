@@ -6,7 +6,10 @@ const viewer = (permissions: string[], roles: string[] = []) => ({ permissions, 
 describe("role-scoped workspace access", () => {
   it("keeps executive intelligence behind its own permission and gives executives their cockpit landing page", () => {
     expect(canAccessPage(viewer(["FINANCE_VIEW", "REPORTS_VIEW", "COMMAND_CENTRE"]), "/executive")).toBe(false);
-    const executive = viewer(["FINANCE_VIEW", "EXECUTIVE_VIEW", "COMMAND_CENTRE"], ["executive"]);
+    // Finance supervisors and managers share EXECUTIVE_VIEW (sales overview, complaints), but the cockpit is the executive's alone.
+    expect(canAccessPage(viewer(["FINANCE_VIEW", "EXECUTIVE_VIEW", "COMMAND_CENTRE", "SALES_VIEW"], ["finance_supervisor"]), "/executive")).toBe(false);
+    expect(canAccessPage(viewer(["FINANCE_VIEW", "EXECUTIVE_VIEW", "COMMAND_CENTRE", "SALES_VIEW"], ["finance_supervisor"]), "/sales")).toBe(true);
+    const executive = viewer(["FINANCE_VIEW", "EXECUTIVE_VIEW", "EXECUTIVE_COCKPIT", "COMMAND_CENTRE"], ["executive"]);
     expect(canAccessPage(executive, "/executive")).toBe(true);
     expect(homeFor(executive)).toBe("/executive");
     expect(canAccessPage(executive, "/finance/billing/invoices")).toBe(false);
