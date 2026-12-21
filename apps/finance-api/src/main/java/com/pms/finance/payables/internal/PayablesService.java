@@ -58,12 +58,13 @@ public class PayablesService implements PayablesApi {
     private final ApplicationEventPublisher events;
     private final SupplierCredits credits;
     private final PayablesAccruals accruals;
+    private final LandedCostPosting landedPosting;
 
     static final long MAX_CERTIFICATE_BYTES = 3L * 1024 * 1024;
 
     public PayablesService(JdbcClient jdbc, LedgerApi ledger, PricingApi pricing, ApprovalsApi approvals, NumberSeries numbers,
                            AuditService audit, SettingsService settings, FinanceClock clock, FinanceProperties properties,
-                           Json json, ApplicationEventPublisher events, SupplierCredits credits, PayablesAccruals accruals) {
+                           Json json, ApplicationEventPublisher events, SupplierCredits credits, PayablesAccruals accruals, LandedCostPosting landedPosting) {
         this.jdbc = jdbc;
         this.ledger = ledger;
         this.pricing = pricing;
@@ -77,6 +78,7 @@ public class PayablesService implements PayablesApi {
         this.events = events;
         this.credits = credits;
         this.accruals = accruals;
+        this.landedPosting = landedPosting;
     }
 
     /* ================================================================ suppliers */
@@ -95,7 +97,11 @@ public class PayablesService implements PayablesApi {
                 WHERE (CAST(:q AS text) IS NULL OR s.name ILIKE :q OR s.code ILIKE :q OR coalesce(s.tin,'') ILIKE :q)
                 ORDER BY s.name
                 """).param("today", clock.today()).param("q", q == null || q.isBlank() ? null : "%" + q.trim() + "%")
-                .query().listOfRows();
+                .query().listOfRows().stream().map(r -> {
+                    Map<String, Object> m = new LinkedHashMap<>(r);
+                    m.put("checks", supplierChecks(r, clock.today()));
+                    return m;
+                }).toList();
     }
 
     public Map<String, Object> supplier(UUID id) {
@@ -117,6 +123,7 @@ public class PayablesService implements PayablesApi {
         out.put("advances_open", jdbc.sql("""
                 SELECT coalesce(sum(amount - applied_total), 0) FROM payables.advances WHERE supplier_id = :s AND status = 'PAID'
                 """).param("s", id).query(BigDecimal.class).single());
+        out.put("checks", supplierChecks(out, today));
         return out;
     }
 
@@ -129,6 +136,13 @@ public class PayablesService implements PayablesApi {
         UUID key = id != null ? id : Ids.newId();
         Map<String, Object> before = id == null ? null : supplier(id);
         guardTaxProfile(before, in);
+        if (Boolean.TRUE.equals(in.whtExempt())) {
+            String cert = blank(in.whtExemptCertNo()) != null ? blank(in.whtExemptCertNo()) : before == null ? null : (String) before.get("wht_exempt_cert_no");
+            Object expiry = in.whtExemptExpiresOn() != null ? in.whtExemptExpiresOn() : before == null ? null : before.get("wht_exempt_expires_on");
+            if (cert == null || expiry == null) {
+                throw new BusinessRuleException("EXEMPTION_DETAILS", "Enter the GRA exemption certificate's number and expiry date.");
+            }
+        }
         if (in.whtExemptExpiresOn() != null && Boolean.TRUE.equals(in.whtExempt()) && in.whtExemptExpiresOn().isBefore(clock.today())) {
             throw new BusinessRuleException("EXEMPTION_EXPIRED", "That exemption certificate has already expired.");
         }
@@ -223,6 +237,102 @@ public class PayablesService implements PayablesApi {
         return jdbc.sql("SELECT file_name, content_type, content FROM payables.supplier_files WHERE supplier_id = :s AND id = :f")
                 .param("s", supplierId).param("f", fileId).query().listOfRows().stream().findFirst()
                 .orElseThrow(() -> NotFoundException.of("Certificate", fileId));
+    }
+
+    /* ---------------------------------------------------------------- the supplier's documents behind a bill */
+
+    static final List<String> BILL_FILE_KINDS = List.of("INVOICE", "WAYBILL", "WEIGHBRIDGE_TICKET", "OTHER");
+
+    /** The scanned invoice, waybill or weighbridge ticket (PDF or photo, up to 3 MB). Not on a voided or rejected bill. */
+    @Transactional
+    public Map<String, Object> addBillFile(UUID billId, String kind, String fileName, byte[] bytes) {
+        Map<String, Object> b = lockBill(billId);
+        if (List.of("VOID", "REJECTED").contains(b.get("status"))) {
+            throw new BusinessRuleException("BILL_CLOSED", "This bill was " + String.valueOf(b.get("status")).toLowerCase() + ": attach the documents to the bill that replaced it.");
+        }
+        String k = kind == null || kind.isBlank() ? "INVOICE" : kind.trim().toUpperCase();
+        if (!BILL_FILE_KINDS.contains(k)) {
+            throw new BusinessRuleException("FILE_KIND", "Attach an invoice, a waybill, a weighbridge ticket or another document.");
+        }
+        FileGuard.check(fileName, bytes, Set.of("application/pdf", "image/jpeg", "image/png"), MAX_CERTIFICATE_BYTES);
+        UUID id = Ids.newId();
+        CurrentUser u = CurrentUserProvider.current();
+        String name = fileName == null || fileName.isBlank() ? k.toLowerCase() : fileName.replaceAll("[^A-Za-z0-9._ -]", "_");
+        jdbc.sql("""
+                INSERT INTO payables.bill_files (id, bill_id, kind, file_name, content_type, size_bytes, content, uploaded_by, uploaded_name)
+                VALUES (:id, :b, :k, :name, :type, :size, :bytes, :by, :byName)
+                """).param("id", id).param("b", billId).param("k", k).param("name", name).param("type", FileGuard.detect(bytes))
+                .param("size", bytes.length).param("bytes", bytes).param("by", u.id()).param("byName", u.label()).update();
+        audit.record("bill.file_attached", "bill", billId, null, Map.of("fileId", id, "kind", k, "file", name));
+        return billFiles(billId).stream().filter(f -> f.get("id").equals(id)).findFirst().orElseThrow();
+    }
+
+    List<Map<String, Object>> billFiles(UUID billId) {
+        return jdbc.sql("""
+                SELECT id, kind, file_name, content_type, size_bytes, uploaded_name, uploaded_at FROM payables.bill_files
+                WHERE bill_id = :b ORDER BY uploaded_at, id
+                """).param("b", billId).query().listOfRows();
+    }
+
+    public Map<String, Object> billFile(UUID billId, UUID fileId) {
+        return jdbc.sql("SELECT file_name, content_type, content FROM payables.bill_files WHERE bill_id = :b AND id = :f")
+                .param("b", billId).param("f", fileId).query().listOfRows().stream().findFirst()
+                .orElseThrow(() -> NotFoundException.of("Document", fileId));
+    }
+
+    /** A document attached by mistake comes off only while the bill is a draft or on hold; after that it is part of the record. */
+    @Transactional
+    public void removeBillFile(UUID billId, UUID fileId) {
+        Map<String, Object> b = lockBill(billId);
+        if (!List.of("DRAFT", "ON_HOLD").contains(b.get("status"))) {
+            throw new BusinessRuleException("FILE_LOCKED", "Documents stay with a bill once it is submitted.");
+        }
+        Map<String, Object> f = jdbc.sql("SELECT kind, file_name FROM payables.bill_files WHERE bill_id = :b AND id = :f")
+                .param("b", billId).param("f", fileId).query().listOfRows().stream().findFirst()
+                .orElseThrow(() -> NotFoundException.of("Document", fileId));
+        jdbc.sql("DELETE FROM payables.bill_files WHERE id = :f").param("f", fileId).update();
+        audit.record("bill.file_removed", "bill", billId, Map.of("fileId", fileId, "file", String.valueOf(f.get("file_name"))), null);
+    }
+
+    /* ---------------------------------------------------------------- what finance should know before billing a supplier */
+
+    /**
+     * Warnings about a supplier at a date: no TIN (needed on the withholding certificate), nowhere to pay them, and a
+     * withholding exemption that has run out or runs out within 30 days. {@code code}, {@code level} (warning or info), {@code message}.
+     */
+    static List<Map<String, Object>> supplierChecks(Map<String, Object> s, LocalDate on) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        if (blank((String) s.get("tin")) == null) {
+            out.add(check("NO_TIN", "warning", "No TIN on file: GRA needs it on the withholding certificate."));
+        }
+        if (blank((String) s.get("bank_account")) == null && blank((String) s.get("momo_number")) == null) {
+            out.add(check("NO_BANK", "warning", "No bank account or mobile money number on file: confirm payment details before transferring."));
+        }
+        if (Boolean.TRUE.equals(s.get("wht_exempt"))) {
+            Object exp = s.get("wht_exempt_expires_on");
+            LocalDate expires = exp instanceof java.sql.Date d ? d.toLocalDate() : exp instanceof LocalDate l ? l : null;
+            if (expires == null) {
+                out.add(check("EXEMPTION_NO_EXPIRY", "warning", "Withholding exemption has no expiry date on file."));
+            } else if (expires.isBefore(on)) {
+                out.add(check("EXEMPTION_EXPIRED", "warning", "Withholding exemption expired on " + expires + ": tax is withheld again."));
+            } else if (!expires.isAfter(on.plusDays(30))) {
+                long days = java.time.temporal.ChronoUnit.DAYS.between(on, expires);
+                out.add(check("EXEMPTION_EXPIRING", "warning", "Withholding exemption expires on " + expires
+                        + (days == 0 ? " (today)" : " (in " + days + (days == 1 ? " day)" : " days)")) + ": ask for the new certificate."));
+            }
+        }
+        if (Boolean.FALSE.equals(s.get("resident"))) {
+            out.add(check("NON_RESIDENT", "info", "GOODS".equals(s.get("wht_type")) ? "Non-resident goods supplier: no withholding on physical imports." : "Non-resident services or works: the configured non-resident withholding rate applies."));
+        }
+        return out;
+    }
+
+    private static Map<String, Object> check(String code, String level, String message) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("code", code);
+        m.put("level", level);
+        m.put("message", message);
+        return m;
     }
 
     Optional<Map<String, Object>> supplierByRef(String ref) {
@@ -679,6 +789,17 @@ public class PayablesService implements PayablesApi {
         }
         BigDecimal base = Amounts.money(((BigDecimal) b.get("total")).multiply((BigDecimal) b.get("fx_rate")));
         Map<String, Object> credit = credits.waitingFor(id);
+        List<Map<String, Object>> files = billFiles(id);
+        String documents = files.stream().anyMatch(f -> "INVOICE".equals(f.get("kind"))) ? ". Invoice copy attached"
+                : ". No invoice copy attached";
+        if (files.stream().anyMatch(f -> !"INVOICE".equals(f.get("kind")))) {
+            documents += " (" + files.stream().filter(f -> !"INVOICE".equals(f.get("kind")))
+                    .map(f -> String.valueOf(f.get("kind")).toLowerCase().replace('_', ' ')).distinct()
+                    .collect(java.util.stream.Collectors.joining(", ")) + " too)";
+        }
+        String warnings = supplierChecks(supplier((UUID) b.get("supplier_id")), clock.today()).stream()
+                .filter(c -> "warning".equals(c.get("level"))).map(c -> String.valueOf(c.get("message")))
+                .collect(java.util.stream.Collectors.joining(" "));
         jdbc.sql("UPDATE payables.bills SET status = 'PENDING_APPROVAL' WHERE id = :id").param("id", id).update();
         ApprovalsApi.Ticket t = approvals.submit(ApprovalsApi.Submission.of(ActionTypes.SUPPLIER_BILL, "bill", id,
                 b.get("bill_no") + " · " + b.get("supplier_invoice_no"), base,
@@ -687,7 +808,8 @@ public class PayablesService implements PayablesApi {
                         + (b.get("release_kind") != null ? ". Released from hold by " + b.get("released_name") + " ("
                         + ("PO_AMENDMENT".equals(b.get("release_kind")) ? "PO amendment " : "credit note ") + b.get("release_ref") + ")" : "")
                         + (credit != null ? ". The supplier's credit note " + credit.get("supplier_credit_ref") + " for " + b.get("currency") + " "
-                        + credit.get("total") + " posts with it" : ""),
+                        + credit.get("total") + " posts with it" : "") + documents
+                        + (warnings.isEmpty() ? "" : ". Supplier: " + warnings),
                 Map.of("billNo", String.valueOf(b.get("bill_no")))));
         jdbc.sql("UPDATE payables.bills SET approval_request_id = :r WHERE id = :id").param("r", t.id()).param("id", id).update();
         return t;
@@ -792,10 +914,18 @@ public class PayablesService implements PayablesApi {
             BigDecimal net = (BigDecimal) l.get("net_amount");
             if (l.get("landed_method") != null) {
                 for (Map<String, Object> a : jdbc.sql("""
-                        SELECT inventory_account, base_amount, txn_amount FROM payables.landed_cost_allocations WHERE bill_id = :b AND line_no = :n
+                        SELECT id, grn_no, inventory_account, base_amount, txn_amount FROM payables.landed_cost_allocations WHERE bill_id = :b AND line_no = :n
                         """).param("b", id).param("n", l.get("line_no")).query().listOfRows()) {
-                    base.merge((String) a.get("inventory_account"), (BigDecimal) a.get("base_amount"), BigDecimal::add);
-                    txn.merge((String) a.get("inventory_account"), (BigDecimal) a.get("txn_amount"), BigDecimal::add);
+                    BigDecimal share = landedPosting.stockShare((String) a.get("grn_no"));
+                    BigDecimal stock = Amounts.money(((BigDecimal) a.get("base_amount")).multiply(share));
+                    BigDecimal consumed = ((BigDecimal) a.get("base_amount")).subtract(stock);
+                    BigDecimal stockTxn = Amounts.money(((BigDecimal) a.get("txn_amount")).multiply(share));
+                    base.merge((String) a.get("inventory_account"), stock, BigDecimal::add);
+                    txn.merge((String) a.get("inventory_account"), stockTxn, BigDecimal::add);
+                    base.merge(AccountPurpose.COST_OF_SALES, consumed, BigDecimal::add);
+                    txn.merge(AccountPurpose.COST_OF_SALES, ((BigDecimal) a.get("txn_amount")).subtract(stockTxn), BigDecimal::add);
+                    jdbc.sql("UPDATE payables.landed_cost_allocations SET on_hand_share = :s, to_stock = :stock, to_cost_of_sales = :cost WHERE id = :id")
+                            .param("s", share).param("stock", stock).param("cost", consumed).param("id", a.get("id")).update();
                 }
             } else if (l.get("grn_cost") != null) {
                 base.merge((String) l.get("account_code"), (BigDecimal) l.get("grn_cost"), BigDecimal::add);
@@ -923,7 +1053,8 @@ public class PayablesService implements PayablesApi {
         jdbc.sql("UPDATE payables.payment_runs SET status = 'PENDING_APPROVAL' WHERE id = :id").param("id", id).update();
         ApprovalsApi.Ticket t = approvals.submit(ApprovalsApi.Submission.of(ActionTypes.PAYMENT_RUN, "payment_run", id,
                 (String) r.get("run_no"), (BigDecimal) r.get("net_total"),
-                "Pay suppliers: run " + r.get("run_no") + ", GHS " + r.get("net_total") + " net of GHS " + r.get("wht_total") + " withholding tax",
+                "Pay suppliers: run " + r.get("run_no") + ", GHS " + r.get("net_total") + " net of GHS " + r.get("wht_total") + " withholding tax"
+                        + runWarnings(id).stream().map(w -> ". " + w.get("message")).collect(java.util.stream.Collectors.joining()),
                 Map.of("runNo", String.valueOf(r.get("run_no")))));
         jdbc.sql("UPDATE payables.payment_runs SET approval_request_id = :a WHERE id = :id").param("a", t.id()).param("id", id).update();
         return t;
@@ -998,8 +1129,8 @@ public class PayablesService implements PayablesApi {
             j.debit(AccountPurpose.FX_LOSS, diff.negate());
         }
         LedgerApi.PostedEntry e = ledger.post(j.build());
-        jdbc.sql("UPDATE payables.payment_run_items SET status = 'PAID', payout_ref = :ref, paid_at = :at, paid_entry_id = :e WHERE id = :id")
-                .param("ref", payoutRef).param("at", paidAt != null ? paidAt : clock.now()).param("e", e.id()).param("id", itemId).update();
+        jdbc.sql("UPDATE payables.payment_run_items SET status = 'PAID', payout_ref = :ref, paid_at = :at, paid_entry_id = :e, payment_fx_rate = :rate WHERE id = :id")
+                .param("ref", payoutRef).param("at", paidAt != null ? paidAt : clock.now()).param("e", e.id()).param("rate", payRate).param("id", itemId).update();
         BigDecimal newPaid = ((BigDecimal) i.get("paid_total")).add(amount);
         jdbc.sql("""
                 UPDATE payables.bills SET paid_total = :p, wht_withheld = wht_withheld + :w,
@@ -1080,7 +1211,7 @@ public class PayablesService implements PayablesApi {
                 FROM payables.payment_run_items i JOIN payables.payment_runs r ON r.id = i.run_id WHERE i.bill_id = :id ORDER BY r.created_at DESC, r.id DESC
                 """).param("id", id).query().listOfRows());
         out.put("landed", jdbc.sql("""
-                SELECT a.line_no, a.grn_no, a.method, a.basis, a.share, a.txn_amount, a.base_amount, a.inventory_account, s.name AS goods_supplier
+                SELECT a.line_no, a.grn_no, a.method, a.basis, a.share, a.txn_amount, a.base_amount, a.inventory_account, a.on_hand_share, a.to_stock, a.to_cost_of_sales, s.name AS goods_supplier
                 FROM payables.landed_cost_allocations a JOIN payables.goods_received g ON g.grn_no = a.grn_no
                 JOIN payables.suppliers s ON s.id = g.supplier_id WHERE a.bill_id = :id ORDER BY a.line_no, a.grn_no
                 """).param("id", id).query().listOfRows());
@@ -1089,6 +1220,8 @@ public class PayablesService implements PayablesApi {
         out.put("advances_available", credits.openAdvances((UUID) out.get("supplier_id"), (String) out.get("currency")));
         out.put("in_open_run", inOpenRun(id));
         out.put("wht_still_due", ((BigDecimal) out.get("wht_amount")).subtract((BigDecimal) out.get("wht_withheld")));
+        out.put("files", billFiles(id));
+        out.put("supplier_checks", supplierChecks(supplier((UUID) out.get("supplier_id")), clock.today()));
         return out;
     }
 
@@ -1105,10 +1238,27 @@ public class PayablesService implements PayablesApi {
                 """).query().listOfRows();
     }
 
+    public List<Map<String, Object>> runWarnings(UUID id) {
+        return jdbc.sql("""
+                SELECT a.supplier_id, s.name AS supplier_name, a.currency, sum(a.amount - a.applied_total) AS amount
+                FROM payables.advances a JOIN payables.suppliers s ON s.id = a.supplier_id
+                WHERE a.status = 'PAID' AND a.amount > a.applied_total AND EXISTS (
+                    SELECT 1 FROM payables.payment_run_items i WHERE i.run_id = :id AND i.supplier_id = a.supplier_id AND i.currency = a.currency)
+                GROUP BY a.supplier_id, s.name, a.currency ORDER BY s.name, a.currency
+                """).param("id", id).query().listOfRows().stream().map(r -> {
+                    Map<String, Object> w = new LinkedHashMap<>(r);
+                    w.put("code", "UNAPPLIED_ADVANCE");
+                    w.put("message", r.get("supplier_name") + " has " + r.get("currency") + " " + r.get("amount")
+                            + " in paid advances still to apply. Review before paying this run.");
+                    return w;
+                }).toList();
+    }
+
     public Map<String, Object> run(UUID id) {
         Map<String, Object> r = jdbc.sql("SELECT * FROM payables.payment_runs WHERE id = :id").param("id", id).query().listOfRows()
                 .stream().findFirst().orElseThrow(() -> NotFoundException.of("Payment run", id));
         Map<String, Object> out = new LinkedHashMap<>(r);
+        out.put("warnings", runWarnings(id));
         out.put("items", jdbc.sql("""
                 SELECT i.*, s.name AS supplier_name, b.bill_no, b.supplier_invoice_no, b.due_date
                 FROM payables.payment_run_items i JOIN payables.suppliers s ON s.id = i.supplier_id JOIN payables.bills b ON b.id = i.bill_id
@@ -1174,6 +1324,31 @@ public class PayablesService implements PayablesApi {
     @Transactional(readOnly = true)
     public List<SubLedgerTie> tieOut(LocalDate asAt) {
         return accruals.tieOut(asAt);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<PaidOut> paidOut(String currency, LocalDate from, LocalDate to) {
+        return jdbc.sql("""
+                SELECT 'PAYMENT' AS kind, i.id, r.id AS run_id, r.run_no AS ref, b.bill_no, i.payout_ref, i.supplier_id, s.name AS supplier_name,
+                       (SELECT jl.account_code FROM ledger.journal_lines jl JOIN ledger.accounts la ON la.code = jl.account_code WHERE jl.entry_id = i.paid_entry_id AND jl.credit > 0 AND la.purpose IN ('bank','bank_usd') LIMIT 1) AS ledger_account,
+                       i.currency, i.net_amount AS amount, (i.paid_at AT TIME ZONE 'Africa/Accra')::date AS paid_on
+                FROM payables.payment_run_items i JOIN payables.payment_runs r ON r.id = i.run_id
+                JOIN payables.bills b ON b.id = i.bill_id JOIN payables.suppliers s ON s.id = i.supplier_id
+                WHERE i.status = 'PAID' AND i.currency = :c AND i.net_amount > 0
+                  AND (i.paid_at AT TIME ZONE 'Africa/Accra')::date BETWEEN :f AND :t
+                UNION ALL
+                SELECT 'ADVANCE', a.id, NULL, a.advance_no, NULL, a.paid_ref, a.supplier_id, s.name,
+                       (SELECT jl.account_code FROM ledger.journal_lines jl JOIN ledger.accounts la ON la.code = jl.account_code WHERE jl.entry_id = a.paid_entry_id AND jl.credit > 0 AND la.purpose IN ('bank','bank_usd') LIMIT 1), a.currency, a.amount,
+                       (a.paid_at AT TIME ZONE 'Africa/Accra')::date
+                FROM payables.advances a JOIN payables.suppliers s ON s.id = a.supplier_id
+                WHERE a.paid_at IS NOT NULL AND a.currency = :c AND (a.paid_at AT TIME ZONE 'Africa/Accra')::date BETWEEN :f AND :t
+                ORDER BY paid_on, ref, bill_no
+                """).param("c", currency).param("f", from).param("t", to)
+                .query((rs, i) -> new PaidOut(rs.getString("kind"), rs.getObject("id", UUID.class), rs.getObject("run_id", UUID.class),
+                        rs.getString("ref"), rs.getString("bill_no"), rs.getString("payout_ref"), rs.getObject("supplier_id", UUID.class),
+                        rs.getString("supplier_name"), rs.getString("ledger_account"), rs.getString("currency"), rs.getBigDecimal("amount"), rs.getObject("paid_on", LocalDate.class)))
+                .list();
     }
 
     @Override

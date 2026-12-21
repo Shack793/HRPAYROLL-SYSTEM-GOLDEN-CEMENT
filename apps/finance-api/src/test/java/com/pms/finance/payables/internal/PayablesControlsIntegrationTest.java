@@ -56,6 +56,10 @@ class PayablesControlsIntegrationTest {
     @Autowired LedgerAdminService ledgerAdmin;
     @Autowired ReportsService reports;
     @Autowired FinanceClock clock;
+    @Autowired com.pms.finance.banking.internal.BankingService banking;
+    @Autowired com.pms.finance.banking.internal.SupplierPaymentMatching bankMatches;
+    @Autowired com.pms.finance.inventory.InventoryApi inventory;
+    @Autowired com.pms.finance.reporting.internal.TaxReconciliation taxReconciliation;
 
     /* ================================================================ held bills */
 
@@ -203,6 +207,10 @@ class PayablesControlsIntegrationTest {
         as(OFFICER, () -> payables.saveSupplier(s, profile(null, "accounts@consult.example")));
         assertThatThrownBy(() -> as(MANAGER, () -> payables.saveSupplier(s, exemption(true, "GRA/EX/0", clock.today().minusDays(1)))))
                 .isInstanceOf(BusinessRuleException.class).hasMessageContaining("already expired");
+        assertThatThrownBy(() -> as(MANAGER, () -> payables.saveSupplier(s, exemption(true, " ", clock.today().plusDays(10)))))
+                .as("an exemption needs the certificate's number").isInstanceOf(BusinessRuleException.class).hasMessageContaining("certificate's number and expiry");
+        assertThatThrownBy(() -> as(MANAGER, () -> payables.saveSupplier(s, exemption(true, "GRA/EX/9", null))))
+                .as("and its expiry").isInstanceOf(BusinessRuleException.class).hasMessageContaining("certificate's number and expiry");
         LocalDate expires = clock.today().plusDays(10);
         as(MANAGER, () -> payables.saveSupplier(s, exemption(true, "GRA/EX/2", expires)));
         Map<String, Object> withCert = as(MANAGER, () -> payables.addWhtCertificate(s, "exemption.pdf",
@@ -316,6 +324,30 @@ class PayablesControlsIntegrationTest {
     }
 
     @Test
+    void aSupplierCreditNoteTakesItsTaxOffTheVatReturnsInputTax() {
+        UUID s = supplier("GOODS", true, true);
+        LocalDate today = clock.today();
+        BigDecimal before = inputTax(today);
+        UUID b = as(OFFICER, () -> payables.createBill(bill(s, "INV-" + tag(), "GHS", null,
+                new PayablesService.BillLine("Spares", "6300", null, null, BigDecimal.ONE, new BigDecimal("10000.00"), "STD"))));
+        approve(as(OFFICER, () -> payables.submitBill(b)).id(), MANAGER);
+        BigDecimal billTax = (BigDecimal) payables.bill(b).get("tax_total");
+        assertThat(billTax).isPositive();
+        assertThat(inputTax(today).subtract(before)).isEqualByComparingTo(billTax);
+        Map<String, Object> note = as(OFFICER, () -> credits.createDebitNote(b, new SupplierCredits.CreditInput("SCN-" + tag(),
+                new BigDecimal("1000.00"), "Two units returned", null)));
+        approve((UUID) note.get("approval_request_id"), MANAGER);
+        BigDecimal noteTax = (BigDecimal) credits.note((UUID) note.get("id")).get("tax_amount");
+        assertThat(noteTax).isPositive();
+        assertThat(inputTax(today).subtract(before)).isEqualByComparingTo(billTax.subtract(noteTax));
+    }
+
+    private BigDecimal inputTax(LocalDate day) {
+        return reports.run("vat-return", day, day, day, null).rows().stream().filter(r -> r.get("input") != null)
+                .map(r -> new BigDecimal(String.valueOf(r.get("input")))).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    @Test
     void manualJournalsCannotTouchTradePayables() {
         String code = jdbc.sql("SELECT code FROM ledger.accounts WHERE purpose = 'payables'").query(String.class).single();
         UUID s = supplier("GOODS", true, false);
@@ -402,6 +434,148 @@ class PayablesControlsIntegrationTest {
         assertThat(approvals.get(request).status()).isEqualTo("PENDING");
         approve(request, EXECUTIVE);
         assertThat(approvals.get(request).status()).isEqualTo("APPROVED");
+    }
+
+    @Test
+    void billDocumentsFollowTheBillAndLockAfterSubmission() {
+        UUID supplier = supplier("GOODS", true, false);
+        UUID bill = as(OFFICER, () -> payables.createBill(bill(supplier, "INV-" + tag(), "GHS", null, expense("1000"))));
+        byte[] pdf = "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF".getBytes(StandardCharsets.US_ASCII);
+        Map<String, Object> file = as(OFFICER, () -> payables.addBillFile(bill, "INVOICE", "invoice.pdf", pdf));
+        UUID fileId = (UUID) file.get("id");
+        assertThat(payables.billFile(bill, fileId).get("content")).isEqualTo(pdf);
+        UUID other = as(OFFICER, () -> payables.createBill(bill(supplier, "INV-" + tag(), "GHS", null, expense("1000"))));
+        assertThatThrownBy(() -> payables.billFile(other,fileId)).isInstanceOf(RuntimeException.class);
+        as(OFFICER, () -> { payables.removeBillFile(bill,fileId); return null; });
+        as(OFFICER, () -> payables.addBillFile(bill, "WAYBILL", "waybill.pdf", pdf));
+        UUID kept = (UUID) as(OFFICER, () -> payables.addBillFile(bill, "INVOICE", "invoice.pdf", pdf)).get("id");
+        UUID request = as(OFFICER, () -> payables.submitBill(bill)).id();
+        assertThat(approvals.get(request).summary()).contains("Invoice copy attached");
+        assertThatThrownBy(() -> as(OFFICER, () -> { payables.removeBillFile(bill,kept); return null; }))
+                .isInstanceOf(BusinessRuleException.class).hasMessageContaining("once it is submitted");
+        assertThatThrownBy(() -> as(OFFICER, () -> payables.addBillFile(bill,"INVOICE","fake.pdf","not pdf".getBytes(StandardCharsets.UTF_8))))
+                .isInstanceOf(BusinessRuleException.class);
+    }
+
+    @Test
+    void supplierWarningsAndUnappliedAdvancesStayVisibleToTheApprover() {
+        UUID supplier = supplier("GOODS", true, false);
+        assertThat(PayablesService.supplierChecks(payables.supplier(supplier),clock.today()))
+                .extracting(w -> w.get("code")).contains("NO_TIN","NO_BANK");
+        as(MANAGER, () -> payables.saveSupplier(supplier,exemption(true,"CERT-"+tag(),clock.today().plusDays(10))));
+        assertThat(PayablesService.supplierChecks(payables.supplier(supplier),clock.today()))
+                .extracting(w -> w.get("code")).contains("EXEMPTION_EXPIRING");
+        Map<String,Object> advance = paidAdvance(supplier,"500");
+        UUID bill = as(OFFICER, () -> payables.createBill(bill(supplier,"INV-"+tag(),"GHS",null,expense("1000"))));
+        approve(as(OFFICER, () -> payables.submitBill(bill)).id(),MANAGER);
+        UUID run = as(OFFICER, () -> payables.createRun(new PayablesService.RunInput(null,null,List.of(bill))));
+        assertThat(payables.runWarnings(run)).singleElement().satisfies(w -> assertThat(w.get("amount")).isEqualTo(new BigDecimal("500.00")));
+        UUID request = as(OFFICER, () -> payables.submitRun(run)).id();
+        assertThat(approvals.get(request).summary()).contains("paid advances still to apply");
+    }
+
+    @Test
+    void bankMoneyOutMatchesPaymentsAndAdvancesOnceWithoutPostingTwice() {
+        UUID supplier = supplier("GOODS",true,false);
+        Map<String,Object> advance = paidAdvance(supplier,"700");
+        UUID id=(UUID)advance.get("id");
+        String reference=(String)advance.get("paid_ref");
+        BigDecimal bankBefore=ledger.balance(AccountPurpose.BANK,null,null,null);
+        UUID account=jdbc.sql("SELECT id FROM banking.bank_accounts WHERE ledger_account=(SELECT code FROM ledger.accounts WHERE purpose='bank') LIMIT 1").query(UUID.class).single();
+        String csv="date,description,reference,amount\n"+clock.today()+",Supplier transfer,"+reference+",-700.00\n";
+        Map<String,Object> imp=as(OFFICER,()->banking.importStatement(account,"out-"+tag()+".csv",csv.getBytes(StandardCharsets.UTF_8),Map.of()));
+        UUID line=jdbc.sql("SELECT id FROM banking.statement_lines WHERE import_id=:i").param("i",imp.get("importId")).query(UUID.class).single();
+        assertThat(jdbc.sql("SELECT status FROM banking.statement_lines WHERE id=:id").param("id",line).query(String.class).single()).isEqualTo("SUGGESTED");
+        as(OFFICER,()->banking.confirm(line,null,null));
+        assertThat(ledger.balance(AccountPurpose.BANK,null,null,null)).isEqualByComparingTo(bankBefore);
+        assertThatThrownBy(()->as(OFFICER,()->banking.confirm(line,null,null))).isInstanceOf(BusinessRuleException.class);
+        String csv2="date,description,reference,amount\n"+clock.today()+",Repeated transfer,"+reference+",-700.00\n";
+        Map<String,Object> imp2=as(OFFICER,()->banking.importStatement(account,"out-"+tag()+".csv",csv2.getBytes(StandardCharsets.UTF_8),Map.of()));
+        UUID line2=jdbc.sql("SELECT id FROM banking.statement_lines WHERE import_id=:i").param("i",imp2.get("importId")).query(UUID.class).single();
+        assertThatThrownBy(()->as(OFFICER,()->bankMatches.confirm(line2,List.of(new com.pms.finance.banking.internal.SupplierPaymentMatching.PaymentRef("ADVANCE",id)))))
+                .isInstanceOf(BusinessRuleException.class).hasMessageContaining("already matched");
+        assertThat(reports.run("outstanding-supplier-payments",null,null,clock.today()).rows()).noneSatisfy(r->assertThat(r.get("payout_ref")).isEqualTo(reference));
+    }
+
+    @Test
+    void landedCostsSplitTheMappedMaterialPoolBetweenStockAndConsumedGoods() {
+        String sku="MAT-"+tag();
+        UUID item=Ids.newId();
+        jdbc.sql("INSERT INTO inventory.items(id,code,name,kind,uom) VALUES(:id,:s,:s,'RAW_MATERIAL','TONNE')").param("id",item).param("s",sku).update();
+        UUID supplier=supplier("GOODS",true,false);
+        String grn=receive(supplier,"GHS",clock.today(),sku,"100","TONNE","10");
+        as(STORES,()-> { inventory.receive(Ids.newId(),grn,item,new BigDecimal("40"),clock.now(),"Remaining stock for allocation test"); return null; });
+        UUID haulier=supplier("SERVICES",true,false);
+        UUID bill=as(OFFICER,()->payables.createBill(bill(haulier,"INV-"+tag(),"GHS",null,
+                new PayablesService.BillLine("Freight",null,null,null,BigDecimal.ONE,new BigDecimal("1000"),"EXEMPT",true,"QUANTITY",List.of(grn)))));
+        BigDecimal stock=ledger.balance(AccountPurpose.INVENTORY_RAW,null,null,null);
+        BigDecimal cost=ledger.balance(AccountPurpose.COST_OF_SALES,null,null,null);
+        approve(as(OFFICER,()->payables.submitBill(bill)).id(),MANAGER);
+        assertThat(ledger.balance(AccountPurpose.INVENTORY_RAW,null,null,null).subtract(stock)).isEqualByComparingTo("400");
+        assertThat(ledger.balance(AccountPurpose.COST_OF_SALES,null,null,null).subtract(cost)).isEqualByComparingTo("600");
+        Map<String,Object> a=jdbc.sql("SELECT * FROM payables.landed_cost_allocations WHERE bill_id=:b").param("b",bill).query().singleRow();
+        assertThat((BigDecimal)a.get("on_hand_share")).isEqualByComparingTo("0.4");
+        assertThat((BigDecimal)a.get("to_stock")).isEqualByComparingTo("400");
+    }
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void taxReconciliationFlagsAnUnscheduledControlAccountMovement() {
+        LocalDate day=clock.today();
+        String code=jdbc.sql("SELECT code FROM ledger.accounts WHERE purpose='vat_input'").query(String.class).single();
+        BigDecimal before=taxReconciliation.rows(day.withDayOfMonth(1),day).stream().filter(r->code.equals(r.get("account"))).map(r->(BigDecimal)r.get("difference")).findFirst().orElseThrow();
+        as(MANAGER,()->ledger.post(com.pms.finance.ledger.JournalRequest.on(day).source("tax_reconciliation_test",Ids.newId(),"TEST-"+tag())
+                .debit(AccountPurpose.VAT_INPUT,new BigDecimal("25")).credit(AccountPurpose.BANK,new BigDecimal("25")).build()));
+        Map<String,Object> row=taxReconciliation.rows(day.withDayOfMonth(1),day).stream().filter(r->code.equals(r.get("account"))).findFirst().orElseThrow();
+        assertThat(((BigDecimal)row.get("difference")).subtract(before)).isEqualByComparingTo("25");
+        assertThat(taxReconciliation.check(java.time.YearMonth.from(day).toString(),day.withDayOfMonth(1),day)).isNotEmpty();
+        assertThat(reports.run("tax-reconciliation",day.withDayOfMonth(1),day,day).rows()).isNotEmpty();
+    }
+
+    @Test
+    void supplierPaymentsMatchOnlyTheCorrectCurrencyAndPreservePaymentDayWithholding() {
+        UUID supplier=supplier("SERVICES",false,false);
+        as(MANAGER,()->ledgerAdmin.saveRate("USD",clock.today(),new BigDecimal("13"),"payment test"));
+        UUID bill=as(OFFICER,()->payables.createBill(bill(supplier,"INV-"+tag(),"USD",new BigDecimal("12"),expense("1000"))));
+        approve(as(OFFICER,()->payables.submitBill(bill)).id(),MANAGER);
+        UUID run=as(OFFICER,()->payables.createRun(new PayablesService.RunInput(null,null,List.of(bill))));
+        UUID request=as(OFFICER,()->payables.submitRun(run)).id();approve(request,MANAGER);approve(request,EXECUTIVE);
+        UUID payment=jdbc.sql("SELECT id FROM payables.payment_run_items WHERE run_id=:r").param("r",run).query(UUID.class).single();
+        String ref="WIRE-"+tag();
+        as(OFFICER,()->{payables.confirmPayout(payment,ref,clock.now());return null;});
+        Map<String,Object> withheld=reports.run("wht-withheld",clock.today(),clock.today(),clock.today()).rows().stream()
+                .filter(r->payables.bill(bill).get("bill_no").equals(r.get("bill_no"))).findFirst().orElseThrow();
+        assertThat((BigDecimal)withheld.get("wht")).isEqualByComparingTo("2600");
+        UUID ghs=jdbc.sql("SELECT id FROM banking.bank_accounts WHERE currency='GHS' AND kind='BANK' LIMIT 1").query(UUID.class).single();
+        UUID usd=jdbc.sql("SELECT id FROM banking.bank_accounts WHERE currency='USD' AND kind='BANK' LIMIT 1").query(UUID.class).single();
+        String csv="date,description,reference,debit\n"+clock.today()+",Supplier payment,"+ref+",800.00\n";
+        Map<String,Object> wrong=as(OFFICER,()->banking.importStatement(ghs,"wrong-"+tag()+".csv",csv.getBytes(StandardCharsets.UTF_8),Map.of()));
+        UUID wrongLine=jdbc.sql("SELECT id FROM banking.statement_lines WHERE import_id=:i").param("i",wrong.get("importId")).query(UUID.class).single();
+        var paymentRef=new com.pms.finance.banking.internal.SupplierPaymentMatching.PaymentRef("PAYMENT",payment);
+        assertThatThrownBy(()->as(OFFICER,()->bankMatches.confirm(wrongLine,List.of(paymentRef)))).isInstanceOf(BusinessRuleException.class);
+        String rightCsv=csv.replace("Supplier payment","Foreign supplier payment");
+        Map<String,Object> right=as(OFFICER,()->banking.importStatement(usd,"right-"+tag()+".csv",rightCsv.getBytes(StandardCharsets.UTF_8),Map.of()));
+        UUID rightLine=jdbc.sql("SELECT id FROM banking.statement_lines WHERE import_id=:i").param("i",right.get("importId")).query(UUID.class).single();
+        assertThat(bankMatches.candidates(rightLine)).anySatisfy(c->assertThat(c.id()).isEqualTo(payment));
+        as(OFFICER,()->bankMatches.confirm(rightLine,List.of(paymentRef)));
+        assertThat(jdbc.sql("SELECT matched FROM banking.payment_matches WHERE line_id=:l").param("l",rightLine).query(Boolean.class).single()).isTrue();
+    }
+
+    @Test
+    void scheduledInputTaxesAgreeWithTheLedgerInTheirOwnPeriod() {
+        LocalDate date=clock.today().plusYears(8).withDayOfMonth(15);
+        UUID supplier=supplier("GOODS",true,true);
+        UUID bill=as(OFFICER,()->payables.createBill(new PayablesService.BillInput(supplier,"INV-"+tag(),date,null,"GHS",null,null,null,
+                List.of(new PayablesService.BillLine("Taxable purchase","6300",null,null,BigDecimal.ONE,new BigDecimal("1000"),"STD")))));
+        approve(as(OFFICER,()->payables.submitBill(bill)).id(),MANAGER);
+        assertThat(taxReconciliation.rows(date,date).stream().filter(r->String.valueOf(r.get("basis")).startsWith("Return input")).toList())
+                .isNotEmpty().allSatisfy(r->assertThat((BigDecimal)r.get("difference")).isEqualByComparingTo("0"));
+    }
+
+    private Map<String,Object> paidAdvance(UUID supplier,String amount) {
+        Map<String,Object> a=as(OFFICER,()->credits.createAdvance(new SupplierCredits.AdvanceInput(supplier,"GHS",new BigDecimal(amount),null,"Deposit for order")));
+        approve((UUID)a.get("approval_request_id"),MANAGER);
+        return as(OFFICER,()->credits.markAdvancePaid((UUID)a.get("id"),"TRF-"+tag()));
     }
 
     /* ================================================================ helpers */

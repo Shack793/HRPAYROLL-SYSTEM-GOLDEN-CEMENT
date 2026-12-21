@@ -1,15 +1,16 @@
 "use client";
+import { AmountHero, ContextNote, FormSection, PayablesHeader, ReferenceTitle } from "@/components/payables/presentation";
 import { Can } from "@/components/can";
 
 import {
-  Badge, Button, cn, type ColumnDef, DataTable, date, Dialog, EmptyState, Field, humanize, Input, money, NativeSelect, PageHeader, Sheet,
+  Badge, Button, cn, type ColumnDef, DataTable, date, Dialog, EmptyState, Field, humanize, Input, money, NativeSelect, Sheet,
   StatCard, StatusBadge, toNumber,
 } from "@pms/ui";
-import { Building, FileCheck2, Globe, Lock, Pencil, Plus, Upload } from "lucide-react";
+import { Building, FileCheck2, Globe, Lock, Pencil, Plus, ShieldCheck, Upload } from "lucide-react";
 import { AccessLink as Link } from "@/components/access-link";
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
-import { MiniTable, SearchBox, Section, Toolbar } from "@/components/toolbar";
+import { Facts, MiniTable, SearchBox, Section, Toolbar } from "@/components/toolbar";
 import { api, download, useAction, useApi } from "@/lib/api";
 import { useCan } from "@/lib/me";
 import type { Supplier } from "@/lib/types";
@@ -68,20 +69,20 @@ export default function SuppliersPage() {
   ], []);
 
   return (
-    <>
-      <PageHeader title="Suppliers"
+    <div className="ap-workspace">
+      <PayablesHeader title="Suppliers" icon={Building} description="The people behind your supply chain. Accounts, payment details and tax confidence at a glance."
         actions={can("PAYABLES_EDIT") || can("PAYABLES_MANAGE") ? <Button variant="primary" onClick={() => setForm({})}><Plus />New supplier</Button> : null} />
-      <div className="mb-6 grid gap-4 sm:grid-cols-3">
+      <div className="ap-metrics">
         <StatCard label="Owed to suppliers" money value={rows.reduce((s, r) => s + toNumber(r.balance), 0)} sub={`${rows.filter((r) => toNumber(r.balance) > 0).length} suppliers with open bills`} />
         <StatCard label="Overdue" money value={rows.reduce((s, r) => s + toNumber(r.overdue), 0)} sub="Past the agreed terms" />
         <StatCard label="Foreign currency" value={rows.filter((r) => r.currency !== "GHS").length} sub="suppliers billed in USD or EUR" />
       </div>
-      <Toolbar><SearchBox value={q} onChange={(v) => setQ(v || null)} placeholder="Name, code or TIN" /></Toolbar>
-      <DataTable columns={columns} data={rows} loading={list.isLoading} onRowClick={(s) => setOpen(s.id)} getRowId={(s) => s.id}
-        empty={<EmptyState icon={<Building />} title="No suppliers yet" />} />
+      <Toolbar className="ap-toolbar"><SearchBox value={q} onChange={(v) => setQ(v || null)} placeholder="Name, code or TIN" /></Toolbar>
+      <div className="ap-panel ap-table"><DataTable columns={columns} data={rows} loading={list.isLoading} onRowClick={(s) => setOpen(s.id)} getRowId={(s) => s.id}
+        empty={<EmptyState icon={<Building />} title="No suppliers yet" />} /></div>
       <SupplierSheet id={open} onClose={() => setOpen(null)} onEdit={(s) => setForm({ supplier: s })} />
       <Can any={["PAYABLES_EDIT", "PAYABLES_MANAGE"]}><SupplierForm open={!!form} supplier={form?.supplier} onClose={() => setForm(null)} /></Can>
-    </>
+    </div>
   );
 }
 
@@ -92,11 +93,13 @@ function SupplierSheet({ id, onClose, onEdit }: { id: string | null; onClose: ()
   const grns = useApi<Grn[]>(id ? "/api/v1/payables/goods-received" : null, { supplierId: id });
   const d = s.data;
   return (
-    <Sheet open={!!id} onOpenChange={(o) => !o && onClose()} width="max-w-3xl" title={d?.name ?? "Supplier"}
-      subtitle={d ? `${d.code} · ${humanize(d.category)} · ${d.currency} · ${d.terms_days} days` : null}
+    <Sheet open={!!id} onOpenChange={(o) => !o && onClose()} width="max-w-3xl" className="ap-sheet op-detail-sheet" title={d ? <ReferenceTitle kind="Supplier account" reference={d.code} /> : "Supplier"}
+      subtitle={d ? `${d.name} · ${humanize(d.category)}` : null}
       actions={d && (can("PAYABLES_EDIT") || can("PAYABLES_MANAGE")) ? <Button size="sm" onClick={() => onEdit(d)}><Pencil />Edit</Button> : null}>
       {d ? (
-        <div className="grid gap-6">
+        <div className="ap-detail">
+          <AmountHero label="Outstanding to supplier" amount={money(d.balance)} caption={d.name} icon={Building} stats={[{ label: "Overdue", value: money(d.overdue) }, { label: "Currency", value: d.currency }, { label: "Agreed terms", value: `${d.terms_days} days` }]} />
+          <ContextNote title={d.wht_exemption_expired ? "Exemption needs attention" : "Supplier tax profile"} icon={ShieldCheck} tone={d.wht_exemption_expired ? "warn" : "accent"}>{withholding(d)} · {toNumber(d.wht_rate_now).toLocaleString("en-GH")}% current withholding</ContextNote>
           <dl className="grid gap-x-6 gap-y-3 rounded-xl border border-border bg-surface p-4 text-[13.5px] sm:grid-cols-3">
             {[["TIN", d.tin], ["Pays to", d.bank_name ? `${d.bank_name} · ${d.bank_account}` : d.momo_number ?? "—"], ["Withholding", `${withholding(d)} · ${toNumber(d.wht_rate_now).toLocaleString("en-GH")}% now`],
               ["VAT registered", d.vat_registered ? "Yes" : "No"], ["Phone", d.phone], ["Email", d.email], ["Address", d.address], ["Default account", d.default_expense_account]].map(([k, v]) => (
@@ -143,21 +146,14 @@ function Exemption({ s }: { s: Supplier }) {
     { success: "Certificate saved", invalidate: ["/api/v1/payables/suppliers"] });
   const cert = s.wht_certificate;
   const soon = !s.wht_exemption_expired && s.wht_exempt_expires_on && (new Date(s.wht_exempt_expires_on).getTime() - Date.now()) / 86_400_000 < 30;
-  return (
-    <div className={cn("flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3 text-[13px]",
-      s.wht_exemption_expired ? "border-warn/40 bg-warn-soft" : soon ? "border-warn/30 bg-surface" : "border-good/30 bg-good-soft/40")}>
-      <FileCheck2 className={cn("size-5", s.wht_exemption_expired ? "text-warn" : "text-good")} />
-      <div className="min-w-0 flex-1">
-        <p className="font-medium text-fg">{s.wht_exemption_expired ? "Withholding exemption expired: tax is withheld again" : "Exempt from withholding tax"}</p>
-        <p className="text-muted">Certificate {s.wht_exempt_cert_no ?? "number not recorded"}{s.wht_exempt_expires_on ? ` · ${s.wht_exemption_expired ? "expired" : "expires"} ${date(s.wht_exempt_expires_on)}` : " · no expiry recorded"}</p>
-      </div>
-      {cert ? <Button size="sm" variant="ghost" onClick={() => download(`/api/v1/payables/suppliers/${s.id}/wht-certificate/${cert.id}`)}>View certificate</Button> : <Badge tone="warn">No certificate on file</Badge>}
-      {can("PAYABLES_MANAGE") ? <>
-        <input ref={input} type="file" accept="application/pdf,image/jpeg,image/png" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) upload.mutate(f); e.target.value = ""; }} />
-        <Button size="sm" loading={upload.isPending} onClick={() => input.current?.click()}><Upload />{cert ? "Replace" : "Upload"}</Button>
-      </> : null}
-    </div>
-  );
+  return <section className="ap-certificate">
+    <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="ap-eyebrow">Tax documentation</p><h3 className="mt-2 text-[14px] font-semibold text-ink">Withholding exemption</h3></div><Badge tone={s.wht_exemption_expired || soon ? "warn" : "good"}>{s.wht_exemption_expired ? "Expired" : soon ? "Expires soon" : "Current exemption"}</Badge></div>
+    <Facts cols={2} items={[["Certificate number", s.wht_exempt_cert_no ?? "Not recorded"], ["Valid until", s.wht_exempt_expires_on ? date(s.wht_exempt_expires_on) : "No expiry recorded"]]} />
+    {s.wht_exemption_expired ? <p className="text-[12px] leading-relaxed text-warn">This exemption has expired. Withholding applies again to new bills outside its validity.</p> : null}
+    {cert ? <div className="ap-file-card"><span className="ap-panel-icon"><FileCheck2 /></span><div className="min-w-0 flex-1"><p className="break-words text-[12.5px] font-medium text-ink">{cert.file_name}</p><p className="mt-1 text-[11px] text-muted">Uploaded {date(cert.uploaded_at)} · {cert.uploaded_name}</p></div><Button size="sm" onClick={() => download(`/api/v1/payables/suppliers/${s.id}/wht-certificate/${cert.id}`)}>View certificate</Button></div> : <ContextNote title="No certificate attached" icon={FileCheck2} tone="warn">Keep the supporting GRA document with this tax profile.</ContextNote>}
+    {can("PAYABLES_MANAGE") ? <><input ref={input} type="file" accept="application/pdf,image/jpeg,image/png" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) upload.mutate(f); e.target.value = ""; }} /><div className="flex flex-wrap items-center justify-between gap-3"><span className="text-[11px] text-faint">PDF, JPEG or PNG · up to 3 MB</span><Button size="sm" loading={upload.isPending} onClick={() => input.current?.click()}><Upload />{cert ? "Replace certificate" : "Upload certificate"}</Button></div></> : null}
+  </section>;
+
 }
 
 function SupplierForm({ open, onClose, supplier }: { open: boolean; onClose: () => void; supplier?: Supplier }) {
@@ -189,22 +185,24 @@ function SupplierForm({ open, onClose, supplier }: { open: boolean; onClose: () 
     success: supplier ? "Supplier saved" : "Supplier added", invalidate: ["/api/v1/payables"], onSuccess: onClose,
   });
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()} className="max-w-2xl" title={supplier ? `Edit ${supplier.name}` : "New supplier"}
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()} className="ap-modal max-w-3xl" description="Keep supplier records complete, with payment and tax details in their own sections." title={supplier ? `Edit ${supplier.name}` : "New supplier"}
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={f.name.trim().length < 2 || exemptionIncomplete} loading={m.isPending} onClick={() => m.mutate(undefined)}>{supplier ? "Save" : "Add supplier"}</Button></>}>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-5"><FormSection number="01" title="Supplier identity"><div className="grid gap-4 sm:grid-cols-2">
         <Field label="Name" className="sm:col-span-2"><Input autoFocus value={f.name} onChange={set("name")} /></Field>
         <Field label="TIN"><Input value={f.tin} onChange={set("tin")} className="font-mono" /></Field>
         <Field label="Supplies"><NativeSelect value={f.category} onChange={set("category")}>{CATEGORIES.map((c) => <option key={c} value={c}>{humanize(c)}</option>)}</NativeSelect></Field>
         <Field label="Bills in"><NativeSelect value={f.currency} onChange={set("currency")}><option>GHS</option><option>USD</option><option>EUR</option><option>GBP</option></NativeSelect></Field>
         <Field label="Terms (days)"><Input type="number" min={0} value={f.termsDays} onChange={set("termsDays")} /></Field>
-        <Field label="Withholding tax"><NativeSelect value={f.whtType} onChange={set("whtType")} disabled={taxLocked}>{WHT.map((w) => <option key={w.v} value={w.v}>{w.l}</option>)}</NativeSelect></Field>
         <Field label="Default expense or stock account"><Input value={f.defaultExpenseAccount} onChange={set("defaultExpenseAccount")} className="font-mono" placeholder="1200" /></Field>
+        </div></FormSection><FormSection number="02" title="Payment and contact" description="Where payments go, and who to contact."><div className="grid gap-4 sm:grid-cols-2">
         <Field label="Bank"><Input value={f.bankName} onChange={set("bankName")} /></Field>
         <Field label="Account number"><Input value={f.bankAccount} onChange={set("bankAccount")} className="font-mono" /></Field>
         <Field label="Mobile money number"><Input value={f.momoNumber} onChange={set("momoNumber")} /></Field>
         <Field label="Phone"><Input value={f.phone} onChange={set("phone")} /></Field>
         <Field label="Email"><Input type="email" value={f.email} onChange={set("email")} /></Field>
         <Field label="Address"><Input value={f.address} onChange={set("address")} /></Field>
+        </div></FormSection><FormSection number="03" title="Tax and compliance" description="Exemptions and tax treatment are maintained by the finance manager."><div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Withholding tax"><NativeSelect value={f.whtType} onChange={set("whtType")} disabled={taxLocked}>{WHT.map((w) => <option key={w.v} value={w.v}>{w.l}</option>)}</NativeSelect></Field>
         <div className="flex flex-wrap gap-5 sm:col-span-2">
           <label className={cn("flex items-center gap-2 text-[13.5px]", taxLocked && "opacity-60")}><input type="checkbox" checked={f.resident} disabled={taxLocked} onChange={set("resident")} className="size-4 accent-[var(--accent)]" />Resident in Ghana</label>
           <label className={cn("flex items-center gap-2 text-[13.5px]", taxLocked && "opacity-60")}><input type="checkbox" checked={f.vatRegistered} disabled={taxLocked} onChange={set("vatRegistered")} className="size-4 accent-[var(--accent)]" />VAT registered (input VAT claimable)</label>
@@ -216,7 +214,7 @@ function SupplierForm({ open, onClose, supplier }: { open: boolean; onClose: () 
         </> : null}
         {taxLocked ? <p className="flex items-center gap-1.5 text-[12.5px] text-muted sm:col-span-2"><Lock className="size-3.5" />The finance manager changes the tax profile: withholding, residence, VAT and exemption.</p> : null}
         {supplier ? <Field label="Status"><NativeSelect value={f.status} onChange={set("status")}><option value="ACTIVE">Active</option><option value="BLOCKED">Blocked</option><option value="CLOSED">Closed</option></NativeSelect></Field> : null}
-      </div>
+      </div></FormSection></div>
     </Dialog>
   );
 }

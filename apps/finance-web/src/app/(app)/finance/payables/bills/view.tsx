@@ -1,12 +1,14 @@
 "use client";
+import { AmountHero, ContextNote, FinanceJourney, FormSection, PayablesHeader, ReferenceTitle } from "@/components/payables/presentation";
+import { BillDocuments, type BillDocument } from "@/components/payables/bill-documents";
 import { Can } from "@/components/can";
 
 import type { Account, TaxCode } from "@pms/api-client";
 import {
-  Badge, Button, type ColumnDef, DataTable, date, dateTime, Dialog, EmptyState, Field, Input, money, NativeSelect, PageHeader, Segmented, Sheet,
-  Skeleton, StatusBadge, Textarea, toNumber,
+  Badge, Button, type ColumnDef, DataTable, date, dateTime, Dialog, EmptyState, Field, Input, money, NativeSelect, Segmented, Sheet,
+  Skeleton, StatCard, StatusBadge, Textarea, toNumber,
 } from "@pms/ui";
-import { Plus, ScrollText, Send, Trash2 } from "lucide-react";
+import { Banknote, CheckCheck, CircleAlert, FileCheck2, Plus, ScrollText, Send, ShieldCheck, Trash2 } from "lucide-react";
 import { AccessLink as Link } from "@/components/access-link";
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
@@ -16,13 +18,14 @@ import { useCan } from "@/lib/me";
 import type { Supplier } from "@/lib/types";
 
 type Bill = {
+  files?: BillDocument[]; supplier_checks?: { code: string; level: string; message: string }[];
   id: string; bill_no: string; supplier_invoice_no: string; supplier_id: string; supplier_name: string; bill_date: string; due_date: string; currency: string;
   fx_rate: string; subtotal: string; tax_total: string; total: string; wht_amount: string; paid_total: string; balance?: string; base_total?: string;
   credited_total?: string; hold_reason?: string; release_ref?: string; void_reason?: string;
   debit_notes?: { note_no: string; supplier_credit_ref: string; total: string; status: string }[];
   advances_available?: { id: string; advance_no: string; open_amount: string }[];
   advance_applications?: { advance_no: string; amount: string }[];
-  landed?: { grn_no: string; method: string; base_amount: string }[];
+  landed?: { grn_no: string; method: string; base_amount: string; to_stock?: string; to_cost_of_sales?: string }[];
   status: string; match_status: string; match_notes: string | null; po_ref: string | null; created_name: string; created_at: string; days_overdue?: number;
   approved_name?: string | null; approved_at?: string | null; wht_rate?: string; notes?: string | null; posted_entry_id?: string | null;
   lines?: { line_no: number; description: string; account_code: string; grn_no: string | null; sku: string | null; quantity: string; unit_price: string; net_amount: string; tax_code: string; tax_amount: string; withhold?: boolean; ppv?: string; fx_difference?: string; landed_method?: string }[];
@@ -57,10 +60,15 @@ export default function BillsPage() {
   ], []);
 
   return (
-    <>
-      <PageHeader title="Supplier bills"
+    <div className="ap-workspace">
+      <PayablesHeader title="Supplier bills" icon={ScrollText} description="From a matched receipt to a settled account. Every bill, exception and payment in one place."
         actions={can("PAYABLES_EDIT") ? <Button variant="primary" onClick={() => setCreating(true)}><Plus />Enter a bill</Button> : null} />
-      <Toolbar>
+      <div className="ap-metrics">
+        <StatCard label="Open balance · GHS equivalent" money value={bills.isLoading ? null : (bills.data ?? []).filter(b => ["POSTED", "PART_PAID"].includes(b.status)).reduce((n, b) => n + toNumber(b.balance) * toNumber(b.fx_rate || 1), 0)} sub="Posted bills in this view" />
+        <StatCard label="On hold" value={bills.isLoading ? null : (bills.data ?? []).filter(b => b.status === "ON_HOLD").length} tone="warn" sub="Resolve the difference before approval" />
+        <StatCard label="Awaiting approval" value={bills.isLoading ? null : (bills.data ?? []).filter(b => b.status === "PENDING_APPROVAL").length} sub="With the finance manager" />
+      </div>
+      <Toolbar className="ap-toolbar">
         <SearchBox value={q} onChange={(v) => setQ(v || null)} placeholder="Bill, their invoice, supplier or PO" />
         <Segmented value={status} onChange={(v) => setStatus(v || null)} options={[
           { value: "", label: "All" }, { value: "DRAFT", label: "Drafts" }, { value: "ON_HOLD", label: "On hold" }, { value: "VOID", label: "Void" }, { value: "PENDING_APPROVAL", label: "Awaiting approval" }, { value: "POSTED", label: "To pay" }, { value: "PART_PAID", label: "Part paid" }, { value: "PAID", label: "Paid" },
@@ -69,12 +77,12 @@ export default function BillsPage() {
           <option value="">Every supplier</option>{(suppliers.data ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </NativeSelect>
       </Toolbar>
-      <DataTable columns={columns} data={(bills.data ?? []).filter((b) => matchesQuery(q, b.bill_no, b.supplier_invoice_no, b.supplier_name, b.po_ref))} loading={bills.isLoading} onRowClick={(b) => setOpen(b.id)} getRowId={(b) => b.id}
+      <div className="ap-panel ap-table"><DataTable columns={columns} data={(bills.data ?? []).filter((b) => matchesQuery(q, b.bill_no, b.supplier_invoice_no, b.supplier_name, b.po_ref))} loading={bills.isLoading} onRowClick={(b) => setOpen(b.id)} getRowId={(b) => b.id}
         empty={<EmptyState icon={<ScrollText />} title="No bills here" />}
-        footer={bills.data?.length ? <div className="text-right text-[13px]">GH₵ equivalent to pay <span className="font-semibold tabular">{money(bills.data.reduce((s, b) => s + toNumber(b.balance) * toNumber(b.fx_rate || 1), 0))}</span></div> : null} />
+        footer={bills.data?.length ? <div className="text-right text-[13px]">GH₵ equivalent to pay <span className="font-semibold tabular">{money(bills.data.reduce((s, b) => s + toNumber(b.balance) * toNumber(b.fx_rate || 1), 0))}</span></div> : null} /></div>
       <BillSheet id={open} onClose={() => setOpen(null)} />
       <Can any={["PAYABLES_EDIT"]}><BillDialog open={creating} onClose={() => setCreating(false)} suppliers={suppliers.data ?? []} onCreated={(id) => setOpen(id)} /></Can>
-    </>
+    </div>
   );
 }
 
@@ -86,26 +94,28 @@ function BillSheet({ id, onClose }: { id: string | null; onClose: () => void }) 
   const submit = useAction(() => api(`/api/v1/payables/bills/${id}/submit`, { method: "POST" }), { success: "Sent for approval", invalidate: ["/api/v1/payables", "/api/v1/approvals"] });
   const m = b ? MATCH[b.match_status] ?? MATCH.NOT_REQUIRED : null;
   return (
-    <Sheet open={!!id} onOpenChange={(o) => !o && onClose()} width="max-w-3xl"
-      title={b ? <span className="flex items-center gap-2.5">{b.bill_no} <StatusBadge status={b.status} /></span> : "Bill"}
+    <Sheet open={!!id} onOpenChange={(o) => !o && onClose()} width="max-w-3xl" className="ap-sheet op-detail-sheet"
+      title={b ? <ReferenceTitle kind="Supplier bill" reference={b.bill_no} /> : "Bill"}
       subtitle={b ? `${b.supplier_name} · their invoice ${b.supplier_invoice_no}` : null}
-      actions={b?.status === "DRAFT" && can("PAYABLES_EDIT") ? <Button size="sm" variant="primary" loading={submit.isPending} onClick={() => submit.mutate(undefined)}><Send />Submit for approval</Button> : null}>
+      actions={<>{b ? <StatusBadge status={b.status} /> : null}{b?.status === "DRAFT" && can("PAYABLES_EDIT") ? <Button size="sm" variant="primary" loading={submit.isPending} onClick={() => submit.mutate(undefined)}><Send />Submit for approval</Button> : null}</>}>
       {!b ? <Skeleton className="h-64" /> : (
-        <div className="grid gap-6">
-          <div className="rounded-xl border border-border bg-surface p-4 shadow-card">
-            <p className="text-[12px] text-muted">To pay</p>
-            <p className="text-[28px] font-semibold tabular text-ink">{b.currency} {money(Math.max(0, toNumber(b.total) - toNumber(b.paid_total) - toNumber(b.credited_total)), { symbol: false })}</p>
-            <p className="text-[13px] text-muted">of {b.currency} {money(b.total, { symbol: false })}{b.currency !== "GHS" ? ` at ${toNumber(b.fx_rate).toFixed(4)} GH₵ per ${b.currency}` : ""} · WHT {money(b.wht_amount, { symbol: false })} withheld on payment</p>
-          </div>
-          {m && b.match_status !== "NOT_REQUIRED" ? <div className={`rounded-lg px-3 py-2 text-[13px] ${m.tone === "good" ? "bg-good-soft text-good" : m.tone === "warn" ? "bg-warn-soft text-warn" : "bg-bad-soft text-bad"}`}>{m.label}{b.match_notes ? `: ${b.match_notes}` : ""}</div> : null}
-          {b.status === "ON_HOLD" ? <Section title="Bill on hold"><p className="rounded-lg bg-warn-soft p-3 text-sm">{b.hold_reason ?? b.match_notes}</p><div className="flex flex-wrap gap-2">
-            {can("PAYABLES_EDIT") ? <><Button onClick={() => setAction("void")}>Void for corrected invoice</Button><Button onClick={() => setAction("release-credit-note")}>Record supplier credit note</Button></> : null}
-            {can("PAYABLES_MANAGE") ? <Button onClick={() => setAction("release")}>Accept PO amendment</Button> : null}
-          </div></Section> : null}
-          {b.status === "DRAFT" && can("PAYABLES_EDIT") ? <Button onClick={() => setAction("void")}>Void draft</Button> : null}
+        <div className="ap-detail">
+          <AmountHero label={b.status === "VOID" || b.status === "REJECTED" ? "Bill total" : "Remaining to pay"} amount={<>{b.currency} {money(b.status === "VOID" || b.status === "REJECTED" ? b.total : Math.max(0, toNumber(b.total) - toNumber(b.paid_total) - toNumber(b.credited_total)), { symbol: false })}</>} icon={Banknote}
+            caption={<>{b.supplier_name} · invoice {b.supplier_invoice_no}</>}
+            progress={toNumber(b.total) > 0 ? (toNumber(b.paid_total) + toNumber(b.credited_total)) / toNumber(b.total) * 100 : 0}
+            stats={[{ label: "Invoice total", value: `${b.currency} ${money(b.total, { symbol: false })}` }, { label: "Paid / applied", value: money(b.paid_total, { symbol: false }) }, { label: "Credited", value: money(b.credited_total, { symbol: false }) }]} />
+          <FinanceJourney steps={["Captured", "Matched", "Approval", "Settlement"]} current={b.status === "ON_HOLD" ? 1 : b.status === "DRAFT" ? 1 : b.status === "PENDING_APPROVAL" ? 2 : b.status === "PAID" ? 4 : ["POSTED", "PART_PAID"].includes(b.status) ? 3 : 0} held={b.status === "ON_HOLD"} />
+          {b.status === "ON_HOLD" ? <ContextNote title="Resolve the matching difference" tone="warn" icon={CircleAlert}>
+            <p>{b.hold_reason ?? b.match_notes}</p><div className="mt-3 flex flex-wrap gap-2">
+              {can("PAYABLES_EDIT") ? <><Button size="sm" onClick={() => setAction("void")}>Corrected invoice</Button><Button size="sm" onClick={() => setAction("release-credit-note")}>Supplier credit note</Button></> : null}
+              {can("PAYABLES_MANAGE") ? <Button size="sm" onClick={() => setAction("release")}>Accept PO amendment</Button> : null}
+            </div></ContextNote> : b.status === "PENDING_APPROVAL" ? <ContextNote title="With the finance manager" icon={ShieldCheck}>The bill posts to the ledger once approved.</ContextNote> : ["POSTED", "PART_PAID"].includes(b.status) ? <ContextNote title="Ready for settlement" icon={Banknote} tone="good">Apply a paid supplier advance or include this bill in a payment run.</ContextNote> : b.status === "VOID" ? <ContextNote title="Voided for a corrected invoice" tone="neutral">{b.void_reason}</ContextNote> : b.status === "REJECTED" ? <ContextNote title="Bill rejected" tone="bad">Review the approval decision before entering a replacement.</ContextNote> : b.status === "PAID" ? <ContextNote title="Account settled" icon={CheckCheck} tone="good">Payments and credits cover this supplier invoice.</ContextNote> : <ContextNote title="Review, then send for approval" icon={FileCheck2}>Check the invoice lines, receipt references and tax treatment before submitting.</ContextNote>}
+          {m && b.match_status !== "NOT_REQUIRED" && b.status !== "ON_HOLD" ? <div className="flex items-center gap-2 px-1 text-[12px] text-muted"><FileCheck2 className="size-4 text-accent" />{m.label}{b.match_notes ? ` · ${b.match_notes}` : ""}</div> : null}
+          {b.status === "DRAFT" && can("PAYABLES_EDIT") ? <Button className="justify-self-start" variant="ghost" onClick={() => setAction("void")}><Trash2 />Void draft</Button> : null}
           {b.release_ref ? <p className="text-sm text-muted">Hold resolved: {b.release_ref}</p> : null}
-          {b.void_reason ? <p className="text-sm text-muted">Voided: {b.void_reason}</p> : null}
-          <Facts items={[["Bill date", date(b.bill_date)], ["Due", date(b.due_date)], ["PO", b.po_ref ?? "—"], ["Entered by", b.created_name], ["Approved by", b.approved_name ? `${b.approved_name}, ${dateTime(b.approved_at)}` : "—"], ["Ledger", b.posted_entry_id ? <Link key="l" href={`/finance/ledger/journals?open=${b.posted_entry_id}`} className="text-accent hover:underline">View entry</Link> : "Not posted"]]} />
+          <Facts items={[["Bill date", date(b.bill_date)], ["Due", date(b.due_date)], ["PO", b.po_ref ?? "—"], ["Withholding", `${b.currency} ${money(b.wht_amount, { symbol: false })}`], ["Entered by", b.created_name], ["Approved by", b.approved_name ? `${b.approved_name}, ${dateTime(b.approved_at)}` : "—"], ["Ledger", b.posted_entry_id ? <Link key="l" href={`/finance/ledger/journals?open=${b.posted_entry_id}`} className="text-accent hover:underline">View entry</Link> : "Not posted"]]} />
+          {!!b.supplier_checks?.length ? <ContextNote title="Supplier details to review" tone="warn" icon={CircleAlert}><ul className="grid gap-1">{b.supplier_checks.map(w => <li key={w.code}>{w.message}</li>)}</ul></ContextNote> : null}
+          <BillDocuments billId={b.id} status={b.status} files={b.files} />
           <Section title="Lines">
             <MiniTable rows={b.lines} cols={[
               { h: "Description", c: (l) => <div><p>{l.description}</p>{l.grn_no ? <p className="font-mono text-[11.5px] text-faint">{l.grn_no}</p> : null}</div> },
@@ -124,7 +134,7 @@ function BillSheet({ id, onClose }: { id: string | null; onClose: () => void }) 
               <div className="flex justify-between border-t border-border pt-2 text-[15px] font-semibold text-ink"><span>Total</span><span className="tabular">{b.currency} {money(b.total, { symbol: false })}</span></div>
             </div>
           </Section>
-          {b.landed?.length ? <Section title="Landed cost allocations"><MiniTable rows={b.landed} cols={[{ h: "GRN", c: (l) => l.grn_no }, { h: "Basis", c: (l) => l.method }, { h: "Inventory cost (GHS)", right: true, c: (l) => money(l.base_amount) }]} /></Section> : null}
+          {b.landed?.length ? <Section title="Landed cost allocations"><MiniTable rows={b.landed} cols={[{ h: "GRN", c: (l) => l.grn_no }, { h: "Basis", c: (l) => l.method }, { h: "Total (GHS)", right: true, c: (l) => money(l.base_amount) }, { h: "To inventory", right: true, c: (l) => l.to_stock == null ? "At posting" : money(l.to_stock) }, { h: "To cost of sales", right: true, c: (l) => l.to_cost_of_sales == null ? "At posting" : money(l.to_cost_of_sales) }]} /></Section> : null}
           <Section title="Supplier credit notes" actions={can("PAYABLES_EDIT") && ["POSTED", "PART_PAID"].includes(b.status) ? <Button size="sm" onClick={() => setAction("debit-notes")}>Record credit note</Button> : null}>
             <MiniTable rows={b.debit_notes} cols={[{ h: "Note", c: (n) => n.note_no }, { h: "Reference", c: (n) => n.supplier_credit_ref }, { h: "Status", c: (n) => <StatusBadge status={n.status} /> }, { h: "Total", right: true, c: (n) => money(n.total, { symbol: false }) }]} />
           </Section>
@@ -186,7 +196,7 @@ function BillDialog({ open, onClose, suppliers, onCreated }: { open: boolean; on
   const postable = (accounts.data ?? []).filter((a) => a.isActive && !a.isControl && (a.type === "EXPENSE" || a.type === "ASSET"));
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()} className="max-w-4xl" title="Enter a supplier bill"
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()} className="ap-modal max-w-5xl" title="Enter a supplier bill" description="Capture the invoice, match the receipt and prepare it for approval."
       footer={<>
         <span className="mr-auto self-center text-[13px] text-muted">Net <span className="font-semibold text-fg tabular">{s?.currency ?? "GHS"} {money(net, { symbol: false })}</span> before tax</span>
         <Button onClick={onClose}>Cancel</Button>
@@ -194,7 +204,7 @@ function BillDialog({ open, onClose, suppliers, onCreated }: { open: boolean; on
         <Button variant="primary" disabled={!valid} loading={save.isPending && save.variables === true} onClick={() => save.mutate(true)}><Send />Save and submit</Button>
       </>}>
       <div className="grid gap-5">
-        <div className="grid gap-4 sm:grid-cols-4">
+        <FormSection number="01" title="Invoice details" description="The supplier’s reference, invoice date and purchase order."><div className="grid gap-4 sm:grid-cols-4">
           <Field label="Supplier" className="sm:col-span-2"><NativeSelect value={supplierId} onChange={(e) => setSupplierId(e.target.value)} autoFocus>
             <option value="">Choose…</option>{suppliers.filter((x) => x.status === "ACTIVE").map((x) => <option key={x.id} value={x.id}>{x.name} ({x.currency})</option>)}
           </NativeSelect></Field>
@@ -203,40 +213,36 @@ function BillDialog({ open, onClose, suppliers, onCreated }: { open: boolean; on
           {s && s.currency !== "GHS" ? <Field label={`GH₵ per ${s.currency}`}><Input value={fx} inputMode="decimal" onChange={(e) => setFx(e.target.value)} placeholder="e.g. 11.6018" /></Field> : null}
           <Field label="PO reference"><Input value={po} onChange={(e) => setPo(e.target.value)} className="font-mono" /></Field>
         </div>
+        </FormSection>
+        {!!s?.checks?.length ? <ContextNote title="Supplier details to review" tone="warn" icon={CircleAlert}><ul className="grid gap-1">{s.checks.map(w => <li key={w.code}>{w.message}</li>)}</ul></ContextNote> : null}
         {openGrns.length ? (
           <datalist id="open-grns">
             {openGrns.map((g) => { const got = grnLines(g); const q = got.reduce((sum, x) => sum + toNumber(x.quantity), 0);
               return <option key={g.id} value={g.grn_no}>{`${got[0]?.uom === "TONNE" ? `${q.toLocaleString("en-GH", { maximumFractionDigits: 2 })} t` : q.toLocaleString("en-GH")} received ${date(g.received_on)}${g.ticket_no ? " · weighbridge" : ""}`}</option>; })}
           </datalist>
         ) : null}
-        <div className="overflow-x-auto rounded-xl border border-border">
-          <table className="w-full min-w-[760px] text-[13px]">
-            <thead><tr className="bg-surface-2 text-left text-[11.5px] font-semibold uppercase tracking-[0.06em] text-faint">
-              <th className="px-2 py-2">Description</th><th className="px-2 py-2">Account</th><th className="px-2 py-2">GRN / material</th><th className="px-2 py-2 text-right">Qty</th><th className="px-2 py-2 text-right">Unit price</th><th className="px-2 py-2">Tax</th><th className="px-2 py-2">WHT</th><th className="px-2 py-2">Landed cost</th><th className="px-2 py-2 text-right">Net</th><th />
-            </tr></thead>
-            <tbody>
-              {lines.map((l, i) => (
-                <tr key={i} className="border-t border-border">
-                  <td className="p-1.5"><Input value={l.description} onChange={(e) => set(i, "description", e.target.value)} className="h-8" placeholder="Gypsum, 950 t" /></td>
-                  <td className="p-1.5"><select value={l.accountCode} onChange={(e) => set(i, "accountCode", e.target.value)} className="h-8 w-40 rounded-md border border-border bg-surface px-2 text-[12.5px]">
-                    <option value="">—</option>{postable.map((a) => <option key={a.code} value={a.code}>{a.code} {a.name}</option>)}
-                  </select></td>
-                  <td className="p-1.5"><Input value={l.grnNo} list={openGrns.length ? "open-grns" : undefined} onChange={(e) => pickGrn(i, e.target.value)} className="h-8 w-36 font-mono text-[12px]" placeholder={openGrns.length ? "Pick or type" : undefined} /><Input aria-label={`Material code for line ${i + 1}`} value={l.sku} onChange={(e) => set(i, "sku", e.target.value)} placeholder="Material code" className="mt-1 h-8 w-36" /></td>
-                  <td className="p-1.5"><Input value={l.quantity} inputMode="decimal" onChange={(e) => set(i, "quantity", e.target.value)} className="h-8 w-20 text-right tabular" /></td>
-                  <td className="p-1.5"><Input value={l.unitPrice} inputMode="decimal" onChange={(e) => set(i, "unitPrice", e.target.value)} className="h-8 w-28 text-right tabular" /></td>
-                  <td className="p-1.5"><select value={l.taxCode} onChange={(e) => set(i, "taxCode", e.target.value)} className="h-8 rounded-md border border-border bg-surface px-2 text-[12.5px]">
-                    {(taxes.data ?? []).map((t) => <option key={t.code} value={t.code}>{t.code}</option>)}
-                  </select></td>
-                  <td className="p-1.5"><input aria-label={`Withhold on line ${i + 1}`} type="checkbox" checked={l.withhold} onChange={(e) => set(i, "withhold", e.target.checked)} /></td>
-                  <td className="p-1.5"><NativeSelect aria-label={`Landed cost basis for line ${i + 1}`} value={l.landedMethod} onChange={(e) => set(i, "landedMethod", e.target.value)}><option value="">None</option><option value="VALUE">Value</option><option value="WEIGHT">Weight</option><option value="QUANTITY">Quantity</option></NativeSelect>{l.landedMethod ? <Input aria-label={`Landed cost receipts for line ${i + 1}`} placeholder="GRN numbers, comma separated" value={l.landedGrns} onChange={(e) => set(i, "landedGrns", e.target.value)} /> : null}</td>
-                  <td className="p-1.5 text-right tabular">{money(toNumber(l.quantity) * toNumber(l.unitPrice), { symbol: false })}</td>
-                  <td className="p-1.5"><button type="button" aria-label="Remove line" disabled={lines.length === 1} onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))} className="rounded p-1 text-faint hover:text-bad disabled:opacity-30"><Trash2 className="size-3.5" /></button></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <button type="button" onClick={() => setLines((ls) => [...ls, blankLine(s?.default_expense_account ?? "")])} className="flex w-full items-center gap-1.5 border-t border-border px-3 py-2 text-[12.5px] font-medium text-accent hover:bg-surface-2"><Plus className="size-3.5" />Add line</button>
-        </div>
+        <FormSection number="02" title="Invoice lines" description="Give each cost room to be reviewed. Receipt matching and allocations are available on every line.">
+          <div className="grid gap-4">{lines.map((l, i) => <div key={i} className="ap-bill-line">
+            <div className="ap-bill-line-heading"><span className="ap-eyebrow">Line {String(i + 1).padStart(2, "0")}</span><div className="ml-auto flex items-center gap-3"><span className="text-[13px] font-semibold tabular text-ink">{s?.currency ?? "GHS"} {money(toNumber(l.quantity) * toNumber(l.unitPrice), { symbol: false })}</span><Button size="icon-sm" variant="ghost" aria-label={`Remove line ${i + 1}`} disabled={lines.length === 1} onClick={() => setLines(ls => ls.filter((_, j) => j !== i))}><Trash2 /></Button></div></div>
+            <div className="grid gap-4 p-4 sm:grid-cols-2">
+              <Field label="Description"><Input value={l.description} onChange={e => set(i, "description", e.target.value)} placeholder="What the supplier has invoiced" /></Field>
+              <Field label="Account"><NativeSelect value={l.accountCode} onChange={e => set(i, "accountCode", e.target.value)}><option value="">Choose account…</option>{postable.map(a => <option key={a.code} value={a.code}>{a.code} · {a.name}</option>)}</NativeSelect></Field>
+              <div className="grid gap-4 sm:col-span-2 sm:grid-cols-3">
+                <Field label="Quantity"><Input value={l.quantity} inputMode="decimal" onChange={e => set(i, "quantity", e.target.value)} className="text-right tabular" /></Field>
+                <Field label={`Unit price (${s?.currency ?? "GHS"})`}><Input value={l.unitPrice} inputMode="decimal" placeholder="0.00" onChange={e => set(i, "unitPrice", e.target.value)} className="text-right tabular" /></Field>
+                <Field label="Tax code"><NativeSelect value={l.taxCode} onChange={e => set(i, "taxCode", e.target.value)}>{(taxes.data ?? []).map(t => <option key={t.code} value={t.code}>{t.code}</option>)}</NativeSelect></Field>
+              </div>
+              <label className="ap-withhold sm:col-span-2"><input aria-label={`Withhold on line ${i + 1}`} type="checkbox" checked={l.withhold} onChange={e => set(i, "withhold", e.target.checked)} /><span><strong>Apply withholding to this line</strong><small>Clear for duties or other amounts excluded from withholding.</small></span></label>
+              <details className="ap-line-options sm:col-span-2" open={!!l.grnNo || !!l.landedMethod}><summary>Receipt matching &amp; landed cost<span className="text-faint">Optional details</span></summary><div className="grid gap-4 p-4 sm:grid-cols-2">
+                <Field label="Goods received note"><Input value={l.grnNo} list={openGrns.length ? "open-grns" : undefined} onChange={e => pickGrn(i, e.target.value)} placeholder="Pick or enter a GRN" className="font-mono" disabled={!!l.landedMethod} /></Field>
+                <Field label="Material code"><Input aria-label={`Material code for line ${i + 1}`} value={l.sku} onChange={e => set(i, "sku", e.target.value)} placeholder="From the receipt" className="font-mono" disabled={!!l.landedMethod} /></Field>
+                <Field label="Landed cost basis"><NativeSelect aria-label={`Landed cost basis for line ${i + 1}`} value={l.landedMethod} onChange={e => set(i, "landedMethod", e.target.value)}><option value="">No allocation</option><option value="VALUE">By receipt value</option><option value="WEIGHT">By weight / tonnage</option><option value="QUANTITY">By quantity</option></NativeSelect></Field>
+                {l.landedMethod ? <Field label="Allocate over receipts"><Input aria-label={`Landed cost receipts for line ${i + 1}`} placeholder="GRN-001, GRN-002" value={l.landedGrns} onChange={e => set(i, "landedGrns", e.target.value)} /></Field> : null}
+              </div></details>
+            </div>
+          </div>)}</div>
+          <Button className="justify-self-start" onClick={() => setLines(ls => [...ls, blankLine(s?.default_expense_account ?? "")])}><Plus />Add another line</Button>
+        </FormSection>
         <Field label="Notes"><Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
       </div>
     </Dialog>
@@ -256,8 +262,8 @@ function BillAction({ bill, action, onClose }: { bill: Bill; action: string | nu
     success: credit && action === "debit-notes" ? "Credit note sent for approval" : "Bill updated", invalidate: ["/api/v1/payables", "/api/v1/approvals", "/api/v1/ledger"], onSuccess: onClose,
   });
   const valid = apply ? !!advanceId && Number(amount) > 0 : reason.trim().length >= 3 && (action === "void" || !!reference.trim()) && (!credit || Number(amount) > 0);
-  return <Dialog open={!!action} onOpenChange={(o) => !o && onClose()} title={titles[action ?? ""] ?? "Bill action"} footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={!valid} loading={save.isPending} onClick={() => save.mutate(undefined)}>Confirm</Button></>}>
-    <div className="grid gap-4">
+  return <Dialog className="ap-modal" description={apply ? "Offset an open bill with a paid advance." : credit ? "Keep the supplier’s adjustment linked to the original invoice." : "Record the supporting reference and reason for the audit trail."} open={!!action} onOpenChange={(o) => !o && onClose()} title={titles[action ?? ""] ?? "Bill action"} footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={!valid} loading={save.isPending} onClick={() => save.mutate(undefined)}>Confirm</Button></>}>
+    <div className="grid gap-4"><ContextNote title={bill.bill_no} icon={ScrollText}>{bill.supplier_name} · {bill.currency} {money(bill.total, { symbol: false })}</ContextNote>
       {apply ? <Field label="Paid advance"><NativeSelect value={advanceId} onChange={(e) => setAdvanceId(e.target.value)}><option value="">Choose…</option>{bill.advances_available?.map((a) => <option key={a.id} value={a.id}>{a.advance_no} · {bill.currency} {money(a.open_amount, { symbol: false })} open</option>)}</NativeSelect></Field> : action !== "void" ? <Field label={credit ? "Supplier credit note reference" : "PO amendment reference"}><Input value={reference} onChange={(e) => setReference(e.target.value)} /></Field> : null}
       {credit || apply ? <Field label={`${credit ? "Net credit before tax" : "Amount to apply"} (${bill.currency})`}><Input type="number" min="0.01" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} /></Field> : null}
       {!apply ? <Field label="Reason"><Textarea value={reason} onChange={(e) => setReason(e.target.value)} /></Field> : <p className="text-sm text-muted">The final payment must still cover withholding tax. Advances cannot be applied while a bill is in an open payment run.</p>}

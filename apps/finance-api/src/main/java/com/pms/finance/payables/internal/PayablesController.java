@@ -25,6 +25,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -118,6 +119,28 @@ public class PayablesController {
     @PreAuthorize("hasAuthority('PERM_PAYABLES_EDIT')")
     public Map<String, Object> createBill(@RequestBody BillInput in) {
         return service.bill(service.createBill(in));
+    }
+
+    @PostMapping(value = "/bills/{id}/files", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAuthority('PERM_PAYABLES_EDIT')")
+    public Map<String, Object> attachBillFile(@PathVariable UUID id, @RequestParam(defaultValue = "INVOICE") String kind,
+                                              @RequestPart("file") MultipartFile file) throws IOException {
+        return service.addBillFile(id, kind, file.getOriginalFilename(), file.getBytes());
+    }
+
+    @GetMapping("/bills/{id}/files/{fileId}")
+    public ResponseEntity<byte[]> billFile(@PathVariable UUID id, @PathVariable UUID fileId) {
+        Map<String, Object> f = service.billFile(id, fileId);
+        return ResponseEntity.ok().contentType(MediaType.parseMediaType((String) f.get("content_type")))
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.inline().filename((String) f.get("file_name")).build().toString())
+                .header(HttpHeaders.CACHE_CONTROL, "private, no-store").header("X-Content-Type-Options", "nosniff")
+                .body((byte[]) f.get("content"));
+    }
+
+    @DeleteMapping("/bills/{id}/files/{fileId}")
+    @PreAuthorize("hasAuthority('PERM_PAYABLES_EDIT')")
+    public void removeBillFile(@PathVariable UUID id, @PathVariable UUID fileId) {
+        service.removeBillFile(id, fileId);
     }
 
     @PostMapping("/bills/{id}/submit")

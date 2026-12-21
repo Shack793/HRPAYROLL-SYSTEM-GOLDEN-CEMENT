@@ -8,7 +8,7 @@ Date: 21 December 2026. Source: `Procurement Module- suggestions.docx` supplied 
 
 The finance implementation extends supplier bills, approvals, supplier tax profiles, settlement, accounting controls and reports. It preserves the existing procurement integration and does not change procurement source code. This is a local delivery; no production deployment or GitHub push forms part of this handover.
 
-Completed in finance: held bills and their resolutions; cumulative receipt quantity matching; purchase price variance and receipt-to-bill FX separation; supplier credit notes; approved supplier advances and application; pre-invoice goods returns; landed-cost allocation; manager-controlled withholding profiles and certificates; distinct manager/executive payment-run signatures; AP manual-journal restrictions; reconciliation and month-end checks; nine new reports; web workflows and generated API types.
+Completed in finance: held bills and their resolutions; cumulative receipt quantity matching; purchase price variance and receipt-to-bill FX separation; supplier credit notes; approved supplier advances and application; pre-invoice goods returns; landed-cost allocation; manager-controlled withholding profiles and certificates; distinct manager/executive payment-run signatures; AP manual-journal restrictions; reconciliation and month-end checks; eleven new reports; invoice-pack attachments; supplier-detail and unapplied-advance warnings; outgoing bank matching; tax reconciliation; automatic mapped-stock landed-cost splitting; web workflows and generated API types.
 
 The cross-module requirements listed under “Integration limitations” remain open. This delivery must not be described as completing the entire procurement proposal.
 
@@ -62,7 +62,7 @@ Apply a paid advance from a posted or partly paid bill’s drawer. Only advances
 
 Example: a GHS 10,000 bill with a GHS 1,000 approved credit becomes GHS 9,000 with GHS 270 withholding. Apply a GHS 5,000 paid advance, then settle the remaining GHS 4,000 gross through the run: GHS 3,730 to the supplier and GHS 270 withholding liability.
 
-Unapplied advances are visible to AP but are not automatically applied and do not create a universal supplier-level payment block. AP must review open advances before preparing a run. That is a remaining policy decision, not an implemented hard block.
+Unapplied advances produce warnings while preparing a run, in its detail drawer and in the approval summary. They are not automatically applied and do not create a universal supplier-level payment block. AP reviews and applies them from an eligible bill.
 
 ## 6. Payment approvals
 
@@ -76,7 +76,7 @@ The configured co-signer is the `executive` role. The separate `general_manager`
 
 Enter freight, duty, clearing or haulage as a supplier-bill line. Select a landed-cost basis: value, weight or quantity. Enter the original GRN numbers, separated by commas. A landed-cost line allocates over those receipts rather than also directly billing one GRN. Receipt value must be available for value-based allocation; weight/quantity can support unpriced receipts. Recoverable tax remains separate. Use expense account 6410 for abnormal demurrage instead of allocating it into inventory.
 
-The current landed-cost posting capitalizes 100% of the allocated net cost into the receipt’s inventory account. It does not automatically split consumed stock to COGS or update warehouse weighted-average cost. Receipt/item consumption and valuation integration is required for that part of the source proposal.
+At posting, mapped receipt materials use their current stock-pool balances to split allocated cost between inventory and cost of sales. The split is stored on each allocation and shown in the bill and landed-cost report. This uses a pooled quantity estimate, rather than lot-specific consumption tracking. Unmapped materials or incompatible units retain inventory allocation. Physical quantities and warehouse weighted-average cost are not changed by this finance posting.
 
 At month end, open Goods received and choose the month. Review the open PPV and choose Close variance as the finance manager. Enter the percentage attributable to inventory still held. The selected portion posts to raw-material inventory and the rest to cost of sales, dated the last day of the month. A zero balance cannot be closed again. A later backdated bill can create another balance requiring close.
 
@@ -96,7 +96,7 @@ Reports are available under Finance > Reports, with existing print and CSV/Excel
 - Withholding exemptions: supplier certificate metadata and expiry flags.
 - Payables tie-out: AP, supplier advances and GRNI records compared with their ledger controls.
 
-Aged payables, supplier balances and executive payable metrics now subtract approved credits. Existing bank reconciliation and input-tax reporting remain available; this change does not add bank feeds or filing integrations. Some ageing views use the current settlement state with a selected ageing date rather than reconstructing every historical change; use the dedicated statement and tie-out for transaction-date reconciliation.
+Aged payables, supplier balances and executive payable metrics now subtract approved credits. Banking now suggests and manually matches outgoing statement lines to already-paid supplier bills or advances, checking bank ledger account, currency and exact amount. A payment can be matched once; matching does not post a second payment. The outstanding-supplier-payments report lists unmatched transfers. Tax reconciliation compares input/output schedules and withholding credits with the ledger and contributes a close warning over GHS 1.00. No bank feeds or filing integrations are introduced. Some ageing views use the current settlement state with a selected ageing date rather than reconstructing every historical change; use the dedicated statement and tie-out for transaction-date reconciliation.
 
 ## 9. Integration limitations and teammate handover
 
@@ -107,8 +107,8 @@ Procurement ownership remains unchanged. The following need coordination before 
 - Procurement can reject a mismatch before calling finance. A finance ON_HOLD register therefore cannot display invoices procurement never hands over. Procurement needs its own exception/handoff work if all mismatches must appear there.
 - Procurement’s status labels need ON_HOLD support; otherwise a raw status may appear. Finance does not amend procurement POs when accepting a documented amendment reference.
 - Physical returns, warehouse bin movements, per-receipt consumed quantities and weighted-average valuation require inventory-owner integration. Finance returns currently affect payables quantities and GL only.
-- Landed-cost consumed-stock splitting, purchase-order short close/cancellation, blind counts, QC quarantine, receiving approvals and open-PO controls remain with procurement/operations/inventory.
-- The source requests scanned supplier invoice attachments. This delivery adds WHT certificate uploads only; it does not add a general invoice-pack attachment workflow. Use the existing document process until that work is scheduled.
+- Finance implements the mapped-stock landed-cost split. Purchase-order short close/cancellation, blind counts, QC quarantine, receiving approvals and open-PO controls remain with procurement/operations/inventory.
+- Invoice packs are implemented: invoice, waybill, weighbridge-ticket and other supporting PDF/JPEG/PNG uploads up to 3 MB. AP can remove a mistaken attachment only while a bill is draft or held; submitted documents stay with the record. Approval summaries state whether an invoice copy is attached.
 - No supplier-specific arbitrary WHT-rate override was added. Rates follow supplier type/residence and existing tax settings. No retrospective payment-date exemption recalculation or automatic supplier-wide advance block was added.
 
 ## 10. Technical delivery and rollout
@@ -121,7 +121,7 @@ For a future authorized release: back up the production database; review existin
 
 ## 11. Verification evidence
 
-- Backend: offline Maven verify passed, 313 tests, zero failures/errors/skips. This includes 11 payables-controls integration tests and the existing procurement suite.
+- Backend: offline Maven verify passed, 321 tests, zero failures/errors/skips. This includes 19 payables-controls integration tests, module-boundary verification and the existing procurement suite.
 - Frontend/shared packages: TypeScript checks passed. The production Next.js build passed, including both added payables routes.
 - Frontend unit tests: 190 passed across 23 files.
 - Browser smoke: 10 checks passed using the local stack. Officer and manager opened all four payables screens; officer bill-entry and advance-request dialogs opened; supplier statement selection worked; executive opened Approvals. No browser page errors were reported. Smoke checks opened/cancelled forms and did not execute real transfers.
@@ -129,3 +129,16 @@ For a future authorized release: back up the production database; review existin
 - API contract and TypeScript schema regenerated from the local API. Whitespace/diff validation passed.
 
 Browser checks do not certify live-bank integration, physical warehouse stock movement, statutory tax correctness or production behavior. The full unrelated browser end-to-end suite was not run for this change. Production acceptance remains necessary after an authorized release.
+
+
+## 12. Final control additions — 21 December 2026
+
+Supplier checks flag missing TIN/payment details and missing, expired or soon-expiring exemption dates at bill entry and in bill review. These are review warnings. Invoice packs have authenticated upload/view endpoints and audited removal; they are available to approvers from the bill drawer.
+
+Outgoing bank matches can contain multiple existing payments or advances, require an exact sum and the same bank ledger account/currency, and prevent duplicate matching. The manual picker covers payments from 90 days before to 7 days after the statement date. Matching never initiates a transfer. Debit-only CSV files are accepted. Unmatched money-out lines also appear on the month-close checklist.
+
+Tax reconciliation independently compares posted tax controls with transaction schedules. WHT uses the stored payment-day rate, including a migration backfill from existing bank journal lines. WHT reconciliation compares liability credits raised, excluding remittance debits; input/output tax compares net movements. Credit notes reduce return input tax. Differences above GHS 1.00 produce review warnings.
+
+Landed-cost allocation uses the current mapped material stock pool at posting. A GHS 1,000 cost for a pool 40% on hand produces GHS 400 inventory and GHS 600 cost of sales. Unmapped receipt material retains inventory treatment; no physical stock or weighted-average master valuation is changed.
+
+V88 adds bill document storage, bank-payment match records, landed-cost posting splits and the supplier-payment FX rate. The generated OpenAPI contract and client include the additions. Browser checks cover the invoice pack, supplier warnings, new reports and money-out picker on desktop/mobile; backend tests cover documents locking, warning summaries, duplicate/currency matching, payment-day WHT and stock/COGS allocation.

@@ -37,6 +37,20 @@ public interface PayablesApi {
     /** The payables sub-ledgers (open bills, advances, goods received not invoiced) against the general ledger at a date. */
     List<SubLedgerTie> tieOut(LocalDate asAt);
 
+    /**
+     * Money paid out to suppliers in a currency between two dates: each paid payment-run item (net of withholding tax)
+     * and each paid advance. Banking matches these to the money-out lines of the bank statement.
+     */
+    List<PaidOut> paidOut(String currency, LocalDate from, LocalDate to);
+
+    /**
+     * {@code kind}: PAYMENT (a payment-run item; {@code ref} is the run number) or ADVANCE ({@code ref} is the advance number).
+     * {@code amount}: what left the bank, in {@code currency}.
+     */
+    record PaidOut(String kind, UUID id, UUID runId, String ref, String billNo, String payoutRef, UUID supplierId,
+                   String supplierName, String ledgerAccount, String currency, BigDecimal amount, LocalDate paidOn) {
+    }
+
     /** {@code difference}: ledger less sub-ledger, in cedis. */
     record SubLedgerTie(String area, BigDecimal subLedger, BigDecimal ledger, BigDecimal difference) {
     }

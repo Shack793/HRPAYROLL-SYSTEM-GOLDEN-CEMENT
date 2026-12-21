@@ -44,6 +44,8 @@ public class ReportsService {
     }
 
     static final List<Definition> CATALOG = List.of(
+            new Definition("tax-reconciliation", "Tax reconciliation", "Tax", "Input/output tax and withholding schedules against the ledger.", List.of("from","to")),
+            new Definition("outstanding-supplier-payments", "Outstanding supplier payments", "Payables", "Paid supplier bills and advances not yet matched to a bank statement.", List.of("asAt")),
             new Definition("aged-receivables", "Aged receivables", "Receivables", "What each customer owes, by how late it is.", List.of("asAt")),
             new Definition("customer-balances", "Customer balances", "Receivables", "Owed, credit held and net position per customer.", List.of("asAt")),
             new Definition("collections", "Collections", "Receivables", "Money received by day and payment method.", List.of("from", "to")),
@@ -79,11 +81,13 @@ public class ReportsService {
     private final JdbcClient jdbc;
     private final FinanceClock clock;
     private final PayablesApi payables;
+    private final TaxReconciliation taxReconciliation;
 
-    public ReportsService(JdbcClient jdbc, FinanceClock clock, PayablesApi payables) {
+    public ReportsService(JdbcClient jdbc, FinanceClock clock, PayablesApi payables, TaxReconciliation taxReconciliation) {
         this.jdbc = jdbc;
         this.clock = clock;
         this.payables = payables;
+        this.taxReconciliation = taxReconciliation;
     }
 
     public List<Definition> catalog() {
@@ -100,6 +104,25 @@ public class ReportsService {
         LocalDate at = asAt != null ? asAt : clock.today();
         String period = fmt(f) + " to " + fmt(t);
         return switch (key) {
+            case "tax-reconciliation" -> new Report("tax-reconciliation", "Tax reconciliation", period + " · GHS · review differences over 1.00",
+                    List.of(col("tax","Tax account"),col("account","Code"),col("basis","Compared"),money("schedule","Schedule"),money("ledger","Ledger"),money("difference","Difference"),col("status","Status")), taxReconciliation.rows(f,t),Map.of());
+            case "outstanding-supplier-payments" -> table("Outstanding supplier payments", "As at " + fmt(at),
+                    List.of(date("paid_on","Paid"),col("supplier","Supplier"),col("kind","Kind"),col("reference","Run / advance"),col("payout_ref","Bank reference"),col("currency","Currency"),money("amount","Money out")), """
+                    SELECT * FROM (
+                      SELECT (i.paid_at AT TIME ZONE 'Africa/Accra')::date AS paid_on, s.name AS supplier, 'Payment' AS kind,
+                        r.run_no AS reference,i.payout_ref,i.currency,i.net_amount AS amount
+                      FROM payables.payment_run_items i JOIN payables.payment_runs r ON r.id=i.run_id JOIN payables.suppliers s ON s.id=i.supplier_id
+                      WHERE i.status='PAID' AND (i.paid_at AT TIME ZONE 'Africa/Accra')::date<=:at AND NOT EXISTS (
+                        SELECT 1 FROM banking.payment_matches m JOIN banking.statement_lines l ON l.id=m.line_id
+                        WHERE m.kind='PAYMENT' AND m.payment_id=i.id AND m.matched AND l.line_date<=:at)
+                      UNION ALL
+                      SELECT (a.paid_at AT TIME ZONE 'Africa/Accra')::date,s.name,'Advance',a.advance_no,a.paid_ref,a.currency,a.amount
+                      FROM payables.advances a JOIN payables.suppliers s ON s.id=a.supplier_id
+                      WHERE a.paid_at IS NOT NULL AND (a.paid_at AT TIME ZONE 'Africa/Accra')::date<=:at AND NOT EXISTS (
+                        SELECT 1 FROM banking.payment_matches m JOIN banking.statement_lines l ON l.id=m.line_id
+                        WHERE m.kind='ADVANCE' AND m.payment_id=a.id AND m.matched AND l.line_date<=:at)
+                    ) x ORDER BY paid_on,supplier,reference
+                    """, Map.of("at",at),List.of());
             case "aged-receivables" -> table("Aged receivables", "As at " + fmt(at), List.of(
                     col("code", "Code"), col("name", "Customer"), col("contact", "Contact"), col("segment", "Segment"), money("current", "Current"),
                     money("d1_30", "1–30 days"), money("d31_60", "31–60 days"), money("d61_90", "61–90 days"),
@@ -280,9 +303,9 @@ public class ReportsService {
             case "landed-cost" -> table("Landed cost", period, List.of(
                     date("day", "Posted"), col("bill_no", "Bill"), col("cost_supplier", "Billed by"), col("description", "Cost"),
                     col("grn_no", "GRN"), col("goods_supplier", "Goods from"), col("method", "Spread by"), num("share_pct", "Share %"),
-                    money("amount", "Added to stock (GHS)")), """
+                    money("amount", "Total (GHS)"), money("to_stock", "To inventory"), money("to_cost_of_sales", "To cost of sales")), """
                     SELECT e.entry_date AS day, b.bill_no, cs.name AS cost_supplier, l.description, a.grn_no, gs.name AS goods_supplier,
-                           initcap(a.method) AS method, round(a.share * 100, 2) AS share_pct, a.base_amount AS amount
+                           initcap(a.method) AS method, round(a.share * 100, 2) AS share_pct, a.base_amount AS amount, coalesce(a.to_stock,a.base_amount) AS to_stock, coalesce(a.to_cost_of_sales,0) AS to_cost_of_sales
                     FROM payables.landed_cost_allocations a JOIN payables.bills b ON b.id = a.bill_id
                     JOIN payables.bill_lines l ON l.bill_id = a.bill_id AND l.line_no = a.line_no
                     JOIN payables.suppliers cs ON cs.id = b.supplier_id
@@ -310,7 +333,7 @@ public class ReportsService {
                     SELECT (i.paid_at AT TIME ZONE 'Africa/Accra')::date AS day, s.name AS supplier, s.tin,
                            CASE WHEN NOT s.resident THEN 'Non-resident ' ELSE '' END || initcap(s.wht_type) AS wht_type,
                            b.bill_no, b.supplier_invoice_no, round(i.amount * b.fx_rate, 2) AS gross, b.wht_rate AS rate,
-                           round(i.wht_amount * b.fx_rate, 2) AS wht
+                           round(i.wht_amount * coalesce(i.payment_fx_rate, b.fx_rate), 2) AS wht
                     FROM payables.payment_run_items i JOIN payables.bills b ON b.id = i.bill_id JOIN payables.suppliers s ON s.id = i.supplier_id
                     WHERE i.status = 'PAID' AND i.wht_amount > 0 AND (i.paid_at AT TIME ZONE 'Africa/Accra')::date BETWEEN :f AND :t
                     ORDER BY i.paid_at, s.name
@@ -344,10 +367,18 @@ public class ReportsService {
                   WHERE n.status = 'APPROVED' AND (n.decided_at AT TIME ZONE 'Africa/Accra')::date BETWEEN :f AND :t) x
                 GROUP BY x.component
                 """, f, t);
+        // Input tax on supplier bills, less what the suppliers' credit notes took back (split over the bill's tax lines).
         Map<String, BigDecimal> in = taxByComponent("""
-                SELECT bt.component, sum(round(bt.amount * b.fx_rate, 2)) AS amount FROM payables.bill_taxes bt
-                JOIN payables.bills b ON b.id = bt.bill_id
-                WHERE b.status IN ('POSTED','PART_PAID','PAID') AND b.bill_date BETWEEN :f AND :t GROUP BY bt.component
+                SELECT x.component, sum(x.amount) AS amount FROM (
+                  SELECT bt.component, round(bt.amount * b.fx_rate, 2) AS amount FROM payables.bill_taxes bt
+                  JOIN payables.bills b ON b.id = bt.bill_id
+                  WHERE b.status IN ('POSTED','PART_PAID','PAID') AND b.bill_date BETWEEN :f AND :t
+                  UNION ALL
+                  SELECT bt.component, -round(n.tax_amount * bt.amount / b.tax_total * n.fx_rate, 2) FROM payables.debit_notes n
+                  JOIN payables.bills b ON b.id = n.bill_id JOIN payables.bill_taxes bt ON bt.bill_id = b.id
+                  JOIN ledger.journal_entries e ON e.id = n.posted_entry_id
+                  WHERE n.status = 'POSTED' AND n.tax_amount > 0 AND b.tax_total > 0 AND e.entry_date BETWEEN :f AND :t) x
+                GROUP BY x.component
                 """, f, t);
         BigDecimal sales = jdbc.sql("""
                 SELECT coalesce(sum(subtotal), 0) FROM billing.invoices WHERE kind IN ('INVOICE','DEBIT_NOTE')

@@ -1,4 +1,5 @@
 "use client";
+import "@/components/payables/presentation.css";
 import { Can } from "@/components/can";
 
 import type { PolicyView, RequestView } from "@pms/api-client";
@@ -63,9 +64,9 @@ export default function ApprovalsPage() {
   const current = items.find((r) => r.id === selected) ?? (tab !== "policies" ? paged.rows[0] : undefined);
 
   return (
-    <>
-      <PageHeader title="Approvals" />
-      <div className="mb-4 flex flex-wrap items-center gap-2.5">
+    <div className="ap-workspace">
+      <PageHeader title="Approvals" eyebrow="Finance / Review desk" description="Every decision, backed by a clear record. Review the details, then add your signature." />
+      <div className="ap-toolbar">
         <Segmented value={tab} onChange={(v) => { setTab(v); setSelected(null); }} options={[
           ...(review ? [{ value: "waiting", label: "Waiting for me", count: counts.data?.awaitingMe }, { value: "all", label: "Everything" }] : []),
           ...(request ? [{ value: "mine", label: "I asked for", count: counts.data?.mine }] : []), ...(can("APPROVAL_POLICIES_EDIT") ? [{ value: "policies", label: "Rules" }] : []),
@@ -79,8 +80,8 @@ export default function ApprovalsPage() {
         </> : null}
       </div>
       {tab === "policies" ? <Policies /> : (
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
-          <Card className="h-fit overflow-hidden">
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,370px)_minmax(0,1fr)]">
+          <Card className="h-fit overflow-hidden rounded-[18px]">
             {list.isLoading ? <div className="grid gap-2 p-3">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-16" />)}</div> : null}
             {!list.isLoading && !items.length ? <EmptyState icon={<Inbox />} title={tab === "waiting" ? "Nothing is waiting for you" : "No requests"} /> : null}
             <ul className="divide-y divide-border">
@@ -109,7 +110,7 @@ export default function ApprovalsPage() {
           {current ? <Detail key={current.id} r={current} /> : null}
         </div>
       )}
-    </>
+    </div>
   );
 }
 
@@ -134,7 +135,7 @@ function Detail({ r }: { r: RequestView }) {
   const link = candidateLink && canAccessPage(me, candidateLink) ? candidateLink : null;
 
   return (
-    <Card className="h-fit overflow-hidden">
+    <Card className="ap-approval-detail h-fit overflow-hidden">
       <div className="border-b border-border p-5">
         <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-muted">
           <span className="font-mono">{r.requestNo}</span><span>·</span><span>{t.label}</span><StatusBadge status={r.status} />
@@ -156,13 +157,11 @@ function Detail({ r }: { r: RequestView }) {
             <Diff title="After approval" data={after} highlight />
           </div>
         ) : null}
-        {signatures > 1 ? (
-          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-surface-2 px-4 py-3 text-[13px]">
-            <span className="flex gap-1" aria-hidden>{Array.from({ length: signatures }, (_, i) => <span key={i} className={cn("h-2 w-7 rounded-full", i < signed || r.status === "APPROVED" ? "bg-good" : "bg-surface-3")} />)}</span>
-            <span className="font-medium text-fg">{r.status === "APPROVED" ? signatures : signed} of {signatures} signatures</span>
-            {r.signedBy ? <span className="text-muted">Signed by {r.signedBy}</span> : <span className="text-muted">Nobody has signed yet</span>}
-          </div>
-        ) : null}
+        {signatures > 1 ? <div className="ap-signatures" role="group" aria-label="Approval signatures">
+          <div className="flex items-center justify-between gap-3"><span className="inline-flex items-center gap-2 text-[12px] font-semibold text-ink"><ShieldCheck className="size-4 text-accent" />Signature progress</span><span className="font-mono text-[12px] text-muted">{signed} / {signatures}</span></div>
+          <div className="ap-signatures-track" aria-hidden>{Array.from({ length: signatures }, (_, i) => <span key={i} data-signed={i < signed} />)}</div>
+          <p className="text-[12px] leading-relaxed text-muted">{r.signedBy ? `Signed by ${r.signedBy}` : "No signatures yet"}{r.coSignerRole ? ` · ${CO_SIGNER[r.coSignerRole] ?? humanize(r.coSignerRole)} co-signature required` : ""}</p>
+        </div> : null}
         {r.status !== "PENDING" ? (
           <div className={cn("rounded-xl px-4 py-3 text-[13.5px]", r.status === "APPROVED" ? "bg-good-soft text-good" : "bg-bad-soft text-bad")}>
             {humanize(r.status)} by {r.decidedName ?? "—"} {dateTime(r.decidedAt)}{r.decisionNote ? <span className="block text-fg">“{r.decisionNote}”</span> : null}
@@ -236,7 +235,7 @@ function PolicyDialog({ p, onClose }: { p: PolicyView | null; onClose: () => voi
   const m = useAction(() => api(`/api/v1/approvals/policies/${p?.id}`, { method: "PUT", body: f }), { success: "Approval rule saved", invalidate: ["/api/v1/approvals/policies"], onSuccess: onClose });
   if (!f) return null;
   return (
-    <Dialog open={!!p} onOpenChange={(o) => !o && onClose()} title={`${typeOf(f.actionType).label} approval`} description={f.description}
+    <Dialog className="ap-modal max-w-xl" open={!!p} onOpenChange={(o) => !o && onClose()} title={`${typeOf(f.actionType).label} approval`} description={f.description}
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" loading={m.isPending} onClick={() => m.mutate(undefined)}>Save rule</Button></>}>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="From amount"><MoneyInput id="p-min" value={String(f.minAmount ?? "")} onChange={(v) => setF({ ...f, minAmount: v as unknown as number })} /></Field>

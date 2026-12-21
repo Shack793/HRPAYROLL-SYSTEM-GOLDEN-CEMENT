@@ -1,8 +1,9 @@
 "use client";
 
+import { PayablesPanel } from "@/components/payables/presentation";
 import type { SettingView } from "@pms/api-client";
 import { Badge, Button, Card, cn, dateTime, Field, humanize, Input, NativeSelect, PageHeader, Segmented, Skeleton, StatusBadge, EmptyState, Sheet } from "@pms/ui";
-import { Check, ChevronRight, Mail, MessageSquare, RotateCcw, Send } from "lucide-react";
+import { Check, ChevronRight, Mail, MessageSquare, RotateCcw, Send, Settings2, ShieldCheck } from "lucide-react";
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
 import { MiniTable, matchesQuery, SearchBox, Toolbar } from "@/components/toolbar";
@@ -37,10 +38,9 @@ function SettingsForm() {
     {!groups.size ? <EmptyState title="No setting matches" /> : null}
     <div className="grid gap-4 xl:grid-cols-2">
       {[...groups.entries()].map(([g, items]) => (
-        <Card key={g} className="p-5">
-          <h2 className="mb-4 text-[15px] font-semibold">{GROUPS[g] ?? humanize(g)}</h2>
-          <div className="grid gap-4">{items.map((s) => <SettingRow key={s.key} s={s} />)}</div>
-        </Card>
+        <PayablesPanel key={g} title={GROUPS[g] ?? humanize(g)} icon={g === "payables" ? ShieldCheck : Settings2} description={g === "payables" ? "Matching tolerance and the finance approval handoff." : undefined}>
+          <div className="grid gap-5">{items.map((s) => <SettingRow key={s.key} s={s} />)}</div>
+        </PayablesPanel>
       ))}
     </div>
     </>
@@ -64,7 +64,7 @@ function SettingRow({ s }: { s: SettingView }) {
       onChange={(e) => setV(e.target.value)} onKeyDown={(e) => e.key === "Enter" && dirty && m.mutate(v)} className={s.type === "DECIMAL" || s.type === "INTEGER" ? "text-right tabular" : undefined} />
   );
   return (
-    <Field label={<span title={s.updatedBy ? `Updated by ${s.updatedBy}, ${dateTime(s.updatedAt)}` : undefined} className="flex items-center gap-2">{s.label}{s.value !== s.defaultValue && s.defaultValue ? <Badge tone="accent" dot={false}>changed</Badge> : null}</span>}>
+    <Field hint={s.description || undefined} label={<span title={s.updatedBy ? `Updated by ${s.updatedBy}, ${dateTime(s.updatedAt)}` : undefined} className="flex items-center gap-2">{s.label}{s.value !== s.defaultValue && s.defaultValue ? <Badge tone="accent" dot={false}>changed</Badge> : null}</span>}>
       <div className="flex items-center gap-2">
         <div className="flex-1">{control}</div>
         {s.type !== "BOOLEAN" && dirty ? <>
