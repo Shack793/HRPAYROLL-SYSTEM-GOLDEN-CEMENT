@@ -34,6 +34,13 @@ public interface PayablesApi {
 
     Optional<BillState> billState(UUID billId);
 
+    /** The payables sub-ledgers (open bills, advances, goods received not invoiced) against the general ledger at a date. */
+    List<SubLedgerTie> tieOut(LocalDate asAt);
+
+    /** {@code difference}: ledger less sub-ledger, in cedis. */
+    record SubLedgerTie(String area, BigDecimal subLedger, BigDecimal ledger, BigDecimal difference) {
+    }
+
     record PurchaseInvoice(UUID supplierId, String supplierInvoiceNo, LocalDate invoiceDate, LocalDate dueDate, String currency,
                            BigDecimal fxRate, String poRef, String matchNote, List<PurchaseLine> lines) {
     }

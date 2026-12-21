@@ -39,6 +39,8 @@ public enum Permission {
     EXECUTIVE_MANAGE,
     PAYABLES_EDIT,
     PAYMENT_RUN,
+    /** Finance manager only: release a held bill against a PO amendment, edit a supplier's tax profile, close purchase price variance. */
+    PAYABLES_MANAGE,
     COSTING_EDIT,
     BUDGETS_EDIT,
     /** Create, edit, suspend and delete sign-ins for staff and distributors (Keycloak). */

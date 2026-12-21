@@ -1,7 +1,8 @@
 import type { Me } from "@pms/api-client";
 
 type Viewer = Pick<Me, "permissions" | "roles">;
-const REVIEW_ROLES = ["credit_controller", "finance_supervisor", "finance_manager"];
+// The executive co-signs supplier payment runs (a second signature after the finance manager's).
+const REVIEW_ROLES = ["credit_controller", "finance_supervisor", "finance_manager", "executive"];
 export const REQUEST_PERMISSIONS = ["CREDIT_NOTE_REQUEST", "WRITE_OFF_REQUEST", "REFUND_REQUEST", "CREDIT_LIMITS_EDIT", "PRICING_EDIT", "RECEIPTS_REVERSE", "MANUAL_JOURNAL", "PAYABLES_EDIT", "PAYMENT_RUN", "PERIOD_CLOSE", "BUDGETS_EDIT", "CREDIT_CONTROL"];
 
 /** Visibility follows task permissions from /me, never the broad FINANCE_VIEW grant. */
@@ -38,8 +39,10 @@ export const PAGE_ACCESS: Record<string, readonly string[]> = {
   "/finance/wallets": ["WALLETS_MANAGE"],
   "/finance/collections": ["COLLECTIONS_WORK"],
   "/finance/banking": ["BANK_RECONCILE"],
-  "/finance/payables/suppliers": ["PAYABLES_EDIT"],
-  "/finance/payables/bills": ["PAYABLES_EDIT"],
+  "/finance/payables/suppliers": ["PAYABLES_EDIT", "PAYABLES_MANAGE"],
+  "/finance/payables/bills": ["PAYABLES_EDIT", "PAYABLES_MANAGE"],
+  "/finance/payables/received": ["PAYABLES_EDIT", "PAYABLES_MANAGE"],
+  "/finance/payables/advances": ["PAYABLES_EDIT", "PAYABLES_MANAGE", "PAYMENT_RUN"],
   "/finance/payables/runs": ["PAYMENT_RUN"],
   "/finance/ledger/journals": ["MANUAL_JOURNAL"],
   "/finance/ledger/trial-balance": ["MANUAL_JOURNAL", "PERIOD_CLOSE", "LEDGER_ADMIN"],
@@ -121,8 +124,9 @@ const PERSONAL_PAGES = ["/profile", "/messages", "/procurement/requisitions"];
 
 const pagePaths = Object.keys(PAGE_ACCESS).sort((a, b) => b.length - a.length);
 
-export function canReviewRequest(me: Viewer, requiredRole: string | null | undefined): boolean {
+export function canReviewRequest(me: Viewer, requiredRole: string | null | undefined, coSignerRole?: string | null): boolean {
   if (!requiredRole) return false;
+  if (coSignerRole && me.roles?.includes(coSignerRole)) return true;
   if (me.roles?.includes(requiredRole)) return true;
   const ranks: Record<string, number> = { credit_controller: 1, finance_supervisor: 2, finance_manager: 3 };
   return (me.roles ?? []).some(role => (ranks[role] ?? 0) > (ranks[requiredRole] ?? Infinity));

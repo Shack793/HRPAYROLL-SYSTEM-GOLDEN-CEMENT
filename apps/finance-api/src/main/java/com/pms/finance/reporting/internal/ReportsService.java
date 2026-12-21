@@ -1,5 +1,6 @@
 package com.pms.finance.reporting.internal;
 
+import com.pms.finance.payables.PayablesApi;
 import com.pms.finance.platform.Amounts;
 import com.pms.finance.platform.FinanceClock;
 import com.pms.finance.platform.error.BusinessRuleException;
@@ -56,14 +57,33 @@ public class ReportsService {
             new Definition("trial-balance", "Trial balance", "Accounting", "Debit and credit balance of every account.", List.of("asAt")),
             new Definition("income-statement", "Income statement", "Accounting", "Revenue, cost of sales and expenses for the period.", List.of("from", "to")),
             new Definition("balance-sheet", "Balance sheet", "Accounting", "Assets, liabilities and equity at a date.", List.of("asAt")),
-            new Definition("payables-ageing", "Aged payables", "Payables", "What finance owes each supplier, by due date.", List.of("asAt")));
+            new Definition("payables-ageing", "Aged payables", "Payables", "What finance owes each supplier, by due date.", List.of("asAt")),
+            new Definition("supplier-statement", "Supplier statement", "Payables", "Bills, payments, credit notes and advances with one supplier.",
+                    List.of("from", "to", "supplier")),
+            new Definition("grni-ageing", "Goods received not invoiced", "Payables", "Valued receipts still waiting for the supplier's bill, by age.",
+                    List.of("asAt")),
+            new Definition("bills-on-hold", "Bills on hold", "Payables", "Bills held for a match difference and how each was resolved.",
+                    List.of("from", "to")),
+            new Definition("ppv", "Purchase price variance", "Payables", "Bill price against the received cost, and exchange differences.",
+                    List.of("from", "to")),
+            new Definition("landed-cost", "Landed cost", "Payables", "Freight, clearing and haulage spread over the goods they brought in.",
+                    List.of("from", "to")),
+            new Definition("supplier-advances", "Supplier advances", "Payables", "Advances paid to suppliers, applied and still open.",
+                    List.of("asAt")),
+            new Definition("wht-withheld", "Withholding tax withheld", "Tax", "Withheld from supplier payments, for the GRA return.",
+                    List.of("from", "to")),
+            new Definition("wht-exemptions", "Withholding exemptions", "Tax", "Suppliers exempt from withholding tax, with expired certificates first.",
+                    List.of("asAt")),
+            new Definition("payables-tie-out", "Payables tie-out", "Accounting", "Payables records against the general ledger.", List.of("asAt")));
 
     private final JdbcClient jdbc;
     private final FinanceClock clock;
+    private final PayablesApi payables;
 
-    public ReportsService(JdbcClient jdbc, FinanceClock clock) {
+    public ReportsService(JdbcClient jdbc, FinanceClock clock, PayablesApi payables) {
         this.jdbc = jdbc;
         this.clock = clock;
+        this.payables = payables;
     }
 
     public List<Definition> catalog() {
@@ -71,6 +91,10 @@ public class ReportsService {
     }
 
     public Report run(String key, LocalDate from, LocalDate to, LocalDate asAt) {
+        return run(key, from, to, asAt, null);
+    }
+
+    public Report run(String key, LocalDate from, LocalDate to, LocalDate asAt, UUID supplierId) {
         LocalDate t = to != null ? to : clock.today();
         LocalDate f = from != null ? from : t.withDayOfMonth(1);
         LocalDate at = asAt != null ? asAt : clock.today();
@@ -203,10 +227,108 @@ public class ReportsService {
                     money("d31_60", "31–60 days"), money("d60_plus", "Over 60 days"), money("total", "Total (GHS)")), """
                     SELECT s.code, s.name, sum(b) FILTER (WHERE d <= 0) AS current, sum(b) FILTER (WHERE d BETWEEN 1 AND 30) AS d1_30,
                            sum(b) FILTER (WHERE d BETWEEN 31 AND 60) AS d31_60, sum(b) FILTER (WHERE d > 60) AS d60_plus, sum(b) AS total
-                    FROM (SELECT supplier_id, round((total - paid_total) * fx_rate, 2) AS b, CAST(:at AS date) - due_date AS d
+                    FROM (SELECT supplier_id, round((total - paid_total - credited_total) * fx_rate, 2) AS b, CAST(:at AS date) - due_date AS d
                           FROM payables.bills WHERE status IN ('POSTED','PART_PAID')) x
                     JOIN payables.suppliers s ON s.id = x.supplier_id GROUP BY s.code, s.name ORDER BY total DESC
                     """, Map.of("at", at), List.of("current", "d1_30", "d31_60", "d60_plus", "total"));
+            case "supplier-statement" -> supplierStatement(supplierId, f, t);
+            case "grni-ageing" -> table("Goods received not invoiced", "As at " + fmt(at), List.of(
+                    col("grn_no", "GRN"), col("supplier", "Supplier"), col("po_ref", "PO"), date("received_on", "Received"), num("age", "Days"),
+                    money("d0_30", "0–30 days"), money("d31_60", "31–60 days"), money("d60_plus", "Over 60 days"), money("open", "Not invoiced")), """
+                    SELECT x.grn_no, s.name AS supplier, x.po_ref, x.received_on, x.age,
+                           CASE WHEN x.age <= 30 THEN x.open END AS d0_30, CASE WHEN x.age BETWEEN 31 AND 60 THEN x.open END AS d31_60,
+                           CASE WHEN x.age > 60 THEN x.open END AS d60_plus, x.open
+                    FROM (SELECT g.grn_no, g.po_ref, g.supplier_id, g.received_on, CAST(:at AS date) - g.received_on AS age,
+                                 g.base_total
+                                 - coalesce((SELECT sum(r.base_amount) FROM payables.grn_returns r JOIN ledger.journal_entries e ON e.id = r.entry_id
+                                             WHERE r.grn_id = g.id AND e.entry_date <= :at), 0)
+                                 - coalesce((SELECT sum(l.grn_cost) FROM payables.bill_lines l JOIN payables.bills b ON b.id = l.bill_id
+                                             JOIN ledger.journal_entries e ON e.id = b.posted_entry_id WHERE l.grn_no = g.grn_no AND e.entry_date <= :at), 0) AS open
+                          FROM payables.goods_received g
+                          WHERE g.posted_entry_id IS NOT NULL AND g.received_on <= :at
+                            AND (g.voided_at IS NULL OR (g.voided_at AT TIME ZONE 'Africa/Accra')::date > :at)) x
+                    JOIN payables.suppliers s ON s.id = x.supplier_id
+                    WHERE x.open <> 0 ORDER BY x.age DESC, x.grn_no
+                    """, Map.of("at", at), List.of("d0_30", "d31_60", "d60_plus", "open"));
+            case "bills-on-hold" -> table("Bills on hold", period + ", and every bill still on hold", List.of(
+                    col("bill_no", "Bill"), col("supplier_invoice_no", "Their invoice"), col("supplier", "Supplier"), date("held_on", "Held"),
+                    num("days", "Days held"), col("state", "Now"), col("hold_reason", "Difference"), col("resolution", "Resolved by"),
+                    money("total", "Total (GHS)")), """
+                    SELECT b.bill_no, b.supplier_invoice_no, s.name AS supplier, (b.held_at AT TIME ZONE 'Africa/Accra')::date AS held_on,
+                           coalesce((b.released_at AT TIME ZONE 'Africa/Accra')::date, (b.voided_at AT TIME ZONE 'Africa/Accra')::date, CAST(:today AS date))
+                             - (b.held_at AT TIME ZONE 'Africa/Accra')::date AS days,
+                           CASE b.status WHEN 'ON_HOLD' THEN 'On hold' WHEN 'VOID' THEN 'Voided' ELSE 'Released' END AS state,
+                           b.hold_reason,
+                           CASE WHEN b.release_kind = 'CREDIT_NOTE' THEN 'Supplier credit note ' || b.release_ref
+                                WHEN b.release_kind = 'PO_AMENDMENT' THEN 'PO amendment ' || b.release_ref || ', ' || b.released_name
+                                WHEN b.status = 'VOID' THEN 'Voided: ' || b.void_reason END AS resolution,
+                           round(b.total * b.fx_rate, 2) AS total
+                    FROM payables.bills b JOIN payables.suppliers s ON s.id = b.supplier_id
+                    WHERE b.held_at IS NOT NULL AND ((b.held_at AT TIME ZONE 'Africa/Accra')::date BETWEEN :f AND :t OR b.status = 'ON_HOLD')
+                    ORDER BY b.held_at DESC
+                    """, Map.of("f", f, "t", t, "today", clock.today()), List.of("total"));
+            case "ppv" -> table("Purchase price variance", period, List.of(
+                    date("day", "Posted"), col("bill_no", "Bill"), col("supplier", "Supplier"), col("grn_no", "GRN"), col("description", "Goods"),
+                    num("quantity", "Quantity"), money("grn_cost", "Received cost"), money("fx_difference", "Exchange difference"),
+                    money("ppv", "Price variance")), """
+                    SELECT e.entry_date AS day, b.bill_no, s.name AS supplier, l.grn_no, l.description, l.quantity, l.grn_cost, l.fx_difference, l.ppv
+                    FROM payables.bill_lines l JOIN payables.bills b ON b.id = l.bill_id JOIN payables.suppliers s ON s.id = b.supplier_id
+                    JOIN ledger.journal_entries e ON e.id = b.posted_entry_id
+                    WHERE l.grn_cost IS NOT NULL AND (l.ppv <> 0 OR l.fx_difference <> 0) AND e.entry_date BETWEEN :f AND :t
+                    ORDER BY e.entry_date, b.bill_no, l.line_no
+                    """, Map.of("f", f, "t", t), List.of("grn_cost", "fx_difference", "ppv"));
+            case "landed-cost" -> table("Landed cost", period, List.of(
+                    date("day", "Posted"), col("bill_no", "Bill"), col("cost_supplier", "Billed by"), col("description", "Cost"),
+                    col("grn_no", "GRN"), col("goods_supplier", "Goods from"), col("method", "Spread by"), num("share_pct", "Share %"),
+                    money("amount", "Added to stock (GHS)")), """
+                    SELECT e.entry_date AS day, b.bill_no, cs.name AS cost_supplier, l.description, a.grn_no, gs.name AS goods_supplier,
+                           initcap(a.method) AS method, round(a.share * 100, 2) AS share_pct, a.base_amount AS amount
+                    FROM payables.landed_cost_allocations a JOIN payables.bills b ON b.id = a.bill_id
+                    JOIN payables.bill_lines l ON l.bill_id = a.bill_id AND l.line_no = a.line_no
+                    JOIN payables.suppliers cs ON cs.id = b.supplier_id
+                    JOIN payables.goods_received g ON g.grn_no = a.grn_no JOIN payables.suppliers gs ON gs.id = g.supplier_id
+                    JOIN ledger.journal_entries e ON e.id = b.posted_entry_id
+                    WHERE e.entry_date BETWEEN :f AND :t ORDER BY e.entry_date, b.bill_no, a.line_no, a.grn_no
+                    """, Map.of("f", f, "t", t), List.of("amount"));
+            case "supplier-advances" -> table("Supplier advances", "As at " + fmt(at), List.of(
+                    col("advance_no", "Advance"), col("supplier", "Supplier"), col("purpose", "For"), date("paid_on", "Paid"),
+                    col("currency", "Currency"), money("amount", "Advanced"), money("applied", "Applied"), money("open", "Open"),
+                    money("open_base", "Open (GHS)")), """
+                    SELECT a.advance_no, s.name AS supplier, a.purpose, (a.paid_at AT TIME ZONE 'Africa/Accra')::date AS paid_on, a.currency, a.amount,
+                           coalesce(x.applied, 0) AS applied, a.amount - coalesce(x.applied, 0) AS open,
+                           round((a.amount - coalesce(x.applied, 0)) * a.fx_rate, 2) AS open_base
+                    FROM payables.advances a JOIN payables.suppliers s ON s.id = a.supplier_id
+                    LEFT JOIN LATERAL (SELECT sum(ap.amount) AS applied FROM payables.advance_applications ap
+                                       WHERE ap.advance_id = a.id AND (ap.applied_at AT TIME ZONE 'Africa/Accra')::date <= :at) x ON true
+                    WHERE a.paid_at IS NOT NULL AND (a.paid_at AT TIME ZONE 'Africa/Accra')::date <= :at
+                    ORDER BY a.paid_at
+                    """, Map.of("at", at), List.of("open_base"));
+            case "wht-withheld" -> table("Withholding tax withheld", period, List.of(
+                    date("day", "Paid"), col("supplier", "Supplier"), col("tin", "TIN"), col("wht_type", "Type"), col("bill_no", "Bill"),
+                    col("supplier_invoice_no", "Their invoice"), money("gross", "Paid (gross, GHS)"), num("rate", "Rate %"),
+                    money("wht", "Withheld (GHS)")), """
+                    SELECT (i.paid_at AT TIME ZONE 'Africa/Accra')::date AS day, s.name AS supplier, s.tin,
+                           CASE WHEN NOT s.resident THEN 'Non-resident ' ELSE '' END || initcap(s.wht_type) AS wht_type,
+                           b.bill_no, b.supplier_invoice_no, round(i.amount * b.fx_rate, 2) AS gross, b.wht_rate AS rate,
+                           round(i.wht_amount * b.fx_rate, 2) AS wht
+                    FROM payables.payment_run_items i JOIN payables.bills b ON b.id = i.bill_id JOIN payables.suppliers s ON s.id = i.supplier_id
+                    WHERE i.status = 'PAID' AND i.wht_amount > 0 AND (i.paid_at AT TIME ZONE 'Africa/Accra')::date BETWEEN :f AND :t
+                    ORDER BY i.paid_at, s.name
+                    """, Map.of("f", f, "t", t), List.of("gross", "wht"));
+            case "wht-exemptions" -> table("Withholding exemptions", "As at " + fmt(at), List.of(
+                    col("code", "Code"), col("name", "Supplier"), col("tin", "TIN"), col("cert_no", "Certificate"), date("expires_on", "Expires"),
+                    col("state", "Status"), num("bills_since", "Bills since expiry")), """
+                    SELECT s.code, s.name, s.tin, s.wht_exempt_cert_no AS cert_no, s.wht_exempt_expires_on AS expires_on,
+                           CASE WHEN s.wht_exempt_expires_on < :at THEN 'Expired: tax is withheld again'
+                                WHEN s.wht_exempt_expires_on IS NULL THEN 'No expiry on file'
+                                WHEN s.wht_exempt_expires_on < CAST(:at AS date) + 30 THEN 'Expires within 30 days'
+                                ELSE 'Valid' END AS state,
+                           (SELECT count(*) FROM payables.bills b WHERE b.supplier_id = s.id AND b.bill_date > s.wht_exempt_expires_on
+                              AND b.status NOT IN ('REJECTED','VOID')) AS bills_since
+                    FROM payables.suppliers s WHERE s.wht_exempt AND s.status = 'ACTIVE'
+                    ORDER BY (s.wht_exempt_expires_on < :at) DESC NULLS LAST, s.wht_exempt_expires_on NULLS LAST, s.name
+                    """, Map.of("at", at), List.of());
+            case "payables-tie-out" -> tieOut(at);
             default -> throw new BusinessRuleException("UNKNOWN_REPORT", "There is no report called " + key + ".");
         };
     }
@@ -382,6 +504,87 @@ public class ReportsService {
         Map<String, Object> m = line(text, amount);
         m.put("_style", "total");
         return m;
+    }
+
+    /** Bills, payments, credit notes and advances applied with one supplier, in the bill currency, with a running balance. */
+    private Report supplierStatement(UUID supplierId, LocalDate f, LocalDate t) {
+        if (supplierId == null) {
+            throw new BusinessRuleException("SUPPLIER_REQUIRED", "Choose a supplier.");
+        }
+        String name = jdbc.sql("SELECT name FROM payables.suppliers WHERE id = :s").param("s", supplierId).query(String.class).optional()
+                .orElseThrow(() -> new BusinessRuleException("SUPPLIER_REQUIRED", "Choose a supplier."));
+        String movements = """
+                SELECT e.entry_date AS day, 1 AS ord, 'Bill' AS kind, b.bill_no AS ref, b.supplier_invoice_no AS their_ref, b.currency,
+                       b.total AS billed, 0 AS settled, 0 AS wht
+                FROM payables.bills b JOIN ledger.journal_entries e ON e.id = b.posted_entry_id WHERE b.supplier_id = :s
+                UNION ALL
+                SELECT e.entry_date, 2, 'Payment', r.run_no, coalesce(i.payout_ref, b.bill_no), i.currency, 0, i.amount, i.wht_amount
+                FROM payables.payment_run_items i JOIN payables.bills b ON b.id = i.bill_id JOIN payables.payment_runs r ON r.id = i.run_id
+                JOIN ledger.journal_entries e ON e.id = i.paid_entry_id WHERE i.status = 'PAID' AND i.supplier_id = :s
+                UNION ALL
+                SELECT e.entry_date, 3, 'Credit note', n.note_no, n.supplier_credit_ref, n.currency, 0, n.total, 0
+                FROM payables.debit_notes n JOIN ledger.journal_entries e ON e.id = n.posted_entry_id WHERE n.status = 'POSTED' AND n.supplier_id = :s
+                UNION ALL
+                SELECT e.entry_date, 4, 'Advance applied', a.advance_no, b.bill_no, b.currency, 0, x.amount, 0
+                FROM payables.advance_applications x JOIN payables.advances a ON a.id = x.advance_id JOIN payables.bills b ON b.id = x.bill_id
+                JOIN ledger.journal_entries e ON e.id = x.entry_id WHERE b.supplier_id = :s
+                """;
+        List<Map<String, Object>> opening = jdbc.sql("SELECT currency, sum(billed - settled) AS balance FROM (" + movements
+                + ") m WHERE day < :f GROUP BY currency").param("s", supplierId).param("f", f).query().listOfRows();
+        Map<String, BigDecimal> running = new LinkedHashMap<>();
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (Map<String, Object> o : opening) {
+            running.put((String) o.get("currency"), (BigDecimal) o.get("balance"));
+            Map<String, Object> r = new LinkedHashMap<>();
+            r.put("day", f);
+            r.put("kind", "Brought forward");
+            r.put("currency", o.get("currency"));
+            r.put("balance", o.get("balance"));
+            rows.add(r);
+        }
+        BigDecimal billed = BigDecimal.ZERO;
+        BigDecimal settled = BigDecimal.ZERO;
+        for (Map<String, Object> m : jdbc.sql("SELECT * FROM (" + movements + ") m WHERE day BETWEEN :f AND :t ORDER BY day, ord, ref")
+                .param("s", supplierId).param("f", f).param("t", t).query().listOfRows()) {
+            BigDecimal b = new BigDecimal(String.valueOf(m.get("billed")));
+            BigDecimal st = new BigDecimal(String.valueOf(m.get("settled")));
+            BigDecimal bal = running.getOrDefault((String) m.get("currency"), BigDecimal.ZERO).add(b).subtract(st);
+            running.put((String) m.get("currency"), bal);
+            Map<String, Object> r = new LinkedHashMap<>(m);
+            r.remove("ord");
+            r.put("billed", b.signum() == 0 ? null : b);
+            r.put("settled", st.signum() == 0 ? null : st);
+            r.put("wht", new BigDecimal(String.valueOf(m.get("wht"))).signum() == 0 ? null : m.get("wht"));
+            r.put("balance", bal);
+            rows.add(r);
+            billed = billed.add(b);
+            settled = settled.add(st);
+        }
+        Map<String, Object> totals = new LinkedHashMap<>();
+        totals.put("billed", billed);
+        totals.put("settled", settled);
+        return new Report("supplier-statement", "Supplier statement", name + " · " + fmt(f) + " to " + fmt(t), List.of(
+                date("day", "Date"), col("kind", "Entry"), col("ref", "Number"), col("their_ref", "Their reference"), col("currency", "Currency"),
+                money("billed", "Billed"), money("settled", "Paid or credited"), money("wht", "Of which WHT"), money("balance", "Balance")),
+                rows, totals);
+    }
+
+    private Report tieOut(LocalDate at) {
+        List<Map<String, Object>> rows = new ArrayList<>();
+        BigDecimal diff = BigDecimal.ZERO;
+        for (PayablesApi.SubLedgerTie t : payables.tieOut(at)) {
+            Map<String, Object> r = new LinkedHashMap<>();
+            r.put("area", t.area());
+            r.put("sub_ledger", t.subLedger());
+            r.put("ledger", t.ledger());
+            r.put("difference", t.difference());
+            r.put("state", t.difference().abs().compareTo(new BigDecimal("1.00")) <= 0 ? "Agrees" : "Investigate");
+            rows.add(r);
+            diff = diff.add(t.difference());
+        }
+        return new Report("payables-tie-out", "Payables tie-out", "As at " + fmt(at) + " · revaluation of foreign bills left out", List.of(
+                col("area", "Account"), money("sub_ledger", "Payables records"), money("ledger", "General ledger"), money("difference", "Difference"),
+                col("state", "")), rows, Map.of("difference", diff));
     }
 
     private Report table(String title, String subtitle, List<Column> cols, String sql, Map<String, Object> params, List<String> sumKeys) {

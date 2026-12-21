@@ -956,6 +956,9 @@ class WeighbridgeIntegrationTest {
         UUID over = as(FINANCE, () -> payables.createBill(bill(m, "A-" + no, grn, "26")));
         assertThat(jdbc.sql("SELECT match_status || ': ' || coalesce(match_notes, '') FROM payables.bills WHERE id = :b").param("b", over)
                 .query(String.class).single()).isEqualTo("VARIANCE: " + grn + ": billed 26 but received 25");
+        // the over-billed invoice is held; it counts against the tonnes until it is voided for the corrected one
+        assertThat(jdbc.sql("SELECT status FROM payables.bills WHERE id = :b").param("b", over).query(String.class).single()).isEqualTo("ON_HOLD");
+        as(FINANCE, () -> payables.voidBill(over, "Corrected invoice for 25 t"));
         UUID right = as(FINANCE, () -> payables.createBill(bill(m, "B-" + no, grn, "25")));
         assertThat(jdbc.sql("SELECT match_status FROM payables.bills WHERE id = :b").param("b", right).query(String.class).single()).isEqualTo("MATCHED");
         assertThat(jdbc.sql("SELECT account_code FROM payables.bill_lines WHERE bill_id = :b").param("b", right).query(String.class).single())

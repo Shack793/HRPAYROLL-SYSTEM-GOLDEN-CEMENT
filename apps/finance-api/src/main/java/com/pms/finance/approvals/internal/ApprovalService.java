@@ -22,6 +22,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
@@ -66,10 +68,10 @@ public class ApprovalService implements ApprovalsApi {
         jdbc.sql("""
                 INSERT INTO approvals.requests (id, request_no, action_type, subject_type, subject_id, subject_ref, amount,
                     summary, payload, before_state, after_state, status, required_role, require_step_up, policy_id,
-                    requested_by, requested_name)
+                    requested_by, requested_name, approvals_required, co_signer_role)
                 VALUES (:id, :no, :action, :subjectType, :subjectId, :subjectRef, :amount, :summary,
                     CAST(:payload AS jsonb), CAST(:before AS jsonb), CAST(:after AS jsonb), 'PENDING', :role, :stepUp,
-                    :policyId, :by, :byName)
+                    :policyId, :by, :byName, :signatures, :coSigner)
                 """)
                 .param("id", id).param("no", no).param("action", s.actionType()).param("subjectType", s.subjectType())
                 .param("subjectId", s.subjectId()).param("subjectRef", s.subjectRef()).param("amount", amount)
@@ -77,6 +79,7 @@ public class ApprovalService implements ApprovalsApi {
                 .param("before", json.write(s.before())).param("after", json.write(s.after()))
                 .param("role", policy.requiredRole()).param("stepUp", policy.requireStepUp())
                 .param("policyId", policy.id()).param("by", user.id()).param("byName", user.label())
+                .param("signatures", policy.requiredRole() == null ? 1 : policy.approvalsRequired()).param("coSigner", policy.coSignerRole())
                 .update();
         audit.record("approval.requested", "approval", id, null,
                 Map.of("requestNo", no, "action", s.actionType(), "subject", String.valueOf(s.subjectRef()),
@@ -100,9 +103,13 @@ public class ApprovalService implements ApprovalsApi {
         if (user.id().equals(r.requestedBy())) {
             throw new BusinessRuleException("OWN_REQUEST", "You cannot approve or reject your own request.");
         }
-        if (!Roles.canApproveAs(user.roles(), r.requiredRole())) {
+        boolean approver = Roles.canApproveAs(user.roles(), r.requiredRole());
+        if (!approver && !coSigner(user, r)) {
             throw new BusinessRuleException("NOT_APPROVER",
                     "This request needs a " + r.requiredRole().replace('_', ' ') + " to decide it.");
+        }
+        if (signedBy(user.id()).contains(id)) {
+            throw new BusinessRuleException("ALREADY_SIGNED", "You have already signed this request. It waits for the next signature.");
         }
         if (approve && r.requireStepUp() && properties.security().requireStepUp()
                 && user.acr().compareTo(properties.security().stepUpAcr()) < 0) {
@@ -112,8 +119,52 @@ public class ApprovalService implements ApprovalsApi {
         if (!approve && (note == null || note.trim().length() < 3)) {
             throw new BusinessRuleException("REASON_REQUIRED", "Say why the request is rejected.");
         }
+        if (approve && r.approvalsRequired() > 1) {
+            List<Boolean> earlier = jdbc.sql("SELECT as_approver FROM approvals.signatures WHERE request_id = :r").param("r", id)
+                    .query(Boolean.class).list();
+            int count = earlier.size() + 1;
+            if (count >= r.approvalsRequired() && !approver && !earlier.contains(Boolean.TRUE)) {
+                throw new BusinessRuleException("APPROVER_SIGNS_TOO",
+                        "A " + r.requiredRole().replace('_', ' ') + " signs this request too: it waits for their signature first.");
+            }
+            if (count >= r.approvalsRequired() && r.coSignerRole() != null && approver && !earlier.contains(Boolean.FALSE)) {
+                throw new BusinessRuleException("CO_SIGNER_SIGNS_TOO",
+                        "This request also needs a " + r.coSignerRole().replace('_', ' ') + " co-signature.");
+            }
+            jdbc.sql("""
+                    INSERT INTO approvals.signatures (request_id, signer_id, signer_name, as_approver, note)
+                    VALUES (:r, :by, :name, :approver, :note)
+                    """).param("r", id).param("by", user.id()).param("name", user.label()).param("approver", approver)
+                    .param("note", note).update();
+            audit.record("approval.signed", "approval", id, null, Map.of("signature", count, "of", r.approvalsRequired(),
+                    "as", approver ? "approver" : "co-signer"));
+            if (count < r.approvalsRequired()) {
+                return get(id);
+            }
+        }
         decideInternal(id, approve, note, user);
         return get(id);
+    }
+
+    /** A second signatory: the policy names a role besides the approver's that may sign. */
+    private static boolean coSigner(CurrentUser user, RequestView r) {
+        return r.approvalsRequired() > 1 && r.coSignerRole() != null && user.roles().contains(r.coSignerRole());
+    }
+
+    private static boolean canDecide(CurrentUser user, RequestView r, Set<UUID> signed) {
+        return "PENDING".equals(r.status()) && !user.id().equals(r.requestedBy()) && !signed.contains(r.id())
+                && (Roles.canApproveAs(user.roles(), r.requiredRole()) || coSigner(user, r));
+    }
+
+    private Set<UUID> signedBy(String userId) {
+        return new HashSet<>(jdbc.sql("SELECT request_id FROM approvals.signatures WHERE signer_id = :u").param("u", userId)
+                .query(UUID.class).list());
+    }
+
+    @Override
+    public List<String> signers(UUID requestId) {
+        return jdbc.sql("SELECT signer_name FROM approvals.signatures WHERE request_id = :r ORDER BY signed_at, signer_name")
+                .param("r", requestId).query(String.class).list();
     }
 
     @Override
@@ -151,7 +202,7 @@ public class ApprovalService implements ApprovalsApi {
     public RequestView cancel(UUID id, String reason) {
         RequestView r = get(id);
         CurrentUser user = CurrentUserProvider.current();
-        if (!user.id().equals(r.requestedBy()) && !Roles.canApproveAs(user.roles(), r.requiredRole())) {
+        if (!user.id().equals(r.requestedBy()) && !Roles.canApproveAs(user.roles(), r.requiredRole()) && !coSigner(user, r)) {
             throw new BusinessRuleException("NOT_REQUESTER", "Only the person who asked, or an approver, can withdraw this request.");
         }
         withdraw(id, reason == null || reason.isBlank() ? "Withdrawn" : reason);
@@ -191,11 +242,11 @@ public class ApprovalService implements ApprovalsApi {
 
     private Policy policyFor(String actionType, BigDecimal amount) {
         return jdbc.sql("""
-                SELECT id, required_role, require_step_up FROM approvals.policies
+                SELECT id, required_role, require_step_up, approvals_required, co_signer_role FROM approvals.policies
                 WHERE action_type = :a AND active AND min_amount <= :amt AND (max_amount IS NULL OR :amt < max_amount)
                 ORDER BY min_amount DESC LIMIT 1
                 """).param("a", actionType).param("amt", amount).query(Policy.class).optional()
-                .orElse(new Policy(null, Roles.FINANCE_SUPERVISOR, true));
+                .orElse(new Policy(null, Roles.FINANCE_SUPERVISOR, true, 1, null));
     }
 
     public RequestView get(UUID id) {
@@ -229,8 +280,8 @@ public class ApprovalService implements ApprovalsApi {
         List<RequestView> all = jdbc.sql(SELECT + where + " ORDER BY r.requested_at DESC, r.id DESC").params(args)
                 .query(RequestView.class).list();
         if (decidable) {
-            all = all.stream().filter(r -> "PENDING".equals(r.status()) && !user.id().equals(r.requestedBy())
-                    && Roles.canApproveAs(user.roles(), r.requiredRole())).toList();
+            Set<UUID> signed = signedBy(user.id());
+            all = all.stream().filter(r -> canDecide(user, r, signed)).toList();
         }
         int limit = PageResult.limit(size);
         int offset = PageResult.offset(page, size);
@@ -241,8 +292,8 @@ public class ApprovalService implements ApprovalsApi {
     public Map<String, Long> counts() {
         CurrentUser user = CurrentUserProvider.current();
         List<RequestView> pending = jdbc.sql(SELECT + " WHERE r.status = 'PENDING'").query(RequestView.class).list();
-        long forMe = pending.stream().filter(r -> !user.id().equals(r.requestedBy())
-                && Roles.canApproveAs(user.roles(), r.requiredRole())).count();
+        Set<UUID> signed = signedBy(user.id());
+        long forMe = pending.stream().filter(r -> canDecide(user, r, signed)).count();
         long mine = pending.stream().filter(r -> user.id().equals(r.requestedBy())).count();
         return Map.of("pending", (long) pending.size(), "awaitingMe", forMe, "mine", mine);
     }
@@ -251,7 +302,8 @@ public class ApprovalService implements ApprovalsApi {
 
     public List<PolicyView> policies() {
         return jdbc.sql("""
-                SELECT id, action_type, min_amount, max_amount, required_role, require_step_up, description, active
+                SELECT id, action_type, min_amount, max_amount, required_role, require_step_up, description, active,
+                       approvals_required, co_signer_role
                 FROM approvals.policies ORDER BY action_type, min_amount
                 """).query(PolicyView.class).list();
     }
@@ -264,18 +316,28 @@ public class ApprovalService implements ApprovalsApi {
         if (in.requiredRole() != null && !Roles.ALL.contains(in.requiredRole())) {
             throw new BusinessRuleException("UNKNOWN_ROLE", "Unknown role " + in.requiredRole());
         }
+        int signatures = in.approvalsRequired() == null ? 1 : in.approvalsRequired();
+        if (signatures < 1 || signatures > 3) {
+            throw new BusinessRuleException("BAD_SIGNATURES", "A request needs one, two or three signatures.");
+        }
+        String coSigner = in.coSignerRole() == null || in.coSignerRole().isBlank() ? null : in.coSignerRole();
+        if (coSigner != null && !Roles.ALL.contains(coSigner)) {
+            throw new BusinessRuleException("UNKNOWN_ROLE", "Unknown role " + coSigner);
+        }
         UUID key = id != null ? id : Ids.newId();
         List<PolicyView> before = id == null ? List.of() : policies().stream().filter(p -> p.id().equals(id)).toList();
         jdbc.sql("""
-                INSERT INTO approvals.policies (id, action_type, min_amount, max_amount, required_role, require_step_up, description, active)
-                VALUES (:id, :a, :min, :max, :role, :step, :desc, :active)
+                INSERT INTO approvals.policies (id, action_type, min_amount, max_amount, required_role, require_step_up, description, active,
+                    approvals_required, co_signer_role)
+                VALUES (:id, :a, :min, :max, :role, :step, :desc, :active, :signatures, :coSigner)
                 ON CONFLICT (id) DO UPDATE SET action_type = EXCLUDED.action_type, min_amount = EXCLUDED.min_amount,
                   max_amount = EXCLUDED.max_amount, required_role = EXCLUDED.required_role,
-                  require_step_up = EXCLUDED.require_step_up, description = EXCLUDED.description, active = EXCLUDED.active
+                  require_step_up = EXCLUDED.require_step_up, description = EXCLUDED.description, active = EXCLUDED.active,
+                  approvals_required = EXCLUDED.approvals_required, co_signer_role = EXCLUDED.co_signer_role
                 """).param("id", key).param("a", in.actionType()).param("min", Amounts.money(in.minAmount()))
                 .param("max", in.maxAmount() == null ? null : Amounts.money(in.maxAmount()))
                 .param("role", in.requiredRole()).param("step", in.requireStepUp()).param("desc", in.description())
-                .param("active", in.active()).update();
+                .param("active", in.active()).param("signatures", signatures).param("coSigner", coSigner).update();
         audit.record("approval.policy.saved", "approval_policy", key, before.isEmpty() ? null : before.getFirst(), in);
         return policies().stream().filter(p -> p.id().equals(key)).findFirst().orElseThrow();
     }
@@ -284,14 +346,18 @@ public class ApprovalService implements ApprovalsApi {
             SELECT r.id, r.request_no, r.action_type, r.subject_type, r.subject_id, r.subject_ref, r.amount, r.summary,
                    r.payload::text AS payload, r.before_state::text AS before_state, r.after_state::text AS after_state,
                    r.status, r.required_role, r.require_step_up, r.requested_by, r.requested_name, r.requested_at,
-                   r.decided_by, r.decided_name, r.decided_at, r.decision_note
+                   r.decided_by, r.decided_name, r.decided_at, r.decision_note, r.approvals_required, r.co_signer_role,
+                   (SELECT count(*) FROM approvals.signatures s WHERE s.request_id = r.id) AS signature_count,
+                   (SELECT string_agg(s.signer_name, ', ' ORDER BY s.signed_at) FROM approvals.signatures s WHERE s.request_id = r.id) AS signed_by
             FROM approvals.requests r""";
 
-    record Policy(UUID id, String requiredRole, boolean requireStepUp) {
+    record Policy(UUID id, String requiredRole, boolean requireStepUp, int approvalsRequired, String coSignerRole) {
     }
 
+    /** {@code approvalsRequired}: signatures needed, from different people (1 to 3); {@code coSignerRole} may give the extra ones. */
     public record PolicyView(UUID id, String actionType, BigDecimal minAmount, BigDecimal maxAmount,
-                             String requiredRole, boolean requireStepUp, String description, boolean active) {
+                             String requiredRole, boolean requireStepUp, String description, boolean active,
+                             Integer approvalsRequired, String coSignerRole) {
     }
 
     public record RequestView(UUID id, String requestNo, String actionType, String subjectType, UUID subjectId,
@@ -299,13 +365,15 @@ public class ApprovalService implements ApprovalsApi {
                               String beforeState, String afterState, String status, String requiredRole,
                               boolean requireStepUp, String requestedBy, String requestedName,
                               OffsetDateTime requestedAt, String decidedBy, String decidedName,
-                              OffsetDateTime decidedAt, String decisionNote) {
+                              OffsetDateTime decidedAt, String decisionNote, int approvalsRequired, String coSignerRole,
+                              int signatureCount, String signedBy) {
 
         /** As the approver sees it: a second factor is asked for only when this installation enforces step-up. */
         RequestView effective(boolean stepUpEnforced) {
             return stepUpEnforced || !requireStepUp ? this : new RequestView(id, requestNo, actionType, subjectType, subjectId,
                     subjectRef, amount, summary, payload, beforeState, afterState, status, requiredRole, false, requestedBy,
-                    requestedName, requestedAt, decidedBy, decidedName, decidedAt, decisionNote);
+                    requestedName, requestedAt, decidedBy, decidedName, decidedAt, decisionNote, approvalsRequired, coSignerRole,
+                    signatureCount, signedBy);
         }
     }
 
