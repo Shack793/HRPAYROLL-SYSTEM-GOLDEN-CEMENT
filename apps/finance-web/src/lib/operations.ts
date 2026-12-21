@@ -80,7 +80,13 @@ export function weightName(operation: Operation, weight: "tare" | "gross"): stri
 export type TicketHistory = { id: number; action: string; actor_name: string | null; message: string | null; before_json: Record<string, unknown> | null;
   after_json: Record<string, unknown> | null; at: string };
 
-export type TicketDetail = { ticket: Ticket; history: TicketHistory[]; corrects?: Ticket; correctedBy?: Ticket };
+/**
+ * The weighing's ticket document: FINAL once the weighing is complete and settled (issued the first time it is opened, then
+ * the same file every time), PROVISIONAL until then (note says why), VOID after a void.
+ */
+export type TicketDocument = { standing: "FINAL" | "PROVISIONAL" | "VOID"; issuedAt: string | null; note: string | null; fileName: string };
+
+export type TicketDetail = { ticket: Ticket; history: TicketHistory[]; corrects?: Ticket; correctedBy?: Ticket; document?: TicketDocument };
 
 export type LoadingSlip = {
   id: string; slipNo: string; token: string; orderId: string; orderNo: string; orderStatus: string; collection: "PICKUP" | "DELIVERY";

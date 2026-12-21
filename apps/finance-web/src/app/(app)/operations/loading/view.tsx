@@ -1,18 +1,24 @@
 "use client";
 
-import { Badge, Button, Card, cn, Dialog, EmptyState, Input, NativeSelect, PageHeader, relative, Segmented, Skeleton, time, toast, toNumber } from "@pms/ui";
+import { Badge, Button, Card, cn, Dialog, EmptyState, Input, NativeSelect, PageHeader, relative, Segmented, Skeleton, time, toNumber } from "@pms/ui";
 import type { Tone } from "@pms/ui";
-import { Check, ChevronRight, Info, Lock, Minus, PackageCheck, Plus, ScanLine, TriangleAlert, Truck, Type, Undo2, Volume2, VolumeX, X } from "lucide-react";
+import { ArrowRight, ChevronRight, Eye, Lock, PackageCheck, ScanLine, TriangleAlert, Truck, Type, Volume2, VolumeX, X } from "lucide-react";
+import Link from "next/link";
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
 import { HistoryFold } from "@/components/history-fold";
 import { OperationsNav, OperationsError, RefreshStatus } from "@/components/operations/workspace";
 import { matchesQuery, SearchBox, today } from "@/components/toolbar";
-import { api, useAction, useApi } from "@/lib/api";
+import { useApi } from "@/lib/api";
 import { useCan, useMe } from "@/lib/me";
 import { MessageMenu } from "@/components/chat/drawer";
 import { arrivalChime, slipChats } from "@/lib/chat";
 import { type BayLane, type BayTruck, kg, type LoadingBoard, type LoadingSlip, OPS, qty } from "@/lib/operations";
+
+/** Where the warehouse marks a truck loaded: its slip opened in Warehouse → Loading, on the bay's day. */
+function warehouseHref(slipId: string, date: string) {
+  return `/operations/warehouse?tab=loading&slip=${slipId}${date === today() ? "" : `&day=${date}`}`;
+}
 
 type Stage = "all" | "bay" | "loaded" | "coming" | "held" | "gone";
 type Live = Exclude<Stage, "all">;
@@ -114,7 +120,8 @@ export default function LoadingBay() {
   const b = board.data;
   const weighbridge = !!b?.weighbridgeDispatch;
   const all = React.useMemo(() => b?.lanes.flatMap((l) => l.trucks) ?? [], [b]);
-  const canLoad = can("FINISHED_GOODS_MANAGE") || can("WEIGHBRIDGE_RECORD");
+  // The bay only watches: the warehouse marks trucks loaded. Warehouse staff get a way straight to the truck there.
+  const warehouse = can("FINISHED_GOODS_MANAGE");
   const opened = openId ? all.find((t) => t.slip.id === openId) ?? null : null;
   const openedLane = openId ? b?.lanes.find((l) => l.trucks.some((t) => t.slip.id === openId))?.label : undefined;
   const products = React.useMemo(() => [...new Map(all.map((t) => [t.slip.sku, t.slip.product])).entries()], [all]);
@@ -165,9 +172,11 @@ export default function LoadingBay() {
       </div>
 
       {board.error ? <OperationsError message={board.error.message} retry={() => board.refetch()} /> : null}
-      {b && !weighbridge ? (
+      {b ? (
         <p className="flex items-start gap-2 rounded-xl border border-accent/25 bg-accent-soft/60 px-4 py-2.5 text-[12.5px] text-accent-ink" data-testid="bay-mode">
-          <Info className="mt-0.5 size-4 shrink-0" />No weighbridge: load trucks the gate let in. The gate bills them as they leave.
+          <Eye className="mt-0.5 size-4 shrink-0" />
+          <span>View only: the warehouse marks trucks loaded.{weighbridge ? "" : " The gate bills them as they leave."}</span>
+          {warehouse ? <Link href="/operations/warehouse?tab=loading" className="ml-auto inline-flex shrink-0 items-center gap-1 font-semibold hover:underline">Warehouse<ArrowRight className="size-3.5" /></Link> : null}
         </p>
       ) : null}
 
@@ -214,7 +223,7 @@ export default function LoadingBay() {
       ) : (
         <div className="bay-lanes grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {busy.map(({ lane, trucks }) => (
-            <Lane key={lane.label} lane={lane} trucks={trucks} canLoad={canLoad} weighbridge={weighbridge} now={now} fresh={fresh}
+            <Lane key={lane.label} lane={lane} trucks={trucks} warehouse={warehouse ? date : null} weighbridge={weighbridge} now={now} fresh={fresh}
               onOpen={setOpenId} exact={exact} foldGone={stage !== "gone" && !q} />
           ))}
         </div>
@@ -223,8 +232,7 @@ export default function LoadingBay() {
         <p className="bay-free"><span>Free</span>{free.join(" · ")}</p>
       ) : null}
 
-      <TruckSheet truck={opened} lane={openedLane} canLoad={canLoad} weighbridge={weighbridge} tolerance={toNumber(b?.weightTolerance ?? 0.5)}
-        onClose={() => setOpenId(null)} />
+      <TruckSheet truck={opened} lane={openedLane} warehouse={warehouse ? date : null} weighbridge={weighbridge} onClose={() => setOpenId(null)} />
       <ScanDialog open={scanning} onClose={() => setScanning(false)} onCode={(code) => { setScanning(false); void setQ(code); submit(code); }} />
     </div>
   );
@@ -255,8 +263,8 @@ function useArrivals(all: BayTruck[], todayShown: boolean, sound: boolean): Set<
   return fresh;
 }
 
-function Lane({ lane, trucks: list, canLoad, weighbridge, now, fresh, onOpen, exact, foldGone }: {
-  lane: BayLane; trucks: BayTruck[]; canLoad: boolean; weighbridge: boolean; now: number; fresh: Set<string>;
+function Lane({ lane, trucks: list, warehouse, weighbridge, now, fresh, onOpen, exact, foldGone }: {
+  lane: BayLane; trucks: BayTruck[]; warehouse: string | null; weighbridge: boolean; now: number; fresh: Set<string>;
   onOpen: (id: string) => void; exact: string[]; foldGone: boolean;
 }) {
   const rank = (t: BayTruck) => ORDER[stageOf(t)] + (stageOf(t) === "bay" && !loadableOf(t, weighbridge) ? 1 : 0);
@@ -266,7 +274,7 @@ function Lane({ lane, trucks: list, canLoad, weighbridge, now, fresh, onOpen, ex
   const onBay = lane.trucks.filter((t) => stageOf(t) === "bay" || stageOf(t) === "loaded").length;
   const done = lane.trucks.filter((t) => t.slip.status === "DISPATCHED").length;
   const total = lane.trucks.filter((t) => t.slip.status !== "CANCELLED").length;
-  const card = (t: BayTruck) => <TruckCard key={t.slip.id} truck={t} canLoad={canLoad} weighbridge={weighbridge} now={now}
+  const card = (t: BayTruck) => <TruckCard key={t.slip.id} truck={t} warehouse={warehouse} weighbridge={weighbridge} now={now}
     fresh={fresh.has(t.slip.id)} onOpen={onOpen} found={exact.includes(t.slip.id)} />;
   return (
     <Card className="flex min-w-0 flex-col overflow-hidden" data-testid="bay-lane" aria-label={lane.label}>
@@ -363,16 +371,18 @@ function whereabouts(t: BayTruck, now: number, weighbridge: boolean): { text: st
   return { text: weighbridge ? "To weigh in" : "Not in yet", tone: "faint" };
 }
 
-/** A truck on the bay: open it to see it whole; ready, it is marked loaded with one press. */
-function TruckCard({ truck, canLoad, weighbridge, now, fresh, onOpen, found }: {
-  truck: BayTruck; canLoad: boolean; weighbridge: boolean; now: number; fresh: boolean; onOpen: (id: string) => void; found: boolean;
+/**
+ * A truck on the bay: open it to see it whole. The bay only watches; ready, the truck says so, and warehouse staff go
+ * straight to it in Warehouse → Loading, where it is marked loaded.
+ */
+function TruckCard({ truck, warehouse, weighbridge, now, fresh, onOpen, found }: {
+  truck: BayTruck; warehouse: string | null; weighbridge: boolean; now: number; fresh: boolean; onOpen: (id: string) => void; found: boolean;
 }) {
   const me = useMe();
   const s = truck.slip;
   const stage = stageOf(truck);
   const where = whereabouts(truck, now, weighbridge);
   const loadable = loadableOf(truck, weighbridge);
-  const ready = canLoad && loadable;
   const steps = stepsFor(weighbridge);
   const step = stepOf(truck);
   const w = weights(s, truck.ticket);
@@ -417,13 +427,16 @@ function TruckCard({ truck, canLoad, weighbridge, now, fresh, onOpen, found }: {
       ) : null}
       {s.status === "HELD" && s.holdReason ? <p className="rounded-lg bg-bad-soft px-2 py-1.5 text-[11.5px] text-bad">{s.holdReason}</p> : null}
 
-      {ready || (canLoad && stage === "loaded") || stage === "bay" || stage === "loaded" ? (
+      {stage === "bay" || stage === "loaded" ? (
         <div className="relative z-[2] flex items-center gap-2">
-          {ready ? (
-            <Button variant="primary" className="bay-load flex-1" onClick={() => onOpen(s.id)}><Check />Mark as loaded</Button>
-          ) : canLoad && stage === "loaded" ? (
-            <Button variant="secondary" size="sm" className="flex-1" onClick={() => onOpen(s.id)}>Change count</Button>
+          {stage === "bay" && loadable ? (
+            <span className="bay-ready flex-1" data-testid="bay-ready"><span className="bay-live" aria-hidden="true" />Ready to load</span>
           ) : <span className="flex-1" />}
+          {warehouse && (loadable || stage === "loaded") ? (
+            <Button asChild size="sm" variant={stage === "bay" ? "primary" : "secondary"}>
+              <Link href={warehouseHref(s.id, warehouse)} aria-label={`${s.vehicleReg ?? s.slipNo} in the warehouse`}>Warehouse<ArrowRight /></Link>
+            </Button>
+          ) : null}
           <MessageMenu options={slipChats(s.id, me.roles, "LOADING_BAY")} compact />
         </div>
       ) : (
@@ -452,77 +465,52 @@ function Steps({ step, labels, live, at }: { step: number; labels: readonly stri
 }
 
 /**
- * A truck opened from the bay: where it is, what it carries, and the bags put on it. Ready, it is marked loaded here; loaded,
- * its count can be corrected or the loading undone until it leaves. With the weighbridge, its loaded weight follows from its
- * empty weight and the bags, never typed.
+ * A truck opened from the bay: where it is, what it carries and what it weighs. The bay only watches: the warehouse marks
+ * trucks loaded, so warehouse staff have a way straight to the truck there. With the weighbridge, its loaded weight follows
+ * from its empty weight and the bags, never typed.
  */
-function TruckSheet({ truck, lane, canLoad, weighbridge, tolerance, onClose }: {
-  truck: BayTruck | null; lane?: string; canLoad: boolean; weighbridge: boolean; tolerance: number; onClose: () => void;
+function TruckSheet({ truck, lane, warehouse, weighbridge, onClose }: {
+  truck: BayTruck | null; lane?: string; warehouse: string | null; weighbridge: boolean; onClose: () => void;
 }) {
   const me = useMe();
   const s = truck?.slip ?? null;
   const ticket = truck?.ticket ?? null;
-  const [bags, setBags] = React.useState("");
-  React.useEffect(() => {
-    if (s) setBags(String(toNumber(s.bagsLoaded ?? s.quantity)));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [s?.id, s?.status]);
-  const undo = useAction((id: string) => api<LoadingSlip>(`${OPS}/loading-bay/slips/${id}/undo`, { body: {} }),
-    { success: (x) => `${x.vehicleReg ?? x.slipNo}: loading undone`, invalidate: ["/api/v1/operations"] });
-  const save = useAction((body: { id: string; bags: string | null; again: boolean }) =>
-    api<LoadingSlip>(`${OPS}/loading-bay/slips/${body.id}/loaded`, { body: { bags: body.bags } }), {
-    invalidate: ["/api/v1/operations"],
-    onSuccess: (x, input) => {
-      const what = `${x.vehicleReg ?? x.slipNo}: ${input.again ? "count now" : "loaded,"} ${qty(x.bagsLoaded ?? x.quantity, x.uom)}`;
-      toast.success(what, input.again ? undefined : { action: { label: "Undo", onClick: () => undo.mutate(x.id) }, duration: 10_000 });
-      onClose();
-    },
-  });
   if (!s || !truck) return null;
 
   const stage = stageOf(truck);
   const loaded = s.status === "LOADED";
-  const ready = canLoad && loadableOf(truck, weighbridge);
-  const editable = ready || (canLoad && loaded);
+  const loadable = loadableOf(truck, weighbridge);
   const bagged = s.uom === "BAG";
   const max = toNumber(s.quantity);
-  const n = toNumber(bags);
-  const bagsOk = !bagged || !editable || (Number.isInteger(n) && n > 0 && n <= max);
-  const short = bagged && editable && bagsOk && n < max ? max - n : 0;
-  // With the weighbridge, the exit bridge weighs the load against the whole slip: short past the tolerance, sales holds the truck.
-  const held = weighbridge && short > 0 && Math.round((short * 100_000) / max) / 1000 > tolerance;
-  const unchanged = loaded && (!bagged || toNumber(s.bagsLoaded ?? s.quantity) === n);
+  const bags = toNumber(s.bagsLoaded ?? s.quantity);
+  const short = bagged && loaded && bags < max ? max - bags : 0;
   const tare = toNumber(ticket?.first_kg ?? s.tareKg);
   const logged = s.grossKg ?? ticket?.gross_kg ?? null;
-  const load = bagsOk ? loadKg(s, bagged && editable ? n : undefined) : 0;
+  const load = loadKg(s);
   const gross = logged ? toNumber(logged) : tare && load > 0 ? tare + load : null;
   const net = logged && s.netKg ? toNumber(s.netKg) : gross !== null && tare ? gross - tare : null;
   const perBag = bagged && max ? (toNumber(s.tonnes) * 1000) / max : 0;
-  const loadNote = bagged ? `${(editable ? n : toNumber(s.bagsLoaded ?? s.quantity)).toLocaleString("en-GH")} bags × ${perBag.toLocaleString("en-GH")} kg` : `${qty(s.quantity, s.uom)} bulk`;
-  const busy = save.isPending || undo.isPending;
+  const loadNote = bagged ? `${bags.toLocaleString("en-GH")} bags × ${perBag.toLocaleString("en-GH")} kg` : `${qty(s.quantity, s.uom)} bulk`;
   const steps = stepsFor(weighbridge);
   const at = weighbridge ? [s.weighedInAt ?? ticket?.first_at, s.loadedAt, s.dispatchedAt] : [truck.pass?.entered_at, s.loadedAt, truck.pass?.exited_at ?? s.dispatchedAt];
-  const set = (v: number) => setBags(String(Math.max(1, Math.min(max, v))));
 
   return (
-    <Dialog open onOpenChange={(o) => !o && !busy && onClose()} className="bay-sheet max-w-xl"
+    <Dialog open onOpenChange={(o) => !o && onClose()} className="bay-sheet max-w-xl"
       title={<span className="flex flex-wrap items-center gap-2.5"><Plate reg={s.vehicleReg} /><BayBadge truck={truck} /></span>}
       description={`${s.customerName}${lane ? ` · ${lane}` : ""}`}
       footer={<>
         <MessageMenu options={slipChats(s.id, me.roles, "LOADING_BAY")} className="mr-auto" />
-        {canLoad && loaded ? <Button variant="ghost" onClick={() => undo.mutate(s.id, { onSuccess: onClose })} disabled={busy}><Undo2 />Undo loading</Button> : null}
-        <Button variant="ghost" onClick={onClose} disabled={busy} className="max-sm:hidden">Close</Button>
-        {ready ? (
-          <Button variant="primary" loading={save.isPending} disabled={!bagsOk} onClick={() => save.mutate({ id: s.id, bags: bagged ? bags : null, again: false })}><Check />Mark as loaded</Button>
-        ) : canLoad && loaded && bagged ? (
-          <Button variant="primary" loading={save.isPending} disabled={!bagsOk || unchanged} onClick={() => save.mutate({ id: s.id, bags, again: true })}><Check />Save count</Button>
+        <Button variant={warehouse && (loadable || loaded) ? "ghost" : "secondary"} onClick={onClose} className={warehouse && (loadable || loaded) ? "max-sm:hidden" : undefined}>Close</Button>
+        {warehouse && (loadable || loaded) ? (
+          <Button asChild variant="primary"><Link href={warehouseHref(s.id, warehouse)}>{loaded ? "Open in the warehouse" : "Load in the warehouse"}<ArrowRight /></Link></Button>
         ) : null}
       </>}>
       <div className="grid gap-5">
         <Steps step={stepOf(truck)} labels={steps} live={stage === "bay"} at={at} />
 
         <div className="grid gap-3 rounded-xl border border-border bg-surface-2/60 p-3.5">
-          <p className="text-[14.5px] text-fg"><span className="font-semibold tabular">{qty(s.quantity, s.uom)}</span> <span className="text-muted">{s.product}</span></p>
+          <p className="text-[14.5px] text-fg"><span className="font-semibold tabular">{qty(s.bagsLoaded ?? s.quantity, s.uom)}</span> <span className="text-muted">{s.product}</span>
+            {short ? <span className="ml-1.5 text-[12px] font-medium text-warn">{short.toLocaleString("en-GH")} short of the slip</span> : null}</p>
           <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-[12.5px] sm:grid-cols-4">
             <Fact label="Slip" mono>{s.slipNo}</Fact>
             <Fact label="Order" mono>{s.orderNo}</Fact>
@@ -531,33 +519,12 @@ function TruckSheet({ truck, lane, canLoad, weighbridge, tolerance, onClose }: {
           </dl>
         </div>
 
-        {stage === "bay" && !ready && truck.blocked ? (
+        {stage === "bay" && !loadable && truck.blocked ? (
           <p className="flex items-start gap-2 rounded-xl bg-warn-soft px-3 py-2.5 text-[12.5px] text-warn"><TriangleAlert className="mt-0.5 size-4 shrink-0" />{truck.blocked}</p>
-        ) : null}
-
-        {editable && bagged ? (
-          <div className="grid gap-2">
-            <p className="text-[12.5px] font-medium text-fg" id="bay-bags-label">Bags put on the truck</p>
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="bay-stepper">
-                <button type="button" onClick={() => set(n - 1)} disabled={n <= 1 || busy} aria-label="One bag fewer"><Minus /></button>
-                <Input inputMode="numeric" value={bags} onChange={(e) => setBags(e.target.value.replace(/[^0-9]/g, ""))} aria-labelledby="bay-bags-label"
-                  className="h-11 w-24 rounded-none border-x-0 text-center text-[18px] font-semibold tabular" autoFocus={!loaded} />
-                <button type="button" onClick={() => set(n + 1)} disabled={n >= max || busy} aria-label="One bag more"><Plus /></button>
-              </div>
-              <Button variant={n === max ? "secondary" : "ghost"} size="sm" onClick={() => setBags(String(max))} aria-pressed={n === max}>
-                Full load · {max.toLocaleString("en-GH")}
-              </Button>
-            </div>
-            {!bagsOk ? (
-              <p className="text-[12px] text-bad" role="alert">Whole bags, 1 to {max.toLocaleString("en-GH")}.</p>
-            ) : held ? (
-              <p className="flex items-start gap-1.5 text-[12px] text-warn" data-testid="short-load-hold"><TriangleAlert className="mt-[2px] size-3.5 shrink-0" aria-hidden />
-                {short.toLocaleString("en-GH")} short of the slip, over the {tolerance}% limit: sales will hold this truck at the exit bridge.</p>
-            ) : short ? (
-              <p className="text-[12px] font-medium text-warn" data-testid="short-load">{short.toLocaleString("en-GH")} short: billed for {n.toLocaleString("en-GH")}.</p>
-            ) : <p className="text-[12px] text-muted">Full load.</p>}
-          </div>
+        ) : stage === "bay" && loadable ? (
+          <p className="flex items-start gap-2 rounded-xl border border-accent/25 bg-accent-soft/60 px-3 py-2.5 text-[12.5px] text-accent-ink" data-testid="bay-ready-note">
+            <PackageCheck className="mt-0.5 size-4 shrink-0" />Ready to load. The warehouse marks it loaded.
+          </p>
         ) : null}
 
         {weighbridge || tare ? (

@@ -163,12 +163,7 @@ public class OrderReads {
     public OrderDetail detail(UUID id) {
         OrderView o = orders.get(id);
         if (access.isPortal()) {
-            if (!o.customerId().equals(access.portalCustomer()) || ("DRAFT".equals(o.status())
-                    && !o.createdBy().equals(access.user().id()) && !"OWNER".equals(access.portalAccess()))) {
-                throw NotFoundException.of("Order", id);
-            }
-            access.requirePortal(Set.of("OWNER", "BUYER", "ACCOUNTS", "VIEWER"), "view orders");
-            access.requireOwnOrder(id, o.createdBy());
+            access.requirePortalOrder(id, o.customerId(), o.status(), o.createdBy());
         } else {
             access.requireSent(o);
             access.requireCustomer(o.customerId());
@@ -240,7 +235,7 @@ public class OrderReads {
                     orders && Set.of("CONFIRMED", "LOADING").contains(s) && openSlips,
                     false,
                     pays && OrderService.PAYABLE.contains(s) && Set.of("BANK_TRANSFER","MOMO","WALLET").contains(o.paymentMethod()) && this.orders.paymentAmount(o.id()).signum() > 0,
-                    false, false, false,
+                    false,
                     pays && "CREDIT_HOLD".equals(s) && walletPays(o));
         }
         boolean staff = access.isOfficer() || access.canDecide();
@@ -257,14 +252,9 @@ public class OrderReads {
                 false, // distributors name their own trucks
                 decider && Set.of("CONFIRMED", "CREDIT_HOLD").contains(s),
                 false,
+                // Sales sends nothing for loading and marks nothing loaded: a paid and approved order goes to the plant by itself,
+                // the warehouse marks each truck loaded, and the gate (or the exit weighbridge) dispatches and bills it.
                 decider && "CREDIT".equals(o.paymentMethod()) && "CREDIT_HOLD".equals(s) && !orders.overrideAsked(o.id()),
-                // With the weighbridge dispatching, loading starts at the first truck's weigh-in and each truck is loaded,
-                // dispatched and billed at its weigh-out: sales has nothing to press.
-                staff && "CONFIRMED".equals(s) && openSlips && !settings.flag(SettingKey.SALES_WEIGHBRIDGE_DISPATCH),
-                // The loading bay marks each truck loaded; the sales manager keeps the order's button as a fallback.
-                decider && "LOADING".equals(s) && !settings.flag(SettingKey.SALES_WEIGHBRIDGE_DISPATCH)
-                        && slips.stream().anyMatch(x -> Set.of("ISSUED", "WEIGHED_IN", "LOADED").contains(x.status()))
-                        && slips.stream().noneMatch(x -> "HELD".equals(x.status())),
                 false);
     }
 

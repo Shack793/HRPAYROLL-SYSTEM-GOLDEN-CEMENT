@@ -8,6 +8,7 @@ use App\Models\AttendanceBreak;
 class BreakAllowance
 {
     public const DEFAULT_HOURS = 1.0;
+    public const DEFAULT_VARIANCE_MINUTES = 15;
 
     public static function hours(): float
     {
@@ -18,6 +19,17 @@ class BreakAllowance
         }
 
         return round(min(24, max(0, (float) $configured)), 2);
+    }
+
+    public static function varianceMinutes(): int
+    {
+        $configured = settings()['paidBreakVarianceMinutes'] ?? self::DEFAULT_VARIANCE_MINUTES;
+
+        if (! is_numeric($configured)) {
+            return self::DEFAULT_VARIANCE_MINUTES;
+        }
+
+        return (int) round(min(1440, max(0, (float) $configured)));
     }
 
     public static function minutes(?float $hours = null): int
@@ -67,6 +79,18 @@ class BreakAllowance
     public static function excessSeconds(int $actualSeconds, int $allowanceSeconds): int
     {
         return max(0, $actualSeconds - max(0, $allowanceSeconds));
+    }
+
+    public static function deductibleHoursForDay(int $actualSeconds, int $allowanceSeconds, int $varianceMinutes): int
+    {
+        $actualMinutes = intdiv(max(0, $actualSeconds), 60);
+        $allowanceMinutes = intdiv(max(0, $allowanceSeconds), 60);
+
+        if ($actualMinutes <= $allowanceMinutes + max(0, $varianceMinutes)) {
+            return 0;
+        }
+
+        return (int) ceil(($actualMinutes - $allowanceMinutes) / 60);
     }
 
     public static function attendanceHoursForStatus(float $workedHours, int $actualBreakSeconds, int $allowanceSeconds): float

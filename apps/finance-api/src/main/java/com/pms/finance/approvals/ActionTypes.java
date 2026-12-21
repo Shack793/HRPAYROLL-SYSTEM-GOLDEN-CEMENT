@@ -18,12 +18,16 @@ public final class ActionTypes {
     public static final String PRICE_LIST = "PRICE_LIST";
     public static final String SUPPLIER_BILL = "SUPPLIER_BILL";
     public static final String PAYMENT_RUN = "PAYMENT_RUN";
+    /** Paying a supplier before their bill. */
+    public static final String SUPPLIER_ADVANCE = "SUPPLIER_ADVANCE";
+    /** A supplier's credit note against a posted bill. */
+    public static final String SUPPLIER_DEBIT_NOTE = "SUPPLIER_DEBIT_NOTE";
     public static final String BUDGET = "BUDGET";
     /** Giving someone the finance manager or system administrator role (staff module). */
     public static final String STAFF_ROLE_GRANT = "STAFF_ROLE_GRANT";
 
     public static final List<String> ALL = List.of(CREDIT_NOTE, WRITE_OFF, REFUND, RECEIPT_REVERSAL, MANUAL_JOURNAL,
-            PERIOD_REOPEN, CREDIT_OVERRIDE, CREDIT_LIMIT_CHANGE, CREDIT_UNAPPLY, PRICE_LIST, SUPPLIER_BILL, PAYMENT_RUN, BUDGET, STAFF_ROLE_GRANT);
+            PERIOD_REOPEN, CREDIT_OVERRIDE, CREDIT_LIMIT_CHANGE, CREDIT_UNAPPLY, PRICE_LIST, SUPPLIER_BILL, PAYMENT_RUN, SUPPLIER_ADVANCE, SUPPLIER_DEBIT_NOTE, BUDGET, STAFF_ROLE_GRANT);
 
     private ActionTypes() {
     }

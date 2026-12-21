@@ -423,6 +423,7 @@ export default function Settings() {
                 enabled={faceNetworkRestricted}
                 breakAnyNetworkEnabled={['1', 'true', 1, true].includes(systemSettings?.breakAnyNetworkEnabled)}
                 paidBreakAllowanceHours={Number(systemSettings?.paidBreakAllowanceHours ?? 1)}
+                paidBreakVarianceMinutes={Number(systemSettings?.paidBreakVarianceMinutes ?? 15)}
               />
             </section>
           )}

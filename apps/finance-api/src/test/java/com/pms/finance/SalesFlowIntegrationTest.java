@@ -68,6 +68,8 @@ class SalesFlowIntegrationTest {
     @Autowired com.pms.finance.billing.BillingApi billing;
     @Autowired ReceivablesApi receivables;
     @Autowired com.pms.finance.platform.settings.SettingsService settings;
+    @Autowired com.pms.finance.sales.LoadingApi loadingApi;
+    @Autowired com.pms.finance.sales.internal.SalesDashboards dashboards;
     @MockitoBean StaffApi staff;
 
     UUID priceList;
@@ -553,14 +555,13 @@ class SalesFlowIntegrationTest {
 
         as(portal, () -> orders.assignTrucks(o.id(), List.of(
                 new Sales.TruckAssignment(first.id(), null, "gr 4521-22", "Kofi Asante", "+233244000111"))));
-        assertRule(() -> as(MANAGER, () -> orders.sendForLoading(o.id(), null)), "TRUCKS_MISSING");
+        // Each truck is checked at the gate against its own slip: the named one may come, the other not until it is named.
+        assertThat(loading.gate(first.slipNo()).problems()).noneMatch(p -> p.contains("No truck is named"));
+        assertThat(loading.gate(second.slipNo()).problems()).contains("No truck is named on this slip yet. The distributor adds the truck and driver on the portal.");
         as(portal, () -> orders.assignTrucks(o.id(), List.of(
                 new Sales.TruckAssignment(second.id(), null, "GN 2020-19", "Yaw Mensah", null))));
         // Nobody sends the order for loading: once confirmed, the gate admits its trucks and the first weigh-in starts loading.
         assertThat(loading.gate(first.slipNo()).problems()).noneMatch(p -> p.contains("loading"));
-        assertThat(as(portal, () -> reads.detail(o.id())).can().sendForLoading()).isFalse();
-        assertThat(as(MANAGER, () -> reads.detail(o.id())).can().sendForLoading()).isFalse();
-        assertThat(as(MANAGER, () -> reads.detail(o.id())).can().markLoaded()).isFalse();
         assertRule(() -> as(WEIGHBRIDGE, () -> loading.weighedIn(first.slipNo(), new LoadingService.WeighIn("AS 1111-20", new BigDecimal("15000"), "WB-1", null))),
                 "VEHICLE_MISMATCH");
         assertThat(orders.get(o.id()).status()).as("a refused truck starts nothing").isEqualTo("CONFIRMED");
@@ -608,7 +609,7 @@ class SalesFlowIntegrationTest {
     }
 
     @Test
-    void theOfficerSendsForLoadingMarksItLoadedAndTheDistributorConfirmsReceipt() {
+    void aPaidAndApprovedOrderGoesToThePlantByItselfAndItsFirstTruckInStartsTheLoading() {
         CustomerView c = distributor("ACCOUNT");
         CurrentUser portal = portalUser(c);
         assign(c, OFFICER);
@@ -616,95 +617,50 @@ class SalesFlowIntegrationTest {
         assertThat(as(MANAGER, () -> orders.approve(o.id(), null)).order().status()).isEqualTo("CONFIRMED");
         List<Sales.SlipView> slips = loading.forOrder(o.id());
 
-        // With the weighbridge dispatching (the default) there is no button to send it; the old step still works through the API.
-        assertThat(as(OFFICER, () -> reads.detail(o.id())).can().sendForLoading()).isFalse();
-        assertRule(() -> as(OFFICER, () -> orders.sendForLoading(o.id(), null)), "TRUCKS_MISSING");
         // Distributors name their own trucks: sales staff can't.
         assertRule(() -> as(OFFICER, () -> orders.assignTrucks(o.id(), List.of(
                 new Sales.TruckAssignment(slips.get(0).id(), null, "GE 7000-24", "Kwame Ofori", null)))), "DISTRIBUTOR_TRUCKS");
         assertThat(as(OFFICER, () -> reads.detail(o.id())).can().assignTrucks()).isFalse();
         assertThat(as(portal, () -> reads.detail(o.id())).can().assignTrucks()).isTrue();
+
+        // Nobody sends it for loading. Until every truck is named, the officer sees it waiting for the distributor's trucks.
+        assertThat(waitingForTrucks(o)).isTrue();
         as(portal, () -> orders.assignTrucks(o.id(), List.of(
-                new Sales.TruckAssignment(slips.get(0).id(), null, "GE 7001-24", "Kwame Ofori", null),
+                new Sales.TruckAssignment(slips.get(0).id(), null, "GE 7001-24", "Kwame Ofori", null))));
+        assertThat(loading.gate(slips.get(0).slipNo()).problems()).noneMatch(p -> p.contains("No truck is named"));
+        assertThat(loading.gate(slips.get(1).slipNo()).problems()).anyMatch(p -> p.contains("No truck is named"));
+        assertThat(waitingForTrucks(o)).isTrue();
+        as(portal, () -> orders.assignTrucks(o.id(), List.of(
                 new Sales.TruckAssignment(slips.get(1).id(), null, "GE 7002-24", "Yaw Boakye", null))));
-        assertRule(() -> as(OTHER_OFFICER, () -> orders.sendForLoading(o.id(), null)), "NOT_YOUR_DISTRIBUTOR");
-        assertRule(() -> as(portal, () -> orders.sendForLoading(o.id(), null)), "FORBIDDEN");
-        assertRule(() -> as(MANAGER, () -> loading.markLoaded(o.id(), null)), "NOT_LOADING");
+        assertThat(waitingForTrucks(o)).isFalse();
+        assertThat(orders.get(o.id()).status()).isEqualTo("CONFIRMED");
+        assertThat(as(portal, () -> reads.detail(o.id())).can().cancel()).as("nothing has started: the distributor may still cancel").isTrue();
 
-        Sales.OrderView sent = as(OFFICER, () -> orders.sendForLoading(o.id(), "Trucks are at the gate"));
-        assertThat(sent.status()).isEqualTo("LOADING");
-        assertThat(as(OFFICER, () -> orders.sendForLoading(o.id(), null)).version()).as("sending twice changes nothing").isEqualTo(sent.version());
+        // The first truck in at the gate starts the loading: from then on only sales staff may cancel.
+        as(OPERATOR, () -> { loadingApi.entered(slips.get(0).id(), java.time.OffsetDateTime.now()); return null; });
+        assertThat(orders.get(o.id()).status()).isEqualTo("LOADING");
         assertRule(() -> as(portal, () -> orders.cancel(o.id(), null)), "NOT_CANCELLABLE");
-        assertThat(loading.gate(slips.get(0).slipNo()).problems()).noneMatch(p -> p.contains("sent for loading"));
-        // With the weighbridge dispatching (the default), loading is automatic at each weigh-out: nothing to mark.
-        assertThat(as(MANAGER, () -> reads.detail(o.id())).can().markLoaded()).isFalse();
-        assertRule(() -> as(MANAGER, () -> loading.markLoaded(o.id(), null)), "LOADED_AT_WEIGHBRIDGE");
-
-        // Before the weighbridge is in use, the loading bay marks each truck loaded. The sales manager keeps the order's
-        // button as a fallback, which dispatches the trucks at the slip's weight; the sales officer only watches.
-        as(FINANCE, () -> settings.update("sales.weighbridge.dispatch", "false"));
-        try {
-            assertThat(as(MANAGER, () -> reads.detail(o.id())).can().markLoaded()).isTrue();
-            assertThat(as(OFFICER, () -> reads.detail(o.id())).can().markLoaded()).isFalse();
-            assertRule(() -> as(OFFICER, () -> loading.markLoaded(o.id(), null, loading.forOrder(o.id()).get(0).id())), "FORBIDDEN");
-            assertThat(as(portal, () -> reads.detail(o.id())).can().markLoaded()).isFalse();
-            markLoadedWithoutTheWeighbridge(o, portal);
-        } finally {
-            as(FINANCE, () -> settings.update("sales.weighbridge.dispatch", "true"));
-        }
+        as(OPERATOR, () -> { loadingApi.entered(slips.get(1).id(), java.time.OffsetDateTime.now()); return null; });
+        assertThat(as(OFFICER, () -> reads.detail(o.id())).events()).extracting(Sales.EventView::kind)
+                .containsOnlyOnce("LOADING_STARTED").doesNotContain("SENT_FOR_LOADING", "MARKED_LOADED");
     }
 
-    @Test void bulkLoadingValidatesTheWholeSelectionAndLeavesOtherTrucksOpen(){
-        var c=distributor("ACCOUNT");var portal=portalUser(c);assign(c,OFFICER);
-        var o=as(OFFICER,()->orders.create(order(c,1800,true)));as(MANAGER,()->orders.approve(o.id(),null));
-        var slips=loading.forOrder(o.id());
-        as(portal,()->orders.assignTrucks(o.id(),java.util.stream.IntStream.range(0,3).mapToObj(i->new Sales.TruckAssignment(slips.get(i).id(),null,"BULK-"+i+"-"+Ids.newToken(),"Test driver",null)).toList()));
-        as(FINANCE,()->settings.update("sales.weighbridge.dispatch","false"));
-        try {
-            as(OFFICER,()->orders.sendForLoading(o.id(),null));
-            assertRule(()->as(MANAGER,()->loading.markLoadedBatch(o.id(),null,List.of(slips.get(0).id(),Ids.newId()))),"INVALID_TRUCK");
-            assertRule(()->as(MANAGER,()->loading.markLoadedBatch(o.id(),null,List.of(slips.get(0).id(),slips.get(0).id()))),"DUPLICATE_TRUCK");
-            jdbc.sql("UPDATE sales.loading_slips SET status='HELD' WHERE id=:id").param("id",slips.get(1).id()).update();
-            assertRule(()->as(MANAGER,()->loading.markLoadedBatch(o.id(),null,List.of(slips.get(0).id(),slips.get(1).id()))),"TRUCK_HELD");
-            assertThat(loading.get(slips.get(0).id()).status()).isEqualTo("ISSUED");
-            jdbc.sql("UPDATE sales.loading_slips SET status='ISSUED' WHERE id=:id").param("id",slips.get(1).id()).update();
-            as(MANAGER,()->loading.markLoadedBatch(o.id(),null,List.of(slips.get(0).id(),slips.get(1).id())));
-            assertThat(loading.get(slips.get(0).id()).status()).isEqualTo("DISPATCHED");
-            assertThat(loading.get(slips.get(1).id()).status()).isEqualTo("DISPATCHED");
-            assertThat(loading.get(slips.get(2).id()).status()).isEqualTo("ISSUED");
-            assertThat(orders.get(o.id()).status()).isEqualTo("LOADING");
-        } finally {as(FINANCE,()->settings.update("sales.weighbridge.dispatch","true"));}
-    }
-
-    private void markLoadedWithoutTheWeighbridge(Sales.OrderView o, CurrentUser portal) {
-        // Marked loaded: both trucks leave, are billed, and the distributor is asked to confirm receipt.
-        var slips = loading.forOrder(o.id());
-        assertRule(() -> as(MANAGER, () -> loading.markLoaded(o.id(), null)), "TRUCK_REQUIRED");
-        Sales.OrderView partial = as(MANAGER, () -> loading.markLoaded(o.id(), null, slips.get(0).id()));
-        assertThat(partial.status()).isEqualTo("LOADING");
-        assertThat(loading.get(slips.get(1).id()).status()).isEqualTo("ISSUED");
-        Sales.OrderView loaded = as(MANAGER, () -> loading.markLoaded(o.id(), null, slips.get(1).id()));
-        assertThat(loaded.status()).isEqualTo("DISPATCHED");
-        assertThat(loading.forOrder(o.id())).allMatch(x -> "DISPATCHED".equals(x.status()) && x.bagsLoaded().compareTo(new BigDecimal("600")) == 0);
-        assertThat(jdbc.sql("SELECT count(*) FROM billing.billable_items WHERE order_ref = :o AND source_module = 'sales'")
-                .param("o", o.orderNo()).query(Long.class).single()).isEqualTo(2);
-        // Nothing was weighed: billing keeps no net weight, so the invoice says "not weighed" instead of showing the plan as weighed.
-        assertThat(jdbc.sql("SELECT count(*) FROM billing.billable_items WHERE order_ref = :o AND source_module = 'sales' AND net_kg IS NOT NULL")
-                .param("o", o.orderNo()).query(Long.class).single()).isZero();
-        assertThat(as(portal, () -> reads.detail(o.id())).can().confirmReceipt()).isTrue();
-        as(portal, () -> orders.confirmReceipt(o.id()));
-        assertThat(orders.get(o.id()).status()).isEqualTo("DELIVERED");
-        assertThat(as(portal, () -> reads.detail(o.id())).events()).extracting(Sales.EventView::kind)
-                .containsSubsequence("CONFIRMED", "SENT_FOR_LOADING", "MARKED_LOADED", "DISPATCHED", "DELIVERED");
+    /** Whether the sales officer's day lists the order as waiting for the distributor's trucks. */
+    @SuppressWarnings("unchecked")
+    private boolean waitingForTrucks(Sales.OrderView o) {
+        Map<String, Object> day = as(OFFICER, () -> dashboards.myDay());
+        return ((List<Sales.OrderView>) day.get("needsYou")).stream().anyMatch(x -> x.id().equals(o.id()));
     }
 
     @Test
-    void anOrderSentForLoadingCanBeCancelledByStaffUntilATruckIsWeighed() {
+    void anOrderWhoseTruckIsInCanBeCancelledByStaffUntilATruckIsWeighed() {
         CustomerView c = distributor("ACCOUNT");
         CurrentUser portal = portalUser(c);
         Sales.OrderView o = as(portal, () -> orders.create(order(c, 600, true)));
         as(MANAGER, () -> orders.approve(o.id(), null));
         clearForLoading(portal, o, "GW 1200-25");
+        assertThat(orders.get(o.id()).status()).isEqualTo("CONFIRMED");
+        as(OPERATOR, () -> { loadingApi.entered(loading.forOrder(o.id()).getFirst().id(), java.time.OffsetDateTime.now()); return null; });
         assertThat(orders.get(o.id()).status()).isEqualTo("LOADING");
         assertThat(as(MANAGER, () -> orders.cancel(o.id(), "Distributor called it off")).status()).isEqualTo("CANCELLED");
         assertThat(loading.forOrder(o.id())).allMatch(x -> "CANCELLED".equals(x.status()));
@@ -1096,8 +1052,6 @@ class SalesFlowIntegrationTest {
         String no="TST"+java.util.concurrent.ThreadLocalRandom.current().nextLong(1_000_000_000L,9_999_999_999L);
         var in=as(SCALE_SOFTWARE,()->weighbridge.ingest(scaleTicket(no,reg,null,"15000")));
         assertThat(in.outcome()).isEqualTo("WEIGHED_IN");
-        assertThat(as(MANAGER,()->reads.detail(order.id())).can().markLoaded()).as("loading is automatic").isFalse();
-        assertRule(()->as(MANAGER,()->loading.markLoaded(order.id(),null)),"LOADED_AT_WEIGHBRIDGE");
         var out=as(SCALE_SOFTWARE,()->weighbridge.ingest(scaleTicket(no,reg,"45000",null)));
         assertThat(out.outcome()).isEqualTo("DISPATCHED");
         Sales.SlipView gone=loading.get(slip.id());
@@ -1120,7 +1074,7 @@ class SalesFlowIntegrationTest {
         as(portal,()->orders.confirmReceipt(order.id()));
         assertThat(orders.get(order.id()).status()).isEqualTo("DELIVERED");
         assertThat(as(portal,()->reads.detail(order.id())).events()).extracting(Sales.EventView::kind)
-                .containsSubsequence("APPROVED","PAYMENT_CONFIRMED","CONFIRMED","SENT_FOR_LOADING","WEIGHED_IN","LOADED","DISPATCHED","DELIVERED");
+                .containsSubsequence("APPROVED","PAYMENT_CONFIRMED","CONFIRMED","LOADING_STARTED","WEIGHED_IN","LOADED","DISPATCHED","DELIVERED");
     }
 
     @Test void anUnpaidTruckIsNotLoadedAndManualEntryShowsWhy(){
@@ -1286,7 +1240,7 @@ class SalesFlowIntegrationTest {
                 "PER_DELIVERY", priceList, true, false, false, null, null, null, "Greater Accra", null, null, null)));
     }
 
-    /** Names a truck on every open slip and sends the order for loading. */
+    /** Names a truck on every open slip: paid and approved, the trucks may then come to the gate. */
     private void clearForLoading(CurrentUser portal, Sales.OrderView o, String... regs) {
         List<Sales.SlipView> open = loading.forOrder(o.id()).stream().filter(x -> "ISSUED".equals(x.status())).toList();
         List<Sales.TruckAssignment> trucks = new java.util.ArrayList<>();
@@ -1294,7 +1248,6 @@ class SalesFlowIntegrationTest {
             trucks.add(new Sales.TruckAssignment(open.get(i).id(), null, regs[Math.min(i, regs.length - 1)] + (i < regs.length ? "" : "-" + i), "Driver " + (i + 1), null));
         }
         as(portal, () -> orders.assignTrucks(o.id(), trucks));
-        as(MANAGER, () -> orders.sendForLoading(o.id(), null));
     }
 
     private void assign(CustomerView c, CurrentUser officer) {

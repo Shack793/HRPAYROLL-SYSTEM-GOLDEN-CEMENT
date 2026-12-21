@@ -19,14 +19,14 @@ const loading={...base,id:'66666666-6666-4666-8666-666666666662',slipNo:'LS-BROW
 const unweighed={...base,id:'66666666-6666-4666-8666-666666666663',slipNo:'LS-BROWSER-W3',truckSeq:3,status:'DISPATCHED',vehicleReg:'AS 1200-19',driverName:'Yaw Boateng',
  netKg:'30000',dispatchedAt:at,invoiceNo:'INV-BROWSER-2'};
 
-test('with the weighbridge on, sales never sends for loading or marks loaded: weights drive the order',async({page})=>{
+test('with the weighbridge on, sales has no loading step: weights drive the order',async({page})=>{
  test.setTimeout(120000);
  await login(page,'salesofficer');
  const orders=await(await page.request.get('/api/bff/api/v1/sales/orders?status=ALL&size=20')).json();
  const real=await(await page.request.get(`/api/bff/api/v1/sales/orders/${orders.items[0].id}`)).json();
  const ready=[weighed,loading,unweighed].map(s=>({...base,id:s.id,slipNo:s.slipNo,truckSeq:s.truckSeq,vehicleReg:s.vehicleReg,driverName:s.driverName,status:'ISSUED'}));
  let detail={...real,weighbridgeDispatch:true,order:{...real.order,status:'CONFIRMED',tonnes:'90',trucks:3},slips:ready,checks:[],claims:[],notices:[],invoices:[],
-  can:{...real.can,edit:false,cancel:false,approve:false,submit:false,reschedule:false,assignTrucks:false,sendForLoading:false,markLoaded:false}};
+  can:{...real.can,edit:false,cancel:false,approve:false,submit:false,reschedule:false,assignTrucks:false}};
  await page.route(`**/api/bff/api/v1/sales/orders/${real.order.id}`,r=>r.fulfill({json:detail}));
 
  await page.goto(`/sales/orders/${real.order.id}`,{waitUntil:'domcontentloaded'});

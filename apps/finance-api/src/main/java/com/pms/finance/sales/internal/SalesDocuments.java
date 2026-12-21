@@ -47,11 +47,9 @@ class SalesDocuments implements DocumentsApi.StatusSource, DocumentsApi.Reprinte
     private final DocumentsApi documents;
     private final FinanceProperties properties;
     private final OrderTruckPlans truckPlans;
-    private final com.pms.finance.platform.settings.SettingsService settings;
 
     SalesDocuments(JdbcClient jdbc, OrderService orders, LoadingService loading, CustomersApi customers, PricingApi pricing,
-                   DocumentsApi documents, FinanceProperties properties, OrderTruckPlans truckPlans,
-                   com.pms.finance.platform.settings.SettingsService settings) {
+                   DocumentsApi documents, FinanceProperties properties, OrderTruckPlans truckPlans) {
         this.jdbc = jdbc;
         this.orders = orders;
         this.loading = loading;
@@ -60,7 +58,6 @@ class SalesDocuments implements DocumentsApi.StatusSource, DocumentsApi.Reprinte
         this.documents = documents;
         this.properties = properties;
         this.truckPlans=truckPlans;
-        this.settings = settings;
     }
 
     /** The order PDF: the stored copy, or a new one if prices were fixed again since. Callers check access first. */
@@ -136,16 +133,15 @@ class SalesDocuments implements DocumentsApi.StatusSource, DocumentsApi.Reprinte
         model.put("pickupAt", s.pickupAt());
         model.put("customer", c);
         model.put("trucks", o.trucks());
-        // Whether the order is cleared for the plant, and who sent it if someone did, for the gate. With the weighbridge
-        // dispatching, a paid and approved (confirmed) order is cleared: nobody sends it.
-        boolean automatic = settings.flag(com.pms.finance.platform.settings.SettingKey.SALES_WEIGHBRIDGE_DISPATCH);
-        boolean released = List.of("LOADING", "DISPATCHED", "DELIVERED", "CLOSED").contains(o.status()) || (automatic && "CONFIRMED".equals(o.status()));
+        // Whether the order is cleared for the plant, for the gate. A paid and approved (confirmed) order is cleared by
+        // itself: nobody sends it. Orders a sales officer sent for loading before that step was retired keep their name.
+        boolean released = List.of("CONFIRMED", "LOADING", "DISPATCHED", "DELIVERED", "CLOSED").contains(o.status());
         model.put("released", released);
-        model.put("automatic", automatic);
         if (released) {
-            jdbc.sql("SELECT actor_name, at FROM sales.order_events WHERE order_id = :o AND kind = 'SENT_FOR_LOADING' ORDER BY id DESC LIMIT 1")
+            jdbc.sql("SELECT kind, actor_name, at FROM sales.order_events WHERE order_id = :o AND kind IN ('SENT_FOR_LOADING', 'CONFIRMED') "
+                            + "ORDER BY (kind = 'SENT_FOR_LOADING') DESC, id DESC LIMIT 1")
                     .param("o", o.id()).query((rs, n) -> {
-                        model.put("releasedBy", rs.getString("actor_name"));
+                        if ("SENT_FOR_LOADING".equals(rs.getString("kind"))) model.put("releasedBy", rs.getString("actor_name"));
                         model.put("releasedAt", rs.getObject("at", java.time.OffsetDateTime.class).atZoneSameInstant(java.time.ZoneId.of(properties.timeZone()))
                                 .format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", java.util.Locale.UK)));
                         return true;

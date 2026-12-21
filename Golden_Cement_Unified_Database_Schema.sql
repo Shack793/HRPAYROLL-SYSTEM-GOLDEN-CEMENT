@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict IocjxZv12TceQVIjizPHZr4MEvKU7eL1C7CUdcFeWoOe6gmcLaBr3faLbYWYzpz
+\restrict qiMHZYhfNfek4DVhCe54u9ZxHqVignvsd8SUV7Ec2gpzDnlwAh7cuGB4qDav3vB
 
 -- Dumped from database version 16.15 (Homebrew)
 -- Dumped by pg_dump version 16.15 (Homebrew)
@@ -885,6 +885,9 @@ CREATE TABLE approvals.policies (
     require_step_up boolean DEFAULT true NOT NULL,
     description text,
     active boolean DEFAULT true NOT NULL,
+    approvals_required integer DEFAULT 1 NOT NULL,
+    co_signer_role text,
+    CONSTRAINT policies_approvals_required_check CHECK (((approvals_required >= 1) AND (approvals_required <= 3))),
     CONSTRAINT policies_check CHECK (((max_amount IS NULL) OR (max_amount > min_amount)))
 );
 
@@ -916,8 +919,24 @@ CREATE TABLE approvals.requests (
     decided_name text,
     decided_at timestamp with time zone,
     decision_note text,
+    approvals_required integer DEFAULT 1 NOT NULL,
+    co_signer_role text,
     CONSTRAINT requests_check CHECK (((status = 'PENDING'::text) OR (decided_at IS NOT NULL))),
     CONSTRAINT requests_status_check CHECK ((status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text, 'REJECTED'::text, 'CANCELLED'::text])))
+);
+
+
+--
+-- Name: signatures; Type: TABLE; Schema: approvals; Owner: -
+--
+
+CREATE TABLE approvals.signatures (
+    request_id uuid NOT NULL,
+    signer_id text NOT NULL,
+    signer_name text,
+    as_approver boolean NOT NULL,
+    note text,
+    signed_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
 
@@ -935,6 +954,20 @@ CREATE TABLE banking.bank_accounts (
     kind text DEFAULT 'BANK'::text NOT NULL,
     active boolean DEFAULT true NOT NULL,
     CONSTRAINT bank_accounts_kind_check CHECK ((kind = ANY (ARRAY['BANK'::text, 'MOMO'::text])))
+);
+
+
+--
+-- Name: payment_matches; Type: TABLE; Schema: banking; Owner: -
+--
+
+CREATE TABLE banking.payment_matches (
+    line_id uuid NOT NULL,
+    kind text NOT NULL,
+    payment_id uuid NOT NULL,
+    amount numeric(19,2) NOT NULL,
+    matched boolean DEFAULT false NOT NULL,
+    CONSTRAINT payment_matches_kind_check CHECK ((kind = ANY (ARRAY['PAYMENT'::text, 'ADVANCE'::text])))
 );
 
 
@@ -975,6 +1008,8 @@ CREATE TABLE banking.statement_lines (
     decided_by text,
     decided_name text,
     decided_at timestamp with time zone,
+    suggested_supplier_id uuid,
+    payment_ref text,
     CONSTRAINT statement_lines_amount_check CHECK ((amount > (0)::numeric)),
     CONSTRAINT statement_lines_direction_check CHECK ((direction = ANY (ARRAY['IN'::text, 'OUT'::text]))),
     CONSTRAINT statement_lines_status_check CHECK ((status = ANY (ARRAY['UNMATCHED'::text, 'SUGGESTED'::text, 'MATCHED'::text, 'IGNORED'::text])))
@@ -8037,6 +8072,75 @@ CREATE TABLE notifications.outbox (
 
 
 --
+-- Name: advance_applications; Type: TABLE; Schema: payables; Owner: -
+--
+
+CREATE TABLE payables.advance_applications (
+    id uuid NOT NULL,
+    advance_id uuid NOT NULL,
+    bill_id uuid NOT NULL,
+    amount numeric(19,2) NOT NULL,
+    base_amount numeric(19,2) NOT NULL,
+    entry_id uuid NOT NULL,
+    applied_by text,
+    applied_name text,
+    applied_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT advance_applications_amount_check CHECK ((amount > (0)::numeric))
+);
+
+
+--
+-- Name: advances; Type: TABLE; Schema: payables; Owner: -
+--
+
+CREATE TABLE payables.advances (
+    id uuid NOT NULL,
+    advance_no text NOT NULL,
+    supplier_id uuid NOT NULL,
+    currency character(3) NOT NULL,
+    amount numeric(19,2) NOT NULL,
+    fx_rate numeric(18,8),
+    applied_total numeric(19,2) DEFAULT 0 NOT NULL,
+    po_ref text,
+    purpose text NOT NULL,
+    status text NOT NULL,
+    approval_request_id uuid,
+    approved_name text,
+    approved_at timestamp with time zone,
+    paid_ref text,
+    paid_at timestamp with time zone,
+    paid_entry_id uuid,
+    paid_name text,
+    created_by text,
+    created_name text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT advances_amount_check CHECK ((amount > (0)::numeric)),
+    CONSTRAINT advances_check CHECK ((applied_total <= amount)),
+    CONSTRAINT advances_status_check CHECK ((status = ANY (ARRAY['PENDING_APPROVAL'::text, 'APPROVED'::text, 'PAID'::text, 'CLOSED'::text, 'REJECTED'::text])))
+);
+
+
+--
+-- Name: bill_files; Type: TABLE; Schema: payables; Owner: -
+--
+
+CREATE TABLE payables.bill_files (
+    id uuid NOT NULL,
+    bill_id uuid NOT NULL,
+    kind text NOT NULL,
+    file_name text NOT NULL,
+    content_type text NOT NULL,
+    size_bytes integer NOT NULL,
+    content bytea NOT NULL,
+    uploaded_by text,
+    uploaded_name text,
+    uploaded_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT bill_files_kind_check CHECK ((kind = ANY (ARRAY['INVOICE'::text, 'WAYBILL'::text, 'WEIGHBRIDGE_TICKET'::text, 'OTHER'::text]))),
+    CONSTRAINT bill_files_size_bytes_check CHECK ((size_bytes > 0))
+);
+
+
+--
 -- Name: bill_lines; Type: TABLE; Schema: payables; Owner: -
 --
 
@@ -8052,8 +8156,35 @@ CREATE TABLE payables.bill_lines (
     unit_price numeric(19,4) NOT NULL,
     net_amount numeric(19,2) NOT NULL,
     tax_code text,
-    tax_amount numeric(19,2) DEFAULT 0 NOT NULL
+    tax_amount numeric(19,2) DEFAULT 0 NOT NULL,
+    withhold boolean DEFAULT true NOT NULL,
+    grn_cost numeric(19,2),
+    fx_difference numeric(19,2),
+    ppv numeric(19,2),
+    landed_method text,
+    CONSTRAINT bill_lines_landed_method_check CHECK ((landed_method = ANY (ARRAY['VALUE'::text, 'WEIGHT'::text, 'QUANTITY'::text])))
 );
+
+
+--
+-- Name: COLUMN bill_lines.withhold; Type: COMMENT; Schema: payables; Owner: -
+--
+
+COMMENT ON COLUMN payables.bill_lines.withhold IS 'Withholding tax applies to this line (false for duties and other costs passed on at cost)';
+
+
+--
+-- Name: COLUMN bill_lines.grn_cost; Type: COMMENT; Schema: payables; Owner: -
+--
+
+COMMENT ON COLUMN payables.bill_lines.grn_cost IS 'Cedis that clear goods received not invoiced: the received cost of what this line bills';
+
+
+--
+-- Name: COLUMN bill_lines.ppv; Type: COMMENT; Schema: payables; Owner: -
+--
+
+COMMENT ON COLUMN payables.bill_lines.ppv IS 'Purchase price variance in cedis: bill price against the received cost';
 
 
 --
@@ -8101,12 +8232,60 @@ CREATE TABLE payables.bills (
     created_by text,
     created_name text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    credited_total numeric(19,2) DEFAULT 0 NOT NULL,
+    advance_applied numeric(19,2) DEFAULT 0 NOT NULL,
+    hold_reason text,
+    held_at timestamp with time zone,
+    release_kind text,
+    release_ref text,
+    release_note text,
+    released_by text,
+    released_name text,
+    released_at timestamp with time zone,
+    void_reason text,
+    voided_name text,
+    voided_at timestamp with time zone,
     CONSTRAINT bills_check CHECK ((total = (subtotal + tax_total))),
-    CONSTRAINT bills_check1 CHECK ((paid_total <= total)),
     CONSTRAINT bills_fx_rate_check CHECK ((fx_rate > (0)::numeric)),
     CONSTRAINT bills_match_status_check CHECK ((match_status = ANY (ARRAY['NOT_REQUIRED'::text, 'MATCHED'::text, 'VARIANCE'::text, 'NO_GRN'::text]))),
-    CONSTRAINT bills_status_check CHECK ((status = ANY (ARRAY['DRAFT'::text, 'PENDING_APPROVAL'::text, 'POSTED'::text, 'PART_PAID'::text, 'PAID'::text, 'REJECTED'::text, 'VOID'::text]))),
+    CONSTRAINT bills_release_kind_check CHECK ((release_kind = ANY (ARRAY['CREDIT_NOTE'::text, 'PO_AMENDMENT'::text]))),
+    CONSTRAINT bills_settled_check CHECK (((paid_total + credited_total) <= total)),
+    CONSTRAINT bills_status_check CHECK ((status = ANY (ARRAY['DRAFT'::text, 'ON_HOLD'::text, 'PENDING_APPROVAL'::text, 'POSTED'::text, 'PART_PAID'::text, 'PAID'::text, 'REJECTED'::text, 'VOID'::text]))),
     CONSTRAINT bills_total_check CHECK ((total > (0)::numeric))
+);
+
+
+--
+-- Name: debit_notes; Type: TABLE; Schema: payables; Owner: -
+--
+
+CREATE TABLE payables.debit_notes (
+    id uuid NOT NULL,
+    note_no text NOT NULL,
+    supplier_id uuid NOT NULL,
+    bill_id uuid NOT NULL,
+    supplier_credit_ref text NOT NULL,
+    note_date date NOT NULL,
+    currency character(3) NOT NULL,
+    fx_rate numeric(18,8) NOT NULL,
+    net_amount numeric(19,2) NOT NULL,
+    tax_amount numeric(19,2) DEFAULT 0 NOT NULL,
+    total numeric(19,2) NOT NULL,
+    account_code text NOT NULL,
+    reason text NOT NULL,
+    status text NOT NULL,
+    approval_request_id uuid,
+    posted_entry_id uuid,
+    approved_name text,
+    approved_at timestamp with time zone,
+    created_by text,
+    created_name text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT debit_notes_check CHECK ((total = (net_amount + tax_amount))),
+    CONSTRAINT debit_notes_fx_rate_check CHECK ((fx_rate > (0)::numeric)),
+    CONSTRAINT debit_notes_net_amount_check CHECK ((net_amount > (0)::numeric)),
+    CONSTRAINT debit_notes_status_check CHECK ((status = ANY (ARRAY['WAITING_BILL'::text, 'PENDING_APPROVAL'::text, 'POSTED'::text, 'REJECTED'::text, 'CANCELLED'::text]))),
+    CONSTRAINT debit_notes_tax_amount_check CHECK ((tax_amount >= (0)::numeric))
 );
 
 
@@ -8136,6 +8315,51 @@ CREATE TABLE payables.goods_received (
 
 
 --
+-- Name: grn_returns; Type: TABLE; Schema: payables; Owner: -
+--
+
+CREATE TABLE payables.grn_returns (
+    id uuid NOT NULL,
+    return_no text NOT NULL,
+    grn_id uuid NOT NULL,
+    sku text,
+    quantity numeric(19,3) NOT NULL,
+    base_amount numeric(19,2) DEFAULT 0 NOT NULL,
+    reason text NOT NULL,
+    entry_id uuid,
+    created_by text,
+    created_name text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT grn_returns_quantity_check CHECK ((quantity > (0)::numeric))
+);
+
+
+--
+-- Name: landed_cost_allocations; Type: TABLE; Schema: payables; Owner: -
+--
+
+CREATE TABLE payables.landed_cost_allocations (
+    id uuid NOT NULL,
+    bill_id uuid NOT NULL,
+    line_no integer NOT NULL,
+    grn_no text NOT NULL,
+    method text NOT NULL,
+    basis numeric(19,4) NOT NULL,
+    share numeric(9,6) NOT NULL,
+    txn_amount numeric(19,2) NOT NULL,
+    base_amount numeric(19,2) NOT NULL,
+    inventory_account text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    on_hand_share numeric(9,6),
+    to_stock numeric(19,2),
+    to_cost_of_sales numeric(19,2),
+    CONSTRAINT landed_cost_allocations_method_check CHECK ((method = ANY (ARRAY['VALUE'::text, 'WEIGHT'::text, 'QUANTITY'::text]))),
+    CONSTRAINT landed_cost_allocations_on_hand_share_check CHECK (((on_hand_share >= (0)::numeric) AND (on_hand_share <= (1)::numeric))),
+    CONSTRAINT landed_cost_allocations_share_check CHECK (((share > (0)::numeric) AND (share <= (1)::numeric)))
+);
+
+
+--
 -- Name: payment_run_items; Type: TABLE; Schema: payables; Owner: -
 --
 
@@ -8152,6 +8376,8 @@ CREATE TABLE payables.payment_run_items (
     payout_ref text,
     paid_at timestamp with time zone,
     paid_entry_id uuid,
+    payment_fx_rate numeric(18,8),
+    CONSTRAINT payment_run_items_payment_fx_rate_check CHECK ((payment_fx_rate > (0)::numeric)),
     CONSTRAINT payment_run_items_status_check CHECK ((status = ANY (ARRAY['PENDING'::text, 'PAID'::text, 'FAILED'::text])))
 );
 
@@ -8179,6 +8405,41 @@ CREATE TABLE payables.payment_runs (
 
 
 --
+-- Name: ppv_closes; Type: TABLE; Schema: payables; Owner: -
+--
+
+CREATE TABLE payables.ppv_closes (
+    id uuid NOT NULL,
+    period character(7) NOT NULL,
+    ppv_total numeric(19,2) NOT NULL,
+    to_inventory numeric(19,2) DEFAULT 0 NOT NULL,
+    to_cost_of_sales numeric(19,2) NOT NULL,
+    entry_id uuid NOT NULL,
+    closed_by text,
+    closed_name text,
+    closed_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: supplier_files; Type: TABLE; Schema: payables; Owner: -
+--
+
+CREATE TABLE payables.supplier_files (
+    id uuid NOT NULL,
+    supplier_id uuid NOT NULL,
+    kind text NOT NULL,
+    file_name text NOT NULL,
+    content_type text NOT NULL,
+    content bytea NOT NULL,
+    uploaded_by text,
+    uploaded_name text,
+    uploaded_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT supplier_files_kind_check CHECK ((kind = 'WHT_EXEMPTION'::text))
+);
+
+
+--
 -- Name: suppliers; Type: TABLE; Schema: payables; Owner: -
 --
 
@@ -8202,9 +8463,12 @@ CREATE TABLE payables.suppliers (
     default_expense_account text,
     status text DEFAULT 'ACTIVE'::text NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    wht_exempt boolean DEFAULT false NOT NULL,
+    wht_exempt_cert_no text,
+    wht_exempt_expires_on date,
     CONSTRAINT suppliers_category_check CHECK ((category = ANY (ARRAY['RAW_MATERIAL'::text, 'ENERGY'::text, 'PACKAGING'::text, 'SERVICES'::text, 'LOGISTICS'::text, 'SPARES'::text, 'OTHER'::text]))),
     CONSTRAINT suppliers_status_check CHECK ((status = ANY (ARRAY['ACTIVE'::text, 'BLOCKED'::text, 'CLOSED'::text]))),
-    CONSTRAINT suppliers_wht_type_check CHECK ((wht_type = ANY (ARRAY['GOODS'::text, 'SERVICES'::text, 'WORKS'::text, 'EXEMPT'::text])))
+    CONSTRAINT suppliers_wht_type_check CHECK ((wht_type = ANY (ARRAY['GOODS'::text, 'SERVICES'::text, 'WORKS'::text])))
 );
 
 
@@ -11760,11 +12024,27 @@ ALTER TABLE ONLY approvals.requests
 
 
 --
+-- Name: signatures signatures_pkey; Type: CONSTRAINT; Schema: approvals; Owner: -
+--
+
+ALTER TABLE ONLY approvals.signatures
+    ADD CONSTRAINT signatures_pkey PRIMARY KEY (request_id, signer_id);
+
+
+--
 -- Name: bank_accounts bank_accounts_pkey; Type: CONSTRAINT; Schema: banking; Owner: -
 --
 
 ALTER TABLE ONLY banking.bank_accounts
     ADD CONSTRAINT bank_accounts_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: payment_matches payment_matches_pkey; Type: CONSTRAINT; Schema: banking; Owner: -
+--
+
+ALTER TABLE ONLY banking.payment_matches
+    ADD CONSTRAINT payment_matches_pkey PRIMARY KEY (line_id, kind, payment_id);
 
 
 --
@@ -13992,6 +14272,38 @@ ALTER TABLE ONLY notifications.outbox
 
 
 --
+-- Name: advance_applications advance_applications_pkey; Type: CONSTRAINT; Schema: payables; Owner: -
+--
+
+ALTER TABLE ONLY payables.advance_applications
+    ADD CONSTRAINT advance_applications_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: advances advances_advance_no_key; Type: CONSTRAINT; Schema: payables; Owner: -
+--
+
+ALTER TABLE ONLY payables.advances
+    ADD CONSTRAINT advances_advance_no_key UNIQUE (advance_no);
+
+
+--
+-- Name: advances advances_pkey; Type: CONSTRAINT; Schema: payables; Owner: -
+--
+
+ALTER TABLE ONLY payables.advances
+    ADD CONSTRAINT advances_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: bill_files bill_files_pkey; Type: CONSTRAINT; Schema: payables; Owner: -
+--
+
+ALTER TABLE ONLY payables.bill_files
+    ADD CONSTRAINT bill_files_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: bill_lines bill_lines_pkey; Type: CONSTRAINT; Schema: payables; Owner: -
 --
 
@@ -14024,6 +14336,22 @@ ALTER TABLE ONLY payables.bills
 
 
 --
+-- Name: debit_notes debit_notes_note_no_key; Type: CONSTRAINT; Schema: payables; Owner: -
+--
+
+ALTER TABLE ONLY payables.debit_notes
+    ADD CONSTRAINT debit_notes_note_no_key UNIQUE (note_no);
+
+
+--
+-- Name: debit_notes debit_notes_pkey; Type: CONSTRAINT; Schema: payables; Owner: -
+--
+
+ALTER TABLE ONLY payables.debit_notes
+    ADD CONSTRAINT debit_notes_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: goods_received goods_received_grn_no_key; Type: CONSTRAINT; Schema: payables; Owner: -
 --
 
@@ -14037,6 +14365,30 @@ ALTER TABLE ONLY payables.goods_received
 
 ALTER TABLE ONLY payables.goods_received
     ADD CONSTRAINT goods_received_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: grn_returns grn_returns_pkey; Type: CONSTRAINT; Schema: payables; Owner: -
+--
+
+ALTER TABLE ONLY payables.grn_returns
+    ADD CONSTRAINT grn_returns_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: grn_returns grn_returns_return_no_key; Type: CONSTRAINT; Schema: payables; Owner: -
+--
+
+ALTER TABLE ONLY payables.grn_returns
+    ADD CONSTRAINT grn_returns_return_no_key UNIQUE (return_no);
+
+
+--
+-- Name: landed_cost_allocations landed_cost_allocations_pkey; Type: CONSTRAINT; Schema: payables; Owner: -
+--
+
+ALTER TABLE ONLY payables.landed_cost_allocations
+    ADD CONSTRAINT landed_cost_allocations_pkey PRIMARY KEY (id);
 
 
 --
@@ -14061,6 +14413,22 @@ ALTER TABLE ONLY payables.payment_runs
 
 ALTER TABLE ONLY payables.payment_runs
     ADD CONSTRAINT payment_runs_run_no_key UNIQUE (run_no);
+
+
+--
+-- Name: ppv_closes ppv_closes_pkey; Type: CONSTRAINT; Schema: payables; Owner: -
+--
+
+ALTER TABLE ONLY payables.ppv_closes
+    ADD CONSTRAINT ppv_closes_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: supplier_files supplier_files_pkey; Type: CONSTRAINT; Schema: payables; Owner: -
+--
+
+ALTER TABLE ONLY payables.supplier_files
+    ADD CONSTRAINT supplier_files_pkey PRIMARY KEY (id);
 
 
 --
@@ -15419,6 +15787,20 @@ CREATE INDEX ix_lines_status ON banking.statement_lines USING btree (status, lin
 
 
 --
+-- Name: ix_payment_matches; Type: INDEX; Schema: banking; Owner: -
+--
+
+CREATE INDEX ix_payment_matches ON banking.payment_matches USING btree (kind, payment_id);
+
+
+--
+-- Name: ux_payment_matched; Type: INDEX; Schema: banking; Owner: -
+--
+
+CREATE UNIQUE INDEX ux_payment_matched ON banking.payment_matches USING btree (kind, payment_id) WHERE matched;
+
+
+--
 -- Name: ix_invoices_customer; Type: INDEX; Schema: billing; Owner: -
 --
 
@@ -16175,6 +16557,27 @@ CREATE INDEX ix_outbox_due ON notifications.outbox USING btree (status, next_att
 
 
 --
+-- Name: ix_advance_applications_bill; Type: INDEX; Schema: payables; Owner: -
+--
+
+CREATE INDEX ix_advance_applications_bill ON payables.advance_applications USING btree (bill_id);
+
+
+--
+-- Name: ix_advances_supplier; Type: INDEX; Schema: payables; Owner: -
+--
+
+CREATE INDEX ix_advances_supplier ON payables.advances USING btree (supplier_id, status);
+
+
+--
+-- Name: ix_bill_files; Type: INDEX; Schema: payables; Owner: -
+--
+
+CREATE INDEX ix_bill_files ON payables.bill_files USING btree (bill_id, uploaded_at);
+
+
+--
 -- Name: ix_bill_lines_grn; Type: INDEX; Schema: payables; Owner: -
 --
 
@@ -16189,6 +16592,41 @@ CREATE INDEX ix_bills_status_due ON payables.bills USING btree (status, due_date
 
 
 --
+-- Name: ix_debit_notes_bill; Type: INDEX; Schema: payables; Owner: -
+--
+
+CREATE INDEX ix_debit_notes_bill ON payables.debit_notes USING btree (bill_id);
+
+
+--
+-- Name: ix_grn_returns_grn; Type: INDEX; Schema: payables; Owner: -
+--
+
+CREATE INDEX ix_grn_returns_grn ON payables.grn_returns USING btree (grn_id);
+
+
+--
+-- Name: ix_landed_bill; Type: INDEX; Schema: payables; Owner: -
+--
+
+CREATE INDEX ix_landed_bill ON payables.landed_cost_allocations USING btree (bill_id);
+
+
+--
+-- Name: ix_landed_grn; Type: INDEX; Schema: payables; Owner: -
+--
+
+CREATE INDEX ix_landed_grn ON payables.landed_cost_allocations USING btree (grn_no);
+
+
+--
+-- Name: ix_ppv_closes_period; Type: INDEX; Schema: payables; Owner: -
+--
+
+CREATE INDEX ix_ppv_closes_period ON payables.ppv_closes USING btree (period);
+
+
+--
 -- Name: ix_run_items_run; Type: INDEX; Schema: payables; Owner: -
 --
 
@@ -16196,10 +16634,24 @@ CREATE INDEX ix_run_items_run ON payables.payment_run_items USING btree (run_id)
 
 
 --
+-- Name: ix_supplier_files; Type: INDEX; Schema: payables; Owner: -
+--
+
+CREATE INDEX ix_supplier_files ON payables.supplier_files USING btree (supplier_id, kind, uploaded_at DESC);
+
+
+--
 -- Name: ux_bills_supplier_invoice; Type: INDEX; Schema: payables; Owner: -
 --
 
-CREATE UNIQUE INDEX ux_bills_supplier_invoice ON payables.bills USING btree (supplier_id, supplier_invoice_no) WHERE (status <> 'REJECTED'::text);
+CREATE UNIQUE INDEX ux_bills_supplier_invoice ON payables.bills USING btree (supplier_id, supplier_invoice_no) WHERE (status <> ALL (ARRAY['REJECTED'::text, 'VOID'::text]));
+
+
+--
+-- Name: ux_debit_notes_ref; Type: INDEX; Schema: payables; Owner: -
+--
+
+CREATE UNIQUE INDEX ux_debit_notes_ref ON payables.debit_notes USING btree (supplier_id, supplier_credit_ref) WHERE (status <> ALL (ARRAY['REJECTED'::text, 'CANCELLED'::text]));
 
 
 --
@@ -16952,6 +17404,20 @@ CREATE TRIGGER trg_requests_no_delete BEFORE DELETE ON approvals.requests FOR EA
 
 
 --
+-- Name: signatures trg_signatures_no_delete; Type: TRIGGER; Schema: approvals; Owner: -
+--
+
+CREATE TRIGGER trg_signatures_no_delete BEFORE DELETE ON approvals.signatures FOR EACH ROW EXECUTE FUNCTION platform.refuse_change();
+
+
+--
+-- Name: signatures trg_signatures_no_update; Type: TRIGGER; Schema: approvals; Owner: -
+--
+
+CREATE TRIGGER trg_signatures_no_update BEFORE UPDATE ON approvals.signatures FOR EACH ROW EXECUTE FUNCTION platform.refuse_change();
+
+
+--
 -- Name: invoices trg_invoices_locked; Type: TRIGGER; Schema: billing; Owner: -
 --
 
@@ -17617,11 +18083,27 @@ CREATE TRIGGER tickets_guard BEFORE DELETE OR UPDATE ON weighbridge.tickets FOR 
 
 
 --
+-- Name: signatures signatures_request_id_fkey; Type: FK CONSTRAINT; Schema: approvals; Owner: -
+--
+
+ALTER TABLE ONLY approvals.signatures
+    ADD CONSTRAINT signatures_request_id_fkey FOREIGN KEY (request_id) REFERENCES approvals.requests(id);
+
+
+--
 -- Name: bank_accounts bank_accounts_ledger_account_fkey; Type: FK CONSTRAINT; Schema: banking; Owner: -
 --
 
 ALTER TABLE ONLY banking.bank_accounts
     ADD CONSTRAINT bank_accounts_ledger_account_fkey FOREIGN KEY (ledger_account) REFERENCES ledger.accounts(code);
+
+
+--
+-- Name: payment_matches payment_matches_line_id_fkey; Type: FK CONSTRAINT; Schema: banking; Owner: -
+--
+
+ALTER TABLE ONLY banking.payment_matches
+    ADD CONSTRAINT payment_matches_line_id_fkey FOREIGN KEY (line_id) REFERENCES banking.statement_lines(id);
 
 
 --
@@ -20353,6 +20835,38 @@ ALTER TABLE ONLY ledger.manual_journals
 
 
 --
+-- Name: advance_applications advance_applications_advance_id_fkey; Type: FK CONSTRAINT; Schema: payables; Owner: -
+--
+
+ALTER TABLE ONLY payables.advance_applications
+    ADD CONSTRAINT advance_applications_advance_id_fkey FOREIGN KEY (advance_id) REFERENCES payables.advances(id);
+
+
+--
+-- Name: advance_applications advance_applications_bill_id_fkey; Type: FK CONSTRAINT; Schema: payables; Owner: -
+--
+
+ALTER TABLE ONLY payables.advance_applications
+    ADD CONSTRAINT advance_applications_bill_id_fkey FOREIGN KEY (bill_id) REFERENCES payables.bills(id);
+
+
+--
+-- Name: advances advances_supplier_id_fkey; Type: FK CONSTRAINT; Schema: payables; Owner: -
+--
+
+ALTER TABLE ONLY payables.advances
+    ADD CONSTRAINT advances_supplier_id_fkey FOREIGN KEY (supplier_id) REFERENCES payables.suppliers(id);
+
+
+--
+-- Name: bill_files bill_files_bill_id_fkey; Type: FK CONSTRAINT; Schema: payables; Owner: -
+--
+
+ALTER TABLE ONLY payables.bill_files
+    ADD CONSTRAINT bill_files_bill_id_fkey FOREIGN KEY (bill_id) REFERENCES payables.bills(id);
+
+
+--
 -- Name: bill_lines bill_lines_bill_id_fkey; Type: FK CONSTRAINT; Schema: payables; Owner: -
 --
 
@@ -20377,11 +20891,43 @@ ALTER TABLE ONLY payables.bills
 
 
 --
+-- Name: debit_notes debit_notes_bill_id_fkey; Type: FK CONSTRAINT; Schema: payables; Owner: -
+--
+
+ALTER TABLE ONLY payables.debit_notes
+    ADD CONSTRAINT debit_notes_bill_id_fkey FOREIGN KEY (bill_id) REFERENCES payables.bills(id);
+
+
+--
+-- Name: debit_notes debit_notes_supplier_id_fkey; Type: FK CONSTRAINT; Schema: payables; Owner: -
+--
+
+ALTER TABLE ONLY payables.debit_notes
+    ADD CONSTRAINT debit_notes_supplier_id_fkey FOREIGN KEY (supplier_id) REFERENCES payables.suppliers(id);
+
+
+--
 -- Name: goods_received goods_received_supplier_id_fkey; Type: FK CONSTRAINT; Schema: payables; Owner: -
 --
 
 ALTER TABLE ONLY payables.goods_received
     ADD CONSTRAINT goods_received_supplier_id_fkey FOREIGN KEY (supplier_id) REFERENCES payables.suppliers(id);
+
+
+--
+-- Name: grn_returns grn_returns_grn_id_fkey; Type: FK CONSTRAINT; Schema: payables; Owner: -
+--
+
+ALTER TABLE ONLY payables.grn_returns
+    ADD CONSTRAINT grn_returns_grn_id_fkey FOREIGN KEY (grn_id) REFERENCES payables.goods_received(id);
+
+
+--
+-- Name: landed_cost_allocations landed_cost_allocations_bill_id_fkey; Type: FK CONSTRAINT; Schema: payables; Owner: -
+--
+
+ALTER TABLE ONLY payables.landed_cost_allocations
+    ADD CONSTRAINT landed_cost_allocations_bill_id_fkey FOREIGN KEY (bill_id) REFERENCES payables.bills(id);
 
 
 --
@@ -20406,6 +20952,14 @@ ALTER TABLE ONLY payables.payment_run_items
 
 ALTER TABLE ONLY payables.payment_run_items
     ADD CONSTRAINT payment_run_items_supplier_id_fkey FOREIGN KEY (supplier_id) REFERENCES payables.suppliers(id);
+
+
+--
+-- Name: supplier_files supplier_files_supplier_id_fkey; Type: FK CONSTRAINT; Schema: payables; Owner: -
+--
+
+ALTER TABLE ONLY payables.supplier_files
+    ADD CONSTRAINT supplier_files_supplier_id_fkey FOREIGN KEY (supplier_id) REFERENCES payables.suppliers(id);
 
 
 --
@@ -21364,5 +21918,5 @@ ALTER TABLE ONLY weighbridge.tickets
 -- PostgreSQL database dump complete
 --
 
-\unrestrict IocjxZv12TceQVIjizPHZr4MEvKU7eL1C7CUdcFeWoOe6gmcLaBr3faLbYWYzpz
+\unrestrict qiMHZYhfNfek4DVhCe54u9ZxHqVignvsd8SUV7Ec2gpzDnlwAh7cuGB4qDav3vB
 

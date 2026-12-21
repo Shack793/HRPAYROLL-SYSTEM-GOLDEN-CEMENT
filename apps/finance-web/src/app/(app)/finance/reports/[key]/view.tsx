@@ -1,7 +1,8 @@
 "use client";
 
+import "@/components/payables/presentation.css";
 import type { Definition, Report } from "@pms/api-client";
-import { Button, Card, cn, date, EmptyState, Input, money, number, Pagination, Skeleton, tonnes, toNumber, usePaged } from "@pms/ui";
+import { Button, Card, cn, date, EmptyState, Input, NativeSelect, money, number, Pagination, Skeleton, tonnes, toNumber, usePaged } from "@pms/ui";
 import { ChartColumn, ChevronLeft, Download, FileSpreadsheet, Printer } from "lucide-react";
 import { AccessLink as Link } from "@/components/access-link";
 import { useParams } from "next/navigation";
@@ -10,6 +11,8 @@ import * as React from "react";
 import { monthStart, today, matchesQuery, SearchBox } from "@/components/toolbar";
 import { useCan } from "@/lib/me";
 import { download, useApi } from "@/lib/api";
+
+import type { Supplier } from "@/lib/types";
 
 type Col = { key: string; label: string; type: string };
 type Row = Record<string, string | number | null> & { _style?: string };
@@ -35,9 +38,11 @@ export default function ReportPage() {
   const [from, setFrom] = useQueryState("from", parseAsString.withDefault(monthStart()));
   const [to, setTo] = useQueryState("to", parseAsString.withDefault(today()));
   const [asAt, setAsAt] = useQueryState("asAt", parseAsString.withDefault(today()));
+  const [supplierId, setSupplierId] = useQueryState("supplierId", parseAsString.withDefault(""));
+  const suppliers = useApi<Supplier[]>(def?.params?.includes("supplier") ? "/api/v1/payables/suppliers" : null);
   const params = def?.params ?? [];
-  const query = params.includes("asAt") ? { asAt } : { from, to };
-  const report = useApi<Report>(def ? `/api/v1/reports/${key}` : null, query, { keepPrevious: true });
+  const query = { ...(params.includes("asAt") ? { asAt } : { from, to }), ...(params.includes("supplier") ? { supplierId } : {}) };
+  const report = useApi<Report>(def && (!params.includes("supplier") || supplierId) ? `/api/v1/reports/${key}` : null, query, { keepPrevious: true });
   const r = report.data;
   const cols = (r?.columns ?? []) as Col[];
   const rows = (r?.rows ?? []) as Row[];
@@ -53,7 +58,7 @@ export default function ReportPage() {
   const max = barCol ? Math.max(...rows.filter((x) => !x._style).map((x) => Math.abs(toNumber(x[barCol] as string))), 1) : 1;
 
   return (
-    <div className="grid gap-5">
+    <div className="ap-workspace">
       <div>
         <Link href="/finance/reports" className="mb-3 inline-flex items-center gap-1 text-[13px] text-muted hover:text-fg print:hidden"><ChevronLeft className="size-4" />Reports</Link>
         <div className="flex flex-wrap items-end justify-between gap-4">
@@ -62,7 +67,8 @@ export default function ReportPage() {
             <h1 className="text-[26px] font-semibold leading-tight">{r?.title ?? def?.title ?? "Report"}</h1>
             <p className="mt-1 text-[13.5px] text-muted">{r?.subtitle ?? def?.description}</p>
           </div>
-          <div className="flex flex-wrap items-center gap-2 print:hidden">
+          <div className="ap-toolbar w-full print:hidden">
+            {params.includes("supplier") ? <NativeSelect aria-label="Supplier" value={supplierId} onChange={(e) => setSupplierId(e.target.value || null)}><option value="">Choose supplier…</option>{(suppliers.data ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</NativeSelect> : null}
             {flat && rows.length > 10 ? <SearchBox value={q} onChange={setQ} placeholder="Search this report" className="sm:w-56" /> : null}
             {params.includes("asAt") ? <Input type="date" value={asAt} max={today()} onChange={(e) => setAsAt(e.target.value || null)} className="h-9 w-[160px]" aria-label="As at" /> : (
               <div className="flex items-center gap-1.5 text-[13px] text-muted">
@@ -70,17 +76,17 @@ export default function ReportPage() {
                 <Input type="date" value={to} max={today()} onChange={(e) => setTo(e.target.value || null)} className="h-9 w-[150px]" aria-label="To" />
               </div>
             )}
-            {can("EXPORTS") ? <Button onClick={() => download(`/api/v1/reports/${key}/export`, { ...query, format: "xlsx" })}><FileSpreadsheet />Excel</Button> : null}
-            {can("EXPORTS") ? <Button onClick={() => download(`/api/v1/reports/${key}/export`, { ...query, format: "csv" })}><Download />CSV</Button> : null}
+            {can("EXPORTS") ? <Button disabled={params.includes("supplier") && !supplierId} onClick={() => download(`/api/v1/reports/${key}/export`, { ...query, format: "xlsx" })}><FileSpreadsheet />Excel</Button> : null}
+            {can("EXPORTS") ? <Button disabled={params.includes("supplier") && !supplierId} onClick={() => download(`/api/v1/reports/${key}/export`, { ...query, format: "csv" })}><Download />CSV</Button> : null}
             <Button variant="ghost" size="icon" aria-label="Print" onClick={() => window.print()}><Printer /></Button>
           </div>
         </div>
       </div>
 
-      {!r ? <Skeleton className="h-96" /> : !rows.length ? (
+      {params.includes("supplier") && !supplierId ? <EmptyState title="Choose a supplier to view their statement" /> : report.error ? <EmptyState title="Report could not be loaded" description={report.error.message} /> : !r ? <Skeleton className="h-96" /> : !rows.length ? (
         <Card><EmptyState icon={<ChartColumn />} title="Nothing in this period" /></Card>
       ) : (
-        <Card className={cn("overflow-hidden transition-opacity", report.isFetching && "opacity-70")}>
+        <Card className={cn("overflow-hidden rounded-[18px] transition-opacity", report.isFetching && "opacity-70")}>
           <div className="max-h-[calc(100vh-260px)] overflow-auto scrollbar-thin print:max-h-none">
             <table className="w-full text-[13.5px]">
               <thead className="sticky top-0 z-10 bg-surface-2">

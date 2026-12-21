@@ -713,7 +713,7 @@ public class OrderService {
             access.requirePortal(SalesAccess.ORDERING, "cancel orders");
             access.requireOwnOrder(id, o.createdBy());
             if ("LOADING".equals(o.status())) {
-                throw new BusinessRuleException("NOT_CANCELLABLE", "This order has been sent for loading. Ask your sales officer to cancel it.");
+                throw new BusinessRuleException("NOT_CANCELLABLE", "Its trucks have started loading. Ask your sales officer to cancel it.");
             }
         } else {
             access.requireCustomer(o.customerId());
@@ -840,56 +840,15 @@ public class OrderService {
 
     /* ================================================================ loading */
 
-    /**
-     * The sales officer releases a confirmed order to the plant: every truck is named and the money
-     * is in place. The gate lets its trucks in from now on.
-     */
-    public OrderView sendForLoading(UUID id, String note) {
-        OrderView o = lock(id);
-        if (access.isPortal() || (!access.isOfficer() && !access.canDecide())) {
-            throw new BusinessRuleException("FORBIDDEN", "Only sales staff send orders for loading.");
-        }
-        access.requireCustomer(o.customerId());
-        if ("LOADING".equals(o.status())) {
-            return o; // sent already
-        }
-        if (!"CONFIRMED".equals(o.status())) {
-            throw new BusinessRuleException("NOT_CONFIRMED", "Only a confirmed order is sent for loading: this one is " + label(o.status()) + ".");
-        }
-        Map<String, Object> slips = jdbc.sql("""
-                SELECT count(*) AS open, count(*) FILTER (WHERE vehicle_reg IS NULL) AS missing
-                FROM sales.loading_slips WHERE order_id = :o AND status = 'ISSUED'
-                """).param("o", id).query().singleRow();
-        int open = ((Number) slips.get("open")).intValue();
-        int missing = ((Number) slips.get("missing")).intValue();
-        if (open == 0) {
-            throw new BusinessRuleException("NO_SLIPS", "This order has no loading slips waiting to load.");
-        }
-        if (missing > 0) {
-            throw new BusinessRuleException("TRUCKS_MISSING", o.customerName() + " hasn't added the truck and driver for "
-                    + (missing == 1 ? "1 loading slip" : missing + " loading slips")
-                    + " yet. Distributors add them on the portal; the gate checks each truck against its slip.");
-        }
-        requireFunding(o);
-        String text = trim(note);
-        if (text != null && text.length() > 1000) {
-            throw new BusinessRuleException("NOTE_TOO_LONG", "Keep the note under 1,000 characters.");
-        }
-        OrderView sent = move(o, "LOADING", "SENT_FOR_LOADING", text, Map.of("trucks", open));
-        audit.record("order.sent_for_loading", "order", id, Map.of("status", "CONFIRMED"), Map.of("status", "LOADING", "trucks", open));
-        // The slips print again showing they are released, for the gate.
-        jdbc.sql("SELECT id FROM sales.loading_slips WHERE order_id = :o AND status = 'ISSUED'").param("o", id).query(UUID.class).list()
-                .forEach(this::slipChanged);
-        notices.sentForLoading(sent);
-        return sent;
-    }
-
     /* ================================================================ status changes */
 
     /** The only way an order's status changes: checks the step, records it and tells everyone who cares. */
-    /** The first truck of a confirmed order is on the weighbridge, weighed empty: the order is loading. Called with the order locked. */
-    OrderView startLoading(OrderView o, String slipNo) {
-        OrderView after = move(o, "LOADING", "LOADING_STARTED", slipNo + " weighed in empty at the weighbridge", Map.of("slip", slipNo));
+    /**
+     * A paid and approved (confirmed) order goes to the plant by itself: nobody sends it. Its first truck in, let in at the gate
+     * or weighed in empty at the weighbridge, starts its loading. Called with the order locked.
+     */
+    OrderView startLoading(OrderView o, String slipNo, String how) {
+        OrderView after = move(o, "LOADING", "LOADING_STARTED", how, Map.of("slip", slipNo));
         audit.record("order.loading_started", "order", o.id(), Map.of("status", "CONFIRMED"), Map.of("status", "LOADING", "slip", slipNo));
         return after;
     }

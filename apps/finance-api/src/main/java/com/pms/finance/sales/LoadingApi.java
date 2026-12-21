@@ -33,6 +33,12 @@ public interface LoadingApi {
 
     Optional<Slip> slip(UUID slipId);
 
+    /**
+     * The slip, for the distributor's portal: only a truck on one of the signed-in user's own orders (a retailer, only the
+     * orders they placed). Anyone else's is "not found", as if it weren't there.
+     */
+    Slip portalSlip(UUID slipId);
+
     /** The slip a truck is here for: the first of {@link #openSlipsForVehicle}. */
     default Optional<Slip> openSlipForVehicle(String vehicleReg) {
         return openSlipsForVehicle(vehicleReg).stream().findFirst();
@@ -86,7 +92,7 @@ public interface LoadingApi {
     /** The truck was weighed loaded: within tolerance it is dispatched and billed, otherwise held for the sales manager. */
     WeighOut weighedOut(String ref, BigDecimal grossKg, BigDecimal tareKg, String ticketNo, OffsetDateTime at);
 
-    /** The gate let the truck in on this slip: the first time is kept, for the distributor's truck board. */
+    /** The gate let the truck in on this slip: the first time is kept, for the distributor's truck board. The first truck in starts its order's loading. */
     default void entered(UUID slipId, OffsetDateTime at) {
     }
 

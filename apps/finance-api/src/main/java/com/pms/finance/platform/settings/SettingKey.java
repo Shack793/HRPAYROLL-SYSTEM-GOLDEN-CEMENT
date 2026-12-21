@@ -35,9 +35,16 @@ public enum SettingKey {
     TAX_WHT_GOODS_RATE("tax", "Withholding tax on goods (%)", Type.DECIMAL, "3.00", "Deducted by customers who are withholding agents."),
     TAX_WHT_SERVICES_RATE("tax", "Withholding tax on services (%)", Type.DECIMAL, "7.50", ""),
     TAX_WHT_WORKS_RATE("tax", "Withholding tax on works (%)", Type.DECIMAL, "5.00", ""),
+    TAX_WHT_NON_RESIDENT_RATE("tax", "Withholding tax on non-resident services (%)", Type.DECIMAL, "20.00",
+            "Imported goods from non-resident suppliers bear none."),
     TAX_VAT_WITHHOLDING_RATE("tax", "VAT withholding rate (%)", Type.DECIMAL, "7.00",
             "Applied to the taxable value by GRA-appointed VAT withholding agents."),
     TAX_DEFAULT_CODE("tax", "Default tax code", Type.TEXT, "STD", "Standard rate under the VAT Act 2025 (Act 1151)."),
+
+    PAYABLES_PRICE_TOLERANCE("payables", "Bill price may differ from the received cost by (%)", Type.DECIMAL, "1.00",
+            "A bill outside this, or billing more than was received, is held until it is resolved."),
+    PAYABLES_PROCUREMENT_BILL_APPROVAL("payables", "Bills recorded in Procurement wait for the finance manager", Type.BOOLEAN, "false",
+            "Off: a bill Procurement matched to its order posts at once."),
 
     COLLECTIONS_REMINDERS_ENABLED("collections", "Send payment reminders", Type.BOOLEAN, "true", ""),
     NOTIFY_EMAIL_ENABLED("notifications", "Send e-mail", Type.BOOLEAN, "false", "Off: messages are kept in the outbox."),

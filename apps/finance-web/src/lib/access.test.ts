@@ -4,9 +4,23 @@ import { canAccessPage, canReviewRequest, homeFor, isStaff } from "./access";
 const viewer = (permissions: string[], roles: string[] = []) => ({ permissions, roles });
 
 describe("role-scoped workspace access", () => {
+  it("opens payables controls by task permission and allows an executive co-signature", () => {
+    const manager = viewer(["FINANCE_VIEW", "PAYABLES_MANAGE"], ["finance_manager"]);
+    for (const path of ["/finance/payables/suppliers", "/finance/payables/bills", "/finance/payables/received", "/finance/payables/advances"]) {
+      expect(canAccessPage(manager, path)).toBe(true);
+      expect(canAccessPage(viewer(["FINANCE_VIEW"]), path)).toBe(false);
+    }
+    expect(canAccessPage(viewer(["PAYMENT_RUN"]), "/finance/payables/advances")).toBe(true);
+    expect(canReviewRequest(viewer([], ["executive"]), "finance_manager", "executive")).toBe(true);
+    expect(canReviewRequest(viewer([], ["executive"]), "finance_manager")).toBe(false);
+    expect(canReviewRequest(viewer([], ["finance_officer"]), "finance_manager", "executive")).toBe(false);
+  });
   it("keeps executive intelligence behind its own permission and gives executives their cockpit landing page", () => {
     expect(canAccessPage(viewer(["FINANCE_VIEW", "REPORTS_VIEW", "COMMAND_CENTRE"]), "/executive")).toBe(false);
-    const executive = viewer(["FINANCE_VIEW", "EXECUTIVE_VIEW", "COMMAND_CENTRE"], ["executive"]);
+    // Finance supervisors and managers share EXECUTIVE_VIEW (sales overview, complaints), but the cockpit is the executive's alone.
+    expect(canAccessPage(viewer(["FINANCE_VIEW", "EXECUTIVE_VIEW", "COMMAND_CENTRE", "SALES_VIEW"], ["finance_supervisor"]), "/executive")).toBe(false);
+    expect(canAccessPage(viewer(["FINANCE_VIEW", "EXECUTIVE_VIEW", "COMMAND_CENTRE", "SALES_VIEW"], ["finance_supervisor"]), "/sales")).toBe(true);
+    const executive = viewer(["FINANCE_VIEW", "EXECUTIVE_VIEW", "EXECUTIVE_COCKPIT", "COMMAND_CENTRE"], ["executive"]);
     expect(canAccessPage(executive, "/executive")).toBe(true);
     expect(homeFor(executive)).toBe("/executive");
     expect(canAccessPage(executive, "/finance/billing/invoices")).toBe(false);

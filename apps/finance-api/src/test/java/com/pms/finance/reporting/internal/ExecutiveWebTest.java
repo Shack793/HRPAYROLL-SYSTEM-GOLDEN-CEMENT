@@ -37,6 +37,11 @@ class ExecutiveWebTest {
     @Test void onlyLeadershipCanReadTheExecutiveSnapshot() throws Exception {
         mvc.perform(get("/api/v1/executive").with(as(Roles.EXECUTIVE))).andExpect(status().isOk()).andExpect(jsonPath("$.forecast.weeks.length()").value(13)).andExpect(jsonPath("$.briefing.length()").value(3));
         mvc.perform(get("/api/v1/executive").with(as(Roles.FINANCE_OFFICER))).andExpect(status().isForbidden());
+        // The cockpit is the executive's alone: not even finance supervisors and managers open it.
+        mvc.perform(get("/api/v1/executive").with(as(Roles.FINANCE_SUPERVISOR))).andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/executive").with(as(Roles.FINANCE_MANAGER))).andExpect(status().isForbidden());
+        String t = clock.today().toString();
+        mvc.perform(get("/api/v1/executive/board-pack.pdf").param("from", t).param("to", t).with(as(Roles.FINANCE_MANAGER))).andExpect(status().isForbidden());
         mvc.perform(get("/api/v1/executive").with(as(Roles.CUSTOMER))).andExpect(status().isForbidden());
     }
     @Test void evidenceFiltersToTheRequestedCustomerAndUnknownKindsFailSafely() throws Exception {

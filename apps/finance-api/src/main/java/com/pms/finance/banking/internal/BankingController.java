@@ -26,9 +26,11 @@ import org.springframework.web.multipart.MultipartFile;
 public class BankingController {
 
     private final BankingService service;
+    private final SupplierPaymentMatching outgoing;
 
-    public BankingController(BankingService service) {
+    public BankingController(BankingService service, SupplierPaymentMatching outgoing) {
         this.service = service;
+        this.outgoing = outgoing;
     }
 
     @GetMapping("/accounts")
@@ -69,6 +71,20 @@ public class BankingController {
                                                  @RequestParam(required = false) Integer page,
                                                  @RequestParam(required = false) Integer size) {
         return service.lines(importId, bankAccountId, status, direction, q, page, size);
+    }
+
+    @GetMapping("/lines/{id}/outgoing-payments")
+    @PreAuthorize("hasAuthority('PERM_BANK_RECONCILE')")
+    public List<com.pms.finance.payables.PayablesApi.PaidOut> outgoingPayments(@PathVariable UUID id) {
+        return outgoing.candidates(id);
+    }
+
+    public record MatchOutInput(List<SupplierPaymentMatching.PaymentRef> payments) { }
+
+    @PostMapping("/lines/{id}/match-out")
+    @PreAuthorize("hasAuthority('PERM_BANK_RECONCILE')")
+    public Map<String, Object> matchOut(@PathVariable UUID id, @RequestBody MatchOutInput input) {
+        return outgoing.confirm(id, input.payments());
     }
 
     @PostMapping("/lines/{id}/confirm")

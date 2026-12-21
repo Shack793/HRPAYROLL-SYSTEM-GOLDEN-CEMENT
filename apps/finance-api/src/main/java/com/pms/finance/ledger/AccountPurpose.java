@@ -24,6 +24,7 @@ public final class AccountPurpose {
     public static final String INVENTORY_RAW = "inventory_raw";
     public static final String INVENTORY_PACKAGING = "inventory_packaging";
     public static final String INVENTORY_FINISHED = "inventory_finished";
+    public static final String SUPPLIER_ADVANCES = "supplier_advances";
 
     // liabilities
     public static final String PAYABLES = "payables";
@@ -53,6 +54,10 @@ public final class AccountPurpose {
     public static final String FX_LOSS = "fx_loss";
     public static final String BANK_CHARGES = "bank_charges";
     public static final String GENERAL_EXPENSE = "general_expense";
+    /** Purchase price variance: bill price against the received cost. */
+    public static final String PPV = "ppv";
+    /** Demurrage and other abnormal import costs, kept out of the cost of stock. */
+    public static final String DEMURRAGE = "demurrage";
 
     private AccountPurpose() {
     }

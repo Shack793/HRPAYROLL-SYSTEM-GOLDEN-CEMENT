@@ -24,6 +24,9 @@ public interface DocumentsApi {
     /** Renders without storing (statements and previews). */
     byte[] preview(String template, Map<String, Object> model, String verifyToken);
 
+    /** A PDF's first page drawn as a PNG at {@code dpi}, for showing a document inside a page (the app never frames a PDF). */
+    byte[] pageImage(byte[] pdf, int dpi);
+
     record RenderRequest(String docType, UUID subjectId, String docNo, String template, Map<String, Object> model,
                          String verifyToken, UUID customerId, Verification verification, boolean newVersion) {
     }

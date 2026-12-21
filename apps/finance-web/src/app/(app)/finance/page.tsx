@@ -5,6 +5,6 @@ import { env } from "@/server/env";
 
 export default async function Page() {
   const me = await requirePageAccess("/finance");
-  if (me.roles?.includes("executive") && me.permissions?.includes("EXECUTIVE_VIEW")) redirect(`${env.appUrl}/executive`);
+  if (me.roles?.includes("executive") && me.permissions?.includes("EXECUTIVE_COCKPIT")) redirect(`${env.appUrl}/executive`);
   return <View />;
 }

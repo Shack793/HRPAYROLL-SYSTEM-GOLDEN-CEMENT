@@ -432,7 +432,6 @@ class FleetTripsIntegrationTest {
         OffsetDateTime leave = OffsetDateTime.now().plusMinutes(30);
         AppointmentView trip = as(APPOINTMENTS, () -> appointments.book(new BookingInput("FINISHED_PRODUCT_DELIVERY", truck, driver, leave,
                 leave.plusHours(6), null, null, null, null, o.id(), null, null, null)));
-        as(MANAGER, () -> orders.sendForLoading(o.id(), null));
         Gate.PassView pass = as(GATE, () -> gate.admitCement(slip.slipNo()));
         String no = scaleNo();
         dispatch(no, reg, null, "14000");

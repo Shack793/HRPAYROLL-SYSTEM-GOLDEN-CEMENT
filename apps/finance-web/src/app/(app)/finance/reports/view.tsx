@@ -1,4 +1,5 @@
 "use client";
+import "@/components/payables/presentation.css";
 import { Can } from "@/components/can";
 
 import type { Definition } from "@pms/api-client";
@@ -21,15 +22,15 @@ export default function ReportsPage() {
   for (const d of (data ?? []).filter((x) => matchesQuery(q, x.title, x.description, x.group))) groups.set(d.group!, [...(groups.get(d.group!) ?? []), d]);
 
   return (
-    <>
-      <PageHeader title="Reports"
+    <div className="ap-workspace">
+      <PageHeader title="Reports" eyebrow="Finance / Reporting library" description="From individual supplier movements to the complete financial picture."
         actions={can("EXPORTS") ? <Button onClick={() => setPmsExport(true)}><FileSpreadsheet />PMS export</Button> : null} />
-      <Toolbar><SearchBox value={q} onChange={setQ} placeholder="Find a report, e.g. VAT or ageing" /></Toolbar>
+      <Toolbar className="ap-toolbar"><SearchBox value={q} onChange={setQ} placeholder="Find a report, e.g. VAT or ageing" /></Toolbar>
       {!isLoading && !groups.size ? <EmptyState icon={<ChartColumn />} title="No report matches" /> : null}
       {isLoading ? <div className="grid gap-4 md:grid-cols-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-44" />)}</div> : null}
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {[...groups.entries()].map(([group, defs]) => (
-          <Card key={group} className="p-2">
+          <Card key={group} className="ap-report-card p-2">
             <p className="flex items-center gap-2 px-3 pb-1 pt-2.5 text-[12px] font-semibold uppercase tracking-[0.08em] text-faint [&_svg]:size-4">{GROUP_ICON[group] ?? <BookOpen />}{group}</p>
             {defs.map((d) => (
               <Link textOnly key={d.key} href={`/finance/reports/${d.key}`} className="group flex items-start gap-3 rounded-lg px-3 py-2.5 hover:bg-surface-2">
@@ -42,7 +43,7 @@ export default function ReportsPage() {
         ))}
       </div>
       <Can any={["EXPORTS"]}><PmsExportDialog open={pmsExport} onClose={() => setPmsExport(false)} /></Can>
-    </>
+    </div>
   );
 }
 
@@ -51,7 +52,7 @@ function PmsExportDialog({ open, onClose }: { open: boolean; onClose: () => void
   const [from, setFrom] = React.useState(monthStart());
   const [to, setTo] = React.useState(today());
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()} title="PMS ledger export"
+    <Dialog className="ap-modal" open={open} onOpenChange={(o) => !o && onClose()} title="PMS ledger export"
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" onClick={() => { download("/api/v1/exports/pms", { layout, from, to }); onClose(); }}><Download />Download</Button></>}>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="What" className="sm:col-span-2"><NativeSelect value={layout} onChange={(e) => setLayout(e.target.value)}>

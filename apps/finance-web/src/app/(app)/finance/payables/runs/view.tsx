@@ -1,19 +1,20 @@
 "use client";
+import { AmountHero, ContextNote, FinanceJourney, FormSection, PayablesHeader, ReferenceTitle } from "@/components/payables/presentation";
 import { Can } from "@/components/can";
 
 import {
-  Badge, Button, cn, type ColumnDef, DataTable, date, dateTime, Dialog, EmptyState, Field, Input, money, PageHeader, Sheet, Skeleton, StatusBadge,
+  Badge, Button, cn, type ColumnDef, DataTable, date, dateTime, Dialog, EmptyState, Field, Input, money, Sheet, Skeleton, StatCard, StatusBadge,
   toNumber, Segmented, number } from "@pms/ui";
-import { CircleCheck, ClipboardCheck, Plus, Send } from "lucide-react";
+import { Banknote, CircleCheck, ClipboardCheck, Plus, Send, ShieldCheck } from "lucide-react";
 import { useQueryState, parseAsString } from "nuqs";
 import * as React from "react";
-import { MiniTable, today, matchesQuery, SearchBox, Toolbar } from "@/components/toolbar";
+import { Facts, MiniTable, Section, today, matchesQuery, SearchBox, Toolbar } from "@/components/toolbar";
 import { api, useAction, useApi } from "@/lib/api";
 import { useCan } from "@/lib/me";
 
-type Run = { id: string; run_no: string; run_date: string; status: string; total: string; wht_total: string; net_total: string; approved_name: string | null; approved_at: string | null; created_name: string; created_at: string; items: number | Item[]; paid_items?: number };
+type Run = { warnings?: { code: string; message: string }[]; id: string; run_no: string; run_date: string; status: string; total: string; wht_total: string; net_total: string; approved_name: string | null; approved_at: string | null; created_name: string; created_at: string; items: number | Item[]; paid_items?: number };
 type Item = { id: string; bill_id: string; supplier_name: string; bill_no: string; supplier_invoice_no: string; due_date: string; currency: string; amount: string; wht_amount: string; net_amount: string; status: string; payout_ref: string | null; paid_at: string | null };
-type Bill = { id: string; bill_no: string; supplier_name: string; due_date: string; currency: string; balance: string; fx_rate: string; days_overdue: number; status: string };
+type Bill = { id: string; bill_no: string; supplier_name: string; due_date: string; currency: string; supplier_id: string; balance: string; fx_rate: string; days_overdue: number; status: string };
 
 export default function PaymentRunsPage() {
   const can = useCan();
@@ -35,21 +36,22 @@ export default function PaymentRunsPage() {
   ], []);
 
   return (
-    <>
-      <PageHeader title="Payment runs"
+    <div className="ap-workspace">
+      <PayablesHeader title="Payment runs" icon={ClipboardCheck} description="Prepare with confidence. Approve together. Settle every supplier with a clear reference."
         actions={can("PAYMENT_RUN") ? <Button variant="primary" onClick={() => setCreating(true)}><Plus />New payment run</Button> : null} />
-      <Toolbar>
+      <div className="ap-metrics"><StatCard label="Awaiting signatures" value={runs.isLoading ? null : (runs.data ?? []).filter(r => r.status === "PENDING_APPROVAL").length} sub="Finance manager and executive approval" /><StatCard label="Ready for payment" value={runs.isLoading ? null : (runs.data ?? []).filter(r => ["APPROVED", "PROCESSING"].includes(r.status)).length} sub="Approved runs to settle" /><StatCard label="Completed runs" value={runs.isLoading ? null : (runs.data ?? []).filter(r => r.status === "COMPLETED").length} tone="good" sub="All supplier payments confirmed" /></div>
+      <Toolbar className="ap-toolbar">
         <SearchBox value={q} onChange={(v) => setQ(v || null)} placeholder="Run number or who prepared it" />
         <Segmented value={status} onChange={(v) => setStatus(v || null)} options={[
           { value: "", label: "All" }, { value: "DRAFT", label: "Drafts" }, { value: "PENDING_APPROVAL", label: "Awaiting approval" },
           { value: "APPROVED", label: "To pay" }, { value: "COMPLETED", label: "Completed" },
         ]} />
       </Toolbar>
-      <DataTable columns={columns} data={rows} loading={runs.isLoading} onRowClick={(r) => setOpen(r.id)} getRowId={(r) => r.id}
-        empty={<EmptyState icon={<ClipboardCheck />} title="No payment runs yet" />} />
+      <div className="ap-panel ap-table"><DataTable columns={columns} data={rows} loading={runs.isLoading} onRowClick={(r) => setOpen(r.id)} getRowId={(r) => r.id}
+        empty={<EmptyState icon={<ClipboardCheck />} title="No payment runs yet" />} /></div>
       <RunSheet id={open} onClose={() => setOpen(null)} />
       <Can any={["PAYMENT_RUN"]}><NewRun open={creating} onClose={() => setCreating(false)} onCreated={setOpen} /></Can>
-    </>
+    </div>
   );
 }
 
@@ -58,6 +60,7 @@ function NewRun({ open, onClose, onCreated }: { open: boolean; onClose: () => vo
   const [dueBy, setDueBy] = React.useState(today(14));
   const [picked, setPicked] = React.useState<Set<string>>(new Set());
   const bills = useApi<Bill[]>(open ? "/api/v1/payables/bills" : null);
+  const advances = useApi<{ supplier_id: string; currency: string; open_amount: string; supplier_name: string }[]>(open ? "/api/v1/payables/advances" : null, { status: "PAID" });
   const payable = (bills.data ?? []).filter((b) => (b.status === "POSTED" || b.status === "PART_PAID") && toNumber(b.balance) > 0);
   React.useEffect(() => { if (open) setPicked(new Set(payable.filter((b) => b.due_date.slice(0, 10) <= dueBy).map((b) => b.id))); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [open, dueBy, bills.data]);
   const base = payable.filter((b) => picked.has(b.id)).reduce((s, b) => s + toNumber(b.balance) * toNumber(b.fx_rate || 1), 0);
@@ -65,15 +68,16 @@ function NewRun({ open, onClose, onCreated }: { open: boolean; onClose: () => vo
     success: "Payment run prepared", invalidate: ["/api/v1/payables"], onSuccess: (r) => { onClose(); onCreated(r.id); },
   });
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()} className="max-w-3xl" title="New payment run"
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()} className="ap-modal max-w-4xl" title="New payment run" description="Choose the bills, review the total and prepare the batch for two signatures."
       footer={<><span className="mr-auto self-center text-[13px] text-muted">{number(picked.size)} bills · about <span className="font-semibold text-fg tabular">{money(base)}</span> before WHT</span>
         <Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={!picked.size} loading={m.isPending} onClick={() => m.mutate(undefined)}>Prepare run</Button></>}>
       <div className="grid gap-4">
-        <div className="grid gap-4 sm:grid-cols-2">
+        {(advances.data ?? []).filter(a => toNumber(a.open_amount) > 0 && payable.some(b => picked.has(b.id) && b.supplier_id === a.supplier_id && b.currency === a.currency)).map((a,i) => <ContextNote key={i} title={`${a.supplier_name} has an unapplied advance`} tone="warn" icon={Banknote}>{a.currency} {money(a.open_amount, { symbol: false })} is still available. Review it before preparing the run.</ContextNote>)}
+        <FormSection number="01" title="Payment schedule"><div className="grid gap-4 sm:grid-cols-2">
           <Field label="Pay on"><Input type="date" value={runDate} min={today()} onChange={(e) => setRunDate(e.target.value)} /></Field>
           <Field label="Include bills due by"><Input type="date" value={dueBy} onChange={(e) => setDueBy(e.target.value)} /></Field>
         </div>
-        <div className="max-h-[360px] overflow-y-auto rounded-xl border border-border scrollbar-thin">
+        </FormSection><FormSection number="02" title="Select supplier bills" description="Only posted bills with an outstanding balance can be selected."><div className="max-h-[360px] overflow-y-auto rounded-xl border border-border scrollbar-thin">
           {payable.map((b) => (
             <label key={b.id} className={cn("flex items-center gap-3 border-b border-border px-3 py-2.5 text-[13px] last:border-0", picked.has(b.id) && "bg-accent-soft/35")}>
               <input type="checkbox" checked={picked.has(b.id)} onChange={(e) => setPicked((s) => { const n = new Set(s); if (e.target.checked) n.add(b.id); else n.delete(b.id); return n; })} className="size-4 accent-[var(--accent)]" />
@@ -84,7 +88,7 @@ function NewRun({ open, onClose, onCreated }: { open: boolean; onClose: () => vo
             </label>
           ))}
           {!payable.length ? <p className="py-8 text-center text-[13px] text-muted">No approved bills are waiting to be paid.</p> : null}
-        </div>
+        </div></FormSection><ContextNote title="Two people, one approved run" icon={ShieldCheck}>The finance manager and executive sign the run before supplier payments can be confirmed.</ContextNote>
       </div>
     </Dialog>
   );
@@ -98,18 +102,18 @@ function RunSheet({ id, onClose }: { id: string | null; onClose: () => void }) {
   const items = Array.isArray(r?.items) ? r.items : [];
   const payable = r && (r.status === "APPROVED" || r.status === "PROCESSING");
   return (
-    <Sheet open={!!id} onOpenChange={(o) => !o && onClose()} width="max-w-3xl"
-      title={r ? <span className="flex items-center gap-2.5">{r.run_no} <StatusBadge status={r.status} /></span> : "Payment run"}
+    <Sheet open={!!id} onOpenChange={(o) => !o && onClose()} width="max-w-3xl" className="ap-sheet op-detail-sheet"
+      title={r ? <ReferenceTitle kind="Supplier payment run" reference={r.run_no} /> : "Payment run"}
       subtitle={r ? `Pay on ${date(r.run_date)} · prepared by ${r.created_name}` : null}
-      actions={r?.status === "DRAFT" && can("PAYMENT_RUN") ? <Button size="sm" variant="primary" loading={submit.isPending} onClick={() => submit.mutate(undefined)}><Send />Submit for approval</Button> : null}>
+      actions={<>{r ? <StatusBadge status={r.status} /> : null}{r?.status === "DRAFT" && can("PAYMENT_RUN") ? <Button size="sm" variant="primary" loading={submit.isPending} onClick={() => submit.mutate(undefined)}><Send />Submit for approval</Button> : null}</>}>
       {!r ? <Skeleton className="h-64" /> : (
-        <div className="grid gap-6">
-          <div className="grid gap-3 sm:grid-cols-3">
-            {[["Bills", money(r.total)], ["Withholding tax", money(r.wht_total)], ["Net to pay", money(r.net_total)]].map(([k, v], i) => (
-              <div key={k} className="rounded-xl border border-border bg-surface p-3.5"><p className="text-[12px] text-muted">{k}</p><p className={cn("font-semibold tabular text-ink", i === 2 ? "text-[20px]" : "text-[17px]")}>{v}</p></div>
-            ))}
-          </div>
-          {payable ? <p className="rounded-lg bg-accent-soft px-3 py-2 text-[13px] text-accent-ink">Approved by {r.approved_name}. Pay each supplier, then confirm it here with the reference: that posts the payment and the WHT liability.</p> : null}
+        <div className="ap-detail">
+          <AmountHero label="Net payment total" amount={money(r.net_total)} caption={`Scheduled for ${date(r.run_date)}`} icon={Banknote} progress={items.length ? items.filter(i => i.status === "PAID").length / items.length * 100 : 0} progressLabel="bills paid" stats={[{ label: "Gross bills", value: money(r.total) }, { label: "Withholding", value: money(r.wht_total) }, { label: "Supplier bills", value: items.length }]} />
+          <FinanceJourney steps={["Prepared", "Signatures", "Payment", "Completed"]} current={r.status === "DRAFT" ? 1 : r.status === "PENDING_APPROVAL" ? 1 : r.status === "COMPLETED" ? 4 : r.status === "REJECTED" ? 1 : 2} held={r.status === "REJECTED"} />
+          <ContextNote title={payable ? "Approved — ready to pay suppliers" : r.status === "COMPLETED" ? "Every payment confirmed" : r.status === "DRAFT" ? "Review the batch before submitting" : r.status === "REJECTED" ? "Payment run rejected" : "Waiting for both signatures"} tone={payable || r.status === "COMPLETED" ? "good" : r.status === "REJECTED" ? "bad" : "accent"} icon={ShieldCheck}>{payable ? `Approved by ${r.approved_name}. Confirm each actual transfer with its bank reference.` : r.status === "COMPLETED" ? "Payments and withholding are recorded in the ledger." : "The finance manager and executive must sign before payments are released."}</ContextNote>
+          {!!r.warnings?.length ? <ContextNote title="Review unapplied supplier advances" tone="warn" icon={Banknote}><ul className="grid gap-1">{r.warnings.map((w,i) => <li key={i}>{w.message}</li>)}</ul></ContextNote> : null}
+          <Facts items={[["Prepared by", r.created_name], ["Pay on", date(r.run_date)], ["Approved by", r.approved_name ?? "Awaiting approval"]]} />
+          <Section title="Payments in this run">
           <MiniTable rows={items} cols={[
             { h: "Supplier", c: (i) => <div><p className="font-medium">{i.supplier_name}</p><p className="font-mono text-[11.5px] text-faint">{i.bill_no} · {i.supplier_invoice_no}</p></div> },
             { h: "Due", c: (i) => <span className="text-muted">{date(i.due_date)}</span> },
@@ -117,7 +121,7 @@ function RunSheet({ id, onClose }: { id: string | null; onClose: () => void }) {
             { h: "Net", right: true, c: (i) => <span className="font-medium">{i.currency} {money(i.net_amount, { symbol: false })}</span> },
             { h: "", c: (i) => i.status === "PAID" ? <span className="inline-flex items-center gap-1 text-[12.5px] text-good"><CircleCheck className="size-4" /><span className="font-mono">{i.payout_ref}</span></span>
               : payable && can("PAYMENT_RUN") ? <Button size="sm" variant="soft" onClick={() => setPaying(i)}>Mark paid</Button> : <Badge tone="neutral">{i.status === "PENDING" ? "To pay" : i.status}</Badge> },
-          ]} />
+          ]} /></Section>
         </div>
       )}
       <Can any={["PAYMENT_RUN"]}><PayDialog item={paying} onClose={() => setPaying(null)} /></Can>
@@ -131,10 +135,10 @@ function PayDialog({ item, onClose }: { item: Item | null; onClose: () => void }
     success: "Payment posted", invalidate: ["/api/v1/payables", "/api/v1/ledger"], onSuccess: () => { onClose(); setRef(""); },
   });
   return (
-    <Dialog open={!!item} onOpenChange={(o) => !o && onClose()} title={`Paid ${item?.currency ?? ""} ${money(item?.net_amount, { symbol: false })} to ${item?.supplier_name ?? ""}?`}
+    <Dialog className="ap-modal" open={!!item} onOpenChange={(o) => !o && onClose()} title={`Paid ${item?.currency ?? ""} ${money(item?.net_amount, { symbol: false })} to ${item?.supplier_name ?? ""}?`}
       description={item?.currency !== "GHS" ? "Uses today’s exchange rate; differences post as exchange gains or losses." : "Bank or mobile money reference required."}
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={!ref.trim()} loading={m.isPending} onClick={() => m.mutate(undefined)}>Confirm payment</Button></>}>
-      <Field label="Payment reference number"><Input autoFocus value={ref} onChange={(e) => setRef(e.target.value)} className="font-mono" /></Field>
+      <div className="grid gap-5"><AmountHero label={item?.bill_no ?? "Supplier payment"} amount={`${item?.currency ?? "GHS"} ${money(item?.net_amount, { symbol: false })}`} caption={item?.supplier_name} icon={Banknote} /><Field label="Payment reference number"><Input autoFocus value={ref} onChange={(e) => setRef(e.target.value)} className="font-mono" /></Field></div>
     </Dialog>
   );
 }

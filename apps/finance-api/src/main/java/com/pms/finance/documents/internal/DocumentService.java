@@ -153,6 +153,19 @@ public class DocumentService implements DocumentsApi {
         return toPdf(html);
     }
 
+    @Override
+    public byte[] pageImage(byte[] pdf, int dpi) {
+        try (org.apache.pdfbox.pdmodel.PDDocument doc = org.apache.pdfbox.Loader.loadPDF(pdf);
+             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            java.awt.image.BufferedImage page = new org.apache.pdfbox.rendering.PDFRenderer(doc)
+                    .renderImageWithDPI(0, Math.max(48, Math.min(300, dpi)), org.apache.pdfbox.rendering.ImageType.RGB);
+            javax.imageio.ImageIO.write(page, "png", out);
+            return out.toByteArray();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
     /** The public check: document facts plus the current status from the owning module. */
     public Map<String, Object> verify(String token) {
         Map<String, Object> row = jdbc.sql("""

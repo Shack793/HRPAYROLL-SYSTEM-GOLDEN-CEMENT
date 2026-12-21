@@ -94,6 +94,19 @@ class SalesAccess {
                 .query(Boolean.class).optional().orElse(false);
     }
 
+    /**
+     * May the signed-in portal user see this order? Only their own account's: a draft only its maker or the owner, and a
+     * retailer only the orders they placed. Anyone else's is "not found" to them, as if it weren't there.
+     */
+    void requirePortalOrder(UUID orderId, UUID customerId, String status, String createdBy) {
+        if (!customerId.equals(portalCustomer()) || ("DRAFT".equals(status)
+                && !user().id().equals(createdBy) && !"OWNER".equals(portalAccess()))) {
+            throw NotFoundException.of("Order", orderId);
+        }
+        requirePortal(Set.of("OWNER", "BUYER", "ACCOUNTS", "VIEWER"), "view orders");
+        requireOwnOrder(orderId, createdBy);
+    }
+
     /** A retailer acts only on orders they placed; anyone else's is "not found" to them. */
     void requireOwnOrder(UUID orderId, String createdBy) {
         if (isRetailer() && !user().id().equals(createdBy)) {

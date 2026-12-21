@@ -1,9 +1,6 @@
 // Supplier invoices: finance records one against an order and its deliveries; a matching invoice becomes a bill in payables.
 package com.pms.finance.procurement.internal;
 
-import com.pms.finance.ledger.AccountPurpose;
-import com.pms.finance.ledger.JournalRequest;
-import com.pms.finance.ledger.LedgerApi;
 import com.pms.finance.operations.OperationsAccess;
 import com.pms.finance.operations.Values;
 import com.pms.finance.payables.PayablesApi;
@@ -49,9 +46,8 @@ class Invoices {
     private final PayablesApi payables;
     private final Orders orders;
     private final PurchaseSettings settings;
-    private final LedgerApi ledger;
 
-    Invoices(JdbcClient jdbc, AuditService audit, OperationsAccess access, FinanceClock clock, PayablesApi payables, Orders orders, PurchaseSettings settings, LedgerApi ledger) {
+    Invoices(JdbcClient jdbc, AuditService audit, OperationsAccess access, FinanceClock clock, PayablesApi payables, Orders orders, PurchaseSettings settings) {
         this.jdbc = jdbc;
         this.audit = audit;
         this.access = access;
@@ -59,7 +55,6 @@ class Invoices {
         this.payables = payables;
         this.orders = orders;
         this.settings = settings;
-        this.ledger = ledger;
     }
 
     private record Check(BigDecimal net, BigDecimal vat, BigDecimal computed, Map<UUID, BigDecimal[]> perLine, List<String> problems) {
@@ -142,9 +137,6 @@ class Invoices {
                 .param("printed", printed).param("net", check.net()).param("vat", check.vat()).param("computed", check.computed())
                 .param("bill", hold ? null : bill.billId()).param("billNo", hold ? null : bill.billNo()).param("note", hold ? reasons : matchNote(o, chosen))
                 .param("status", hold ? "ON_HOLD" : "RECORDED").param("reasons", reasons).param("by", me.id()).param("name", me.label()).update();
-        if (!hold) {
-            priceDifference(o, chosen, price, date, id, invoiceNo);
-        }
         check.perLine().forEach((lineId, q) -> jdbc.sql("INSERT INTO procurement.invoice_lines (invoice_id, order_line_id, quantity, unit_price) VALUES (:i, :l, :q, :p)")
                 .param("i", id).param("l", lineId).param("q", q[0]).param("p", q[1]).update());
         if (jdbc.sql("UPDATE procurement.receipt_lines SET invoice_id = :i WHERE id IN (:ids) AND invoice_id IS NULL").param("i", id).param("ids", ids).update() != ids.size()) {
@@ -178,7 +170,6 @@ class Invoices {
                     net_total = :n, vat_total = :v, computed_total = :c WHERE id = :id
                 """).param("b", bill.billId()).param("bn", bill.billNo()).param("note", matchNote(o, chosen)).param("n", check.net()).param("v", check.vat())
                 .param("c", check.computed()).param("id", id).update();
-        priceDifference(o, chosen, price, ((java.sql.Date) inv.get("invoice_date")).toLocalDate(), id, invoiceNo);
         audit.record("procurement.invoice_recorded", "procurement_invoice", id, Map.of("status", "ON_HOLD"), Map.of("status", "RECORDED", "bill", bill.billNo()));
         return orders.invoices("i.id = :key", id).get(0);
     }
@@ -247,48 +238,6 @@ class Invoices {
         String grnNo = (String) c.get("grn_no");
         String ref = PurchaseRules.grnRef(grnNo, ((Number) c.get("line_no")).intValue());
         return valued(ref) ? ref : valued(grnNo) ? grnNo : null;
-    }
-
-    private void priceDifference(Orders.Row o, List<Map<String, Object>> chosen, Map<UUID, BigDecimal> price, LocalDate date, UUID invoiceId, String invoiceNo) {
-        BigDecimal rate = ledger.fxRate(o.currency(), date);
-        Map<String, BigDecimal> byAccount = new LinkedHashMap<>();
-        for (Map<String, Object> c : chosen) {
-            String ref = "WEIGHBRIDGE".equals(c.get("kind")) ? null : valuedRef(c);
-            if (ref == null) {
-                continue;
-            }
-            BigDecimal po = (BigDecimal) c.get("unit_price");
-            BigDecimal diff = Amounts.money(Amounts.extend((BigDecimal) c.get("accepted"), price.getOrDefault((UUID) c.get("order_line_id"), po).subtract(po)).multiply(rate));
-            if (diff.signum() != 0) {
-                String account = jdbc.sql("SELECT inventory_account FROM payables.goods_received WHERE grn_no = :g").param("g", ref).query(String.class).single();
-                byAccount.merge(account, diff, BigDecimal::add);
-            }
-        }
-        BigDecimal net = BigDecimal.ZERO;
-        JournalRequest.Builder j = null;
-        LocalDate day = "CLOSED".equals(ledger.periodStatus(date)) ? clock.today() : date;
-        for (Map.Entry<String, BigDecimal> e : byAccount.entrySet()) {
-            if (e.getValue().signum() == 0) {
-                continue;
-            }
-            if (j == null) {
-                j = JournalRequest.on(day).source("procurement_invoice", invoiceId, invoiceNo).memo("Price difference on " + invoiceNo + ", " + o.poNo());
-            }
-            if (e.getValue().signum() > 0) {
-                j.debit(e.getKey(), e.getValue());
-            } else {
-                j.credit(e.getKey(), e.getValue().negate());
-            }
-            net = net.add(e.getValue());
-        }
-        if (j != null) {
-            if (net.signum() > 0) {
-                j.credit(AccountPurpose.GRNI, net).supplier(o.supplierId());
-            } else if (net.signum() < 0) {
-                j.debit(AccountPurpose.GRNI, net.negate()).supplier(o.supplierId());
-            }
-            ledger.post(j.build());
-        }
     }
 
     private boolean valued(String grn) {
