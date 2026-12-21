@@ -82,6 +82,10 @@ final class PurchaseRules {
         return u.has(Permission.OPERATIONS_VIEW) || u.has(Permission.FINANCE_VIEW) || u.has(Permission.COMPLIANCE_VIEW) || u.has(Permission.PROCUREMENT_VIEW);
     }
 
+    static String grnRef(String grn, int lineNo) {
+        return grn + "/" + lineNo;
+    }
+
     static String words(Map<String, String> words, String status) {
         return words.getOrDefault(status, status);
     }

@@ -75,7 +75,7 @@ public final class ProcurementViews {
     public record PurchaseInvoiceView(UUID id, UUID orderId, String poNo, String supplierName, String invoiceNo, LocalDate invoiceDate,
                                       BigDecimal printedTotal, BigDecimal netTotal, BigDecimal vatTotal, String currency, UUID billId, String billNo,
                                       String billStatus, String billStatusWords, BigDecimal billTotal, BigDecimal billPaid, LocalDate billDueDate,
-                                      String matchNote, String createdName, OffsetDateTime createdAt) {
+                                      String matchNote, String createdName, OffsetDateTime createdAt, String status, String holdReasons) {
     }
 
     public record PurchaseToInvoiceView(UUID orderId, String poNo, UUID supplierId, String supplierName, String currency, BigDecimal vatRate,

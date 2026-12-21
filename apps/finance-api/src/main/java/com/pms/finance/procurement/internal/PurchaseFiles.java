@@ -133,7 +133,7 @@ class PurchaseFiles {
     }
 
     private void requireAdd(String type, UUID id) {
-        if (!exists(type, id)) {
+        if (!"INVOICE".equals(type) && !exists(type, id)) {
             throw new BusinessRuleException("NOT_FOUND", "That record was not found.");
         }
         CurrentUser me = access.user();

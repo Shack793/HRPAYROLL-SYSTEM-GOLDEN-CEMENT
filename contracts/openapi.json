@@ -2712,6 +2712,22 @@
             }
           },
           {
+            "name": "payment",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "collection",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "page",
             "in": "query",
             "required": false,
@@ -15862,7 +15878,7 @@
           "Distributor portal"
         ],
         "summary": "Retailer orders (view: OPEN, WAITING, APPROVED, DELIVERED, CLOSED or ALL; sort: newest or oldest): a retailer's own, or every retailer's for the owner",
-        "operationId": "list_10",
+        "operationId": "list_11",
         "parameters": [
           {
             "name": "view",
@@ -16915,7 +16931,7 @@
           "Weighbridge"
         ],
         "summary": "Tickets by weighing date. outcome ATTENTION lists tickets that couldn't do their job yet",
-        "operationId": "list_11",
+        "operationId": "list_12",
         "parameters": [
           {
             "name": "q",
@@ -20918,7 +20934,7 @@
         "tags": [
           "Approvals"
         ],
-        "operationId": "list_12",
+        "operationId": "list_13",
         "parameters": [
           {
             "name": "status",
@@ -26621,9 +26637,17 @@
         "tags": [
           "Procurement"
         ],
-        "summary": "The orders register as CSV",
+        "summary": "A procurement report as CSV: orders, open orders, deliveries, delivered not invoiced or invoices on hold",
         "operationId": "procurementReport",
         "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "name": "from",
             "in": "query",
@@ -27032,6 +27056,279 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PurchasePlanView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sales/orders/{id}/loading-point": {
+      "post": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "loadingPoint",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PointInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sales/complaints/{id}": {
+      "post": {
+        "tags": [
+          "Complaints"
+        ],
+        "operationId": "handle",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplyInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComplaintView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/invoices/{id}/reject": {
+      "post": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "Reject an invoice on hold and free its deliveries",
+        "operationId": "procurementInvoiceReject",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseNote"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseInvoiceView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/procurement/invoices/{id}/recheck": {
+      "post": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "Check an invoice on hold against its order again",
+        "operationId": "procurementInvoiceRecheck",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseInvoiceView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/complaints": {
+      "post": {
+        "tags": [
+          "Complaints"
+        ],
+        "operationId": "send",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComplaintInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Followup"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sales/complaints": {
+      "get": {
+        "tags": [
+          "Complaints"
+        ],
+        "operationId": "list_10",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ComplaintView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sales/complaints/unread": {
+      "get": {
+        "tags": [
+          "Complaints"
+        ],
+        "operationId": "unread",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "integer",
+                    "format": "int64"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/complaints/{reference}": {
+      "get": {
+        "tags": [
+          "Complaints"
+        ],
+        "operationId": "followup",
+        "parameters": [
+          {
+            "name": "reference",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Followup"
                 }
               }
             }
@@ -28829,6 +29126,10 @@
           },
           "loadedBy": {
             "type": "string"
+          },
+          "enteredAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -28938,6 +29239,10 @@
           },
           "note": {
             "type": "string"
+          },
+          "loadingPoint": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -33057,29 +33362,9 @@
       "PointInput": {
         "type": "object",
         "properties": {
-          "lat": {
-            "type": "number",
-            "format": "double"
-          },
-          "lng": {
-            "type": "number",
-            "format": "double"
-          },
-          "accuracy": {
-            "type": "number",
-            "format": "double"
-          },
-          "speed": {
-            "type": "number",
-            "format": "double"
-          },
-          "heading": {
-            "type": "number",
-            "format": "double"
-          },
-          "at": {
-            "type": "string",
-            "format": "date-time"
+          "point": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -40993,6 +41278,12 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "status": {
+            "type": "string"
+          },
+          "holdReasons": {
+            "type": "string"
           }
         }
       },
@@ -41377,6 +41668,10 @@
             "items": {
               "$ref": "#/components/schemas/PurchaseInvoicePriceInput"
             }
+          },
+          "invoiceId": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
@@ -41759,6 +42054,84 @@
             "items": {
               "$ref": "#/components/schemas/PurchasePlanMaterialView"
             }
+          }
+        }
+      },
+      "ReplyInput": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "reply": {
+            "type": "string"
+          }
+        }
+      },
+      "ComplaintView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "topic": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "receivedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "status": {
+            "type": "string"
+          },
+          "reply": {
+            "type": "string"
+          },
+          "handledName": {
+            "type": "string"
+          },
+          "handledAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ComplaintInput": {
+        "type": "object",
+        "properties": {
+          "topic": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "Followup": {
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string"
+          },
+          "topic": {
+            "type": "string"
+          },
+          "receivedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "status": {
+            "type": "string"
+          },
+          "reply": {
+            "type": "string"
           }
         }
       }

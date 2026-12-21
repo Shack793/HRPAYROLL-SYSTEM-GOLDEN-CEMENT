@@ -57,7 +57,7 @@ public final class ProcurementInputs {
     }
 
     public record PurchaseInvoiceInput(String invoiceNo, LocalDate invoiceDate, BigDecimal printedTotal, List<UUID> receiptLineIds,
-                                       List<PurchaseInvoicePriceInput> prices) {
+                                       List<PurchaseInvoicePriceInput> prices, UUID invoiceId) {
     }
 
     public record PurchaseInvoicePriceInput(UUID orderLineId, BigDecimal unitPrice) {

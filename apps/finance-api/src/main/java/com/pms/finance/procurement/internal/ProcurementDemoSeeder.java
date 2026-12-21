@@ -386,7 +386,12 @@ class ProcurementDemoSeeder {
     private void invoice() {
         PurchaseOrderView o = orders.get(done.get("sacks").order);
         List<UUID> lines = o.receipts().stream().flatMap(r -> r.lines().stream()).map(l -> l.id()).toList();
-        as(FINANCE, () -> invoices.record(o.id(), new PurchaseInvoiceInput("AKP/INV/2026/1183", clock.today().minusDays(21), o.total(), lines, null)));
+        jdbc.sql("UPDATE payables.suppliers SET tin = 'C0098765432' WHERE id = :id AND tin IS NULL").param("id", o.supplierId()).update();
+        UUID invoiceId = Ids.newId();
+        as(FINANCE, () -> {
+            files.upload("INVOICE", invoiceId, null, null, new Pdf("supplier-invoice-1183.pdf"));
+            invoices.record(o.id(), new PurchaseInvoiceInput("AKP/INV/2026/1183", clock.today().minusDays(21), o.total(), lines, null, invoiceId));
+        });
     }
 
     private void budgets() {

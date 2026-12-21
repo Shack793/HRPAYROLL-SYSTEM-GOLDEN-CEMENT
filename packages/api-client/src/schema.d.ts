@@ -5967,7 +5967,7 @@ export interface paths {
             cookie?: never;
         };
         /** Retailer orders (view: OPEN, WAITING, APPROVED, DELIVERED, CLOSED or ALL; sort: newest or oldest): a retailer's own, or every retailer's for the owner */
-        get: operations["list_10"];
+        get: operations["list_11"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6516,7 +6516,7 @@ export interface paths {
             cookie?: never;
         };
         /** Tickets by weighing date. outcome ATTENTION lists tickets that couldn't do their job yet */
-        get: operations["list_11"];
+        get: operations["list_12"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8349,7 +8349,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_12"];
+        get: operations["list_13"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10523,7 +10523,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The orders register as CSV */
+        /** A procurement report as CSV: orders, open orders, deliveries, delivered not invoiced or invoices on hold */
         get: operations["procurementReport"];
         put?: never;
         post?: never;
@@ -10746,6 +10746,136 @@ export interface paths {
         };
         /** The planned production and the materials it still needs */
         get: operations["procurementProductionPlan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/orders/{id}/loading-point": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["loadingPoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/complaints/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["handle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/invoices/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject an invoice on hold and free its deliveries */
+        post: operations["procurementInvoiceReject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/invoices/{id}/recheck": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check an invoice on hold against its order again */
+        post: operations["procurementInvoiceRecheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/complaints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["send"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/complaints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_10"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/complaints/unread": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["unread"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/complaints/{reference}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["followup"];
         put?: never;
         post?: never;
         delete?: never;
@@ -11465,6 +11595,8 @@ export interface components {
             /** Format: date-time */
             leftAt?: string;
             loadedBy?: string;
+            /** Format: date-time */
+            enteredAt?: string;
         };
         WeighOutResult: {
             slip?: components["schemas"]["SlipView"];
@@ -11502,6 +11634,8 @@ export interface components {
             /** Format: uuid */
             receiptId?: string;
             note?: string;
+            /** Format: int32 */
+            loadingPoint?: number;
         };
         TruckAssignment: {
             /** Format: uuid */
@@ -13076,18 +13210,8 @@ export interface components {
             collectionPercent?: number;
         };
         PointInput: {
-            /** Format: double */
-            lat?: number;
-            /** Format: double */
-            lng?: number;
-            /** Format: double */
-            accuracy?: number;
-            /** Format: double */
-            speed?: number;
-            /** Format: double */
-            heading?: number;
-            /** Format: date-time */
-            at?: string;
+            /** Format: int32 */
+            point?: number;
         };
         PositionsInput: {
             points?: components["schemas"]["PointInput"][];
@@ -16067,6 +16191,8 @@ export interface components {
             createdName?: string;
             /** Format: date-time */
             createdAt?: string;
+            status?: string;
+            holdReasons?: string;
         };
         PurchaseOrderLineView: {
             /** Format: uuid */
@@ -16205,6 +16331,8 @@ export interface components {
             printedTotal?: number;
             receiptLineIds?: string[];
             prices?: components["schemas"]["PurchaseInvoicePriceInput"][];
+            /** Format: uuid */
+            invoiceId?: string;
         };
         PurchaseInvoicePriceInput: {
             /** Format: uuid */
@@ -16345,6 +16473,36 @@ export interface components {
         PurchasePlanView: {
             plans?: components["schemas"]["PurchasePlanOrderView"][];
             materials?: components["schemas"]["PurchasePlanMaterialView"][];
+        };
+        ReplyInput: {
+            status?: string;
+            reply?: string;
+        };
+        ComplaintView: {
+            /** Format: uuid */
+            id?: string;
+            reference?: string;
+            topic?: string;
+            message?: string;
+            /** Format: date */
+            receivedOn?: string;
+            status?: string;
+            reply?: string;
+            handledName?: string;
+            /** Format: date-time */
+            handledAt?: string;
+        };
+        ComplaintInput: {
+            topic?: string;
+            message?: string;
+        };
+        Followup: {
+            reference?: string;
+            topic?: string;
+            /** Format: date */
+            receivedOn?: string;
+            status?: string;
+            reply?: string;
         };
     };
     responses: never;
@@ -18129,6 +18287,8 @@ export interface operations {
                 from?: string;
                 to?: string;
                 scope?: string;
+                payment?: string;
+                collection?: string;
                 page?: number;
                 size?: number;
             };
@@ -27201,7 +27361,7 @@ export interface operations {
             };
         };
     };
-    list_10: {
+    list_11: {
         parameters: {
             query?: {
                 view?: string;
@@ -27973,7 +28133,7 @@ export interface operations {
             };
         };
     };
-    list_11: {
+    list_12: {
         parameters: {
             query?: {
                 q?: string;
@@ -30540,7 +30700,7 @@ export interface operations {
             };
         };
     };
-    list_12: {
+    list_13: {
         parameters: {
             query?: {
                 status?: string;
@@ -34409,6 +34569,7 @@ export interface operations {
     procurementReport: {
         parameters: {
             query?: {
+                kind?: string;
                 from?: string;
                 to?: string;
             };
@@ -34705,6 +34866,196 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PurchasePlanView"];
+                };
+            };
+        };
+    };
+    loadingPoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PointInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderView"];
+                };
+            };
+        };
+    };
+    handle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplyInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComplaintView"];
+                };
+            };
+        };
+    };
+    procurementInvoiceReject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseNote"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseInvoiceView"];
+                };
+            };
+        };
+    };
+    procurementInvoiceRecheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseInvoiceView"];
+                };
+            };
+        };
+    };
+    send: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ComplaintInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Followup"];
+                };
+            };
+        };
+    };
+    list_10: {
+        parameters: {
+            query?: {
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComplaintView"][];
+                };
+            };
+        };
+    };
+    unread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: number;
+                    };
+                };
+            };
+        };
+    };
+    followup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reference: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Followup"];
                 };
             };
         };

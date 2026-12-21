@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict HDZA2a6rarn4f5IyFQcULTL279h1biSp1pPgI5YWsGkds6u4y3SA9rPYk4Z4g5T
+\restrict IocjxZv12TceQVIjizPHZr4MEvKU7eL1C7CUdcFeWoOe6gmcLaBr3faLbYWYzpz
 
 -- Dumped from database version 16.15 (Homebrew)
 -- Dumped by pg_dump version 16.15 (Homebrew)
@@ -8543,16 +8543,28 @@ CREATE TABLE procurement.invoices (
     net_total numeric(19,2) NOT NULL,
     vat_total numeric(19,2) NOT NULL,
     computed_total numeric(19,2) NOT NULL,
-    bill_id uuid NOT NULL,
-    bill_no text NOT NULL,
+    bill_id uuid,
+    bill_no text,
     match_note text NOT NULL,
     created_by text NOT NULL,
     created_name text NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    status text DEFAULT 'RECORDED'::text NOT NULL,
+    hold_reasons text,
+    rejected_by text,
+    rejected_name text,
+    rejected_at timestamp with time zone,
+    reject_reason text,
+    CONSTRAINT invoices_bill_check CHECK (((status = 'RECORDED'::text) = ((bill_id IS NOT NULL) AND (bill_no IS NOT NULL)))),
     CONSTRAINT invoices_computed_total_check CHECK ((computed_total >= (0)::numeric)),
+    CONSTRAINT invoices_hold_check CHECK (((status <> 'ON_HOLD'::text) OR (hold_reasons IS NOT NULL))),
+    CONSTRAINT invoices_hold_reasons_check CHECK ((length(hold_reasons) <= 2000)),
     CONSTRAINT invoices_invoice_no_check CHECK (((length(invoice_no) >= 1) AND (length(invoice_no) <= 60))),
     CONSTRAINT invoices_net_total_check CHECK ((net_total >= (0)::numeric)),
     CONSTRAINT invoices_printed_total_check CHECK ((printed_total > (0)::numeric)),
+    CONSTRAINT invoices_reject_reason_check CHECK ((length(reject_reason) <= 500)),
+    CONSTRAINT invoices_rejected_check CHECK (((status <> 'REJECTED'::text) OR ((reject_reason IS NOT NULL) AND (rejected_by IS NOT NULL) AND (rejected_at IS NOT NULL)))),
+    CONSTRAINT invoices_status_check CHECK ((status = ANY (ARRAY['RECORDED'::text, 'ON_HOLD'::text, 'REJECTED'::text]))),
     CONSTRAINT invoices_vat_total_check CHECK ((vat_total >= (0)::numeric))
 );
 
@@ -16254,6 +16266,13 @@ CREATE INDEX ix_procurement_files_subject ON procurement.files USING btree (subj
 
 
 --
+-- Name: ix_procurement_invoices_status; Type: INDEX; Schema: procurement; Owner: -
+--
+
+CREATE INDEX ix_procurement_invoices_status ON procurement.invoices USING btree (status, created_at);
+
+
+--
 -- Name: ix_procurement_orders_requisition; Type: INDEX; Schema: procurement; Owner: -
 --
 
@@ -16306,7 +16325,7 @@ CREATE INDEX ix_procurement_requisitions_status ON procurement.requisitions USIN
 -- Name: ux_procurement_invoices_supplier_no; Type: INDEX; Schema: procurement; Owner: -
 --
 
-CREATE UNIQUE INDEX ux_procurement_invoices_supplier_no ON procurement.invoices USING btree (supplier_id, lower(invoice_no));
+CREATE UNIQUE INDEX ux_procurement_invoices_supplier_no ON procurement.invoices USING btree (supplier_id, lower(invoice_no)) WHERE (status <> 'REJECTED'::text);
 
 
 --
@@ -21345,5 +21364,5 @@ ALTER TABLE ONLY weighbridge.tickets
 -- PostgreSQL database dump complete
 --
 
-\unrestrict HDZA2a6rarn4f5IyFQcULTL279h1biSp1pPgI5YWsGkds6u4y3SA9rPYk4Z4g5T
+\unrestrict IocjxZv12TceQVIjizPHZr4MEvKU7eL1C7CUdcFeWoOe6gmcLaBr3faLbYWYzpz
 

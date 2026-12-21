@@ -92,6 +92,7 @@ class ProcurementIntegrationTest {
         s2 = supplier("Bravo", null);
         s3 = supplier("Charlie", null);
         jdbc.sql("UPDATE payables.suppliers SET vat_registered = true WHERE id = :id").param("id", s1).update();
+        jdbc.sql("UPDATE payables.suppliers SET tin = 'C00112233' WHERE id IN (:ids)").param("ids", List.of(s1, s2, s3)).update();
     }
 
     @Test
@@ -197,8 +198,23 @@ class ProcurementIntegrationTest {
         UUID firstLine = toInvoice.lines().get(0).receiptLineId();
         UUID secondLine = toInvoice.lines().get(1).receiptLineId();
         assertRule(() -> as(BUYER, () -> invoices.record(order.id(), invoice("INV-" + tag, "11160.00", null, firstLine))), "FORBIDDEN");
-        assertRule(() -> as(FINANCE, () -> invoices.record(order.id(), invoice("INV-" + tag, "11160.00", "3200", firstLine))), "MATCH_FAILED");
-        assertRule(() -> as(FINANCE, () -> invoices.record(order.id(), invoice("INV-" + tag, "12000.00", null, firstLine))), "MATCH_FAILED");
+        assertRule(() -> as(FINANCE, () -> invoices.record(order.id(), new PurchaseInvoiceInput("INV-N", clock.today(), new BigDecimal("11160.00"), List.of(firstLine), null, null))),
+                "DOCUMENT_REQUIRED");
+        jdbc.sql("UPDATE payables.suppliers SET tin = NULL WHERE id = :id").param("id", s1).update();
+        assertRule(() -> as(FINANCE, () -> invoices.record(order.id(), invoice("INV-" + tag, "11160.00", null, firstLine))), "NO_TIN");
+        jdbc.sql("UPDATE payables.suppliers SET tin = 'C00112233' WHERE id = :id").param("id", s1).update();
+        var held = as(FINANCE, () -> invoices.record(order.id(), invoice("INV-" + tag, "11160.00", "3200", firstLine)));
+        assertThat(held.status()).isEqualTo("ON_HOLD");
+        assertThat(held.billId()).isNull();
+        assertThat(held.holdReasons()).contains("does not match");
+        assertRule(() -> as(FINANCE, () -> invoices.record(order.id(), invoice("INV-X-" + tag, "11160.00", null, firstLine))), "BAD_DELIVERIES");
+        assertRule(() -> as(FINANCE, () -> invoices.record(order.id(), invoice("INV-" + tag, "3720.00", null, secondLine))), "DUPLICATE_INVOICE");
+        assertThat(as(BUYER, () -> invoices.list("ON_HOLD")).recorded()).extracting(PurchaseInvoiceView::id).contains(held.id());
+        assertThat(as(FINANCE, () -> invoices.recheck(held.id())).status()).isEqualTo("ON_HOLD");
+        assertRule(() -> as(BUYER, () -> invoices.reject(held.id(), new PurchaseNote("Supplier to send a corrected invoice"))), "FORBIDDEN");
+        assertRule(() -> as(FINANCE, () -> invoices.reject(held.id(), new PurchaseNote("x"))), "TOO_SHORT");
+        assertThat(as(FINANCE, () -> invoices.reject(held.id(), new PurchaseNote("Supplier to send a corrected invoice"))).status()).isEqualTo("REJECTED");
+        assertRule(() -> as(FINANCE, () -> invoices.recheck(held.id())), "WRONG_STATUS");
         assertRule(() -> as(FINANCE, () -> invoices.record(order.id(), invoice("INV-" + tag, "11160.00", null, UUID.randomUUID()))), "BAD_DELIVERIES");
         var recorded = as(FINANCE, () -> invoices.record(order.id(), invoice("INV-" + tag, "11160.00", null, firstLine)));
         assertThat(recorded.billNo()).startsWith("SB-");
@@ -217,7 +233,18 @@ class ProcurementIntegrationTest {
                     bill_id, bill_no, match_note, created_by, created_name FROM procurement.invoices WHERE id = :id
                 """).param("id", recorded.id()).update()).isInstanceOf(org.springframework.dao.DuplicateKeyException.class);
         assertRule(() -> as(FINANCE, () -> invoices.record(order.id(), invoice("INV-B-" + tag, "11160.00", null, firstLine))), "BAD_DELIVERIES");
-        var last = as(FINANCE, () -> invoices.record(order.id(), invoice("INV-B-" + tag, "3720.00", null, secondLine)));
+        var held2 = as(FINANCE, () -> invoices.record(order.id(), invoice("INV-B-" + tag, "4200.00", null, secondLine)));
+        assertThat(held2.status()).isEqualTo("ON_HOLD");
+        var limits = settings.limits();
+        as(GM, () -> settings.update(new PurchaseSettingsInput(limits.smallPurchaseLimit(), limits.quotesRequired(), limits.poTolerancePct(), new BigDecimal("20"))));
+        PurchaseInvoiceView last;
+        try {
+            last = as(FINANCE, () -> invoices.recheck(held2.id()));
+        } finally {
+            as(GM, () -> settings.update(new PurchaseSettingsInput(limits.smallPurchaseLimit(), limits.quotesRequired(), limits.poTolerancePct(), limits.priceTolerancePct())));
+        }
+        assertThat(last.status()).isEqualTo("RECORDED");
+        assertThat(last.billStatus()).isEqualTo("POSTED");
         assertThat(last.billId()).isNotEqualTo(recorded.billId());
         assertThat(as(BUYER, () -> invoices.list("RECORDED")).recorded()).extracting(PurchaseInvoiceView::billNo).contains(recorded.billNo(), last.billNo());
         assertThat(as(FINANCE, () -> invoices.list("TO_RECORD")).toRecord()).noneMatch(o -> o.orderId().equals(order.id()));
@@ -366,13 +393,38 @@ class ProcurementIntegrationTest {
         var received = as(BUYER, () -> receiving.receive(order.id(), receipt("DN-P-" + tag, order, "1000", "0", null)));
         assertThat(received.status()).isEqualTo("RECEIVED");
         assertThat(ledger.balance(sacks.id(), InventoryApi.RAW_MATERIALS)).isEqualByComparingTo("1000");
-        String grn = received.receipts().get(0).grnNo();
-        assertThat(jdbc.sql("SELECT count(*) FROM payables.goods_received WHERE grn_no = :g AND po_ref = :po").param("g", grn).param("po", order.poNo()).query(Long.class)
-                .single()).isEqualTo(1);
+        String grn = PurchaseRules.grnRef(received.receipts().get(0).grnNo(), 1);
+        assertThat(jdbc.sql("SELECT count(*) FROM payables.goods_received WHERE grn_no = :g AND po_ref = :po AND posted_entry_id IS NOT NULL").param("g", grn).param("po", order.poNo())
+                .query(Long.class).single()).isEqualTo(1);
         var line = as(FINANCE, () -> invoices.list("TO_RECORD")).toRecord().stream().filter(o -> o.orderId().equals(order.id())).findFirst().orElseThrow().lines().get(0);
         var billed = as(FINANCE, () -> invoices.record(order.id(), invoice("PK-" + tag, "2000.00", null, line.receiptLineId())));
         assertThat(jdbc.sql("SELECT count(*) FROM payables.bill_lines WHERE bill_id = :b AND grn_no = :g").param("b", billed.billId()).param("g", grn).query(Long.class)
                 .single()).isEqualTo(1);
+        assertThat(jdbc.sql("""
+                SELECT coalesce(sum(l.debit - l.credit), 0) FROM ledger.journal_lines l JOIN ledger.journal_entries e ON e.id = l.entry_id
+                WHERE l.account_code = (SELECT code FROM ledger.accounts WHERE purpose = 'grni')
+                  AND (e.source_id = (SELECT id FROM payables.goods_received WHERE grn_no = :g) OR e.source_id = :bill)
+                """).param("g", grn).param("bill", billed.billId()).query(BigDecimal.class).single()).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void anInvoicePricedAboveOrBelowTheOrderLeavesNothingInGrni() {
+        for (String[] c : new String[][]{{"2.02", "2020.00"}, {"1.98", "1980.00"}}) {
+            var sacks = item("PACKAGING", "PIECE", "2.02".equals(c[0]) ? "TPG" : "TPH");
+            var req = approvedRequisition("WAREHOUSE", "PACKAGING", "NORMAL", sacks, "PIECE", "1000", "2.00");
+            var order = as(BUYER, () -> orders.direct(req.id(), new PurchaseDirectInput(s2, null, terms(price(req, "2.00")))));
+            as(BUYER, () -> orders.issue(order.id()));
+            var received = as(BUYER, () -> receiving.receive(order.id(), receipt(null, order, "1000", "0", null)));
+            String grn = PurchaseRules.grnRef(received.receipts().get(0).grnNo(), 1);
+            var line = as(FINANCE, () -> invoices.list("TO_RECORD")).toRecord().stream().filter(o -> o.orderId().equals(order.id())).findFirst().orElseThrow().lines().get(0);
+            var billed = as(FINANCE, () -> invoices.record(order.id(), invoice("PD-" + c[0] + "-" + tag, c[1], c[0], line.receiptLineId())));
+            assertThat(billed.status()).isEqualTo("RECORDED");
+            assertThat(jdbc.sql("""
+                    SELECT coalesce(sum(l.debit - l.credit), 0) FROM ledger.journal_lines l JOIN ledger.journal_entries e ON e.id = l.entry_id
+                    WHERE l.account_code = (SELECT code FROM ledger.accounts WHERE purpose = 'grni')
+                      AND e.source_id IN ((SELECT id FROM payables.goods_received WHERE grn_no = :g), :bill, :invoice)
+                    """).param("g", grn).param("bill", billed.billId()).param("invoice", billed.id()).query(BigDecimal.class).single()).isEqualByComparingTo("0");
+        }
     }
 
     @Test
@@ -560,15 +612,23 @@ class ProcurementIntegrationTest {
         assertRule(() -> as(FINANCE, () -> stockView.stock()), "FORBIDDEN");
         assertRule(() -> as(FINANCE, () -> stockView.plan()), "FORBIDDEN");
 
-        String csv = as(BUYER, () -> dashboard.report(null, null));
+        String csv = as(BUYER, () -> dashboard.report(null, null, null));
         assertThat(csv).startsWith("Order,Ordered on,");
         assertThat(PurchaseDashboard.cell("=HYPERLINK(\"x\")")).startsWith("\"'=");
         assertThat(PurchaseDashboard.cell("+1")).startsWith("\"'+");
         assertThat(PurchaseDashboard.cell("-1")).startsWith("\"'-");
         assertThat(PurchaseDashboard.cell("@sum")).startsWith("\"'@");
         assertThat(PurchaseDashboard.cell("Plain, text")).isEqualTo("\"Plain, text\"");
-        assertRule(() -> as(STAFF, () -> dashboard.report(null, null)), "FORBIDDEN");
-        assertRule(() -> as(BUYER, () -> dashboard.report(clock.today(), clock.today().minusDays(1))), "BAD_DATE");
+        assertRule(() -> as(STAFF, () -> dashboard.report(null, null, null)), "FORBIDDEN");
+        assertThat(as(BUYER, () -> dashboard.report("open", null, null))).startsWith("Order,Ordered on,Supplier,Deliver by");
+        assertThat(as(BUYER, () -> dashboard.report("deliveries", null, null))).startsWith("Delivery,Delivered on,Order,Supplier,Delivery note,Weighbridge ticket");
+        assertThat(as(BUYER, () -> dashboard.report("uninvoiced", null, null))).startsWith("Delivery,Delivered on,Order,Supplier,Item");
+        assertThat(as(FINANCE, () -> dashboard.report("uninvoiced", null, null))).startsWith("Delivery,");
+        assertThat(as(FINANCE, () -> dashboard.report("onhold", null, null))).startsWith("Invoice,Invoice date");
+        assertRule(() -> as(FINANCE, () -> dashboard.report("open", null, null)), "FORBIDDEN");
+        assertRule(() -> as(STAFF, () -> dashboard.report("onhold", null, null)), "FORBIDDEN");
+        assertRule(() -> as(BUYER, () -> dashboard.report("nonsense", null, null)), "BAD_CHOICE");
+        assertRule(() -> as(BUYER, () -> dashboard.report(null, clock.today(), clock.today().minusDays(1))), "BAD_DATE");
     }
 
 
@@ -641,8 +701,10 @@ class ProcurementIntegrationTest {
     }
 
     private PurchaseInvoiceInput invoice(String no, String printed, String price, UUID... receiptLines) {
+        UUID id = Ids.newId();
+        files.upload("INVOICE", id, null, null, new MockMultipartFile("file", "invoice.pdf", "application/pdf", "%PDF-1.4\n%test\n".getBytes()));
         return new PurchaseInvoiceInput(no, clock.today(), new BigDecimal(printed), List.of(receiptLines), price == null ? null
-                : List.of(new PurchaseInvoicePriceInput(orderLineOf(receiptLines[0]), new BigDecimal(price))));
+                : List.of(new PurchaseInvoicePriceInput(orderLineOf(receiptLines[0]), new BigDecimal(price))), id);
     }
 
     private UUID orderLineOf(UUID receiptLine) {
